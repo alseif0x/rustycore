@@ -14,7 +14,12 @@
 use std::f32::consts::FRAC_PI_2;
 
 use wow_core::{ObjectGuid, Position};
-use wow_entities::ReactState;
+use wow_data::SpellStore;
+use wow_data::spell::spell_effect_types;
+use wow_entities::{
+    ACT_ENABLED_LIKE_CPP, CharmInfoState, ReactState, unit_action_button_action_like_cpp,
+    unit_action_button_type_like_cpp,
+};
 use wow_map::{GridLifecycle, Map, TerrainGridLoader};
 use wow_packet::packets::pet::{
     COMMAND_ATTACK_LIKE_CPP, COMMAND_FOLLOW_LIKE_CPP, COMMAND_MOVE_TO_LIKE_CPP,
@@ -259,6 +264,121 @@ where
     PetAiTickActionLikeCpp::Idle
 }
 
+/// Pet action-bar slot range for pet spells (`ACTION_BAR_INDEX_PET_SPELL_START..END`).
+pub const PET_AUTOCAST_SLOT_START_LIKE_CPP: usize = 3;
+pub const PET_AUTOCAST_SLOT_END_LIKE_CPP: usize = 7;
+
+/// Select the first ready autocast pet spell from `charm_info.action_bar`
+/// (`PetAI::UpdateAI`, `PetAI.cpp:270-335`).
+///
+/// Scans spell slots `3..7` for entries marked `ACT_ENABLED_LIKE_CPP` (`0xC1`)
+/// with a non-zero spell ID where `is_ready(spell_id)` returns `true`.
+#[must_use]
+pub fn select_pet_autocast_spell_like_cpp(
+    charm_info: &CharmInfoState,
+    mut is_ready: impl FnMut(u32) -> bool,
+) -> Option<u32> {
+    for &packed in &charm_info.action_bar[PET_AUTOCAST_SLOT_START_LIKE_CPP..PET_AUTOCAST_SLOT_END_LIKE_CPP]
+    {
+        if unit_action_button_type_like_cpp(packed) != ACT_ENABLED_LIKE_CPP {
+            continue;
+        }
+        let spell_id = unit_action_button_action_like_cpp(packed);
+        if spell_id != 0 && is_ready(spell_id) {
+            return Some(spell_id);
+        }
+    }
+    None
+}
+
+/// Outcome of one pet autocast spell attempt during combat (`PetAI::UpdateAI`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PetAutoCastOutcomeLikeCpp {
+    pub spell_id: u32,
+    pub target_guid: ObjectGuid,
+    pub damage_applied: u32,
+    pub target_killed: bool,
+}
+
+/// Evaluate and execute the pet's first ready autocast spell against its active
+/// creature target on `map` (`PetAI::UpdateAI`, `PetAI.cpp:270-335`).
+pub fn try_pet_autocast_spell_like_cpp<Terrain, Lifecycle>(
+    map: &mut Map<Terrain, Lifecycle>,
+    pet_guid: ObjectGuid,
+    spell_store: Option<&SpellStore>,
+    is_ready: impl FnMut(u32) -> bool,
+) -> Option<PetAutoCastOutcomeLikeCpp>
+where
+    Terrain: TerrainGridLoader,
+    Lifecycle: GridLifecycle,
+{
+    let (target_guid, spell_id) = {
+        let pet = map.get_typed_pet(pet_guid)?;
+        let creature = pet.creature();
+        if !creature.is_alive() {
+            return None;
+        }
+        let target_guid = creature.unit().attacking()?;
+        let ci = creature.unit().subsystems().control.charm_info.as_ref()?;
+        let spell_id = select_pet_autocast_spell_like_cpp(ci, is_ready)?;
+        (target_guid, spell_id)
+    };
+    if !target_guid.is_creature()
+        || !map
+            .get_typed_creature(target_guid)
+            .is_some_and(|c| c.is_alive())
+    {
+        return None;
+    }
+
+    let base_damage = spell_store
+        .and_then(|s| s.get(spell_id as i32))
+        .map(|info| {
+            info.effects()
+                .iter()
+                .filter(|eff| {
+                    matches!(
+                        eff.effect,
+                        spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
+                            | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE
+                            | spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG
+                    )
+                })
+                .filter_map(|eff| u32::try_from(eff.effect_base_points).ok())
+                .fold(0u32, u32::saturating_add)
+        })
+        .unwrap_or(0);
+
+    let mut damage_applied = 0u32;
+    let mut target_killed = false;
+    if base_damage > 0 {
+        let _ = map.with_creature_mut_like_cpp(target_guid, |target| {
+            if !target.is_alive() {
+                return;
+            }
+            let prev = target.current_health();
+            let next = prev.saturating_sub(u64::from(base_damage));
+            damage_applied = (prev - next).min(u64::from(u32::MAX)) as u32;
+            target.unit_mut().set_health(next);
+            if next == 0 {
+                target_killed = true;
+                target.combat_stop();
+            } else {
+                let combat = &mut target.unit_mut().subsystems_mut().combat;
+                let _ = combat.set_in_combat_with(pet_guid, false, false);
+                combat.add_threat(pet_guid, damage_applied as f32);
+            }
+        });
+    }
+
+    Some(PetAutoCastOutcomeLikeCpp {
+        spell_id,
+        target_guid,
+        damage_applied,
+        target_killed,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -428,5 +548,66 @@ mod tests {
             .unwrap()
             .command_state;
         assert_eq!(cmd, COMMAND_FOLLOW_LIKE_CPP);
+    }
+
+    #[test]
+    fn pet_autocast_selects_enabled_ready_spell_and_deals_damage_like_cpp() {
+        let (mut mgr, _owner_guid, pet_guid, mob_guid) = test_map_with_owner_pet_and_mob();
+        let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
+
+        {
+            let pet = map.get_typed_pet_mut(pet_guid).unwrap();
+            pet.creature_mut().unit_mut().set_attacking(Some(mob_guid));
+            let ci = pet
+                .creature_mut()
+                .unit_mut()
+                .subsystems_mut()
+                .control
+                .charm_info
+                .as_mut()
+                .unwrap();
+            // Slot 3: disabled spell 17253; Slot 4: enabled Bite (17255) on cooldown; Slot 5: enabled Claw (16827) ready.
+            ci.action_bar[3] =
+                wow_entities::make_unit_action_button_like_cpp(17253, wow_entities::ACT_DISABLED_LIKE_CPP);
+            ci.action_bar[4] =
+                wow_entities::make_unit_action_button_like_cpp(17255, ACT_ENABLED_LIKE_CPP);
+            ci.action_bar[5] =
+                wow_entities::make_unit_action_button_like_cpp(16827, ACT_ENABLED_LIKE_CPP);
+        }
+
+        let mut spell_store = SpellStore::new();
+        let claw = wow_data::SpellInfo {
+            spell_id: 16827,
+            cast_time_ms: 0,
+            cooldown_ms: 0,
+            recovery_time_ms: 0,
+            effect_type: spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            effect_base_points: 45,
+            effect_bonus_coefficient: 0.0,
+            aura_type: None,
+            display_flags: 0,
+            requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: vec![wow_data::SpellEffectInfo {
+                effect_index: 0,
+                effect: spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                effect_base_points: 45,
+                ..Default::default()
+            }],
+        };
+        spell_store.insert(16827, claw);
+
+        let outcome = try_pet_autocast_spell_like_cpp(
+            map,
+            pet_guid,
+            Some(&spell_store),
+            |spell_id| spell_id != 17255,
+        )
+        .expect("ready autocast spell executes");
+        assert_eq!(outcome.spell_id, 16827);
+        assert_eq!(outcome.target_guid, mob_guid);
+        assert_eq!(outcome.damage_applied, 45);
+        assert!(!outcome.target_killed);
+        assert_eq!(map.get_typed_creature(mob_guid).unwrap().current_health(), 55);
     }
 }

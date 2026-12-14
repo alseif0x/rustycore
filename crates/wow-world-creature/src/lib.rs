@@ -141,10 +141,13 @@ pub use native_player_death::{
     NativePlayerDeathFailure, PendingMapPlayerDeath,
 };
 pub use pet_ai_tick::{
+    PET_AUTOCAST_SLOT_END_LIKE_CPP, PET_AUTOCAST_SLOT_START_LIKE_CPP,
     PET_DEFAULT_RUN_SPEED_LIKE_CPP, PET_DEFAULT_SWING_MS_LIKE_CPP, PET_FOLLOW_ANGLE_LIKE_CPP,
     PET_FOLLOW_DIST_LIKE_CPP, PET_FOLLOW_HYSTERESIS_DIST_LIKE_CPP,
     PET_MAX_FOLLOW_TELEPORT_DIST_LIKE_CPP, PET_MELEE_REACH_LIKE_CPP, PetAiTickActionLikeCpp,
-    compute_pet_follow_position_like_cpp, step_pet_ai_tick_like_cpp, step_position_toward_like_cpp,
+    PetAutoCastOutcomeLikeCpp, compute_pet_follow_position_like_cpp,
+    select_pet_autocast_spell_like_cpp, step_pet_ai_tick_like_cpp, step_position_toward_like_cpp,
+    try_pet_autocast_spell_like_cpp,
 };
 
 // #1263 F6-8D2: the admitted creature execution seam. #1263 F6-8D3b-1: the
