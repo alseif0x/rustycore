@@ -321,6 +321,7 @@ fn periodic_save_request(guid: u64, params: &WaveParams) -> PlayerCharacterSaveR
             }
             mutations
         },
+        stats: None,
     }
 }
 

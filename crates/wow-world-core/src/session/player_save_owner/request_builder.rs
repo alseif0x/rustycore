@@ -566,6 +566,42 @@ pub(super) fn request(
         .map(|(_, mutation)| mutation)
         .collect();
 
+    let eff = player.effective_combat_stats_like_cpp();
+    let stats = (eff.max_health > 0 && snapshot.level > 0).then(|| {
+        let max_powers_raw = player.unit().data().max_power;
+        let mut max_powers = [0u32; 10];
+        for (idx, slot) in max_powers.iter_mut().enumerate() {
+            *slot = max_powers_raw.get(idx).copied().unwrap_or(0).max(0) as u32;
+        }
+        wow_persistence::PlayerCharacterStatsSaveLikeCpp {
+            max_health: eff.max_health.max(0) as u32,
+            max_powers,
+            strength: eff.stats[0].max(0) as u32,
+            agility: eff.stats[1].max(0) as u32,
+            stamina: eff.stats[2].max(0) as u32,
+            intellect: eff.stats[3].max(0) as u32,
+            armor: eff.armor.max(0) as u32,
+            res_holy: eff.resistances[1].max(0) as u32,
+            res_fire: eff.resistances[2].max(0) as u32,
+            res_nature: eff.resistances[3].max(0) as u32,
+            res_frost: eff.resistances[4].max(0) as u32,
+            res_shadow: eff.resistances[5].max(0) as u32,
+            res_arcane: eff.resistances[6].max(0) as u32,
+            block_pct: eff.block_pct,
+            dodge_pct: eff.dodge_pct,
+            parry_pct: eff.parry_pct,
+            crit_pct: eff.crit_pct,
+            ranged_crit_pct: eff.ranged_crit_pct,
+            spell_crit_pct: eff.spell_crit_pct.iter().copied().fold(0.0f32, f32::max),
+            attack_power: eff.attack_power.max(0) as u32,
+            ranged_attack_power: eff.ranged_attack_power.max(0) as u32,
+            spell_power: eff.spell_power.max(0) as u32,
+            resilience: 0,
+            mastery: 0.0,
+            versatility: eff.versatility_bonus as i32,
+        }
+    });
+
     Some(PlayerCharacterSaveRequestLikeCpp {
         player_guid: guid_counter,
         account_id: core.account_id,
@@ -593,6 +629,7 @@ pub(super) fn request(
         reputations,
         cuf_profiles,
         trait_configs,
+        stats,
     })
 }
 

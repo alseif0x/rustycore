@@ -60,6 +60,38 @@ pub struct PlayerCharacterSaveRequestLikeCpp {
     pub cuf_profiles: Option<Vec<PlayerCufProfileSlotSaveLikeCpp>>,
     /// Dirty trait configurations captured for C++ `Player::_SaveTraits` (`Player.cpp:26803-26892`).
     pub trait_configs: Vec<PlayerTraitConfigSaveMutationLikeCpp>,
+    /// Derived combat stat snapshot for C++ `Player::_SaveStats` (`Player.cpp:20490-20531`).
+    pub stats: Option<PlayerCharacterStatsSaveLikeCpp>,
+}
+
+/// C++ `Player::_SaveStats` (`character_stats`, 35 columns including `guid`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayerCharacterStatsSaveLikeCpp {
+    pub max_health: u32,
+    pub max_powers: [u32; 10],
+    pub strength: u32,
+    pub agility: u32,
+    pub stamina: u32,
+    pub intellect: u32,
+    pub armor: u32,
+    pub res_holy: u32,
+    pub res_fire: u32,
+    pub res_nature: u32,
+    pub res_frost: u32,
+    pub res_shadow: u32,
+    pub res_arcane: u32,
+    pub block_pct: f32,
+    pub dodge_pct: f32,
+    pub parry_pct: f32,
+    pub crit_pct: f32,
+    pub ranged_crit_pct: f32,
+    pub spell_crit_pct: f32,
+    pub attack_power: u32,
+    pub ranged_attack_power: u32,
+    pub spell_power: u32,
+    pub resilience: u32,
+    pub mastery: f32,
+    pub versatility: i32,
 }
 
 impl PlayerCharacterSaveRequestLikeCpp {

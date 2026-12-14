@@ -549,6 +549,7 @@ pub(crate) fn current_player_character_save_request_like_cpp(
         reputations,
         cuf_profiles,
         trait_configs: Vec::new(),
+        stats: None,
     })
 }
 
