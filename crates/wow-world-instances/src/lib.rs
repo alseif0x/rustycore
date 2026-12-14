@@ -1,6 +1,7 @@
 //! Session instance state and its operations.
 
 mod battleground_handlers;
+mod bg_match_tracker;
 mod binding;
 mod constants;
 mod contracts;
@@ -44,6 +45,21 @@ mod test_host_support;
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
     register_battleground_handlers_like_cpp,
+};
+pub use bg_match_tracker::{
+    BG_AB_MAX_TEAM_SCORE_LIKE_CPP, BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
+    BG_EY_MAX_TEAM_SCORE_LIKE_CPP, BG_LOSER_BONUS_HONOR_LIKE_CPP,
+    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
+    BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
+    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP,
+    BG_WINNER_BONUS_HONOR_LIKE_CPP, BG_WSG_MAX_TEAM_SCORE_LIKE_CPP, BgMatchStateLikeCpp,
+    BgMatchStatusLikeCpp, BgPlayerScoreLikeCpp, BgTeamLikeCpp,
+    PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP, PVP_STAT_AB_BASES_DEFENDED_LIKE_CPP,
+    PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP, PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
+    PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP, bg_match_clear_instance_like_cpp,
+    bg_match_player_score_snapshot_like_cpp, bg_match_record_damage_done_like_cpp,
+    bg_match_record_healing_done_like_cpp, bg_match_record_kill_like_cpp,
+    bg_match_record_objective_like_cpp,
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;

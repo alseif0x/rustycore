@@ -1,0 +1,495 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.16 WotLK 3.4.3 Battleground live match state, objective scoring,
+//! and scoreboard tracker (`Battleground.cpp`, `BattlegroundWS.cpp`, `BattlegroundAB.cpp`,
+//! `BattlegroundEY.cpp`, L16 / #48).
+
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+use wow_core::ObjectGuid;
+use wow_packet::packets::pvp_log::{PvpMatchHonorData, PvpMatchPlayerStat};
+use wow_world_core::session::connection_identity::unix_now;
+
+/// Known WotLK 3.4.3 Battleground map IDs.
+pub const BG_MAP_ALTERAC_VALLEY_LIKE_CPP: u16 = 30;
+pub const BG_MAP_WARSONG_GULCH_LIKE_CPP: u16 = 489;
+pub const BG_MAP_ARATHI_BASIN_LIKE_CPP: u16 = 529;
+pub const BG_MAP_EYE_OF_THE_STORM_LIKE_CPP: u16 = 566;
+pub const BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP: u16 = 607;
+pub const BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP: u16 = 628;
+
+/// C++ WotLK Battleground win thresholds (`BattlegroundWS.h`, `BattlegroundAB.h`, `BattlegroundEY.h`).
+pub const BG_WSG_MAX_TEAM_SCORE_LIKE_CPP: u32 = 3;
+pub const BG_AB_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
+pub const BG_EY_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
+pub const BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP: u32 = 600;
+
+/// C++ `PVPStat` IDs for WotLK Battlegrounds (`PvpStat.db2`).
+pub const PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP: i32 = 42;
+pub const PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP: i32 = 43;
+pub const PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP: i32 = 44;
+pub const PVP_STAT_AB_BASES_DEFENDED_LIKE_CPP: i32 = 45;
+pub const PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP: i32 = 183;
+
+/// Default end-of-match bonus honor (WotLK 3.4.3 baseline).
+pub const BG_WINNER_BONUS_HONOR_LIKE_CPP: u32 = 124;
+pub const BG_LOSER_BONUS_HONOR_LIKE_CPP: u32 = 41;
+
+/// C++ `BattlegroundStatus` (`BattlegroundDefines.h`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum BgMatchStatusLikeCpp {
+    #[default]
+    WaitJoin = 1,
+    InProgress = 2,
+    WaitLeave = 3,
+}
+
+/// Faction slot matching `PVPMatchPlayerStatistics::Faction` (`0 = Horde`, `1 = Alliance`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum BgTeamLikeCpp {
+    Horde = 0,
+    Alliance = 1,
+}
+
+impl BgTeamLikeCpp {
+    #[inline]
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    #[inline]
+    pub const fn from_faction_slot(slot: u8) -> Self {
+        if slot == 1 {
+            Self::Alliance
+        } else {
+            Self::Horde
+        }
+    }
+}
+
+/// Canonical per-player Battleground scoreboard row (`BattlegroundScore`, `BattlegroundScore.h`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BgPlayerScoreLikeCpp {
+    pub team: Option<BgTeamLikeCpp>,
+    pub killing_blows: u32,
+    pub deaths: u32,
+    pub honorable_kills: u32,
+    pub bonus_honor: u32,
+    pub damage_done: u32,
+    pub healing_done: u32,
+    pub bg_specific_stats: HashMap<i32, i32>,
+}
+
+impl BgPlayerScoreLikeCpp {
+    /// Convert into `PvpMatchHonorData` for `SMSG_PVP_LOG_DATA`.
+    #[must_use]
+    pub fn to_pvp_match_honor_data_like_cpp(&self) -> PvpMatchHonorData {
+        PvpMatchHonorData {
+            honor_kills: self.honorable_kills,
+            deaths: self.deaths,
+            contribution_points: self.bonus_honor,
+        }
+    }
+
+    /// Convert BG-specific objective stats into sorted `Vec<PvpMatchPlayerStat>`.
+    #[must_use]
+    pub fn to_pvp_match_stats_like_cpp(&self) -> Vec<PvpMatchPlayerStat> {
+        let mut entries: Vec<(i32, i32)> = self
+            .bg_specific_stats
+            .iter()
+            .map(|(&k, &v)| (k, v))
+            .collect();
+        entries.sort_by_key(|(id, _)| *id);
+        entries
+            .into_iter()
+            .map(|(pvp_stat_id, pvp_stat_value)| PvpMatchPlayerStat {
+                pvp_stat_id,
+                pvp_stat_value,
+            })
+            .collect()
+    }
+}
+
+/// Canonical per-instance Battleground match state (`Battleground`, `Battleground.h`).
+#[derive(Debug, Clone)]
+pub struct BgMatchStateLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub status: BgMatchStatusLikeCpp,
+    pub started_at_secs: i64,
+    pub ended_at_secs: Option<i64>,
+    pub winner: Option<BgTeamLikeCpp>,
+    pub team_scores: [u32; 2],
+    pub players: HashMap<ObjectGuid, BgPlayerScoreLikeCpp>,
+}
+
+impl BgMatchStateLikeCpp {
+    #[must_use]
+    pub fn new(map_id: u16, instance_id: u32, now_secs: i64) -> Self {
+        let initial_scores = if map_id == BG_MAP_ALTERAC_VALLEY_LIKE_CPP {
+            [
+                BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
+                BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
+            ]
+        } else {
+            [0, 0]
+        };
+        Self {
+            map_id,
+            instance_id,
+            status: BgMatchStatusLikeCpp::InProgress,
+            started_at_secs: now_secs,
+            ended_at_secs: None,
+            winner: None,
+            team_scores: initial_scores,
+            players: HashMap::new(),
+        }
+    }
+
+    /// Win threshold for additive-score battlegrounds (WSG / AB / EotS).
+    #[must_use]
+    pub const fn win_score_threshold_like_cpp(map_id: u16) -> Option<u32> {
+        match map_id {
+            BG_MAP_WARSONG_GULCH_LIKE_CPP => Some(BG_WSG_MAX_TEAM_SCORE_LIKE_CPP),
+            BG_MAP_ARATHI_BASIN_LIKE_CPP => Some(BG_AB_MAX_TEAM_SCORE_LIKE_CPP),
+            BG_MAP_EYE_OF_THE_STORM_LIKE_CPP => Some(BG_EY_MAX_TEAM_SCORE_LIKE_CPP),
+            _ => None,
+        }
+    }
+
+    pub fn ensure_player(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>) -> &mut BgPlayerScoreLikeCpp {
+        let entry = self.players.entry(guid).or_default();
+        if entry.team.is_none() && team.is_some() {
+            entry.team = team;
+        }
+        entry
+    }
+
+    pub fn record_damage_done(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>, damage: u32) {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave || damage == 0 {
+            return;
+        }
+        let row = self.ensure_player(guid, team);
+        row.damage_done = row.damage_done.saturating_add(damage);
+    }
+
+    pub fn record_healing_done(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>, healing: u32) {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave || healing == 0 {
+            return;
+        }
+        let row = self.ensure_player(guid, team);
+        row.healing_done = row.healing_done.saturating_add(healing);
+    }
+
+    pub fn record_kill(
+        &mut self,
+        killer_guid: ObjectGuid,
+        killer_team: Option<BgTeamLikeCpp>,
+        victim_guid: ObjectGuid,
+        victim_team: Option<BgTeamLikeCpp>,
+        bonus_honor: u32,
+    ) {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave {
+            return;
+        }
+        if !killer_guid.is_empty() && killer_guid != victim_guid {
+            let killer = self.ensure_player(killer_guid, killer_team);
+            killer.killing_blows = killer.killing_blows.saturating_add(1);
+            killer.honorable_kills = killer.honorable_kills.saturating_add(1);
+            killer.bonus_honor = killer.bonus_honor.saturating_add(bonus_honor);
+        }
+        if !victim_guid.is_empty() {
+            let victim = self.ensure_player(victim_guid, victim_team);
+            victim.deaths = victim.deaths.saturating_add(1);
+        }
+    }
+
+    /// Record a BG objective stat (`PvpStat`) and advance team score; automatically
+    /// ends the match when the C++ win threshold is reached (`Battleground::EndBattleground`).
+    pub fn record_objective_and_score(
+        &mut self,
+        player_guid: ObjectGuid,
+        team: BgTeamLikeCpp,
+        pvp_stat_id: i32,
+        stat_delta: i32,
+        team_score_delta: u32,
+        now_secs: i64,
+    ) -> Option<BgTeamLikeCpp> {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave {
+            return self.winner;
+        }
+        let row = self.ensure_player(player_guid, Some(team));
+        if pvp_stat_id != 0 && stat_delta != 0 {
+            let entry = row.bg_specific_stats.entry(pvp_stat_id).or_insert(0);
+            *entry = entry.saturating_add(stat_delta);
+        }
+        if team_score_delta > 0 {
+            let slot = team.index();
+            self.team_scores[slot] = self.team_scores[slot].saturating_add(team_score_delta);
+            if let Some(threshold) = Self::win_score_threshold_like_cpp(self.map_id)
+                && self.team_scores[slot] >= threshold
+            {
+                self.team_scores[slot] = threshold;
+                self.end_match(
+                    team,
+                    BG_WINNER_BONUS_HONOR_LIKE_CPP,
+                    BG_LOSER_BONUS_HONOR_LIKE_CPP,
+                    now_secs,
+                );
+                return Some(team);
+            }
+        }
+        None
+    }
+
+    /// C++ `Battleground::EndBattleground`: sets `WaitLeave`, records `winner`,
+    /// and rewards winner/loser bonus honor to all recorded participants.
+    pub fn end_match(
+        &mut self,
+        winner: BgTeamLikeCpp,
+        winner_bonus_honor: u32,
+        loser_bonus_honor: u32,
+        now_secs: i64,
+    ) {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave {
+            return;
+        }
+        self.status = BgMatchStatusLikeCpp::WaitLeave;
+        self.winner = Some(winner);
+        self.ended_at_secs = Some(now_secs);
+        for score in self.players.values_mut() {
+            let bonus = if score.team == Some(winner) {
+                winner_bonus_honor
+            } else {
+                loser_bonus_honor
+            };
+            score.bonus_honor = score.bonus_honor.saturating_add(bonus);
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+struct BgMatchRegistry {
+    matches: HashMap<(u16, u32), BgMatchStateLikeCpp>,
+}
+
+static BG_MATCH_REGISTRY: LazyLock<Mutex<BgMatchRegistry>> =
+    LazyLock::new(|| Mutex::new(BgMatchRegistry::default()));
+
+/// Record damage dealt by a player inside a Battleground instance.
+pub fn bg_match_record_damage_done_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    team: Option<BgTeamLikeCpp>,
+    damage: u32,
+) {
+    if !crate::is_non_arena_battleground_map_like_cpp(map_id) || damage == 0 {
+        return;
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let now = unix_now();
+        reg.matches
+            .entry((map_id, instance_id))
+            .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now))
+            .record_damage_done(player_guid, team, damage);
+    }
+}
+
+/// Record healing done by a player inside a Battleground instance.
+pub fn bg_match_record_healing_done_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    team: Option<BgTeamLikeCpp>,
+    healing: u32,
+) {
+    if !crate::is_non_arena_battleground_map_like_cpp(map_id) || healing == 0 {
+        return;
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let now = unix_now();
+        reg.matches
+            .entry((map_id, instance_id))
+            .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now))
+            .record_healing_done(player_guid, team, healing);
+    }
+}
+
+/// Record a PvP kill/death inside a Battleground instance.
+pub fn bg_match_record_kill_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    killer_guid: ObjectGuid,
+    killer_team: Option<BgTeamLikeCpp>,
+    victim_guid: ObjectGuid,
+    victim_team: Option<BgTeamLikeCpp>,
+    bonus_honor: u32,
+) {
+    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+        return;
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let now = unix_now();
+        reg.matches
+            .entry((map_id, instance_id))
+            .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now))
+            .record_kill(killer_guid, killer_team, victim_guid, victim_team, bonus_honor);
+    }
+}
+
+/// Record a BG objective capture/assault/defense and check automatic win threshold.
+pub fn bg_match_record_objective_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    team: BgTeamLikeCpp,
+    pvp_stat_id: i32,
+    stat_delta: i32,
+    team_score_delta: u32,
+) -> Option<BgTeamLikeCpp> {
+    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+        return None;
+    }
+    let mut reg = BG_MATCH_REGISTRY.lock().ok()?;
+    let now = unix_now();
+    reg.matches
+        .entry((map_id, instance_id))
+        .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now))
+        .record_objective_and_score(
+            player_guid,
+            team,
+            pvp_stat_id,
+            stat_delta,
+            team_score_delta,
+            now,
+        )
+}
+
+/// Snapshot a player's live Battleground score row for `SMSG_PVP_LOG_DATA`.
+#[must_use]
+pub fn bg_match_player_score_snapshot_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+) -> BgPlayerScoreLikeCpp {
+    BG_MATCH_REGISTRY
+        .lock()
+        .ok()
+        .and_then(|reg| {
+            reg.matches
+                .get(&(map_id, instance_id))
+                .and_then(|m| m.players.get(&player_guid))
+                .cloned()
+        })
+        .unwrap_or_default()
+}
+
+/// Clear a finished Battleground instance from the canonical registry.
+pub fn bg_match_clear_instance_like_cpp(map_id: u16, instance_id: u32) {
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        reg.matches.remove(&(map_id, instance_id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wsg_flag_captures_track_stats_and_trigger_cpp_win_condition_and_bonus_honor() {
+        let mut match_state = BgMatchStateLikeCpp::new(BG_MAP_WARSONG_GULCH_LIKE_CPP, 99, 1_000);
+        let ally = ObjectGuid::create_player(1, 101);
+        let horde = ObjectGuid::create_player(1, 202);
+
+        match_state.record_damage_done(ally, Some(BgTeamLikeCpp::Alliance), 12_500);
+        match_state.record_healing_done(horde, Some(BgTeamLikeCpp::Horde), 8_400);
+        match_state.record_kill(
+            ally,
+            Some(BgTeamLikeCpp::Alliance),
+            horde,
+            Some(BgTeamLikeCpp::Horde),
+            20,
+        );
+
+        assert_eq!(
+            match_state.record_objective_and_score(
+                ally,
+                BgTeamLikeCpp::Alliance,
+                PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
+                1,
+                1,
+                1_030,
+            ),
+            None
+        );
+        assert_eq!(
+            match_state.record_objective_and_score(
+                ally,
+                BgTeamLikeCpp::Alliance,
+                PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
+                1,
+                1,
+                1_060,
+            ),
+            None
+        );
+        assert_eq!(
+            match_state.record_objective_and_score(
+                ally,
+                BgTeamLikeCpp::Alliance,
+                PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
+                1,
+                1,
+                1_090,
+            ),
+            Some(BgTeamLikeCpp::Alliance)
+        );
+
+        assert_eq!(match_state.status, BgMatchStatusLikeCpp::WaitLeave);
+        assert_eq!(match_state.winner, Some(BgTeamLikeCpp::Alliance));
+        assert_eq!(match_state.team_scores[BgTeamLikeCpp::Alliance.index()], 3);
+
+        let ally_row = match_state.players.get(&ally).unwrap();
+        assert_eq!(ally_row.killing_blows, 1);
+        assert_eq!(ally_row.damage_done, 12_500);
+        assert_eq!(ally_row.bonus_honor, 20 + BG_WINNER_BONUS_HONOR_LIKE_CPP);
+        assert_eq!(
+            ally_row.to_pvp_match_stats_like_cpp(),
+            vec![PvpMatchPlayerStat {
+                pvp_stat_id: PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
+                pvp_stat_value: 3,
+            }]
+        );
+
+        let horde_row = match_state.players.get(&horde).unwrap();
+        assert_eq!(horde_row.deaths, 1);
+        assert_eq!(horde_row.healing_done, 8_400);
+        assert_eq!(horde_row.bonus_honor, BG_LOSER_BONUS_HONOR_LIKE_CPP);
+    }
+
+    #[test]
+    fn arathi_basin_win_threshold_caps_at_1600_resources() {
+        let mut match_state = BgMatchStateLikeCpp::new(BG_MAP_ARATHI_BASIN_LIKE_CPP, 100, 2_000);
+        let horde = ObjectGuid::create_player(1, 303);
+        let winner = match_state.record_objective_and_score(
+            horde,
+            BgTeamLikeCpp::Horde,
+            PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP,
+            1,
+            1_650,
+            2_300,
+        );
+        assert_eq!(winner, Some(BgTeamLikeCpp::Horde));
+        assert_eq!(
+            match_state.team_scores[BgTeamLikeCpp::Horde.index()],
+            BG_AB_MAX_TEAM_SCORE_LIKE_CPP
+        );
+    }
+}

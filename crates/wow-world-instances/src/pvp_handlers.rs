@@ -18,7 +18,7 @@ use tracing::{debug, warn};
 use wow_core::ObjectGuid;
 use wow_packet::packets::misc::BattlefieldLeave;
 use wow_packet::packets::pvp_log::{
-    PvpLogDataRequest, PvpMatchHonorData, PvpMatchPlayerStatistics, PvpMatchStatistics,
+    PvpLogDataRequest, PvpMatchPlayerStatistics, PvpMatchStatistics,
     PvpMatchStatisticsMessage, ReportPvpPlayerAfk, ReportPvpPlayerAfkResult,
     ReportPvpPlayerAfkResultCode,
 };
@@ -120,12 +120,17 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             let faction = race_faction_slot(participant.race);
             let slot = usize::from(faction);
             player_count[slot] = player_count[slot].saturating_add(1);
+            let score = crate::bg_match_tracker::bg_match_player_score_snapshot_like_cpp(
+                me.map_id,
+                me.instance_id,
+                participant.guid,
+            );
             statistics.push(PvpMatchPlayerStatistics {
                 player_guid: participant.guid,
-                kills: 0,
-                damage_done: 0,
-                healing_done: 0,
-                stats: Vec::new(),
+                kills: score.killing_blows,
+                damage_done: score.damage_done,
+                healing_done: score.healing_done,
+                stats: score.to_pvp_match_stats_like_cpp(),
                 primary_talent_tree: 0,
                 sex: participant.sex as i8,
                 race: i32::from(participant.race),
@@ -135,7 +140,7 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
                 role: 0,
                 faction,
                 is_in_world: participant.is_in_world,
-                honor: Some(PvpMatchHonorData::default()),
+                honor: Some(score.to_pvp_match_honor_data_like_cpp()),
                 pre_match_rating: None,
                 rating_change: None,
                 pre_match_mmr: None,
