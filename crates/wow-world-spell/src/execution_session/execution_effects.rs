@@ -866,6 +866,20 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     target_data,
                 );
             }
+            x if super::pet_and_skill_effects::is_pet_or_skill_effect_like_cpp(x) => {
+                super::pet_and_skill_effects::dispatch_pet_or_skill_effect_like_cpp(
+                    host,
+                    x,
+                    direct_effect_base_points,
+                    direct_effect_misc_value_1,
+                    direct_effect_trigger_spell,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                    direct_effect_target_data,
+                    target_data,
+                );
+            }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
                 direct_effect_type,
