@@ -389,6 +389,31 @@ fn handle_guild_set_guild_master_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send,
             .await
     })
 }
+fn handle_guild_replace_guild_master_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_replace_guild_master(pkt)
+            .await
+    })
+}
+fn handle_who_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_who(pkt).await })
+}
+fn handle_who_is_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_who_is(pkt).await })
+}
 fn handle_guild_delete_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
@@ -656,6 +681,27 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_guild_set_guild_master",
         handler: handle_guild_set_guild_master_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildReplaceGuildMaster,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_replace_guild_master",
+        handler: handle_guild_replace_guild_master_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::Who,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_who",
+        handler: handle_who_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::WhoIs,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_who_is",
+        handler: handle_who_is_thunk::<S, C>,
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::GuildDelete,

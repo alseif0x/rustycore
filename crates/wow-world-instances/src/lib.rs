@@ -20,6 +20,7 @@ mod map_key;
 mod map_resolution;
 mod operations;
 mod pending_raid_lock;
+mod pvp_handlers;
 pub use pending_raid_lock::{
     apply_instance_map_expiry_to_occupant_like_cpp,
     complete_instance_map_player_entry_if_registered_like_cpp, start_raid_lock_on_map_entry,
@@ -42,6 +43,7 @@ pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
     register_battleground_handlers_like_cpp,
 };
+pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;
 pub use constants::{
     DIFFICULTY_10_N_LIKE_CPP, DIFFICULTY_NORMAL_LIKE_CPP, DIFFICULTY_NORMAL_RAID_LIKE_CPP,

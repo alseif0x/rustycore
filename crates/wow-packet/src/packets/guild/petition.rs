@@ -297,3 +297,15 @@ impl ServerPacket for QueryPetitionFoundResponse {
         pkt.write_string(&self.body_text);
     }
 }
+
+/// `CMSG_GUILD_REPLACE_GUILD_MASTER` (`0x3088`, empty payload).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct GuildReplaceGuildMaster;
+
+impl ClientPacket for GuildReplaceGuildMaster {
+    const OPCODE: ClientOpcodes = ClientOpcodes::GuildReplaceGuildMaster;
+
+    fn read(_pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        Ok(Self)
+    }
+}
