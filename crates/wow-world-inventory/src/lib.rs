@@ -28,6 +28,7 @@ mod handlers;
 mod inventory_move_contracts;
 mod inventory_request_contracts;
 mod inventory_scaling;
+mod item_misc_ops;
 mod item_modifiers;
 mod item_session;
 mod item_sets;

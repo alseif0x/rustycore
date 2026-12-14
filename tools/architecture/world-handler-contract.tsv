@@ -84,6 +84,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x323A	RequestVehicleSwitchSeat	handle_request_vehicle_switch_seat	LoggedIn	Inplace
 0x323B	RideVehicleInteract	handle_ride_vehicle_interact	LoggedIn	ThreadUnsafe
 0x323C	EjectPassenger	handle_eject_passenger	LoggedIn	ThreadUnsafe
+0x3241	UseCritterItem	handle_use_critter_item	LoggedIn	ThreadUnsafe
 0x3255	AttackSwing	handle_attack_swing	LoggedIn	Inplace
 0x3256	AttackStop	handle_attack_stop	LoggedIn	Inplace
 0x326A	CancelChannelling	handle_cancel_channelling	LoggedIn	Inplace
@@ -121,13 +122,16 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x32B5	SetAdvancedCombatLogging	handle_set_advanced_combat_logging	LoggedIn	Inplace
 0x32C5	ItemTextQuery	handle_item_text_query	LoggedIn	Inplace
 0x32C6	OpenItem	handle_open_item	LoggedIn	Inplace
+0x32C7	ReadItem	handle_read_item	LoggedIn	Inplace
 0x32C8	ChangeBagSlotFlag	handle_unhandled_client_null_like_cpp	Authed	Inplace
 0x32C9	ChangeBankBagSlotFlag	handle_change_bank_bag_slot_flag	LoggedIn	Inplace
 0x32CA	SetInsertItemsLeftToRight	handle_set_insert_items_left_to_right	Authed	Inplace
 0x32D9	AdventureMapStartQuest	handle_adventure_map_start_quest	LoggedIn	ThreadUnsafe
 0x32DD	RequestWorldQuestUpdate	handle_request_world_quest_update	LoggedIn	ThreadUnsafe
+0x32DF	RemoveNewItem	handle_remove_new_item	LoggedIn	Inplace
 0x32FB	ReportServerLag	handle_client_telemetry_null_like_cpp	LoggedIn	ThreadUnsafe
 0x32FD	OfferPetition	handle_offer_petition	LoggedIn	ThreadUnsafe
+0x3300	RemoveGlyph	handle_remove_glyph	LoggedIn	ThreadUnsafe
 0x3488	SendTextEmote	handle_text_emote	LoggedIn	Inplace
 0x3489	SetSheathed	handle_set_sheathed	LoggedIn	Inplace
 0x348A	PetSetAction	handle_pet_set_action	LoggedIn	ThreadUnsafe
@@ -211,8 +215,10 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x34E0	SetFactionInactive	handle_set_faction_inactive	LoggedIn	ThreadUnsafe
 0x34E1	SetWatchedFaction	handle_set_watched_faction	LoggedIn	ThreadUnsafe
 0x34E2	DuelResponse	handle_duel_response	LoggedIn	ThreadUnsafe
+0x34E5	UnlearnSkill	handle_unlearn_skill	LoggedIn	Inplace
 0x34E7	CancelAutoRepeatSpell	handle_cancel_auto_repeat_spell	LoggedIn	Inplace
 0x34E8	FarSight	handle_far_sight	LoggedIn	ThreadUnsafe
+0x34EB	SocketGems	handle_socket_gems	LoggedIn	Inplace
 0x34EC	RepairItem	handle_repair_item	LoggedIn	Inplace
 0x34EE	GameObjUse	handle_game_obj_use	LoggedIn	Inplace
 0x34EF	GameObjReportUse	handle_game_obj_report_use	LoggedIn	Inplace
@@ -258,6 +264,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3545	CompleteCinematic	handle_complete_cinematic	LoggedIn	ThreadUnsafe
 0x3549	QuestGiverCloseQuest	handle_quest_giver_close_quest	LoggedIn	Inplace
 0x3552	LearnTalent	handle_learn_talent	LoggedIn	ThreadUnsafe
+0x3553	LearnPreviewTalents	handle_learn_preview_talents	LoggedIn	ThreadUnsafe
 0x355D	SetActionButton	handle_set_action_button	LoggedIn	ThreadUnsafe
 0x355E	SetAmmo	handle_set_ammo	LoggedIn	ThreadUnsafe
 0x3568	ShowingHelm	handle_showing_helm	LoggedIn	ThreadUnsafe
@@ -451,6 +458,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x37ED	ChatMessageRaidWarning	handle_chat_raid_warning	LoggedIn	ThreadUnsafe
 0x37EE	ChatAddonMessage	handle_chat_addon_message	LoggedIn	ThreadUnsafe
 0x37EF	ChatAddonMessageWhisper	handle_chat_addon_message_whisper	LoggedIn	ThreadUnsafe
+0x3994	WrapItem	handle_wrap_item	LoggedIn	ThreadUnsafe
 0x3995	UseEquipmentSet	handle_use_equipment_set	LoggedIn	Inplace
 0x3996	AutostoreBankItem	handle_autostore_bank_item	LoggedIn	Inplace
 0x3997	AutobankItem	handle_autobank_item	LoggedIn	Inplace
@@ -458,6 +466,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3999	AutoStoreBagItem	handle_auto_store_bag_item	LoggedIn	Inplace
 0x399A	SwapItem	handle_swap_item	LoggedIn	Inplace
 0x399B	SwapInvItem	handle_swap_inv_item	LoggedIn	Inplace
+0x399C	SplitItem	handle_split_item	LoggedIn	Inplace
 0x399D	AutoEquipItemSlot	handle_auto_equip_item_slot	LoggedIn	Inplace
 0x39E4	MoveStartForward	handle_movement_MoveStartForward	LoggedIn	ThreadSafe
 0x39E5	MoveStartBackward	handle_movement_MoveStartBackward	LoggedIn	ThreadSafe

@@ -36,6 +36,7 @@ pub use quest_failure::{
 #[path = "../unit_tests/application_rules_tests.rs"]
 mod application_rules_tests;
 mod session_lifecycle;
+mod skill_talent_ops;
 pub use continue_login::{
     ContinueLoginHostLikeCpp, PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP,
     PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP, PlayerLoginHookEventLikeCpp,
