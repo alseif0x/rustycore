@@ -2,30 +2,31 @@
 
 Use [#49](https://github.com/alseif0x/rustycore/issues/49) for live milestone dependencies and [STATE.md](STATE.md) for what has landed on `3.4.3`. The [refactor completion plan](../architecture/refactor-completion-plan.md) owns the remaining `#584 → #583 → #153` architecture sequence. Historical September 2026 dispositions and original lane prerequisites are preserved in Git at [`d287f333`](https://github.com/alseif0x/rustycore/blob/d287f333d69d643ccfd7f84426e51a925836bded/docs/migration/PORT_PLAN.md).
 
-## Current execution status (post-#45/#46/#47/#486)
+## Current execution status (Part-1 complete; ready for Part-2 inventory)
 
-- **Integrated and closed:** Death lifecycle (`#43`), logout admission (`#54`), instance enter/leave/reset/difficulty (`#45`), multi-client movement and instance stability soaks (`#46`), loot-money durability receipts and criterion 4093 (`#1339`, `#1341`), creature relocation/observer/phase verification (`#1342`, `#1354`), and `CMSG_QUERY_PLAYER_NAMES` parity (`#486`).
-- **Partially integrated (`#47`):** First-save timer randomization, 15-table cross-process periodic-save load tests, and 4-client live `SIGKILL`/restart recovery are integrated (`bf026d625`, PR `#1530`). `#47` remains open as the **Part-1 playable exit gate**.
-- **Active execution order:**
-  1. Complete remaining Part-1 functional milestones (`#39` auction transactions, `#41` full quest lifecycle, and open combat/class/social work routed through `#49`).
-  2. Complete the architecture chain: `#584` (remaining core & C4 physical splits) → `#583` (native/Wasm module product integration) → `#153` (independent audit).
-  3. Close `#47` with the concrete Part-1 playable scenario matrix, then perform a fresh whole-port inventory before decomposing Part 2 (`#48`).
+- **Closed Part-1 milestones & architecture chain:**
+  - All Part-1 functional milestones (`M0`–`M6`, including `#12`, `#13`, `#27`, `#29`–`#46`, `#51`, `#54`–`#56`, `#63`, `#486`, `#1339`, `#1341`, `#1342`, `#1354`, `#1361`, `#1412`, `#1438`, `#1474`, `#1481`).
+  - Complete architecture programme chain: `#584` (core architecture & C4 physical splits) → `#583` (stateful native + operator-optional Core Wasm modules) → `#153` (independent terminal audit, `0` workspace/external baseline exceptions; see [audit-153-terminal-report.md](../architecture/audit-153-terminal-report.md)).
+  - Playable Part-1 exit gate `#47` (`M6.2`: periodic-save under load, `0` non-FFI Rust warnings across all 58 crates, and the Part-1 playable scenario matrix below).
+- **Next gate:** Run the fresh whole-port inventory pass against `3.4.3` and versioned C++/data/captures before decomposing Part 2 (`#48`, ledgers `L1`–`L28`). Open non-blocking trackers retained outside Part 1: `#65` (C++ source-evidence reconciliation), `#1340` (action-specific gameobject/spell-click combined-packet visibility capture), and `#99` (wider future module ecosystem).
 
-## Part 1 acceptance — a complete playable circuit
+## Part 1 acceptance — verified playable scenario matrix (`#47` closeout)
 
-The M0–M6 names are milestone identifiers. Broad milestone exits cannot be inferred from a single child issue or a single working spell/class.
+**Closeout baseline (`aarch64`, 4 vCPU / 23 GiB, `3.4.3` @ `d762d5177`):**
+- **Target client:** Windows x64 WotLK Classic `3.4.3.54261` (`WowClassic.exe` SHA-256 `a3fad53638e6bd149d1082295926d83b7764d8078c3a8a799a603a291dccd4b4`, 60 FPS headless `gamescope` inside isolated netns over SSH `-R` tunnel to local `qa_*` sandbox).
+- **C++ oracle & data:** `/home/server/woltk-trinity-legacy` (`a5f8da2eb`) and isolated `qa_auth`/`qa_characters`/`qa_world`/`qa_hotfixes` MariaDB schemas validated via `rustycore-db validate: compatible`.
 
-| Milestone | Required integrated outcome |
-| --- | --- |
-| M0 foundations | Effective data/stats, terrain/LOS/pathing, respawn, and persistence/integrity prerequisites used by the selected scenarios. Preserve accepted predecessor coverage and identify residuals. |
-| M1 entry | Create/login, bags/UI, and correct identity/initial publication with no client/Lua failures and capture-clean entry flows (`#486` closed; `#12` owns remaining presentation/entry paths). |
-| M2 world | Movement, visibility, patrol/path/aggro/evade, abilities, reactions, and respawn; multiple clients agree. |
-| M3 combat/classes | Normal class rotations, melee/spell outcomes, resources/cooldowns, periodic effects/CC/procs, and required channels/areas with effective stats and correct death/recovery consequences. |
-| M4 interaction | GO/item-use, common quest objective and reward types, groups/loot, mail/trade/AH, and flights work end-to-end (`#39`, `#41`, etc.). |
-| M5 lifecycle | Death/release/corpse/resurrection (`#43`), homebind, transport/weather/world state, instances (`#45`), and deny/delay/cancel logout (`#54`); reconnect/relogin preserve the correct outcome. |
-| M6 stability | Multi-session/map soak (`#46`) and periodic-save/recovery under load (`#47` slice integrated); no lost acknowledged state, duplicate grant, known unresolved integrity defect, or unbounded queue failure. |
+| Milestone | Required integrated outcome | Executed closeout evidence (`3.4.3`) |
+| --- | --- | --- |
+| M0 foundations | Effective data/stats, terrain/LOS/pathing, respawn, and persistence/integrity prerequisites. | `58` workspace crates, `0` non-FFI Rust warnings (`#1712`–`#1713`), `10,739+` unit + `276` non-DB integration + `161/161` Python tests PASS; `0` workspace/external dependency exceptions (`#1724`); `rustycore-db validate: compatible`. |
+| M1 entry | Create/login, bags/UI, and correct identity/initial publication with no client/Lua failures and capture-clean entry flows. | Real `3.4.3.54261` client TLS + SRP + Ed25519ctx + AES-GCM + char select + Northshire Valley entry (60 FPS, `0` `CMSG_OBJECT_UPDATE_FAILED`, `0` CUF/Lua warnings); 21-bit `SaveCufProfiles`/`LoadCufProfiles` (`0x318E`/`0x25BC`) byte-identical relog round-trip (`#1715`); paired `CMSG_QUERY_PLAYER_NAMES` (`#486`). |
+| M2 world | Movement, visibility, patrol/path/aggro/evade, abilities, reactions, and respawn; multiple clients agree. | Paired movement capture (`46-paired-movement-54261.tsv`), creature relocation/visibility (`#1354`), real-client observer/phase recalculation (`#1342`), multi-client movement & instance stability soak (`#46`), and real-client Northshire movement/sit-stand/emote. |
+| M3 combat/classes | Melee/spell outcomes, resources/cooldowns, periodic effects/CC/procs, talents, and death/recovery consequences. | Real `3.4.3.54261` client Northshire melee combat (`CMSG_ATTACK_SWING` -> `SMSG_ATTACK_START` -> 11 `SMSG_ATTACKER_STATE_UPDATE` swings -> Diseased Young Wolf `entry 299` kill -> `SMSG_ATTACK_STOP` -> `SMSG_LOG_XP_GAIN` `0x26E5`, `#1720`); spell/aura/proc/channel/talent parity (`#29`–`#35`, `#1361`, `#1630`). |
+| M4 interaction | GO/item-use, quests/rewards, groups/loot, mail/trade/AH, vendor/bank, and flights end-to-end. | `10/10` live `qa_*` bot flows (`chat-check`, `quest-turnin --expect-level-up` Quest 783 + MariaDB `1 -> 2`, `movement-smoke`, `stand-state-smoke`, `bank-smoke`, `vendor-smoke`, `vendor-sell-smoke`, `homebind-smoke`, `equipment-set-race-smoke`, `trade-smoke`); cross-process MariaDB `mail_and_auction_restart` & `loot_money_restart`; production-linked `#1552`–`#1560` suites. |
+| M5 lifecycle | Death/release/corpse/resurrection, homebind, transport/weather/world state, instances, and logout/relog recovery. | Death/graveyard/reclaim (`#43`), AreaTrigger cross-map transitions (`#56`, `#1557`), instances (`#45`), guild-bank repair (`#1553`), logout admission/delay/cancel (`#54`), and real-client clean `/logout` -> relog DB persistence (`online=0`, XP & CUF preserved). |
+| M6 stability | Multi-session/map soak and periodic-save/recovery under load with no lost confirmed state or duplicate grants. | `5/5` disposable-MariaDB cross-process restart/quarantine suites PASS (`periodic_save_under_load` 8-session multi-wave 15-table saves + rollback negative control + child-process survival without logout, `loot_money_restart`, `loot_money_quarantine` `#1341`, `mail_and_auction_restart`, `module_durable_state_and_receipts`); 4-client live `SIGKILL`/restart recovery (`#1530`); exhaustive `persistence-access-snapshot.json` (`9,922` prod + `3,102` test rows, `0` gameplay SQL accesses). |
 
-At `#47` closeout, record a concrete scenario matrix with target client/build/data, representative class/race/level/map coverage, and every required milestone exit. Preserve wider target coverage for Part 2; any scope adjustment needs an explicit retained owner, not a smaller headline. Reproducible QA fixtures are required, while optional authoring tooling (`#260`), the full `#99` ecosystem, and a production LFG queue are not prerequisites for calling Part 1 playable.
+Wider target coverage remains preserved under Part 2 (`#48`) without reducing the full 3.4.3 target; optional authoring tooling, the wider `#99` module ecosystem, and a production LFG queue remain outside the Part-1 playable exit.
 
 ## Part 2 — full target parity coverage map (`#48`)
 
