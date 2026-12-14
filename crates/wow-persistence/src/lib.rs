@@ -19,6 +19,7 @@
 //! `docs/migration/player-lifecycle-persistence-contract.md` (#187).
 
 mod auction;
+mod guild;
 mod catalogs;
 mod character_administration;
 mod hotfix;
@@ -44,6 +45,12 @@ pub use auction::{
     AuctionCancelPersistenceRequestLikeCpp, AuctionExpirePersistenceRequestLikeCpp,
     AuctionHousePersistencePortLikeCpp, AuctionPersistenceOutcomeLikeCpp,
     AuctionSellPersistenceRequestLikeCpp, LoadedAuctionRowLikeCpp,
+};
+pub use guild::{
+    GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
+    GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
+    LoadedGuildBankRightRowLikeCpp, LoadedGuildEventLogRowLikeCpp, LoadedGuildMemberRowLikeCpp,
+    LoadedGuildRankRowLikeCpp, LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
 };
 pub use mail::{
     MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,

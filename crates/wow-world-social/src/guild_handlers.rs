@@ -158,7 +158,7 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
             return;
         }
 
-        if self.accept_guild_invite_in_registry_like_cpp() {
+        if self.accept_guild_invite_in_registry_like_cpp().await {
             return;
         }
         self.accept_guild_invitation_like_cpp();
