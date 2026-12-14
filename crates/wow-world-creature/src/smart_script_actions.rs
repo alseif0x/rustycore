@@ -1,0 +1,588 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.14 SmartAI creature & map-level action executor
+//! (`SmartScript.cpp`, L7 / #48):
+//! - Direct creature actions: `Morph`, `Mount`, `SetSheath`, `SetUnitFieldBytes1`,
+//!   `SetRoot`, `SetVisibility`, `RemoveAurasFromSpell`, `SetHomePos`,
+//!   `ForceDespawn`, `AddThreat`, `AttackStart`, `FleeForAssist`, `PlayAnimKit`,
+//!   `KillUnit` (self).
+//! - Map-level actions (executed inside the map lock after per-creature passes):
+//!   `MoveToPos` (relocate + `MovementInform`), `CallForHelp` (pull nearby
+//!   friendly creatures into combat), `DoAction` (`ActionDone`), `SetData` (`DataSet`).
+
+use std::collections::HashMap;
+
+use wow_ai::{SmartActionOutput, SmartEventType, SmartTargetType};
+use wow_constants::movement::MovementFlag;
+use wow_constants::unit::{SheathState, UnitFlags, UnitStandStateType};
+use wow_core::{ObjectGuid, Position};
+use wow_entities::Creature;
+use wow_map::MapManager;
+use wow_packet::ServerPacket;
+use wow_packet::packets::misc::{SetAiAnimKit, SetMeleeAnimKit, SetMovementAnimKit};
+use wow_world_core::session::connection_identity::unix_now;
+use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
+
+use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
+use crate::smart_script_runtime::{
+    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptTickSummaryLikeCpp,
+    apply_smart_action_to_creature, build_event_context,
+};
+
+/// C++ `POINT_MOTION_TYPE` (`MotionMaster.h`: 8), passed as `var0` to `SMART_EVENT_MOVEMENTINFORM`.
+const POINT_MOTION_TYPE_LIKE_CPP: u32 = 8;
+
+/// Convert C++ `UNIT_STAND_STATE_*` byte (`0..=9`) into `UnitStandStateType`.
+pub(crate) fn stand_state_from_byte_like_cpp(byte: u8) -> UnitStandStateType {
+    match byte {
+        1 => UnitStandStateType::Sit,
+        2 => UnitStandStateType::SitChair,
+        3 => UnitStandStateType::Sleep,
+        4 => UnitStandStateType::SitLowChair,
+        5 => UnitStandStateType::SitMediumChair,
+        6 => UnitStandStateType::SitHighChair,
+        7 => UnitStandStateType::Dead,
+        8 => UnitStandStateType::Kneel,
+        9 => UnitStandStateType::Submerged,
+        _ => UnitStandStateType::Stand,
+    }
+}
+
+/// Convert C++ `SheathState` integer (`0..=2`) into `SheathState`.
+pub(crate) fn sheath_state_from_u32_like_cpp(sheath: u32) -> SheathState {
+    match sheath {
+        1 => SheathState::Melee,
+        2 => SheathState::Ranged,
+        _ => SheathState::Unarmed,
+    }
+}
+
+fn broadcast_creature_packet_to_nearby_recipients(
+    creature_pos: Position,
+    map_id: u16,
+    instance_id: u32,
+    range: f32,
+    bytes: Vec<u8>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let dist_sq = range.max(60.0).powi(2);
+    for recipient in recipients {
+        if recipient.is_in_world
+            && recipient.map_id == map_id
+            && recipient.instance_id == instance_id
+            && recipient.position.distance_sq(&creature_pos) <= dist_sq
+        {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                registration: recipient.registration,
+                recipient_guid: recipient.guid,
+                packet_bytes: bytes.clone(),
+            });
+        }
+    }
+}
+
+/// Apply extended creature-local SmartAI actions (`SmartScript.cpp`) directly to
+/// `creature`. Any cross-entity or map-level action is returned as `Some(action)`
+/// so the map-level pass can process or defer it cleanly.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_extended_creature_smart_action_like_cpp(
+    creature: &mut Creature,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    action: SmartActionOutput,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) -> Option<SmartActionOutput> {
+    match action {
+        SmartActionOutput::Morph { model_id, .. } => {
+            if model_id != 0 {
+                creature.unit_mut().set_display_id(model_id, false);
+            } else if let Ok(native) = u32::try_from(creature.unit().data().native_display_id)
+                && native != 0
+            {
+                creature.unit_mut().set_display_id(native, false);
+            }
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::Mount { model_id, .. } => {
+            creature.unit_mut().set_mount_display_id(model_id);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetSheath { sheath } => {
+            creature
+                .unit_mut()
+                .set_sheath_like_cpp(sheath_state_from_u32_like_cpp(sheath));
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetUnitFieldBytes1 { apply, bytes, .. } => {
+            let stand_byte = (bytes & 0xFF) as u8;
+            let vis_byte = ((bytes >> 16) & 0xFF) as u8;
+            let anim_byte = ((bytes >> 24) & 0xFF) as u8;
+            let unit = creature.unit_mut();
+            if apply {
+                if stand_byte != 0 {
+                    unit.set_stand_state_like_cpp(stand_state_from_byte_like_cpp(stand_byte));
+                }
+                if vis_byte != 0 {
+                    let cur = unit.vis_flags_like_cpp();
+                    unit.replace_all_vis_flags_like_cpp(cur | vis_byte);
+                }
+                if anim_byte != 0 {
+                    unit.set_anim_tier_like_cpp(anim_byte);
+                }
+            } else {
+                if stand_byte != 0 {
+                    unit.set_stand_state_like_cpp(UnitStandStateType::Stand);
+                }
+                if vis_byte != 0 {
+                    let cur = unit.vis_flags_like_cpp();
+                    unit.replace_all_vis_flags_like_cpp(cur & !vis_byte);
+                }
+                if anim_byte != 0 {
+                    unit.set_anim_tier_like_cpp(0);
+                }
+            }
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetRoot { root } => {
+            let unit = creature.unit_mut();
+            let mut mov = unit.movement_flags_like_cpp();
+            mov.set(MovementFlag::ROOT, root);
+            unit.set_movement_flags_like_cpp(mov);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetVisibility { visible } => {
+            let unit = creature.unit_mut();
+            let mut flags = unit.unit_flags_like_cpp();
+            flags.set(UnitFlags::UNINTERACTIBLE, !visible);
+            unit.set_unit_flags_like_cpp(flags);
+            unit.set_invisible_due_to_despawn_like_cpp(!visible);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::RemoveAurasFromSpell {
+            spell_id, charges, ..
+        } => {
+            let to_remove: Vec<_> = creature
+                .unit()
+                .subsystems()
+                .auras
+                .applied_auras
+                .iter()
+                .copied()
+                .filter(|r| spell_id == 0 || r.spell_id == spell_id)
+                .collect();
+            if !to_remove.is_empty() {
+                let auras = &mut creature.unit_mut().subsystems_mut().auras;
+                let max_remove = if charges > 0 { charges } else { u32::MAX };
+                for (removed_count, aura_ref) in to_remove.into_iter().enumerate() {
+                    if (removed_count as u32) >= max_remove {
+                        break;
+                    }
+                    auras.unapply_aura(aura_ref, 1);
+                }
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::SetHomePos { target } => {
+            let pos = if target.position.x != 0.0
+                || target.position.y != 0.0
+                || target.position.z != 0.0
+            {
+                target.position
+            } else {
+                creature.position()
+            };
+            creature.set_ai_home_position(pos);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::ForceDespawn {
+            delay_ms,
+            respawn_secs,
+            ..
+        } => {
+            let _ = creature.forced_despawn_runtime(delay_ms, respawn_secs, unix_now());
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::AddThreat { add, target } => {
+            let victim = target.invoker.or_else(|| creature.unit().attacking());
+            if let Some(victim_guid) = victim
+                && add != 0
+            {
+                creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .add_threat(victim_guid, add as f32);
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::AttackStart { target } => {
+            if let Some(victim_guid) = target.invoker {
+                let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                let _ = combat.set_in_combat_with(victim_guid, false, false);
+                combat.add_threat(victim_guid, 1.0);
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::FleeForAssist { .. } => {
+            let unit = creature.unit_mut();
+            let flags = unit.unit_flags_like_cpp() | UnitFlags::FLEEING;
+            unit.set_unit_flags_like_cpp(flags);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::PlayAnimKit {
+            anim_kit_id,
+            kit_type,
+            ..
+        } => {
+            if anim_kit_id != 0 && !recipients.is_empty() {
+                let kit_id = anim_kit_id.min(u32::from(u16::MAX)) as u16;
+                let bytes = match kit_type {
+                    2 => SetMovementAnimKit {
+                        unit: guid,
+                        anim_kit_id: kit_id,
+                    }
+                    .to_bytes(),
+                    3 => SetMeleeAnimKit {
+                        unit: guid,
+                        anim_kit_id: kit_id,
+                    }
+                    .to_bytes(),
+                    _ => SetAiAnimKit {
+                        unit: guid,
+                        anim_kit_id: kit_id,
+                    }
+                    .to_bytes(),
+                };
+                broadcast_creature_packet_to_nearby_recipients(
+                    creature.position(),
+                    map_id,
+                    instance_id,
+                    catalogs.listen_range_yell,
+                    bytes,
+                    recipients,
+                    deliveries,
+                );
+            }
+            None
+        }
+        SmartActionOutput::KillUnit { ref target }
+            if target.target_type == SmartTargetType::Self_ =>
+        {
+            creature.unit_mut().set_health(0);
+            creature.combat_stop();
+            summary.state_mutations += 1;
+            None
+        }
+        other => Some(other),
+    }
+}
+
+/// Execute deferred map-level SmartAI actions (`MoveToPos`, `CallForHelp`,
+/// `DoAction`, `SetData`) while holding `map_guard` and `smart_runtime_state`.
+/// Remaining session/world-level actions stay in `summary.deferred_actions`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn execute_map_smart_actions_like_cpp(
+    map_guard: &mut MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    admitted_creatures: &[(u16, u32, ObjectGuid)],
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    creature_names: Option<&HashMap<u32, String>>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let store = catalogs.smart_scripts.as_ref();
+    let pending = std::mem::take(&mut summary.deferred_actions);
+    let mut still_deferred = Vec::new();
+
+    for (map_id, instance_id, guid, action) in pending {
+        match action {
+            SmartActionOutput::MoveToPos {
+                point_id, position, ..
+            } => {
+                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let diff_id = map_entry.difficulty() as u32;
+                let relocated = map_entry
+                    .map_mut()
+                    .relocate_map_object_like_cpp(guid, position)
+                    .is_ok();
+                if relocated {
+                    summary.state_mutations += 1;
+                    let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                        let entry = creature.entry();
+                        let spawn_id = creature.spawn_id();
+                        if let Some((rt, _)) =
+                            state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                        {
+                            let ctx = build_event_context(
+                                creature,
+                                creature.unit().attacking(),
+                                POINT_MOTION_TYPE_LIKE_CPP,
+                                point_id,
+                                diff_id,
+                            );
+                            let chained = rt.process_events_for(
+                                SmartEventType::MovementInform,
+                                &ctx,
+                                Some(store),
+                            );
+                            summary.events_processed += 1;
+                            for next in chained {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    next,
+                                    catalogs,
+                                    recipients,
+                                    creature_names,
+                                    deliveries,
+                                    summary,
+                                );
+                            }
+                        }
+                    });
+                }
+            }
+            SmartActionOutput::CallForHelp { radius, .. } => {
+                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let caller_info = map_entry.map().get_typed_creature(guid).and_then(|c| {
+                    let victim = c.unit().attacking()?;
+                    Some((c.position(), c.faction(), victim))
+                });
+                let Some((caller_pos, caller_faction, victim_guid)) = caller_info else {
+                    continue;
+                };
+                let radius_sq = radius.max(5.0).powi(2);
+                for &(c_map, c_inst, helper_guid) in admitted_creatures {
+                    if c_map != map_id || c_inst != instance_id || helper_guid == guid {
+                        continue;
+                    }
+                    let _ = map_entry
+                        .map_mut()
+                        .with_creature_mut_like_cpp(helper_guid, |helper| {
+                            if !helper.is_alive()
+                                || helper.is_in_combat()
+                                || helper.faction() != caller_faction
+                            {
+                                return;
+                            }
+                            if helper.position().distance_sq(&caller_pos) <= radius_sq {
+                                let combat = &mut helper.unit_mut().subsystems_mut().combat;
+                                let _ = combat.set_in_combat_with(victim_guid, false, false);
+                                combat.add_threat(victim_guid, 1.0);
+                                summary.state_mutations += 1;
+                            }
+                        });
+                }
+            }
+            SmartActionOutput::DoAction { action_id, target } => {
+                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let diff_id = map_entry.difficulty() as u32;
+                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                    let entry = creature.entry();
+                    let spawn_id = creature.spawn_id();
+                    if let Some((rt, _)) =
+                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                    {
+                        let ctx = build_event_context(
+                            creature,
+                            target.invoker,
+                            action_id,
+                            0,
+                            diff_id,
+                        );
+                        let chained =
+                            rt.process_events_for(SmartEventType::ActionDone, &ctx, Some(store));
+                        summary.events_processed += 1;
+                        for next in chained {
+                            apply_smart_action_to_creature(
+                                creature,
+                                map_id,
+                                instance_id,
+                                guid,
+                                next,
+                                catalogs,
+                                recipients,
+                                creature_names,
+                                deliveries,
+                                summary,
+                            );
+                        }
+                    }
+                });
+            }
+            SmartActionOutput::SetData {
+                field,
+                data,
+                target,
+            } => {
+                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let diff_id = map_entry.difficulty() as u32;
+                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                    let entry = creature.entry();
+                    let spawn_id = creature.spawn_id();
+                    if let Some((rt, _)) =
+                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                    {
+                        let ctx = build_event_context(
+                            creature,
+                            target.invoker,
+                            field,
+                            data,
+                            diff_id,
+                        );
+                        let chained =
+                            rt.process_events_for(SmartEventType::DataSet, &ctx, Some(store));
+                        summary.events_processed += 1;
+                        for next in chained {
+                            apply_smart_action_to_creature(
+                                creature,
+                                map_id,
+                                instance_id,
+                                guid,
+                                next,
+                                catalogs,
+                                recipients,
+                                creature_names,
+                                deliveries,
+                                summary,
+                            );
+                        }
+                    }
+                });
+            }
+            other => still_deferred.push((map_id, instance_id, guid, other)),
+        }
+    }
+
+    // Preserve any newly deferred actions emitted by chained events plus unhandled actions.
+    still_deferred.extend(summary.deferred_actions.drain(..));
+    summary.deferred_actions = still_deferred;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wow_ai::SmartTargetSpec;
+    use wow_core::guid::HighGuid;
+    use wow_entities::AppliedAuraRef;
+
+    #[test]
+    fn extended_creature_smart_actions_mutate_canonical_creature_state_like_cpp() {
+        let mut creature = Creature::new(false);
+        creature.unit_mut().set_display_id(100, true);
+        let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 50, 1);
+        let player_guid = ObjectGuid::create_player(0, 7);
+        let catalogs = CreatureTextCatalogsLikeCpp::default();
+        let mut deliveries = Vec::new();
+        let mut summary = SmartScriptTickSummaryLikeCpp::default();
+        let self_target = SmartTargetSpec {
+            target_type: SmartTargetType::Self_,
+            params: [0; 4],
+            position: Position::new(10.0, 20.0, 30.0, 1.5),
+            invoker: Some(player_guid),
+            stored: Vec::new(),
+        };
+
+        // Morph & Mount & Sheath & Root & Visibility & SetHomePos
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::Morph { entry: 0, model_id: 999 },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert_eq!(creature.unit().data().display_id, 999);
+
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::Morph { entry: 0, model_id: 0 },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert_eq!(creature.unit().data().display_id, 100);
+
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::Mount { entry: 0, model_id: 555 },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert_eq!(creature.unit().data().mount_display_id, 555);
+
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetSheath { sheath: 1 },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert_eq!(creature.unit().sheath_like_cpp(), SheathState::Melee);
+
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetRoot { root: true },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::ROOT));
+
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetVisibility { visible: false },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(creature.unit().unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE));
+
+        // RemoveAurasFromSpell
+        let aura = AppliedAuraRef::new(4242, player_guid, 0, 1);
+        creature.unit_mut().subsystems_mut().auras.applied_auras.push(aura);
+        assert_eq!(creature.unit().subsystems().auras.applied_auras.len(), 1);
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::RemoveAurasFromSpell {
+                spell_id: 4242,
+                charges: 0,
+                target: self_target.clone(),
+            },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(creature.unit().subsystems().auras.applied_auras.is_empty());
+
+        // AttackStart & AddThreat
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::AttackStart { target: self_target.clone() },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::AddThreat { add: 250, target: self_target },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(creature.unit().subsystems().combat.threat_value(player_guid).unwrap_or(0.0) >= 251.0);
+    }
+}

@@ -67,7 +67,7 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
 
     /// Ensure a creature has an initialized `SmartScriptRuntime` if the store
     /// defines scripts for its `-spawn_id` or `entry`. Returns `(runtime, newly_created)`.
-    fn ensure_runtime(
+    pub(crate) fn ensure_runtime(
         &mut self,
         key: (u16, u32, ObjectGuid),
         entry: u32,
@@ -130,7 +130,7 @@ fn apply_flag_mutation(current: u32, op: FlagMutationOp, mask: u32) -> u32 {
     }
 }
 
-fn build_event_context(
+pub(crate) fn build_event_context(
     creature: &Creature,
     invoker: Option<ObjectGuid>,
     var0: u32,
@@ -191,7 +191,7 @@ fn build_speaker(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn apply_smart_action_to_creature(
+pub(crate) fn apply_smart_action_to_creature(
     creature: &mut Creature,
     map_id: u16,
     instance_id: u32,
@@ -344,9 +344,16 @@ fn apply_smart_action_to_creature(
             });
         }
         other => {
-            summary
-                .deferred_actions
-                .push((map_id, instance_id, guid, other));
+            if let Some(remaining) =
+                crate::smart_script_actions::apply_extended_creature_smart_action_like_cpp(
+                    creature, map_id, instance_id, guid, other, catalogs, recipients, deliveries,
+                    summary,
+                )
+            {
+                summary
+                    .deferred_actions
+                    .push((map_id, instance_id, guid, remaining));
+            }
         }
     }
 }
@@ -615,6 +622,20 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     }
                 });
             }
+        }
+
+        // 7. Map-level deferred SmartAI actions (`MoveToPos`, `CallForHelp`, `DoAction`, `SetData`).
+        if !summary.deferred_actions.is_empty() {
+            crate::smart_script_actions::execute_map_smart_actions_like_cpp(
+                &mut map_guard,
+                &mut state,
+                &phases.admitted_creatures,
+                catalogs,
+                &recipients,
+                creature_names,
+                &mut deliveries,
+                &mut summary,
+            );
         }
     }
 
