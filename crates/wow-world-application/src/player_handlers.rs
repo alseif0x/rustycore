@@ -679,6 +679,57 @@ where
     })
 }
 
+fn handle_unlearn_skill_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_unlearn_skill(pkt)
+            .await;
+    })
+}
+
+fn handle_remove_glyph_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_remove_glyph(pkt)
+            .await;
+    })
+}
+
+fn handle_learn_preview_talents_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_learn_preview_talents(pkt)
+            .await;
+    })
+}
+
 /// Registers the player handlers on the packet registry.
 pub fn register_player_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -798,6 +849,27 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_stand_state_change",
         handler: handle_stand_state_change_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UnlearnSkill,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_unlearn_skill",
+        handler: handle_unlearn_skill_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::RemoveGlyph,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_remove_glyph",
+        handler: handle_remove_glyph_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::LearnPreviewTalents,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_learn_preview_talents",
+        handler: handle_learn_preview_talents_thunk::<S, C>,
     })?;
     Ok(())
 }

@@ -36,13 +36,13 @@ pub fn can_use_current_bank_with_access_like_cpp(
 }
 
 pub struct BankSlotFlagApplicationCxLikeCpp<'a> {
-    state: &'a mut InventoryState,
+    pub(crate) state: &'a mut InventoryState,
     interaction: &'a InteractionState,
     npc: NpcInteractionAccessLikeCpp<'a>,
-    inventory: OwnedInventoryAccessLikeCpp<'a>,
-    publication: PacketPublicationAccessLikeCpp<'a>,
-    item_store: Option<&'a std::sync::Arc<wow_data::ItemStore>>,
-    item_stats_store: Option<&'a std::sync::Arc<wow_data::ItemStatsStore>>,
+    pub(crate) inventory: OwnedInventoryAccessLikeCpp<'a>,
+    pub(crate) publication: PacketPublicationAccessLikeCpp<'a>,
+    pub(crate) item_store: Option<&'a std::sync::Arc<wow_data::ItemStore>>,
+    pub(crate) item_stats_store: Option<&'a std::sync::Arc<wow_data::ItemStatsStore>>,
 }
 
 impl<'a> BankSlotFlagApplicationCxLikeCpp<'a> {
@@ -155,6 +155,78 @@ where
     })
 }
 
+fn handle_split_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_split_item_like_cpp(pkt);
+    })
+}
+
+fn handle_socket_gems_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_socket_gems_like_cpp(pkt);
+    })
+}
+
+fn handle_read_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_read_item_like_cpp(pkt);
+    })
+}
+
+fn handle_remove_new_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_remove_new_item_like_cpp(pkt);
+    })
+}
+
+fn handle_wrap_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_wrap_item_like_cpp(pkt);
+    })
+}
+
+fn handle_use_critter_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .bank_slot_flag_handler_cx_like_cpp(catalogs)
+            .handle_use_critter_item_like_cpp(pkt);
+    })
+}
+
 pub fn register_bank_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
 ) -> Result<(), DuplicateHandlerRegistrationLikeCpp>
@@ -168,6 +240,48 @@ where
         processing: PacketProcessing::Inplace,
         handler_name: "handle_change_bank_bag_slot_flag",
         handler: thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SplitItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_split_item",
+        handler: handle_split_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SocketGems,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_socket_gems",
+        handler: handle_socket_gems_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ReadItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_read_item",
+        handler: handle_read_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::RemoveNewItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_remove_new_item",
+        handler: handle_remove_new_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::WrapItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_wrap_item",
+        handler: handle_wrap_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UseCritterItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_use_critter_item",
+        handler: handle_use_critter_item_thunk::<S, C>,
     })?;
     Ok(())
 }
