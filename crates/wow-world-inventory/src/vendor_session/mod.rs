@@ -53,7 +53,7 @@ pub use bank::{handle_banker_activate, handle_buy_bank_slot_with_prices_and_gene
 pub use buy::handle_buy_item_with_generator_like_cpp;
 pub use buyback::handle_buy_back_item_with_generator_like_cpp;
 #[cfg(any(test, feature = "test-fixtures"))]
-pub use catalog::update_vendor_item_current_count;
+pub use catalog::{update_vendor_item_current_count, vendor_item_current_count_like_cpp};
 pub use list_inventory::handle_list_inventory;
 pub use refund::handle_item_purchase_refund_with_generator_like_cpp;
 pub use repair::handle_repair_item_with_generator_like_cpp;

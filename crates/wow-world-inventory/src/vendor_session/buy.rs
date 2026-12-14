@@ -19,7 +19,7 @@ use wow_packet::packets::update::ItemEnchantmentValuesUpdate;
 
 use super::catalog::{
     item_turnin_persistence_rows_like_cpp, resolve_vendor_buy_item_by_cpp_slot,
-    update_vendor_item_current_count,
+    update_vendor_item_current_count, vendor_item_current_count_like_cpp,
 };
 use super::{PlayerConditionContextSourceLikeCpp, VendorSessionHostLikeCpp};
 use crate::vendor::{
@@ -231,7 +231,8 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         host.core().send_equip_error(result, None, None, 0, 0);
         return;
     }
-    let vendor_current_count = host.interaction_mut().vendor_item_current_count(
+    let vendor_current_count = vendor_item_current_count_like_cpp(
+        host,
         buy.vendor_guid,
         vendor_item.item_id,
         vendor_item.max_count,
@@ -371,7 +372,8 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
     // after acquiring the exclusive persistence guard to prevent TOCTOU races
     // across `.await` (D-H11).
     if vendor_item.max_count != 0 {
-        let vendor_current_count = host.interaction_mut().vendor_item_current_count(
+        let vendor_current_count = vendor_item_current_count_like_cpp(
+            host,
             buy.vendor_guid,
             vendor_item.item_id,
             vendor_item.max_count,

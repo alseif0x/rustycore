@@ -64,6 +64,7 @@ impl Creature {
             removed_dynamic_objects_from_grid_unload: Vec::new(),
             owned_area_triggers: Vec::new(),
             removed_area_triggers_from_grid_unload: Vec::new(),
+            vendor_item_counts: HashMap::new(),
             lifecycle_metadata: CreatureLifecycleMetadata::default(),
             runtime_state: CreatureRuntimeState::default(),
             ai_ownership: CreatureAiOwnershipState::default(),

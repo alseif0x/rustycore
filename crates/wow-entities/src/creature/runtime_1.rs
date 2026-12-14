@@ -598,6 +598,7 @@ impl Clone for Creature {
             removed_area_triggers_from_grid_unload: self
                 .removed_area_triggers_from_grid_unload
                 .clone(),
+            vendor_item_counts: self.vendor_item_counts.clone(),
             lifecycle_metadata: self.lifecycle_metadata.clone(),
             runtime_state: self.runtime_state.clone(),
             ai_ownership: self.ai_ownership.clone(),
