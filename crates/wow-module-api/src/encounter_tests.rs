@@ -371,3 +371,67 @@ fn registry_runtime_host_drives_login_logout_shutdown_and_portability_gates() {
         0
     );
 }
+
+#[test]
+fn registry_encounter_host_shares_runtime_advances_on_world_tick_and_cleans_timers_on_lifecycle() {
+    let registry = ModuleRegistry::new();
+    let id = ModuleId::new("boss.anomalus").unwrap();
+    let encounter = EncounterId {
+        map_id: 576,
+        instance_id: 7,
+        encounter_id: 26763,
+    };
+    let phase_key = StateKey::new("phase").unwrap();
+
+    // Registry's EncounterHost shares the exact same canonical ModuleRuntimeHost.
+    assert!(Arc::ptr_eq(
+        registry.runtime(),
+        registry.encounter_host().runtime()
+    ));
+
+    let mut step = registry.encounter_host().begin_step(&id, encounter);
+    step.compare_and_set_state(phase_key.clone(), None, StateValue::U64(1))
+        .unwrap();
+    let _t1 = step.schedule_timer("rift_phase", 500).unwrap();
+    let _t2 = step.schedule_timer("enrage", 1_500).unwrap();
+    assert_eq!(registry.encounter_host().pending_timer_count(), 2);
+    assert_eq!(
+        registry
+            .runtime()
+            .get_state(&id, &encounter.state_scope(), &phase_key),
+        Ok(Some(StateValue::U64(1)))
+    );
+
+    // Production world.update tick advances EncounterHost clock and fires due timers.
+    let _ = registry.dispatch_world_update_timed(&crate::WorldUpdateSnapshot::new(600, 1));
+    assert_eq!(registry.encounter_host().now_ms(), 600);
+    assert_eq!(registry.encounter_host().pending_timer_count(), 1);
+
+    // EncounterReset lifecycle event disposes BOTH encounter state and remaining pending timers.
+    let removed = registry.notify_lifecycle_event(StateLifecycleEvent::EncounterReset {
+        map_id: encounter.map_id,
+        instance_id: encounter.instance_id,
+        encounter_id: encounter.encounter_id,
+    });
+    assert_eq!(removed, 1);
+    assert_eq!(registry.encounter_host().pending_timer_count(), 0);
+    assert_eq!(
+        registry
+            .runtime()
+            .get_state(&id, &encounter.state_scope(), &phase_key),
+        Ok(None)
+    );
+
+    // MapInstanceDestroyed also clears both state and timers in that map instance.
+    let mut step2 = registry.encounter_host().begin_step(&id, encounter);
+    step2
+        .compare_and_set_state(phase_key.clone(), None, StateValue::U64(2))
+        .unwrap();
+    let _ = step2.schedule_timer("cleanup_check", 5_000).unwrap();
+    let removed_inst = registry.notify_lifecycle_event(StateLifecycleEvent::MapInstanceDestroyed {
+        map_id: 576,
+        instance_id: 7,
+    });
+    assert_eq!(removed_inst, 1);
+    assert_eq!(registry.encounter_host().pending_timer_count(), 0);
+}
