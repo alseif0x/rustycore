@@ -585,7 +585,7 @@ impl SmartScriptRuntime {
             SmartActionType::RemoveTimedEvent => self.timed_events.retain(|e| e.id != p[0]),
             SmartActionType::CallTimedActionList => {
                 if let Some(st) = store {
-                    let rows = st.get_script(p[0] as i32, SmartScriptType::TimedActionList);
+                    let rows = st.get_script(i64::from(p[0]), SmartScriptType::TimedActionList);
                     if !rows.is_empty() {
                         let events = rows
                             .iter()

@@ -61,11 +61,14 @@ use wow_world_core::session::directory::{
     PlayerCreatureTextRecipientLikeCpp, PlayerRegistration, PlayerRegistry,
 };
 
-/// Immutable creature-text and SmartAI talk catalogs shared across ticks.
+/// Immutable creature-text and SmartAI catalogs shared across ticks.
 #[derive(Clone)]
 pub struct CreatureTextCatalogsLikeCpp {
     pub texts: Arc<CreatureTextStoreLikeCpp>,
     pub smart_talks: Arc<SmartTalkCatalogLikeCpp>,
+    pub smart_scripts: Arc<wow_ai::SmartScriptStore>,
+    pub smart_runtime_state:
+        Arc<std::sync::Mutex<crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp>>,
     pub broadcast_texts: Option<Arc<BroadcastTextStore>>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -78,6 +81,10 @@ impl Default for CreatureTextCatalogsLikeCpp {
         Self {
             texts: Arc::new(CreatureTextStoreLikeCpp::default()),
             smart_talks: Arc::new(SmartTalkCatalogLikeCpp::default()),
+            smart_scripts: Arc::new(wow_ai::SmartScriptStore::default()),
+            smart_runtime_state: Arc::new(std::sync::Mutex::new(
+                crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
+            )),
             broadcast_texts: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -101,12 +108,28 @@ impl CreatureTextCatalogsLikeCpp {
         Self {
             texts,
             smart_talks,
+            smart_scripts: Arc::new(wow_ai::SmartScriptStore::default()),
+            smart_runtime_state: Arc::new(std::sync::Mutex::new(
+                crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
+            )),
             broadcast_texts,
             listen_range_say,
             listen_range_yell,
             listen_range_textemote,
             virtual_realm,
         }
+    }
+
+    #[must_use]
+    pub fn with_smart_scripts_like_cpp(mut self, smart_scripts: Arc<wow_ai::SmartScriptStore>) -> Self {
+        self.smart_scripts = smart_scripts;
+        self
+    }
+
+    #[must_use]
+    pub fn with_texts_like_cpp(mut self, texts: Arc<CreatureTextStoreLikeCpp>) -> Self {
+        self.texts = texts;
+        self
     }
 }
 
@@ -707,6 +730,17 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
+    if !catalogs.smart_scripts.is_empty() {
+        let smart_summary = crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
+            phases,
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            creature_names,
+        );
+        return smart_summary.packets_delivered;
+    }
     if catalogs.texts.is_empty() || catalogs.smart_talks.is_empty() {
         return 0;
     }

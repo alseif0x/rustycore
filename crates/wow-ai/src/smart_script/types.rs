@@ -634,7 +634,7 @@ impl SmartReactState {
 /// Complete `smart_scripts` row (`SmartScriptHolder`, `SmartScriptMgr.h:1622-1695`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SmartScriptHolder {
-    pub entry_or_guid: i32,
+    pub entry_or_guid: i64,
     pub source_type: SmartScriptType,
     pub event_id: u32,
     pub link: u32,
@@ -656,6 +656,54 @@ pub struct SmartScriptHolder {
 }
 
 impl SmartScriptHolder {
+    /// Construct a holder from decoded 32-column `world.smart_scripts` fields.
+    /// Returns `None` if `source_type` is outside `SmartScriptType::from_raw`.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn from_raw_columns(
+        entry_or_guid: i64,
+        source_type: u8,
+        event_id: u32,
+        link: u32,
+        difficulties: Vec<u32>,
+        event_type: u8,
+        event_phase_mask: u32,
+        event_chance: u32,
+        event_flags: u32,
+        event_params: [u32; 5],
+        event_param_string: String,
+        action_type: u8,
+        action_params: [u32; 7],
+        target_type: u8,
+        target_params: [u32; 4],
+        target_x: f32,
+        target_y: f32,
+        target_z: f32,
+        target_o: f32,
+    ) -> Option<Self> {
+        Some(Self {
+            entry_or_guid,
+            source_type: SmartScriptType::from_raw(source_type)?,
+            event_id,
+            link,
+            difficulties,
+            event_type,
+            event_phase_mask,
+            event_chance,
+            event_flags,
+            event_params,
+            event_param_string,
+            action_type,
+            action_params,
+            target_type,
+            target_params,
+            target_x,
+            target_y,
+            target_z,
+            target_o,
+        })
+    }
+
     #[must_use]
     pub fn event(&self) -> Option<SmartEventType> {
         SmartEventType::from_raw(self.event_type)
@@ -675,7 +723,7 @@ impl SmartScriptHolder {
 /// Immutable startup-loaded `smart_scripts` catalog (`SmartAIMgr::mEventMap`).
 #[derive(Clone, Debug, Default)]
 pub struct SmartScriptStore {
-    scripts: HashMap<(i32, SmartScriptType), Vec<SmartScriptHolder>>,
+    scripts: HashMap<(i64, SmartScriptType), Vec<SmartScriptHolder>>,
     total_rows: usize,
 }
 
@@ -683,7 +731,7 @@ impl SmartScriptStore {
     #[must_use]
     pub fn from_rows(rows: Vec<SmartScriptHolder>) -> Self {
         let total_rows = rows.len();
-        let mut scripts: HashMap<(i32, SmartScriptType), Vec<SmartScriptHolder>> = HashMap::new();
+        let mut scripts: HashMap<(i64, SmartScriptType), Vec<SmartScriptHolder>> = HashMap::new();
         for row in rows {
             scripts
                 .entry((row.entry_or_guid, row.source_type))
@@ -715,7 +763,7 @@ impl SmartScriptStore {
     }
 
     #[must_use]
-    pub fn get_script(&self, entry_or_guid: i32, source_type: SmartScriptType) -> &[SmartScriptHolder] {
+    pub fn get_script(&self, entry_or_guid: i64, source_type: SmartScriptType) -> &[SmartScriptHolder] {
         self.scripts
             .get(&(entry_or_guid, source_type))
             .map(Vec::as_slice)
@@ -725,7 +773,7 @@ impl SmartScriptStore {
     /// C++ `SmartScript::InstallTemplate`: prefer per-spawn negative GUID script over entry template.
     #[must_use]
     pub fn get_script_for_creature(&self, entry: u32, spawn_id: u64) -> &[SmartScriptHolder] {
-        if let Ok(neg_guid) = i32::try_from(spawn_id).map(|g| -g)
+        if let Ok(neg_guid) = i64::try_from(spawn_id).map(|g| -g)
             && neg_guid < 0
         {
             let per_guid = self.get_script(neg_guid, SmartScriptType::Creature);
@@ -733,13 +781,18 @@ impl SmartScriptStore {
                 return per_guid;
             }
         }
-        self.get_script(entry as i32, SmartScriptType::Creature)
+        self.get_script(i64::from(entry), SmartScriptType::Creature)
+    }
+
+    #[must_use]
+    pub fn has_script_for_creature(&self, entry: u32, spawn_id: u64) -> bool {
+        !self.get_script_for_creature(entry, spawn_id).is_empty()
     }
 
     /// C++ `SmartScript::InstallTemplate` for GameObjects.
     #[must_use]
     pub fn get_script_for_gameobject(&self, entry: u32, spawn_id: u64) -> &[SmartScriptHolder] {
-        if let Ok(neg_guid) = i32::try_from(spawn_id).map(|g| -g)
+        if let Ok(neg_guid) = i64::try_from(spawn_id).map(|g| -g)
             && neg_guid < 0
         {
             let per_guid = self.get_script(neg_guid, SmartScriptType::GameObject);
@@ -747,6 +800,6 @@ impl SmartScriptStore {
                 return per_guid;
             }
         }
-        self.get_script(entry as i32, SmartScriptType::GameObject)
+        self.get_script(i64::from(entry), SmartScriptType::GameObject)
     }
 }

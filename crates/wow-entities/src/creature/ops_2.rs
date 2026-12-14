@@ -263,6 +263,10 @@ impl Creature {
     pub const fn trainer_class_like_cpp(&self) -> u8 {
         self.ai_ownership.trainer_class
     }
+    pub fn set_npc_flags_runtime_like_cpp(&mut self, npc_flags: u32) {
+        self.ai_ownership.npc_flags = npc_flags;
+        self.unit.set_npc_flags_like_cpp(npc_flags);
+    }
     pub fn set_npc_flags2_runtime_like_cpp(&mut self, npc_flags2: u32) {
         self.ai_ownership.npc_flags2 = npc_flags2;
         self.unit.set_npc_flags2_like_cpp(npc_flags2);

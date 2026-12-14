@@ -84,6 +84,15 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
             inputs.now,
             &mut outcome.lifecycle,
         );
+        outcome.admitted_diff_ms = admission.diff_ms;
+        outcome.admitted_creatures = selection
+            .iter()
+            .filter_map(|obj| {
+                u16::try_from(obj.map_id)
+                    .ok()
+                    .map(|m| (m, obj.instance_id, obj.creature_guid))
+            })
+            .collect();
     }
     submit_respawns(&mut outcome.lifecycle.respawn_db_mutations);
     {
