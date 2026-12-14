@@ -172,6 +172,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_MILLING
             | effect_types::SPELL_EFFECT_GIVE_CURRENCY
             | effect_types::SPELL_EFFECT_DESTROY_ITEM
+            | effect_types::SPELL_EFFECT_SKILL_STEP
+            | effect_types::SPELL_EFFECT_LEARN_PET_SPELL
+            | effect_types::SPELL_EFFECT_PICKPOCKET
+            | effect_types::SPELL_EFFECT_SKINNING
+            | effect_types::SPELL_EFFECT_FEED_PET
+            | effect_types::SPELL_EFFECT_RESURRECT_PET
+            | effect_types::SPELL_EFFECT_SKILL
+            | effect_types::SPELL_EFFECT_SEND_TAXI
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
             | effect_types::SPELL_EFFECT_CHARGE

@@ -71,6 +71,7 @@ mod farsight;
 mod item_effects;
 mod nearby_entry;
 mod overloads;
+mod pet_and_skill_effects;
 mod player_effects;
 mod post_spell_go;
 mod preparation;
