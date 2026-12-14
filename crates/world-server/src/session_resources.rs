@@ -330,8 +330,8 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) game_event_quest_complete_tx: flume::Sender<GameEventQuestCompleteCommandLikeCpp>,
     /// Shared registry of all active groups.
     pub(super) group_registry: Arc<GroupRegistry>,
-    /// Pending party invites: invited_guid → inviter_guid.
     pub(super) pending_invites: Arc<PendingInvites>,
+    pub(super) guild_registry: Arc<wow_social::guild::GuildRegistry>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
     pub(super) reputation_rates: ReputationRatesLikeCpp,
@@ -620,9 +620,9 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
             Arc::clone(&self.group_registry),
             Arc::clone(&self.pending_invites),
         );
-        wow_world_core::session::SessionHubHostLikeCpp::core_mut(session)
-            .directory
-            .auction_house = Some(Arc::clone(&self.auction_house));
+        let dir = &mut wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory;
+        dir.guild_registry = Some(Arc::clone(&self.guild_registry));
+        dir.auction_house = Some(Arc::clone(&self.auction_house));
     }
 }
 

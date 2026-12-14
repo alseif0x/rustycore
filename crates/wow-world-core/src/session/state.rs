@@ -100,6 +100,8 @@ pub struct SessionDirectory {
     pub group_registry: Option<Arc<GroupRegistry>>,
     /// Pending party invites: invited_guid → inviter_guid.
     pub pending_invites: Option<Arc<PendingInvites>>,
+    /// Shared canonical guild registry (#48 P2.1).
+    pub guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
     /// Shared canonical Auction House manager (#39).
     pub auction_house: Option<Arc<crate::auction::AuctionHouseMgrLikeCpp>>,
 }

@@ -31,7 +31,7 @@ use crate::SessionSocialLimits;
 /// Borrowed inputs of one guild invitation handler invocation.
 pub struct GuildHandlerCxLikeCpp<'a> {
     social: &'a mut SessionSocialLimits,
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
 }
 
 impl<'a> GuildHandlerCxLikeCpp<'a> {
@@ -145,6 +145,7 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_guild_decline_invitation(&mut self, _pkt: WorldPacket) {
+        self.decline_guild_invite_in_registry_like_cpp();
         self.decline_guild_invitation_like_cpp();
     }
 
@@ -157,6 +158,9 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
             return;
         }
 
+        if self.accept_guild_invite_in_registry_like_cpp() {
+            return;
+        }
         self.accept_guild_invitation_like_cpp();
     }
 }
@@ -258,7 +262,218 @@ where
     })
 }
 
-/// Registers the guild invitation handlers on the packet registry.
+fn handle_query_guild_info_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_query_guild_info(pkt).await })
+}
+fn handle_guild_get_roster_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_get_roster(pkt).await })
+}
+fn handle_guild_get_ranks_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_get_ranks(pkt).await })
+}
+fn handle_guild_event_log_query_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_event_log_query(pkt)
+            .await
+    })
+}
+fn handle_guild_permissions_query_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_permissions_query(pkt)
+            .await
+    })
+}
+fn handle_guild_invite_by_name_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_invite_by_name(pkt)
+            .await
+    })
+}
+fn handle_guild_auto_decline_invitation_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_auto_decline_invitation(pkt)
+            .await
+    })
+}
+fn handle_guild_leave_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_leave(pkt).await })
+}
+fn handle_guild_officer_remove_member_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_officer_remove_member(pkt)
+            .await
+    })
+}
+fn handle_guild_promote_member_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_promote_member(pkt)
+            .await
+    })
+}
+fn handle_guild_demote_member_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_demote_member(pkt)
+            .await
+    })
+}
+fn handle_guild_assign_member_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_assign_member_rank(pkt)
+            .await
+    })
+}
+fn handle_guild_set_guild_master_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_set_guild_master(pkt)
+            .await
+    })
+}
+fn handle_guild_delete_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_delete(pkt).await })
+}
+fn handle_guild_update_motd_text_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_update_motd_text(pkt)
+            .await
+    })
+}
+fn handle_guild_update_info_text_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_update_info_text(pkt)
+            .await
+    })
+}
+fn handle_guild_set_member_note_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_set_member_note(pkt)
+            .await
+    })
+}
+fn handle_guild_add_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_add_rank(pkt).await })
+}
+fn handle_guild_delete_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_delete_rank(pkt)
+            .await
+    })
+}
+fn handle_guild_shift_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_shift_rank(pkt).await })
+}
+fn handle_guild_set_rank_permissions_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_set_rank_permissions(pkt)
+            .await
+    })
+}
+fn handle_save_guild_emblem_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_save_guild_emblem(pkt).await })
+}
+
+/// Registers the guild handlers on the packet registry.
 pub fn register_guild_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
 ) -> Result<(), DuplicateHandlerRegistrationLikeCpp>
@@ -300,6 +515,160 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_guild_bank_remaining_withdraw_money_query",
         handler: handle_guild_bank_remaining_withdraw_money_query_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::QueryGuildInfo,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_query_guild_info",
+        handler: handle_query_guild_info_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildGetRoster,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_get_roster",
+        handler: handle_guild_get_roster_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildGetRanks,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_get_ranks",
+        handler: handle_guild_get_ranks_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildEventLogQuery,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_event_log_query",
+        handler: handle_guild_event_log_query_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildPermissionsQuery,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_permissions_query",
+        handler: handle_guild_permissions_query_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildInviteByName,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_invite_by_name",
+        handler: handle_guild_invite_by_name_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildAutoDeclineInvitation,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_auto_decline_invitation",
+        handler: handle_guild_auto_decline_invitation_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildLeave,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_leave",
+        handler: handle_guild_leave_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildOfficerRemoveMember,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_officer_remove_member",
+        handler: handle_guild_officer_remove_member_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildPromoteMember,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_promote_member",
+        handler: handle_guild_promote_member_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildDemoteMember,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_demote_member",
+        handler: handle_guild_demote_member_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildAssignMemberRank,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_assign_member_rank",
+        handler: handle_guild_assign_member_rank_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildSetGuildMaster,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_set_guild_master",
+        handler: handle_guild_set_guild_master_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildDelete,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_delete",
+        handler: handle_guild_delete_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildUpdateMotdText,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_update_motd_text",
+        handler: handle_guild_update_motd_text_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildUpdateInfoText,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_update_info_text",
+        handler: handle_guild_update_info_text_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildSetMemberNote,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_set_member_note",
+        handler: handle_guild_set_member_note_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildAddRank,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_add_rank",
+        handler: handle_guild_add_rank_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildDeleteRank,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_delete_rank",
+        handler: handle_guild_delete_rank_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildShiftRank,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_shift_rank",
+        handler: handle_guild_shift_rank_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GuildSetRankPermissions,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_guild_set_rank_permissions",
+        handler: handle_guild_set_rank_permissions_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SaveGuildEmblem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_save_guild_emblem",
+        handler: handle_save_guild_emblem_thunk::<S, C>,
     })?;
     Ok(())
 }

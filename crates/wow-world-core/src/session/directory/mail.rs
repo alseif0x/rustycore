@@ -25,7 +25,66 @@ pub struct OnlineMailRecipientLikeCpp {
     pub registration: PlayerRegistration,
 }
 
+/// Owned projection for an online guild-invite target resolved from [`PlayerRegistry`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnlineGuildTargetLikeCpp {
+    pub guid: ObjectGuid,
+    pub name: String,
+    pub race: u8,
+    pub auto_decline_guild_invites: bool,
+    pub registration: PlayerRegistration,
+}
+
 impl PlayerRegistry {
+    /// Resolve one connected guild-invite target by case-insensitive character name.
+    #[must_use]
+    pub fn guild_invite_target_by_name_like_cpp(
+        &self,
+        player_name: &str,
+    ) -> Option<OnlineGuildTargetLikeCpp> {
+        let found = self.entries.iter().find_map(|entry| {
+            entry
+                .identity
+                .player_name
+                .eq_ignore_ascii_case(player_name)
+                .then(|| {
+                    (
+                        *entry.key(),
+                        entry.generation,
+                        entry.identity.player_name.clone(),
+                        entry.identity.race,
+                        entry.placement.map_id,
+                        entry.placement.instance_id,
+                    )
+                })
+        })?;
+        let (guid, generation, name, race, map_id, instance_id) = found;
+        const PLAYER_FLAGS_AUTO_DECLINE_GUILD: u32 = 0x0800_0000;
+        let auto_decline_guild_invites = self
+            .canonical_at(guid, map_id, instance_id, |player| {
+                player.has_player_flag(PLAYER_FLAGS_AUTO_DECLINE_GUILD)
+            })
+            .unwrap_or(false);
+        Some(OnlineGuildTargetLikeCpp {
+            guid,
+            name,
+            race,
+            auto_decline_guild_invites,
+            registration: PlayerRegistration { guid, generation },
+        })
+    }
+
+    /// Broadcast pre-serialized realm-socket packet bytes to online players in `guids`.
+    pub fn send_realm_packet_to_guids_like_cpp(&self, guids: &[ObjectGuid], bytes: &[u8]) {
+        let senders: Vec<flume::Sender<Vec<u8>>> = guids
+            .iter()
+            .filter_map(|guid| self.entries.get(guid).map(|e| e.realm_send_tx.clone()))
+            .collect();
+        for tx in senders {
+            let _ = tx.send(bytes.to_vec());
+        }
+    }
+
     /// Resolve one connected mail recipient by case-insensitive character name.
     #[must_use]
     pub fn online_mail_recipient_by_name_like_cpp(
@@ -111,8 +170,8 @@ impl PlayerRegistry {
         items: Vec<Item>,
         notify_delay_secs: f32,
     ) -> bool {
-        let Some((registration, map_id, instance_id)) = self.entries.get(&receiver_guid).map(
-            |entry| {
+        let Some((registration, map_id, instance_id)) =
+            self.entries.get(&receiver_guid).map(|entry| {
                 (
                     PlayerRegistration {
                         guid: receiver_guid,
@@ -121,8 +180,8 @@ impl PlayerRegistry {
                     entry.placement.map_id,
                     entry.placement.instance_id,
                 )
-            },
-        ) else {
+            })
+        else {
             return false;
         };
 
@@ -215,5 +274,24 @@ pub fn send_online_packet_from_core_like_cpp(
     core.player_registry().is_some_and(|reg| {
         reg.current_registration_like_cpp(receiver_guid)
             .is_some_and(|registration| reg.send_current_packet(registration, bytes).is_ok())
+    })
+}
+
+pub fn guild_invite_target_by_name_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    player_name: &str,
+) -> Option<OnlineGuildTargetLikeCpp> {
+    core.player_registry()?
+        .guild_invite_target_by_name_like_cpp(player_name)
+}
+
+pub fn send_realm_packet_to_guids_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    guids: &[ObjectGuid],
+    bytes: &[u8],
+) -> bool {
+    core.player_registry().is_some_and(|reg| {
+        reg.send_realm_packet_to_guids_like_cpp(guids, bytes);
+        true
     })
 }

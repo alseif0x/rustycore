@@ -512,6 +512,7 @@ async fn run_inner(
     // Shared group registry, pending invites, and Auction House manager (#39)
     let group_registry = Arc::new(GroupRegistry::new());
     let pending_invites = Arc::new(PendingInvites::new());
+    let guild_registry = Arc::new(wow_social::guild::GuildRegistry::new());
     let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
     let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });
@@ -523,14 +524,7 @@ async fn run_inner(
     }
     let represented_group_persistence_adapter = Arc::new(wow_database::represented_group_persistence_adapter::MariaDbRepresentedGroupPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let group_load_summary = load_groups_from_character_database_like_cpp(represented_group_persistence_adapter.as_ref(), group_registry.as_ref(), core.difficulty_store.as_ref()).await.context("Failed to load C++ group startup state")?;
-    info!(
-        "Loaded C++ group startup state: groups={} member-rows={} members={} skipped-groups={} skipped-members={}",
-        group_load_summary.loaded_groups,
-        group_load_summary.loaded_member_rows,
-        group_load_summary.loaded_members,
-        group_load_summary.skipped_group_rows,
-        group_load_summary.skipped_member_rows,
-    );
+    info!("Loaded C++ group startup state: groups={} member-rows={} members={} skipped-groups={} skipped-members={}", group_load_summary.loaded_groups, group_load_summary.loaded_member_rows, group_load_summary.loaded_members, group_load_summary.skipped_group_rows, group_load_summary.skipped_member_rows);
     // File-backed terrain so the live spawn/respawn path ground-snaps
     // creatures with real `.map` heights (issue #15). DataDir-rooted, lazy;
     // shared by every session and the canonical creature runtime.
@@ -1267,9 +1261,10 @@ async fn run_inner(
         },
         runtime: SessionRuntimePolicyCapabilitiesLikeCpp {
             player_registry: Arc::clone(&player_registry),
-            game_event_quest_complete_tx: game_event_quest_complete_tx,
+            game_event_quest_complete_tx,
             group_registry: Arc::clone(&group_registry),
             pending_invites: Arc::clone(&pending_invites),
+            guild_registry: Arc::clone(&guild_registry),
             auction_house: Arc::clone(&auction_house),
             loot_drop_rates: loot_drop_rates_like_cpp(&world_configs),
             reputation_rates: reputation_rates_like_cpp(&world_configs),

@@ -20,6 +20,7 @@ mod group_owner;
 mod guild;
 mod guild_bank_handlers;
 mod guild_handlers;
+mod guild_ops;
 mod handlers;
 mod lfg_lock_info;
 mod module_hooks;
@@ -47,6 +48,9 @@ mod chat_tests;
 #[cfg(test)]
 #[path = "../unit_tests/guild_tests.rs"]
 mod guild_tests;
+#[cfg(test)]
+#[path = "../unit_tests/guild_ops_tests.rs"]
+mod guild_ops_tests;
 #[cfg(test)]
 #[path = "../unit_tests/petition_tests.rs"]
 mod petition_tests;
