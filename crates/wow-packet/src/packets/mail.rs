@@ -405,7 +405,9 @@ impl ClientPacket for MailCreateTextItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wow_constants::mail::{mail_check_mask, mail_response_result, mail_response_type, mail_stationery};
+    use wow_constants::mail::{
+        mail_check_mask, mail_response_result, mail_response_type, mail_stationery,
+    };
 
     #[test]
     fn send_mail_client_packet_decodes_cpp_layout() {
@@ -438,7 +440,10 @@ mod tests {
         let mut reader = WorldPacket::from_bytes(pkt.data());
         let decoded = SendMail::read(&mut reader).expect("SendMail decode");
         assert_eq!(decoded.mailbox, mailbox);
-        assert_eq!(decoded.stationery_id, mail_stationery::MAIL_STATIONERY_DEFAULT);
+        assert_eq!(
+            decoded.stationery_id,
+            mail_stationery::MAIL_STATIONERY_DEFAULT
+        );
         assert_eq!(decoded.send_money, 1500);
         assert_eq!(decoded.cod, 250);
         assert_eq!(decoded.target, "Arthas");
@@ -491,15 +496,24 @@ mod tests {
         };
         let bytes = list.to_bytes();
         let mut r = WorldPacket::from_bytes(&bytes);
-        assert_eq!(r.read_uint16().unwrap(), ServerOpcodes::MailListResult as u16);
+        assert_eq!(
+            r.read_uint16().unwrap(),
+            ServerOpcodes::MailListResult as u16
+        );
         assert_eq!(r.read_uint32().unwrap(), 1);
         assert_eq!(r.read_int32().unwrap(), 1);
         assert_eq!(r.read_uint64().unwrap(), 77);
         assert_eq!(r.read_uint32().unwrap(), 0);
         assert_eq!(r.read_uint64().unwrap(), 500);
-        assert_eq!(r.read_int32().unwrap(), mail_stationery::MAIL_STATIONERY_DEFAULT);
+        assert_eq!(
+            r.read_int32().unwrap(),
+            mail_stationery::MAIL_STATIONERY_DEFAULT
+        );
         assert_eq!(r.read_uint64().unwrap(), 1200);
-        assert_eq!(r.read_int32().unwrap(), mail_check_mask::MAIL_CHECK_MASK_HAS_BODY as i32);
+        assert_eq!(
+            r.read_int32().unwrap(),
+            mail_check_mask::MAIL_CHECK_MASK_HAS_BODY as i32
+        );
         assert!((r.read_float().unwrap() - 29.5).abs() < 1e-4);
         assert_eq!(r.read_int32().unwrap(), 0);
         assert_eq!(r.read_uint32().unwrap(), 1);
@@ -520,9 +534,15 @@ mod tests {
         };
         let cmd_bytes = cmd.to_bytes();
         let mut cr = WorldPacket::from_bytes(&cmd_bytes);
-        assert_eq!(cr.read_uint16().unwrap(), ServerOpcodes::MailCommandResult as u16);
+        assert_eq!(
+            cr.read_uint16().unwrap(),
+            ServerOpcodes::MailCommandResult as u16
+        );
         assert_eq!(cr.read_uint64().unwrap(), 77);
-        assert_eq!(cr.read_int32().unwrap(), mail_response_type::MAIL_ITEM_TAKEN);
+        assert_eq!(
+            cr.read_int32().unwrap(),
+            mail_response_type::MAIL_ITEM_TAKEN
+        );
         assert_eq!(cr.read_int32().unwrap(), mail_response_result::MAIL_OK);
         assert_eq!(cr.read_int32().unwrap(), 0);
         assert_eq!(cr.read_uint64().unwrap(), 9001);
@@ -531,7 +551,10 @@ mod tests {
         let notify = NotifyReceivedMail { delay: 0.0 };
         let nb = notify.to_bytes();
         let mut nr = WorldPacket::from_bytes(&nb);
-        assert_eq!(nr.read_uint16().unwrap(), ServerOpcodes::NotifyReceivedMail as u16);
+        assert_eq!(
+            nr.read_uint16().unwrap(),
+            ServerOpcodes::NotifyReceivedMail as u16
+        );
         assert_eq!(nr.read_float().unwrap(), 0.0);
     }
 }

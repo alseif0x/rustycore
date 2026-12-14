@@ -403,7 +403,7 @@ fn save_cuf_profiles_reads_cpp_shape() {
     pkt.write_uint32(1);
     pkt.write_bits(4, 7);
     for option in 0..CUF_BOOL_OPTIONS_COUNT_LIKE_CPP {
-        pkt.write_bit(matches!(option, 0 | 5 | 26));
+        pkt.write_bit(matches!(option, 0 | 5 | 20));
     }
     pkt.write_uint16(72);
     pkt.write_uint16(128);
@@ -433,7 +433,54 @@ fn save_cuf_profiles_reads_cpp_shape() {
     assert_eq!(profile.top_offset, 7);
     assert_eq!(profile.bottom_offset, 8);
     assert_eq!(profile.left_offset, 9);
-    assert_eq!(profile.bool_options, (1 << 0) | (1 << 5) | (1 << 26));
+    assert_eq!(profile.bool_options, (1 << 0) | (1 << 5) | (1 << 20));
+}
+
+#[test]
+fn save_cuf_profiles_reads_and_roundtrips_real_54261_primary_capture() {
+    // Verbatim CMSG_SAVE_CUF_PROFILES (0x318E) captured from real Windows x64 3.4.3.54261 client.
+    let captured: [u8; 32] = [
+        0x8e, 0x31, 0x01, 0x00, 0x00, 0x00, 0x0e, 0x49, 0xe0, 0x00, 0x24, 0x00, 0x48, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, b'P', b'r', b'i', b'm', b'a',
+        b'r', b'y',
+    ];
+
+    let mut packet = WorldPacket::from_bytes(&captured);
+    let parsed = SaveCufProfiles::read(&mut packet).expect("real 54261 SaveCUFProfiles");
+    assert_eq!(packet.remaining(), 0, "all 32 bytes must be consumed");
+    assert_eq!(parsed.profiles.len(), 1);
+
+    let profile = &parsed.profiles[0];
+    assert_eq!(profile.profile_name, "Primary");
+    assert_eq!(profile.frame_height, 36);
+    assert_eq!(profile.frame_width, 72);
+    assert_eq!(profile.sort_by, 0);
+    assert_eq!(profile.health_text, 0);
+    assert_eq!(profile.top_point, 0);
+    assert_eq!(profile.bottom_point, 0);
+    assert_eq!(profile.left_point, 0);
+    assert_eq!(profile.top_offset, 0);
+    assert_eq!(profile.bottom_offset, 0);
+    assert_eq!(profile.left_offset, 0);
+    assert_eq!(
+        profile.bool_options,
+        (1 << 2) | (1 << 5) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11)
+    );
+
+    let encoded = LoadCufProfiles {
+        profiles: parsed.profiles,
+    }
+    .to_bytes();
+    assert_eq!(encoded.len(), captured.len());
+    assert_eq!(
+        u16::from_le_bytes([encoded[0], encoded[1]]),
+        ServerOpcodes::LoadCufProfiles as u16
+    );
+    assert_eq!(
+        &encoded[2..],
+        &captured[2..],
+        "LoadCUFProfiles body must round-trip exact 54261 wire bytes"
+    );
 }
 
 #[test]
@@ -479,7 +526,7 @@ fn load_cuf_profiles_writes_count_and_fields_like_cpp() {
             top_offset: 7,
             bottom_offset: 8,
             left_offset: 9,
-            bool_options: (1 << 0) | (1 << 5) | (1 << 26),
+            bool_options: (1 << 0) | (1 << 5) | (1 << 20),
         }],
     }
     .to_bytes();

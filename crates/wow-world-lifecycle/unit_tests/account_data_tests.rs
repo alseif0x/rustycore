@@ -52,7 +52,7 @@ fn cuf_profile(name: &str, frame_height: u16) -> CufProfile {
         top_offset: 7,
         bottom_offset: 8,
         left_offset: 9,
-        bool_options: (1 << 0) | (1 << 26),
+        bool_options: (1 << 0) | (1 << 20),
     }
 }
 

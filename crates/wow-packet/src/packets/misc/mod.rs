@@ -402,7 +402,15 @@ pub const MOUNT_RESULT_SHAPESHIFTED_LIKE_CPP: i32 = 8;
 
 pub const MAX_CUF_PROFILES_LIKE_CPP: usize = 5;
 
-pub const CUF_BOOL_OPTIONS_COUNT_LIKE_CPP: usize = 27;
+/// Classic 3.4.3.54261 `CUFBoolOptions` bit count (21 bits, 4 packed bytes with 7-bit name length).
+///
+/// Intentional departure from `/home/server/woltk-trinity-legacy`'s stale 27-bit Retail enum:
+/// real Windows x64 build-54261 `CMSG_SAVE_CUF_PROFILES` (`0x318E`) captures send 21 bool options
+/// (`7 + 21 = 28` bits = 4 bytes; default `"Primary"` sets bits `{2, 5, 8, 9, 10, 11}` matching
+/// `DISPLAY_MAIN_TANK_AND_ASSIST`, `DISPLAY_BORDER`, `DISPLAY_NON_BOSS_DEBUFFS`,
+/// `DYNAMIC_POSITION`, `LOCKED`, `SHOWN`), matching upstream TrinityCore `811e1ca8f6` which
+/// removed Retail-only `HEAL_PREDICTION`, `AGGRO_HIGHLIGHT`, and `AUTO_ACTIVATE_SPEC_1..4`.
+pub const CUF_BOOL_OPTIONS_COUNT_LIKE_CPP: usize = 21;
 
 pub const MAX_DECLINED_NAME_CASES_LIKE_CPP: usize = 5;
 
