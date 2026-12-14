@@ -105,6 +105,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3298	UseItem	handle_use_item	LoggedIn	Inplace
 0x3299	AddToy	handle_add_toy	LoggedIn	ThreadUnsafe
 0x329A	UseToy	handle_use_toy	LoggedIn	Inplace
+0x329B	PetCastSpell	handle_pet_cast_spell	LoggedIn	Inplace
 0x329C	CastSpell	handle_cast_spell	LoggedIn	ThreadSafe
 0x329D	UpdateSpellVisual	handle_update_spell_visual	Authed	Inplace
 0x329E	UpdateAreaTriggerVisual	handle_update_area_trigger_visual	Authed	Inplace
@@ -129,7 +130,13 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x32FD	OfferPetition	handle_offer_petition	LoggedIn	ThreadUnsafe
 0x3488	SendTextEmote	handle_text_emote	LoggedIn	Inplace
 0x3489	SetSheathed	handle_set_sheathed	LoggedIn	Inplace
+0x348A	PetSetAction	handle_pet_set_action	LoggedIn	ThreadUnsafe
+0x348B	PetAction	handle_pet_action	LoggedIn	ThreadUnsafe
+0x348C	PetStopAttack	handle_pet_stop_attack	LoggedIn	Inplace
+0x348D	PetAbandon	handle_pet_abandon	LoggedIn	ThreadUnsafe
 0x348E	PetCancelAura	handle_pet_cancel_aura	LoggedIn	Inplace
+0x348F	PetSpellAutocast	handle_pet_spell_autocast	LoggedIn	Inplace
+0x3490	RequestPetInfo	handle_request_pet_info	LoggedIn	ThreadUnsafe
 0x3491	RequestStabledPets	handle_request_stabled_pets	LoggedIn	ThreadUnsafe
 0x3492	TalkToGossip	handle_gossip_hello	LoggedIn	Inplace
 0x3493	CloseInteraction	handle_close_interaction	LoggedIn	ThreadUnsafe
@@ -343,6 +350,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3683	Who	handle_who	LoggedIn	ThreadSafe
 0x3684	SetDungeonDifficulty	handle_set_dungeon_difficulty	LoggedIn	ThreadUnsafe
 0x3685	ResurrectResponse	handle_resurrect_response	LoggedIn	ThreadUnsafe
+0x3686	PetRename	handle_pet_rename	LoggedIn	ThreadUnsafe
 0x3687	BugReport	handle_bug_report	LoggedIn	ThreadUnsafe
 0x3689	SetPlayerDeclinedNames	handle_set_player_declined_names	Authed	ThreadUnsafe
 0x368A	QueryRealmName	handle_query_realm_name	LoggedIn	Inplace
