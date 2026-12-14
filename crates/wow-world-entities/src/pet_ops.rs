@@ -149,6 +149,16 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         }
                         COMMAND_MOVE_TO_LIKE_CPP => {
                             pet.creature_mut().combat_stop();
+                            if req.action_position.x != 0.0
+                                || req.action_position.y != 0.0
+                                || req.action_position.z != 0.0
+                            {
+                                pet.creature_mut().set_ai_home_position(req.action_position);
+                                pet.creature_mut()
+                                    .unit_mut()
+                                    .world_mut()
+                                    .relocate(req.action_position);
+                            }
                             if let Some(ci) = pet.creature_mut().unit_mut().subsystems_mut().control.charm_info.as_mut() {
                                 ci.command_state = COMMAND_MOVE_TO_LIKE_CPP;
                             }
