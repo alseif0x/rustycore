@@ -12,21 +12,18 @@
 use tracing::warn;
 use wow_core::{GameTime, ObjectGuid};
 use wow_packet::packets::guild::{
-    GuildAddRank, GuildAssignMemberRank, GuildDeleteRank, GuildDemoteMember, GuildEventDisbanded,
-    GuildEventLogEntryWire, GuildEventLogQueryResults, GuildEventMotd, GuildEventNewLeader,
-    GuildEventPlayerJoined, GuildEventPlayerLeft, GuildEventRankChanged, GuildEventRanksUpdated,
-    GuildGetRanks, GuildInfoData, GuildInfoRank, GuildInvite, GuildInviteByName,
-    GuildMemberUpdateNote, GuildOfficerRemoveMember, GuildPermissionsQueryResults,
-    GuildPromoteMember, GuildRankData, GuildRankTabPermissionsWire, GuildRanks, GuildRoster,
-    GuildRosterMemberData, GuildSendRankChange, GuildSetGuildMaster, GuildSetMemberNote,
-    GuildSetRankPermissions, GuildShiftRank, GuildUpdateInfoText, GuildUpdateMotdText,
-    PlayerSaveGuildEmblem, QueryGuildInfo, QueryGuildInfoResponse, SaveGuildEmblem,
+    GuildAssignMemberRank, GuildDemoteMember, GuildEventDisbanded, GuildEventLogEntryWire,
+    GuildEventLogQueryResults, GuildEventMotd, GuildEventNewLeader, GuildEventPlayerJoined,
+    GuildEventPlayerLeft, GuildGetRanks, GuildInfoData, GuildInfoRank, GuildInvite,
+    GuildInviteByName, GuildOfficerRemoveMember, GuildPermissionsQueryResults, GuildPromoteMember,
+    GuildRankData, GuildRankTabPermissionsWire, GuildRanks, GuildRoster, GuildRosterMemberData,
+    GuildSendRankChange, GuildSetGuildMaster, QueryGuildInfo, QueryGuildInfoResponse,
 };
 use wow_packet::packets::misc::GuildCommandResult;
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
 use wow_social::guild::{
-    GUILD_BANK_MAX_TABS, GuildBankTabRight, GuildCommandError, GuildCommandType, GuildEmblemError,
-    GuildEmblemInfo, GuildLeaveOutcome, GuildMemberSeed, GuildOpError, rank_rights,
+    GUILD_BANK_MAX_TABS, GUILD_RANK_GUILD_MASTER, GuildCommandError, GuildCommandType,
+    GuildLeaveOutcome, GuildMemberSeed, GuildOpError, rank_rights,
 };
 use wow_world_core::session::directory::{
     guild_invite_target_by_name_from_core_like_cpp, send_realm_packet_to_guids_from_core_like_cpp,
@@ -34,6 +31,7 @@ use wow_world_core::session::directory::{
 use wow_world_core::session::state::hub_support::player_team_for_race_cpp;
 
 use crate::guild_handlers::GuildHandlerCxLikeCpp;
+use crate::guild_persistence::latest_event_log_row_like_cpp;
 
 impl GuildHandlerCxLikeCpp<'_> {
     fn send_guild_command_result(&self, cmd: GuildCommandType, err: GuildCommandError, name: &str) {
@@ -47,11 +45,15 @@ impl GuildHandlerCxLikeCpp<'_> {
             });
     }
 
-    fn send_guild_op_error(&self, err: GuildOpError) {
+    pub(crate) fn send_guild_op_error(&self, err: GuildOpError) {
         self.send_guild_command_result(err.command, err.error, &err.target_name);
     }
 
-    fn broadcast_guild_realm_packet(&self, recipients: &[ObjectGuid], pkt: &impl ServerPacket) {
+    pub(crate) fn broadcast_guild_realm_packet(
+        &self,
+        recipients: &[ObjectGuid],
+        pkt: &impl ServerPacket,
+    ) {
         let bytes = pkt.to_bytes();
         let core = self.hub.shared().core;
         if !send_realm_packet_to_guids_from_core_like_cpp(core, recipients, &bytes)
@@ -382,17 +384,29 @@ impl GuildHandlerCxLikeCpp<'_> {
     }
 
     /// Live `GuildRegistry`-backed accept path invoked by `handle_accept_guild_invite`.
-    pub(crate) fn accept_guild_invite_in_registry_like_cpp(&mut self) -> bool {
+    pub(crate) async fn accept_guild_invite_in_registry_like_cpp(&mut self) -> bool {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return false;
         };
-        let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref().cloned() else {
+        let Some(reg) = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .cloned()
+        else {
             return false;
         };
         let seed = self.current_member_seed_like_cpp(player_guid);
         match reg.accept_invite(seed) {
             Ok((guild_id, member, recipients)) => {
                 self.set_canonical_player_guild_id(guild_id);
+                let guild_snap = reg.get_by_id(guild_id);
+                let ev = guild_snap.as_ref().and_then(latest_event_log_row_like_cpp);
+                self.persist_add_member(guild_id, member.guid, member.rank_id, ev)
+                    .await;
                 let vrealm = self.hub.shared().core.virtual_realm_address();
                 self.broadcast_guild_realm_packet(
                     &recipients,
@@ -402,7 +416,7 @@ impl GuildHandlerCxLikeCpp<'_> {
                         name: member.name,
                     },
                 );
-                if let Some(guild) = reg.get_by_id(guild_id)
+                if let Some(guild) = guild_snap
                     && !guild.motd.is_empty()
                 {
                     self.hub.shared().core.send_packet_realm(&GuildEventMotd {
@@ -450,12 +464,17 @@ impl GuildHandlerCxLikeCpp<'_> {
         };
         match reg.leave_guild(player_guid, GameTime::now().as_secs()) {
             Ok(GuildLeaveOutcome::Left {
+                guild_id,
                 guild_name,
                 leaver_name,
                 remaining_members,
-                ..
             }) => {
                 self.set_canonical_player_guild_id(0);
+                let ev = reg
+                    .get_by_id(guild_id)
+                    .as_ref()
+                    .and_then(latest_event_log_row_like_cpp);
+                self.persist_remove_member(guild_id, player_guid, ev).await;
                 let vrealm = self.hub.shared().core.virtual_realm_address();
                 let mut recipients = remaining_members;
                 recipients.push(player_guid);
@@ -477,8 +496,13 @@ impl GuildHandlerCxLikeCpp<'_> {
                     &guild_name,
                 );
             }
-            Ok(GuildLeaveOutcome::Disbanded { former_members, .. }) => {
+            Ok(GuildLeaveOutcome::Disbanded {
+                guild_id,
+                former_members,
+                ..
+            }) => {
                 self.set_canonical_player_guild_id(0);
+                self.persist_disband_guild(guild_id).await;
                 self.broadcast_guild_realm_packet(&former_members, &GuildEventDisbanded);
             }
             Err(err) => self.send_guild_op_error(err),
@@ -500,11 +524,24 @@ impl GuildHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref().cloned() else {
+        let Some(reg) = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .cloned()
+        else {
             return;
         };
         match reg.remove_member(actor_guid, req.removee, GameTime::now().as_secs()) {
-            Ok((_, remover_name, removed_name, recipients)) => {
+            Ok((guild_id, remover_name, removed_name, recipients)) => {
+                let ev = reg
+                    .get_by_id(guild_id)
+                    .as_ref()
+                    .and_then(latest_event_log_row_like_cpp);
+                self.persist_remove_member(guild_id, req.removee, ev).await;
                 let vrealm = self.hub.shared().core.virtual_realm_address();
                 self.broadcast_guild_realm_packet(
                     &recipients,
@@ -540,7 +577,7 @@ impl GuildHandlerCxLikeCpp<'_> {
                 return;
             }
         };
-        self.apply_rank_step(req.promotee, true);
+        self.apply_rank_step(req.promotee, true).await;
     }
 
     /// `CMSG_GUILD_DEMOTE_MEMBER` (`GuildHandler.cpp:HandleGuildDemoteMember`).
@@ -555,15 +592,14 @@ impl GuildHandlerCxLikeCpp<'_> {
                 return;
             }
         };
-        self.apply_rank_step(req.demotee, false);
+        self.apply_rank_step(req.demotee, false).await;
     }
 
-    fn apply_rank_step(&self, target_guid: ObjectGuid, promote: bool) {
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
+    async fn apply_rank_step(&self, target_guid: ObjectGuid, promote: bool) {
+        let (Some(actor_guid), Some(reg)) = (
+            self.hub.shared().core.player_guid(),
+            self.hub.shared().core.directory.guild_registry.clone(),
+        ) else {
             return;
         };
         match reg.change_member_rank_step(
@@ -573,6 +609,12 @@ impl GuildHandlerCxLikeCpp<'_> {
             GameTime::now().as_secs(),
         ) {
             Ok(out) => {
+                let ev = reg
+                    .get_by_id(out.guild_id)
+                    .as_ref()
+                    .and_then(latest_event_log_row_like_cpp);
+                self.persist_member_rank(out.guild_id, out.target_guid, out.new_rank_id, ev)
+                    .await;
                 self.broadcast_guild_realm_packet(
                     &out.member_guids,
                     &GuildSendRankChange {
@@ -599,11 +641,10 @@ impl GuildHandlerCxLikeCpp<'_> {
                 return;
             }
         };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
+        let (Some(actor_guid), Some(reg)) = (
+            self.hub.shared().core.player_guid(),
+            self.hub.shared().core.directory.guild_registry.clone(),
+        ) else {
             return;
         };
         let Ok(rank_order) = u8::try_from(req.rank_order) else {
@@ -616,6 +657,12 @@ impl GuildHandlerCxLikeCpp<'_> {
             GameTime::now().as_secs(),
         ) {
             Ok(out) => {
+                let ev = reg
+                    .get_by_id(out.guild_id)
+                    .as_ref()
+                    .and_then(latest_event_log_row_like_cpp);
+                self.persist_member_rank(out.guild_id, out.target_guid, out.new_rank_id, ev)
+                    .await;
                 self.broadcast_guild_realm_packet(
                     &out.member_guids,
                     &GuildSendRankChange {
@@ -642,16 +689,27 @@ impl GuildHandlerCxLikeCpp<'_> {
                 return;
             }
         };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
+        let (Some(actor_guid), Some(reg)) = (
+            self.hub.shared().core.player_guid(),
+            self.hub.shared().core.directory.guild_registry.clone(),
+        ) else {
             return;
         };
         match reg.set_guild_master(actor_guid, &req.new_master_name) {
             Ok(out) => {
-                let vrealm = core.virtual_realm_address();
+                let old_rank = reg
+                    .get_by_id(out.guild_id)
+                    .and_then(|g| g.member(&out.old_leader_guid).map(|m| m.rank_id))
+                    .unwrap_or(1);
+                self.persist_leader_change(
+                    out.guild_id,
+                    out.old_leader_guid,
+                    old_rank,
+                    out.new_leader_guid,
+                    GUILD_RANK_GUILD_MASTER,
+                )
+                .await;
+                let vrealm = self.hub.shared().core.virtual_realm_address();
                 self.broadcast_guild_realm_packet(
                     &out.member_guids,
                     &GuildEventNewLeader {
@@ -674,285 +732,24 @@ impl GuildHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref().cloned() else {
+        let Some(reg) = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .cloned()
+        else {
             return;
         };
         match reg.disband_guild(actor_guid) {
-            Ok((_, _, members)) => {
+            Ok((guild_id, _, members)) => {
                 self.set_canonical_player_guild_id(0);
+                self.persist_disband_guild(guild_id).await;
                 self.broadcast_guild_realm_packet(&members, &GuildEventDisbanded);
             }
             Err(err) => self.send_guild_op_error(err),
         }
-    }
-
-    /// `CMSG_GUILD_UPDATE_MOTD_TEXT` (`GuildHandler.cpp:HandleGuildUpdateMotdText`).
-    pub async fn handle_guild_update_motd_text(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildUpdateMotdText::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildUpdateMotdText parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        match reg.update_motd(actor_guid, &req.motd_text) {
-            Ok((_, motd_text, recipients)) => {
-                self.broadcast_guild_realm_packet(&recipients, &GuildEventMotd { motd_text });
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_GUILD_UPDATE_INFO_TEXT` (`GuildHandler.cpp:HandleGuildUpdateInfoText`).
-    pub async fn handle_guild_update_info_text(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildUpdateInfoText::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildUpdateInfoText parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        if let Err(err) = reg.update_info_text(actor_guid, &req.info_text) {
-            self.send_guild_op_error(err);
-        }
-    }
-
-    /// `CMSG_GUILD_SET_MEMBER_NOTE` (`GuildHandler.cpp:HandleGuildSetMemberNote`).
-    pub async fn handle_guild_set_member_note(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildSetMemberNote::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildSetMemberNote parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        match reg.set_member_note(actor_guid, req.notee_guid, &req.note, req.is_public) {
-            Ok((_, note, recipients)) => {
-                self.broadcast_guild_realm_packet(
-                    &recipients,
-                    &GuildMemberUpdateNote {
-                        member: req.notee_guid,
-                        note,
-                        is_public: req.is_public,
-                    },
-                );
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_GUILD_ADD_RANK` (`GuildHandler.cpp:HandleGuildAddRank`).
-    pub async fn handle_guild_add_rank(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildAddRank::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildAddRank parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        match reg.add_rank(actor_guid, &req.name) {
-            Ok((_, _, recipients)) => {
-                self.broadcast_guild_realm_packet(&recipients, &GuildEventRanksUpdated);
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_GUILD_DELETE_RANK` (`GuildHandler.cpp:HandleGuildDeleteRank`).
-    pub async fn handle_guild_delete_rank(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildDeleteRank::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildDeleteRank parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        let Ok(order) = u8::try_from(req.rank_order) else {
-            return;
-        };
-        match reg.delete_rank(actor_guid, order) {
-            Ok((_, _, recipients)) => {
-                self.broadcast_guild_realm_packet(&recipients, &GuildEventRanksUpdated);
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_GUILD_SHIFT_RANK` (`GuildHandler.cpp:HandleGuildShiftRank`).
-    pub async fn handle_guild_shift_rank(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildShiftRank::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildShiftRank parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        let Ok(order) = u8::try_from(req.rank_order) else {
-            return;
-        };
-        match reg.shift_rank(actor_guid, order, req.shift_up) {
-            Ok((_, _, recipients)) => {
-                self.broadcast_guild_realm_packet(&recipients, &GuildEventRanksUpdated);
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_GUILD_SET_RANK_PERMISSIONS` (`GuildHandler.cpp:HandleGuildSetRankPermissions`).
-    pub async fn handle_guild_set_rank_permissions(&mut self, mut pkt: WorldPacket) {
-        let req = match GuildSetRankPermissions::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "GuildSetRankPermissions parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            return;
-        };
-        let mut tab_rights = [GuildBankTabRight::default(); GUILD_BANK_MAX_TABS];
-        for i in 0..GUILD_BANK_MAX_TABS {
-            tab_rights[i] = GuildBankTabRight {
-                flags: req.tab_flags[i] as i8,
-                withdraw_item_limit: req.tab_withdraw_item_limit[i],
-            };
-        }
-        match reg.set_rank_permissions(
-            actor_guid,
-            req.rank_id,
-            &req.rank_name,
-            req.flags,
-            req.withdraw_gold_limit,
-            tab_rights,
-        ) {
-            Ok((_, rank, recipients)) => {
-                self.broadcast_guild_realm_packet(
-                    &recipients,
-                    &GuildEventRankChanged {
-                        rank_id: u32::from(rank.rank_id),
-                    },
-                );
-            }
-            Err(err) => self.send_guild_op_error(err),
-        }
-    }
-
-    /// `CMSG_SAVE_GUILD_EMBLEM` (`GuildHandler.cpp:HandleSaveGuildEmblem`).
-    pub async fn handle_save_guild_emblem(&mut self, mut pkt: WorldPacket) {
-        let req = match SaveGuildEmblem::read(&mut pkt) {
-            Ok(req) => req,
-            Err(error) => {
-                warn!(
-                    account = self.hub.shared().core.account_id,
-                    "SaveGuildEmblem parse failed: {error}"
-                );
-                return;
-            }
-        };
-        let core = self.hub.shared().core;
-        let Some(actor_guid) = core.player_guid() else {
-            return;
-        };
-        let Some(reg) = core.directory.guild_registry.as_ref().cloned() else {
-            core.send_packet_realm(&PlayerSaveGuildEmblem {
-                error: GuildEmblemError::NoGuild as i32,
-            });
-            return;
-        };
-        let (Ok(style), Ok(color), Ok(border_style), Ok(border_color), Ok(background_color)) = (
-            u32::try_from(req.style),
-            u32::try_from(req.color),
-            u32::try_from(req.border_style),
-            u32::try_from(req.border_color),
-            u32::try_from(req.background_color),
-        ) else {
-            core.send_packet_realm(&PlayerSaveGuildEmblem {
-                error: GuildEmblemError::InvalidTabardColors as i32,
-            });
-            return;
-        };
-        let error = match reg.set_emblem(
-            actor_guid,
-            GuildEmblemInfo {
-                style,
-                color,
-                border_style,
-                border_color,
-                background_color,
-            },
-        ) {
-            Ok(_) => GuildEmblemError::Success,
-            Err(e) => e,
-        };
-        core.send_packet_realm(&PlayerSaveGuildEmblem {
-            error: error as i32,
-        });
     }
 }

@@ -656,3 +656,94 @@ async fn ranks_motd_info_notes_emblem_promote_demote_assign_gm_transfer_kick_lea
             .any(|(op, _)| *op == ServerOpcodes::GuildEventDisbanded as u16)
     );
 }
+
+#[test]
+fn hydrate_guild_registry_from_snapshot_reconstructs_full_guild_state() {
+    use wow_persistence::{
+        LoadedGuildBankRightRowLikeCpp, LoadedGuildEventLogRowLikeCpp,
+        LoadedGuildMemberRowLikeCpp, LoadedGuildRankRowLikeCpp, LoadedGuildRowLikeCpp,
+        LoadedGuildSnapshotLikeCpp,
+    };
+
+    let reg = GuildRegistry::new();
+    let snap = LoadedGuildSnapshotLikeCpp {
+        guilds: vec![LoadedGuildRowLikeCpp {
+            guild_id: 7,
+            name: "Knights of Ebon Blade".into(),
+            leader_guid_low: 500,
+            emblem_style: 10,
+            emblem_color: 2,
+            border_style: 1,
+            border_color: 3,
+            background_color: 4,
+            info_text: "Acherus".into(),
+            motd: "Suffer well".into(),
+            created_date: 1_700_000_000,
+            bank_money: 99_999,
+        }],
+        ranks: vec![
+            LoadedGuildRankRowLikeCpp {
+                guild_id: 7,
+                rank_id: 0,
+                rank_order: 0,
+                name: "Highlord".into(),
+                rights: rank_rights::ALL,
+                bank_money_per_day: u32::MAX,
+            },
+            LoadedGuildRankRowLikeCpp {
+                guild_id: 7,
+                rank_id: 1,
+                rank_order: 1,
+                name: "Deathlord".into(),
+                rights: rank_rights::GCHAT_LISTEN | rank_rights::GCHAT_SPEAK,
+                bank_money_per_day: 250,
+            },
+        ],
+        members: vec![LoadedGuildMemberRowLikeCpp {
+            guild_id: 7,
+            player_guid_low: 500,
+            rank_id: 0,
+            public_note: "Leader".into(),
+            officer_note: "Secret".into(),
+            name: "Darion".into(),
+            level: 80,
+            race_id: 1,
+            class_id: 6,
+            gender: 0,
+            zone_id: 4395,
+            account_id: 42,
+            logout_time: 1_700_000_500,
+        }],
+        bank_rights: vec![LoadedGuildBankRightRowLikeCpp {
+            guild_id: 7,
+            tab_id: 0,
+            rank_id: 1,
+            rights: 3,
+            slots_per_day: 15,
+        }],
+        event_logs: vec![LoadedGuildEventLogRowLikeCpp {
+            guild_id: 7,
+            log_guid: 1,
+            event_type: 2,
+            player_guid_1_low: 500,
+            player_guid_2_low: 0,
+            new_rank: 0,
+            timestamp: 1_700_000_001,
+        }],
+    };
+
+    let loaded = crate::hydrate_guild_registry_from_snapshot_like_cpp(&reg, snap, 1);
+    assert_eq!(loaded, 1);
+    let g = reg.get_by_id(7).expect("hydrated guild 7");
+    assert_eq!(g.name, "Knights of Ebon Blade");
+    assert_eq!(g.motd, "Suffer well");
+    assert_eq!(g.info_text, "Acherus");
+    assert_eq!(g.bank_money, 99_999);
+    assert_eq!(g.ranks.len(), 2);
+    assert_eq!(g.rank_by_id(1).unwrap().tab_rights[0].flags, 3);
+    assert_eq!(g.rank_by_id(1).unwrap().tab_rights[0].withdraw_item_limit, 15);
+    let leader_guid = ObjectGuid::create_player(1, 500);
+    assert_eq!(reg.guild_id_for_player(&leader_guid), Some(7));
+    assert_eq!(g.members[&leader_guid].public_note, "Leader");
+    assert_eq!(g.event_log.len(), 1);
+}

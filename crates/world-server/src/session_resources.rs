@@ -332,6 +332,7 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) group_registry: Arc<GroupRegistry>,
     pub(super) pending_invites: Arc<PendingInvites>,
     pub(super) guild_registry: Arc<wow_social::guild::GuildRegistry>,
+    pub(super) guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
     pub(super) reputation_rates: ReputationRatesLikeCpp,
@@ -622,6 +623,7 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         );
         let dir = &mut wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory;
         dir.guild_registry = Some(Arc::clone(&self.guild_registry));
+        dir.guild_persistence = Some(Arc::clone(&self.guild_persistence));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }
 }

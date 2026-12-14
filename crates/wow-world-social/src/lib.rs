@@ -20,7 +20,9 @@ mod group_owner;
 mod guild;
 mod guild_bank_handlers;
 mod guild_handlers;
+mod guild_meta_ops;
 mod guild_ops;
+mod guild_persistence;
 mod handlers;
 mod lfg_lock_info;
 mod module_hooks;
@@ -119,6 +121,10 @@ pub use guild_bank_handlers::{
 };
 pub use guild_handlers::{
     GuildHandlerCxLikeCpp, GuildHandlerHostLikeCpp, register_guild_handlers_like_cpp,
+};
+pub use guild_persistence::{
+    guild_create_persist_request_like_cpp, guild_rank_persist_row_like_cpp,
+    hydrate_guild_registry_from_snapshot_like_cpp,
 };
 pub use handlers::{
     InspectHandlerCxLikeCpp, SocialInspectHandlerHostLikeCpp,
