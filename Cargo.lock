@@ -3999,6 +3999,7 @@ dependencies = [
  "tokio",
  "world-server",
  "wow-module-api",
+ "wow-module-wasm",
 ]
 
 [[package]]
