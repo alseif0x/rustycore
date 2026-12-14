@@ -19,6 +19,7 @@ use crate::effect::{
     EffectBatch, HookOutcome, ModuleEffectError, NotificationEffect, PlayerLoginEffects,
     ScopedEffects, validated,
 };
+use crate::encounter::{EncounterHost, EncounterId};
 use crate::hook::{PlayerLoginModule, PlayerLoginSnapshot};
 use crate::player::{
     CreatureKillSnapshot, ItemEquippedSnapshot, LootItemSnapshot, LootMoneySnapshot, PlayerHook,
@@ -387,10 +388,22 @@ struct RegisteredModule {
 /// The registry is built once by the compositor, then shared immutably for
 /// the life of the process. The only state that changes afterwards is the
 /// per-module disabled flag a panicking callback sets.
-#[derive(Default)]
 pub struct ModuleRegistry {
     modules: BTreeMap<ModuleId, RegisteredModule>,
     runtime: Arc<ModuleRuntimeHost>,
+    encounter_host: Arc<EncounterHost>,
+}
+
+impl Default for ModuleRegistry {
+    fn default() -> Self {
+        let runtime = Arc::new(ModuleRuntimeHost::new());
+        let encounter_host = Arc::new(EncounterHost::new(Arc::clone(&runtime)));
+        Self {
+            modules: BTreeMap::new(),
+            runtime,
+            encounter_host,
+        }
+    }
 }
 
 impl ModuleRegistry {
@@ -506,11 +519,41 @@ impl ModuleRegistry {
         &self.runtime
     }
 
+    /// Borrow the process-owned encounter coordinator sharing [`Self::runtime`] (#583 M2).
+    #[must_use]
+    pub fn encounter_host(&self) -> &Arc<EncounterHost> {
+        &self.encounter_host
+    }
+
     /// Forward an explicit host lifecycle event (such as `PlayerTransfer`,
     /// `EncounterReset`, `EntityDespawn`, or `MapInstanceDestroyed`) to
-    /// dispose matching ephemeral module state while retaining durable state.
+    /// dispose matching ephemeral module state and encounter timers while
+    /// retaining durable state.
     pub fn notify_lifecycle_event(&self, event: StateLifecycleEvent) -> usize {
-        self.runtime.on_lifecycle_event(event)
+        match event {
+            StateLifecycleEvent::EncounterReset {
+                map_id,
+                instance_id,
+                encounter_id,
+            } => {
+                self.encounter_host
+                    .reset_encounter(EncounterId {
+                        map_id,
+                        instance_id,
+                        encounter_id,
+                    })
+                    .0
+            }
+            StateLifecycleEvent::MapInstanceDestroyed {
+                map_id,
+                instance_id,
+            } => {
+                self.encounter_host
+                    .destroy_map_instance(map_id, instance_id)
+                    .0
+            }
+            other => self.runtime.on_lifecycle_event(other),
+        }
     }
 
     /// Run every registered login module and return the validated batch.
@@ -636,6 +679,11 @@ impl ModuleRegistry {
         &self,
         snapshot: &WorldUpdateSnapshot,
     ) -> HookOutcome<WorldEffect> {
+        if self.encounter_host.pending_timer_count() > 0 {
+            let _ = self
+                .encounter_host
+                .advance_time_ms(u64::from(snapshot.diff_ms));
+        }
         self.dispatch_world(|module, effects| module.on_update(snapshot, effects))
     }
 
@@ -646,6 +694,11 @@ impl ModuleRegistry {
         &self,
         snapshot: &WorldUpdateSnapshot,
     ) -> (HookOutcome<WorldEffect>, Vec<(ModuleId, Duration)>) {
+        if self.encounter_host.pending_timer_count() > 0 {
+            let _ = self
+                .encounter_host
+                .advance_time_ms(u64::from(snapshot.diff_ms));
+        }
         let mut timings = Vec::new();
         let outcome = self.dispatch_family(
             |hooks| hooks.world.as_ref(),
