@@ -1,0 +1,333 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.12 WotLK 3.4.3 aura effect synchronization (`SpellAuraEffects.cpp`, L4 / #48):
+//! - `SPELL_AURA_WATER_WALK` (`104`, `HandleAuraWaterWalk`, `SpellAuraEffects.cpp:2691-2706`)
+//! - `SPELL_AURA_FEATHER_FALL` (`105`, `HandleAuraFeatherFall`, `SpellAuraEffects.cpp:2708-2727`)
+//! - `SPELL_AURA_HOVER` (`106`, `HandleAuraHover`, `SpellAuraEffects.cpp:2729-2744`)
+//! - `SPELL_AURA_MOD_DISARM` (`67`, `HandleAuraModDisarm`, `SpellAuraEffects.cpp:2288-2310`)
+//! - `SPELL_AURA_MOD_DISARM_OFFHAND` (`254`, `SpellAuraEffects.cpp:2311-2318`)
+//! - `SPELL_AURA_MOD_DISARM_RANGED` (`278`, `SpellAuraEffects.cpp:2319-2326`)
+//! - `SPELL_AURA_FEIGN_DEATH` (`66`, `HandleFeignDeath`, `SpellAuraEffects.cpp:2189-2256`)
+//! - `SPELL_AURA_MOD_UNATTACKABLE` (`93`, `HandleModUnattackable`, `SpellAuraEffects.cpp:2258-2286`)
+//! - `SPELL_AURA_ARENA_PREPARATION` (`215`, `HandleArenaPreparation`, `SpellAuraEffects.cpp:4608-4626`)
+//! - `SPELL_AURA_SET_FFA_PVP` (`169`, `HandleSetFFAPvP`, `SpellAuraEffects.cpp:6196-6206`)
+//! - `SPELL_AURA_CLONE_CASTER` (`247`, `HandleAuraCloneCaster`, `SpellAuraEffects.cpp:2160-2183`)
+//! - `SPELL_AURA_MOD_SCALE` (`61`) & `SPELL_AURA_MOD_SCALE_2` (`239`, `HandleAuraModScale`, `SpellAuraEffects.cpp:2152-2158`)
+
+use wow_constants::{
+    ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags, movement::MovementFlag,
+};
+use wow_core::ObjectGuid;
+use wow_data::spell::aura_types;
+use wow_packet::packets::movement::MoveSetFlag;
+
+use crate::SpellExecutionHostLikeCpp;
+
+const AURA_EXTENDED_UNIT_FLAGS_MASK: UnitFlags = UnitFlags::DISARMED
+    .union(UnitFlags::NON_ATTACKABLE_2)
+    .union(UnitFlags::PREPARATION)
+    .union(UnitFlags::PREVENT_EMOTES_FROM_CHAT_TEXT);
+
+const AURA_EXTENDED_UNIT_FLAGS2_MASK: UnitFlags2 = UnitFlags2::FEIGN_DEATH
+    .union(UnitFlags2::MIRROR_IMAGE)
+    .union(UnitFlags2::DISARM_OFFHAND)
+    .union(UnitFlags2::DISARM_RANGED);
+
+const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD;
+
+/// Aggregated state computed from a unit's active WotLK 3.4.3 aura effects.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WotlkAuraEffectSummaryLikeCpp {
+    pub unit_flags: UnitFlags,
+    pub unit_flags2: UnitFlags2,
+    pub unit_flags3: UnitFlags3,
+    pub water_walk: bool,
+    pub feather_fall: bool,
+    pub hover: bool,
+    pub ffa_pvp: bool,
+    pub has_scale_aura: bool,
+    pub scale_multiplier: f32,
+}
+
+impl Default for WotlkAuraEffectSummaryLikeCpp {
+    fn default() -> Self {
+        Self {
+            unit_flags: UnitFlags::empty(),
+            unit_flags2: UnitFlags2::empty(),
+            unit_flags3: UnitFlags3::empty(),
+            water_walk: false,
+            feather_fall: false,
+            hover: false,
+            ffa_pvp: false,
+            has_scale_aura: false,
+            scale_multiplier: 1.0,
+        }
+    }
+}
+
+impl WotlkAuraEffectSummaryLikeCpp {
+    /// Accumulate a single active aura effect (`effect_aura`, `base_points`) matching C++ 3.4.3.
+    pub fn observe_effect_like_cpp(&mut self, effect_aura: i32, base_points: i32) {
+        match effect_aura {
+            aura_types::SPELL_AURA_WATER_WALK => self.water_walk = true,
+            aura_types::SPELL_AURA_FEATHER_FALL => self.feather_fall = true,
+            aura_types::SPELL_AURA_HOVER => self.hover = true,
+            aura_types::SPELL_AURA_MOD_DISARM => self.unit_flags |= UnitFlags::DISARMED,
+            aura_types::SPELL_AURA_MOD_DISARM_OFFHAND => {
+                self.unit_flags2 |= UnitFlags2::DISARM_OFFHAND;
+            }
+            aura_types::SPELL_AURA_MOD_DISARM_RANGED => {
+                self.unit_flags2 |= UnitFlags2::DISARM_RANGED;
+            }
+            aura_types::SPELL_AURA_FEIGN_DEATH => {
+                self.unit_flags |= UnitFlags::PREVENT_EMOTES_FROM_CHAT_TEXT;
+                self.unit_flags2 |= UnitFlags2::FEIGN_DEATH;
+                self.unit_flags3 |= UnitFlags3::FAKE_DEAD;
+            }
+            aura_types::SPELL_AURA_MOD_UNATTACKABLE => {
+                self.unit_flags |= UnitFlags::NON_ATTACKABLE_2;
+            }
+            aura_types::SPELL_AURA_ARENA_PREPARATION => {
+                self.unit_flags |= UnitFlags::PREPARATION;
+            }
+            aura_types::SPELL_AURA_SET_FFA_PVP => self.ffa_pvp = true,
+            aura_types::SPELL_AURA_CLONE_CASTER => {
+                self.unit_flags2 |= UnitFlags2::MIRROR_IMAGE;
+            }
+            aura_types::SPELL_AURA_MOD_SCALE | aura_types::SPELL_AURA_MOD_SCALE_2 => {
+                self.has_scale_aura = true;
+                let factor = (1.0 + (base_points as f32) / 100.0).max(0.01);
+                self.scale_multiplier = (self.scale_multiplier * factor).clamp(0.1, 10.0);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn resolve_spell_effects_for_wotlk_aura<'a>(
+    store: &'a wow_data::SpellStore,
+    spell_id: i32,
+    difficulty_id: u8,
+    difficulties: Option<&wow_data::DifficultyStore>,
+) -> Option<&'a [wow_data::SpellEffectInfo]> {
+    store
+        .effects_for_difficulty_like_cpp(spell_id, difficulty_id, difficulties)
+        .filter(|effects| !effects.is_empty())
+        .or_else(|| store.get(spell_id).map(|info| info.effects()))
+}
+
+/// Synchronize extended WotLK 3.4.3 aura effects (`WaterWalk`, `FeatherFall`,
+/// `Hover`, `Disarm*`, `FeignDeath`, `Unattackable`, `ArenaPreparation`,
+/// `SetFFAPvP`, `CloneCaster`, `ModScale*`) on the canonical Player.
+pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(host: &mut H) {
+    let summary = {
+        let hub = host.hub_ref();
+        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+        let Some(store) = hub.catalogs.spell_store() else {
+            return;
+        };
+        let Some(auras) = hub.resolved_player_visible_auras_like_cpp() else {
+            return;
+        };
+        let mut acc = WotlkAuraEffectSummaryLikeCpp::default();
+        for aura in auras.values() {
+            if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+                store,
+                aura.spell_id,
+                aura.difficulty_id,
+                difficulties,
+            ) {
+                for eff in effects {
+                    if aura.effect_mask & (1u32 << eff.effect_index) == 0 {
+                        continue;
+                    }
+                    acc.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
+                }
+            }
+        }
+        acc
+    };
+
+    let Some((mover_guid, flag_packets)) = host.core().mutate_canonical_player_like_cpp(|player| {
+        let mover_guid = player.guid();
+        let unit = player.unit_mut();
+
+        let f1 = unit.unit_flags_like_cpp();
+        unit.set_unit_flags_like_cpp((f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags);
+
+        let f2 = unit.unit_flags2_like_cpp();
+        unit.set_unit_flags2_like_cpp(
+            (f2 & !AURA_EXTENDED_UNIT_FLAGS2_MASK) | summary.unit_flags2,
+        );
+
+        let f3 = unit.unit_flags3_like_cpp();
+        unit.set_unit_flags3_like_cpp(
+            (f3 & !AURA_EXTENDED_UNIT_FLAGS3_MASK) | summary.unit_flags3,
+        );
+
+        if summary.ffa_pvp {
+            unit.set_pvp_flag_like_cpp(UnitPvpFlags::FFA_PVP);
+        }
+
+        if summary.has_scale_aura {
+            unit.world_mut()
+                .object_mut()
+                .set_scale(summary.scale_multiplier);
+        }
+
+        let prev_mov = unit.movement_flags_like_cpp();
+        let mut next_mov = prev_mov;
+        let mut packets: Vec<(ServerOpcodes, u32)> = Vec::new();
+
+        let transitions = [
+            (
+                MovementFlag::WATER_WALK,
+                summary.water_walk,
+                ServerOpcodes::MoveSetWaterWalk,
+                ServerOpcodes::MoveSetLandWalk,
+            ),
+            (
+                MovementFlag::FALLING_SLOW,
+                summary.feather_fall,
+                ServerOpcodes::MoveSetFeatherFall,
+                ServerOpcodes::MoveSetNormalFall,
+            ),
+            (
+                MovementFlag::HOVER,
+                summary.hover,
+                ServerOpcodes::MoveSetHovering,
+                ServerOpcodes::MoveUnsetHovering,
+            ),
+        ];
+
+        for (flag, desired, enable_op, disable_op) in transitions {
+            let had = prev_mov.contains(flag);
+            if had != desired {
+                if desired {
+                    next_mov.insert(flag);
+                } else {
+                    next_mov.remove(flag);
+                }
+                let seq = unit.next_movement_counter_like_cpp();
+                packets.push((if desired { enable_op } else { disable_op }, seq));
+            }
+        }
+        if next_mov != prev_mov {
+            unit.set_movement_flags_like_cpp(next_mov);
+        }
+        (mover_guid, packets)
+    }) else {
+        return;
+    };
+
+    for (opcode, sequence_index) in flag_packets {
+        let bytes = MoveSetFlag {
+            opcode,
+            mover_guid,
+            sequence_index,
+        }
+        .to_bytes();
+        host.core().send_raw_packet(&bytes);
+    }
+}
+
+/// Synchronize extended WotLK 3.4.3 aura effects (`Disarm*`, `FeignDeath`,
+/// `Unattackable`, `CloneCaster`, `WaterWalk`, `FeatherFall`, `Hover`,
+/// `ModScale*`) on a canonical creature.
+pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    creature_guid: ObjectGuid,
+) {
+    if !creature_guid.is_creature() {
+        return;
+    }
+    let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
+    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
+        return;
+    };
+    let difficulty_store = host.hub_ref().catalogs.difficulty_store().cloned();
+
+    let _ = host
+        .core_mut()
+        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
+            let mut summary = WotlkAuraEffectSummaryLikeCpp::default();
+            for applied in &creature.unit().subsystems().auras.applied_auras {
+                let spell_id = applied.spell_id as i32;
+                if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+                    &spell_store,
+                    spell_id,
+                    difficulty_id,
+                    difficulty_store.as_deref(),
+                ) {
+                    for eff in effects {
+                        if applied.effect_mask & (1u32 << eff.effect_index) == 0 {
+                            continue;
+                        }
+                        summary.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
+                    }
+                }
+            }
+            let unit = creature.unit_mut();
+            let f1 = unit.unit_flags_like_cpp();
+            unit.set_unit_flags_like_cpp(
+                (f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags,
+            );
+            let f2 = unit.unit_flags2_like_cpp();
+            unit.set_unit_flags2_like_cpp(
+                (f2 & !AURA_EXTENDED_UNIT_FLAGS2_MASK) | summary.unit_flags2,
+            );
+            let f3 = unit.unit_flags3_like_cpp();
+            unit.set_unit_flags3_like_cpp(
+                (f3 & !AURA_EXTENDED_UNIT_FLAGS3_MASK) | summary.unit_flags3,
+            );
+            let mut mov = unit.movement_flags_like_cpp();
+            mov.set(MovementFlag::WATER_WALK, summary.water_walk);
+            mov.set(MovementFlag::FALLING_SLOW, summary.feather_fall);
+            mov.set(MovementFlag::HOVER, summary.hover);
+            unit.set_movement_flags_like_cpp(mov);
+            if summary.has_scale_aura {
+                unit.world_mut()
+                    .object_mut()
+                    .set_scale(summary.scale_multiplier);
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
+        let mut s = WotlkAuraEffectSummaryLikeCpp::default();
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_WATER_WALK, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_FEATHER_FALL, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_HOVER, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DISARM, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DISARM_OFFHAND, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DISARM_RANGED, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_FEIGN_DEATH, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_UNATTACKABLE, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_ARENA_PREPARATION, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_SET_FFA_PVP, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_CLONE_CASTER, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SCALE, 50);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SCALE_2, -20);
+
+        assert!(s.water_walk && s.feather_fall && s.hover && s.ffa_pvp);
+        assert!(s.unit_flags.contains(UnitFlags::DISARMED));
+        assert!(s.unit_flags.contains(UnitFlags::NON_ATTACKABLE_2));
+        assert!(s.unit_flags.contains(UnitFlags::PREPARATION));
+        assert!(s.unit_flags.contains(UnitFlags::PREVENT_EMOTES_FROM_CHAT_TEXT));
+        assert!(s.unit_flags2.contains(UnitFlags2::FEIGN_DEATH));
+        assert!(s.unit_flags2.contains(UnitFlags2::MIRROR_IMAGE));
+        assert!(s.unit_flags2.contains(UnitFlags2::DISARM_OFFHAND));
+        assert!(s.unit_flags2.contains(UnitFlags2::DISARM_RANGED));
+        assert!(s.unit_flags3.contains(UnitFlags3::FAKE_DEAD));
+        assert!(s.has_scale_aura);
+        assert!((s.scale_multiplier - 1.2).abs() < 1e-5);
+    }
+}

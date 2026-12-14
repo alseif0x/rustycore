@@ -42,6 +42,7 @@ mod selected_reaction;
 mod selected_refresh;
 mod selected_visual;
 mod sources;
+mod wotlk_aura_effects;
 
 pub use application::*;
 pub use aura_state::*;

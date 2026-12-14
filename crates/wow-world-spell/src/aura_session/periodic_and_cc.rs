@@ -173,6 +173,8 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
         unit.set_movement_flags_like_cpp(mov);
     });
 
+    super::wotlk_aura_effects::sync_player_wotlk_aura_effects_like_cpp(host);
+
     if desired_cc_flags.is_empty() {
         return;
     }
@@ -299,6 +301,7 @@ pub fn sync_creature_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(
             }
             unit.set_movement_flags_like_cpp(mov);
         });
+    super::wotlk_aura_effects::sync_creature_wotlk_aura_effects_like_cpp(host, creature_guid);
 }
 
 /// Clear non-death-persistent auras on player death and resync CC unit flags
