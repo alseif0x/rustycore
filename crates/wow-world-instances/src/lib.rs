@@ -1,5 +1,6 @@
 //! Session instance state and its operations.
 
+mod arena_rating;
 mod battleground_handlers;
 mod bg_match_tracker;
 mod binding;
@@ -42,6 +43,13 @@ mod state;
 #[path = "../unit_tests/support.rs"]
 mod test_host_support;
 
+pub use arena_rating::{
+    ARENA_LOSE_RATING_MODIFIER_LIKE_CPP, ARENA_MMR_MODIFIER_LIKE_CPP, ARENA_START_MMR_LIKE_CPP,
+    ARENA_START_RATING_LIKE_CPP, ARENA_WIN_RATING_MODIFIER_1_LIKE_CPP,
+    ARENA_WIN_RATING_MODIFIER_2_LIKE_CPP, ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp,
+    ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp, arena_chance_against_like_cpp,
+    arena_mmr_mod_like_cpp, arena_rating_mod_like_cpp,
+};
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
     register_battleground_handlers_like_cpp,

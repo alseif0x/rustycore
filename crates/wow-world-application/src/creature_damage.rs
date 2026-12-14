@@ -420,6 +420,19 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         return Ok(());
     };
 
+    if caster_is_session_player && final_damage > 0 {
+        let (bg_map_id, bg_instance_id) = host.core().current_runtime_map_key_like_cpp();
+        if wow_world_instances::is_non_arena_battleground_map_like_cpp(bg_map_id) {
+            wow_world_instances::bg_match_record_damage_done_like_cpp(
+                bg_map_id,
+                bg_instance_id,
+                player_guid,
+                None,
+                final_damage,
+            );
+        }
+    }
+
     // C++ `Unit::DealSpellDamage` sends the combat log for the hit before
     // the kill cascade (`Unit.cpp:1250-1260`, `Unit::SendSpellNonMeleeDamageLog`
     // `Unit.cpp:5353-5380`), carrying `resisted` and `SPELL_HIT_TYPE_CRIT` (`0x02`).
