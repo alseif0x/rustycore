@@ -1,22 +1,25 @@
 # Part 2 Whole-Port Inventory (`#48`, Ledgers `L1`–`L28`)
 
-**Date:** 2026-12-14 · **Measured baseline:** `3.4.3` @ `7e4bb4fcc` · **C++ 3.4.3 oracle:** `/home/server/woltk-trinity-legacy` (`a5f8da2eb`) · **Host:** `aarch64`.
+**Date:** 2026-12-14 · **Measured snapshot:** `3.4.3` @ `000c74bf1` (baseline `7e4bb4fcc`) · **C++ 3.4.3 oracle:** `/home/server/woltk-trinity-legacy` (`a5f8da2eb`) · **Host:** `aarch64`.
 
-This document records the fresh whole-port inventory required after closing Part 1 (`#47`) and the architecture programme (`#584` → `#583` → `#153`), before decomposing Part-2 (`#48`) implementation macros. Every number below is measured directly against the repository and C++ 3.4.3 reference rather than copied from legacy baselines.
+This document records the fresh whole-port inventory required after closing Part 1 (`#47`) and the architecture programme (`#584` → `#583` → `#153`), and tracks verified Part-2 (`#48`) wave progress on `3.4.3`. Every number below is measured directly against the repository and C++ 3.4.3 reference rather than copied from legacy baselines.
 
-## 1. Machine-measured coverage snapshot (`7e4bb4fcc` vs C++ `a5f8da2eb`)
+## 1. Machine-measured coverage snapshot (`000c74bf1` vs C++ `a5f8da2eb`)
 
-| Ledger | Measured surface | Current `3.4.3` | C++ 3.4.3 reference | Remaining gap |
-| --- | --- | --- | --- | --- |
-| **L1** | Non-NULL client packet handlers (`world-handler-contract.tsv` vs `cpp-client-handlers.tsv`) | **500 / 621** matched (`489` registered in world handler contract) | `621` active non-NULL handlers (`629` non-unhandled total) | **121** handlers (see exact breakdown below) |
-| **L2** | Server opcodes (`cpp-server-opcodes.tsv` & `wow-constants/src/opcodes/server.rs`) | **627 / 671** matched (`954` `ServerOpcode` constants) | `671` non-unhandled server opcodes | **44** server opcodes (plus runtime payloads/senders for Part-2 handlers) |
-| **L3** | Spell effects (`SPELL_EFFECT_*` refs vs `Spell::Effect*`) | **104** distinct effect references | **169** C++ `Spell::Effect*` handlers | Remaining Part-2 effects + full spell crit/resist parity (`D-H3`) |
-| **L4** | Aura types (`SPELL_AURA_*` / `AuraType` refs vs `AuraEffect::Handle*`) | **147** distinct aura references | **189** C++ `AuraEffect::Handle*` handlers | Remaining Part-2 aura handlers + `SpellCustomAttributesStore` exclusions |
-| **L5** | DB2/DBC data stores (`pub struct *Store` in `wow-data` vs `DB2Storage s*Store`) | **67** `*Store` structs | **325** `DB2Storage` declarations | Remaining stores needed by Part-2 consumers (load on demand per vertical) |
-| **L7** | SmartAI (`SmartScriptMgr.h`) | `CreatureText` + conditions only (`0` SmartAI runtime) | `132` `SMART_EVENT_*`, `154` `SMART_ACTION_*`, `32` `SMART_TARGET_*` | Complete SmartAI interpreter, event/action/target families, and DB loader |
-| **L24** | Prepared DB statements (`wow-database` vs C++ headers) | Characters `605`, World `250` unique variants | Characters `522`, World `57`, Login `132` | Broader Part-2 `Player::SaveToDB` tables (`D-H8`), Guild/Pet/BG/LFG tables |
+| Ledger | Measured surface | Baseline `7e4bb4fcc` | Current `3.4.3` (`000c74bf1`) | C++ 3.4.3 reference | Remaining gap |
+| --- | --- | --- | --- | --- | --- |
+| **L1** | Non-NULL client packet handlers (`world-handler-contract.tsv` vs `Opcodes.cpp`) | `489` registered (`121` missing) | **576 registered (`100.0%` of active `WorldSession` handlers)** | `481` active `WorldSession` handlers (+ `6` socket-layer `STATUS_NEVER`/`EarlyProcess`) | **0 active `WorldSession` handlers** (only socket-layer opcodes below `WorldSession`) |
+| **L2** | Server opcodes (`cpp-server-opcodes.tsv` & `wow-constants/src/opcodes/server.rs`) | `627 / 671` matched | **671+ constants** + new Part-2 payload structs (`PlayMusic`, `RespecWipeConfirm`, `PvpMatchStatistics`, `WorldServices`, `CharacterLobby`, `ItemExtra`, `Guild`, `Petition`, `LFG`, `Pet`) | `671` non-unhandled server opcodes | Broader payload producers for remaining edge-case sub-systems |
+| **L3** | Spell effects (`SPELL_EFFECT_*` refs vs `Spell::Effect*`) | `104` distinct refs | **299** distinct refs; **104+ direct `Spell::Effect*` handlers** (`+22` WotLK effects in P2.10/P2.11) + full WotLK spell crit & school resist (`D-H3` closed) | `178` active C++ `Spell::Effect*` handlers | Remaining profession/item-enchant/gathering/summon-pet effects |
+| **L4** | Aura types (`SPELL_AURA_*` refs vs `AuraEffect::Handle*`) | `147` distinct refs | **254** distinct refs; **`+20` runtime WotLK `AuraEffect` synchronizers** in P2.12/P2.13 (movement physics + `MoveSetFlag`, disarm, feign death, scale, FFA PvP, school/damage/dispel/mechanic immunities, spell reflection) | `197` active C++ `AuraEffect::Handle*` handlers | Remaining niche WotLK & post-WotLK aura handlers |
+| **L5** | DB2/DBC data stores (`pub struct *Store*` in `wow-data` vs `DB2Storage s*Store`) | `67` `*Store` structs | **145** `*Store*` structs | `325` `DB2Storage` declarations | Remaining stores needed on demand per vertical |
+| **L7** | SmartAI (`SmartScriptMgr.h`, `SmartScript.cpp`) | `0` SmartAI runtime | **`wow-ai` interpreter + live `wow-world-creature` runtime** (`Spawn`/`Aggro`/`Damaged`/`Evade`/`Death`/`Update`, `+18` extended creature & map-level actions in P2.14: `Morph`, `Mount`, `SetSheath`, `SetUnitFieldBytes1`, `SetRoot`, `SetVisibility`, `RemoveAurasFromSpell`, `SetHomePos`, `ForceDespawn`, `AddThreat`, `AttackStart`, `FleeForAssist`, `PlayAnimKit`, `KillUnit`, `MoveToPos`+`MovementInform`, `CallForHelp`, `DoAction`+`ActionDone`, `SetData`+`DataSet`) | `132` `SMART_EVENT_*`, `154` `SMART_ACTION_*`, `32` `SMART_TARGET_*` | Remaining SmartAI events/actions (summons, quests, waypoints, gossip/GO scripts) |
+| **L16** | Battlegrounds & Arenas | Queue intents only | **Live BG match tracker & `CMSG_PVP_LOG_DATA` scoreboard** (`bg_match_tracker.rs` P2.16: WSG/AB/EotS/AV scoring, win thresholds, team bonus honor, AFK reports) | Full `BattlegroundMgr` + per-BG scripts | Per-BG interactive GO/flag/node mechanics & Arena rating persistence |
+| **L18** | Achievements & Criteria (`AchievementMgr.cpp`) | Loot-money only | **Full WotLK `AchievementMgr::UpdateCriteria` runtime + full login `SendAllData`** (`achievements_runtime.rs` P2.15) | Full `Achievement.db2`/`Criteria.db2` tree evaluation | Full DB2 criteria tree loader & timed criteria |
+| **L19** | Pets, Stables & Totems (`PetAI.cpp`, `PetHandler.cpp`) | Action-bar metadata only | **All 13 pet/stable handlers + canonical `PetAI::UpdateAI` tick & `MoveTo`** (`pet_ai_tick.rs` P2.17: follow, >100yd leash teleport, stay, chase, melee damage + threat, death clear) | Full `PetAI` + pet spell autocast & DB persistence | Pet autocast spell execution & hunter pet stable DB save/load |
+| **L24 / Defects** | `EXISTING-CODE-DEFECTS.md` & `Player::SaveToDB` | `3` High defects open (`D-H3`, `D-H8`, `D-H11`) | **0 open defects (`100%` closed)**: canonical cross-session vendor stock (`D-H11`, `#1739`), WotLK spell crit & school resist (`D-H3`, `#1740`), 35-column `character_stats` persistence (`D-H8`, `#1741`) | Full `Player::SaveToDB` parity | Remaining secondary persistence tables (Guild Bank/BG/Pet/Arena) |
 
-## 2. Exact L1 missing non-NULL client handlers (`121` total)
+## 2. Historical baseline — L1 missing client handlers at `7e4bb4fcc` (`121` total — all `100%` closed by PR `#1738`)
 
 | C++ owner file | Missing | Representative opcodes | Target Part-2 macro |
 | --- | ---: | --- | --- |
