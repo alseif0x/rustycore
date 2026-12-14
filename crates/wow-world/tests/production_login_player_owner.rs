@@ -411,8 +411,22 @@ async fn hydrate(
     flume::Sender<Vec<u8>>,
     flume::Receiver<Vec<u8>>,
 ) {
+    hydrate_with_send_capacity(install_manager, stop_at_pet_load, preinsert_player, 8).await
+}
+
+async fn hydrate_with_send_capacity(
+    install_manager: bool,
+    stop_at_pet_load: bool,
+    preinsert_player: bool,
+    send_capacity: usize,
+) -> (
+    WorldSession,
+    Arc<LoginPort>,
+    flume::Sender<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let (_, packet_rx) = flume::bounded(8);
-    let (send_tx, send_rx) = flume::bounded(8);
+    let (send_tx, send_rx) = flume::bounded(send_capacity);
     let output = send_tx.clone();
     let mut session = WorldSession::new(
         1,

@@ -24,7 +24,9 @@ fn available_player_grid_loader_like_cpp() -> PlayerGridLoadResolverLikeCpp {
 async fn production_worldport_prepares_destination_grid_before_visibility() {
     // Login deliberately stopped before complete trait hydration. The controlled
     // port panics on unexpected auxiliary queries: worldport must not reload it.
-    let (mut session, port, _, receiver) = hydrate(true, true, true).await;
+    // Use capacity >= 64 because #1551 replays SendInitialPacketsBeforeAddToMap
+    // before SendInitSelf on WorldPortResponse.
+    let (mut session, port, _, receiver) = hydrate_with_send_capacity(true, true, true, 64).await;
     assert!(
         !port
             .manager

@@ -806,5 +806,5 @@ fn production_linked_registry_carries_the_migrated_deferred_families() {
         assert_eq!(matches[0].processing, *processing, "{opcode:?} processing");
     }
 
-    assert_eq!(registry.iter().count(), 477, "477 effective registrations");
+    assert_eq!(registry.iter().count(), 489, "489 effective registrations");
 }
