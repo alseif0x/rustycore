@@ -157,6 +157,7 @@ def validate_runtime_ownership_ledger(
             family.get("cutover_issues"),
             f"runtime ownership family {family_id}",
             known_issues,
+            reaudit_issue=issue_ledger.get("reaudit_issue"),
         )
     coverage_source = ownership.get("coverage_source")
     expected_total = ownership.get("expected_field_count")
@@ -268,6 +269,7 @@ def validate_runtime_ownership_ledger(
                 entry.get("open_retirement_issues"),
                 f"runtime ownership inventory {inventory_name}/{entry_id}",
                 known_issues,
+                reaudit_issue=issue_ledger.get("reaudit_issue"),
             )
             if inventory_name == "hotspots":
                 production = entry.get("production_lines")
@@ -325,6 +327,7 @@ def _validate_open_retirement_issues(
     issue_numbers: Any,
     label: str,
     known_issues: dict[int, dict[str, Any]],
+    reaudit_issue: int | None = None,
 ) -> None:
     if not isinstance(issue_numbers, list) or not issue_numbers or any(
         type(number) is not int or number <= 0 for number in issue_numbers
@@ -336,7 +339,9 @@ def _validate_open_retirement_issues(
     if unknown:
         raise ArchitectureError(f"{label} references unknown issues: {unknown}")
     closed = sorted(
-        number for number in issue_numbers if known_issues[number]["state"] != "open"
+        number
+        for number in issue_numbers
+        if known_issues[number]["state"] != "open" and number != reaudit_issue
     )
     if closed:
         raise ArchitectureError(f"{label} references closed issues: {closed}")
