@@ -349,3 +349,14 @@ fn test_is_global() {
     assert!(ObjectGuid::is_global(HighGuid::BattlePet));
     assert!(!ObjectGuid::is_global(HighGuid::Player));
 }
+
+#[test]
+fn test_high_guid_from_u8_round_trip() {
+    for raw in 0..(HighGuid::Count as u8) {
+        let parsed = HighGuid::from_u8(raw).expect("valid HighGuid discriminant");
+        assert_eq!(parsed as u8, raw);
+    }
+    for raw in (HighGuid::Count as u8)..=u8::MAX {
+        assert_eq!(HighGuid::from_u8(raw), None);
+    }
+}

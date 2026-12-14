@@ -64,12 +64,64 @@ pub enum HighGuid {
 }
 
 impl HighGuid {
-    pub fn from_u8(val: u8) -> Option<Self> {
-        if val < Self::Count as u8 {
-            // SAFETY: all values 0..55 are valid discriminants
-            Some(unsafe { std::mem::transmute(val) })
-        } else {
-            None
+    pub const fn from_u8(val: u8) -> Option<Self> {
+        match val {
+            0 => Some(Self::Null),
+            1 => Some(Self::Uniq),
+            2 => Some(Self::Player),
+            3 => Some(Self::Item),
+            4 => Some(Self::WorldTransaction),
+            5 => Some(Self::StaticDoor),
+            6 => Some(Self::Transport),
+            7 => Some(Self::Conversation),
+            8 => Some(Self::Creature),
+            9 => Some(Self::Vehicle),
+            10 => Some(Self::Pet),
+            11 => Some(Self::GameObject),
+            12 => Some(Self::DynamicObject),
+            13 => Some(Self::AreaTrigger),
+            14 => Some(Self::Corpse),
+            15 => Some(Self::LootObject),
+            16 => Some(Self::SceneObject),
+            17 => Some(Self::Scenario),
+            18 => Some(Self::AIGroup),
+            19 => Some(Self::DynamicDoor),
+            20 => Some(Self::ClientActor),
+            21 => Some(Self::Vignette),
+            22 => Some(Self::CallForHelp),
+            23 => Some(Self::AIResource),
+            24 => Some(Self::AILock),
+            25 => Some(Self::AILockTicket),
+            26 => Some(Self::ChatChannel),
+            27 => Some(Self::Party),
+            28 => Some(Self::Guild),
+            29 => Some(Self::WowAccount),
+            30 => Some(Self::BNetAccount),
+            31 => Some(Self::GMTask),
+            32 => Some(Self::MobileSession),
+            33 => Some(Self::RaidGroup),
+            34 => Some(Self::Spell),
+            35 => Some(Self::Mail),
+            36 => Some(Self::WebObj),
+            37 => Some(Self::LFGObject),
+            38 => Some(Self::LFGList),
+            39 => Some(Self::UserRouter),
+            40 => Some(Self::PVPQueueGroup),
+            41 => Some(Self::UserClient),
+            42 => Some(Self::PetBattle),
+            43 => Some(Self::UniqUserClient),
+            44 => Some(Self::BattlePet),
+            45 => Some(Self::CommerceObj),
+            46 => Some(Self::ClientSession),
+            47 => Some(Self::Cast),
+            48 => Some(Self::ClientConnection),
+            49 => Some(Self::ClubFinder),
+            50 => Some(Self::ToolsClient),
+            51 => Some(Self::WorldLayer),
+            52 => Some(Self::ArenaTeam),
+            53 => Some(Self::LMMParty),
+            54 => Some(Self::LMMLobby),
+            _ => None,
         }
     }
 }
@@ -464,7 +516,12 @@ impl ObjectGuid {
     /// Matches TrinityCore `ObjectGuid::Create<HighGuid::GameObject>` after its
     /// zero realm argument is normalized through the active `realm.Id.Realm`
     /// (`ObjectGuid.cpp:590-632`).
-    pub fn create_gameobject_like_cpp(realm_id: u16, map_id: u16, entry: u32, counter: i64) -> Self {
+    pub fn create_gameobject_like_cpp(
+        realm_id: u16,
+        map_id: u16,
+        entry: u32,
+        counter: i64,
+    ) -> Self {
         Self::create_world_object(HighGuid::GameObject, 0, realm_id, map_id, 0, entry, counter)
     }
 
