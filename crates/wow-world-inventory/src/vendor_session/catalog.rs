@@ -117,6 +117,36 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
     None
 }
 
+/// C++ `Creature::GetVendorItemCurrentCount` (`Creature.cpp:3038-3070`):
+/// reads and refills finite vendor stock on the canonical shared `Creature`
+/// incarnation (cross-session authority, D-H11), falling back to session-local
+/// `InteractionState` only when no canonical creature exists (mock tests).
+pub fn vendor_item_current_count_like_cpp<H: VendorSessionHostLikeCpp>(
+    host: &mut H,
+    vendor_guid: ObjectGuid,
+    item_id: u32,
+    max_count: u32,
+    incr_time: u32,
+    buy_count: u32,
+) -> u32 {
+    if let Some(count) = host
+        .split_inventory_mut()
+        .1
+        .core
+        .mutate_world_creature(vendor_guid, |creature| {
+            creature.vendor_item_current_count_like_cpp(item_id, max_count, incr_time, buy_count)
+        })
+    {
+        return count;
+    }
+    host.interaction_mut()
+        .vendor_item_current_count(vendor_guid, item_id, max_count, incr_time, buy_count)
+}
+
+/// C++ `Creature::UpdateVendorItemCurrentCount` (`Creature.cpp:3072-3105`):
+/// updates finite vendor stock on the canonical shared `Creature` incarnation
+/// (cross-session authority, D-H11), falling back to session-local
+/// `InteractionState` only when no canonical creature exists (mock tests).
 pub fn update_vendor_item_current_count<H: VendorSessionHostLikeCpp>(
     host: &mut H,
     vendor_guid: ObjectGuid,
@@ -126,6 +156,18 @@ pub fn update_vendor_item_current_count<H: VendorSessionHostLikeCpp>(
     buy_count: u32,
     used_count: u32,
 ) -> u32 {
+    if let Some(count) = host
+        .split_inventory_mut()
+        .1
+        .core
+        .mutate_world_creature(vendor_guid, |creature| {
+            creature.update_vendor_item_current_count_like_cpp(
+                item_id, max_count, incr_time, buy_count, used_count,
+            )
+        })
+    {
+        return count;
+    }
     host.interaction_mut().update_vendor_item_current_count(
         vendor_guid,
         item_id,

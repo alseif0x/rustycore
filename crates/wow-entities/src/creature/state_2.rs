@@ -56,6 +56,7 @@ pub struct Creature {
     pub(super) removed_dynamic_objects_from_grid_unload: Vec<ObjectGuid>,
     pub(super) owned_area_triggers: Vec<ObjectGuid>,
     pub(super) removed_area_triggers_from_grid_unload: Vec<ObjectGuid>,
+    pub(super) vendor_item_counts: HashMap<u32, CreatureVendorItemCountLikeCpp>,
     pub(super) lifecycle_metadata: CreatureLifecycleMetadata,
     pub(super) runtime_state: CreatureRuntimeState,
     pub(super) ai_ownership: CreatureAiOwnershipState,

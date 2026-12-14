@@ -31,10 +31,11 @@ mod phase_ops;
 mod runtime_1;
 mod state_1;
 mod state_2;
+mod vendor_stock;
 #[allow(unused_imports)]
 pub use self::{
     ops_1::*, ops_2::*, ops_3::*, phase_motion::*, phase_ops::*, runtime_1::*, state_1::*,
-    state_2::*,
+    state_2::*, vendor_stock::*,
 };
 
 #[cfg(test)]
