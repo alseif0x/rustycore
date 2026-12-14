@@ -285,6 +285,24 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::SetRun { run } => {
+            let unit = creature.unit_mut();
+            let mut mov = unit.movement_flags_like_cpp();
+            mov.set(MovementFlag::WALKING, !run);
+            unit.set_movement_flags_like_cpp(mov);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::AttackStop => {
+            creature.unit_mut().set_attacking(None);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::CombatStop => {
+            creature.combat_stop();
+            summary.state_mutations += 1;
+            None
+        }
         SmartActionOutput::KillUnit { ref target }
             if target.target_type == SmartTargetType::Self_ =>
         {
@@ -481,7 +499,25 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
                     }
                 });
             }
-            other => still_deferred.push((map_id, instance_id, guid, other)),
+            other => {
+                if let Some(remaining) =
+                    crate::smart_script_world_actions::execute_world_smart_action_like_cpp(
+                        map_guard,
+                        state,
+                        map_id,
+                        instance_id,
+                        guid,
+                        other,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    )
+                {
+                    still_deferred.push((map_id, instance_id, guid, remaining));
+                }
+            }
         }
     }
 
