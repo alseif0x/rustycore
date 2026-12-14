@@ -34,7 +34,12 @@ use crate::guild_handlers::GuildHandlerCxLikeCpp;
 use crate::guild_persistence::latest_event_log_row_like_cpp;
 
 impl GuildHandlerCxLikeCpp<'_> {
-    fn send_guild_command_result(&self, cmd: GuildCommandType, err: GuildCommandError, name: &str) {
+    pub(crate) fn send_guild_command_result(
+        &self,
+        cmd: GuildCommandType,
+        err: GuildCommandError,
+        name: &str,
+    ) {
         self.hub
             .shared()
             .core
@@ -64,7 +69,7 @@ impl GuildHandlerCxLikeCpp<'_> {
         }
     }
 
-    fn current_member_seed_like_cpp(&self, guid: ObjectGuid) -> GuildMemberSeed {
+    pub(crate) fn current_member_seed_like_cpp(&self, guid: ObjectGuid) -> GuildMemberSeed {
         let hub = self.hub.shared();
         let area_id = hub.player_zone_area_like_cpp().map_or(0, |(_, area)| area);
         GuildMemberSeed {
@@ -81,7 +86,7 @@ impl GuildHandlerCxLikeCpp<'_> {
         }
     }
 
-    fn set_canonical_player_guild_id(&mut self, guild_id: u64) {
+    pub(crate) fn set_canonical_player_guild_id(&mut self, guild_id: u64) {
         let _ = self
             .hub
             .core

@@ -140,7 +140,52 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
                 },
             );
         #[cfg(not(any(test, feature = "test-fixtures")))]
-        let _ = (packet.petition_guid, packet.choice);
+        let _ = packet.choice;
+
+        let hub = self.hub.shared();
+        if let (Some(signer_guid), Some(reg)) = (
+            hub.core.player_guid(),
+            hub.core.directory.guild_registry.as_ref(),
+        ) && reg.get_petition(&packet.petition_guid).is_some()
+        {
+            let area_id = hub.player_zone_area_like_cpp().map_or(0, |(_, a)| a);
+            let seed = wow_social::guild::GuildMemberSeed {
+                guid: signer_guid,
+                account_id: hub.core.account_id,
+                name: hub.player_name_like_cpp().unwrap_or_default(),
+                level: hub.player_level_like_cpp(),
+                class_id: hub.player_class_like_cpp(),
+                race_id: hub.player_race_like_cpp(),
+                gender: hub.player_gender_like_cpp(),
+                area_id,
+                online: true,
+                now_unix: wow_core::GameTime::now().as_secs(),
+            };
+            let (error, owner_guid) = match reg.sign_petition(packet.petition_guid, seed) {
+                Ok((owner_guid, _)) => (
+                    wow_social::guild::PetitionSignResult::Ok as u32,
+                    Some(owner_guid),
+                ),
+                Err(err) => (
+                    err as u32,
+                    reg.get_petition(&packet.petition_guid).map(|p| p.owner_guid),
+                ),
+            };
+            let res_pkt = wow_packet::packets::guild::PetitionSignResults {
+                item: packet.petition_guid,
+                player: signer_guid,
+                error,
+            };
+            hub.core.send_packet_realm(&res_pkt);
+            if let Some(owner_guid) = owner_guid {
+                use wow_packet::ServerPacket;
+                wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+                    hub.core,
+                    &[owner_guid],
+                    &res_pkt.to_bytes(),
+                );
+            }
+        }
     }
 
     /// CMSG_DECLINE_PETITION — record the represented decline evidence.
@@ -190,6 +235,29 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
             );
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = (packet.petition_id, packet.item_guid);
+
+        if let Some(petition) = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .guild_registry
+            .as_ref()
+            .and_then(|reg| reg.get_petition(&packet.item_guid))
+        {
+            self.hub.shared().core.send_packet_realm(
+                &wow_packet::packets::guild::QueryPetitionFoundResponse {
+                    petition_id: petition.petition_id() as u32,
+                    petitioner: petition.owner_guid,
+                    min_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS as i32,
+                    max_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS as i32,
+                    title: petition.title,
+                    body_text: String::new(),
+                    static_type: 0,
+                },
+            );
+            return;
+        }
 
         self.hub
             .shared()

@@ -747,3 +747,253 @@ fn hydrate_guild_registry_from_snapshot_reconstructs_full_guild_state() {
     assert_eq!(g.members[&leader_guid].public_note, "Leader");
     assert_eq!(g.event_log.len(), 1);
 }
+
+#[tokio::test]
+async fn petition_charter_buy_offer_sign_rename_and_turn_in_creates_guild() {
+    let guild_reg = Arc::new(GuildRegistry::new());
+    let player_reg = Arc::new(PlayerRegistry::new());
+    let maps = Arc::new(Mutex::new(wow_map::MapManager::default()));
+    player_reg.bind_canonical_map_manager(Arc::clone(&maps));
+
+    let owner_guid = ObjectGuid::create_player(1, 4001);
+    let (mut owner, owner_rx) =
+        make_player_host(owner_guid, 40, "Founder", 1, 2, &guild_reg, &player_reg, &maps);
+
+    // 1. PetitionShowList
+    let npc_guid = ObjectGuid::create_world_object(
+        wow_core::guid::HighGuid::Creature,
+        0,
+        1,
+        0,
+        0,
+        461,
+        10,
+    );
+    let mut p = client_pkt();
+    p.write_packed_guid(&npc_guid);
+    p.reset_read();
+    owner.guild_cx().handle_petition_show_list(p).await;
+    assert_eq!(
+        drain_opcodes(&owner_rx)[0].0,
+        ServerOpcodes::PetitionShowList as u16
+    );
+
+    // 2. PetitionBuy
+    let mut p = client_pkt();
+    p.write_bits(9, 7);
+    p.flush_bits();
+    p.write_packed_guid(&npc_guid);
+    p.write_uint32(0);
+    p.write_string("Dawnblade");
+    p.reset_read();
+    owner.guild_cx().handle_petition_buy(p).await;
+    assert_eq!(
+        drain_opcodes(&owner_rx)[0].0,
+        ServerOpcodes::PetitionShowSignatures as u16
+    );
+    let petition = guild_reg
+        .get_petition_by_owner(&owner_guid)
+        .expect("petition created");
+    let item_guid = petition.item_guid;
+
+    // 3. QueryPetition (returns Allow=true with live title)
+    let mut p = client_pkt();
+    p.write_uint32(petition.petition_id() as u32);
+    p.write_guid(&item_guid);
+    p.reset_read();
+    owner.trade_cx().handle_query_petition(p);
+    let q_pkts = drain_opcodes(&owner_rx);
+    assert_eq!(q_pkts[0].0, ServerOpcodes::QueryPetitionResponse as u16);
+    assert!(
+        q_pkts[0]
+            .1
+            .windows(b"Dawnblade".len())
+            .any(|w| w == b"Dawnblade")
+    );
+
+    // 4. PetitionShowSignatures
+    let mut p = client_pkt();
+    p.write_packed_guid(&item_guid);
+    p.reset_read();
+    owner.guild_cx().handle_petition_show_signatures(p).await;
+    assert_eq!(
+        drain_opcodes(&owner_rx)[0].0,
+        ServerOpcodes::PetitionShowSignatures as u16
+    );
+
+    // 5. PetitionRenameGuild
+    let mut p = client_pkt();
+    p.write_packed_guid(&item_guid);
+    p.write_bits(12, 7);
+    p.flush_bits();
+    p.write_string("Sunwell Pact");
+    p.reset_read();
+    owner.guild_cx().handle_petition_rename_guild(p).await;
+    assert_eq!(
+        drain_opcodes(&owner_rx)[0].0,
+        ServerOpcodes::PetitionRenameGuildResponse as u16
+    );
+    assert_eq!(
+        guild_reg.get_petition(&item_guid).unwrap().title,
+        "Sunwell Pact"
+    );
+
+    // 6. Negative TurnInPetition before enough signatures
+    let mut p = client_pkt();
+    p.write_packed_guid(&item_guid);
+    p.reset_read();
+    owner.guild_cx().handle_turn_in_petition(p).await;
+    assert_eq!(
+        drain_opcodes(&owner_rx)[0].0,
+        ServerOpcodes::TurnInPetitionResult as u16
+    );
+    assert!(guild_reg.get_by_name("Sunwell Pact").is_none());
+
+    // 7. Offer + Sign by 4 distinct accounts
+    for idx in 1..=4u64 {
+        let s_guid = ObjectGuid::create_player(1, 4001 + idx as i64);
+        let name = format!("Signer{idx}");
+        let (mut signer, signer_rx) = make_player_host(
+            s_guid,
+            40 + idx as u32,
+            &name,
+            1,
+            1,
+            &guild_reg,
+            &player_reg,
+            &maps,
+        );
+        let mut p = client_pkt();
+        p.write_packed_guid(&item_guid);
+        p.write_packed_guid(&s_guid);
+        p.reset_read();
+        owner.guild_cx().handle_offer_petition(p).await;
+        assert_eq!(
+            drain_opcodes(&signer_rx)[0].0,
+            ServerOpcodes::PetitionShowSignatures as u16
+        );
+
+        let mut p = client_pkt();
+        p.write_guid(&item_guid);
+        p.write_uint8(0);
+        p.reset_read();
+        signer.trade_cx().handle_sign_petition(p);
+        assert_eq!(
+            drain_opcodes(&signer_rx)[0].0,
+            ServerOpcodes::PetitionSignResults as u16
+        );
+        drain_opcodes(&owner_rx);
+    }
+
+    // 8. TurnInPetition succeeds -> creates guild with 5 members (founder + 4 signers)
+    let mut p = client_pkt();
+    p.write_packed_guid(&item_guid);
+    p.reset_read();
+    owner.guild_cx().handle_turn_in_petition(p).await;
+    let out = drain_opcodes(&owner_rx);
+    assert!(
+        out.iter()
+            .any(|(op, _)| *op == ServerOpcodes::GuildCommandResult as u16)
+    );
+    assert!(
+        out.iter()
+            .any(|(op, _)| *op == ServerOpcodes::TurnInPetitionResult as u16)
+    );
+    let guild = guild_reg
+        .get_by_name("Sunwell Pact")
+        .expect("guild created on turn-in");
+    assert_eq!(guild.leader_guid, owner_guid);
+    assert_eq!(guild.members.len(), 5);
+    assert!(guild_reg.get_petition(&item_guid).is_none());
+}
+
+#[tokio::test]
+async fn guild_bank_ten_item_transfer_handlers_parse_and_gate_cleanly() {
+    let (mut host, _rx) = SocialTestHost::new();
+    let banker = ObjectGuid::create_world_object(
+        wow_core::guid::HighGuid::GameObject,
+        0,
+        1,
+        571,
+        0,
+        777,
+        99,
+    );
+    host.set_guild_id(42);
+
+    let slot_pkt = || {
+        let mut p = client_pkt();
+        p.write_packed_guid(&banker);
+        p.write_uint8(0);
+        p.write_uint8(1);
+        p.write_uint8(23);
+        p.write_bit(false);
+        p.flush_bits();
+        p.reset_read();
+        p
+    };
+    let stack_pkt = || {
+        let mut p = client_pkt();
+        p.write_packed_guid(&banker);
+        p.write_uint8(0);
+        p.write_uint8(1);
+        p.write_uint8(23);
+        p.write_uint32(5);
+        p.write_bit(false);
+        p.flush_bits();
+        p.reset_read();
+        p
+    };
+    let bank_move_pkt = || {
+        let mut p = client_pkt();
+        p.write_packed_guid(&banker);
+        p.write_uint8(0);
+        p.write_uint8(1);
+        p.write_uint8(0);
+        p.write_uint8(2);
+        p.reset_read();
+        p
+    };
+    let bank_stack_pkt = || {
+        let mut p = client_pkt();
+        p.write_packed_guid(&banker);
+        p.write_uint8(0);
+        p.write_uint8(1);
+        p.write_uint8(0);
+        p.write_uint8(2);
+        p.write_uint32(3);
+        p.reset_read();
+        p
+    };
+
+    host.guild_bank_cx()
+        .handle_store_guild_bank_item(slot_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_swap_item_with_guild_bank_item(slot_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_swap_guild_bank_item_with_guild_bank_item(bank_move_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_move_guild_bank_item(bank_move_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_merge_item_with_guild_bank_item(stack_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_split_item_to_guild_bank(stack_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_merge_guild_bank_item_with_item(stack_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_split_guild_bank_item_to_inventory(stack_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_merge_guild_bank_item_with_guild_bank_item(bank_stack_pkt())
+        .await;
+    host.guild_bank_cx()
+        .handle_split_guild_bank_item(bank_stack_pkt())
+        .await;
+}

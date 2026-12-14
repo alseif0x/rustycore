@@ -1,0 +1,411 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Guild bank helper operations and the 10 guild bank item-transfer handlers
+//! (`GuildHandler.cpp`, Part-2 Wave P2.1d / #48).
+
+use tracing::warn;
+use wow_constants::InventoryResult;
+use wow_core::ObjectGuid;
+use wow_entities::{INVENTORY_SLOT_BAG_0, NULL_SLOT, is_inventory_pos};
+use wow_packet::packets::guild::{
+    MergeGuildBankItemWithGuildBankItem, MergeGuildBankItemWithItem, MergeItemWithGuildBankItem,
+    MoveGuildBankItem, SplitGuildBankItem, SplitGuildBankItemToInventory, SplitItemToGuildBank,
+    StoreGuildBankItem, SwapGuildBankItemWithGuildBankItem, SwapItemWithGuildBankItem,
+};
+use wow_packet::{ClientPacket, WorldPacket};
+use wow_world_inventory::RepresentedGuildBankTabActionKindLikeCpp;
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_world_inventory::{
+    RepresentedGuildBankInventoryMoveLikeCpp, RepresentedGuildBankListRequestLikeCpp,
+    RepresentedGuildBankMoneyMoveLikeCpp, RepresentedGuildBankTabActionLikeCpp,
+};
+
+use crate::guild_bank_handlers::GuildBankHandlerCxLikeCpp;
+
+impl GuildBankHandlerCxLikeCpp<'_> {
+    pub(crate) fn represented_guild_bank_can_interact_like_cpp(
+        &self,
+        banker: ObjectGuid,
+    ) -> Option<u64> {
+        self.represented_guild_bank_gameobject_can_interact_like_cpp(banker)?;
+        let guild_id = self.resolved_represented_guild_id_like_cpp()?;
+        (guild_id != 0).then_some(guild_id)
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    pub(crate) fn record_guild_bank_list_request_like_cpp(
+        &mut self,
+        banker: ObjectGuid,
+        tab: u8,
+        full_update: bool,
+    ) -> bool {
+        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
+            return false;
+        };
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_list_request_like_cpp(
+                    RepresentedGuildBankListRequestLikeCpp {
+                        banker,
+                        guild_id,
+                        tab,
+                        full_update,
+                    },
+                );
+        }
+        true
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    pub(crate) fn guild_bank_inventory_move_like_cpp(
+        &mut self,
+        banker: ObjectGuid,
+        to_char: bool,
+        bank_tab: u8,
+        bank_slot: u8,
+        player_bag: u8,
+        player_slot: u8,
+        stack_count: u32,
+    ) -> bool {
+        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
+            return false;
+        };
+
+        let auto_store_to_char_slot =
+            player_bag == INVENTORY_SLOT_BAG_0 && player_slot == NULL_SLOT;
+        if !auto_store_to_char_slot && !is_inventory_pos(player_bag, player_slot) {
+            self.hub.shared().core.send_equip_error(
+                InventoryResult::InternalBagError,
+                None,
+                None,
+                0,
+                0,
+            );
+            return false;
+        }
+
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_inventory_move_like_cpp(
+                    RepresentedGuildBankInventoryMoveLikeCpp {
+                        banker,
+                        guild_id,
+                        to_char,
+                        bank_tab,
+                        bank_slot,
+                        player_bag,
+                        player_slot,
+                        stack_count,
+                    },
+                );
+        }
+        true
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    pub(crate) fn guild_bank_money_move_like_cpp(
+        &mut self,
+        banker: ObjectGuid,
+        deposit: bool,
+        money: u64,
+    ) -> bool {
+        if money == 0 {
+            return false;
+        }
+
+        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
+            return false;
+        };
+
+        if deposit
+            && !self
+                .inventory
+                .resolved_player_money_like_cpp(self.hub.shared())
+                .is_some_and(|player_money| player_money >= money)
+        {
+            return false;
+        }
+
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_money_move_like_cpp(
+                    RepresentedGuildBankMoneyMoveLikeCpp {
+                        banker,
+                        guild_id,
+                        deposit,
+                        money,
+                    },
+                );
+        }
+        true
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    pub(crate) fn guild_bank_buy_tab_like_cpp(&mut self, banker: ObjectGuid, tab: u8) -> bool {
+        if !banker.is_empty()
+            && self
+                .represented_guild_bank_gameobject_can_interact_like_cpp(banker)
+                .is_none()
+        {
+            return false;
+        }
+
+        let Some(guild_id) = self.resolved_represented_guild_id_like_cpp() else {
+            return false;
+        };
+        if guild_id == 0 {
+            return false;
+        }
+
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_tab_action_like_cpp(
+                    RepresentedGuildBankTabActionLikeCpp {
+                        banker: (!banker.is_empty()).then_some(banker),
+                        guild_id,
+                        tab: i32::from(tab),
+                        action: RepresentedGuildBankTabActionKindLikeCpp::Buy,
+                    },
+                );
+        }
+        true
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    pub(crate) fn guild_bank_update_tab_like_cpp(
+        &mut self,
+        banker: ObjectGuid,
+        tab: u8,
+        name: String,
+        icon: String,
+    ) -> bool {
+        if name.is_empty() || icon.is_empty() {
+            return false;
+        }
+
+        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
+            return false;
+        };
+
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_tab_action_like_cpp(
+                    RepresentedGuildBankTabActionLikeCpp {
+                        banker: Some(banker),
+                        guild_id,
+                        tab: i32::from(tab),
+                        action: RepresentedGuildBankTabActionKindLikeCpp::Update { name, icon },
+                    },
+                );
+        }
+        true
+    }
+
+    pub(crate) fn guild_bank_log_query_like_cpp(&mut self, tab: i32) -> bool {
+        self.guild_bank_tab_action_without_banker_like_cpp(
+            tab,
+            RepresentedGuildBankTabActionKindLikeCpp::LogQuery,
+        )
+    }
+
+    pub(crate) fn guild_bank_text_query_like_cpp(&mut self, tab: i32) -> bool {
+        self.guild_bank_tab_action_without_banker_like_cpp(
+            tab,
+            RepresentedGuildBankTabActionKindLikeCpp::TextQuery,
+        )
+    }
+
+    pub(crate) fn guild_bank_set_tab_text_like_cpp(&mut self, tab: i32, text: String) -> bool {
+        self.guild_bank_tab_action_without_banker_like_cpp(
+            tab,
+            RepresentedGuildBankTabActionKindLikeCpp::SetText { text },
+        )
+    }
+
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
+    fn guild_bank_tab_action_without_banker_like_cpp(
+        &mut self,
+        tab: i32,
+        action: RepresentedGuildBankTabActionKindLikeCpp,
+    ) -> bool {
+        let Some(guild_id) = self.resolved_represented_guild_id_like_cpp() else {
+            return false;
+        };
+        if guild_id == 0 {
+            return false;
+        }
+
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if self.world_test_consumer {
+            self.inventory
+                .record_represented_guild_bank_tab_action_like_cpp(
+                    RepresentedGuildBankTabActionLikeCpp {
+                        banker: None,
+                        guild_id,
+                        tab,
+                        action,
+                    },
+                );
+        }
+        true
+    }
+
+    /// `CMSG_STORE_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleStoreGuildBankItem`).
+    pub async fn handle_store_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(StoreGuildBankItem(req)) = StoreGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "StoreGuildBankItem parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            false,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            0,
+        );
+    }
+
+    /// `CMSG_SWAP_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleSwapItemWithGuildBankItem`).
+    pub async fn handle_swap_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(SwapItemWithGuildBankItem(req)) = SwapItemWithGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "SwapItemWithGuildBankItem parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            true,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            0,
+        );
+    }
+
+    /// `CMSG_SWAP_GUILD_BANK_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
+    pub async fn handle_swap_guild_bank_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(req) = SwapGuildBankItemWithGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "SwapGuildBankItemWithGuildBankItem parse failed");
+            return;
+        };
+        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+    }
+
+    /// `CMSG_MOVE_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleMoveGuildBankItem`).
+    pub async fn handle_move_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(req) = MoveGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "MoveGuildBankItem parse failed");
+            return;
+        };
+        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+    }
+
+    /// `CMSG_MERGE_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
+    pub async fn handle_merge_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(MergeItemWithGuildBankItem(req)) = MergeItemWithGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "MergeItemWithGuildBankItem parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            false,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            req.stack_count,
+        );
+    }
+
+    /// `CMSG_SPLIT_ITEM_TO_GUILD_BANK` (`GuildHandler.cpp`).
+    pub async fn handle_split_item_to_guild_bank(&mut self, mut pkt: WorldPacket) {
+        let Ok(SplitItemToGuildBank(req)) = SplitItemToGuildBank::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "SplitItemToGuildBank parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            false,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            req.stack_count,
+        );
+    }
+
+    /// `CMSG_MERGE_GUILD_BANK_ITEM_WITH_ITEM` (`GuildHandler.cpp`).
+    pub async fn handle_merge_guild_bank_item_with_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(MergeGuildBankItemWithItem(req)) = MergeGuildBankItemWithItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "MergeGuildBankItemWithItem parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            true,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            req.stack_count,
+        );
+    }
+
+    /// `CMSG_SPLIT_GUILD_BANK_ITEM_TO_INVENTORY` (`GuildHandler.cpp`).
+    pub async fn handle_split_guild_bank_item_to_inventory(&mut self, mut pkt: WorldPacket) {
+        let Ok(SplitGuildBankItemToInventory(req)) =
+            SplitGuildBankItemToInventory::read(&mut pkt)
+        else {
+            warn!(account = self.hub.shared().core.account_id, "SplitGuildBankItemToInventory parse failed");
+            return;
+        };
+        let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
+        self.guild_bank_inventory_move_like_cpp(
+            req.banker,
+            true,
+            req.bank_tab,
+            req.bank_slot,
+            bag,
+            req.container_item_slot,
+            req.stack_count,
+        );
+    }
+
+    /// `CMSG_MERGE_GUILD_BANK_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
+    pub async fn handle_merge_guild_bank_item_with_guild_bank_item(
+        &mut self,
+        mut pkt: WorldPacket,
+    ) {
+        let Ok(MergeGuildBankItemWithGuildBankItem(req)) =
+            MergeGuildBankItemWithGuildBankItem::read(&mut pkt)
+        else {
+            warn!(account = self.hub.shared().core.account_id, "MergeGuildBankItemWithGuildBankItem parse failed");
+            return;
+        };
+        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+    }
+
+    /// `CMSG_SPLIT_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
+    pub async fn handle_split_guild_bank_item(&mut self, mut pkt: WorldPacket) {
+        let Ok(SplitGuildBankItem(req)) = SplitGuildBankItem::read(&mut pkt) else {
+            warn!(account = self.hub.shared().core.account_id, "SplitGuildBankItem parse failed");
+            return;
+        };
+        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+    }
+}
