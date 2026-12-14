@@ -14,6 +14,7 @@ pub mod chat;
 pub mod collection;
 pub mod combat;
 pub mod gossip;
+pub mod guild;
 pub mod inspect;
 pub mod instance;
 pub mod item;
