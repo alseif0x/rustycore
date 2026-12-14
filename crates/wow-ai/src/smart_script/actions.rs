@@ -1,0 +1,692 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! SmartAI action outputs, event context, and action dispatch (`SmartScript::ProcessAction`).
+
+use rand::Rng;
+use wow_core::{ObjectGuid, Position};
+
+use super::engine::{ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range};
+use super::types::{
+    SmartActionType, SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore,
+    SmartScriptType, SmartTargetType,
+};
+
+/// Target selector carried on every emitted [`SmartActionOutput`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct SmartTargetSpec {
+    pub target_type: SmartTargetType,
+    pub params: [u32; 4],
+    pub position: Position,
+    pub invoker: Option<ObjectGuid>,
+    pub stored: Vec<ObjectGuid>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FlagMutationOp {
+    Set,
+    Add,
+    Remove,
+}
+
+/// Snapshot of world/combat context passed into SmartAI event evaluation.
+#[derive(Clone, Debug, Default)]
+pub struct SmartEventContext {
+    pub invoker: Option<ObjectGuid>,
+    pub var0: u32,
+    pub var1: u32,
+    pub string_param: Option<String>,
+    pub health_pct: Option<u32>,
+    pub mana_pct: Option<u32>,
+    pub target_health_pct: Option<u32>,
+    pub distance: Option<f32>,
+    pub difficulty_id: u32,
+    pub is_player_invoker: bool,
+    pub active_auras: Vec<u32>,
+}
+
+/// Typed world/entity effect emitted by [`SmartScriptRuntime`] for host execution.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SmartActionOutput {
+    Talk {
+        group_id: u32,
+        duration_ms: u32,
+        use_talk_target: bool,
+        simple: bool,
+        target: SmartTargetSpec,
+    },
+    Cast {
+        spell_id: u32,
+        cast_flags: u32,
+        triggered_flags: u32,
+        self_cast: bool,
+        invoker_cast: bool,
+        target: SmartTargetSpec,
+    },
+    SummonCreature {
+        entry: u32,
+        summon_type: u32,
+        duration_ms: u32,
+        attack_invoker: bool,
+        flags: u32,
+        target: SmartTargetSpec,
+    },
+    SummonGo {
+        entry: u32,
+        despawn_secs: u32,
+        target: SmartTargetSpec,
+    },
+    ForceDespawn {
+        delay_ms: u32,
+        respawn_secs: u32,
+        target: SmartTargetSpec,
+    },
+    FleeForAssist {
+        with_emote: bool,
+    },
+    CallForHelp {
+        radius: f32,
+        with_emote: bool,
+    },
+    Evade {
+        to_respawn_pos: bool,
+    },
+    Die {
+        target: SmartTargetSpec,
+    },
+    KillUnit {
+        target: SmartTargetSpec,
+    },
+    SetFaction {
+        faction_id: u32,
+        target: SmartTargetSpec,
+    },
+    SetReactState {
+        state: SmartReactState,
+    },
+    SetEmoteState {
+        emote_id: u32,
+        target: SmartTargetSpec,
+    },
+    PlayEmote {
+        emote_id: u32,
+        target: SmartTargetSpec,
+    },
+    PlaySound {
+        sound_id: u32,
+        only_self: bool,
+        target: SmartTargetSpec,
+    },
+    Morph {
+        entry: u32,
+        model_id: u32,
+    },
+    Mount {
+        entry: u32,
+        model_id: u32,
+    },
+    SetSheath {
+        sheath: u32,
+    },
+    SetNpcFlags {
+        op: FlagMutationOp,
+        flags: u32,
+        target: SmartTargetSpec,
+    },
+    SetUnitFieldBytes1 {
+        apply: bool,
+        bytes: u32,
+        target: SmartTargetSpec,
+    },
+    OfferQuest {
+        quest_id: u32,
+        direct_add: bool,
+        target: SmartTargetSpec,
+    },
+    FailQuest {
+        quest_id: u32,
+        target: SmartTargetSpec,
+    },
+    CallAreaExploredOrEventHappens {
+        quest_id: u32,
+        group: bool,
+        target: SmartTargetSpec,
+    },
+    CallKilledMonster {
+        creature_entry: u32,
+        target: SmartTargetSpec,
+    },
+    AddItem {
+        item_id: u32,
+        count: u32,
+        target: SmartTargetSpec,
+    },
+    RemoveItem {
+        item_id: u32,
+        count: u32,
+        target: SmartTargetSpec,
+    },
+    RemoveAurasFromSpell {
+        spell_id: u32,
+        charges: u32,
+        target: SmartTargetSpec,
+    },
+    InterruptSpell {
+        with_delayed: bool,
+        spell_id: u32,
+        with_instant: bool,
+        target: SmartTargetSpec,
+    },
+    MoveToPos {
+        point_id: u32,
+        position: Position,
+        transport: bool,
+        disable_pathfinding: bool,
+    },
+    SetHomePos {
+        target: SmartTargetSpec,
+    },
+    SetRun {
+        run: bool,
+    },
+    SetRoot {
+        root: bool,
+    },
+    SetVisibility {
+        visible: bool,
+    },
+    SetHealthPct {
+        percent: u32,
+        target: SmartTargetSpec,
+    },
+    SetData {
+        field: u32,
+        data: u32,
+        target: SmartTargetSpec,
+    },
+    SetInstData {
+        field: u32,
+        data: u32,
+        is_boss_state: bool,
+    },
+    Teleport {
+        map_id: u32,
+        position: Position,
+        target: SmartTargetSpec,
+    },
+    CloseGossip,
+    SendGossipMenu {
+        menu_id: u32,
+        option_id: u32,
+        target: SmartTargetSpec,
+    },
+    PlayAnimKit {
+        anim_kit_id: u32,
+        kit_type: u32,
+        target: SmartTargetSpec,
+    },
+    ActivateGObject {
+        target: SmartTargetSpec,
+    },
+    ResetGObject {
+        target: SmartTargetSpec,
+    },
+    AttackStart {
+        target: SmartTargetSpec,
+    },
+    AttackStop,
+    CombatStop,
+    SetInCombatWithZone,
+    AddThreat {
+        add: i32,
+        target: SmartTargetSpec,
+    },
+    GameEventControl {
+        event_id: u32,
+        start: bool,
+    },
+    DoAction {
+        action_id: u32,
+        target: SmartTargetSpec,
+    },
+    UnhandledAction {
+        action_type: u8,
+        params: [u32; 7],
+        target: SmartTargetSpec,
+    },
+}
+
+impl SmartScriptRuntime {
+    pub(super) fn build_target(
+        &self,
+        holder: &SmartScriptHolder,
+        ctx: &SmartEventContext,
+    ) -> SmartTargetSpec {
+        let target_type = holder.target().unwrap_or(SmartTargetType::None);
+        let stored = if target_type == SmartTargetType::Stored {
+            self.stored_targets(holder.target_params[0]).to_vec()
+        } else {
+            Vec::new()
+        };
+        SmartTargetSpec {
+            target_type,
+            params: holder.target_params,
+            position: Position::new(
+                holder.target_x,
+                holder.target_y,
+                holder.target_z,
+                holder.target_o,
+            ),
+            invoker: ctx.invoker,
+            stored,
+        }
+    }
+
+    pub(super) fn execute_action(
+        &mut self,
+        holder: &SmartScriptHolder,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+        out: &mut Vec<SmartActionOutput>,
+    ) {
+        let p = holder.action_params;
+        let target = self.build_target(holder, ctx);
+        let Some(action) = holder.action() else {
+            out.push(SmartActionOutput::UnhandledAction {
+                action_type: holder.action_type,
+                params: p,
+                target,
+            });
+            return;
+        };
+
+        match action {
+            SmartActionType::None => {}
+            SmartActionType::Talk => out.push(SmartActionOutput::Talk {
+                group_id: p[0],
+                duration_ms: p[1],
+                use_talk_target: p[2] != 0,
+                simple: false,
+                target,
+            }),
+            SmartActionType::SimpleTalk => out.push(SmartActionOutput::Talk {
+                group_id: p[0],
+                duration_ms: 0,
+                use_talk_target: false,
+                simple: true,
+                target,
+            }),
+            SmartActionType::SetFaction => out.push(SmartActionOutput::SetFaction {
+                faction_id: p[0],
+                target,
+            }),
+            SmartActionType::MorphToEntryOrModel => out.push(SmartActionOutput::Morph {
+                entry: p[0],
+                model_id: p[1],
+            }),
+            SmartActionType::MountToEntryOrModel => out.push(SmartActionOutput::Mount {
+                entry: p[0],
+                model_id: p[1],
+            }),
+            SmartActionType::Sound => out.push(SmartActionOutput::PlaySound {
+                sound_id: p[0],
+                only_self: p[1] != 0,
+                target,
+            }),
+            SmartActionType::RandomSound => {
+                let choices: Vec<u32> = p[0..5].iter().copied().filter(|&s| s != 0).collect();
+                if !choices.is_empty() {
+                    let sound_id = choices[self.rng.gen_range(0..choices.len())];
+                    out.push(SmartActionOutput::PlaySound {
+                        sound_id,
+                        only_self: p[5] != 0,
+                        target,
+                    });
+                }
+            }
+            SmartActionType::PlayEmote => out.push(SmartActionOutput::PlayEmote {
+                emote_id: p[0],
+                target,
+            }),
+            SmartActionType::RandomEmote => {
+                let choices: Vec<u32> = p[0..6].iter().copied().filter(|&e| e != 0).collect();
+                if !choices.is_empty() {
+                    let emote_id = choices[self.rng.gen_range(0..choices.len())];
+                    out.push(SmartActionOutput::PlayEmote { emote_id, target });
+                }
+            }
+            SmartActionType::SetEmoteState => out.push(SmartActionOutput::SetEmoteState {
+                emote_id: p[0],
+                target,
+            }),
+            SmartActionType::FailQuest => out.push(SmartActionOutput::FailQuest {
+                quest_id: p[0],
+                target,
+            }),
+            SmartActionType::OfferQuest => out.push(SmartActionOutput::OfferQuest {
+                quest_id: p[0],
+                direct_add: p[1] != 0,
+                target,
+            }),
+            SmartActionType::SetReactState => {
+                self.react_state = SmartReactState::from_raw(p[0]);
+                out.push(SmartActionOutput::SetReactState {
+                    state: self.react_state,
+                });
+            }
+            SmartActionType::ActivateGObject | SmartActionType::ActivateGameObject => {
+                out.push(SmartActionOutput::ActivateGObject { target });
+            }
+            SmartActionType::ResetGObject => out.push(SmartActionOutput::ResetGObject { target }),
+            SmartActionType::Cast => out.push(SmartActionOutput::Cast {
+                spell_id: p[0],
+                cast_flags: p[1],
+                triggered_flags: p[2],
+                self_cast: false,
+                invoker_cast: false,
+                target,
+            }),
+            SmartActionType::SelfCast => out.push(SmartActionOutput::Cast {
+                spell_id: p[0],
+                cast_flags: p[1],
+                triggered_flags: 0,
+                self_cast: true,
+                invoker_cast: false,
+                target,
+            }),
+            SmartActionType::InvokerCast => out.push(SmartActionOutput::Cast {
+                spell_id: p[0],
+                cast_flags: p[1],
+                triggered_flags: 0,
+                self_cast: false,
+                invoker_cast: true,
+                target,
+            }),
+            SmartActionType::SummonCreature => out.push(SmartActionOutput::SummonCreature {
+                entry: p[0],
+                summon_type: p[1],
+                duration_ms: p[2],
+                attack_invoker: p[3] != 0,
+                flags: p[4],
+                target,
+            }),
+            SmartActionType::SummonGo => out.push(SmartActionOutput::SummonGo {
+                entry: p[0],
+                despawn_secs: p[1],
+                target,
+            }),
+            SmartActionType::AutoAttack => self.auto_attack = p[0] != 0,
+            SmartActionType::AllowCombatMovement => self.allow_combat_movement = p[0] != 0,
+            SmartActionType::SetEventPhase => {
+                if p[0] <= 12 {
+                    self.event_phase = p[0];
+                }
+            }
+            SmartActionType::IncEventPhase => {
+                if p[0] > 0 {
+                    self.event_phase = self.event_phase.saturating_add(p[0]).min(12);
+                } else if p[1] > 0 {
+                    self.event_phase = self.event_phase.saturating_sub(p[1]);
+                }
+            }
+            SmartActionType::RandomPhase => {
+                let choices: Vec<u32> = p[0..6]
+                    .iter()
+                    .copied()
+                    .filter(|&ph| ph > 0 && ph <= 12)
+                    .collect();
+                if !choices.is_empty() {
+                    self.event_phase = choices[self.rng.gen_range(0..choices.len())];
+                }
+            }
+            SmartActionType::RandomPhaseRange => {
+                let lo = p[0].min(p[1]).min(12);
+                let hi = p[0].max(p[1]).min(12);
+                self.event_phase = self.rng.gen_range(lo..=hi);
+            }
+            SmartActionType::Evade => out.push(SmartActionOutput::Evade {
+                to_respawn_pos: p[0] == 0,
+            }),
+            SmartActionType::FleeForAssist => out.push(SmartActionOutput::FleeForAssist {
+                with_emote: p[0] != 0,
+            }),
+            SmartActionType::CallAreaExploredOrEventHappens => {
+                out.push(SmartActionOutput::CallAreaExploredOrEventHappens {
+                    quest_id: p[0],
+                    group: false,
+                    target,
+                });
+            }
+            SmartActionType::CallGroupEventHappens => {
+                out.push(SmartActionOutput::CallAreaExploredOrEventHappens {
+                    quest_id: p[0],
+                    group: true,
+                    target,
+                });
+            }
+            SmartActionType::CombatStop => out.push(SmartActionOutput::CombatStop),
+            SmartActionType::RemoveAurasFromSpell => {
+                out.push(SmartActionOutput::RemoveAurasFromSpell {
+                    spell_id: p[0],
+                    charges: p[1],
+                    target,
+                });
+            }
+            SmartActionType::CallKilledMonster => out.push(SmartActionOutput::CallKilledMonster {
+                creature_entry: p[0],
+                target,
+            }),
+            SmartActionType::SetInstData => out.push(SmartActionOutput::SetInstData {
+                field: p[0],
+                data: p[1],
+                is_boss_state: p[2] != 0,
+            }),
+            SmartActionType::Die => out.push(SmartActionOutput::Die { target }),
+            SmartActionType::KillUnit => out.push(SmartActionOutput::KillUnit { target }),
+            SmartActionType::SetInCombatWithZone => out.push(SmartActionOutput::SetInCombatWithZone),
+            SmartActionType::CallForHelp => out.push(SmartActionOutput::CallForHelp {
+                radius: p[0] as f32,
+                with_emote: p[1] != 0,
+            }),
+            SmartActionType::SetSheath => out.push(SmartActionOutput::SetSheath { sheath: p[0] }),
+            SmartActionType::ForceDespawn => out.push(SmartActionOutput::ForceDespawn {
+                delay_ms: p[0],
+                respawn_secs: p[1],
+                target,
+            }),
+            SmartActionType::SetInvincibilityHpLevel => {
+                self.invincibility_hp_level = p[0].max(p[1]);
+            }
+            SmartActionType::SetData => out.push(SmartActionOutput::SetData {
+                field: p[0],
+                data: p[1],
+                target,
+            }),
+            SmartActionType::AttackStop => out.push(SmartActionOutput::AttackStop),
+            SmartActionType::AttackStart => out.push(SmartActionOutput::AttackStart { target }),
+            SmartActionType::SetVisibility => out.push(SmartActionOutput::SetVisibility {
+                visible: p[0] != 0,
+            }),
+            SmartActionType::AddItem => out.push(SmartActionOutput::AddItem {
+                item_id: p[0],
+                count: p[1].max(1),
+                target,
+            }),
+            SmartActionType::RemoveItem => out.push(SmartActionOutput::RemoveItem {
+                item_id: p[0],
+                count: p[1].max(1),
+                target,
+            }),
+            SmartActionType::SetRun => out.push(SmartActionOutput::SetRun { run: p[0] != 0 }),
+            SmartActionType::SetRoot => out.push(SmartActionOutput::SetRoot { root: p[0] != 0 }),
+            SmartActionType::Teleport => out.push(SmartActionOutput::Teleport {
+                map_id: p[0],
+                position: target.position,
+                target,
+            }),
+            SmartActionType::SetCounter => {
+                let id = p[0];
+                let new_val = if p[2] != 0 {
+                    p[1]
+                } else {
+                    self.counter(id).saturating_add(p[1])
+                };
+                self.counters.insert(id, new_val);
+                let mut c_ctx = ctx.clone();
+                c_ctx.var0 = id;
+                c_ctx.var1 = new_val;
+                out.extend(self.process_events_for(SmartEventType::CounterSet, &c_ctx, store));
+            }
+            SmartActionType::StoreTargetList => {
+                if let Some(inv) = ctx.invoker {
+                    self.stored_targets.insert(p[0], vec![inv]);
+                }
+            }
+            SmartActionType::AddToStoredTargetList => {
+                if let Some(inv) = ctx.invoker {
+                    self.stored_targets.entry(p[0]).or_default().push(inv);
+                }
+            }
+            SmartActionType::CreateTimedEvent => {
+                let id = p[0];
+                let init = roll_range(&mut self.rng, p[1], p[2]);
+                let chance = if p[5] == 0 { 100 } else { p[5].min(100) };
+                self.timed_events.retain(|e| e.id != id);
+                self.timed_events.push(TimedEvent {
+                    id,
+                    timer_ms: init,
+                    repeat_min_ms: p[3],
+                    repeat_max_ms: p[4],
+                    chance,
+                    active: true,
+                });
+            }
+            SmartActionType::TriggerTimedEvent => {
+                let mut t_ctx = ctx.clone();
+                t_ctx.var0 = p[0];
+                out.extend(self.process_events_for(
+                    SmartEventType::TimedEventTriggered,
+                    &t_ctx,
+                    store,
+                ));
+            }
+            SmartActionType::TriggerRandomTimedEvent => {
+                let id = roll_range(&mut self.rng, p[0], p[1]);
+                let mut t_ctx = ctx.clone();
+                t_ctx.var0 = id;
+                out.extend(self.process_events_for(
+                    SmartEventType::TimedEventTriggered,
+                    &t_ctx,
+                    store,
+                ));
+            }
+            SmartActionType::RemoveTimedEvent => self.timed_events.retain(|e| e.id != p[0]),
+            SmartActionType::CallTimedActionList => {
+                if let Some(st) = store {
+                    let rows = st.get_script(p[0] as i32, SmartScriptType::TimedActionList);
+                    if !rows.is_empty() {
+                        let events = rows
+                            .iter()
+                            .cloned()
+                            .map(|h| {
+                                let t = initial_timer_ms(&h, &mut self.rng);
+                                RuntimeEvent {
+                                    holder: h,
+                                    timer_ms: t,
+                                    active: true,
+                                    run_once: false,
+                                }
+                            })
+                            .collect();
+                        self.action_list = Some(ActiveActionList {
+                            events,
+                            stop_after_combat: p[1] != 0,
+                            timer_update_type: p[2],
+                        });
+                    }
+                }
+            }
+            SmartActionType::MoveToPos => out.push(SmartActionOutput::MoveToPos {
+                point_id: p[0],
+                position: target.position,
+                transport: p[1] != 0,
+                disable_pathfinding: p[2] != 0,
+            }),
+            SmartActionType::CloseGossip => out.push(SmartActionOutput::CloseGossip),
+            SmartActionType::SendGossipMenu => out.push(SmartActionOutput::SendGossipMenu {
+                menu_id: p[0],
+                option_id: p[1],
+                target,
+            }),
+            SmartActionType::SetNpcFlag => out.push(SmartActionOutput::SetNpcFlags {
+                op: FlagMutationOp::Set,
+                flags: p[0],
+                target,
+            }),
+            SmartActionType::AddNpcFlag => out.push(SmartActionOutput::SetNpcFlags {
+                op: FlagMutationOp::Add,
+                flags: p[0],
+                target,
+            }),
+            SmartActionType::RemoveNpcFlag => out.push(SmartActionOutput::SetNpcFlags {
+                op: FlagMutationOp::Remove,
+                flags: p[0],
+                target,
+            }),
+            SmartActionType::SetUnitFieldBytes1 => {
+                out.push(SmartActionOutput::SetUnitFieldBytes1 {
+                    apply: true,
+                    bytes: p[0],
+                    target,
+                });
+            }
+            SmartActionType::RemoveUnitFieldBytes1 => {
+                out.push(SmartActionOutput::SetUnitFieldBytes1 {
+                    apply: false,
+                    bytes: p[0],
+                    target,
+                });
+            }
+            SmartActionType::InterruptSpell => out.push(SmartActionOutput::InterruptSpell {
+                with_delayed: p[0] != 0,
+                spell_id: p[1],
+                with_instant: p[2] != 0,
+                target,
+            }),
+            SmartActionType::SetHomePos => out.push(SmartActionOutput::SetHomePos { target }),
+            SmartActionType::DisableEvade => self.disable_evade = p[0] != 0,
+            SmartActionType::AddThreat => out.push(SmartActionOutput::AddThreat {
+                add: p[0] as i32 - p[1] as i32,
+                target,
+            }),
+            SmartActionType::PlayAnimKit => out.push(SmartActionOutput::PlayAnimKit {
+                anim_kit_id: p[0],
+                kit_type: p[1],
+                target,
+            }),
+            SmartActionType::GameEventStart => out.push(SmartActionOutput::GameEventControl {
+                event_id: p[0],
+                start: true,
+            }),
+            SmartActionType::GameEventStop => out.push(SmartActionOutput::GameEventControl {
+                event_id: p[0],
+                start: false,
+            }),
+            SmartActionType::SetHealthPct => out.push(SmartActionOutput::SetHealthPct {
+                percent: p[0],
+                target,
+            }),
+            SmartActionType::DoAction => out.push(SmartActionOutput::DoAction {
+                action_id: p[0],
+                target,
+            }),
+            _ => out.push(SmartActionOutput::UnhandledAction {
+                action_type: holder.action_type,
+                params: p,
+                target,
+            }),
+        }
+    }
+}

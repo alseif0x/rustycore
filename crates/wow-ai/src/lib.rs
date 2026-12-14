@@ -18,10 +18,16 @@ use wow_instances::BossAiRef;
 // ── CreatureAISelector ────────────────────────────────────────────
 
 mod ai;
+pub mod smart_script;
 #[cfg(test)]
 #[path = "ai/tests/mod.rs"]
 mod tests;
 pub use ai::*;
+pub use smart_script::{
+    FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventContext, SmartEventType,
+    SmartReactState, SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType,
+    SmartTargetSpec, SmartTargetType, smart_event_flags,
+};
 
 // ── CreatureAI::CanAIAttack ───────────────────────────────────────
 

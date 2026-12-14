@@ -1,0 +1,511 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Per-entity SmartAI interpreter (`SmartScript.{h,cpp}`, Part-2 Wave P2.2a / #48).
+
+use std::collections::{HashMap, HashSet};
+
+use rand::{Rng, SeedableRng, rngs::StdRng};
+use wow_core::ObjectGuid;
+
+use super::actions::{SmartActionOutput, SmartEventContext};
+use super::types::{
+    SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore, smart_event_flags,
+};
+
+const MAX_LINK_DEPTH: usize = 32;
+
+#[derive(Clone, Debug)]
+pub(super) struct RuntimeEvent {
+    pub(super) holder: SmartScriptHolder,
+    pub(super) timer_ms: u32,
+    pub(super) active: bool,
+    pub(super) run_once: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct TimedEvent {
+    pub(super) id: u32,
+    pub(super) timer_ms: u32,
+    pub(super) repeat_min_ms: u32,
+    pub(super) repeat_max_ms: u32,
+    pub(super) chance: u32,
+    pub(super) active: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct ActiveActionList {
+    pub(super) events: Vec<RuntimeEvent>,
+    pub(super) stop_after_combat: bool,
+    /// 0 = OOC only, 1 = IC only, 2 = Always.
+    pub(super) timer_update_type: u32,
+}
+
+/// Canonical per-entity SmartAI state machine (`SmartScript`).
+#[derive(Clone, Debug)]
+pub struct SmartScriptRuntime {
+    events: Vec<RuntimeEvent>,
+    pub(super) event_phase: u32,
+    in_combat: bool,
+    pub(super) allow_combat_movement: bool,
+    pub(super) auto_attack: bool,
+    pub(super) disable_evade: bool,
+    pub(super) invincibility_hp_level: u32,
+    pub(super) react_state: SmartReactState,
+    pub(super) counters: HashMap<u32, u32>,
+    pub(super) stored_targets: HashMap<u32, Vec<ObjectGuid>>,
+    pub(super) timed_events: Vec<TimedEvent>,
+    pub(super) action_list: Option<ActiveActionList>,
+    pub(super) rng: StdRng,
+}
+
+impl SmartScriptRuntime {
+    #[must_use]
+    pub fn new(script_rows: &[SmartScriptHolder], seed: u64) -> Self {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let events = script_rows
+            .iter()
+            .cloned()
+            .map(|holder| {
+                let timer_ms = initial_timer_ms(&holder, &mut rng);
+                RuntimeEvent {
+                    holder,
+                    timer_ms,
+                    active: true,
+                    run_once: false,
+                }
+            })
+            .collect();
+        Self {
+            events,
+            event_phase: 0,
+            in_combat: false,
+            allow_combat_movement: true,
+            auto_attack: true,
+            disable_evade: false,
+            invincibility_hp_level: 0,
+            react_state: SmartReactState::Aggressive,
+            counters: HashMap::new(),
+            stored_targets: HashMap::new(),
+            timed_events: Vec::new(),
+            action_list: None,
+            rng,
+        }
+    }
+
+    #[must_use]
+    pub fn phase(&self) -> u32 {
+        self.event_phase
+    }
+
+    #[must_use]
+    pub fn counter(&self, id: u32) -> u32 {
+        self.counters.get(&id).copied().unwrap_or(0)
+    }
+
+    #[must_use]
+    pub fn allow_combat_movement(&self) -> bool {
+        self.allow_combat_movement
+    }
+
+    #[must_use]
+    pub fn auto_attack(&self) -> bool {
+        self.auto_attack
+    }
+
+    #[must_use]
+    pub fn disable_evade(&self) -> bool {
+        self.disable_evade
+    }
+
+    #[must_use]
+    pub fn invincibility_hp_level(&self) -> u32 {
+        self.invincibility_hp_level
+    }
+
+    #[must_use]
+    pub fn react_state(&self) -> SmartReactState {
+        self.react_state
+    }
+
+    #[must_use]
+    pub fn stored_targets(&self, var_id: u32) -> &[ObjectGuid] {
+        self.stored_targets
+            .get(&var_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    pub fn set_in_combat(&mut self, in_combat: bool) {
+        self.in_combat = in_combat;
+        if !in_combat
+            && self
+                .action_list
+                .as_ref()
+                .is_some_and(|al| al.stop_after_combat)
+        {
+            self.action_list = None;
+        }
+    }
+
+    /// C++ `SmartScript::OnInitialize`: fires `SMART_EVENT_AI_INIT` + `SMART_EVENT_JUST_CREATED`.
+    pub fn on_initialize(
+        &mut self,
+        store: Option<&SmartScriptStore>,
+        ctx: &SmartEventContext,
+    ) -> Vec<SmartActionOutput> {
+        let mut out = self.process_events_for(SmartEventType::AiInit, ctx, store);
+        out.extend(self.process_events_for(SmartEventType::JustCreated, ctx, store));
+        out
+    }
+
+    /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
+    pub fn on_reset(
+        &mut self,
+        store: Option<&SmartScriptStore>,
+        ctx: &SmartEventContext,
+    ) -> Vec<SmartActionOutput> {
+        self.event_phase = 0;
+        self.in_combat = false;
+        for ev in &mut self.events {
+            if (ev.holder.event_flags & smart_event_flags::DONT_RESET) == 0 {
+                ev.run_once = false;
+                ev.active = true;
+                ev.timer_ms = initial_timer_ms(&ev.holder, &mut self.rng);
+            }
+        }
+        self.timed_events.clear();
+        if self
+            .action_list
+            .as_ref()
+            .is_some_and(|al| al.stop_after_combat)
+        {
+            self.action_list = None;
+        }
+        self.process_events_for(SmartEventType::Reset, ctx, store)
+    }
+
+    /// C++ `SmartScript::OnUpdate`: advances active action lists, event timers, and timed events.
+    pub fn on_update(
+        &mut self,
+        diff_ms: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut out = Vec::new();
+        // Tick any previously started TimedActionList before events that may start a new one.
+        self.update_action_list(diff_ms, ctx, store, &mut out);
+
+        let len = self.events.len();
+        for idx in 0..len {
+            let Some(ev_type) = self.events[idx].holder.event() else {
+                continue;
+            };
+            if !self.events[idx].active || self.events[idx].run_once {
+                continue;
+            }
+            if !phase_matches(self.event_phase, self.events[idx].holder.event_phase_mask) {
+                continue;
+            }
+            if !difficulty_matches(&self.events[idx].holder, ctx.difficulty_id) {
+                continue;
+            }
+            let tick_eligible = match ev_type {
+                SmartEventType::UpdateIc => self.in_combat,
+                SmartEventType::UpdateOoc => !self.in_combat,
+                SmartEventType::Update => true,
+                SmartEventType::HealthPct
+                | SmartEventType::ManaPct
+                | SmartEventType::Range
+                | SmartEventType::HasAura => self.in_combat,
+                _ => false,
+            };
+            if !tick_eligible {
+                continue;
+            }
+            if self.events[idx].timer_ms > diff_ms {
+                self.events[idx].timer_ms -= diff_ms;
+                continue;
+            }
+            self.events[idx].timer_ms = 0;
+
+            let cond_ok = match ev_type {
+                SmartEventType::UpdateIc | SmartEventType::UpdateOoc | SmartEventType::Update => {
+                    true
+                }
+                SmartEventType::HealthPct => ctx.health_pct.is_some_and(|hp| {
+                    let p = self.events[idx].holder.event_params;
+                    hp >= p[0] && hp <= p[1]
+                }),
+                SmartEventType::ManaPct => ctx.mana_pct.is_some_and(|mp| {
+                    let p = self.events[idx].holder.event_params;
+                    mp >= p[0] && mp <= p[1]
+                }),
+                SmartEventType::Range => ctx.distance.is_some_and(|d| {
+                    let p = self.events[idx].holder.event_params;
+                    d >= p[0] as f32 && d <= p[1] as f32
+                }),
+                SmartEventType::HasAura => {
+                    let spell_id = self.events[idx].holder.event_params[0];
+                    ctx.active_auras.contains(&spell_id)
+                }
+                _ => false,
+            };
+            if !cond_ok {
+                continue;
+            }
+            self.fire_event_at(idx, ctx, store, &mut out);
+        }
+
+        // Advance user-created timed events (SMART_ACTION_CREATE_TIMED_EVENT).
+        let mut fired_timed_ids = Vec::new();
+        for te in &mut self.timed_events {
+            if !te.active {
+                continue;
+            }
+            if te.timer_ms > diff_ms {
+                te.timer_ms -= diff_ms;
+                continue;
+            }
+            if te.chance >= 100 || self.rng.gen_range(0..100) < te.chance {
+                fired_timed_ids.push(te.id);
+            }
+            if te.repeat_max_ms > 0 {
+                te.timer_ms = roll_range(&mut self.rng, te.repeat_min_ms, te.repeat_max_ms);
+            } else {
+                te.active = false;
+            }
+        }
+        self.timed_events.retain(|te| te.active);
+        for id in fired_timed_ids {
+            let mut t_ctx = ctx.clone();
+            t_ctx.var0 = id;
+            out.extend(self.process_events_for(
+                SmartEventType::TimedEventTriggered,
+                &t_ctx,
+                store,
+            ));
+        }
+
+        out
+    }
+
+    /// C++ `SmartScript::ProcessEventsFor`: evaluate all script rows listening to `event_type`.
+    pub fn process_events_for(
+        &mut self,
+        event_type: SmartEventType,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut out = Vec::new();
+        let len = self.events.len();
+        for idx in 0..len {
+            let holder = &self.events[idx].holder;
+            if holder.event() != Some(event_type) {
+                continue;
+            }
+            if !self.events[idx].active || self.events[idx].run_once {
+                continue;
+            }
+            if !phase_matches(self.event_phase, holder.event_phase_mask) {
+                continue;
+            }
+            if !difficulty_matches(holder, ctx.difficulty_id) {
+                continue;
+            }
+            if !event_condition_matches(event_type, holder, ctx) {
+                continue;
+            }
+            self.fire_event_at(idx, ctx, store, &mut out);
+        }
+        out
+    }
+
+    fn fire_event_at(
+        &mut self,
+        idx: usize,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+        out: &mut Vec<SmartActionOutput>,
+    ) {
+        let chance = self.events[idx].holder.event_chance;
+        if chance < 100 && self.rng.gen_range(0..100) >= chance {
+            self.recalc_timer_at(idx);
+            return;
+        }
+        if (self.events[idx].holder.event_flags & smart_event_flags::NOT_REPEATABLE) != 0 {
+            self.events[idx].run_once = true;
+        } else {
+            self.recalc_timer_at(idx);
+        }
+        let holder = self.events[idx].holder.clone();
+        self.execute_action(&holder, ctx, store, out);
+
+        // Follow SMART_EVENT_LINK chains (with cycle guard).
+        let mut next_link = holder.link;
+        let mut visited = HashSet::new();
+        visited.insert(holder.event_id);
+        for _ in 0..MAX_LINK_DEPTH {
+            if next_link == 0 || !visited.insert(next_link) {
+                break;
+            }
+            let Some(linked) = self
+                .events
+                .iter()
+                .find(|e| {
+                    e.holder.event_id == next_link
+                        && e.holder.event() == Some(SmartEventType::Link)
+                })
+                .map(|e| e.holder.clone())
+            else {
+                break;
+            };
+            self.execute_action(&linked, ctx, store, out);
+            next_link = linked.link;
+        }
+    }
+
+    fn recalc_timer_at(&mut self, idx: usize) {
+        let p = self.events[idx].holder.event_params;
+        let (min_ms, max_ms) = match self.events[idx].holder.event() {
+            Some(
+                SmartEventType::UpdateIc
+                | SmartEventType::UpdateOoc
+                | SmartEventType::Update
+                | SmartEventType::HealthPct
+                | SmartEventType::ManaPct
+                | SmartEventType::Range
+                | SmartEventType::HasAura,
+            ) => (p[2], p[3]),
+            _ => (0, 0),
+        };
+        if max_ms > 0 {
+            self.events[idx].timer_ms = roll_range(&mut self.rng, min_ms, max_ms);
+        } else {
+            self.events[idx].run_once = true;
+        }
+    }
+
+    fn update_action_list(
+        &mut self,
+        diff_ms: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+        out: &mut Vec<SmartActionOutput>,
+    ) {
+        let Some(mut al) = self.action_list.take() else {
+            return;
+        };
+        let should_tick = match al.timer_update_type {
+            0 => !self.in_combat,
+            1 => self.in_combat,
+            _ => true,
+        };
+        if should_tick {
+            let mut to_execute = Vec::new();
+            for ev in &mut al.events {
+                if !ev.active || ev.run_once {
+                    continue;
+                }
+                if ev.timer_ms > diff_ms {
+                    ev.timer_ms -= diff_ms;
+                    continue;
+                }
+                ev.timer_ms = 0;
+                ev.run_once = true;
+                to_execute.push(ev.holder.clone());
+            }
+            for holder in to_execute {
+                self.execute_action(&holder, ctx, store, out);
+            }
+        }
+        if al.events.iter().any(|e| e.active && !e.run_once) && self.action_list.is_none() {
+            self.action_list = Some(al);
+        }
+    }
+}
+
+pub(super) fn roll_range(rng: &mut StdRng, min_val: u32, max_val: u32) -> u32 {
+    if max_val <= min_val {
+        min_val
+    } else {
+        rng.gen_range(min_val..=max_val)
+    }
+}
+
+pub(super) fn initial_timer_ms(holder: &SmartScriptHolder, rng: &mut StdRng) -> u32 {
+    match holder.event() {
+        Some(SmartEventType::UpdateIc | SmartEventType::UpdateOoc | SmartEventType::Update) => {
+            roll_range(rng, holder.event_params[0], holder.event_params[1])
+        }
+        _ => 0,
+    }
+}
+
+fn phase_matches(current_phase: u32, phase_mask: u32) -> bool {
+    if phase_mask == 0 {
+        return true;
+    }
+    if current_phase == 0 || current_phase > 12 {
+        return false;
+    }
+    (phase_mask & (1u32 << (current_phase - 1))) != 0
+}
+
+fn difficulty_matches(holder: &SmartScriptHolder, difficulty_id: u32) -> bool {
+    holder.difficulties.is_empty() || holder.difficulties.contains(&difficulty_id)
+}
+
+fn event_condition_matches(
+    event_type: SmartEventType,
+    holder: &SmartScriptHolder,
+    ctx: &SmartEventContext,
+) -> bool {
+    let p = holder.event_params;
+    match event_type {
+        SmartEventType::SpellHit | SmartEventType::SpellHitTarget => {
+            (p[0] == 0 || p[0] == ctx.var0) && (p[1] == 0 || (p[1] & ctx.var1) != 0)
+        }
+        SmartEventType::Kill => {
+            if p[2] != 0 && !ctx.is_player_invoker {
+                return false;
+            }
+            p[2] != 0 || p[3] == 0 || p[3] == ctx.var0
+        }
+        SmartEventType::AcceptedQuest | SmartEventType::RewardQuest => {
+            p[0] == 0 || p[0] == ctx.var0
+        }
+        SmartEventType::ReceiveEmote
+        | SmartEventType::SummonedUnit
+        | SmartEventType::SummonDespawned
+        | SmartEventType::SummonedUnitDies
+        | SmartEventType::AreaTriggerOnTrigger
+        | SmartEventType::GameEventStart
+        | SmartEventType::GameEventEnd
+        | SmartEventType::GoLootStateChanged
+        | SmartEventType::GoEventInform
+        | SmartEventType::ActionDone
+        | SmartEventType::OnSpellCast
+        | SmartEventType::OnSpellFailed
+        | SmartEventType::OnSpellStart => p[0] == 0 || p[0] == ctx.var0,
+        SmartEventType::Damaged | SmartEventType::DamagedTarget | SmartEventType::ReceiveHeal => {
+            ctx.var0 >= p[0] && (p[1] == 0 || ctx.var0 <= p[1])
+        }
+        SmartEventType::MovementInform => {
+            (p[0] == 0 || p[0] == ctx.var0) && (p[1] == 0 || p[1] == ctx.var1)
+        }
+        SmartEventType::DataSet | SmartEventType::CounterSet => {
+            p[0] == ctx.var0 && p[1] == ctx.var1
+        }
+        SmartEventType::TimedEventTriggered => p[0] == ctx.var0,
+        SmartEventType::GossipSelect => p[0] == ctx.var0 && p[1] == ctx.var1,
+        SmartEventType::TextOver => p[0] == ctx.var0 && (p[1] == 0 || p[1] == ctx.var1),
+        SmartEventType::SceneTrigger => ctx
+            .string_param
+            .as_deref()
+            .is_some_and(|s| s == holder.event_param_string),
+        _ => true,
+    }
+}
