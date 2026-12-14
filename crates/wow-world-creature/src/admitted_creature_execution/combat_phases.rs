@@ -61,6 +61,10 @@ pub struct AdmittedCreatureCombatPhasesOutcomeLikeCpp {
     pub owner: CreatureExecutionOwnerLikeCpp,
     /// The one `Unit::Update` clock advancement of the transition.
     pub clock_advanced_ms: u64,
+    /// The admitted tick diff in milliseconds (used by post-phase SmartAI `OnUpdate`).
+    pub admitted_diff_ms: u32,
+    /// The admitted creatures `(map_id, instance_id, creature_guid)` after lifecycle phase.
+    pub admitted_creatures: Vec<(u16, u32, ObjectGuid)>,
     pub player_melee: PlayerMeleeTickOutcomeLikeCpp,
     /// The lifecycle phase outcome (F6-8D3a-3), with its deferred respawn DB
     /// statements and refresh map keys.
@@ -83,7 +87,7 @@ pub struct AdmittedCreatureCombatPhasesOutcomeLikeCpp {
 }
 
 impl AdmittedCreatureCombatPhasesOutcomeLikeCpp {
-    pub(super) fn refused_like_cpp(
+    pub(crate) fn refused_like_cpp(
         admission: CreatureExecutionAdmissionLikeCpp,
         owner: CreatureExecutionOwnerLikeCpp,
     ) -> Self {
@@ -91,6 +95,8 @@ impl AdmittedCreatureCombatPhasesOutcomeLikeCpp {
             admission,
             owner,
             clock_advanced_ms: 0,
+            admitted_diff_ms: 0,
+            admitted_creatures: Vec::new(),
             player_melee: PlayerMeleeTickOutcomeLikeCpp::default(),
             lifecycle: CreatureLifecycleTickOutcomeLikeCpp::default(),
             movement: CreatureMovementTickOutcomeLikeCpp::default(),
@@ -186,6 +192,15 @@ pub fn run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
         inputs.now,
         &mut outcome.lifecycle,
     );
+    outcome.admitted_diff_ms = admission.diff_ms;
+    outcome.admitted_creatures = selection
+        .iter()
+        .filter_map(|obj| {
+            u16::try_from(obj.map_id)
+                .ok()
+                .map(|m| (m, obj.instance_id, obj.creature_guid))
+        })
+        .collect();
     run_creature_movement_phase_on_manager_like_cpp(
         manager,
         maps,

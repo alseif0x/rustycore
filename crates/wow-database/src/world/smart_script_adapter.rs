@@ -1,0 +1,202 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! MariaDB world loader for all 32 columns of `world.smart_scripts`
+//! (Part-2 Wave P2.2b / #48).
+//!
+//! C++ anchor (`/home/server/woltk-trinity-legacy`):
+//! - `AI/SmartScripts/SmartScriptMgr.cpp` (`SmartAIMgr::LoadSmartAIFromDB`,
+//!   `WORLD_SEL_SMART_SCRIPTS`).
+
+use anyhow::Result;
+
+use crate::field_like_cpp::FieldRowLikeCpp;
+use crate::result::collect_rows_like_cpp;
+use crate::world::creature_text_adapter::SmartTalkDbRowLikeCpp;
+use crate::{WorldDatabase, WorldStatements};
+
+/// Complete 32-column decoded row from `world.smart_scripts`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SmartScriptDbRowLikeCpp {
+    pub entry_or_guid: i64,
+    pub source_type: u8,
+    pub id: u32,
+    pub link: u32,
+    pub difficulties: Vec<u32>,
+    pub event_type: u8,
+    pub event_phase_mask: u32,
+    pub event_chance: u32,
+    pub event_flags: u32,
+    pub event_params: [u32; 5],
+    pub event_param_string: String,
+    pub action_type: u8,
+    pub action_params: [u32; 7],
+    pub target_type: u8,
+    pub target_params: [u32; 4],
+    pub target_x: f32,
+    pub target_y: f32,
+    pub target_z: f32,
+    pub target_o: f32,
+}
+
+impl SmartScriptDbRowLikeCpp {
+    /// Extract a legacy `SmartTalkDbRowLikeCpp` projection when this row is a
+    /// creature `SMART_ACTION_TALK` (`source_type == 0`, `action_type == 1`).
+    #[must_use]
+    pub fn as_smart_talk_row_like_cpp(&self) -> Option<SmartTalkDbRowLikeCpp> {
+        const SMART_SCRIPT_TYPE_CREATURE: u8 = 0;
+        const SMART_ACTION_TALK: u8 = 1;
+        if self.source_type != SMART_SCRIPT_TYPE_CREATURE || self.action_type != SMART_ACTION_TALK {
+            return None;
+        }
+        Some(SmartTalkDbRowLikeCpp {
+            entry_or_guid: self.entry_or_guid,
+            event_type: self.event_type,
+            event_chance: self.event_chance.min(u32::from(u8::MAX)) as u8,
+            event_flags: self.event_flags,
+            text_group: self.action_params[0].min(u32::from(u8::MAX)) as u8,
+            use_talk_target: self.action_params[2] != 0,
+        })
+    }
+}
+
+/// Parse TrinityCore's comma-separated `smart_scripts.Difficulties` string
+/// (e.g. `""`, `"1,2"`, `" 14 , 15 "`) into difficulty IDs.
+#[must_use]
+pub fn parse_smart_difficulties_like_cpp(raw: &str) -> Vec<u32> {
+    raw.split(',')
+        .filter_map(|token| {
+            let trimmed = token.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                trimmed.parse::<u32>().ok()
+            }
+        })
+        .collect()
+}
+
+/// Execute C++ `WORLD_SEL_SMART_SCRIPTS` (`SmartAIMgr::LoadSmartAIFromDB`)
+/// and decode all 32 columns of `world.smart_scripts`.
+pub async fn load_smart_script_rows_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<Vec<SmartScriptDbRowLikeCpp>> {
+    let stmt = world_db.prepare(WorldStatements::SEL_SMART_SCRIPTS);
+    let result = world_db.query(&stmt).await?;
+    collect_rows_like_cpp(result, "smart_scripts", |row| {
+        let difficulties_raw = row
+            .get_string_like_cpp(4, "smart_scripts.Difficulties")
+            .unwrap_or_default();
+        let event_param_string = row
+            .get_string_like_cpp(14, "smart_scripts.event_param_string")
+            .unwrap_or_default();
+        Ok(SmartScriptDbRowLikeCpp {
+            entry_or_guid: row.get_like_cpp(0, "smart_scripts.entryorguid")?,
+            source_type: row.get_like_cpp(1, "smart_scripts.source_type")?,
+            id: row.get_like_cpp(2, "smart_scripts.id")?,
+            link: row.get_like_cpp(3, "smart_scripts.link")?,
+            difficulties: parse_smart_difficulties_like_cpp(&difficulties_raw),
+            event_type: row.get_like_cpp(5, "smart_scripts.event_type")?,
+            event_phase_mask: row.get_like_cpp(6, "smart_scripts.event_phase_mask")?,
+            event_chance: row.get_like_cpp(7, "smart_scripts.event_chance")?,
+            event_flags: row.get_like_cpp(8, "smart_scripts.event_flags")?,
+            event_params: [
+                row.get_like_cpp(9, "smart_scripts.event_param1")?,
+                row.get_like_cpp(10, "smart_scripts.event_param2")?,
+                row.get_like_cpp(11, "smart_scripts.event_param3")?,
+                row.get_like_cpp(12, "smart_scripts.event_param4")?,
+                row.get_like_cpp(13, "smart_scripts.event_param5")?,
+            ],
+            event_param_string,
+            action_type: row.get_like_cpp(15, "smart_scripts.action_type")?,
+            action_params: [
+                row.get_like_cpp(16, "smart_scripts.action_param1")?,
+                row.get_like_cpp(17, "smart_scripts.action_param2")?,
+                row.get_like_cpp(18, "smart_scripts.action_param3")?,
+                row.get_like_cpp(19, "smart_scripts.action_param4")?,
+                row.get_like_cpp(20, "smart_scripts.action_param5")?,
+                row.get_like_cpp(21, "smart_scripts.action_param6")?,
+                row.get_like_cpp(22, "smart_scripts.action_param7")?,
+            ],
+            target_type: row.get_like_cpp(23, "smart_scripts.target_type")?,
+            target_params: [
+                row.get_like_cpp(24, "smart_scripts.target_param1")?,
+                row.get_like_cpp(25, "smart_scripts.target_param2")?,
+                row.get_like_cpp(26, "smart_scripts.target_param3")?,
+                row.get_like_cpp(27, "smart_scripts.target_param4")?,
+            ],
+            target_x: row.get_like_cpp(28, "smart_scripts.target_x")?,
+            target_y: row.get_like_cpp(29, "smart_scripts.target_y")?,
+            target_z: row.get_like_cpp(30, "smart_scripts.target_z")?,
+            target_o: row.get_like_cpp(31, "smart_scripts.target_o")?,
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{StatementDef, WorldStatements};
+
+    #[test]
+    fn sel_smart_scripts_projects_all_32_cpp_columns() {
+        let sql = WorldStatements::SEL_SMART_SCRIPTS.sql();
+        let select_body = sql
+            .strip_prefix("SELECT ")
+            .and_then(|rest| rest.split(" FROM ").next())
+            .expect("SELECT ... FROM");
+        let cols: Vec<&str> = select_body.split(',').map(str::trim).collect();
+        assert_eq!(cols.len(), 32);
+        assert_eq!(cols[0], "entryorguid");
+        assert_eq!(cols[4], "Difficulties");
+        assert_eq!(cols[14], "event_param_string");
+        assert_eq!(cols[15], "action_type");
+        assert_eq!(cols[23], "target_type");
+        assert_eq!(cols[31], "target_o");
+    }
+
+    #[test]
+    fn parse_smart_difficulties_handles_empty_whitespace_and_csv() {
+        assert!(parse_smart_difficulties_like_cpp("").is_empty());
+        assert!(parse_smart_difficulties_like_cpp(" , , ").is_empty());
+        assert_eq!(parse_smart_difficulties_like_cpp("1,2"), vec![1, 2]);
+        assert_eq!(
+            parse_smart_difficulties_like_cpp(" 14 , 15 , bad , 16 "),
+            vec![14, 15, 16]
+        );
+    }
+
+    #[test]
+    fn smart_talk_projection_filters_creature_talk_rows() {
+        let mut row = SmartScriptDbRowLikeCpp {
+            entry_or_guid: -42,
+            source_type: 0,
+            id: 1,
+            link: 0,
+            difficulties: Vec::new(),
+            event_type: 4,
+            event_phase_mask: 0,
+            event_chance: 100,
+            event_flags: 1,
+            event_params: [0; 5],
+            event_param_string: String::new(),
+            action_type: 1,
+            action_params: [3, 0, 1, 0, 0, 0, 0],
+            target_type: 1,
+            target_params: [0; 4],
+            target_x: 0.0,
+            target_y: 0.0,
+            target_z: 0.0,
+            target_o: 0.0,
+        };
+        let talk = row.as_smart_talk_row_like_cpp().expect("creature talk");
+        assert_eq!(talk.entry_or_guid, -42);
+        assert_eq!(talk.text_group, 3);
+        assert!(talk.use_talk_target);
+
+        row.action_type = 11;
+        assert!(row.as_smart_talk_row_like_cpp().is_none());
+    }
+}

@@ -117,6 +117,7 @@ mod creature_tick;
 mod native_player_death;
 mod player_melee_victims;
 mod player_tick;
+mod smart_script_runtime;
 pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
@@ -124,6 +125,11 @@ pub use creature_text_runtime::{
     deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
     send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
 };
+pub use smart_script_runtime::{
+    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
+    SmartScriptTickSummaryLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
+};
+pub use wow_ai::{SmartScriptHolder, SmartScriptStore};
 pub use native_player_death::{
     CommittedMapCreatureMelee, MapPlayerCombatCall, MapPlayerCombatCallback,
     NativePlayerDeathFailure, PendingMapPlayerDeath,

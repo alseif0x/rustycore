@@ -10,7 +10,7 @@ use wow_core::ObjectGuid;
 use super::*;
 
 fn row(
-    entry_or_guid: i32,
+    entry_or_guid: i64,
     source_type: SmartScriptType,
     event_id: u32,
     event_type: SmartEventType,
