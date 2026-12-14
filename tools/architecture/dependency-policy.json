@@ -23,7 +23,6 @@
       "wow-movement",
       "wow-script",
       "wow-social",
-      "wow-spell",
       "wow-progression"
     ],
     "application": [
@@ -656,10 +655,6 @@
         ],
         "build": []
       },
-      "wow-spell": {
-        "normal": [],
-        "build": []
-      },
       "wow-spell-acquisition": {
         "normal": [],
         "build": []
@@ -862,12 +857,5 @@
       }
     ]
   },
-  "reserved_packages": [
-    {
-      "package": "wow-spell",
-      "issue": 30,
-      "state": "open",
-      "reason": "Name held for the M3 spell slices #30-#35."
-    }
-  ]
+  "reserved_packages": []
 }
