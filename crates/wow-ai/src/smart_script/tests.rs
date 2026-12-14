@@ -1,0 +1,291 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Tests for the SmartAI domain engine and interpreter (Part-2 Wave P2.2a).
+
+use wow_core::ObjectGuid;
+
+use super::*;
+
+fn row(
+    entry_or_guid: i32,
+    source_type: SmartScriptType,
+    event_id: u32,
+    event_type: SmartEventType,
+    action_type: SmartActionType,
+) -> SmartScriptHolder {
+    SmartScriptHolder {
+        entry_or_guid,
+        source_type,
+        event_id,
+        link: 0,
+        difficulties: Vec::new(),
+        event_type: event_type as u8,
+        event_phase_mask: 0,
+        event_chance: 100,
+        event_flags: 0,
+        event_params: [0; 5],
+        event_param_string: String::new(),
+        action_type: action_type as u8,
+        action_params: [0; 7],
+        target_type: SmartTargetType::Victim as u8,
+        target_params: [0; 4],
+        target_x: 0.0,
+        target_y: 0.0,
+        target_z: 0.0,
+        target_o: 0.0,
+    }
+}
+
+#[test]
+fn store_prefers_per_guid_script_over_template_entry() {
+    let mut entry_row = row(
+        299,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::Aggro,
+        SmartActionType::Talk,
+    );
+    entry_row.action_params[0] = 1;
+
+    let mut guid_row = row(
+        -500,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::Aggro,
+        SmartActionType::Talk,
+    );
+    guid_row.action_params[0] = 9;
+
+    let store = SmartScriptStore::from_rows(vec![entry_row, guid_row]);
+    assert_eq!(store.len(), 2);
+    assert_eq!(store.get_script_for_creature(299, 500)[0].action_params[0], 9);
+    assert_eq!(store.get_script_for_creature(299, 501)[0].action_params[0], 1);
+}
+
+#[test]
+fn aggro_phase_transition_update_ic_timer_health_pct_and_reset_work_like_cpp() {
+    let mut aggro = row(
+        100,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::Aggro,
+        SmartActionType::Talk,
+    );
+    aggro.action_params[0] = 0;
+    aggro.link = 1;
+
+    let mut set_phase = row(
+        100,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::Link,
+        SmartActionType::SetEventPhase,
+    );
+    set_phase.action_params[0] = 1;
+
+    let mut cast_ic = row(
+        100,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::UpdateIc,
+        SmartActionType::Cast,
+    );
+    cast_ic.event_phase_mask = 1; // phase 1 only
+    cast_ic.event_params = [1000, 1000, 3000, 3000, 0];
+    cast_ic.action_params[0] = 133; // Fireball
+
+    let mut low_hp = row(
+        100,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::HealthPct,
+        SmartActionType::FleeForAssist,
+    );
+    low_hp.event_flags = smart_event_flags::NOT_REPEATABLE;
+    low_hp.event_params = [0, 20, 0, 0, 0];
+    low_hp.action_params[0] = 1;
+
+    let mut on_reset = row(
+        100,
+        SmartScriptType::Creature,
+        4,
+        SmartEventType::Reset,
+        SmartActionType::SetReactState,
+    );
+    on_reset.action_params[0] = SmartReactState::Defensive as u32;
+
+    let store = SmartScriptStore::from_rows(vec![aggro, set_phase, cast_ic, low_hp, on_reset]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(100, SmartScriptType::Creature), 42);
+    let invoker = ObjectGuid::create_player(1, 77);
+    let mut ctx = SmartEventContext {
+        invoker: Some(invoker),
+        health_pct: Some(100),
+        ..Default::default()
+    };
+
+    // OOC update does NOT fire UpdateIc.
+    assert!(rt.on_update(2000, &ctx, Some(&store)).is_empty());
+
+    // Aggro fires Talk + linked SetEventPhase(1).
+    rt.set_in_combat(true);
+    let out = rt.process_events_for(SmartEventType::Aggro, &ctx, Some(&store));
+    assert_eq!(out.len(), 1);
+    assert!(matches!(out[0], SmartActionOutput::Talk { group_id: 0, .. }));
+    assert_eq!(rt.phase(), 1);
+
+    // 900ms IC -> timer not expired yet; +200ms -> casts Fireball (133).
+    assert!(rt.on_update(900, &ctx, Some(&store)).is_empty());
+    let out = rt.on_update(200, &ctx, Some(&store));
+    assert_eq!(out.len(), 1);
+    assert!(matches!(out[0], SmartActionOutput::Cast { spell_id: 133, .. }));
+
+    // Repeat interval 3000ms -> does not recast at +2900ms, recasts at +200ms.
+    assert!(rt.on_update(2900, &ctx, Some(&store)).is_empty());
+    assert_eq!(rt.on_update(200, &ctx, Some(&store)).len(), 1);
+
+    // Drop HP to 15% -> FleeForAssist fires ONCE (NOT_REPEATABLE).
+    ctx.health_pct = Some(15);
+    let flee = rt.on_update(100, &ctx, Some(&store));
+    assert!(matches!(
+        flee.as_slice(),
+        [SmartActionOutput::FleeForAssist { with_emote: true }]
+    ));
+    assert!(rt.on_update(100, &ctx, Some(&store)).is_empty());
+
+    // OnReset clears phase back to 0, re-arms NOT_REPEATABLE, and fires SMART_EVENT_RESET.
+    let reset_out = rt.on_reset(Some(&store), &ctx);
+    assert_eq!(rt.phase(), 0);
+    assert_eq!(rt.react_state(), SmartReactState::Defensive);
+    assert!(matches!(
+        reset_out.as_slice(),
+        [SmartActionOutput::SetReactState {
+            state: SmartReactState::Defensive
+        }]
+    ));
+}
+
+#[test]
+fn timed_events_counters_and_timed_action_list_execute_in_order() {
+    let mut create_te = row(
+        200,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::GossipHello,
+        SmartActionType::CreateTimedEvent,
+    );
+    create_te.action_params = [7, 500, 500, 0, 0, 100, 0];
+
+    let mut on_te = row(
+        200,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::TimedEventTriggered,
+        SmartActionType::SetCounter,
+    );
+    on_te.event_params[0] = 7;
+    on_te.action_params = [1, 3, 0, 0, 0, 0, 0];
+
+    let mut on_counter = row(
+        200,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::CounterSet,
+        SmartActionType::CallTimedActionList,
+    );
+    on_counter.event_params = [1, 3, 0, 0, 0];
+    on_counter.action_params = [20001, 0, 2, 0, 0, 0, 0];
+
+    let mut tal_step1 = row(
+        20001,
+        SmartScriptType::TimedActionList,
+        0,
+        SmartEventType::Update,
+        SmartActionType::PlayEmote,
+    );
+    tal_step1.event_params = [200, 200, 0, 0, 0];
+    tal_step1.action_params[0] = 1; // ONESHOT_TALK
+
+    let mut tal_step2 = row(
+        20001,
+        SmartScriptType::TimedActionList,
+        1,
+        SmartEventType::Update,
+        SmartActionType::ForceDespawn,
+    );
+    tal_step2.event_params = [400, 400, 0, 0, 0];
+    tal_step2.action_params[0] = 1000;
+
+    let store = SmartScriptStore::from_rows(vec![
+        create_te, on_te, on_counter, tal_step1, tal_step2,
+    ]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(200, SmartScriptType::Creature), 7);
+    let ctx = SmartEventContext::default();
+
+    // GossipHello schedules timed event 7 (500ms).
+    assert!(
+        rt.process_events_for(SmartEventType::GossipHello, &ctx, Some(&store))
+            .is_empty()
+    );
+    // At 500ms -> timed event 7 fires -> SetCounter(1, +3) -> CounterSet(1, 3) -> CallTimedActionList(20001).
+    assert!(rt.on_update(500, &ctx, Some(&store)).is_empty());
+    assert_eq!(rt.counter(1), 3);
+
+    // At +200ms -> ActionList step 1 emits PlayEmote(1).
+    let step1 = rt.on_update(200, &ctx, Some(&store));
+    assert!(matches!(
+        step1.as_slice(),
+        [SmartActionOutput::PlayEmote { emote_id: 1, .. }]
+    ));
+
+    // At +200ms (total 400ms) -> ActionList step 2 emits ForceDespawn(1000).
+    let step2 = rt.on_update(200, &ctx, Some(&store));
+    assert!(matches!(
+        step2.as_slice(),
+        [SmartActionOutput::ForceDespawn { delay_ms: 1000, .. }]
+    ));
+}
+
+#[test]
+fn dont_reset_and_difficulty_filter_are_enforced() {
+    let mut ev = row(
+        300,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::Death,
+        SmartActionType::CallKilledMonster,
+    );
+    ev.difficulties = vec![2]; // Heroic only
+    ev.event_flags = smart_event_flags::NOT_REPEATABLE | smart_event_flags::DONT_RESET;
+    ev.action_params[0] = 300;
+
+    let mut rt = SmartScriptRuntime::new(&[ev], 9);
+
+    // Difficulty 1 (Normal) must NOT trigger.
+    let normal_ctx = SmartEventContext {
+        difficulty_id: 1,
+        ..Default::default()
+    };
+    assert!(
+        rt.process_events_for(SmartEventType::Death, &normal_ctx, None)
+            .is_empty()
+    );
+
+    // Difficulty 2 (Heroic) triggers once; OnReset does NOT re-arm because DONT_RESET is set.
+    let heroic_ctx = SmartEventContext {
+        difficulty_id: 2,
+        ..Default::default()
+    };
+    assert_eq!(
+        rt.process_events_for(SmartEventType::Death, &heroic_ctx, None)
+            .len(),
+        1
+    );
+    rt.on_reset(None, &heroic_ctx);
+    assert!(
+        rt.process_events_for(SmartEventType::Death, &heroic_ctx, None)
+            .is_empty()
+    );
+}
