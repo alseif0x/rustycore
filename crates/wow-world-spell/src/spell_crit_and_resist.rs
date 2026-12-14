@@ -32,6 +32,12 @@ pub fn roll_spell_crit_like_cpp(crit_chance_pct: f32, roll_0_to_100: f32) -> boo
     crit_chance_pct > 0.0 && roll_0_to_100 < crit_chance_pct
 }
 
+/// C++ `roll_chance_i(reflectchance)` (`Object.cpp:2652`):
+/// returns `true` when `reflect_chance > 0` and `roll_0_to_100 < reflect_chance`.
+pub fn roll_spell_reflect_like_cpp(reflect_chance: i32, roll_0_to_100: f32) -> bool {
+    reflect_chance > 0 && roll_0_to_100 < (reflect_chance as f32)
+}
+
 /// C++ `Unit::SpellCriticalDamageBonus` (`Unit.cpp:7041-7069`).
 ///
 /// WotLK 3.4.3 base spell crit deals `2.0x` damage, modified by the caster's
@@ -224,5 +230,14 @@ mod tests {
             calc_spell_resisted_damage_with_roll_like_cpp(1000, 0x04, true, 0.5, 50, 0.5),
             250
         );
+    }
+
+    #[test]
+    fn spell_reflect_roll_matches_cpp() {
+        assert!(!roll_spell_reflect_like_cpp(0, 0.0));
+        assert!(!roll_spell_reflect_like_cpp(-10, 0.0));
+        assert!(roll_spell_reflect_like_cpp(100, 99.9));
+        assert!(roll_spell_reflect_like_cpp(25, 24.9));
+        assert!(!roll_spell_reflect_like_cpp(25, 25.0));
     }
 }

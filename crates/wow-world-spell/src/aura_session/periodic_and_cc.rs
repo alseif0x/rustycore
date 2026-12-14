@@ -130,6 +130,19 @@ fn publish_periodic_aura_log_like_cpp<H: SpellExecutionHostLikeCpp>(
 /// `SPELL_ATTR5_ALLOW_WHILE_*` override), interrupts that cast/channel cleanly.
 pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &mut H) {
     let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
+    let player_immune_mechanics: u64 = host
+        .core()
+        .canonical_player_snapshot_like_cpp(|player| {
+            let auras = &player.unit().subsystems().auras;
+            let mut mask = 0u64;
+            for mech in 1..64u32 {
+                if auras.is_immuned_to_mechanic_like_cpp(mech) {
+                    mask |= 1u64 << mech;
+                }
+            }
+            mask
+        })
+        .unwrap_or(0);
     let (desired_cc_flags, desired_rooted) = {
         let hub = host.hub_ref();
         let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
@@ -147,6 +160,13 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
             {
                 for eff in effects {
                     if aura.effect_mask & (1u32 << eff.effect_index) == 0 {
+                        continue;
+                    }
+                    if let Ok(mech) = u32::try_from(eff.effect_mechanic)
+                        && mech > 0
+                        && mech < 64
+                        && (player_immune_mechanics & (1u64 << mech)) != 0
+                    {
                         continue;
                     }
                     let (cc, is_root) = cc_flags_from_aura_type(eff.effect_aura);
@@ -282,6 +302,16 @@ pub fn sync_creature_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(
                 ) {
                     for eff in effects {
                         if applied.effect_mask & (1u32 << eff.effect_index) == 0 {
+                            continue;
+                        }
+                        if let Ok(mech) = u32::try_from(eff.effect_mechanic)
+                            && mech > 0
+                            && creature
+                                .unit()
+                                .subsystems()
+                                .auras
+                                .is_immuned_to_mechanic_like_cpp(mech)
+                        {
                             continue;
                         }
                         let (cc, is_root) = cc_flags_from_aura_type(eff.effect_aura);

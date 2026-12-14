@@ -262,6 +262,83 @@ impl AuraSubsystem {
             })
     }
 
+    /// C++ `Unit::IsImmunedToDamage(SpellSchoolMask)` (`Unit.cpp:7320-7336`):
+    /// returns `true` when active `SPELL_AURA_SCHOOL_IMMUNITY` (`39`) or
+    /// `SPELL_AURA_DAMAGE_IMMUNITY` (`40`) covers every school in `school_mask`.
+    pub fn is_immuned_to_damage_school_like_cpp(&self, school_mask: u32) -> bool {
+        const SPELL_AURA_SCHOOL_IMMUNITY: i32 = 39;
+        const SPELL_AURA_DAMAGE_IMMUNITY: i32 = 40;
+        if school_mask == 0 {
+            return false;
+        }
+        let school_immune = self.aura_school_mask_like_cpp(SPELL_AURA_SCHOOL_IMMUNITY);
+        if (school_immune & school_mask) == school_mask {
+            return true;
+        }
+        let damage_immune = self.aura_school_mask_like_cpp(SPELL_AURA_DAMAGE_IMMUNITY);
+        (damage_immune & school_mask) == school_mask
+    }
+
+    /// C++ `SPELL_AURA_DISPEL_IMMUNITY` (`41`, `Unit.cpp:7404-7410`):
+    /// returns `true` when an active dispel-immunity aura protects `dispel_type`.
+    pub fn is_immuned_to_dispel_type_like_cpp(&self, dispel_type: u32) -> bool {
+        const SPELL_AURA_DISPEL_IMMUNITY: i32 = 41;
+        if dispel_type == 0 {
+            return false;
+        }
+        let Ok(target_val) = i32::try_from(dispel_type) else {
+            return false;
+        };
+        self.applied_aura_types
+            .get(&SPELL_AURA_DISPEL_IMMUNITY)
+            .into_iter()
+            .flatten()
+            .any(|aura| self.applied_aura_misc_values.get(aura).copied() == Some(target_val))
+    }
+
+    /// C++ `SPELL_AURA_MECHANIC_IMMUNITY` (`77`) & `SPELL_AURA_MECHANIC_IMMUNITY_MASK` (`147`)
+    /// (`Unit.cpp:7420-7440`): returns `true` when immune to `mechanic`.
+    pub fn is_immuned_to_mechanic_like_cpp(&self, mechanic: u32) -> bool {
+        const SPELL_AURA_MECHANIC_IMMUNITY: i32 = 77;
+        const SPELL_AURA_MECHANIC_IMMUNITY_MASK: i32 = 147;
+        if mechanic == 0 {
+            return false;
+        }
+        if let Ok(mech_i32) = i32::try_from(mechanic)
+            && self
+                .applied_aura_types
+                .get(&SPELL_AURA_MECHANIC_IMMUNITY)
+                .into_iter()
+                .flatten()
+                .any(|aura| self.applied_aura_misc_values.get(aura).copied() == Some(mech_i32))
+        {
+            return true;
+        }
+        if mechanic <= u32::BITS {
+            let bit = 1u32 << (mechanic - 1);
+            let mask = self.aura_school_mask_like_cpp(SPELL_AURA_MECHANIC_IMMUNITY_MASK);
+            if (mask & bit) != 0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// C++ `WorldObject::SpellHitResult` reflect chance (`Object.cpp:2649-2650`):
+    /// `GetTotalAuraModifier(SPELL_AURA_REFLECT_SPELLS) +
+    ///  GetTotalAuraModifierByMiscMask(SPELL_AURA_REFLECT_SPELLS_SCHOOL, school_mask)`.
+    pub fn spell_reflect_chance_like_cpp(&self, school_mask: u32) -> i32 {
+        const SPELL_AURA_REFLECT_SPELLS: i32 = 28;
+        const SPELL_AURA_REFLECT_SPELLS_SCHOOL: i32 = 74;
+        self.total_aura_modifier_like_cpp(SPELL_AURA_REFLECT_SPELLS)
+            .saturating_add(
+                self.total_aura_modifier_by_misc_mask_like_cpp(
+                    SPELL_AURA_REFLECT_SPELLS_SCHOOL,
+                    school_mask,
+                ),
+            )
+    }
+
     /// C++ `Unit::HasBreakableByDamageAuraType` requires the requested aura
     /// type and a damage interrupt flag on the same aura application.
     pub fn has_breakable_by_damage_aura_type_like_cpp(&self, aura_type: i32) -> bool {
@@ -610,5 +687,47 @@ impl AuraSubsystem {
         for state in states {
             self.modify_aura_state(state, true);
         }
+    }
+}
+
+#[cfg(test)]
+mod immunity_and_reflect_tests {
+    use super::*;
+
+    #[test]
+    fn aura_subsystem_immunity_and_reflect_queries_match_cpp() {
+        let mut auras = AuraSubsystem::default();
+        let caster = ObjectGuid::EMPTY;
+
+        // School immunity to Fire (0x04) + Frost (0x10)
+        let r1 = AppliedAuraRef::new(100, caster, 0, 1);
+        auras.register_applied_aura_effect_like_cpp(r1, 39, 0, 0x14);
+        assert!(auras.is_immuned_to_damage_school_like_cpp(0x04));
+        assert!(auras.is_immuned_to_damage_school_like_cpp(0x14));
+        assert!(!auras.is_immuned_to_damage_school_like_cpp(0x02));
+        assert!(!auras.is_immuned_to_damage_school_like_cpp(0x16));
+
+        // Dispel immunity to Magic (1)
+        let r2 = AppliedAuraRef::new(101, caster, 1, 1);
+        auras.register_applied_aura_effect_like_cpp(r2, 41, 0, 1);
+        assert!(auras.is_immuned_to_dispel_type_like_cpp(1));
+        assert!(!auras.is_immuned_to_dispel_type_like_cpp(2));
+
+        // Mechanic immunity (12 = Stun) + Mechanic mask immunity (bit 6 => mechanic 7 = Root)
+        let r3 = AppliedAuraRef::new(102, caster, 2, 1);
+        auras.register_applied_aura_effect_like_cpp(r3, 77, 0, 12);
+        let r4 = AppliedAuraRef::new(103, caster, 3, 1);
+        auras.register_applied_aura_effect_like_cpp(r4, 147, 0, 1 << 6);
+        assert!(auras.is_immuned_to_mechanic_like_cpp(12));
+        assert!(auras.is_immuned_to_mechanic_like_cpp(7));
+        assert!(!auras.is_immuned_to_mechanic_like_cpp(5));
+
+        // Global reflect (10%) + Fire school reflect (90%) => 100% Fire, 10% Shadow
+        let r5 = AppliedAuraRef::new(104, caster, 4, 1);
+        auras.register_applied_aura_effect_like_cpp(r5, 28, 10, 0);
+        let r6 = AppliedAuraRef::new(105, caster, 5, 1);
+        auras.register_applied_aura_effect_like_cpp(r6, 74, 90, 0x04);
+        assert_eq!(auras.spell_reflect_chance_like_cpp(0x04), 100);
+        assert_eq!(auras.spell_reflect_chance_like_cpp(0x20), 10);
     }
 }

@@ -97,6 +97,8 @@ pub mod attributes {
     pub const SPELL_ATTR0_ALLOW_WHILE_MOUNTED: u32 = 0x0100_0000;
     /// C++ `SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL` (`SharedDefines.h`).
     pub const SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL: u32 = 0x1000_0000;
+    /// C++ `SPELL_ATTR0_NO_IMMUNITIES` (`SharedDefines.h:460`).
+    pub const SPELL_ATTR0_NO_IMMUNITIES: u32 = 0x2000_0000;
     /// C++ `SPELL_ATTR0_PROC_FAILURE_BURNS_CHARGE` (`SharedDefines.h:431`).
     pub const SPELL_ATTR0_PROC_FAILURE_BURNS_CHARGE: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR0_NO_AURA_CANCEL` (`SharedDefines.h`).
@@ -127,6 +129,8 @@ pub mod attributes {
     pub const SPELL_ATTR2_NO_INITIAL_THREAT: u32 = 0x0040_0000;
     /// C++ `SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE` (`SharedDefines.h:528`).
     pub const SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE: u32 = 0x0080_0000;
+    /// C++ `SPELL_ATTR2_NO_SCHOOL_IMMUNITIES` (`SharedDefines.h:531`).
+    pub const SPELL_ATTR2_NO_SCHOOL_IMMUNITIES: u32 = 0x0400_0000;
     /// C++ `SPELL_ATTR2_CANT_CRIT` (`SharedDefines.h:534`).
     pub const SPELL_ATTR2_CANT_CRIT: u32 = 0x2000_0000;
     /// C++ `SPELL_ATTR3_NOT_A_PROC` (`SharedDefines.h:551`).

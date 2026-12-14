@@ -144,6 +144,23 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             )
         })
     });
+    let pierces_school_immunity = spell_id.is_some_and(|spell_id| {
+        host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+            store.has_attribute_for_difficulty_like_cpp(
+                spell_id,
+                difficulty,
+                difficulty_store.as_deref(),
+                0,
+                wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES,
+            ) || store.has_attribute_for_difficulty_like_cpp(
+                spell_id,
+                difficulty,
+                difficulty_store.as_deref(),
+                2,
+                wow_data::spell::attributes::SPELL_ATTR2_NO_SCHOOL_IMMUNITIES,
+            )
+        })
+    });
     let (
         caster_level,
         caster_crit_pct,
@@ -204,6 +221,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     };
 
     // Si target es otra criatura — mutate canonical shared map state.
+    let mut reflected_damage_to_caster: Option<u32> = None;
     let damage_outcome = host
         .core_mut()
         .mutate_world_creature(target_guid, |creature| {
@@ -215,6 +233,42 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     "Skipping spell damage because C++ EffectSchoolDMG requires alive target"
                 );
                 return None;
+            }
+            if !pierces_school_immunity
+                && creature
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .is_immuned_to_damage_school_like_cpp(spell_school_mask)
+            {
+                debug!(
+                    account = account_id,
+                    creature = ?target_guid,
+                    school_mask = spell_school_mask,
+                    "Target creature is immune to damage school"
+                );
+                return None;
+            }
+            if spell_id.is_some() && caster_is_session_player {
+                let reflect_chance = creature
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .spell_reflect_chance_like_cpp(spell_school_mask);
+                if wow_world_spell::spell_crit_and_resist::roll_spell_reflect_like_cpp(
+                    reflect_chance,
+                    rand::random::<f32>() * 100.0,
+                ) {
+                    debug!(
+                        account = account_id,
+                        creature = ?target_guid,
+                        reflect_chance,
+                        damage = pre_resist_damage,
+                        "Target creature reflected incoming spell"
+                    );
+                    reflected_damage_to_caster = Some(pre_resist_damage);
+                    return None;
+                }
             }
             let resisted_amount = if caster_is_session_player && spell_id.is_some() {
                 let victim_level = creature.level();
@@ -330,6 +384,39 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         resisted_amount,
     )) = damage_outcome
     else {
+        if let Some(reflected_damage) = reflected_damage_to_caster
+            && reflected_damage > 0
+        {
+            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
+                let current_hp = player.unit().data().health;
+                if current_hp > 1 {
+                    let next_hp = current_hp
+                        .saturating_sub(u64::from(reflected_damage))
+                        .max(1);
+                    player.unit_mut().set_health(next_hp);
+                }
+            });
+            if let Some(spell_id) = spell_id {
+                let dmg_i32 = reflected_damage.min(i32::MAX as u32) as i32;
+                let log = wow_packet::packets::combat::SpellNonMeleeDamageLog {
+                    target: caster_guid,
+                    caster: target_guid,
+                    cast_id,
+                    spell_id,
+                    visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+                    damage: dmg_i32,
+                    original_damage: dmg_i32,
+                    overkill: -1,
+                    school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
+                    absorbed: 0,
+                    resisted: 0,
+                    shield_block: 0,
+                    periodic: false,
+                    flags: hit_flags,
+                };
+                host.send_packet(&log);
+            }
+        }
         return Ok(());
     };
 
