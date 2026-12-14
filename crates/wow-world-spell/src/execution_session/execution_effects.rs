@@ -25,84 +25,88 @@ pub(super) struct DirectSpellEffectsContextLikeCpp<'a> {
     pub(super) spell_visual_id: u32,
 }
 
-pub(super) async fn execute_direct_spell_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    ctx: DirectSpellEffectsContextLikeCpp<'_>,
-) -> Result<(u32, u32), &'static str> {
-    let DirectSpellEffectsContextLikeCpp {
-        item_guid_generator,
-        creature_spawn_catalogs,
-        spell_id,
-        target_guid,
-        cast_id,
-        target_data,
-        metadata,
-        player_guid,
-        caster_guid,
-        effect_route_context,
-        spell_info,
-        effect_type,
-        effect_base_points,
-        spell_difficulty_id,
-        effect_target_data_like_cpp,
-        spell_visual_id,
-    } = ctx;
-    let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, f32, f32)> =
-        if spell_info.effects().is_empty() {
-            vec![(effect_type, effect_base_points, 0, 0, 0, 0.0, 0.0)]
-        } else {
-            spell_info
-                .effects()
-                .iter()
-                .filter(|effect| effect.effect != 0)
-                .map(|effect| {
-                    (
-                        effect.effect,
-                        effect.effect_base_points,
-                        effect.effect_index,
-                        effect.effect_misc_value_1,
-                        effect.effect_trigger_spell,
-                        effect.effect_bonus_coefficient_from_ap,
-                        effect.effect_amplitude,
-                    )
-                })
-                .collect()
-        };
-    // C++ owns one `Spell` object per cast, so `_executeLogEffects` starts
-    // empty for it; the represented session reuses one accumulator.
-    host.split_spell_state_mut()
-        .0
-        .clear_represented_spell_execute_log_effects_like_cpp();
-    let mut proc_damage_dealt: u32 = 0;
-    let mut proc_heal_dealt: u32 = 0;
-    let last_weapon_damage_effect_index = direct_spell_effects_like_cpp
-        .iter()
-        .filter(|(eff, ..)| super::class_effects::is_weapon_damage_effect_like_cpp(*eff))
-        .map(|(_, _, idx, ..)| *idx)
-        .last();
-    for (
-        direct_effect_type,
-        raw_direct_effect_base_points,
-        direct_effect_index,
-        direct_effect_misc_value_1,
-        direct_effect_trigger_spell,
-        direct_effect_bonus_coefficient_from_ap,
-        direct_effect_amplitude,
-    ) in direct_spell_effects_like_cpp
-    {
-        let direct_effect_base_points = if direct_effect_index == 0 {
-            metadata
-                .triggered_effect_base_points_override_like_cpp
-                .unwrap_or(raw_direct_effect_base_points)
-        } else {
-            raw_direct_effect_base_points
-        };
-        let direct_effect_target_data = effect_target_data_like_cpp
+pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLikeCpp>(
+    host: &'a mut H,
+    ctx: DirectSpellEffectsContextLikeCpp<'a>,
+) -> Pin<Box<dyn Future<Output = Result<(u32, u32), &'static str>> + Send + 'a>> {
+    // Type-erase the direct-effect phase future so deep callers (such as
+    // world-server session finalization) stay well within rustc's default
+    // coroutine layout recursion depth.
+    Box::pin(async move {
+        let DirectSpellEffectsContextLikeCpp {
+            item_guid_generator,
+            creature_spawn_catalogs,
+            spell_id,
+            target_guid,
+            cast_id,
+            target_data,
+            metadata,
+            player_guid,
+            caster_guid,
+            effect_route_context,
+            spell_info,
+            effect_type,
+            effect_base_points,
+            spell_difficulty_id,
+            effect_target_data_like_cpp,
+            spell_visual_id,
+        } = ctx;
+        let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, f32, f32)> =
+            if spell_info.effects().is_empty() {
+                vec![(effect_type, effect_base_points, 0, 0, 0, 0.0, 0.0)]
+            } else {
+                spell_info
+                    .effects()
+                    .iter()
+                    .filter(|effect| effect.effect != 0)
+                    .map(|effect| {
+                        (
+                            effect.effect,
+                            effect.effect_base_points,
+                            effect.effect_index,
+                            effect.effect_misc_value_1,
+                            effect.effect_trigger_spell,
+                            effect.effect_bonus_coefficient_from_ap,
+                            effect.effect_amplitude,
+                        )
+                    })
+                    .collect()
+            };
+        // C++ owns one `Spell` object per cast, so `_executeLogEffects` starts
+        // empty for it; the represented session reuses one accumulator.
+        host.split_spell_state_mut()
+            .0
+            .clear_represented_spell_execute_log_effects_like_cpp();
+        let mut proc_damage_dealt: u32 = 0;
+        let mut proc_heal_dealt: u32 = 0;
+        let last_weapon_damage_effect_index = direct_spell_effects_like_cpp
             .iter()
-            .find(|(effect_index, _)| *effect_index == direct_effect_index)
-            .map(|(_, target_data)| target_data)
-            .unwrap_or(target_data);
-        match direct_effect_type {
+            .filter(|(eff, ..)| super::class_effects::is_weapon_damage_effect_like_cpp(*eff))
+            .map(|(_, _, idx, ..)| *idx)
+            .last();
+        for (
+            direct_effect_type,
+            raw_direct_effect_base_points,
+            direct_effect_index,
+            direct_effect_misc_value_1,
+            direct_effect_trigger_spell,
+            direct_effect_bonus_coefficient_from_ap,
+            direct_effect_amplitude,
+        ) in direct_spell_effects_like_cpp
+        {
+            let direct_effect_base_points = if direct_effect_index == 0 {
+                metadata
+                    .triggered_effect_base_points_override_like_cpp
+                    .unwrap_or(raw_direct_effect_base_points)
+            } else {
+                raw_direct_effect_base_points
+            };
+            let direct_effect_target_data = effect_target_data_like_cpp
+                .iter()
+                .find(|(effect_index, _)| *effect_index == direct_effect_index)
+                .map(|(_, target_data)| target_data)
+                .unwrap_or(target_data);
+            match direct_effect_type {
             x if wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(x) => {}
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA => {
                 if super::channel_and_missile::apply_persistent_area_aura_effect_like_cpp(
@@ -738,7 +742,8 @@ pub(super) async fn execute_direct_spell_effects_like_cpp<H: SpellExecutionHostL
                 }
             },
         }
-    }
+        }
 
-    Ok((proc_damage_dealt, proc_heal_dealt))
+        Ok((proc_damage_dealt, proc_heal_dealt))
+    })
 }
