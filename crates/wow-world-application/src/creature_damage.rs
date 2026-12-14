@@ -270,6 +270,24 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     return None;
                 }
             }
+            let victim_flat_mod = creature
+                .unit()
+                .subsystems()
+                .auras
+                .damage_taken_flat_modifier_like_cpp(spell_school_mask);
+            let victim_pct_mult = creature
+                .unit()
+                .subsystems()
+                .auras
+                .damage_taken_percent_multiplier_like_cpp(spell_school_mask);
+            let modified_damage = if victim_flat_mod != 0 || (victim_pct_mult - 1.0).abs() > 1e-5 {
+                let with_flat = (i64::from(pre_resist_damage) + i64::from(victim_flat_mod)).max(0);
+                ((with_flat as f64) * f64::from(victim_pct_mult))
+                    .round()
+                    .clamp(0.0, f64::from(u32::MAX)) as u32
+            } else {
+                pre_resist_damage
+            };
             let resisted_amount = if caster_is_session_player && spell_id.is_some() {
                 let victim_level = creature.level();
                 let average_resist = wow_world_spell::spell_crit_and_resist::calculate_average_resist_reduction_like_cpp(
@@ -283,7 +301,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 );
                 if average_resist > 0.0 {
                     wow_world_spell::spell_crit_and_resist::calc_spell_resisted_damage_with_roll_like_cpp(
-                        pre_resist_damage,
+                        modified_damage,
                         spell_school_mask,
                         true,
                         average_resist,
@@ -296,11 +314,36 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             } else {
                 0
             };
-            let final_damage = pre_resist_damage.saturating_sub(resisted_amount);
+            let post_resist = modified_damage.saturating_sub(resisted_amount);
+            let (school_absorbed, _) = creature
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .consume_school_absorb_like_cpp(spell_school_mask, post_resist);
+            let after_school_absorb = post_resist.saturating_sub(school_absorbed);
+            let mut target_mana = u32::try_from(creature.unit().data().power[0]).unwrap_or(0);
+            let initial_mana = target_mana;
+            let (mana_absorbed, _) = creature
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .consume_mana_shield_like_cpp(
+                    spell_school_mask,
+                    after_school_absorb,
+                    &mut target_mana,
+                );
+            if target_mana != initial_mana {
+                creature
+                    .unit_mut()
+                    .set_power(wow_constants::PowerType::Mana, target_mana as i32);
+            }
+            let absorbed_amount = school_absorbed.saturating_add(mana_absorbed);
+            let final_damage = post_resist.saturating_sub(absorbed_amount);
             info!(
                 account = account_id,
                 creature = ?target_guid,
                 damage = final_damage,
+                absorbed = absorbed_amount,
                 resisted = resisted_amount,
                 crit = (hit_flags & wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP) != 0,
                 "Dealt damage to creature"
@@ -370,6 +413,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 newly_engaged,
                 pre_hit_health,
                 final_damage,
+                absorbed_amount,
                 resisted_amount,
             ))
         })
@@ -381,6 +425,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         newly_engaged,
         pre_hit_health,
         final_damage,
+        absorbed_amount,
         resisted_amount,
     )) = damage_outcome
     else {
@@ -454,7 +499,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 -1
             },
             school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
-            absorbed: 0,
+            absorbed: absorbed_amount.min(i32::MAX as u32) as i32,
             resisted,
             shield_block: 0,
             periodic: false,
