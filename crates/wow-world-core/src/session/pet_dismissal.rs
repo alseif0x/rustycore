@@ -3,6 +3,36 @@ use std::sync::Arc;
 use wow_core::ObjectGuid;
 
 impl crate::session::HubMut<'_> {
+    /// C++ `Spell::EffectDestroyAllTotems` (`SpellEffects.cpp:4271-4306`):
+    /// destroys every occupied totem slot (`0..4`) owned by the active player.
+    pub fn destroy_all_represented_totems_like_cpp(&mut self) -> u32 {
+        let Some(player_guid) = self.core.player_guid() else {
+            return 0;
+        };
+        let slot_guids: Vec<(u8, ObjectGuid)> = self
+            .core
+            .canonical_player_snapshot_like_cpp(|player| {
+                let slots = &player.unit().subsystems().control.summon_slots;
+                (0..4u8)
+                    .filter_map(|client_slot| {
+                        let slot_id = usize::from(client_slot)
+                            .saturating_add(wow_entities::UNIT_SUMMON_SLOT_TOTEM);
+                        let guid = slots.get(slot_id).copied().unwrap_or(ObjectGuid::EMPTY);
+                        (!guid.is_empty()).then_some((client_slot, guid))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let _ = player_guid;
+        let mut destroyed = 0u32;
+        for (client_slot, totem_guid) in slot_guids {
+            if self.destroy_represented_totem_like_cpp(client_slot, totem_guid) {
+                destroyed += 1;
+            }
+        }
+        destroyed
+    }
+
     pub fn destroy_represented_totem_like_cpp(
         &mut self,
         client_slot: u8,
