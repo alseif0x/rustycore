@@ -75,6 +75,7 @@ mod player_effects;
 mod post_spell_go;
 mod preparation;
 mod primary_effect_fallback;
+mod profession_effects;
 mod resurrection_auras;
 mod resurrection_offer;
 mod resurrection_sickness;

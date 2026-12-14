@@ -56,9 +56,10 @@ fn effect_route_separates_source_noops_direct_post_go_and_unavailable_mutations(
         classify(effect_types::SPELL_EFFECT_NONE),
         SpellEffectExecutionRouteLikeCpp::SourceInert
     );
-    // Source SpellEffects.cpp dispatches type 24 to EffectCreateItem, which
-    // mutates inventory through DoCreateItem; this executor has no such route.
-    assert_eq!(classify(24), SpellEffectExecutionRouteLikeCpp::Unavailable);
+    // Source SpellEffects.cpp dispatches type 24 to EffectCreateItem (now routed
+    // as Direct), while type 55 (EffectTameCreature) remains unimplemented.
+    assert_eq!(classify(24), SpellEffectExecutionRouteLikeCpp::Direct);
+    assert_eq!(classify(55), SpellEffectExecutionRouteLikeCpp::Unavailable);
     assert_eq!(
         classify(effect_types::SPELL_EFFECT_DUMMY),
         SpellEffectExecutionRouteLikeCpp::Unavailable
@@ -166,9 +167,9 @@ fn effect_route_preflight_checks_all_rows_and_primary_fallback_before_prepare() 
         Ok(())
     );
 
-    let create_item = spell_info(vec![effect(24, 0, 0)], 24);
+    let tame_creature = spell_info(vec![effect(55, 0, 0)], 55);
     assert_eq!(
-        validate_spell_effect_routes_like_cpp(&create_item, 24, guid, guid, false, false),
+        validate_spell_effect_routes_like_cpp(&tame_creature, 55, guid, guid, false, false),
         Err("normal cast contains an unimplemented spell effect")
     );
 

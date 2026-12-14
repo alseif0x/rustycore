@@ -639,6 +639,7 @@ pub struct SpellStore {
     pub(crate) spell_info_keys_like_cpp: crate::spell_info_keys::SpellInfoKeyStoreLikeCpp,
     pub(super) regular_visual_override_targets: BTreeSet<u32>,
     pub(super) spell_effects_by_difficulty: HashMap<(i32, u8), Vec<SpellEffectInfo>>,
+    pub(super) spell_effect_item_types_like_cpp: HashMap<(i32, u8, u32), i32>,
     pub(super) spell_misc_attributes: HashMap<i32, [u32; 15]>,
     pub(super) spell_misc_attributes_by_difficulty: HashMap<(i32, u8), [u32; 15]>,
     pub(super) spell_interrupt_flags: HashMap<(i32, u8), ([u32; 2], [u32; 2])>,

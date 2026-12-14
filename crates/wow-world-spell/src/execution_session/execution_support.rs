@@ -160,6 +160,18 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_QUEST_FAIL
             | effect_types::SPELL_EFFECT_ALLOW_RENAME_PET
             | effect_types::SPELL_EFFECT_FORCE_CAST_2
+            | effect_types::SPELL_EFFECT_CREATE_ITEM
+            | effect_types::SPELL_EFFECT_OPEN_LOCK
+            | effect_types::SPELL_EFFECT_ENCHANT_ITEM
+            | effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY
+            | effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM
+            | effect_types::SPELL_EFFECT_DISENCHANT
+            | effect_types::SPELL_EFFECT_PROSPECTING
+            | effect_types::SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC
+            | effect_types::SPELL_EFFECT_CREATE_LOOT
+            | effect_types::SPELL_EFFECT_MILLING
+            | effect_types::SPELL_EFFECT_GIVE_CURRENCY
+            | effect_types::SPELL_EFFECT_DESTROY_ITEM
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
             | effect_types::SPELL_EFFECT_CHARGE
