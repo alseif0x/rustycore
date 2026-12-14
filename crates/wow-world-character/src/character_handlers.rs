@@ -39,6 +39,9 @@ use wow_packet::packets::auth::{ConnectToFailed, ConnectToSerial};
 use wow_packet::packets::character::{
     CharCustomize, CharDelete, CharacterRenameRequest, CreateCharacter, PlayerLogin, VisualItemInfo,
 };
+use wow_packet::packets::character_lobby::{
+    CharRaceOrFactionChange, GenerateRandomCharacterName, ReorderCharacters, UndeleteCharacter,
+};
 use wow_packet::packets::misc::TriggerCinematic;
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_persistence::{
@@ -604,6 +607,112 @@ where
     })
 }
 
+fn handle_generate_random_character_name_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    mut pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: CharacterHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        match GenerateRandomCharacterName::read(&mut pkt) {
+            Ok(req) => {
+                session
+                    .character_handler_cx_like_cpp(catalogs)
+                    .handle_generate_random_character_name(req)
+                    .await;
+            }
+            Err(e) => tracing::warn!("Failed to read GenerateRandomCharacterName: {e}"),
+        }
+    })
+}
+
+fn handle_reorder_characters_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    mut pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: CharacterHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        match ReorderCharacters::read(&mut pkt) {
+            Ok(req) => {
+                session
+                    .character_handler_cx_like_cpp(catalogs)
+                    .handle_reorder_characters(req)
+                    .await;
+            }
+            Err(e) => tracing::warn!("Failed to read ReorderCharacters: {e}"),
+        }
+    })
+}
+
+fn handle_enum_characters_deleted_by_client_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    _pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: CharacterHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .character_handler_cx_like_cpp(catalogs)
+            .handle_enum_characters_deleted_by_client()
+            .await;
+    })
+}
+
+fn handle_undelete_character_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    mut pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: CharacterHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        match UndeleteCharacter::read(&mut pkt) {
+            Ok(req) => {
+                session
+                    .character_handler_cx_like_cpp(catalogs)
+                    .handle_undelete_character(req)
+                    .await;
+            }
+            Err(e) => tracing::warn!("Failed to read UndeleteCharacter: {e}"),
+        }
+    })
+}
+
+fn handle_char_race_or_faction_change_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    mut pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: CharacterHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        match CharRaceOrFactionChange::read(&mut pkt) {
+            Ok(req) => {
+                let port = session.character_administration_persistence_port_like_cpp();
+                session
+                    .character_handler_cx_like_cpp(catalogs)
+                    .handle_char_race_or_faction_change(port, req)
+                    .await;
+            }
+            Err(e) => tracing::warn!("Failed to read CharRaceOrFactionChange: {e}"),
+        }
+    })
+}
+
 /// Registers the character handlers on the packet registry.
 pub fn register_character_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -695,6 +804,41 @@ where
         processing: PacketProcessing::Inplace,
         handler_name: "handle_connect_to_failed",
         handler: handle_connect_to_failed_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GenerateRandomCharacterName,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_generate_random_character_name",
+        handler: handle_generate_random_character_name_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ReorderCharacters,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_reorder_characters",
+        handler: handle_reorder_characters_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::EnumCharactersDeletedByClient,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_enum_characters_deleted_by_client",
+        handler: handle_enum_characters_deleted_by_client_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UndeleteCharacter,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_undelete_character",
+        handler: handle_undelete_character_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::CharRaceOrFactionChange,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_char_race_or_faction_change",
+        handler: handle_char_race_or_faction_change_thunk::<S, C>,
     })?;
     Ok(())
 }
