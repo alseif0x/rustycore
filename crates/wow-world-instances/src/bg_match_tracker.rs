@@ -28,8 +28,10 @@ pub const BG_AB_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
 pub const BG_EY_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
 /// C++ 3.4.3 `BG_AV_SCORE_INITIAL_POINTS` (`BattlegroundAV.h:29`).
 pub const BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP: u32 = 700;
+/// C++ 3.4.3 `MAX_REINFORCEMENTS` (`BattlegroundIC.h:189`).
+pub const BG_IOC_INITIAL_REINFORCEMENTS_LIKE_CPP: u32 = 400;
 
-/// C++ `PVPStat` IDs for WotLK Battlegrounds (`PvpStat.db2`, `BattlegroundAV.h:1506-1510`).
+/// C++ `PVPStat` IDs for WotLK Battlegrounds (`PvpStat.db2`, `BattlegroundAV.h`, `BattlegroundSA.h`, `BattlegroundIC.h`).
 pub const PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP: i32 = 42;
 pub const PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP: i32 = 43;
 pub const PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP: i32 = 44;
@@ -40,6 +42,10 @@ pub const PVP_STAT_AV_TOWERS_DEFENDED_LIKE_CPP: i32 = 64;
 pub const PVP_STAT_AV_GRAVEYARDS_DEFENDED_LIKE_CPP: i32 = 65;
 pub const PVP_STAT_AV_MINES_CAPTURED_LIKE_CPP: i32 = 82;
 pub const PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP: i32 = 183;
+pub const PVP_STAT_SA_GATES_DESTROYED_LIKE_CPP: i32 = 231;
+pub const PVP_STAT_SA_DEMOLISHERS_DESTROYED_LIKE_CPP: i32 = 232;
+pub const PVP_STAT_IC_BASES_ASSAULTED_LIKE_CPP: i32 = 245;
+pub const PVP_STAT_IC_BASES_DEFENDED_LIKE_CPP: i32 = 246;
 
 /// Default end-of-match bonus honor (WotLK 3.4.3 baseline).
 pub const BG_WINNER_BONUS_HONOR_LIKE_CPP: u32 = 124;
@@ -138,13 +144,16 @@ pub struct BgMatchStateLikeCpp {
 impl BgMatchStateLikeCpp {
     #[must_use]
     pub fn new(map_id: u16, instance_id: u32, now_secs: i64) -> Self {
-        let initial_scores = if map_id == BG_MAP_ALTERAC_VALLEY_LIKE_CPP {
-            [
+        let initial_scores = match map_id {
+            BG_MAP_ALTERAC_VALLEY_LIKE_CPP => [
                 BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
                 BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
-            ]
-        } else {
-            [0, 0]
+            ],
+            BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP => [
+                BG_IOC_INITIAL_REINFORCEMENTS_LIKE_CPP,
+                BG_IOC_INITIAL_REINFORCEMENTS_LIKE_CPP,
+            ],
+            _ => [0, 0],
         };
         Self {
             map_id,
