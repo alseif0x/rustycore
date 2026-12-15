@@ -500,6 +500,30 @@ impl HubRef<'_> {
         self.apply_criteria_progress_and_rules_like_cpp(criteria_id, value, mode, rules)
     }
 
+    /// C++ `Player::RewardHonor` honorable-kill progression (`Player.cpp:6604-6630`):
+    /// computes WotLK 3.4.3 HK honor, grants honor XP on canonical `Player`, and
+    /// triggers `CriteriaTypeLikeCpp::EarnHonorableKill`.
+    pub fn reward_honorable_kill_like_cpp(
+        &self,
+        killer_level: u8,
+        victim_level: u8,
+        group_size: u32,
+    ) -> (u32, AchievementCriteriaUpdateOutcomeLikeCpp) {
+        let Some(honor) =
+            calculate_honorable_kill_honor_like_cpp(killer_level, victim_level, group_size)
+        else {
+            return (0, AchievementCriteriaUpdateOutcomeLikeCpp::default());
+        };
+        if honor > 0 {
+            let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+                let _ = player.add_honor_xp_like_cpp(honor, killer_level);
+            });
+        }
+        let outcome =
+            self.update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::EarnHonorableKill, 1);
+        (honor, outcome)
+    }
+
     /// Apply a criteria counter update against an arbitrary slice of threshold rules
     /// (`CriteriaHandler::SetCriteriaProgress` + `AchievementMgr::CompletedAchievement`).
     pub fn apply_criteria_progress_and_rules_like_cpp(
@@ -599,6 +623,53 @@ impl HubRef<'_> {
     }
 }
 
+/// C++ `Trinity::XP::GetGrayLevel` (`Formulas.h:67-86`).
+#[must_use]
+pub fn xp_gray_level_like_cpp(pl_level: u8) -> u8 {
+    if pl_level < 7 {
+        0
+    } else if pl_level < 35 {
+        let mut count = 0u8;
+        for lvl in 15..=pl_level {
+            if lvl % 5 == 0 {
+                count = count.saturating_add(1);
+            }
+        }
+        (pl_level - 7).saturating_sub(count.saturating_sub(1))
+    } else {
+        pl_level.saturating_sub(10)
+    }
+}
+
+/// C++ `Trinity::Honor::hk_honor_at_level_f` (`Formulas.h:52-57`).
+#[must_use]
+pub fn hk_honor_at_level_f_like_cpp(level: u8, multiplier: f32) -> f32 {
+    multiplier * f32::from(level) * 1.55
+}
+
+/// C++ `Player::RewardHonor` honorable kill formula (`Player.cpp:6604-6630`).
+/// Returns `None` when the victim is gray (`victim_level <= gray_level`).
+#[must_use]
+pub fn calculate_honorable_kill_honor_like_cpp(
+    killer_level: u8,
+    victim_level: u8,
+    group_size: u32,
+) -> Option<u32> {
+    let gray = xp_gray_level_like_cpp(killer_level);
+    if victim_level <= gray || killer_level <= gray {
+        return None;
+    }
+    let base = hk_honor_at_level_f_like_cpp(killer_level, 1.0);
+    let scaled =
+        (base * f32::from(victim_level - gray) / f32::from(killer_level - gray)).ceil();
+    let per_player = if group_size > 1 {
+        scaled / (group_size as f32)
+    } else {
+        scaled
+    };
+    Some(per_player.max(0.0) as u32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -679,5 +750,18 @@ mod tests {
             apply_criteria_progress_to_player_like_cpp(&mut player, crit_q, 50, mode_q, q_rules, 4000);
         assert_eq!(cq, Some(50));
         assert_eq!(eq, vec![503]);
+    }
+
+    #[test]
+    fn honorable_kill_honor_and_gray_level_match_cpp_343() {
+        assert_eq!(xp_gray_level_like_cpp(6), 0);
+        assert_eq!(xp_gray_level_like_cpp(80), 70);
+        assert!((hk_honor_at_level_f_like_cpp(80, 1.0) - 124.0).abs() < 0.01);
+        // Level 80 killing level 80 solo = 124 honor.
+        assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 80, 1), Some(124));
+        // Level 80 killing level 70 (gray) = None.
+        assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 70, 1), None);
+        // Level 80 killing level 80 in a 4-player group = 31 honor.
+        assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 80, 4), Some(31));
     }
 }

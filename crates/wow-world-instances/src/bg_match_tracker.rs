@@ -26,13 +26,19 @@ pub const BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP: u16 = 628;
 pub const BG_WSG_MAX_TEAM_SCORE_LIKE_CPP: u32 = 3;
 pub const BG_AB_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
 pub const BG_EY_MAX_TEAM_SCORE_LIKE_CPP: u32 = 1600;
-pub const BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP: u32 = 600;
+/// C++ 3.4.3 `BG_AV_SCORE_INITIAL_POINTS` (`BattlegroundAV.h:29`).
+pub const BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP: u32 = 700;
 
-/// C++ `PVPStat` IDs for WotLK Battlegrounds (`PvpStat.db2`).
+/// C++ `PVPStat` IDs for WotLK Battlegrounds (`PvpStat.db2`, `BattlegroundAV.h:1506-1510`).
 pub const PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP: i32 = 42;
 pub const PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP: i32 = 43;
 pub const PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP: i32 = 44;
 pub const PVP_STAT_AB_BASES_DEFENDED_LIKE_CPP: i32 = 45;
+pub const PVP_STAT_AV_TOWERS_ASSAULTED_LIKE_CPP: i32 = 61;
+pub const PVP_STAT_AV_GRAVEYARDS_ASSAULTED_LIKE_CPP: i32 = 63;
+pub const PVP_STAT_AV_TOWERS_DEFENDED_LIKE_CPP: i32 = 64;
+pub const PVP_STAT_AV_GRAVEYARDS_DEFENDED_LIKE_CPP: i32 = 65;
+pub const PVP_STAT_AV_MINES_CAPTURED_LIKE_CPP: i32 = 82;
 pub const PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP: i32 = 183;
 
 /// Default end-of-match bonus honor (WotLK 3.4.3 baseline).
