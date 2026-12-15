@@ -332,6 +332,7 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) group_registry: Arc<GroupRegistry>,
     pub(super) pending_invites: Arc<PendingInvites>,
     pub(super) guild_registry: Arc<wow_social::guild::GuildRegistry>,
+    pub(super) channel_registry: Arc<wow_social::channel::ChannelRegistry>,
     pub(super) guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
@@ -585,16 +586,11 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
     ) {
         session.set_quest_low_level_hide_diff_like_cpp(self.quest_low_level_hide_diff);
         session.set_quest_high_level_hide_diff_like_cpp(self.quest_high_level_hide_diff);
-        session.set_quest_status_save_policy_like_cpp(
-            self.quest_ignore_auto_complete,
-            self.quest_status_keep_abandoned,
-        );
+        session.set_quest_status_save_policy_like_cpp(self.quest_ignore_auto_complete, self.quest_status_keep_abandoned);
         session.set_quest_ignore_raid_like_cpp(self.quest_ignore_raid);
         session.set_quest_enable_quest_tracker_like_cpp(self.quest_enable_quest_tracker);
         session.set_player_registry(Arc::clone(&self.player_registry));
-        session.set_game_event_quest_complete_sender_like_cpp(
-            self.game_event_quest_complete_tx.clone(),
-        );
+        session.set_game_event_quest_complete_sender_like_cpp(self.game_event_quest_complete_tx.clone());
         session.set_loot_drop_rates_like_cpp(self.loot_drop_rates);
         session.set_reputation_rates_like_cpp(self.reputation_rates);
         session.set_repair_cost_rate_like_cpp(self.repair_cost_rate);
@@ -604,9 +600,7 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         session.set_stats_limits_like_cpp(self.stats_limits);
         session.set_reset_schedule_like_cpp(self.reset_schedule);
         session.set_offhand_check_at_spell_unlearn_like_cpp(self.offhand_check_at_spell_unlearn);
-        session.set_allow_two_side_interaction_auction_like_cpp(
-            self.allow_two_side_interaction_auction,
-        );
+        session.set_allow_two_side_interaction_auction_like_cpp(self.allow_two_side_interaction_auction);
         session.set_vmap_indoor_check_like_cpp(self.vmap_indoor_check);
         session.set_cast_unstuck_enabled_like_cpp(self.cast_unstuck_enabled);
         session.set_enable_ae_loot_like_cpp(self.enable_ae_loot);
@@ -617,12 +611,10 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         session.set_socket_timeouts_like_cpp(socket_timeouts);
         session.set_packet_spoof_config_like_cpp(self.packet_spoof_config);
         session.set_player_save_interval_ms_like_cpp(self.player_save_interval_ms);
-        session.set_group_registry(
-            Arc::clone(&self.group_registry),
-            Arc::clone(&self.pending_invites),
-        );
+        session.set_group_registry(Arc::clone(&self.group_registry), Arc::clone(&self.pending_invites));
         let dir = &mut wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory;
         dir.guild_registry = Some(Arc::clone(&self.guild_registry));
+        dir.channel_registry = Some(Arc::clone(&self.channel_registry));
         dir.guild_persistence = Some(Arc::clone(&self.guild_persistence));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }

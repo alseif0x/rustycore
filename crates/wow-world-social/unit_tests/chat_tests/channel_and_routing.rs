@@ -702,3 +702,105 @@ async fn chat_with_invalid_hyperlink_control_sequence_is_rejected_like_cpp() {
     assert!(sender_rx.try_recv().is_err());
     assert!(nearby_rx.try_recv().is_err());
 }
+
+#[tokio::test]
+async fn channel_join_say_list_and_leave_route_through_channel_registry_like_cpp() {
+    let alice = ObjectGuid::create_player(1, 401);
+    let bob = ObjectGuid::create_player(1, 402);
+    let (mut host, player_registry, alice_rx) = host_for_chat_routing_like_cpp(alice);
+    let (bob_tx, bob_rx) = flume::bounded(16);
+    player_registry.register_or_replace(bob, broadcast_info(bob, bob_tx), Default::default());
+
+    let channel_reg = Arc::new(wow_social::channel::ChannelRegistry::new());
+    host.core.directory.channel_registry = Some(Arc::clone(&channel_reg));
+
+    // Pre-join Bob directly in the shared channel registry on the same faction (Alliance = 1).
+    let _ = channel_reg.join_channel_like_cpp(1, 1, 0, 0, "RaidChat", "", bob, "Bob".to_string(), 1);
+
+    // Alice joins "RaidChat" via handler -> receives ChannelNotifyJoined; Bob gets UserlistAdd + ChannelNotify.
+    let mut join_pkt = WorldPacket::new_empty();
+    join_pkt.write_int32(0);
+    join_pkt.write_bit(false);
+    join_pkt.write_bit(false);
+    join_pkt.write_bits(8, 7);
+    join_pkt.write_bits(0, 7);
+    join_pkt.write_string("RaidChat");
+    join_pkt.reset_read();
+    let policy = host.chat_policy();
+    host.chat_cx_with_policy(&policy)
+        .handle_chat_join_channel(join_pkt)
+        .await;
+    let joined_bytes = alice_rx.try_recv().expect("alice ChannelNotifyJoined");
+    let joined_opcode = u16::from_le_bytes([joined_bytes[0], joined_bytes[1]]);
+    assert_eq!(joined_opcode, ServerOpcodes::ChannelNotifyJoined as u16);
+    let bob_userlist = bob_rx.try_recv().expect("bob UserlistAdd");
+    assert_eq!(
+        u16::from_le_bytes([bob_userlist[0], bob_userlist[1]]),
+        ServerOpcodes::UserlistAdd as u16
+    );
+    let bob_notice = bob_rx.try_recv().expect("bob join notice");
+    assert_eq!(
+        u16::from_le_bytes([bob_notice[0], bob_notice[1]]),
+        ServerOpcodes::ChannelNotify as u16
+    );
+
+    // Alice sends a message in "RaidChat" -> both Alice and Bob receive ChatPkt.
+    let mut say_pkt = WorldPacket::new_empty();
+    say_pkt.write_int32(7); // Common
+    say_pkt.write_packed_guid(&ObjectGuid::EMPTY);
+    say_pkt.write_bits(8, 9);
+    say_pkt.write_bits(11, 11);
+    say_pkt.write_bit(false);
+    say_pkt.flush_bits();
+    say_pkt.write_string("RaidChat");
+    say_pkt.write_string("pulling now");
+    say_pkt.reset_read();
+    host.chat_cx_with_policy(&policy)
+        .handle_chat_channel_message_with_policy_like_cpp(say_pkt)
+        .await;
+    assert_eq!(chat_text(&alice_rx.try_recv().expect("alice chat")), "pulling now");
+    assert_eq!(chat_text(&bob_rx.try_recv().expect("bob chat")), "pulling now");
+
+    // Alice lists members -> ChannelList.
+    let mut list_writer = WorldPacket::new_empty();
+    list_writer.write_uint16(ClientOpcodes::ChatChannelList as u16);
+    list_writer.write_bits(8, 7);
+    list_writer.flush_bits();
+    list_writer.write_string("RaidChat");
+    let mut list_pkt = WorldPacket::from_bytes(list_writer.data());
+    list_pkt.skip_opcode();
+    host.chat_cx_with_policy(&policy)
+        .handle_chat_channel_command(list_pkt)
+        .await;
+    let list_bytes = alice_rx.try_recv().expect("alice ChannelList");
+    assert_eq!(
+        u16::from_le_bytes([list_bytes[0], list_bytes[1]]),
+        ServerOpcodes::ChannelList as u16
+    );
+
+    // Alice leaves "RaidChat" -> Alice gets ChannelNotifyLeft, Bob gets ChannelNotify + UserlistRemove.
+    let mut leave_pkt = WorldPacket::new_empty();
+    leave_pkt.write_int32(0);
+    leave_pkt.write_bits(8, 7);
+    leave_pkt.flush_bits();
+    leave_pkt.write_string("RaidChat");
+    leave_pkt.reset_read();
+    host.chat_cx_with_policy(&policy)
+        .handle_chat_leave_channel(leave_pkt)
+        .await;
+    let left_bytes = alice_rx.try_recv().expect("alice ChannelNotifyLeft");
+    assert_eq!(
+        u16::from_le_bytes([left_bytes[0], left_bytes[1]]),
+        ServerOpcodes::ChannelNotifyLeft as u16
+    );
+    let bob_remove = bob_rx.try_recv().expect("bob UserlistRemove");
+    assert_eq!(
+        u16::from_le_bytes([bob_remove[0], bob_remove[1]]),
+        ServerOpcodes::UserlistRemove as u16
+    );
+    let bob_left_notice = bob_rx.try_recv().expect("bob leave notice");
+    assert_eq!(
+        u16::from_le_bytes([bob_left_notice[0], bob_left_notice[1]]),
+        ServerOpcodes::ChannelNotify as u16
+    );
+}
