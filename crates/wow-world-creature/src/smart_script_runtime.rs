@@ -110,6 +110,12 @@ pub struct SmartScriptTickSummaryLikeCpp {
     pub packets_delivered: usize,
     pub state_mutations: usize,
     pub pending_casts: Vec<SmartScriptPendingCastLikeCpp>,
+    pub instance_data_events:
+        Vec<crate::smart_script_go_and_world_actions::SmartScriptInstanceDataEventLikeCpp>,
+    pub pending_teleports:
+        Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingTeleportLikeCpp>,
+    pub pending_player_actions:
+        Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingPlayerActionLikeCpp>,
     pub deferred_actions: Vec<(u16, u32, ObjectGuid, SmartActionOutput)>,
 }
 
