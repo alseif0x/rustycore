@@ -3,6 +3,7 @@
 mod arena_rating;
 mod battleground_handlers;
 mod bg_match_tracker;
+mod bg_objectives;
 mod binding;
 mod constants;
 mod contracts;
@@ -69,6 +70,16 @@ pub use bg_match_tracker::{
     bg_match_player_score_snapshot_like_cpp, bg_match_record_damage_done_like_cpp,
     bg_match_record_healing_done_like_cpp, bg_match_record_kill_like_cpp,
     bg_match_record_objective_like_cpp,
+};
+pub use bg_objectives::{
+    AbNodeStateLikeCpp, AbObjectivesStateLikeCpp, BG_AB_CAPTURE_TIME_MS_LIKE_CPP,
+    BG_AB_NODE_COUNT_LIKE_CPP, BG_AB_TICK_INTERVAL_MS_LIKE_CPP, BG_AB_TICK_POINTS_LIKE_CPP,
+    BG_EY_FLAG_CAPTURE_POINTS_LIKE_CPP, BG_EY_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
+    BG_EY_TICK_INTERVAL_MS_LIKE_CPP, BG_EY_TICK_POINTS_LIKE_CPP, BG_EY_TOWER_COUNT_LIKE_CPP,
+    BG_WS_FLAG_DROP_TIME_MS_LIKE_CPP, BG_WS_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
+    BG_WS_SPELL_BRUTAL_ASSAULT_LIKE_CPP, BG_WS_SPELL_FOCUSED_ASSAULT_LIKE_CPP,
+    BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, EyFlagStateLikeCpp,
+    EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;
