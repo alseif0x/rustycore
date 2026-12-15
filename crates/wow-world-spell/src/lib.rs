@@ -138,6 +138,9 @@ pub use execution_session::{
     teardown_player_spells_on_death_or_transfer_like_cpp,
     tick_active_channel_and_area_spells_like_cpp,
     validate_server_normal_spell_execution_availability_like_cpp,
+    RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
+    lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
+    take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use execution_session::{

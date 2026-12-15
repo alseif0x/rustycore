@@ -180,6 +180,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_RESURRECT_PET
             | effect_types::SPELL_EFFECT_SKILL
             | effect_types::SPELL_EFFECT_SEND_TAXI
+            | effect_types::SPELL_EFFECT_TAME_CREATURE
+            | effect_types::SPELL_EFFECT_SUMMON_PET
+            | effect_types::SPELL_EFFECT_SEND_EVENT
+            | effect_types::SPELL_EFFECT_ACTIVATE_OBJECT
+            | effect_types::SPELL_EFFECT_REDIRECT_THREAT
+            | effect_types::SPELL_EFFECT_ACTIVATE_RUNE
+            | effect_types::SPELL_EFFECT_QUEST_START
+            | effect_types::SPELL_EFFECT_CREATE_TAMED_PET
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
             | effect_types::SPELL_EFFECT_CHARGE
