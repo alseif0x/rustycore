@@ -463,11 +463,40 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         }
 
         if matches!(msg_type, ChatMsg::Guild | ChatMsg::Officer) {
-            debug!(
-                account = self.hub.shared().core.account_id,
-                ty = ?msg_type,
-                "Guild chat ignored until GuildRegistry/BroadcastToGuild is ported"
-            );
+            let Some(guild_reg) = self.hub.shared().core.directory.guild_registry.as_ref() else {
+                return;
+            };
+            let officer = msg_type == ChatMsg::Officer;
+            let Some(recipients) = guild_reg.guild_chat_recipients_like_cpp(&sender_guid, officer)
+            else {
+                return;
+            };
+            let Some(text) =
+                self.module_chat_text_like_cpp(msg_type, msg.language as u32, msg.text, None)
+            else {
+                return;
+            };
+            let chat = ChatPkt {
+                msg_type,
+                language: msg.language as u32,
+                sender_guid,
+                sender_name,
+                target_guid: wow_core::ObjectGuid::EMPTY,
+                target_name: String::new(),
+                prefix: String::new(),
+                channel: String::new(),
+                text,
+                virtual_realm,
+            };
+            let bytes = chat.to_bytes();
+            let core = self.hub.shared().core;
+            for member_guid in recipients {
+                let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                    core,
+                    member_guid,
+                    bytes.clone(),
+                );
+            }
             return;
         }
 
