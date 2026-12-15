@@ -203,6 +203,8 @@ pub struct GuildMember {
     pub officer_note: String,
     pub logout_time: u64,
     pub achievement_points: i32,
+    pub bank_withdraw_money: u64,
+    pub bank_withdraw_tab_slots: [u32; GUILD_BANK_MAX_TABS],
 }
 
 impl GuildMember {

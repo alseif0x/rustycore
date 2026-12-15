@@ -94,6 +94,8 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
                 officer_note: m.officer_note,
                 logout_time: m.logout_time,
                 achievement_points: 0,
+                bank_withdraw_money: 0,
+                bank_withdraw_tab_slots: [0; GUILD_BANK_MAX_TABS],
             },
         );
     }

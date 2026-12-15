@@ -9,6 +9,7 @@
 //! All `DashMap` locks are strictly leaf-scoped and never held across `.await`
 //! or packet delivery.
 
+mod bank;
 mod membership;
 mod petition;
 mod ranks_and_meta;
@@ -21,6 +22,7 @@ use dashmap::DashMap;
 use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
 
+pub use bank::*;
 pub use petition::*;
 pub use types::*;
 
@@ -36,10 +38,13 @@ pub struct Guild {
     pub created_date: u64,
     pub bank_money: u64,
     pub bank_tabs_count: u8,
+    pub bank_tabs: Vec<GuildBankTabLikeCpp>,
+    pub bank_money_log: VecDeque<GuildBankLogEntryLikeCpp>,
     pub ranks: Vec<GuildRankInfo>,
     pub members: BTreeMap<ObjectGuid, GuildMember>,
     pub event_log: VecDeque<GuildEventLogEntry>,
     next_event_log_guid: u32,
+    next_bank_log_guid: u32,
 }
 
 impl Guild {
@@ -61,10 +66,13 @@ impl Guild {
             created_date,
             bank_money: 0,
             bank_tabs_count: 0,
+            bank_tabs: Vec::new(),
+            bank_money_log: VecDeque::new(),
             ranks: default_guild_ranks_like_cpp(),
             members: BTreeMap::new(),
             event_log: VecDeque::new(),
             next_event_log_guid: 1,
+            next_bank_log_guid: 1,
         };
         let leader_member = member_from_seed(leader, GUILD_RANK_GUILD_MASTER);
         guild.members.insert(leader_member.guid, leader_member);
@@ -108,10 +116,13 @@ impl Guild {
             created_date,
             bank_money,
             bank_tabs_count,
+            bank_tabs: Vec::new(),
+            bank_money_log: VecDeque::new(),
             ranks,
             members,
             event_log,
             next_event_log_guid,
+            next_bank_log_guid: 1,
         }
     }
 
@@ -312,6 +323,8 @@ fn member_from_seed(seed: GuildMemberSeed, rank_id: GuildRankId) -> GuildMember 
         officer_note: String::new(),
         logout_time: seed.now_unix,
         achievement_points: 0,
+        bank_withdraw_money: 0,
+        bank_withdraw_tab_slots: [0; GUILD_BANK_MAX_TABS],
     }
 }
 
