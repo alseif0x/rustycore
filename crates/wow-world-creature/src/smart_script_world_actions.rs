@@ -61,11 +61,11 @@ fn next_smart_summon_low_guid() -> i64 {
     SMART_SUMMON_COUNTER.fetch_add(1, Ordering::Relaxed)
 }
 
-fn is_nonzero_position(pos: Position) -> bool {
+pub(crate) fn is_nonzero_position(pos: Position) -> bool {
     pos.x != 0.0 || pos.y != 0.0 || pos.z != 0.0
 }
 
-fn resolve_player_targets(
+pub(crate) fn resolve_player_targets(
     target: &SmartTargetSpec,
     map_id: u16,
     instance_id: u32,
@@ -429,7 +429,15 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             }
             None
         }
-        other => Some(other),
+        other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
+            map_guard,
+            map_id,
+            instance_id,
+            guid,
+            other,
+            recipients,
+            summary,
+        ),
     }
 }
 

@@ -385,6 +385,28 @@ pub fn instance_script_set_data_like_cpp(
     true
 }
 
+/// Apply one `SMART_ACTION_SET_INST_DATA` event (`SmartScript.cpp:984-998`) to
+/// the registered `InstanceScript`. Returns `Some(door_states)` when a script
+/// was registered and handled (`door_states` non-empty on boss transitions with
+/// door rules), or `None` when no script is registered or boss state is invalid.
+pub fn instance_script_apply_smart_inst_data_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    field: u32,
+    data: u32,
+    is_boss_state: bool,
+) -> Option<Vec<(u32, bool)>> {
+    if is_boss_state {
+        let state = EncounterStateLikeCpp::from_u32(data)?;
+        let outcome = instance_script_set_boss_state_like_cpp(map_id, instance_id, field, state)?;
+        Some(outcome.door_states)
+    } else if instance_script_set_data_like_cpp(map_id, instance_id, field, data) {
+        Some(Vec::new())
+    } else {
+        None
+    }
+}
+
 #[must_use]
 pub fn instance_script_completed_encounters_mask_like_cpp(map_id: u16, instance_id: u32) -> u32 {
     let Ok(reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
@@ -470,5 +492,35 @@ mod tests {
         assert_eq!(restored.boss_state_like_cpp(2), EncounterStateLikeCpp::NotStarted);
         assert_eq!(restored.get_data_like_cpp(10), 77);
         assert!(!restored.load_save_data_like_cpp("B A D D N"));
+    }
+
+    #[test]
+    fn smart_inst_data_dispatch_updates_custom_data_and_boss_doors() {
+        let mut script = InstanceScriptStateLikeCpp::new_like_cpp(574, 9001, [b'U', b'K'], 2);
+        script.add_door_rule_like_cpp(InstanceDoorRuleLikeCpp {
+            go_entry: 186944,
+            boss_id: 0,
+            behavior: EncounterDoorBehaviorLikeCpp::OpenWhenDone,
+        });
+        instance_script_register_like_cpp(script);
+
+        assert_eq!(
+            instance_script_apply_smart_inst_data_like_cpp(574, 9001, 5, 1, false),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            instance_script_apply_smart_inst_data_like_cpp(574, 9001, 0, 3, true),
+            Some(vec![(186944, true)])
+        );
+        assert_eq!(
+            instance_script_completed_encounters_mask_like_cpp(574, 9001),
+            0b01
+        );
+        assert_eq!(
+            instance_script_apply_smart_inst_data_like_cpp(574, 9001, 0, 99, true),
+            None
+        );
+
+        instance_script_clear_like_cpp(574, 9001);
     }
 }
