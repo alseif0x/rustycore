@@ -83,7 +83,13 @@ mod resurrection_sickness;
 mod selected_cast_visual;
 mod selected_creation;
 mod selected_effects;
+mod summon_and_world_effects;
 mod target_resolution;
+pub use summon_and_world_effects::{
+    RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
+    lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
+    take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
+};
 mod wotlk_effects;
 mod wotlk_effects_batch2;
 
