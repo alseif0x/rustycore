@@ -197,7 +197,7 @@ pub async fn handle_list_inventory<H: VendorSessionHostLikeCpp>(host: &mut H, he
                     .map_or(row.max_durability, |_| {
                         hub.catalogs.item_template_max_durability(item_id as u32)
                     }) as i32;
-                let current_count = super::vendor_item_current_count_like_cpp(
+                let current_count = super::catalog::vendor_item_current_count_like_cpp(
                     host,
                     vendor_guid,
                     item_id as u32,

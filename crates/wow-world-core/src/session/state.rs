@@ -102,6 +102,8 @@ pub struct SessionDirectory {
     pub pending_invites: Option<Arc<PendingInvites>>,
     /// Shared canonical guild registry (#48 P2.1).
     pub guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    /// Shared canonical chat channel registry (#48 P2.31).
+    pub channel_registry: Option<Arc<wow_social::channel::ChannelRegistry>>,
     /// Shared durable guild persistence port (#48 P2.1c).
     pub guild_persistence: Option<Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>>,
     /// Shared canonical Auction House manager (#39).

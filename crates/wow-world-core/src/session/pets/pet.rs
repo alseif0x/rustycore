@@ -148,7 +148,6 @@ impl crate::session::HubRef<'_> {
         canonical
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn represented_pet_guid_like_cpp(&self) -> Option<ObjectGuid> {
         self.player_pet_guid_state_like_cpp().flatten()
     }
