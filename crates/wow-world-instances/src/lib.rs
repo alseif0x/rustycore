@@ -4,6 +4,7 @@ mod arena_rating;
 mod battleground_handlers;
 mod bg_match_tracker;
 mod bg_objectives;
+mod bg_objectives_av;
 mod binding;
 mod constants;
 mod contracts;
@@ -65,11 +66,20 @@ pub use bg_match_tracker::{
     BG_WINNER_BONUS_HONOR_LIKE_CPP, BG_WSG_MAX_TEAM_SCORE_LIKE_CPP, BgMatchStateLikeCpp,
     BgMatchStatusLikeCpp, BgPlayerScoreLikeCpp, BgTeamLikeCpp,
     PVP_STAT_AB_BASES_ASSAULTED_LIKE_CPP, PVP_STAT_AB_BASES_DEFENDED_LIKE_CPP,
-    PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP, PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP,
-    PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP, bg_match_clear_instance_like_cpp,
-    bg_match_player_score_snapshot_like_cpp, bg_match_record_damage_done_like_cpp,
-    bg_match_record_healing_done_like_cpp, bg_match_record_kill_like_cpp,
-    bg_match_record_objective_like_cpp,
+    PVP_STAT_AV_GRAVEYARDS_ASSAULTED_LIKE_CPP, PVP_STAT_AV_GRAVEYARDS_DEFENDED_LIKE_CPP,
+    PVP_STAT_AV_MINES_CAPTURED_LIKE_CPP, PVP_STAT_AV_TOWERS_ASSAULTED_LIKE_CPP,
+    PVP_STAT_AV_TOWERS_DEFENDED_LIKE_CPP, PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP,
+    PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP, PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP,
+    bg_match_clear_instance_like_cpp, bg_match_player_score_snapshot_like_cpp,
+    bg_match_record_damage_done_like_cpp, bg_match_record_healing_done_like_cpp,
+    bg_match_record_kill_like_cpp, bg_match_record_objective_like_cpp,
+};
+pub use bg_objectives_av::{
+    AvMineLikeCpp, AvNodeInfoLikeCpp, AvNodeLikeCpp, AvNodeStateLikeCpp, AvObjectivesStateLikeCpp,
+    BG_AV_CAP_TIME_MS_LIKE_CPP, BG_AV_MINE_RECLAIM_TIMER_MS_LIKE_CPP,
+    BG_AV_MINE_TICK_TIMER_MS_LIKE_CPP, BG_AV_NEAR_LOSE_THRESHOLD_LIKE_CPP,
+    BG_AV_NODE_COUNT_LIKE_CPP, BG_AV_RES_CAPTAIN_LIKE_CPP, BG_AV_RES_TOWER_LIKE_CPP,
+    BG_AV_SNOWFALL_FIRST_CAP_MS_LIKE_CPP,
 };
 pub use bg_objectives::{
     AbNodeStateLikeCpp, AbObjectivesStateLikeCpp, BG_AB_CAPTURE_TIME_MS_LIKE_CPP,

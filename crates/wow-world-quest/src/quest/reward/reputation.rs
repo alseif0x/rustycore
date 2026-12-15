@@ -360,12 +360,28 @@ impl QuestRewardCx<'_> {
                                     Some(rep_list_id),
                                 )
                             });
-                            (outcome, packet)
+                            let exalted_count = mgr
+                                .factions()
+                                .filter(|state| {
+                                    wow_data::reputation::reputation_rank_from_standing_like_cpp(
+                                        state.standing,
+                                    ) == wow_constants::reputation::ReputationRankLikeCpp::Exalted
+                                })
+                                .count() as u64;
+                            (outcome, packet, exalted_count)
                         },
                     );
                     let owner_unavailable = mutation.is_none();
-                    if let Some((_outcome, Some(packet))) = mutation {
-                        self.send_packet_like_cpp(&packet);
+                    if let Some((_outcome, packet, exalted_count)) = mutation {
+                        if let Some(packet) = packet {
+                            self.send_packet_like_cpp(&packet);
+                        }
+                        if exalted_count > 0 {
+                            let _ = self.player.update_achievement_criteria_like_cpp(
+                                wow_world_core::session::CriteriaTypeLikeCpp::TotalExaltedFactions,
+                                exalted_count,
+                            );
+                        }
                     }
                     owner_unavailable
                 } else {
