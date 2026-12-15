@@ -112,7 +112,7 @@ pub struct SetBossStateOutcomeLikeCpp {
 pub struct InstanceScriptStateLikeCpp {
     pub map_id: u16,
     pub instance_id: u32,
-    pub header: [u8; 2],
+    pub header: Vec<u8>,
     pub bosses: Vec<InstanceBossInfoLikeCpp>,
     pub door_rules: Vec<InstanceDoorRuleLikeCpp>,
     pub custom_data: BTreeMap<u32, u32>,
@@ -127,10 +127,22 @@ impl InstanceScriptStateLikeCpp {
         header: [u8; 2],
         boss_count: usize,
     ) -> Self {
+        Self::new_with_headers_like_cpp(map_id, instance_id, &header, boss_count)
+    }
+
+    /// Construct with an arbitrary C++ `SetHeaders(char const*)` byte sequence
+    /// (e.g. `b"UK"`, `b"NEX"`, `b"NAX"`, `b"UU"`, `b"TCR"`, `b"ICCv1"`).
+    #[must_use]
+    pub fn new_with_headers_like_cpp(
+        map_id: u16,
+        instance_id: u32,
+        header: &[u8],
+        boss_count: usize,
+    ) -> Self {
         Self {
             map_id,
             instance_id,
-            header,
+            header: header.to_vec(),
             bosses: vec![InstanceBossInfoLikeCpp::default(); boss_count],
             door_rules: Vec::new(),
             custom_data: BTreeMap::new(),
@@ -293,9 +305,12 @@ impl InstanceScriptStateLikeCpp {
     #[must_use]
     pub fn serialize_save_data_like_cpp(&self) -> String {
         let mut out = String::new();
-        out.push(self.header[0] as char);
-        out.push(' ');
-        out.push(self.header[1] as char);
+        for (idx, &b) in self.header.iter().enumerate() {
+            if idx > 0 {
+                out.push(' ');
+            }
+            out.push(b as char);
+        }
         for boss in &self.bosses {
             // In-progress encounters are saved as NotStarted on restart (C++ `WriteSaveData`).
             let saved_state = if boss.state == EncounterStateLikeCpp::InProgress {
@@ -316,11 +331,13 @@ impl InstanceScriptStateLikeCpp {
     /// Restore boss states and custom data from a save string (`InstanceScript::Load`).
     pub fn load_save_data_like_cpp(&mut self, data: &str) -> bool {
         let mut tokens = data.split_whitespace();
-        let (Some(h0), Some(h1)) = (tokens.next(), tokens.next()) else {
-            return false;
-        };
-        if h0.as_bytes() != [self.header[0]] || h1.as_bytes() != [self.header[1]] {
-            return false;
+        for &expected in &self.header {
+            let Some(tok) = tokens.next() else {
+                return false;
+            };
+            if tok.as_bytes() != [expected] {
+                return false;
+            }
         }
         for boss in &mut self.bosses {
             let Some(tok) = tokens.next() else {
@@ -356,6 +373,18 @@ pub fn instance_script_register_like_cpp(state: InstanceScriptStateLikeCpp) {
     if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
         reg.insert((state.map_id, state.instance_id), state);
     }
+}
+
+/// Insert `state` only if `(map_id, instance_id)` is not already registered, preserving live boss progress.
+pub fn instance_script_ensure_registered_like_cpp(state: InstanceScriptStateLikeCpp) -> bool {
+    if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
+        use std::collections::hash_map::Entry;
+        if let Entry::Vacant(slot) = reg.entry((state.map_id, state.instance_id)) {
+            slot.insert(state);
+            return true;
+        }
+    }
+    false
 }
 
 pub fn instance_script_set_boss_state_like_cpp(

@@ -20,6 +20,7 @@ pub mod group_membership;
 mod group_session;
 mod handlers;
 mod instance;
+mod instance_blueprints;
 mod instance_script;
 mod instance_session;
 pub mod lfg_manager;
@@ -153,11 +154,19 @@ pub use instance_session::{
     AREA_FLAG_ENEMIES_PVP_FLAGGED_LIKE_CPP, set_represented_tavern_resting_like_cpp,
     update_area_represented_with_rest_update_like_cpp,
 };
+pub use instance_blueprints::{
+    INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP, INSTANCE_MAP_NAXXRAMAS_LIKE_CPP,
+    INSTANCE_MAP_THE_NEXUS_LIKE_CPP, INSTANCE_MAP_TRIAL_OF_THE_CRUSADER_LIKE_CPP,
+    INSTANCE_MAP_ULDUAR_LIKE_CPP, INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP,
+    create_wotlk_instance_script_like_cpp, instance_script_register_for_map_like_cpp,
+    supported_wotlk_instance_blueprint_maps_like_cpp,
+};
 pub use instance_script::{
     EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
     InstanceDoorRuleLikeCpp, InstanceScriptStateLikeCpp, SetBossStateOutcomeLikeCpp,
     instance_script_apply_smart_inst_data_like_cpp, instance_script_clear_like_cpp,
-    instance_script_completed_encounters_mask_like_cpp, instance_script_register_like_cpp,
+    instance_script_completed_encounters_mask_like_cpp,
+    instance_script_ensure_registered_like_cpp, instance_script_register_like_cpp,
     instance_script_set_boss_state_like_cpp, instance_script_set_data_like_cpp,
 };
 pub use instance_session::{
