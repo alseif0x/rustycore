@@ -180,3 +180,51 @@ impl crate::session::HubMut<'_> {
         canonical
     }
 }
+
+impl crate::session::HubMut<'_> {
+    /// Apply school spell damage to the canonical Player owner after running
+    /// C++ `SpellDamageBonusTaken` (`14`/`87`) and `CalcAbsorbResist` (`69`/`97`),
+    /// returning `(before, after, max, applied, absorbed, killed)`.
+    pub fn apply_owned_player_school_damage_with_absorbs_like_cpp(
+        &mut self,
+        school_mask: u32,
+        incoming_damage: u32,
+        lethal_death_state: wow_constants::DeathState,
+    ) -> Option<(u32, u32, u32, u32, u32, bool)> {
+        self.core.with_owned_player_mut_like_cpp(|player| {
+            let max_health = player
+                .unit()
+                .data()
+                .max_health
+                .clamp(1, u64::from(u32::MAX)) as u32;
+            let before = player.unit().data().health.min(u64::from(max_health)) as u32;
+            if !player.unit().is_alive() || before == 0 {
+                return (before, before, max_health, 0, 0, false);
+            }
+            let mut mana = u32::try_from(player.unit().data().power[0]).unwrap_or(0);
+            let initial_mana = mana;
+            let (final_dmg, absorbed, _) = player
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+                    school_mask,
+                    incoming_damage,
+                    &mut mana,
+                );
+            if mana != initial_mana {
+                player
+                    .unit_mut()
+                    .set_power(wow_constants::PowerType::Mana, mana as i32);
+            }
+            let applied = final_dmg.min(before);
+            let after = before.saturating_sub(applied);
+            let killed = applied > 0 && after == 0;
+            if killed {
+                player.unit_mut().set_death_state(lethal_death_state);
+            }
+            player.unit_mut().set_health(u64::from(after));
+            (before, after, max_health, applied, absorbed, killed)
+        })
+    }
+}

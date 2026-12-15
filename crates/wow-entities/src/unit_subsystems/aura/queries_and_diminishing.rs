@@ -324,6 +324,63 @@ impl AuraSubsystem {
         false
     }
 
+    /// C++ `Unit::SpellHealingBonusTaken` percentage multiplier combining
+    /// `SPELL_AURA_MOD_HEALING_PCT` (`118`, max-positive * min-negative) and
+    /// multiplicative `SPELL_AURA_MOD_HEALING_RECEIVED` (`283`), clamped `>= 0.0`.
+    pub fn healing_taken_multiplier_like_cpp(&self) -> f32 {
+        const SPELL_AURA_MOD_HEALING_PCT: i32 = 118;
+        const SPELL_AURA_MOD_HEALING_RECEIVED: i32 = 283;
+        let mut min_neg = 0i32;
+        let mut max_pos = 0i32;
+        for aura in self
+            .applied_aura_types
+            .get(&SPELL_AURA_MOD_HEALING_PCT)
+            .into_iter()
+            .flatten()
+        {
+            let amt = self.applied_aura_amounts.get(aura).copied().unwrap_or(0);
+            min_neg = min_neg.min(amt);
+            max_pos = max_pos.max(amt);
+        }
+        let mut mult = 1.0_f32;
+        if min_neg != 0 {
+            mult *= 1.0 + min_neg as f32 / 100.0;
+        }
+        if max_pos != 0 {
+            mult *= 1.0 + max_pos as f32 / 100.0;
+        }
+        mult *= self.total_aura_multiplier_like_cpp(SPELL_AURA_MOD_HEALING_RECEIVED);
+        mult.max(0.0)
+    }
+
+    /// Unified C++ `Unit::SpellDamageBonusTaken` (`14`, `87`) + `CalcAbsorbResist`
+    /// (`69` `SCHOOL_ABSORB`, `97` `MANA_SHIELD`) pipeline for players and creatures.
+    /// Returns `(final_damage, total_absorbed, depleted_auras)`.
+    pub fn apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+        &mut self,
+        school_mask: u32,
+        incoming_damage: u32,
+        current_mana: &mut u32,
+    ) -> (u32, u32, Vec<AppliedAuraRef>) {
+        let flat = self.damage_taken_flat_modifier_like_cpp(school_mask);
+        let pct = self.damage_taken_percent_multiplier_like_cpp(school_mask);
+        let modified = if flat != 0 || (pct - 1.0).abs() > 1e-5 {
+            let with_flat = (i64::from(incoming_damage) + i64::from(flat)).max(0);
+            ((with_flat as f64) * f64::from(pct))
+                .round()
+                .clamp(0.0, f64::from(u32::MAX)) as u32
+        } else {
+            incoming_damage
+        };
+        let (school_abs, mut depleted) = self.consume_school_absorb_like_cpp(school_mask, modified);
+        let after_school = modified.saturating_sub(school_abs);
+        let (mana_abs, mana_dep) =
+            self.consume_mana_shield_like_cpp(school_mask, after_school, current_mana);
+        depleted.extend(mana_dep);
+        let total_abs = school_abs.saturating_add(mana_abs);
+        (modified.saturating_sub(total_abs), total_abs, depleted)
+    }
+
     /// C++ `Unit::SpellDamageBonusTaken` flat term (`SPELL_AURA_MOD_DAMAGE_TAKEN = 14`,
     /// `SpellAuraDefines.h:109`).
     pub fn damage_taken_flat_modifier_like_cpp(&self, school_mask: u32) -> i32 {
@@ -901,5 +958,22 @@ mod immunity_and_reflect_tests {
         assert_eq!(mana, 0);
         assert!(mdep.is_empty());
         assert!(auras.has_aura_spell_like_cpp(1463));
+
+        // Healing taken multiplier: Mortal Strike (-50% on 118) * Guardian Spirit (+40% on 283) => 0.70
+        let ms_debuff = AppliedAuraRef::new(12294, caster, 4, 1);
+        auras.register_applied_aura_effect_like_cpp(ms_debuff, 118, -50, 0);
+        let gs_buff = AppliedAuraRef::new(47788, caster, 5, 1);
+        auras.register_applied_aura_effect_like_cpp(gs_buff, 283, 40, 0);
+        assert!((auras.healing_taken_multiplier_like_cpp() - 0.70).abs() < 1e-5);
+
+        // Unified incoming mitigation + absorb pipeline on remaining Mana Shield (70) with 100 mana
+        let mut mana2 = 100u32;
+        let (final_dmg, abs_total, dep_all) =
+            auras.apply_incoming_damage_mitigation_and_absorbs_like_cpp(0x04, 100, &mut mana2);
+        // (100 + 25) * 1.13 = 141.25 -> 141; remaining 70 mana shield absorbs 70 -> final 71, mana 30
+        assert_eq!(abs_total, 70);
+        assert_eq!(final_dmg, 71);
+        assert_eq!(mana2, 30);
+        assert_eq!(dep_all, vec![ms]);
     }
 }

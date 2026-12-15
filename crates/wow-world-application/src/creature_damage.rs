@@ -432,17 +432,39 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         if let Some(reflected_damage) = reflected_damage_to_caster
             && reflected_damage > 0
         {
-            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
-                let current_hp = player.unit().data().health;
-                if current_hp > 1 {
-                    let next_hp = current_hp
-                        .saturating_sub(u64::from(reflected_damage))
-                        .max(1);
-                    player.unit_mut().set_health(next_hp);
-                }
-            });
+            let (applied_reflected, absorbed_reflected) = host
+                .core()
+                .mutate_canonical_player_like_cpp(|player| {
+                    let mut mana = u32::try_from(player.unit().data().power[0]).unwrap_or(0);
+                    let initial_mana = mana;
+                    let (final_dmg, absorbed, _) = player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+                            spell_school_mask,
+                            reflected_damage,
+                            &mut mana,
+                        );
+                    if mana != initial_mana {
+                        player
+                            .unit_mut()
+                            .set_power(wow_constants::PowerType::Mana, mana as i32);
+                    }
+                    let current_hp = player.unit().data().health;
+                    if current_hp > 1 && final_dmg > 0 {
+                        let next_hp = current_hp
+                            .saturating_sub(u64::from(final_dmg))
+                            .max(1);
+                        player.unit_mut().set_health(next_hp);
+                    }
+                    (final_dmg, absorbed)
+                })
+                .unwrap_or((reflected_damage, 0));
             if let Some(spell_id) = spell_id {
-                let dmg_i32 = reflected_damage.min(i32::MAX as u32) as i32;
+                let dmg_i32 = applied_reflected.min(i32::MAX as u32) as i32;
+                let orig_i32 = reflected_damage.min(i32::MAX as u32) as i32;
+                let abs_i32 = absorbed_reflected.min(i32::MAX as u32) as i32;
                 let log = wow_packet::packets::combat::SpellNonMeleeDamageLog {
                     target: caster_guid,
                     caster: target_guid,
@@ -450,10 +472,10 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     spell_id,
                     visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
                     damage: dmg_i32,
-                    original_damage: dmg_i32,
+                    original_damage: orig_i32,
                     overkill: -1,
                     school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
-                    absorbed: 0,
+                    absorbed: abs_i32,
                     resisted: 0,
                     shield_block: 0,
                     periodic: false,
