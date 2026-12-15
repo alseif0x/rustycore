@@ -230,20 +230,35 @@ impl BgMatchStateLikeCpp {
             *entry = entry.saturating_add(stat_delta);
         }
         if team_score_delta > 0 {
-            let slot = team.index();
-            self.team_scores[slot] = self.team_scores[slot].saturating_add(team_score_delta);
-            if let Some(threshold) = Self::win_score_threshold_like_cpp(self.map_id)
-                && self.team_scores[slot] >= threshold
-            {
-                self.team_scores[slot] = threshold;
-                self.end_match(
-                    team,
-                    BG_WINNER_BONUS_HONOR_LIKE_CPP,
-                    BG_LOSER_BONUS_HONOR_LIKE_CPP,
-                    now_secs,
-                );
-                return Some(team);
-            }
+            return self.add_team_score_like_cpp(team, team_score_delta, now_secs);
+        }
+        None
+    }
+
+    /// Advance a team's match score (used by periodic AB/EotS resource ticks and
+    /// objective completions), automatically ending the match at the C++ threshold.
+    pub fn add_team_score_like_cpp(
+        &mut self,
+        team: BgTeamLikeCpp,
+        team_score_delta: u32,
+        now_secs: i64,
+    ) -> Option<BgTeamLikeCpp> {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave || team_score_delta == 0 {
+            return self.winner;
+        }
+        let slot = team.index();
+        self.team_scores[slot] = self.team_scores[slot].saturating_add(team_score_delta);
+        if let Some(threshold) = Self::win_score_threshold_like_cpp(self.map_id)
+            && self.team_scores[slot] >= threshold
+        {
+            self.team_scores[slot] = threshold;
+            self.end_match(
+                team,
+                BG_WINNER_BONUS_HONOR_LIKE_CPP,
+                BG_LOSER_BONUS_HONOR_LIKE_CPP,
+                now_secs,
+            );
+            return Some(team);
         }
         None
     }
