@@ -8,6 +8,12 @@ use wow_world_core::session::{
 
 /// C++ InstanceMap::AddPlayerToMap, before Map::AddPlayerToMap sends the self create.
 pub fn start_raid_lock_on_map_entry(hub: &mut HubMut<'_>, publish: bool) {
+    if let Some(key) = hub.core.current_canonical_player_map_key_like_cpp()
+        && key.instance_id != 0
+        && let Ok(map_id) = u16::try_from(key.map_id)
+    {
+        let _ = crate::instance_script_register_for_map_like_cpp(map_id, key.instance_id);
+    }
     if let Some((instance_id, prompt)) = raid_lock_prompt(hub.shared()) {
         apply_prompt(hub, instance_id, prompt, publish);
     }
