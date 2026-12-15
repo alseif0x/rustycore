@@ -17,12 +17,12 @@
 //!   to nearby players)
 
 use wow_core::pack_session_wow_time;
-use wow_entities::{PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
+use wow_entities::{Player, PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
 use wow_packet::packets::misc::{
     AchievementEarned, AchievementProgress, AllAchievementData, CriteriaUpdate, EarnedAchievement,
 };
 
-use crate::session::HubRef;
+use crate::session::{HubRef, SessionCore};
 use crate::session::connection_identity::unix_now;
 
 /// C++ `CriteriaType` (`DBCEnums.h:463-555`).
@@ -318,6 +318,126 @@ pub fn builtin_wotlk_rules_for_criteria_type_like_cpp(
     }
 }
 
+/// Pure canonical `Player` criteria progress & achievement award mutation
+/// (`CriteriaHandler::SetCriteriaProgress` + `AchievementMgr::CompletedAchievement`).
+pub fn apply_criteria_progress_to_player_like_cpp(
+    player: &mut Player,
+    criteria_id: u32,
+    value: u64,
+    mode: CriteriaProgressModeLikeCpp,
+    rules: &[AchievementThresholdRuleLikeCpp],
+    now_secs: u64,
+) -> (Option<u64>, Vec<u32>) {
+    let state = player.gameplay_state_mut();
+    let current = state
+        .achievement_criteria
+        .iter()
+        .find(|row| row.criteria_id == criteria_id)
+        .map(|row| row.counter)
+        .unwrap_or(0);
+    let next_opt = compute_next_criteria_counter_like_cpp(current, value, mode);
+    let effective_counter = next_opt.unwrap_or(current);
+    if let Some(next) = next_opt {
+        if let Some(existing) = state
+            .achievement_criteria
+            .iter_mut()
+            .find(|row| row.criteria_id == criteria_id)
+        {
+            existing.counter = next;
+            existing.completed_at = Some(now_secs);
+        } else {
+            state
+                .achievement_criteria
+                .push(PlayerAchievementCriteriaRecord {
+                    criteria_id,
+                    counter: next,
+                    completed_at: Some(now_secs),
+                });
+        }
+    }
+    let mut earned = Vec::new();
+    for rule in rules {
+        if rule.criteria_id != criteria_id || effective_counter < rule.required_count {
+            continue;
+        }
+        if !state
+            .achievements
+            .iter()
+            .any(|row| row.achievement_id == rule.achievement_id)
+        {
+            state.achievements.push(PlayerAchievementRecord {
+                achievement_id: rule.achievement_id,
+                completed_at: Some(now_secs),
+            });
+            earned.push(rule.achievement_id);
+        }
+    }
+    (next_opt, earned)
+}
+
+/// C++ `AchievementMgr::UpdateCriteria` on the session's canonical `Player`
+/// without requiring `HubRef` (used by narrow owners such as quest/XP rewards).
+pub fn update_achievement_criteria_canonical_like_cpp(
+    core: &SessionCore,
+    criteria_type: CriteriaTypeLikeCpp,
+    value: u64,
+) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+    let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
+    if core.account_state.cannot_earn_achievements
+        || core.player_is_game_master_canonical_like_cpp() != Some(false)
+        || value == 0
+    {
+        return outcome;
+    }
+    let Some((criteria_id, mode, rules)) =
+        builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)
+    else {
+        return outcome;
+    };
+    let Some(guid) = core.player_guid() else {
+        return outcome;
+    };
+    let now_secs = unix_now().max(0) as u64;
+    let Some((new_counter, newly_earned)) = core.with_owned_player_mut_like_cpp(|player| {
+        apply_criteria_progress_to_player_like_cpp(
+            player,
+            criteria_id,
+            value,
+            mode,
+            rules,
+            now_secs,
+        )
+    }) else {
+        return outcome;
+    };
+
+    let offset = core.account_state.timezone_offset_minutes;
+    let packed_date = pack_session_wow_time(now_secs as i64, offset);
+    if let Some(counter) = new_counter {
+        outcome.criteria_updated.push((criteria_id, counter));
+        if !newly_earned.is_empty() {
+            core.send_packet(&CriteriaUpdate(AchievementProgress {
+                id: criteria_id,
+                player: guid,
+                quantity: counter,
+                packed_date,
+            }));
+        }
+    }
+    let realm = core.virtual_realm_address();
+    for achievement_id in newly_earned {
+        let award = EarnedAchievement {
+            id: achievement_id,
+            packed_date,
+            owner: guid,
+            realm,
+        };
+        core.send_packet(&AchievementEarned(award));
+        outcome.achievements_earned.push(achievement_id);
+    }
+    outcome
+}
+
 impl HubRef<'_> {
     /// C++ `AchievementMgr::SendAllData` (`AchievementMgr.cpp`): serializes EVERY
     /// earned achievement and criteria progress row on the canonical Player into
@@ -524,5 +644,40 @@ mod tests {
         assert_eq!(mode_hk, CriteriaProgressModeLikeCpp::Accumulate);
         assert_eq!(hk_rules.first().unwrap().achievement_id, 238);
         assert_eq!(hk_rules.last().unwrap().required_count, 100_000);
+    }
+
+    #[test]
+    fn apply_criteria_progress_to_player_awards_milestones_without_duplicates() {
+        let mut player = Player::new(None, false);
+        let (crit_lvl, mode_lvl, lvl_rules) =
+            builtin_wotlk_rules_for_criteria_type_like_cpp(CriteriaTypeLikeCpp::ReachLevel)
+                .unwrap();
+
+        // Level 5 updates criteria progress to 5, earns no achievement yet.
+        let (c1, e1) =
+            apply_criteria_progress_to_player_like_cpp(&mut player, crit_lvl, 5, mode_lvl, lvl_rules, 1000);
+        assert_eq!(c1, Some(5));
+        assert!(e1.is_empty());
+
+        // Reaching Level 20 earns both Level 10 (6) and Level 20 (7).
+        let (c2, e2) =
+            apply_criteria_progress_to_player_like_cpp(&mut player, crit_lvl, 20, mode_lvl, lvl_rules, 2000);
+        assert_eq!(c2, Some(20));
+        assert_eq!(e2, vec![6, 7]);
+
+        // Re-evaluating Level 20 is idempotent (no duplicate awards or criteria delta).
+        let (c3, e3) =
+            apply_criteria_progress_to_player_like_cpp(&mut player, crit_lvl, 20, mode_lvl, lvl_rules, 3000);
+        assert_eq!(c3, None);
+        assert!(e3.is_empty());
+
+        // Accumulate 50 quests -> awards 50 Quests Completed (503).
+        let (crit_q, mode_q, q_rules) =
+            builtin_wotlk_rules_for_criteria_type_like_cpp(CriteriaTypeLikeCpp::CompleteQuestsCount)
+                .unwrap();
+        let (cq, eq) =
+            apply_criteria_progress_to_player_like_cpp(&mut player, crit_q, 50, mode_q, q_rules, 4000);
+        assert_eq!(cq, Some(50));
+        assert_eq!(eq, vec![503]);
     }
 }

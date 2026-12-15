@@ -304,6 +304,10 @@ impl QuestRewardCx<'_> {
                 #[cfg(any(test, feature = "test-fixtures"))]
                 fixtures,
             );
+            let _ = self.player.update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::ReachLevel,
+                u64::from(new_level),
+            );
             {
                 let player = self.xp_gain_access_like_cpp();
                 player.set_player_next_level_xp_like_cpp(

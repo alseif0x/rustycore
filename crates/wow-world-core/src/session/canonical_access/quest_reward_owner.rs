@@ -943,4 +943,24 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
     pub fn quarantine_like_cpp(&mut self, reason: &str) {
         self.core.kick(reason);
     }
+
+    pub fn rewarded_quest_count_like_cpp(&self) -> u64 {
+        self.core
+            .with_owned_player_like_cpp(|player| {
+                player.gameplay_state().quests.rewarded_quest_ids_like_cpp().len() as u64
+            })
+            .unwrap_or(0)
+    }
+
+    pub fn update_achievement_criteria_like_cpp(
+        &self,
+        criteria_type: crate::session::CriteriaTypeLikeCpp,
+        value: u64,
+    ) -> crate::session::AchievementCriteriaUpdateOutcomeLikeCpp {
+        crate::session::collections::update_achievement_criteria_canonical_like_cpp(
+            self.core,
+            criteria_type,
+            value,
+        )
+    }
 }

@@ -9,5 +9,5 @@ pub use achievements_runtime::{
     WOTLK_HONORABLE_KILL_ACHIEVEMENTS_LIKE_CPP, WOTLK_LEVEL_ACHIEVEMENTS_LIKE_CPP,
     WOTLK_QUEST_COUNT_ACHIEVEMENTS_LIKE_CPP, WOTLK_QUEST_COUNT_CRITERION_ID,
     WOTLK_REACH_LEVEL_CRITERION_ID, builtin_wotlk_rules_for_criteria_type_like_cpp,
-    compute_next_criteria_counter_like_cpp,
+    compute_next_criteria_counter_like_cpp, update_achievement_criteria_canonical_like_cpp,
 };
