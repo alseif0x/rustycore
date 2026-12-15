@@ -328,6 +328,16 @@ impl QuestRewardCx<'_> {
             use_quest_reward_currency: false,
         });
 
+        if !quest.is_repeatable() {
+            let rewarded_count = self.player.rewarded_quest_count_like_cpp();
+            if rewarded_count > 0 {
+                let _ = self.player.update_achievement_criteria_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::CompleteQuestsCount,
+                    rewarded_count,
+                );
+            }
+        }
+
         self.record_represented_quest_reward_reputation_like_cpp(
             quest,
             #[cfg(any(test, feature = "test-fixtures"))]
