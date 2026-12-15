@@ -582,6 +582,21 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
     heal_amount: u32,
 ) -> u32 {
     if Some(target_guid) != host.player_guid() {
+        if target_guid.is_creature()
+            && let Some(mult) = host
+                .core()
+                .with_represented_creature_like_cpp(target_guid, |creature| {
+                    creature
+                        .unit()
+                        .subsystems()
+                        .auras
+                        .healing_taken_multiplier_like_cpp()
+                })
+            && (mult - 1.0).abs() > 1e-5
+        {
+            let taken = heal_amount as f32 * mult;
+            return taken.clamp(0.0, u32::MAX as f32) as u32;
+        }
         return heal_amount;
     }
     let amounts = host
@@ -605,8 +620,17 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
     if max_positive != 0 {
         taken_total_mod *= 1.0 + max_positive as f32 / 100.0;
     }
-    let taken = heal_amount as f32 * taken_total_mod;
-    u32::try_from(taken.max(0.0).min(u32::MAX as f32) as u32).unwrap_or(u32::MAX)
+    for (_, amount) in host
+        .hub_ref()
+        .resolved_aura_effects_by_spell_aura_type_like_cpp(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_RECEIVED,
+        )
+        .unwrap_or_default()
+    {
+        taken_total_mod *= 1.0 + amount as f32 / 100.0;
+    }
+    let taken = heal_amount as f32 * taken_total_mod.max(0.0);
+    taken.clamp(0.0, u32::MAX as f32) as u32
 }
 
 /// C++ `SpellInfo::GetSchoolMask()` as loaded from the spell's

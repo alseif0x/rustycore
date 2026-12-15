@@ -333,6 +333,9 @@ pub const SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH: i32 = 354;
 /// `Unit::SpellHealingBonusTaken` (`Unit.cpp:7231-7239`) applies the most
 /// positive and most negative active amount to healing the unit receives.
 pub const SPELL_AURA_MOD_HEALING_PCT: i32 = 118;
+/// C++ `AuraType::SPELL_AURA_MOD_HEALING_RECEIVED` (`SpellAuraDefines.h:378`):
+/// multiplicative healing received modifier (e.g. Tree of Life, Guardian Spirit).
+pub const SPELL_AURA_MOD_HEALING_RECEIVED: i32 = 283;
 /// C++ `AuraType::SPELL_AURA_MOD_HEALING` (`SpellAuraDefines.h:210`): the
 /// victim-side flat healing modifier that `Unit::SpellHealingBonusDone`
 /// (`Unit.cpp:7123-7124`) adds through
