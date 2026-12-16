@@ -11,6 +11,7 @@ mod bg_wg_spawns;
 mod binding;
 mod boss_encounters;
 mod boss_encounters_dungeons;
+mod boss_encounters_icc_ulduar;
 mod boss_encounters_ulduar_toc;
 mod constants;
 mod contracts;
@@ -49,6 +50,9 @@ mod battleground_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_tests.rs"]
 mod boss_encounter_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_wings_tests.rs"]
+mod boss_encounter_wings_tests;
 #[cfg(test)]
 #[path = "../unit_tests/dungeon_finding_tests.rs"]
 mod dungeon_finding_tests;
@@ -153,6 +157,14 @@ pub use boss_encounters_dungeons::{
     NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
     NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
     SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+};
+pub use boss_encounters_icc_ulduar::{
+    BOSS_ID_DEATHBRINGER_SAURFANG_LIKE_CPP, BOSS_ID_FLAME_LEVIATHAN_LIKE_CPP,
+    BOSS_ID_FREYA_LIKE_CPP, BOSS_ID_LADY_DEATHWHISPER_LIKE_CPP, BOSS_ID_MIMIRON_LIKE_CPP,
+    BOSS_ID_PROFESSOR_PUTRICIDE_LIKE_CPP, BOSS_ID_SINDRAGOSA_LIKE_CPP, BOSS_ID_THORIM_LIKE_CPP,
+    NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, NPC_FLAME_LEVIATHAN_LIKE_CPP, NPC_FREYA_LIKE_CPP,
+    NPC_LADY_DEATHWHISPER_LIKE_CPP, NPC_MIMIRON_LIKE_CPP, NPC_PROFESSOR_PUTRICIDE_LIKE_CPP,
+    NPC_SINDRAGOSA_LIKE_CPP, NPC_THORIM_LIKE_CPP, WotlkWingBossEncounterLikeCpp,
 };
 pub use boss_encounters_ulduar_toc::{
     BOSS_ID_ALGALON_LIKE_CPP, BOSS_ID_ANUBARAK_TRIAL_LIKE_CPP, BOSS_ID_HALION_LIKE_CPP,
