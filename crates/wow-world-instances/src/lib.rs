@@ -262,9 +262,14 @@ pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,
     DailyQuestResetOutcomeLikeCpp, LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
     LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP, LfgDungeonRewardPayoutLikeCpp,
-    LfgRewardCompletionSummaryLikeCpp, SECONDS_PER_DAY_LIKE_CPP,
-    apply_daily_reset_on_map_if_due_like_cpp, next_daily_reset_timestamp_like_cpp,
-    reset_player_daily_lfg_and_quests_like_cpp, reward_lfg_dungeon_done_on_map_like_cpp,
+    LfgRewardCompletionSummaryLikeCpp, PeriodicQuestResetScheduleLikeCpp,
+    PeriodicQuestResetTickOutcomeLikeCpp, SECONDS_PER_DAY_LIKE_CPP, SECONDS_PER_WEEK_LIKE_CPP,
+    WEEKLY_QUEST_RESET_DEFAULT_WDAY_LIKE_CPP, apply_daily_reset_on_map_if_due_like_cpp,
+    apply_periodic_resets_on_map_if_due_like_cpp, next_daily_reset_timestamp_like_cpp,
+    next_monthly_reset_timestamp_like_cpp, next_weekly_reset_timestamp_like_cpp,
+    persist_due_periodic_quest_resets_like_cpp, reset_player_daily_lfg_and_quests_like_cpp,
+    reset_player_monthly_quests_like_cpp, reset_player_weekly_quests_like_cpp,
+    reward_lfg_dungeon_done_on_map_like_cpp,
 };
 pub use state::InstanceState;
 pub use wintergrasp::{
