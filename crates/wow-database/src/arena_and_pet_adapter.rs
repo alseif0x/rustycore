@@ -12,9 +12,10 @@ use sqlx::Row;
 use wow_persistence::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
     ArenaTeamPersistencePortLikeCpp, BattlegroundDataPersistencePortLikeCpp,
-    CharacterBgDataPersistRowLikeCpp, CharacterPetPersistRowLikeCpp, LoadedArenaSnapshotLikeCpp,
-    PersistenceFutureLikeCpp, PetAuraPersistRowLikeCpp, PetSpellPersistRowLikeCpp,
-    PetStablePersistencePortLikeCpp,
+    CharacterBgDataPersistRowLikeCpp, CharacterGlyphPersistRowLikeCpp,
+    CharacterPetPersistRowLikeCpp, GlyphAndPetTalentPersistencePortLikeCpp,
+    LoadedArenaSnapshotLikeCpp, PersistenceFutureLikeCpp, PetAuraPersistRowLikeCpp,
+    PetSpellPersistRowLikeCpp, PetStablePersistencePortLikeCpp,
 };
 
 use crate::{
@@ -66,6 +67,10 @@ const LOAD_PLAYER_BGDATA_SQL: &str =
      CAST(joinMapId AS UNSIGNED), CAST(taxiStart AS UNSIGNED), CAST(taxiEnd AS UNSIGNED), \
      CAST(mountSpell AS UNSIGNED), CAST(COALESCE(queueId, 0) AS UNSIGNED) \
      FROM character_battleground_data WHERE guid = ?";
+
+const LOAD_CHARACTER_GLYPHS_SQL: &str =
+    "SELECT CAST(talentGroup AS UNSIGNED), CAST(glyphSlot AS UNSIGNED), CAST(glyphId AS UNSIGNED) \
+     FROM character_glyphs WHERE guid = ? ORDER BY talentGroup ASC, glyphSlot ASC";
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
     let mut s = PreparedStatement::for_statement(kind);
@@ -686,6 +691,92 @@ impl BattlegroundDataPersistencePortLikeCpp for MariaDbBattlegroundDataPersisten
             let stmts = vec![stmt(CharStatements::DEL_PLAYER_BGDATA, |s| {
                 s.set_u64(0, player_guid_low);
             })];
+            commit_statements(&self.char_db, stmts).await
+        })
+    }
+}
+
+/// MariaDB implementation of [`GlyphAndPetTalentPersistencePortLikeCpp`]
+/// (`character_glyphs`, `pet_spell`, `pet_spell_cooldown`).
+pub struct MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp {
+    char_db: Arc<CharacterDatabase>,
+}
+
+impl MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp {
+    #[must_use]
+    pub fn new(char_db: Arc<CharacterDatabase>) -> Self {
+        Self { char_db }
+    }
+}
+
+impl GlyphAndPetTalentPersistencePortLikeCpp for MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp {
+    fn load_character_glyphs_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterGlyphPersistRowLikeCpp>, String>> {
+        Box::pin(async move {
+            let rows = sqlx::query(LOAD_CHARACTER_GLYPHS_SQL)
+                .bind(player_guid_low)
+                .fetch_all(self.char_db.pool())
+                .await
+                .map_err(|e| format!("LOAD_CHARACTER_GLYPHS_SQL: {e}"))?;
+            Ok(rows
+                .iter()
+                .map(|r| CharacterGlyphPersistRowLikeCpp {
+                    guid_low: player_guid_low,
+                    talent_group: get_u64(r, 0) as u8,
+                    glyph_slot: get_u64(r, 1) as u8,
+                    glyph_id: get_u64(r, 2) as u16,
+                })
+                .collect())
+        })
+    }
+
+    fn save_character_glyphs_like_cpp(
+        &self,
+        player_guid_low: u64,
+        glyphs: Vec<CharacterGlyphPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut stmts = Vec::with_capacity(1 + glyphs.len());
+            stmts.push(stmt(CharStatements::DEL_CHAR_GLYPHS, |s| {
+                s.set_u64(0, player_guid_low);
+            }));
+            for g in glyphs {
+                if g.glyph_id == 0 {
+                    continue;
+                }
+                stmts.push(stmt(CharStatements::INS_CHAR_GLYPHS, |s| {
+                    s.set_u64(0, player_guid_low);
+                    s.set_u8(1, g.talent_group);
+                    s.set_u8(2, g.glyph_slot);
+                    s.set_u16(3, g.glyph_id);
+                }));
+            }
+            commit_statements(&self.char_db, stmts).await
+        })
+    }
+
+    fn reset_pet_talents_db_like_cpp(
+        &self,
+        pet_number: u32,
+        retained_spells: Vec<PetSpellPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut stmts = Vec::with_capacity(2 + retained_spells.len());
+            stmts.push(stmt(CharStatements::DEL_PET_SPELL_COOLDOWNS, |s| {
+                s.set_u32(0, pet_number);
+            }));
+            stmts.push(stmt(CharStatements::DEL_PET_SPELLS, |s| {
+                s.set_u32(0, pet_number);
+            }));
+            for sp in retained_spells {
+                stmts.push(stmt(CharStatements::INS_PET_SPELL, |s| {
+                    s.set_u32(0, pet_number);
+                    s.set_u32(1, sp.spell_id);
+                    s.set_u8(2, sp.active);
+                }));
+            }
             commit_statements(&self.char_db, stmts).await
         })
     }

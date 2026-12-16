@@ -141,6 +141,9 @@ pub use execution_session::{
     RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
     lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
     take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
+    GO_FLAG_DAMAGED_LIKE_CPP, GO_FLAG_DESTROYED_LIKE_CPP, GoDestructibleStateLikeCpp,
+    MAX_COMBO_POINTS_LIKE_CPP, apply_go_destructible_state_like_cpp, glyph_slot_min_level_like_cpp,
+    modify_go_health_pct_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use execution_session::{

@@ -200,6 +200,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_JUMP_DEST
             | effect_types::SPELL_EFFECT_JUMP_DEST_2
             | effect_types::SPELL_EFFECT_SUMMON
+            | effect_types::SPELL_EFFECT_APPLY_GLYPH
+            | effect_types::SPELL_EFFECT_ADD_COMBO_POINTS
+            | effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE
+            | effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR
+            | effect_types::SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE
+            | effect_types::SPELL_EFFECT_SUMMON_PERSONAL_GAMEOBJECT
+            | effect_types::SPELL_EFFECT_SANCTUARY_2
+            | effect_types::SPELL_EFFECT_REMOVE_AURA_2
     )
 }
 

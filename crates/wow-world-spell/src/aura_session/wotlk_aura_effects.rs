@@ -45,9 +45,17 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub unit_flags2: UnitFlags2,
     pub unit_flags3: UnitFlags3,
     pub water_walk: bool,
+    pub water_breathing: bool,
     pub feather_fall: bool,
     pub hover: bool,
     pub ffa_pvp: bool,
+    pub stealthed: bool,
+    pub invisible: bool,
+    pub prevents_fleeing: bool,
+    pub resistance_pct_bonus: i32,
+    pub power_regen_pct_bonus: i32,
+    pub max_power_pct_bonus: i32,
+    pub max_health_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -59,9 +67,17 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             unit_flags2: UnitFlags2::empty(),
             unit_flags3: UnitFlags3::empty(),
             water_walk: false,
+            water_breathing: false,
             feather_fall: false,
             hover: false,
             ffa_pvp: false,
+            stealthed: false,
+            invisible: false,
+            prevents_fleeing: false,
+            resistance_pct_bonus: 0,
+            power_regen_pct_bonus: 0,
+            max_power_pct_bonus: 0,
+            max_health_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -101,6 +117,22 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.has_scale_aura = true;
                 let factor = (1.0 + (base_points as f32) / 100.0).max(0.01);
                 self.scale_multiplier = (self.scale_multiplier * factor).clamp(0.1, 10.0);
+            }
+            aura_types::SPELL_AURA_MOD_STEALTH => self.stealthed = true,
+            aura_types::SPELL_AURA_MOD_INVISIBILITY => self.invisible = true,
+            aura_types::SPELL_AURA_WATER_BREATHING => self.water_breathing = true,
+            aura_types::SPELL_AURA_PREVENTS_FLEEING => self.prevents_fleeing = true,
+            aura_types::SPELL_AURA_MOD_RESISTANCE_PCT => {
+                self.resistance_pct_bonus = self.resistance_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_POWER_REGEN_PERCENT => {
+                self.power_regen_pct_bonus = self.power_regen_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT => {
+                self.max_power_pct_bonus = self.max_power_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT => {
+                self.max_health_pct_bonus = self.max_health_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -329,5 +361,20 @@ mod tests {
         assert!(s.unit_flags3.contains(UnitFlags3::FAKE_DEAD));
         assert!(s.has_scale_aura);
         assert!((s.scale_multiplier - 1.2).abs() < 1e-5);
+
+        // Batch 3 WotLK auras: stealth, invisibility, water breathing, prevents fleeing, stat/regen pcts.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STEALTH, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INVISIBILITY, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_WATER_BREATHING, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENTS_FLEEING, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RESISTANCE_PCT, 15);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POWER_REGEN_PERCENT, 25);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT, 20);
+        assert!(s.stealthed && s.invisible && s.water_breathing && s.prevents_fleeing);
+        assert_eq!(s.resistance_pct_bonus, 15);
+        assert_eq!(s.power_regen_pct_bonus, 25);
+        assert_eq!(s.max_power_pct_bonus, 10);
+        assert_eq!(s.max_health_pct_bonus, 20);
     }
 }

@@ -92,6 +92,12 @@ pub use summon_and_world_effects::{
 };
 mod wotlk_effects;
 mod wotlk_effects_batch2;
+mod wotlk_effects_batch3;
+pub use wotlk_effects_batch3::{
+    GO_FLAG_DAMAGED_LIKE_CPP, GO_FLAG_DESTROYED_LIKE_CPP, GoDestructibleStateLikeCpp,
+    MAX_COMBO_POINTS_LIKE_CPP, apply_go_destructible_state_like_cpp, glyph_slot_min_level_like_cpp,
+    modify_go_health_pct_like_cpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {

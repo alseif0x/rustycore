@@ -258,3 +258,39 @@ pub trait BattlegroundDataPersistencePortLikeCpp: Send + Sync {
         player_guid_low: u64,
     ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
 }
+
+// ============================================================================
+// Character Glyphs (`character_glyphs`) & Pet Talents (`pet_spell` reset)
+// ============================================================================
+
+/// Canonical `character_glyphs` row (`CHAR_SEL_CHARACTER_GLYPHS` / `CHAR_INS_CHAR_GLYPHS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharacterGlyphPersistRowLikeCpp {
+    pub guid_low: u64,
+    pub talent_group: u8,
+    pub glyph_slot: u8,
+    pub glyph_id: u16,
+}
+
+/// SQLx-free durable persistence capability for `character_glyphs` and pet talent spell resets
+/// (`Player::_SaveGlyphs`, `Pet::resetTalents`, Wave P2.48 / L19 & L24 / #48).
+pub trait GlyphAndPetTalentPersistencePortLikeCpp: Send + Sync {
+    fn load_character_glyphs_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterGlyphPersistRowLikeCpp>, String>>;
+
+    fn save_character_glyphs_like_cpp(
+        &self,
+        player_guid_low: u64,
+        glyphs: Vec<CharacterGlyphPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+
+    /// Atomically replace `pet_spell` with non-talent spells and clear `pet_spell_cooldown`
+    /// upon pet talent reset (`Pet::resetTalents`).
+    fn reset_pet_talents_db_like_cpp(
+        &self,
+        pet_number: u32,
+        retained_spells: Vec<PetSpellPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+}

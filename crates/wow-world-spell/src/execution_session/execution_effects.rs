@@ -894,6 +894,21 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     target_data,
                 );
             }
+            x if super::wotlk_effects_batch3::is_batch3_effect_like_cpp(x) => {
+                super::wotlk_effects_batch3::dispatch_batch3_effect_like_cpp(
+                    host,
+                    spell_id,
+                    x,
+                    direct_effect_base_points,
+                    direct_effect_misc_value_1,
+                    direct_effect_trigger_spell,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                    direct_effect_target_data,
+                    target_data,
+                );
+            }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
                 direct_effect_type,

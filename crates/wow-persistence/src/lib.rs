@@ -45,7 +45,8 @@ pub use arena_and_pet::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
     ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp,
     BattlegroundDataPersistencePortLikeCpp, CharacterBgDataPersistRowLikeCpp,
-    CharacterPetPersistRowLikeCpp, LoadedArenaSnapshotLikeCpp, PetAuraPersistRowLikeCpp,
+    CharacterGlyphPersistRowLikeCpp, CharacterPetPersistRowLikeCpp,
+    GlyphAndPetTalentPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp, PetAuraPersistRowLikeCpp,
     PetSpellPersistRowLikeCpp, PetStablePersistencePortLikeCpp,
 };
 pub use auction::{

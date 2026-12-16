@@ -78,6 +78,8 @@ pub const SPELL_EFFECT_DISTRACT: u32 = 69;
 pub const SPELL_EFFECT_PULL: u32 = 70;
 /// C++ `SPELL_EFFECT_PICKPOCKET` (`SpellEffects.cpp:2200-2235`).
 pub const SPELL_EFFECT_PICKPOCKET: u32 = 71;
+/// C++ `SPELL_EFFECT_APPLY_GLYPH` (`SpellEffects.cpp:3336-3398`).
+pub const SPELL_EFFECT_APPLY_GLYPH: u32 = 74;
 pub const SPELL_EFFECT_ADD_FARSIGHT: u32 = 72;
 /// C++ `SPELL_EFFECT_UNTRAIN_TALENTS` (`SpellEffects.cpp:2263-2272`).
 pub const SPELL_EFFECT_UNTRAIN_TALENTS: u32 = 73;
@@ -97,6 +99,12 @@ pub const SPELL_EFFECT_DUEL: u32 = 83;
 pub const SPELL_EFFECT_STUCK: u32 = 84;
 /// C++ `SPELL_EFFECT_ACTIVATE_OBJECT` (`SpellEffects.cpp:3323-3334`).
 pub const SPELL_EFFECT_ACTIVATE_OBJECT: u32 = 86;
+/// C++ `SPELL_EFFECT_GAMEOBJECT_DAMAGE` (`SpellEffects.cpp:4932-4945`).
+pub const SPELL_EFFECT_GAMEOBJECT_DAMAGE: u32 = 87;
+/// C++ `SPELL_EFFECT_GAMEOBJECT_REPAIR` (`SpellEffects.cpp:4947-4956`).
+pub const SPELL_EFFECT_GAMEOBJECT_REPAIR: u32 = 88;
+/// C++ `SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE` (`SpellEffects.cpp:4958-4967`).
+pub const SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE: u32 = 89;
 pub const SPELL_EFFECT_KILL_CREDIT: u32 = 90;
 pub const SPELL_EFFECT_THREAT_ALL: u32 = 91;
 /// C++ `SPELL_EFFECT_ENCHANT_HELD_ITEM` (`SpellEffects.cpp:3400-3446`).
@@ -193,6 +201,12 @@ pub const SPELL_EFFECT_DISCOVER_TAXI: u32 = 154;
 /// C++ `SPELL_EFFECT_TITAN_GRIP`; see `Spell::EffectTitanGrip`
 /// (`SpellEffects.cpp:4910-4919`).
 pub const SPELL_EFFECT_TITAN_GRIP: u32 = 155;
+/// C++ `SPELL_EFFECT_SUMMON_PERSONAL_GAMEOBJECT` (`SpellEffects.cpp`, `EffectSummonPersonalGameObject`).
+pub const SPELL_EFFECT_SUMMON_PERSONAL_GAMEOBJECT: u32 = 171;
+/// C++ `SPELL_EFFECT_SANCTUARY_2` (`SharedDefines.h:1322`).
+pub const SPELL_EFFECT_SANCTUARY_2: u32 = 176;
+/// C++ `SPELL_EFFECT_REMOVE_AURA_2` (`SpellEffects.cpp`, `EffectRemoveAura`).
+pub const SPELL_EFFECT_REMOVE_AURA_2: u32 = 203;
 /// C++ `SPELL_EFFECT_CREATE_LOOT` (`Spell::EffectCreateItem2`, `SpellEffects.cpp:1398-1445`).
 pub const SPELL_EFFECT_CREATE_LOOT: u32 = 157;
 /// C++ `SPELL_EFFECT_MILLING` (`SpellEffects.cpp:4545-4570`).
