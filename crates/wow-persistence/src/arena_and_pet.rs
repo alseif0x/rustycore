@@ -135,6 +135,27 @@ pub struct CharacterPetPersistRowLikeCpp {
     pub specialization: u16,
 }
 
+/// Persisted `pet_spell` row (`CHAR_SEL_PET_SPELL` / `CHAR_INS_PET_SPELL`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PetSpellPersistRowLikeCpp {
+    pub spell_id: u32,
+    pub active: u8,
+}
+
+/// Persisted `pet_aura` row (`CHAR_SEL_PET_AURA` / `CHAR_INS_PET_AURA`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PetAuraPersistRowLikeCpp {
+    pub caster_guid_bytes: [u8; 16],
+    pub spell_id: u32,
+    pub effect_mask: u32,
+    pub recalculate_mask: u32,
+    pub difficulty: u8,
+    pub stack_count: u8,
+    pub max_duration: i32,
+    pub remain_time: i32,
+    pub remain_charges: u8,
+}
+
 /// SQLx-free durable Hunter Pet & Stable persistence capability (`Pet.cpp`, `PetHandler.cpp`).
 pub trait PetStablePersistencePortLikeCpp: Send + Sync {
     fn load_owner_pets_like_cpp(
@@ -173,5 +194,27 @@ pub trait PetStablePersistencePortLikeCpp: Send + Sync {
     fn delete_pet_like_cpp(
         &self,
         pet_number: u32,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+
+    fn load_pet_spells_like_cpp(
+        &self,
+        pet_number: u32,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<PetSpellPersistRowLikeCpp>, String>>;
+
+    fn save_pet_spells_like_cpp(
+        &self,
+        pet_number: u32,
+        spells: Vec<PetSpellPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+
+    fn load_pet_auras_like_cpp(
+        &self,
+        pet_number: u32,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<PetAuraPersistRowLikeCpp>, String>>;
+
+    fn save_pet_auras_like_cpp(
+        &self,
+        pet_number: u32,
+        auras: Vec<PetAuraPersistRowLikeCpp>,
     ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
 }

@@ -106,6 +106,10 @@ pub struct SessionDirectory {
     pub channel_registry: Option<Arc<wow_social::channel::ChannelRegistry>>,
     /// Shared durable guild persistence port (#48 P2.1c).
     pub guild_persistence: Option<Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>>,
+    /// Shared durable arena team & MMR persistence port (#48 P2.37).
+    pub arena_persistence: Option<Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>>,
+    /// Shared durable hunter pet & stable persistence port (#48 P2.37).
+    pub pet_stable_persistence: Option<Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>>,
     /// Shared canonical Auction House manager (#39).
     pub auction_house: Option<Arc<crate::auction::AuctionHouseMgrLikeCpp>>,
 }
