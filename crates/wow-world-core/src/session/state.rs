@@ -112,6 +112,8 @@ pub struct SessionDirectory {
     pub pet_stable_persistence: Option<Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>>,
     /// Shared canonical Auction House manager (#39).
     pub auction_house: Option<Arc<crate::auction::AuctionHouseMgrLikeCpp>>,
+    /// Shared indexed 3.4.3 `Achievement`/`Criteria`/`CriteriaTree` DB2 catalog (#48 P2.47).
+    pub criteria_tree_catalog: Option<Arc<crate::session::collections::CriteriaTreeCatalogLikeCpp>>,
 }
 
 /// Session-owned services the phase driver consults: the canonical time-sync

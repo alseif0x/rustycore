@@ -268,7 +268,8 @@ pub use collections::{
     WOTLK_REACH_LEVEL_CRITERION_ID, builtin_wotlk_rules_for_criteria_type_like_cpp,
     calculate_honorable_kill_honor_like_cpp, compute_next_criteria_counter_like_cpp,
     criteria_tree_flags, evaluate_criteria_tree_event_canonical_like_cpp,
-    hk_honor_at_level_f_like_cpp, xp_gray_level_like_cpp,
+    hk_honor_at_level_f_like_cpp, hydrate_session_pet_stable_from_directory_like_cpp,
+    load_criteria_tree_catalog_from_data_dir_like_cpp, xp_gray_level_like_cpp,
 };
 pub use collection_adapter::{TOY_FLAG_FAVORITE_LIKE_CPP, TOY_FLAG_HAS_FANFARE_LIKE_CPP};
 

@@ -298,6 +298,19 @@ impl PlayerRegistry {
             .collect()
     }
 
+    /// Snapshot of currently connected player [`ObjectGuid`]s for periodic map resets.
+    #[must_use]
+    pub fn connected_player_guids_like_cpp(&self) -> Vec<ObjectGuid> {
+        self.entries.iter().map(|entry| *entry.key()).collect()
+    }
+
+    /// Deliver a serialized server packet directly to an online player session if connected.
+    #[must_use]
+    pub fn send_packet_to_online_player_like_cpp(&self, guid: ObjectGuid, bytes: Vec<u8>) -> bool {
+        self.current_registration_like_cpp(guid)
+            .is_some_and(|reg| self.send_current_packet(reg, bytes).is_ok())
+    }
+
     /// Deliver committed Auction House settlement mails and direct notifications
     /// to online recipients (`AuctionHouseMgr.cpp` / `#39`).
     pub fn deliver_auction_settlement_like_cpp(
