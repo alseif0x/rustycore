@@ -18,6 +18,9 @@ use wow_data::quest_xp::QuestXpStore;
 use wow_entities::Player;
 use wow_map::Map;
 use wow_packet::packets::lfg::{DailyQuestsReset, LfgPlayerReward, LfgPlayerRewardEntry};
+use wow_persistence::{
+    PeriodicQuestResetPersistenceOutcomeLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
+};
 
 /// C++ `LFG_SPELL_DUNGEON_COOLDOWN` (`LFGMgr.h:59`), cleared upon dungeon completion.
 pub const LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP: u32 = 71_328;
@@ -27,8 +30,12 @@ pub const LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP: u32 = 71_041;
 pub const DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP: u8 = 2;
 /// C++ default daily quest / LFG reset hour (`CONFIG_DAILY_QUEST_RESET_TIME_HOUR = 3`).
 pub const DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP: u8 = 3;
+/// C++ default weekly quest reset weekday (`CONFIG_WEEKLY_QUEST_RESET_TIME_WDAY = 3`, Wednesday; `0 = Sun .. 6 = Sat`).
+pub const WEEKLY_QUEST_RESET_DEFAULT_WDAY_LIKE_CPP: u8 = 3;
 /// Seconds in one calendar day (`DAY` in `Common.h`).
 pub const SECONDS_PER_DAY_LIKE_CPP: i64 = 86_400;
+/// Seconds in one calendar week (`WEEK` in `Common.h`).
+pub const SECONDS_PER_WEEK_LIKE_CPP: i64 = 7 * SECONDS_PER_DAY_LIKE_CPP;
 
 /// Per-player reward result emitted by [`reward_lfg_dungeon_done_on_map_like_cpp`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -332,6 +339,209 @@ pub fn apply_daily_reset_on_map_if_due_like_cpp(
     outcomes
 }
 
+/// Convert days since Unix epoch (1970-01-01) into proleptic Gregorian `(year, month, day)`.
+const fn civil_from_days_utc(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    (year, m as u32, d as u32)
+}
+
+/// Convert proleptic Gregorian `(year, month, day)` into days since Unix epoch (1970-01-01).
+const fn days_from_civil_utc(year: i64, month: u32, day: u32) -> i64 {
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = y.div_euclid(400);
+    let yoe = (y - era * 400) as u64;
+    let mp = if month > 2 { month - 3 } else { month + 9 } as u64;
+    let doy = (153 * mp + 2) / 5 + (day as u64) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + (doe as i64) - 719_468
+}
+
+/// Compute the next UTC weekly reset timestamp strictly greater than `now_unix_secs`
+/// aligned to `reset_hour_utc` (0..=23) and `target_wday` (0 = Sun .. 6 = Sat, default 3 = Wed),
+/// matching C++ `GetNextWeeklyResetTime` (`World.cpp:3546-3556`).
+#[must_use]
+pub const fn next_weekly_reset_timestamp_like_cpp(
+    now_unix_secs: i64,
+    reset_hour_utc: u8,
+    target_wday: u8,
+) -> i64 {
+    let target = if target_wday > 6 {
+        WEEKLY_QUEST_RESET_DEFAULT_WDAY_LIKE_CPP
+    } else {
+        target_wday
+    };
+    let next_daily = next_daily_reset_timestamp_like_cpp(now_unix_secs, reset_hour_utc);
+    let days = next_daily.div_euclid(SECONDS_PER_DAY_LIKE_CPP);
+    // 1970-01-01 was Thursday (wday = 4).
+    let wday = (days + 4).rem_euclid(7);
+    let delta_days = (target as i64 - wday).rem_euclid(7);
+    next_daily + delta_days * SECONDS_PER_DAY_LIKE_CPP
+}
+
+/// Compute the next UTC monthly reset timestamp (1st of month at `reset_hour_utc`)
+/// strictly greater than `now_unix_secs`, matching C++ `GetNextMonthlyResetTime`
+/// (`World.cpp:3585-3595`), with exact leap-year and Dec->Jan rollover handling.
+#[must_use]
+pub const fn next_monthly_reset_timestamp_like_cpp(
+    now_unix_secs: i64,
+    reset_hour_utc: u8,
+) -> i64 {
+    let next_daily = next_daily_reset_timestamp_like_cpp(now_unix_secs, reset_hour_utc);
+    let days = next_daily.div_euclid(SECONDS_PER_DAY_LIKE_CPP);
+    let sec_of_day = next_daily.rem_euclid(SECONDS_PER_DAY_LIKE_CPP);
+    let (year, month, day) = civil_from_days_utc(days);
+    if day == 1 {
+        return next_daily;
+    }
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
+    days_from_civil_utc(next_year, next_month, 1) * SECONDS_PER_DAY_LIKE_CPP + sec_of_day
+}
+
+/// Execute C++ `Player::ResetWeeklyQuestStatus` (`Player.cpp`): clears weekly completed quests.
+pub fn reset_player_weekly_quests_like_cpp(player: &mut Player) -> usize {
+    let qs = &mut player.gameplay_state_mut().quests;
+    let cleared = qs.weekly_quest_ids_like_cpp().len();
+    qs.replace_weekly_quest_ids_like_cpp(BTreeSet::new());
+    cleared
+}
+
+/// Execute C++ `Player::ResetMonthlyQuestStatus` (`Player.cpp`): clears monthly completed quests.
+pub fn reset_player_monthly_quests_like_cpp(player: &mut Player) -> usize {
+    let qs = &mut player.gameplay_state_mut().quests;
+    let cleared = qs.monthly_quest_ids_like_cpp().len();
+    qs.replace_monthly_quest_ids_like_cpp(BTreeSet::new());
+    cleared
+}
+
+/// Combined daily/weekly/monthly scheduled reset timestamps (`World::CheckScheduledResetTimes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeriodicQuestResetScheduleLikeCpp {
+    pub daily_reset_hour_utc: u8,
+    pub weekly_reset_wday: u8,
+    pub next_daily_reset_unix: i64,
+    pub next_weekly_reset_unix: i64,
+    pub next_monthly_reset_unix: i64,
+}
+
+impl PeriodicQuestResetScheduleLikeCpp {
+    #[must_use]
+    pub const fn init_for_now_like_cpp(
+        now_unix_secs: i64,
+        daily_reset_hour_utc: u8,
+        weekly_reset_wday: u8,
+    ) -> Self {
+        Self {
+            daily_reset_hour_utc,
+            weekly_reset_wday,
+            next_daily_reset_unix: next_daily_reset_timestamp_like_cpp(
+                now_unix_secs,
+                daily_reset_hour_utc,
+            ),
+            next_weekly_reset_unix: next_weekly_reset_timestamp_like_cpp(
+                now_unix_secs,
+                daily_reset_hour_utc,
+                weekly_reset_wday,
+            ),
+            next_monthly_reset_unix: next_monthly_reset_timestamp_like_cpp(
+                now_unix_secs,
+                daily_reset_hour_utc,
+            ),
+        }
+    }
+}
+
+/// Summary of a `World::CheckScheduledResetTimes` tick on a `Map`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PeriodicQuestResetTickOutcomeLikeCpp {
+    pub daily_reset_triggered: bool,
+    pub weekly_reset_triggered: bool,
+    pub monthly_reset_triggered: bool,
+    pub daily_outcomes: Vec<(ObjectGuid, DailyQuestResetOutcomeLikeCpp)>,
+    pub weekly_cleared_by_player: Vec<(ObjectGuid, usize)>,
+    pub monthly_cleared_by_player: Vec<(ObjectGuid, usize)>,
+}
+
+/// Execute C++ `World::CheckScheduledResetTimes` (`World.cpp:3621-3630`) across daily,
+/// weekly, and monthly quest/LFG reset schedules for all online players on `map`.
+pub fn apply_periodic_resets_on_map_if_due_like_cpp(
+    map: &mut Map,
+    player_guids: &[ObjectGuid],
+    schedule: &mut PeriodicQuestResetScheduleLikeCpp,
+    now_unix_secs: i64,
+) -> PeriodicQuestResetTickOutcomeLikeCpp {
+    let mut outcome = PeriodicQuestResetTickOutcomeLikeCpp::default();
+    if now_unix_secs >= schedule.next_daily_reset_unix {
+        outcome.daily_reset_triggered = true;
+        outcome.daily_outcomes = apply_daily_reset_on_map_if_due_like_cpp(
+            map,
+            player_guids,
+            &mut schedule.next_daily_reset_unix,
+            now_unix_secs,
+            schedule.daily_reset_hour_utc,
+        );
+    }
+    if now_unix_secs >= schedule.next_weekly_reset_unix {
+        outcome.weekly_reset_triggered = true;
+        for &guid in player_guids {
+            if let Some(player) = map.get_typed_player_mut(guid) {
+                outcome
+                    .weekly_cleared_by_player
+                    .push((guid, reset_player_weekly_quests_like_cpp(player)));
+            }
+        }
+        schedule.next_weekly_reset_unix = next_weekly_reset_timestamp_like_cpp(
+            now_unix_secs,
+            schedule.daily_reset_hour_utc,
+            schedule.weekly_reset_wday,
+        );
+    }
+    if now_unix_secs >= schedule.next_monthly_reset_unix {
+        outcome.monthly_reset_triggered = true;
+        for &guid in player_guids {
+            if let Some(player) = map.get_typed_player_mut(guid) {
+                outcome
+                    .monthly_cleared_by_player
+                    .push((guid, reset_player_monthly_quests_like_cpp(player)));
+            }
+        }
+        schedule.next_monthly_reset_unix =
+            next_monthly_reset_timestamp_like_cpp(now_unix_secs, schedule.daily_reset_hour_utc);
+    }
+    outcome
+}
+
+/// Persist triggered periodic quest-table clears to `character_queststatus_{daily,weekly,monthly}`
+/// outside any map/player lock (`World::DailyReset` / `ResetWeeklyQuests` / `ResetMonthlyQuests`).
+pub async fn persist_due_periodic_quest_resets_like_cpp(
+    port: &dyn PeriodicQuestResetPersistencePortLikeCpp,
+    outcome: &PeriodicQuestResetTickOutcomeLikeCpp,
+) -> Vec<(&'static str, PeriodicQuestResetPersistenceOutcomeLikeCpp)> {
+    let mut results = Vec::new();
+    if outcome.daily_reset_triggered {
+        results.push(("daily", port.reset_daily_quests_db_like_cpp().await));
+    }
+    if outcome.weekly_reset_triggered {
+        results.push(("weekly", port.reset_weekly_quests_db_like_cpp().await));
+    }
+    if outcome.monthly_reset_triggered {
+        results.push(("monthly", port.reset_monthly_quests_db_like_cpp().await));
+    }
+    results
+}
+
 #[cfg(test)]
 mod tests {
     use wow_data::quest::{
@@ -612,5 +822,119 @@ mod tests {
         );
         assert!(!run3.payouts[0].already_done_today);
         assert_eq!(run3.payouts[0].quest_id, 24_788);
+    }
+
+    #[test]
+    fn weekly_and_monthly_reset_calendar_rollovers_and_map_scheduler_match_cpp() {
+        // 2024-02-28 02:30:00 UTC (Wednesday, leap year):
+        // Next daily at 03:00 is 2024-02-28 03:00 (Wed -> same day for wday=3).
+        let feb28_0230 = days_from_civil_utc(2024, 2, 28) * SECONDS_PER_DAY_LIKE_CPP + 2 * 3600 + 1800;
+        let feb28_0300 = days_from_civil_utc(2024, 2, 28) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
+        let mar01_0300 = days_from_civil_utc(2024, 3, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
+        assert_eq!(next_weekly_reset_timestamp_like_cpp(feb28_0230, 3, 3), feb28_0300);
+        // Once past 03:00 on Wednesday, next weekly reset is exactly +7 days (2024-03-06 03:00).
+        assert_eq!(
+            next_weekly_reset_timestamp_like_cpp(feb28_0300, 3, 3),
+            feb28_0300 + SECONDS_PER_WEEK_LIKE_CPP
+        );
+        // Leap-year February rolls over cleanly to 2024-03-01 03:00 (29-day Feb).
+        assert_eq!(next_monthly_reset_timestamp_like_cpp(feb28_0300, 3), mar01_0300);
+
+        // Dec->Jan year rollover: 2023-12-31 04:00 UTC -> next daily IS 2024-01-01 03:00 (mday == 1).
+        let dec31_0400 = days_from_civil_utc(2023, 12, 31) * SECONDS_PER_DAY_LIKE_CPP + 4 * 3600;
+        let jan01_0300 = days_from_civil_utc(2024, 1, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
+        let feb01_0300 = days_from_civil_utc(2024, 2, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
+        assert_eq!(next_monthly_reset_timestamp_like_cpp(dec31_0400, 3), jan01_0300);
+        assert_eq!(next_monthly_reset_timestamp_like_cpp(jan01_0300, 3), feb01_0300);
+
+        // Map scheduler clears daily + weekly + monthly sets simultaneously when clock crosses all three.
+        let mut map = Map::new(571, 1, Default::default(), 300_000);
+        let guid = ObjectGuid::create_player(1, 901);
+        let mut player = Player::new(Some(1), false);
+        player.unit_mut().world_mut().object_mut().create(guid);
+        player.unit_mut().world_mut().set_map(571, 1).unwrap();
+        {
+            let qs = &mut player.gameplay_state_mut().quests;
+            qs.replace_daily_quest_ids_like_cpp(BTreeSet::from([10_001, 10_002]));
+            qs.replace_weekly_quest_ids_like_cpp(BTreeSet::from([24_579]));
+            qs.replace_monthly_quest_ids_like_cpp(BTreeSet::from([30_001]));
+        }
+        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).unwrap())
+            .unwrap();
+
+        let mut sched = PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(feb28_0230, 3, 3);
+        // Before any reset is due: no-op.
+        let none_due = apply_periodic_resets_on_map_if_due_like_cpp(&mut map, &[guid], &mut sched, feb28_0230 + 60);
+        assert!(!none_due.daily_reset_triggered && !none_due.weekly_reset_triggered && !none_due.monthly_reset_triggered);
+
+        // Advance past March 1 03:00 -> daily, weekly, and monthly all trigger and reschedule strictly forward.
+        let all_due = apply_periodic_resets_on_map_if_due_like_cpp(&mut map, &[guid], &mut sched, mar01_0300);
+        assert!(all_due.daily_reset_triggered);
+        assert!(all_due.weekly_reset_triggered);
+        assert!(all_due.monthly_reset_triggered);
+        assert_eq!(all_due.daily_outcomes[0].1.cleared_daily_quests, 2);
+        assert_eq!(all_due.weekly_cleared_by_player, vec![(guid, 1)]);
+        assert_eq!(all_due.monthly_cleared_by_player, vec![(guid, 1)]);
+        assert!(sched.next_daily_reset_unix > mar01_0300);
+        assert!(sched.next_weekly_reset_unix > mar01_0300);
+        assert!(sched.next_monthly_reset_unix > mar01_0300);
+        let qs = &map.get_typed_player(guid).unwrap().gameplay_state().quests;
+        assert!(qs.daily_quest_ids_like_cpp().is_empty());
+        assert!(qs.weekly_quest_ids_like_cpp().is_empty());
+        assert!(qs.monthly_quest_ids_like_cpp().is_empty());
+    }
+
+    #[tokio::test]
+    async fn persist_due_periodic_quest_resets_dispatches_only_triggered_tiers() {
+        use std::sync::Mutex;
+        use wow_persistence::PersistenceFutureLikeCpp;
+
+        struct MockPort(Mutex<Vec<&'static str>>);
+        impl PeriodicQuestResetPersistencePortLikeCpp for MockPort {
+            fn reset_daily_quests_db_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+                Box::pin(async {
+                    self.0.lock().unwrap().push("daily");
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
+                })
+            }
+            fn reset_weekly_quests_db_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+                Box::pin(async {
+                    self.0.lock().unwrap().push("weekly");
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
+                })
+            }
+            fn reset_monthly_quests_db_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+                Box::pin(async {
+                    self.0.lock().unwrap().push("monthly");
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
+                })
+            }
+        }
+
+        let port = MockPort(Mutex::new(Vec::new()));
+        let only_daily = PeriodicQuestResetTickOutcomeLikeCpp {
+            daily_reset_triggered: true,
+            ..Default::default()
+        };
+        let res = persist_due_periodic_quest_resets_like_cpp(&port, &only_daily).await;
+        assert_eq!(res.len(), 1);
+        assert_eq!(res[0], ("daily", PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed));
+        assert_eq!(*port.0.lock().unwrap(), vec!["daily"]);
+
+        let all_three = PeriodicQuestResetTickOutcomeLikeCpp {
+            daily_reset_triggered: true,
+            weekly_reset_triggered: true,
+            monthly_reset_triggered: true,
+            ..Default::default()
+        };
+        let res_all = persist_due_periodic_quest_resets_like_cpp(&port, &all_three).await;
+        assert_eq!(res_all.len(), 3);
+        assert_eq!(*port.0.lock().unwrap(), vec!["daily", "daily", "weekly", "monthly"]);
     }
 }

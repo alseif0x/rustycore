@@ -10,6 +10,7 @@
 use std::collections::{HashMap, HashSet};
 
 use wow_core::pack_session_wow_time;
+use wow_data::progression_rewards::{AchievementStore, CriteriaStore, CriteriaTreeStore};
 use wow_entities::{Player, PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
 use wow_packet::packets::misc::{
     AchievementEarned, AchievementProgress, CriteriaUpdate, EarnedAchievement,
@@ -32,6 +33,14 @@ pub mod criteria_tree_flags {
     pub const ALLIANCE_ONLY: u16 = 0x0200;
     pub const HORDE_ONLY: u16 = 0x0400;
 }
+
+/// C++ `AchievementFlags::ACHIEVEMENT_FLAG_COUNTER` (`DBCEnums.h:84`): statistic counter, never earned.
+const ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP: i32 = 0x0000_0001;
+/// C++ `AchievementFaction` (`DBCEnums.h:75-80`).
+const ACHIEVEMENT_FACTION_HORDE_LIKE_CPP: i8 = 0;
+const ACHIEVEMENT_FACTION_ALLIANCE_LIKE_CPP: i8 = 1;
+/// C++ `CriteriaFlags::ResetOnStart` (`DBCEnums.h:454`).
+const CRITERIA_FLAG_RESET_ON_START_LIKE_CPP: i32 = 0x02;
 
 /// C++ `CriteriaTreeOperator` (`DBCEnums.h:734-744`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +116,94 @@ impl CriteriaTreeCatalogLikeCpp {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Build a complete indexed [`CriteriaTreeCatalogLikeCpp`] directly from 3.4.3 DB2 stores
+    /// (`Achievement.db2`, `Criteria.db2`, `CriteriaTree.db2`), matching C++ `CriteriaMgr::LoadCriteriaList`
+    /// (`CriteriaHandler.cpp`, `AchievementMgr.cpp:101-125`).
+    #[must_use]
+    pub fn from_db2_stores_like_cpp(
+        achievements: &AchievementStore,
+        criteria: &CriteriaStore,
+        trees: &CriteriaTreeStore,
+    ) -> Self {
+        let mut catalog = Self::new();
+
+        // Map root `CriteriaTree` ID -> `(achievement_id, faction)` for completable achievements
+        // (skipping `ACHIEVEMENT_FLAG_COUNTER` statistic-only rows per `AchievementMgr.cpp:124`).
+        let mut achievement_by_tree_id: HashMap<u32, (u32, i8)> = HashMap::new();
+        for ach in achievements.entries() {
+            if ach.criteria_tree == 0 || (ach.flags & ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP) != 0 {
+                continue;
+            }
+            achievement_by_tree_id.insert(ach.criteria_tree, (ach.id, ach.faction));
+        }
+
+        // Sort deterministically by ID for reproducible lookup vectors.
+        let mut criteria_rows: Vec<_> = criteria.entries().collect();
+        criteria_rows.sort_by_key(|row| row.id);
+        for row in criteria_rows {
+            let Some(criteria_type) =
+                u16::try_from(row.criteria_type).ok().and_then(CriteriaTypeLikeCpp::from_u16)
+            else {
+                continue;
+            };
+            catalog.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+                id: row.id,
+                criteria_type,
+                asset: row.asset.max(0) as u32,
+                start_event: u8::try_from(row.start_event).unwrap_or(0),
+                start_asset: row.start_asset.max(0) as u32,
+                start_timer_secs: u32::from(row.start_timer),
+                fail_event: u8::try_from(row.fail_event).unwrap_or(0),
+                fail_asset: row.fail_asset.max(0) as u32,
+                reset_on_start: (row.flags & CRITERIA_FLAG_RESET_ON_START_LIKE_CPP) != 0,
+            });
+        }
+
+        // Sort CriteriaTree nodes by `(order_index, id)` matching C++ `CriteriaMgr` child ordering.
+        let mut tree_rows: Vec<_> = trees.entries().collect();
+        tree_rows.sort_by_key(|row| (row.order_index, row.id));
+        for row in tree_rows {
+            let Some(operator) =
+                u8::try_from(row.operator).ok().and_then(CriteriaTreeOperatorLikeCpp::from_u8)
+            else {
+                continue;
+            };
+            let mut flags = (row.flags as u32 & 0xFFFF) as u16;
+            let achievement_id = match achievement_by_tree_id.get(&row.id).copied() {
+                Some((ach_id, faction)) => {
+                    if faction == ACHIEVEMENT_FACTION_HORDE_LIKE_CPP {
+                        flags |= criteria_tree_flags::HORDE_ONLY;
+                    } else if faction == ACHIEVEMENT_FACTION_ALLIANCE_LIKE_CPP {
+                        flags |= criteria_tree_flags::ALLIANCE_ONLY;
+                    }
+                    Some(ach_id)
+                }
+                None => None,
+            };
+            catalog.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+                id: row.id,
+                parent_id: row.parent,
+                criteria_id: (row.criteria_id != 0).then_some(row.criteria_id),
+                operator,
+                amount: u64::from(row.amount),
+                flags,
+                achievement_id,
+            });
+        }
+
+        catalog
+    }
+
+    #[must_use]
+    pub fn criteria_count(&self) -> usize {
+        self.criteria.len()
+    }
+
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
     }
 
     pub fn insert_criteria_like_cpp(&mut self, entry: CriteriaEntryLikeCpp) {
@@ -749,5 +846,138 @@ mod tests {
         assert!(timer.tick_like_cpp(30_000).is_empty());
         assert_eq!(timer.tick_like_cpp(30_000), vec![101]);
         assert_eq!(timer.remaining_ms(101), None);
+    }
+
+    #[test]
+    fn from_db2_stores_builds_catalog_with_faction_gates_meta_cascade_and_counter_skip() {
+        use wow_data::progression_rewards::{
+            AchievementEntry, CriteriaEntry, CriteriaTreeEntry,
+        };
+
+        let mk_ach = |id, faction, flags, criteria_tree| AchievementEntry {
+            id,
+            description: String::new(),
+            title: format!("Ach {id}"),
+            reward: String::new(),
+            instance_id: -1,
+            faction,
+            supercedes: 0,
+            category: 92,
+            minimum_criteria: 0,
+            points: 10,
+            flags,
+            ui_order: 1,
+            icon_file_id: 0,
+            criteria_tree,
+            shares_criteria: 0,
+        };
+        let mk_crit = |id, ctype: CriteriaTypeLikeCpp, asset, timer, flags| CriteriaEntry {
+            id,
+            criteria_type: ctype as i16,
+            asset,
+            modifier_tree_id: 0,
+            start_event: if timer > 0 { 5 } else { 0 },
+            start_asset: if timer > 0 { asset } else { 0 },
+            start_timer: timer,
+            fail_event: 0,
+            fail_asset: 0,
+            flags,
+            eligibility_world_state_id: 0,
+            eligibility_world_state_value: 0,
+        };
+        let mk_tree = |id, criteria_id| CriteriaTreeEntry {
+            id,
+            description: String::new(),
+            parent: 0,
+            amount: 1,
+            operator: CriteriaTreeOperatorLikeCpp::Complete as i32,
+            criteria_id,
+            order_index: 0,
+            flags: 0,
+        };
+
+        let achievements = AchievementStore::from_entries([
+            mk_ach(600, 1, 0, 5000), // Alliance-only
+            mk_ach(601, -1, 0, 5100), // Meta achievement
+            mk_ach(602, -1, ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP, 5200), // Statistic counter
+        ]);
+        let criteria = CriteriaStore::from_entries([
+            mk_crit(700, CriteriaTypeLikeCpp::KillCreature, 36_597, 120, CRITERIA_FLAG_RESET_ON_START_LIKE_CPP),
+            mk_crit(701, CriteriaTypeLikeCpp::EarnAchievement, 600, 0, 0),
+        ]);
+        let trees = CriteriaTreeStore::from_entries([
+            mk_tree(5000, 700),
+            mk_tree(5100, 701),
+            mk_tree(5200, 700),
+        ]);
+
+        let cat = CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(
+            &achievements,
+            &criteria,
+            &trees,
+        );
+        assert_eq!(cat.criteria_count(), 2);
+        assert_eq!(cat.node_count(), 3);
+        assert!(cat.criteria(700).unwrap().reset_on_start);
+        assert_eq!(cat.node(5200).unwrap().achievement_id, None);
+
+        let mut horde = Player::new(None, false);
+        let horde_out = cat.evaluate_event_on_player_like_cpp(
+            &mut horde,
+            CriteriaTypeLikeCpp::KillCreature,
+            36_597,
+            1,
+            CriteriaProgressModeLikeCpp::Accumulate,
+            false,
+            10_000,
+        );
+        assert!(horde_out.achievements_earned.is_empty());
+
+        let mut ally = Player::new(None, false);
+        let ally_out = cat.evaluate_event_on_player_like_cpp(
+            &mut ally,
+            CriteriaTypeLikeCpp::KillCreature,
+            36_597,
+            1,
+            CriteriaProgressModeLikeCpp::Accumulate,
+            true,
+            10_000,
+        );
+        assert_eq!(ally_out.achievements_earned, vec![600, 601]);
+    }
+
+    #[test]
+    fn from_real_343_db2_stores_awards_wotlk_level_10_achievement_when_fixture_present() {
+        let data_dir = "/home/server/woltk-server-core/Data";
+        let locale = "esES";
+        let dbc_dir = std::path::Path::new(data_dir).join("dbc").join(locale);
+        if !dbc_dir.join("Achievement.db2").exists()
+            || !dbc_dir.join("Criteria.db2").exists()
+            || !dbc_dir.join("CriteriaTree.db2").exists()
+        {
+            return;
+        }
+        let ach = AchievementStore::load(data_dir, locale).expect("Achievement.db2");
+        let crit = CriteriaStore::load(data_dir, locale).expect("Criteria.db2");
+        let tree = CriteriaTreeStore::load(data_dir, locale).expect("CriteriaTree.db2");
+        let cat = CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(&ach, &crit, &tree);
+        assert!(cat.criteria_count() > 500);
+        assert!(cat.node_count() > 1000);
+
+        let mut player = Player::new(None, false);
+        let out = cat.evaluate_event_on_player_like_cpp(
+            &mut player,
+            CriteriaTypeLikeCpp::ReachLevel,
+            0,
+            10,
+            CriteriaProgressModeLikeCpp::Highest,
+            true,
+            1_700_000_000,
+        );
+        assert!(
+            out.achievements_earned.contains(&6),
+            "expected Level 10 (6) to be earned from real 3.4.3 DB2 stores, got {:?}",
+            out.achievements_earned
+        );
     }
 }

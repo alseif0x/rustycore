@@ -413,8 +413,10 @@ fn load_progression_rewards_db2_subbatch_when_fixtures_exist() {
         };
     }
 
+    load_if_exists!("Achievement.db2", AchievementStore);
     load_if_exists!("Achievement_Category.db2", AchievementCategoryStore);
     load_if_exists!("ContentTuning.db2", ContentTuningStore);
+    load_if_exists!("Criteria.db2", CriteriaStore);
     load_if_exists!("CriteriaTree.db2", CriteriaTreeStore);
     load_if_exists!("Curve.db2", CurveStore);
     load_if_exists!("CurvePoint.db2", CurvePointStore);
@@ -454,4 +456,79 @@ fn quest_money_reward_level_80_pallet_array_matches_cpp_fixture() {
     assert_eq!(row.difficulty[5], 74_000);
     assert_eq!(row.difficulty[7], 222_000);
     assert_eq!(row.difficulty[8], 296_000);
+}
+
+#[test]
+fn achievement_and_criteria_stores_roundtrip_entries_and_load_343_db2_fixtures() {
+    let ach_store = AchievementStore::from_entries([AchievementEntry {
+        id: 6,
+        description: "Reach level 10.".to_string(),
+        title: "Level 10".to_string(),
+        reward: String::new(),
+        instance_id: -1,
+        faction: -1,
+        supercedes: 0,
+        category: 92,
+        minimum_criteria: 0,
+        points: 10,
+        flags: 0,
+        ui_order: 1,
+        icon_file_id: 236_577,
+        criteria_tree: 100,
+        shares_criteria: 0,
+    }]);
+    assert_eq!(ach_store.entries().count(), 1);
+    assert_eq!(ach_store.get(6).unwrap().criteria_tree, 100);
+
+    let crit_store = CriteriaStore::from_entries([CriteriaEntry {
+        id: 3437,
+        criteria_type: 5,
+        asset: 0,
+        modifier_tree_id: 0,
+        start_event: 0,
+        start_asset: 0,
+        start_timer: 0,
+        fail_event: 0,
+        fail_asset: 0,
+        flags: 0x02,
+        eligibility_world_state_id: 0,
+        eligibility_world_state_value: 0,
+    }]);
+    assert_eq!(crit_store.entries().count(), 1);
+    assert_eq!(crit_store.get(3437).unwrap().criteria_type, 5);
+
+    let data_dir = "/home/server/woltk-server-core/Data";
+    let locale = "esES";
+    let dbc_dir = Path::new(data_dir).join("dbc").join(locale);
+    if !dbc_dir.join("Achievement.db2").exists() || !dbc_dir.join("Criteria.db2").exists() {
+        return;
+    }
+
+    let real_ach = AchievementStore::load(data_dir, locale).expect("load Achievement.db2");
+    let real_crit = CriteriaStore::load(data_dir, locale).expect("load Criteria.db2");
+    let real_tree = CriteriaTreeStore::load(data_dir, locale).expect("load CriteriaTree.db2");
+
+    // Verify canonical WotLK 3.4.3 Level 10 (6) and Level 80 (13) achievements link into CriteriaTree & Criteria.
+    let lvl10 = real_ach.get(6).expect("Achievement 6 (Level 10)");
+    assert_eq!(lvl10.points, 10);
+    assert_eq!(lvl10.faction, -1);
+    assert!(lvl10.criteria_tree > 0);
+    let root_tree = real_tree
+        .get(lvl10.criteria_tree)
+        .expect("CriteriaTree root for Achievement 6");
+    let has_linked_child = real_tree.entries().any(|t| {
+        (t.id == root_tree.id || t.parent == root_tree.id)
+            && t.criteria_id != 0
+            && real_crit.get(t.criteria_id).is_some()
+    });
+    assert!(
+        has_linked_child,
+        "Achievement 6 criteria_tree {} must resolve to at least one Criteria.db2 row",
+        lvl10.criteria_tree
+    );
+
+    let lvl80 = real_ach.get(13).expect("Achievement 13 (Level 80)");
+    assert_eq!(lvl80.points, 10);
+    assert!(lvl80.criteria_tree > 0);
+    assert!(!real_crit.is_empty());
 }

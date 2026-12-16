@@ -68,6 +68,53 @@ pub enum CriteriaTypeLikeCpp {
     DefeatDungeonEncounter = 165,
 }
 
+impl CriteriaTypeLikeCpp {
+    /// Convert raw 3.4.3 `Criteria.db2` `Type` value into [`CriteriaTypeLikeCpp`].
+    #[must_use]
+    pub const fn from_u16(raw: u16) -> Option<Self> {
+        match raw {
+            0 => Some(Self::KillCreature),
+            1 => Some(Self::WinBattleground),
+            5 => Some(Self::ReachLevel),
+            7 => Some(Self::SkillRaised),
+            8 => Some(Self::EarnAchievement),
+            9 => Some(Self::CompleteQuestsCount),
+            11 => Some(Self::CompleteQuestsInZone),
+            12 => Some(Self::CurrencyGained),
+            13 => Some(Self::DamageDealt),
+            14 => Some(Self::CompleteDailyQuest),
+            15 => Some(Self::ParticipateInBattleground),
+            16 => Some(Self::DieOnMap),
+            17 => Some(Self::DieAnywhere),
+            27 => Some(Self::CompleteQuest),
+            28 => Some(Self::BeSpellTarget),
+            29 => Some(Self::CastSpell),
+            32 => Some(Self::WinArena),
+            34 => Some(Self::LearnOrKnowSpell),
+            35 => Some(Self::EarnHonorableKill),
+            36 => Some(Self::AcquireItem),
+            40 => Some(Self::AchieveSkillStep),
+            41 => Some(Self::UseItem),
+            42 => Some(Self::LootItem),
+            43 => Some(Self::RevealWorldMapOverlay),
+            46 => Some(Self::ReputationGained),
+            47 => Some(Self::TotalExaltedFactions),
+            55 => Some(Self::HealingDone),
+            56 => Some(Self::DeliveredKillingBlow),
+            67 => Some(Self::MoneyLootedFromCreatures),
+            76 => Some(Self::WinDuel),
+            77 => Some(Self::LoseDuel),
+            78 => Some(Self::KillAnyCreature),
+            86 => Some(Self::MostMoneyOwned),
+            87 => Some(Self::TotalReveredFactions),
+            88 => Some(Self::TotalHonoredFactions),
+            97 => Some(Self::DefeatDungeonEncounterWhileEligibleForLoot),
+            165 => Some(Self::DefeatDungeonEncounter),
+            _ => None,
+        }
+    }
+}
+
 /// C++ `CriteriaHandler::ProgressType` (`CriteriaHandler.h`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CriteriaProgressModeLikeCpp {
@@ -765,5 +812,11 @@ mod tests {
         assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 70, 1), None);
         // Level 80 killing level 80 in a 4-player group = 31 honor.
         assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 80, 4), Some(31));
+        assert_eq!(CriteriaTypeLikeCpp::from_u16(5), Some(CriteriaTypeLikeCpp::ReachLevel));
+        assert_eq!(
+            CriteriaTypeLikeCpp::from_u16(165),
+            Some(CriteriaTypeLikeCpp::DefeatDungeonEncounter)
+        );
+        assert_eq!(CriteriaTypeLikeCpp::from_u16(999), None);
     }
 }

@@ -56,6 +56,7 @@ pub mod migration;
 pub mod module_state;
 pub mod packet_spoof_ban_adapter;
 pub mod params;
+pub mod periodic_quest_reset_adapter;
 pub mod persistence_trace;
 pub mod player;
 pub mod player_trade_adapter;
@@ -149,6 +150,7 @@ pub use arena_and_pet_adapter::{
 pub use auction_adapter::MariaDbAuctionHousePersistenceAdapterLikeCpp;
 pub use guild_adapter::MariaDbGuildPersistenceAdapterLikeCpp;
 pub use mail_adapter::MariaDbPlayerMailPersistenceAdapterLikeCpp;
+pub use periodic_quest_reset_adapter::MariaDbPeriodicQuestResetAdapterLikeCpp;
 pub use player_trade_adapter::MariaDbPlayerTradePersistenceAdapterLikeCpp;
 pub use query_holder::{SqlQueryHolder, SqlQueryHolderResult};
 pub use quest::MariaDbQuestCatalogPersistenceAdapterLikeCpp;

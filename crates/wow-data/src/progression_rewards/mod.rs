@@ -39,6 +39,9 @@ macro_rules! db2_store {
             pub fn get(&self, id: u32) -> Option<&$entry> {
                 self.entries.get(&id)
             }
+            pub fn entries(&self) -> impl Iterator<Item = &$entry> {
+                self.entries.values()
+            }
             pub fn len(&self) -> usize {
                 self.entries.len()
             }
@@ -49,9 +52,13 @@ macro_rules! db2_store {
     };
 }
 
+db2_store!(AchievementStore, AchievementEntry);
+
 db2_store!(AchievementCategoryStore, AchievementCategoryEntry);
 
 db2_store!(ContentTuningStore, ContentTuningEntry);
+
+db2_store!(CriteriaStore, CriteriaEntry);
 
 db2_store!(CriteriaTreeStore, CriteriaTreeEntry);
 
@@ -110,9 +117,13 @@ macro_rules! impl_from_entries {
     };
 }
 
+impl_from_entries!(AchievementStore, AchievementEntry);
+
 impl_from_entries!(AchievementCategoryStore, AchievementCategoryEntry);
 
 impl_from_entries!(ContentTuningStore, ContentTuningEntry);
+
+impl_from_entries!(CriteriaStore, CriteriaEntry);
 
 impl_from_entries!(CriteriaTreeStore, CriteriaTreeEntry);
 
