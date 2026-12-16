@@ -242,6 +242,117 @@ pub async fn set_pet_slot_durable_like_cpp(
     result
 }
 
+// ============================================================================
+// WotLK 3.4.3 Hunter Pet Talent Progression & Reset Engine (`Pet.cpp`)
+// ============================================================================
+
+/// Exact WotLK 3.4.3 `Pet::GetMaxTalentPointsForLevel`:
+/// 0 below level 20, `(level - 16) / 4` (1 at 20 .. 16 at 80), plus +4 for Beast Mastery (`53270`).
+#[must_use]
+pub const fn pet_max_talent_points_for_level_like_cpp(
+    pet_level: u8,
+    has_beast_mastery: bool,
+) -> u8 {
+    let base = if pet_level < 20 {
+        0
+    } else {
+        (pet_level.saturating_sub(16)) / 4
+    };
+    let bonus = if has_beast_mastery && pet_level >= 20 {
+        4
+    } else {
+        0
+    };
+    base.saturating_add(bonus)
+}
+
+/// Exact WotLK 3.4.3 `Pet::resetTalentsCost` scaling table (10s -> 50s -> 1g -> ... -> 10g cap).
+#[must_use]
+pub const fn pet_talent_reset_cost_copper_like_cpp(reset_count: u32) -> u32 {
+    match reset_count {
+        0 => 1_000,   // 10s
+        1 => 5_000,   // 50s
+        2 => 10_000,  // 1g
+        3 => 20_000,  // 2g
+        4 => 30_000,  // 3g
+        5 => 40_000,  // 4g
+        6 => 50_000,  // 5g
+        7 => 60_000,  // 6g
+        8 => 70_000,  // 7g
+        9 => 80_000,  // 8g
+        10 => 90_000, // 9g
+        _ => 100_000, // 10g cap
+    }
+}
+
+/// Canonical per-pet learned talent tracker (`Pet::_learnPetTalent` / `Pet::resetTalents`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PetTalentStateLikeCpp {
+    /// `(talent_id, current_rank, spell_id)` entries learned by this pet.
+    pub learned: Vec<(u32, u8, u32)>,
+    pub reset_count: u32,
+}
+
+impl PetTalentStateLikeCpp {
+    #[must_use]
+    pub fn spent_points_like_cpp(&self) -> u8 {
+        self.learned
+            .iter()
+            .fold(0u8, |acc, &(_, rank, _)| acc.saturating_add(rank))
+    }
+
+    #[must_use]
+    pub fn remaining_points_like_cpp(&self, pet_level: u8, has_beast_mastery: bool) -> u8 {
+        pet_max_talent_points_for_level_like_cpp(pet_level, has_beast_mastery)
+            .saturating_sub(self.spent_points_like_cpp())
+    }
+
+    /// Learn `new_rank` (1-based) of `talent_id` granting `spell_id` if within WotLK point cap.
+    /// Returns `Some(replaced_prev_spell_id)` on success, `None` if rejected.
+    pub fn learn_talent_rank_like_cpp(
+        &mut self,
+        talent_id: u32,
+        new_rank: u8,
+        spell_id: u32,
+        pet_level: u8,
+        has_beast_mastery: bool,
+    ) -> Option<Option<u32>> {
+        if talent_id == 0 || new_rank == 0 || spell_id == 0 {
+            return None;
+        }
+        let max_pts = pet_max_talent_points_for_level_like_cpp(pet_level, has_beast_mastery);
+        let current_spent = self.spent_points_like_cpp();
+        if let Some(existing) = self.learned.iter_mut().find(|row| row.0 == talent_id) {
+            if new_rank <= existing.1 {
+                return None;
+            }
+            let delta = new_rank - existing.1;
+            if current_spent.saturating_add(delta) > max_pts {
+                return None;
+            }
+            let prev_spell = existing.2;
+            existing.1 = new_rank;
+            existing.2 = spell_id;
+            Some(Some(prev_spell))
+        } else {
+            if current_spent.saturating_add(new_rank) > max_pts {
+                return None;
+            }
+            self.learned.push((talent_id, new_rank, spell_id));
+            Some(None)
+        }
+    }
+
+    /// Reset all learned pet talents; returns removed talent spell IDs and increments `reset_count`.
+    pub fn reset_talents_like_cpp(&mut self, increment_reset_cost: bool) -> Vec<u32> {
+        let removed: Vec<u32> = self.learned.drain(..).map(|(_, _, spell)| spell).collect();
+        if !removed.is_empty() && increment_reset_cost {
+            self.reset_count = self.reset_count.saturating_add(1);
+        }
+        removed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -411,5 +522,38 @@ mod tests {
         assert_eq!(r3, PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP);
         assert!(stable.active_pets[0].is_none());
         assert_eq!(stable.stabled_pets[1].as_ref().unwrap().pet_number, 202);
+    }
+
+    #[test]
+    fn wotlk_pet_talent_points_learning_and_reset_cost_match_cpp() {
+        assert_eq!(pet_max_talent_points_for_level_like_cpp(19, false), 0);
+        assert_eq!(pet_max_talent_points_for_level_like_cpp(20, false), 1);
+        assert_eq!(pet_max_talent_points_for_level_like_cpp(80, false), 16);
+        assert_eq!(pet_max_talent_points_for_level_like_cpp(80, true), 20);
+        assert_eq!(pet_talent_reset_cost_copper_like_cpp(0), 1_000);
+        assert_eq!(pet_talent_reset_cost_copper_like_cpp(2), 10_000);
+        assert_eq!(pet_talent_reset_cost_copper_like_cpp(99), 100_000);
+
+        let mut talents = PetTalentStateLikeCpp::default();
+        assert_eq!(
+            talents.learn_talent_rank_like_cpp(2100, 1, 53_182, 20, false),
+            Some(None)
+        );
+        // Level 20 without BM only has 1 point -> rank 2 rejected.
+        assert_eq!(
+            talents.learn_talent_rank_like_cpp(2100, 2, 53_183, 20, false),
+            None
+        );
+        // At level 80, rank 2 upgrades cleanly returning replaced spell 53182.
+        assert_eq!(
+            talents.learn_talent_rank_like_cpp(2100, 2, 53_183, 80, true),
+            Some(Some(53_182))
+        );
+        assert_eq!(talents.spent_points_like_cpp(), 2);
+        assert_eq!(talents.remaining_points_like_cpp(80, true), 18);
+        let removed = talents.reset_talents_like_cpp(true);
+        assert_eq!(removed, vec![53_183]);
+        assert_eq!(talents.reset_count, 1);
+        assert_eq!(talents.spent_points_like_cpp(), 0);
     }
 }

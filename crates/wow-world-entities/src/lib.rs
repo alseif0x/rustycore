@@ -326,8 +326,9 @@ pub use pet_stable_ops::{
     PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP, PET_STABLE_RESULT_INVALID_SLOT_LIKE_CPP,
     PET_STABLE_RESULT_NO_PET_LIKE_CPP, PET_STABLE_RESULT_NOT_ENOUGH_MONEY_LIKE_CPP,
     PET_STABLE_RESULT_STABLE_SUCCESS_LIKE_CPP, PET_STABLE_RESULT_UNSTABLE_SUCCESS_LIKE_CPP,
-    PET_STABLE_TOTAL_SLOTS_LIKE_CPP, hydrate_player_pet_stable_from_db_like_cpp,
-    persist_row_to_stable_row_like_cpp, set_pet_slot_durable_like_cpp,
-    set_pet_slot_with_port_like_cpp,
+    PET_STABLE_TOTAL_SLOTS_LIKE_CPP, PetTalentStateLikeCpp,
+    hydrate_player_pet_stable_from_db_like_cpp, persist_row_to_stable_row_like_cpp,
+    pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
+    set_pet_slot_durable_like_cpp, set_pet_slot_with_port_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

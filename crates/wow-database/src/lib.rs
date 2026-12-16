@@ -145,7 +145,7 @@ pub use player::{
 };
 pub use arena_and_pet_adapter::{
     MariaDbArenaTeamPersistenceAdapterLikeCpp, MariaDbBattlegroundDataPersistenceAdapterLikeCpp,
-    MariaDbPetStablePersistenceAdapterLikeCpp,
+    MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp, MariaDbPetStablePersistenceAdapterLikeCpp,
 };
 pub use auction_adapter::MariaDbAuctionHousePersistenceAdapterLikeCpp;
 pub use guild_adapter::MariaDbGuildPersistenceAdapterLikeCpp;
