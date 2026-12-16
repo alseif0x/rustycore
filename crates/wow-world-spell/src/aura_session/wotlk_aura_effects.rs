@@ -56,6 +56,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub power_regen_pct_bonus: i32,
     pub max_power_pct_bonus: i32,
     pub max_health_pct_bonus: i32,
+    pub parry_pct_bonus: i32,
+    pub dodge_pct_bonus: i32,
+    pub block_pct_bonus: i32,
+    pub weapon_crit_pct_bonus: i32,
+    pub spell_hit_pct_bonus: i32,
+    pub spell_crit_pct_bonus: i32,
+    pub attack_power_bonus: i32,
+    pub offhand_damage_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -78,6 +86,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             power_regen_pct_bonus: 0,
             max_power_pct_bonus: 0,
             max_health_pct_bonus: 0,
+            parry_pct_bonus: 0,
+            dodge_pct_bonus: 0,
+            block_pct_bonus: 0,
+            weapon_crit_pct_bonus: 0,
+            spell_hit_pct_bonus: 0,
+            spell_crit_pct_bonus: 0,
+            attack_power_bonus: 0,
+            offhand_damage_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -133,6 +149,31 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT => {
                 self.max_health_pct_bonus = self.max_health_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_PARRY_PERCENT => {
+                self.parry_pct_bonus = self.parry_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DODGE_PERCENT => {
+                self.dodge_pct_bonus = self.dodge_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BLOCK_PERCENT => {
+                self.block_pct_bonus = self.block_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_WEAPON_CRIT_PERCENT => {
+                self.weapon_crit_pct_bonus = self.weapon_crit_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPELL_HIT_CHANCE => {
+                self.spell_hit_pct_bonus = self.spell_hit_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPELL_CRIT_CHANCE => {
+                self.spell_crit_pct_bonus = self.spell_crit_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACK_POWER => {
+                self.attack_power_bonus = self.attack_power_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT => {
+                self.offhand_damage_pct_bonus =
+                    self.offhand_damage_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -376,5 +417,23 @@ mod tests {
         assert_eq!(s.power_regen_pct_bonus, 25);
         assert_eq!(s.max_power_pct_bonus, 10);
         assert_eq!(s.max_health_pct_bonus, 20);
+
+        // Batch 4 WotLK combat stat auras: parry/dodge/block/crit/hit/AP/offhand dmg.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_PARRY_PERCENT, 5);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DODGE_PERCENT, 4);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BLOCK_PERCENT, 8);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_WEAPON_CRIT_PERCENT, 3);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SPELL_HIT_CHANCE, 6);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SPELL_CRIT_CHANCE, 7);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACK_POWER, 550);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT, 50);
+        assert_eq!(s.parry_pct_bonus, 5);
+        assert_eq!(s.dodge_pct_bonus, 4);
+        assert_eq!(s.block_pct_bonus, 8);
+        assert_eq!(s.weapon_crit_pct_bonus, 3);
+        assert_eq!(s.spell_hit_pct_bonus, 6);
+        assert_eq!(s.spell_crit_pct_bonus, 7);
+        assert_eq!(s.attack_power_bonus, 550);
+        assert_eq!(s.offhand_damage_pct_bonus, 50);
     }
 }

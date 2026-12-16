@@ -98,6 +98,8 @@ pub const SPELL_AURA_MOD_DODGE_PERCENT: i32 = 49;
 pub const SPELL_AURA_MOD_BLOCK_PERCENT: i32 = 51;
 pub const SPELL_AURA_MOD_WEAPON_CRIT_PERCENT: i32 = 52;
 pub const SPELL_AURA_MOD_HIT_CHANCE: i32 = 54;
+/// C++ `AuraType::SPELL_AURA_MOD_SPELL_HIT_CHANCE` (`SpellAuraDefines.h:150`).
+pub const SPELL_AURA_MOD_SPELL_HIT_CHANCE: i32 = 55;
 pub const SPELL_AURA_TRANSFORM: i32 = 56;
 pub const SPELL_AURA_MOD_SPELL_CRIT_CHANCE: i32 = 57;
 /// C++ `AuraType::SPELL_AURA_MOD_CRIT_PCT` (`SpellAuraDefines.h:385`): flat

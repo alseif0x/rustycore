@@ -253,18 +253,8 @@ impl ServerPacket for WorldServerInfo {
 
 // ── InitialSetup (SMSG 0x2580) ─────────────────────────────────────
 
-/// Account-wide achievement criteria. Empty for fresh accounts.
-pub struct AllAccountCriteria;
-
-impl ServerPacket for AllAccountCriteria {
-    const OPCODE: ServerOpcodes = ServerOpcodes::AllAccountCriteria;
-
-    fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_int32(0); // Progress.Count
-    }
-}
-
-// ── AllAchievementData (SMSG 0x2570) ─────────────────────────────────
+// ── AllAchievementData (SMSG 0x2570) & AllAccountCriteria (SMSG 0x2571) ─
+// Implemented in `achievement.rs`.
 
 // ── DbQueryBulk (CMSG 0x35e5) ─────────────────────────────────────
 

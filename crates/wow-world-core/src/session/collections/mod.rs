@@ -16,8 +16,11 @@ pub use achievements_runtime::{
     xp_gray_level_like_cpp,
 };
 pub use criteria_loader::{
-    hydrate_session_pet_stable_from_directory_like_cpp,
+    ACHIEVEMENT_FLAG_ACCOUNT_LIKE_CPP, AccountCriteriaEvaluationOutcomeLikeCpp,
+    build_all_account_criteria_packet_like_cpp, collect_account_criteria_ids_from_db2_like_cpp,
+    evaluate_account_criteria_event_like_cpp, hydrate_session_pet_stable_from_directory_like_cpp,
     load_criteria_tree_catalog_from_data_dir_like_cpp,
+    persist_player_achievements_and_criteria_like_cpp,
 };
 pub use criteria_tree::{
     CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
