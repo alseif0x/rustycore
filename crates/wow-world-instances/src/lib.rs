@@ -12,6 +12,7 @@ mod binding;
 mod boss_encounters;
 mod boss_encounters_dungeons;
 mod boss_encounters_icc_ulduar;
+mod boss_encounters_naxx_toc;
 mod boss_encounters_ulduar_toc;
 mod constants;
 mod contracts;
@@ -50,6 +51,9 @@ mod battleground_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_tests.rs"]
 mod boss_encounter_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_naxx_toc_tests.rs"]
+mod boss_encounter_naxx_toc_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_wings_tests.rs"]
 mod boss_encounter_wings_tests;
@@ -157,6 +161,19 @@ pub use boss_encounters_dungeons::{
     NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
     NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
     SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+};
+pub use boss_encounters_naxx_toc::{
+    BOSS_ID_FACTION_CHAMPIONS_LIKE_CPP, BOSS_ID_FOUR_HORSEMEN_LIKE_CPP, BOSS_ID_HEIGAN_LIKE_CPP,
+    BOSS_ID_LOATHEB_LIKE_CPP, BOSS_ID_NORTHREND_BEASTS_LIKE_CPP, BOSS_ID_SAPPHIRON_LIKE_CPP,
+    BOSS_ID_THADDIUS_LIKE_CPP, BOSS_ID_TWIN_VALKYR_LIKE_CPP,
+    NPC_FACTION_CHAMPIONS_CONTROLLER_LIKE_CPP, NPC_FEUGEN_LIKE_CPP,
+    NPC_FOUR_HORSEMEN_BARON_LIKE_CPP, NPC_FOUR_HORSEMEN_LADY_LIKE_CPP,
+    NPC_FOUR_HORSEMEN_SIR_LIKE_CPP, NPC_FOUR_HORSEMEN_THANE_LIKE_CPP, NPC_HEIGAN_LIKE_CPP,
+    NPC_LOATHEB_LIKE_CPP, NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP,
+    NPC_NORTHREND_BEASTS_DREADSCALE_LIKE_CPP, NPC_NORTHREND_BEASTS_GORMOK_LIKE_CPP,
+    NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP, NPC_SAPPHIRON_LIKE_CPP, NPC_STALAGG_LIKE_CPP,
+    NPC_THADDIUS_LIKE_CPP, NPC_TWIN_VALKYR_EYDIS_LIKE_CPP, NPC_TWIN_VALKYR_FJOLA_LIKE_CPP,
+    NaxxTocTimer, WotlkNaxxTocBossEncounterLikeCpp,
 };
 pub use boss_encounters_icc_ulduar::{
     BOSS_ID_DEATHBRINGER_SAURFANG_LIKE_CPP, BOSS_ID_FLAME_LEVIATHAN_LIKE_CPP,
