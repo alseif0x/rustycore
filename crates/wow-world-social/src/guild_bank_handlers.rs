@@ -169,7 +169,25 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_buy_tab_like_cpp(packet.banker, packet.bank_tab);
+        if self.guild_bank_buy_tab_like_cpp(packet.banker, packet.bank_tab)
+            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
+            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
+            && let Some(g) = reg.get_by_id(guild_id)
+        {
+            let ev = g.bank_money_log.back().map(|e| {
+                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
+                    log_guid: e.log_guid,
+                    tab_id: e.tab_id,
+                    event_type: e.event_type as u8,
+                    player_guid_low: e.player_guid.counter() as u64,
+                    item_or_money: e.item_or_money,
+                    item_stack_count: e.item_stack_count,
+                    dest_tab_id: e.dest_tab_id,
+                    timestamp: e.timestamp,
+                }
+            });
+            self.persist_buy_bank_tab(guild_id, packet.bank_tab, ev).await;
+        }
     }
 
     /// CMSG_GUILD_BANK_UPDATE_TAB — rename/update a guild-bank tab.
@@ -187,12 +205,13 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_update_tab_like_cpp(
-            packet.banker,
-            packet.bank_tab,
-            packet.name,
-            packet.icon,
-        );
+        let name = packet.name.clone();
+        let icon = packet.icon.clone();
+        if self.guild_bank_update_tab_like_cpp(packet.banker, packet.bank_tab, packet.name, packet.icon)
+            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
+        {
+            self.persist_bank_tab_info(guild_id, packet.bank_tab, name, icon).await;
+        }
     }
 
     /// CMSG_GUILD_BANK_DEPOSIT_MONEY — deposit player money into the guild bank.
@@ -210,7 +229,25 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_money_move_like_cpp(packet.banker, true, packet.money);
+        if self.guild_bank_money_move_like_cpp(packet.banker, true, packet.money)
+            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
+            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
+            && let Some(g) = reg.get_by_id(guild_id)
+        {
+            let ev = g.bank_money_log.back().map(|e| {
+                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
+                    log_guid: e.log_guid,
+                    tab_id: e.tab_id,
+                    event_type: e.event_type as u8,
+                    player_guid_low: e.player_guid.counter() as u64,
+                    item_or_money: e.item_or_money,
+                    item_stack_count: e.item_stack_count,
+                    dest_tab_id: e.dest_tab_id,
+                    timestamp: e.timestamp,
+                }
+            });
+            self.persist_bank_money(guild_id, g.bank_money, None, ev).await;
+        }
     }
 
     /// CMSG_GUILD_BANK_WITHDRAW_MONEY — withdraw money from the guild bank.
@@ -228,7 +265,31 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_money_move_like_cpp(packet.banker, false, packet.money);
+        if self.guild_bank_money_move_like_cpp(packet.banker, false, packet.money)
+            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
+            && let Some(actor_guid) = self.hub.shared().core.player_guid()
+            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
+            && let Some(g) = reg.get_by_id(guild_id)
+        {
+            let withdraw_row = g
+                .members
+                .get(&actor_guid)
+                .map(|m| (actor_guid.counter() as u64, m.bank_withdraw_money));
+            let ev = g.bank_money_log.back().map(|e| {
+                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
+                    log_guid: e.log_guid,
+                    tab_id: e.tab_id,
+                    event_type: e.event_type as u8,
+                    player_guid_low: e.player_guid.counter() as u64,
+                    item_or_money: e.item_or_money,
+                    item_stack_count: e.item_stack_count,
+                    dest_tab_id: e.dest_tab_id,
+                    timestamp: e.timestamp,
+                }
+            });
+            self.persist_bank_money(guild_id, g.bank_money, withdraw_row, ev)
+                .await;
+        }
     }
 
     /// CMSG_GUILD_BANK_LOG_QUERY — request a guild-bank tab log.
@@ -282,7 +343,13 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_set_tab_text_like_cpp(packet.tab, packet.tab_text);
+        let text = packet.tab_text.clone();
+        if self.guild_bank_set_tab_text_like_cpp(packet.tab, packet.tab_text)
+            && let Ok(tab_id) = u8::try_from(packet.tab)
+            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
+        {
+            self.persist_bank_tab_text(guild_id, tab_id, text).await;
+        }
     }
 
     /// CMSG_AUTO_GUILD_BANK_ITEM — move from player inventory into a guild-bank slot.

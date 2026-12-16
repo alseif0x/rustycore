@@ -16,11 +16,28 @@ use wow_persistence::{
     LoadedGuildSnapshotLikeCpp,
 };
 use wow_social::guild::{
-    GUILD_BANK_MAX_TABS, Guild, GuildBankTabRight, GuildEmblemInfo, GuildEventLogEntry,
+    GUILD_BANK_MAX_SLOTS_LIKE_CPP, GUILD_BANK_MAX_TABS, GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP, Guild,
+    GuildBankEventLogTypeLikeCpp, GuildBankLogEntryLikeCpp, GuildBankSlotItemLikeCpp,
+    GuildBankTabLikeCpp, GuildBankTabRight, GuildEmblemInfo, GuildEventLogEntry,
     GuildEventLogType, GuildMember, GuildRankInfo, GuildRegistry, member_flags,
 };
 
 use crate::guild_handlers::GuildHandlerCxLikeCpp;
+
+fn decode_bank_event_log_type(raw: u8) -> Option<GuildBankEventLogTypeLikeCpp> {
+    match raw {
+        1 => Some(GuildBankEventLogTypeLikeCpp::DepositItem),
+        2 => Some(GuildBankEventLogTypeLikeCpp::WithdrawItem),
+        3 => Some(GuildBankEventLogTypeLikeCpp::MoveItem),
+        4 => Some(GuildBankEventLogTypeLikeCpp::DepositMoney),
+        5 => Some(GuildBankEventLogTypeLikeCpp::WithdrawMoney),
+        6 => Some(GuildBankEventLogTypeLikeCpp::RepairMoney),
+        7 => Some(GuildBankEventLogTypeLikeCpp::MoveItem2),
+        9 => Some(GuildBankEventLogTypeLikeCpp::BuySlot),
+        10 => Some(GuildBankEventLogTypeLikeCpp::CashFlowDeposit),
+        _ => None,
+    }
+}
 
 fn decode_event_log_type(raw: u8) -> Option<GuildEventLogType> {
     match raw {
@@ -74,9 +91,18 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
             });
     }
 
+    let mut withdraws_by_player: HashMap<u64, ([u32; GUILD_BANK_MAX_TABS], u64)> = HashMap::new();
+    for w in snapshot.member_withdraws {
+        withdraws_by_player.insert(w.player_guid_low, (w.tab_slots, w.money));
+    }
+
     let mut members_by_guild: HashMap<u64, BTreeMap<ObjectGuid, GuildMember>> = HashMap::new();
     for m in snapshot.members {
         let guid = ObjectGuid::create_player(realm_id, m.player_guid_low as i64);
+        let (withdraw_tabs, withdraw_money) = withdraws_by_player
+            .get(&m.player_guid_low)
+            .copied()
+            .unwrap_or(([0; GUILD_BANK_MAX_TABS], 0));
         members_by_guild.entry(m.guild_id).or_default().insert(
             guid,
             GuildMember {
@@ -94,10 +120,77 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
                 officer_note: m.officer_note,
                 logout_time: m.logout_time,
                 achievement_points: 0,
-                bank_withdraw_money: 0,
-                bank_withdraw_tab_slots: [0; GUILD_BANK_MAX_TABS],
+                bank_withdraw_money: withdraw_money,
+                bank_withdraw_tab_slots: withdraw_tabs,
             },
         );
+    }
+
+    let mut bank_tabs_by_guild: HashMap<u64, BTreeMap<u8, GuildBankTabLikeCpp>> = HashMap::new();
+    for t in snapshot.bank_tabs {
+        if usize::from(t.tab_id) >= GUILD_BANK_MAX_TABS {
+            continue;
+        }
+        bank_tabs_by_guild.entry(t.guild_id).or_default().insert(
+            t.tab_id,
+            GuildBankTabLikeCpp {
+                tab_id: t.tab_id,
+                name: t.name,
+                icon: t.icon,
+                text: t.text,
+                slots: BTreeMap::new(),
+                item_log: VecDeque::new(),
+            },
+        );
+    }
+    for item in snapshot.bank_items {
+        if usize::from(item.tab_id) >= GUILD_BANK_MAX_TABS
+            || item.slot_id >= GUILD_BANK_MAX_SLOTS_LIKE_CPP
+        {
+            continue;
+        }
+        if let Some(tab) = bank_tabs_by_guild
+            .get_mut(&item.guild_id)
+            .and_then(|tabs| tabs.get_mut(&item.tab_id))
+        {
+            tab.slots.insert(
+                item.slot_id,
+                GuildBankSlotItemLikeCpp {
+                    item_guid: ObjectGuid::create_item(realm_id, item.item_guid_low as i64),
+                    item_entry: item.item_entry,
+                    count: item.count.max(1),
+                    max_stack: item.count.max(1),
+                },
+            );
+        }
+    }
+    let mut bank_money_logs_by_guild: HashMap<u64, VecDeque<GuildBankLogEntryLikeCpp>> =
+        HashMap::new();
+    for ev in snapshot.bank_event_logs {
+        let Some(event_type) = decode_bank_event_log_type(ev.event_type) else {
+            continue;
+        };
+        let entry = GuildBankLogEntryLikeCpp {
+            log_guid: ev.log_guid,
+            tab_id: ev.tab_id,
+            event_type,
+            player_guid: ObjectGuid::create_player(realm_id, ev.player_guid_low as i64),
+            item_or_money: ev.item_or_money,
+            item_stack_count: ev.item_stack_count,
+            dest_tab_id: ev.dest_tab_id,
+            timestamp: ev.timestamp,
+        };
+        if ev.tab_id == GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP {
+            bank_money_logs_by_guild
+                .entry(ev.guild_id)
+                .or_default()
+                .push_back(entry);
+        } else if let Some(tab) = bank_tabs_by_guild
+            .get_mut(&ev.guild_id)
+            .and_then(|tabs| tabs.get_mut(&ev.tab_id))
+        {
+            tab.item_log.push_back(entry);
+        }
     }
 
     let mut logs_by_guild: HashMap<u64, VecDeque<GuildEventLogEntry>> = HashMap::new();
@@ -131,7 +224,7 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
     let mut loaded = 0usize;
     for g in snapshot.guilds {
         let leader_guid = ObjectGuid::create_player(realm_id, g.leader_guid_low as i64);
-        let guild = Guild::from_loaded(
+        let mut guild = Guild::from_loaded(
             g.guild_id,
             g.name,
             leader_guid,
@@ -151,6 +244,16 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
             members_by_guild.remove(&g.guild_id).unwrap_or_default(),
             logs_by_guild.remove(&g.guild_id).unwrap_or_default(),
         );
+        let tabs: Vec<GuildBankTabLikeCpp> = bank_tabs_by_guild
+            .remove(&g.guild_id)
+            .map(|m| m.into_values().collect())
+            .unwrap_or_default();
+        let money_log = bank_money_logs_by_guild
+            .remove(&g.guild_id)
+            .unwrap_or_default();
+        if !tabs.is_empty() || !money_log.is_empty() {
+            guild.hydrate_bank_state_like_cpp(tabs, money_log);
+        }
         registry.insert_loaded_guild(guild);
         loaded += 1;
     }
@@ -383,5 +486,174 @@ impl GuildHandlerCxLikeCpp<'_> {
                 .await;
             log_outcome("update_emblem", guild_id, outcome);
         }
+    }
+}
+
+impl<'a> crate::guild_bank_handlers::GuildBankHandlerCxLikeCpp<'a> {
+    fn guild_persistence_port(&self) -> Option<Arc<dyn GuildPersistencePortLikeCpp>> {
+        self.hub.shared().core.directory.guild_persistence.clone()
+    }
+
+    pub(crate) async fn persist_buy_bank_tab(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        event_log: Option<wow_persistence::GuildBankEventLogPersistRowLikeCpp>,
+    ) {
+        if let Some(port) = self.guild_persistence_port() {
+            let outcome = port
+                .buy_guild_bank_tab_like_cpp(guild_id, tab_id, event_log)
+                .await;
+            log_outcome("buy_guild_bank_tab", guild_id, outcome);
+        }
+    }
+
+    pub(crate) async fn persist_bank_tab_info(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        name: String,
+        icon: String,
+    ) {
+        if let Some(port) = self.guild_persistence_port() {
+            let outcome = port
+                .update_guild_bank_tab_info_like_cpp(guild_id, tab_id, name, icon)
+                .await;
+            log_outcome("update_guild_bank_tab_info", guild_id, outcome);
+        }
+    }
+
+    pub(crate) async fn persist_bank_tab_text(&self, guild_id: u64, tab_id: u8, text: String) {
+        if let Some(port) = self.guild_persistence_port() {
+            let outcome = port
+                .update_guild_bank_tab_text_like_cpp(guild_id, tab_id, text)
+                .await;
+            log_outcome("update_guild_bank_tab_text", guild_id, outcome);
+        }
+    }
+
+    pub(crate) async fn persist_bank_money(
+        &self,
+        guild_id: u64,
+        new_bank_money: u64,
+        member_withdraw_money: Option<(u64, u64)>,
+        event_log: Option<wow_persistence::GuildBankEventLogPersistRowLikeCpp>,
+    ) {
+        if let Some(port) = self.guild_persistence_port() {
+            let outcome = port
+                .update_guild_bank_money_like_cpp(
+                    guild_id,
+                    new_bank_money,
+                    member_withdraw_money,
+                    event_log,
+                )
+                .await;
+            log_outcome("update_guild_bank_money", guild_id, outcome);
+        }
+    }
+}
+
+#[cfg(test)]
+mod bank_hydration_tests {
+    use super::*;
+    use wow_persistence::{
+        LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
+        LoadedGuildBankTabRowLikeCpp, LoadedGuildMemberRowLikeCpp,
+        LoadedGuildMemberWithdrawRowLikeCpp, LoadedGuildRowLikeCpp,
+    };
+
+    #[test]
+    fn hydrate_guild_bank_tabs_items_logs_and_daily_withdrawals_like_cpp() {
+        let reg = GuildRegistry::new();
+        let snap = LoadedGuildSnapshotLikeCpp {
+            guilds: vec![LoadedGuildRowLikeCpp {
+                guild_id: 42,
+                name: "Argent Crusade".into(),
+                leader_guid_low: 1001,
+                emblem_style: 0,
+                emblem_color: 0,
+                border_style: 0,
+                border_color: 0,
+                background_color: 0,
+                info_text: String::new(),
+                motd: String::new(),
+                created_date: 1_700_000_000,
+                bank_money: 500_000,
+            }],
+            members: vec![LoadedGuildMemberRowLikeCpp {
+                guild_id: 42,
+                player_guid_low: 1001,
+                rank_id: 0,
+                public_note: String::new(),
+                officer_note: String::new(),
+                name: "Tirion".into(),
+                level: 80,
+                race_id: 1,
+                class_id: 2,
+                gender: 0,
+                zone_id: 4395,
+                account_id: 1,
+                logout_time: 1_700_000_000,
+            }],
+            bank_tabs: vec![LoadedGuildBankTabRowLikeCpp {
+                guild_id: 42,
+                tab_id: 0,
+                name: "Flasks".into(),
+                icon: "INV_Potion_01".into(),
+                text: "Raid consumes".into(),
+            }],
+            bank_items: vec![LoadedGuildBankItemRowLikeCpp {
+                guild_id: 42,
+                tab_id: 0,
+                slot_id: 3,
+                item_guid_low: 88_001,
+                item_entry: 46_377,
+                count: 20,
+            }],
+            bank_event_logs: vec![
+                LoadedGuildBankEventLogRowLikeCpp {
+                    guild_id: 42,
+                    log_guid: 1,
+                    tab_id: 0,
+                    event_type: 1,
+                    player_guid_low: 1001,
+                    item_or_money: 46_377,
+                    item_stack_count: 20,
+                    dest_tab_id: 0,
+                    timestamp: 1_700_000_100,
+                },
+                LoadedGuildBankEventLogRowLikeCpp {
+                    guild_id: 42,
+                    log_guid: 2,
+                    tab_id: GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP,
+                    event_type: 4,
+                    player_guid_low: 1001,
+                    item_or_money: 500_000,
+                    item_stack_count: 0,
+                    dest_tab_id: 0,
+                    timestamp: 1_700_000_200,
+                },
+            ],
+            member_withdraws: vec![LoadedGuildMemberWithdrawRowLikeCpp {
+                player_guid_low: 1001,
+                tab_slots: [2, 0, 0, 0, 0, 0, 0, 0],
+                money: 25_000,
+            }],
+            ..Default::default()
+        };
+
+        assert_eq!(hydrate_guild_registry_from_snapshot_like_cpp(&reg, snap, 1), 1);
+        let guild = reg.get_by_id(42).expect("hydrated guild 42");
+        assert_eq!(guild.bank_tabs_count, 1);
+        assert_eq!(guild.bank_tabs[0].name, "Flasks");
+        assert_eq!(guild.bank_tabs[0].text, "Raid consumes");
+        let vaulted = guild.bank_tabs[0].slots.get(&3).expect("slot 3");
+        assert_eq!(vaulted.item_entry, 46_377);
+        assert_eq!(vaulted.count, 20);
+        assert_eq!(guild.bank_tabs[0].item_log.len(), 1);
+        assert_eq!(guild.bank_money_log.len(), 1);
+        let leader = ObjectGuid::create_player(1, 1001);
+        assert_eq!(guild.members[&leader].bank_withdraw_money, 25_000);
+        assert_eq!(guild.members[&leader].bank_withdraw_tab_slots[0], 2);
     }
 }
