@@ -64,6 +64,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub spell_crit_pct_bonus: i32,
     pub attack_power_bonus: i32,
     pub offhand_damage_pct_bonus: i32,
+    pub damage_done_pct_bonus: i32,
+    pub health_regen_pct_bonus: i32,
+    pub ranged_attack_power_bonus: i32,
+    pub healing_done_bonus: i32,
+    pub healing_done_pct_bonus: i32,
+    pub melee_haste_pct_bonus: i32,
+    pub ranged_haste_pct_bonus: i32,
+    pub attack_power_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -94,6 +102,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             spell_crit_pct_bonus: 0,
             attack_power_bonus: 0,
             offhand_damage_pct_bonus: 0,
+            damage_done_pct_bonus: 0,
+            health_regen_pct_bonus: 0,
+            ranged_attack_power_bonus: 0,
+            healing_done_bonus: 0,
+            healing_done_pct_bonus: 0,
+            melee_haste_pct_bonus: 0,
+            ranged_haste_pct_bonus: 0,
+            attack_power_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -174,6 +190,35 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT => {
                 self.offhand_damage_pct_bonus =
                     self.offhand_damage_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_DONE => {
+                self.damage_done_pct_bonus = self.damage_done_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_HEALTH_REGEN_PERCENT => {
+                self.health_regen_pct_bonus =
+                    self.health_regen_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER => {
+                self.ranged_attack_power_bonus =
+                    self.ranged_attack_power_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_HEALING_DONE => {
+                self.healing_done_bonus = self.healing_done_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_HEALING_DONE_PERCENT => {
+                self.healing_done_pct_bonus =
+                    self.healing_done_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MELEE_HASTE => {
+                self.melee_haste_pct_bonus = self.melee_haste_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RANGED_HASTE => {
+                self.ranged_haste_pct_bonus =
+                    self.ranged_haste_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACK_POWER_PCT => {
+                self.attack_power_pct_bonus =
+                    self.attack_power_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -435,5 +480,23 @@ mod tests {
         assert_eq!(s.spell_crit_pct_bonus, 7);
         assert_eq!(s.attack_power_bonus, 550);
         assert_eq!(s.offhand_damage_pct_bonus, 50);
+
+        // Batch 5 WotLK combat/healing/haste auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, 12);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HEALTH_REGEN_PERCENT, 30);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER, 300);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HEALING_DONE, 220);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HEALING_DONE_PERCENT, 15);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_HASTE, 20);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_HASTE, 18);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACK_POWER_PCT, 10);
+        assert_eq!(s.damage_done_pct_bonus, 12);
+        assert_eq!(s.health_regen_pct_bonus, 30);
+        assert_eq!(s.ranged_attack_power_bonus, 300);
+        assert_eq!(s.healing_done_bonus, 220);
+        assert_eq!(s.healing_done_pct_bonus, 15);
+        assert_eq!(s.melee_haste_pct_bonus, 20);
+        assert_eq!(s.ranged_haste_pct_bonus, 18);
+        assert_eq!(s.attack_power_pct_bonus, 10);
     }
 }

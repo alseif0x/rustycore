@@ -98,6 +98,12 @@ pub use wotlk_effects_batch3::{
     MAX_COMBO_POINTS_LIKE_CPP, apply_go_destructible_state_like_cpp, glyph_slot_min_level_like_cpp,
     modify_go_health_pct_like_cpp,
 };
+mod wotlk_effects_batch4;
+pub use wotlk_effects_batch4::{
+    PendingSpellSummonRequestLikeCpp, apply_give_rested_xp_like_cpp, apply_give_xp_capped_like_cpp,
+    compute_modified_aura_stacks_like_cpp, register_pending_spell_summon_like_cpp,
+    remove_player_talent_like_cpp, take_pending_spell_summon_like_cpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {
