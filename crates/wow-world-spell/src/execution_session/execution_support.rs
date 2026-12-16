@@ -208,6 +208,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_SUMMON_PERSONAL_GAMEOBJECT
             | effect_types::SPELL_EFFECT_SANCTUARY_2
             | effect_types::SPELL_EFFECT_REMOVE_AURA_2
+            | effect_types::SPELL_EFFECT_SUMMON_PLAYER
+            | effect_types::SPELL_EFFECT_TELEPORT_GRAVEYARD
+            | effect_types::SPELL_EFFECT_CREATE_AREATRIGGER
+            | effect_types::SPELL_EFFECT_REMOVE_TALENT
+            | effect_types::SPELL_EFFECT_GIVE_EXPERIENCE
+            | effect_types::SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS
+            | effect_types::SPELL_EFFECT_MODIFY_AURA_STACKS
+            | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS
     )
 }
 
