@@ -49,6 +49,7 @@ mod gameobject_use_types;
 mod melee_publication;
 mod module_hooks;
 mod pet_ops;
+mod pet_stable_ops;
 mod world_combat_ops;
 mod movement_acks;
 mod movement_handlers;
@@ -320,5 +321,13 @@ pub use visibility_session::{
     normalize_creature_template_speed_run_like_cpp,
     normalize_creature_template_speed_walk_like_cpp, normalized_creature_wander_distance_like_cpp,
     spawn_difficulties_contains_spawn_mode_like_cpp,
+};
+pub use pet_stable_ops::{
+    PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP, PET_STABLE_RESULT_INVALID_SLOT_LIKE_CPP,
+    PET_STABLE_RESULT_NO_PET_LIKE_CPP, PET_STABLE_RESULT_NOT_ENOUGH_MONEY_LIKE_CPP,
+    PET_STABLE_RESULT_STABLE_SUCCESS_LIKE_CPP, PET_STABLE_RESULT_UNSTABLE_SUCCESS_LIKE_CPP,
+    PET_STABLE_TOTAL_SLOTS_LIKE_CPP, hydrate_player_pet_stable_from_db_like_cpp,
+    persist_row_to_stable_row_like_cpp, set_pet_slot_durable_like_cpp,
+    set_pet_slot_with_port_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

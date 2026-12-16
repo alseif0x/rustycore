@@ -7,6 +7,7 @@ mod bg_matchmaker;
 mod bg_objectives;
 mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
+mod bg_wg_spawns;
 mod binding;
 mod boss_encounters;
 mod boss_encounters_ulduar_toc;
@@ -109,6 +110,18 @@ pub use bg_objectives_sota_ioc::{
     BG_SA_WARMUP_LENGTH_MS_LIKE_CPP, IocNodeInfoLikeCpp, IocNodeLikeCpp, IocNodeStateLikeCpp,
     IocObjectivesStateLikeCpp, SotaGateLikeCpp, SotaGateStateLikeCpp, SotaGraveyardLikeCpp,
     SotaObjectivesStateLikeCpp, SotaPhaseLikeCpp, SotaRoundScoreLikeCpp,
+};
+pub use bg_wg_spawns::{
+    GO_SA_TITAN_RELIC_LIKE_CPP, GO_WG_TITANS_RELIC_LIKE_CPP, IC_DOCKS_CATAPULT_COUNT_LIKE_CPP,
+    IC_DOCKS_GLAIVE_COUNT_LIKE_CPP, IC_WORKSHOP_DEMOLISHER_COUNT_LIKE_CPP,
+    NPC_IC_CATAPULT_LIKE_CPP, NPC_IC_DEMOLISHER_LIKE_CPP, NPC_IC_GLAIVE_THROWER_ALLIANCE_LIKE_CPP,
+    NPC_IC_GLAIVE_THROWER_HORDE_LIKE_CPP, NPC_IC_SIEGE_ENGINE_ALLIANCE_LIKE_CPP,
+    NPC_IC_SIEGE_ENGINE_HORDE_LIKE_CPP, NPC_SA_DEMOLISHER_LIKE_CPP, NPC_WG_CATAPULT_LIKE_CPP,
+    NPC_WG_DEMOLISHER_LIKE_CPP, NPC_WG_SIEGE_ENGINE_ALLIANCE_LIKE_CPP,
+    NPC_WG_SIEGE_ENGINE_HORDE_LIKE_CPP, PvpSpawnedVehicleLikeCpp, PvpVehiclePoolLikeCpp,
+    SA_BEACH_DEMOLISHERS_PER_ROUND_LIKE_CPP, SA_WORKSHOP_DEMOLISHERS_PER_CAPTURE_LIKE_CPP,
+    WgVehicleKindLikeCpp, reset_sota_gate_gos_on_map_like_cpp,
+    sync_pvp_objective_go_state_on_map_like_cpp,
 };
 pub use bg_objectives::{
     AbNodeStateLikeCpp, AbObjectivesStateLikeCpp, BG_AB_CAPTURE_TIME_MS_LIKE_CPP,
