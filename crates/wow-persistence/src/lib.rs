@@ -18,6 +18,7 @@
 //! frozen Player-lifecycle order is documented in
 //! `docs/migration/player-lifecycle-persistence-contract.md` (#187).
 
+mod arena_and_pet;
 mod auction;
 mod guild;
 mod catalogs;
@@ -40,6 +41,11 @@ mod world;
 #[path = "../unit_tests/account_collections_tests.rs"]
 mod account_collections_tests;
 
+pub use arena_and_pet::{
+    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
+    ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp, CharacterPetPersistRowLikeCpp,
+    LoadedArenaSnapshotLikeCpp, PetStablePersistencePortLikeCpp,
+};
 pub use auction::{
     AuctionBidPersistenceRequestLikeCpp, AuctionBuyoutPersistenceRequestLikeCpp,
     AuctionCancelPersistenceRequestLikeCpp, AuctionExpirePersistenceRequestLikeCpp,

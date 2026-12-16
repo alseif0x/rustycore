@@ -45,6 +45,7 @@ mod dungeon_finding_tests;
 #[path = "../unit_tests/instance_lock_and_difficulty_tests.rs"]
 mod instance_lock_and_difficulty_tests;
 mod state;
+mod wintergrasp;
 #[cfg(test)]
 #[path = "../unit_tests/support.rs"]
 mod test_host_support;
@@ -215,3 +216,12 @@ pub use instance_session::{
 };
 pub use map_key::map_db2_entries_from_stores_like_cpp;
 pub use state::InstanceState;
+pub use wintergrasp::{
+    WG_ALL_SOUTH_TOWERS_TIME_REDUCTION_MS_LIKE_CPP, WG_DEFAULT_BATTLE_TIME_MS_LIKE_CPP,
+    WG_DEFAULT_NO_WAR_TIME_MS_LIKE_CPP, WG_MAP_ID_LIKE_CPP, WG_SPELL_CORPORAL_LIKE_CPP,
+    WG_SPELL_ESSENCE_OF_WINTERGRASP_LIKE_CPP, WG_SPELL_FIRST_LIEUTENANT_LIKE_CPP,
+    WG_SPELL_TENACITY_LIKE_CPP, WG_SPELL_TENACITY_VEHICLE_LIKE_CPP,
+    WG_TENACITY_MAX_STACKS_LIKE_CPP, WG_VEHICLES_PER_WORKSHOP_LIKE_CPP, WG_WORKSHOP_COUNT_LIKE_CPP,
+    WG_ZONE_ID_LIKE_CPP, WgBattleOutcomeLikeCpp, WgPlayerRankLikeCpp, WgTowerLikeCpp,
+    WgWorkshopLikeCpp, WintergraspStateLikeCpp, compute_wintergrasp_tenacity_like_cpp,
+};
