@@ -1,6 +1,7 @@
 //! Session instance state and its operations.
 
 mod arena_rating;
+mod arena_team_registry;
 mod battleground_handlers;
 mod bg_match_tracker;
 mod bg_matchmaker;
@@ -30,6 +31,7 @@ mod instance;
 mod instance_blueprints;
 mod instance_blueprints_more;
 mod instance_script;
+mod instance_script_persistence;
 mod instance_session;
 pub mod lfg_manager;
 mod lfg_ops;
@@ -75,6 +77,12 @@ pub use arena_rating::{
     ARENA_WIN_RATING_MODIFIER_2_LIKE_CPP, ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp,
     ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp, arena_chance_against_like_cpp,
     arena_mmr_mod_like_cpp, arena_rating_mod_like_cpp,
+};
+pub use arena_team_registry::{
+    ARENA_POINTS_FLOOR_S6_LIKE_CPP, ARENA_POINTS_RATE_2V2_LIKE_CPP,
+    ARENA_POINTS_RATE_3V3_LIKE_CPP, ARENA_POINTS_RATE_5V5_LIKE_CPP, ArenaMatchPersistSummaryLikeCpp,
+    ArenaTeamEntryLikeCpp, ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp,
+    hydrate_arena_team_registry_from_port_like_cpp, resolve_and_persist_arena_match_like_cpp,
 };
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
@@ -266,6 +274,10 @@ pub use instance_script::{
     instance_script_ensure_registered_like_cpp, instance_script_register_door_on_map_like_cpp,
     instance_script_register_like_cpp, instance_script_set_boss_state_like_cpp,
     instance_script_set_boss_state_on_map_like_cpp, instance_script_set_data_like_cpp,
+};
+pub use instance_script_persistence::{
+    build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,
+    persist_instance_script_state_like_cpp,
 };
 pub use instance_session::{
     AreaTriggerCatalogAccessLikeCpp, AreaTriggerHostLikeCpp,
