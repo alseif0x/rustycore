@@ -3,6 +3,7 @@
 mod arena_rating;
 mod battleground_handlers;
 mod bg_match_tracker;
+mod bg_matchmaker;
 mod bg_objectives;
 mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
@@ -80,6 +81,13 @@ pub use bg_match_tracker::{
     bg_match_clear_instance_like_cpp, bg_match_player_score_snapshot_like_cpp,
     bg_match_record_damage_done_like_cpp, bg_match_record_healing_done_like_cpp,
     bg_match_record_kill_like_cpp, bg_match_record_objective_like_cpp,
+};
+pub use bg_matchmaker::{
+    ARENA_DEFAULT_MAX_RATING_DIFF_LIKE_CPP, ARENA_DEFAULT_RATING_DISCARD_MS_LIKE_CPP,
+    BG_INVITATION_REMIND_TIME_MS_LIKE_CPP, BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP,
+    BattlegroundMatchmakerLikeCpp, BgActiveInstanceSlotLikeCpp, BgInviteEventLikeCpp,
+    BgQueueBracketConfigLikeCpp, BgQueueTickOutcomeLikeCpp, BgQueuedGroupLikeCpp,
+    build_bg_data_persist_row_like_cpp,
 };
 pub use bg_objectives_av::{
     AvMineLikeCpp, AvNodeInfoLikeCpp, AvNodeLikeCpp, AvNodeStateLikeCpp, AvObjectivesStateLikeCpp,
