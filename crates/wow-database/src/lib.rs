@@ -33,6 +33,7 @@
 //! - [`SqlTransaction`]: Batch of statements executed atomically
 //! - Statement enums: [`LoginStatements`], [`WorldStatements`], [`CharStatements`], [`HotfixStatements`]
 
+pub mod arena_and_pet_adapter;
 pub mod auction_adapter;
 pub mod guild_adapter;
 pub mod battle_pet;
@@ -140,6 +141,9 @@ pub use player::MariaDbPlayerQuestRewardPersistenceAdapterLikeCpp;
 pub use player::{CharacterIdentityCacheEntryLikeCpp, CharacterIdentityCacheLikeCpp};
 pub use player::{
     MariaDbPlayerNameQueryPersistenceAdapterLikeCpp, build_player_name_query_port_like_cpp,
+};
+pub use arena_and_pet_adapter::{
+    MariaDbArenaTeamPersistenceAdapterLikeCpp, MariaDbPetStablePersistenceAdapterLikeCpp,
 };
 pub use auction_adapter::MariaDbAuctionHousePersistenceAdapterLikeCpp;
 pub use guild_adapter::MariaDbGuildPersistenceAdapterLikeCpp;
