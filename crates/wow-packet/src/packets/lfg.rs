@@ -11,6 +11,7 @@
 use wow_constants::ServerOpcodes;
 use wow_core::ObjectGuid;
 
+use crate::packets::item::ItemInstance;
 use crate::packets::misc::{LfgBlackList, LfgRideTicket};
 use crate::{ServerPacket, WorldPacket};
 
@@ -237,6 +238,88 @@ impl ServerPacket for LfgListApplyToGroupResult {
     }
 }
 
+/// One item or currency reward inside `SMSG_LFG_PLAYER_REWARD` (`LFGPackets.cpp:309-322`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LfgPlayerRewardEntry {
+    pub reward_item: Option<ItemInstance>,
+    pub reward_currency: Option<i32>,
+    pub quantity: u32,
+    pub bonus_quantity: i32,
+}
+
+impl LfgPlayerRewardEntry {
+    #[must_use]
+    pub fn item(item_id: i32, quantity: u32, bonus_quantity: i32) -> Self {
+        Self {
+            reward_item: Some(ItemInstance {
+                item_id,
+                ..ItemInstance::default()
+            }),
+            reward_currency: None,
+            quantity,
+            bonus_quantity,
+        }
+    }
+
+    #[must_use]
+    pub fn currency(currency_id: i32, quantity: u32, bonus_quantity: i32) -> Self {
+        Self {
+            reward_item: None,
+            reward_currency: Some(currency_id),
+            quantity,
+            bonus_quantity,
+        }
+    }
+}
+
+/// `SMSG_LFG_PLAYER_REWARD` (`0x2A38`, `LFGPackets.cpp:324-336`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LfgPlayerReward {
+    pub queued_slot: u32,
+    pub actual_slot: u32,
+    pub reward_money: i32,
+    pub added_xp: i32,
+    pub rewards: Vec<LfgPlayerRewardEntry>,
+}
+
+impl ServerPacket for LfgPlayerReward {
+    const OPCODE: ServerOpcodes = ServerOpcodes::LfgPlayerReward;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.queued_slot);
+        pkt.write_uint32(self.actual_slot);
+        pkt.write_int32(self.reward_money);
+        pkt.write_int32(self.added_xp);
+        pkt.write_uint32(self.rewards.len() as u32);
+        for reward in &self.rewards {
+            pkt.write_bit(reward.reward_item.is_some());
+            pkt.write_bit(reward.reward_currency.is_some());
+            if let Some(ref item) = reward.reward_item {
+                item.write(pkt);
+            }
+            pkt.write_uint32(reward.quantity);
+            pkt.write_int32(reward.bonus_quantity);
+            if let Some(currency_id) = reward.reward_currency {
+                pkt.write_int32(currency_id);
+            }
+        }
+    }
+}
+
+/// `SMSG_DAILY_QUESTS_RESET` (`0x2A80`, `QuestPackets.cpp:663-668`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DailyQuestsReset {
+    pub count: i32,
+}
+
+impl ServerPacket for DailyQuestsReset {
+    const OPCODE: ServerOpcodes = ServerOpcodes::DailyQuestsReset;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.count);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,5 +372,31 @@ mod tests {
             ServerOpcodes::LfgTeleportDenied as u16
         );
         assert_eq!(dbytes.len(), 3);
+
+        let rew = LfgPlayerReward {
+            queued_slot: (6u32 << 24) | 262,
+            actual_slot: (1u32 << 24) | 202,
+            reward_money: 13_2300,
+            added_xp: 0,
+            rewards: vec![
+                LfgPlayerRewardEntry::currency(341, 2, 0),
+                LfgPlayerRewardEntry::item(51999, 1, 0),
+            ],
+        };
+        let rbytes = rew.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([rbytes[0], rbytes[1]]),
+            ServerOpcodes::LfgPlayerReward as u16
+        );
+        assert_eq!(&rbytes[2..6], &((6u32 << 24) | 262).to_le_bytes());
+        assert_eq!(&rbytes[18..22], &2u32.to_le_bytes());
+
+        let reset = DailyQuestsReset { count: 4 };
+        let qbytes = reset.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([qbytes[0], qbytes[1]]),
+            ServerOpcodes::DailyQuestsReset as u16
+        );
+        assert_eq!(&qbytes[2..], &4i32.to_le_bytes());
     }
 }

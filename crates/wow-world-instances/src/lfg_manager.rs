@@ -87,6 +87,17 @@ pub struct LfgBootVoteState {
     pub total_voters: usize,
 }
 
+/// Active LFG dungeon run tracked for end-of-dungeon reward payouts (`LFGMgr::RewardDungeonDoneFor`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LfgActiveDungeonRunLikeCpp {
+    pub group_guid: ObjectGuid,
+    pub random_dungeon_id: u32,
+    pub actual_dungeon_id: u32,
+    /// `(player_guid, party_size_at_join)` for `CompletedLFGDungeonWithStrangers`.
+    pub participants: Vec<(ObjectGuid, u8)>,
+    pub rewarded: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LfgJoinOutcomeLikeCpp {
     Rejected {
@@ -151,6 +162,7 @@ pub struct LfgQueueManagerLikeCpp {
     role_checks: HashMap<ObjectGuid, LfgRoleCheckState>,
     proposals: HashMap<u32, LfgProposalState>,
     boots: HashMap<ObjectGuid, LfgBootVoteState>,
+    active_runs: HashMap<ObjectGuid, LfgActiveDungeonRunLikeCpp>,
 }
 
 impl LfgQueueManagerLikeCpp {
@@ -522,6 +534,55 @@ impl LfgQueueManagerLikeCpp {
             }
         }
         None
+    }
+
+    /// Register an active LFG dungeon run for `group_guid` so `RewardDungeonDoneFor`
+    /// knows the random dungeon queue entry, concrete dungeon ID, and join party sizes.
+    pub fn start_dungeon_run_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+        random_dungeon_id: u32,
+        actual_dungeon_id: u32,
+        participants: Vec<(ObjectGuid, u8)>,
+    ) {
+        self.active_runs.insert(
+            group_guid,
+            LfgActiveDungeonRunLikeCpp {
+                group_guid,
+                random_dungeon_id,
+                actual_dungeon_id,
+                participants,
+                rewarded: false,
+            },
+        );
+    }
+
+    #[must_use]
+    pub fn active_dungeon_run_like_cpp(
+        &self,
+        group_guid: ObjectGuid,
+    ) -> Option<&LfgActiveDungeonRunLikeCpp> {
+        self.active_runs.get(&group_guid)
+    }
+
+    /// Atomically claim the end-of-dungeon reward once per LFG run (`LFG_STATE_FINISHED_DUNGEON`).
+    pub fn claim_dungeon_run_reward_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+    ) -> Option<LfgActiveDungeonRunLikeCpp> {
+        let run = self.active_runs.get_mut(&group_guid)?;
+        if run.rewarded {
+            return None;
+        }
+        run.rewarded = true;
+        Some(run.clone())
+    }
+
+    pub fn clear_dungeon_run_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+    ) -> Option<LfgActiveDungeonRunLikeCpp> {
+        self.active_runs.remove(&group_guid)
     }
 }
 
