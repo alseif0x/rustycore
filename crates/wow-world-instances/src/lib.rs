@@ -282,8 +282,10 @@ pub use instance_session::{
 };
 pub use map_key::map_db2_entries_from_stores_like_cpp;
 pub use lfg_reward_delivery::{
-    PeriodicQuestResetDeliverySummaryLikeCpp, deliver_lfg_dungeon_rewards_on_map_like_cpp,
+    LfgEncounterCompletionOutcomeLikeCpp, PeriodicQuestResetDeliverySummaryLikeCpp,
+    deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
     run_periodic_quest_resets_across_maps_like_cpp,
+    try_reward_global_lfg_on_encounter_done_like_cpp,
 };
 pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,

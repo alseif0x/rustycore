@@ -50,6 +50,8 @@ pub enum LfgStateLikeCpp {
     Queued,
     Proposal,
     Dungeon,
+    /// C++ `LFG_STATE_FINISHED_DUNGEON` (`LFG.h:81`): final boss defeated and LFG reward claimed.
+    FinishedDungeon,
 }
 
 #[derive(Debug, Clone)]
@@ -575,7 +577,13 @@ impl LfgQueueManagerLikeCpp {
             return None;
         }
         run.rewarded = true;
-        Some(run.clone())
+        let snapshot = run.clone();
+        for &(player_guid, _) in &snapshot.participants {
+            if let Some(player_state) = self.players.get_mut(&player_guid) {
+                player_state.state = LfgStateLikeCpp::FinishedDungeon;
+            }
+        }
+        Some(snapshot)
     }
 
     pub fn clear_dungeon_run_like_cpp(

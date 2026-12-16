@@ -14,8 +14,47 @@ use wow_ai::{
     SmartActionOutput, SmartEventContext, SmartEventType, SmartScriptRuntime, SmartScriptStore,
 };
 use wow_core::{ObjectGuid, Position};
+use wow_movement::{WaypointMoveType, WaypointPath};
+use wow_persistence::{
+    CanonicalSpawnCatalogLoadOutcomeLikeCpp, CanonicalSpawnCatalogPersistencePortLikeCpp,
+    WaypointPathCatalogLikeCpp,
+};
 
-/// One waypoint node in a SmartAI waypoint path (`waypoints` table).
+/// `WAYPOINT_PATH_FLAG_FOLLOW_PATH_BACKWARDS_FROM_END_TO_START` (`WaypointDefines.h`).
+pub const SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP: u8 = 0x01;
+
+/// Per-path metadata loaded from 3.4.3 `waypoint_path` (`MoveType`, `Flags`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmartWaypointPathMetaLikeCpp {
+    pub move_type: WaypointMoveType,
+    pub flags: u8,
+    pub follow_backwards: bool,
+}
+
+impl Default for SmartWaypointPathMetaLikeCpp {
+    fn default() -> Self {
+        Self {
+            move_type: WaypointMoveType::Walk,
+            flags: 0,
+            follow_backwards: false,
+        }
+    }
+}
+
+/// Summary report produced when hydrating [`SmartWaypointPathCatalogLikeCpp`] from
+/// 3.4.3 `waypoint_path` / `waypoint_path_node` DB rows (`WaypointManager.cpp:42-145`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SmartWaypointPathLoadReportLikeCpp {
+    pub path_rows: usize,
+    pub paths_loaded: usize,
+    pub skipped_invalid_move_type: usize,
+    pub node_rows: usize,
+    pub nodes_loaded: usize,
+    pub skipped_missing_path: usize,
+    pub empty_paths: usize,
+}
+
+/// One waypoint node in a SmartAI waypoint path (`waypoint_path_node` table in 3.4.3).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SmartWaypointNodeLikeCpp {
     pub point_id: u32,
@@ -23,10 +62,11 @@ pub struct SmartWaypointNodeLikeCpp {
     pub delay_ms: u32,
 }
 
-/// Catalog of SmartAI waypoint paths keyed by `path_id`.
+/// Catalog of SmartAI waypoint paths keyed by `path_id` (`sWaypointMgr` in 3.4.3 `SmartAI.cpp:82`).
 #[derive(Debug, Clone, Default)]
 pub struct SmartWaypointPathCatalogLikeCpp {
     paths: HashMap<u32, Vec<SmartWaypointNodeLikeCpp>>,
+    meta: HashMap<u32, SmartWaypointPathMetaLikeCpp>,
 }
 
 impl SmartWaypointPathCatalogLikeCpp {
@@ -38,11 +78,150 @@ impl SmartWaypointPathCatalogLikeCpp {
     pub fn insert_path_like_cpp(&mut self, path_id: u32, mut nodes: Vec<SmartWaypointNodeLikeCpp>) {
         nodes.sort_by_key(|n| n.point_id);
         self.paths.insert(path_id, nodes);
+        self.meta.entry(path_id).or_default();
+    }
+
+    pub fn insert_path_with_meta_like_cpp(
+        &mut self,
+        path_id: u32,
+        meta: SmartWaypointPathMetaLikeCpp,
+        mut nodes: Vec<SmartWaypointNodeLikeCpp>,
+    ) {
+        nodes.sort_by_key(|n| n.point_id);
+        self.paths.insert(path_id, nodes);
+        self.meta.insert(path_id, meta);
+    }
+
+    /// Hydrate from SQLx-free `waypoint_path` + `waypoint_path_node` persistence rows,
+    /// mirroring C++ 3.4.3 `WaypointMgr::Load` (`WaypointManager.cpp:42-145`).
+    #[must_use]
+    pub fn from_persistence_catalog_like_cpp(
+        catalog: &WaypointPathCatalogLikeCpp,
+    ) -> (Self, SmartWaypointPathLoadReportLikeCpp) {
+        let mut out = Self::new();
+        let mut report = SmartWaypointPathLoadReportLikeCpp::default();
+
+        for row in &catalog.paths {
+            report.path_rows += 1;
+            let Some(move_type) = smart_waypoint_move_type_from_db_like_cpp(row.move_type) else {
+                report.skipped_invalid_move_type += 1;
+                continue;
+            };
+            let meta = SmartWaypointPathMetaLikeCpp {
+                move_type,
+                flags: row.flags,
+                follow_backwards: (row.flags & SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP) != 0,
+            };
+            out.paths.insert(row.path_id, Vec::new());
+            out.meta.insert(row.path_id, meta);
+            report.paths_loaded += 1;
+        }
+
+        for row in &catalog.nodes {
+            report.node_rows += 1;
+            let Some(nodes) = out.paths.get_mut(&row.path_id) else {
+                report.skipped_missing_path += 1;
+                continue;
+            };
+            let mut x = row.x;
+            let mut y = row.y;
+            wow_map::normalize_map_coord(&mut x);
+            wow_map::normalize_map_coord(&mut y);
+            nodes.push(SmartWaypointNodeLikeCpp {
+                point_id: row.node_id,
+                position: Position::new(x, y, row.z, row.orientation.unwrap_or(0.0)),
+                delay_ms: row.delay,
+            });
+            report.nodes_loaded += 1;
+        }
+
+        for nodes in out.paths.values_mut() {
+            nodes.sort_by_key(|n| n.point_id);
+            if nodes.is_empty() {
+                report.empty_paths += 1;
+            }
+        }
+
+        (out, report)
+    }
+
+    /// Build directly from already-loaded canonical [`WaypointPath`] definitions (e.g.
+    /// `WaypointPathStoreLikeCpp`) without re-querying MariaDB.
+    #[must_use]
+    pub fn from_movement_paths_like_cpp<'a>(
+        paths: impl IntoIterator<Item = &'a WaypointPath>,
+    ) -> Self {
+        let mut out = Self::new();
+        for path in paths {
+            let meta = SmartWaypointPathMetaLikeCpp {
+                move_type: path.move_type,
+                flags: if path.follow_path_backwards_from_end_to_start {
+                    SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP
+                } else {
+                    0
+                },
+                follow_backwards: path.follow_path_backwards_from_end_to_start,
+            };
+            let nodes: Vec<SmartWaypointNodeLikeCpp> = path
+                .nodes
+                .iter()
+                .map(|node| SmartWaypointNodeLikeCpp {
+                    point_id: node.id,
+                    position: Position::new(
+                        node.position.x,
+                        node.position.y,
+                        node.position.z,
+                        node.orientation.unwrap_or(node.position.orientation),
+                    ),
+                    delay_ms: u32::try_from(node.delay_ms.max(0)).unwrap_or(0),
+                })
+                .collect();
+            out.insert_path_with_meta_like_cpp(path.id, meta, nodes);
+        }
+        out
     }
 
     #[must_use]
     pub fn path(&self, path_id: u32) -> Option<&[SmartWaypointNodeLikeCpp]> {
         self.paths.get(&path_id).map(Vec::as_slice)
+    }
+
+    #[must_use]
+    pub fn path_meta(&self, path_id: u32) -> Option<SmartWaypointPathMetaLikeCpp> {
+        self.meta.get(&path_id).copied()
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.paths.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
+}
+
+fn smart_waypoint_move_type_from_db_like_cpp(move_type: u8) -> Option<WaypointMoveType> {
+    match move_type {
+        0 => Some(WaypointMoveType::Walk),
+        1 => Some(WaypointMoveType::Run),
+        2 => Some(WaypointMoveType::Land),
+        3 => Some(WaypointMoveType::TakeOff),
+        _ => None,
+    }
+}
+
+/// Async loader hydrating [`SmartWaypointPathCatalogLikeCpp`] from the canonical SQLx-free
+/// `CanonicalSpawnCatalogPersistencePortLikeCpp` (`waypoint_path` + `waypoint_path_node`).
+pub async fn load_smart_waypoint_catalog_from_port_like_cpp(
+    port: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
+) -> Result<(SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp), String> {
+    match port.load_waypoint_paths_like_cpp().await {
+        CanonicalSpawnCatalogLoadOutcomeLikeCpp::Loaded(catalog) => Ok(
+            SmartWaypointPathCatalogLikeCpp::from_persistence_catalog_like_cpp(&catalog),
+        ),
+        CanonicalSpawnCatalogLoadOutcomeLikeCpp::Failed { reason } => Err(reason),
     }
 }
 
@@ -56,6 +235,7 @@ pub struct SmartWaypointRunnerLikeCpp {
     pub quest_id: u32,
     pub despawn_time_ms: u32,
     pub next_index: usize,
+    pub reversing: bool,
     pub pause_remaining_ms: u32,
     pub paused_indefinitely: bool,
 }
@@ -85,8 +265,48 @@ impl SmartWaypointRunnerLikeCpp {
         self.quest_id = quest_id;
         self.despawn_time_ms = despawn_time_ms;
         self.next_index = 0;
+        self.reversing = false;
         self.pause_remaining_ms = 0;
         self.paused_indefinitely = false;
+    }
+
+    /// Start a SmartAI waypoint path validated against `catalog`, optionally beginning at
+    /// `start_node_id` (`SmartAI::StartPath(pathId, repeat, invoker, nodeId)`, `SmartAI.cpp:48-91`).
+    /// Returns `false` when `path_id == 0`, missing from `catalog`, or empty.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_path_from_node_like_cpp(
+        &mut self,
+        path_id: u32,
+        run_fallback: bool,
+        repeat: bool,
+        quest_id: u32,
+        despawn_time_ms: u32,
+        start_node_id: u32,
+        catalog: &SmartWaypointPathCatalogLikeCpp,
+    ) -> bool {
+        if path_id == 0 {
+            return false;
+        }
+        let Some(nodes) = catalog.path(path_id) else {
+            return false;
+        };
+        if nodes.is_empty() {
+            return false;
+        }
+        let run = catalog.path_meta(path_id).map_or(run_fallback, |meta| {
+            meta.move_type == WaypointMoveType::Run || run_fallback
+        });
+        let start_idx = if start_node_id == 0 {
+            0
+        } else {
+            nodes
+                .iter()
+                .position(|n| n.point_id == start_node_id)
+                .unwrap_or(0)
+        };
+        self.start_path_like_cpp(path_id, run, repeat, quest_id, despawn_time_ms);
+        self.next_index = start_idx;
+        true
     }
 
     pub fn pause_like_cpp(&mut self, duration_ms: u32) {
@@ -205,8 +425,27 @@ impl SmartWaypointRunnerLikeCpp {
                 self.pause_remaining_ms = self.pause_remaining_ms.max(target.delay_ms);
             }
 
-            if self.next_index + 1 < nodes.len() {
+            let follow_backwards = catalog
+                .path_meta(self.path_id)
+                .is_some_and(|meta| meta.follow_backwards && nodes.len() >= 2);
+            if follow_backwards && self.reversing {
+                if self.next_index > 0 {
+                    self.next_index -= 1;
+                } else if self.repeat && self.active {
+                    self.reversing = false;
+                    self.next_index = 1;
+                } else {
+                    self.active = false;
+                    out.path_ended = true;
+                    let end_actions =
+                        runtime.process_events_for(SmartEventType::WaypointEnded, &ctx, store);
+                    out.emitted_actions.extend(end_actions);
+                }
+            } else if self.next_index + 1 < nodes.len() {
                 self.next_index += 1;
+            } else if follow_backwards && self.active {
+                self.reversing = true;
+                self.next_index = nodes.len() - 2;
             } else if self.repeat && self.active {
                 self.next_index = 0;
             } else {
@@ -429,5 +668,223 @@ mod tests {
             t3.emitted_actions.first(),
             Some(SmartActionOutput::Talk { group_id: 3, .. })
         ));
+    }
+
+    #[test]
+    fn loads_smart_waypoints_from_db_persistence_catalog_and_movement_paths_like_cpp() {
+        use std::future::Future;
+        use std::pin::Pin;
+        use std::task::{Context, Poll, Waker};
+        use wow_movement::WaypointNode;
+        use wow_persistence::{
+            AreaTriggerSpawnPersistenceRowLikeCpp, CreatureFormationPersistenceRowLikeCpp,
+            CreatureSpawnPersistenceRowLikeCpp, GameObjectSpawnPersistenceRowLikeCpp,
+            LinkedRespawnPersistenceRowLikeCpp, PersistenceFutureLikeCpp,
+            PoolAutospawnCandidatePersistenceRowLikeCpp, PoolMemberKindPersistenceLikeCpp,
+            PoolMemberPersistenceRowLikeCpp, PoolTemplatePersistenceRowLikeCpp,
+            SpawnGroupMemberPersistenceRowLikeCpp, WaypointPathNodePersistenceRowLikeCpp,
+            WaypointPathPersistenceRowLikeCpp,
+        };
+
+        struct FakeSpawnPort(Result<WaypointPathCatalogLikeCpp, String>);
+        impl CanonicalSpawnCatalogPersistencePortLikeCpp for FakeSpawnPort {
+            fn load_creature_spawns_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<CreatureSpawnPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_waypoint_paths_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<WaypointPathCatalogLikeCpp>,
+            > {
+                let res = self.0.clone();
+                Box::pin(async move {
+                    match res {
+                        Ok(cat) => CanonicalSpawnCatalogLoadOutcomeLikeCpp::Loaded(cat),
+                        Err(reason) => CanonicalSpawnCatalogLoadOutcomeLikeCpp::Failed { reason },
+                    }
+                })
+            }
+            fn load_creature_formations_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<CreatureFormationPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_gameobject_spawns_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<GameObjectSpawnPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_area_trigger_spawns_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<AreaTriggerSpawnPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_linked_respawns_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<LinkedRespawnPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_pool_templates_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<PoolTemplatePersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_pool_members_like_cpp(
+                &self,
+                _kind: PoolMemberKindPersistenceLikeCpp,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<PoolMemberPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+            fn load_pool_autospawn_candidates_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<
+                    Vec<PoolAutospawnCandidatePersistenceRowLikeCpp>,
+                >,
+            > {
+                unimplemented!()
+            }
+            fn load_spawn_group_members_like_cpp(
+                &self,
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<SpawnGroupMemberPersistenceRowLikeCpp>>,
+            > {
+                unimplemented!()
+            }
+        }
+
+        fn poll_ready<F: Future>(fut: F) -> F::Output {
+            let mut fut = Box::pin(fut);
+            let waker = Waker::noop();
+            let mut cx = Context::from_waker(waker);
+            match Pin::as_mut(&mut fut).poll(&mut cx) {
+                Poll::Ready(out) => out,
+                Poll::Pending => panic!("fake persistence future unexpectedly returned Pending"),
+            }
+        }
+
+        // 1. DB catalog with valid backwards Run path (700), empty Walk path (701), invalid move_type (702),
+        //    unordered nodes, and orphan node (999).
+        let db_catalog = WaypointPathCatalogLikeCpp {
+            paths: vec![
+                WaypointPathPersistenceRowLikeCpp {
+                    path_id: 700,
+                    move_type: 1, // Run
+                    flags: SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP,
+                },
+                WaypointPathPersistenceRowLikeCpp {
+                    path_id: 701,
+                    move_type: 0, // Walk, empty
+                    flags: 0,
+                },
+                WaypointPathPersistenceRowLikeCpp {
+                    path_id: 702,
+                    move_type: 9, // invalid
+                    flags: 0,
+                },
+            ],
+            nodes: vec![
+                WaypointPathNodePersistenceRowLikeCpp {
+                    path_id: 700,
+                    node_id: 2,
+                    x: 20.0,
+                    y: 0.0,
+                    z: 0.0,
+                    orientation: Some(1.5),
+                    delay: 0,
+                },
+                WaypointPathNodePersistenceRowLikeCpp {
+                    path_id: 700,
+                    node_id: 1,
+                    x: 10.0,
+                    y: 0.0,
+                    z: 0.0,
+                    orientation: None,
+                    delay: 0,
+                },
+                WaypointPathNodePersistenceRowLikeCpp {
+                    path_id: 999, // orphan
+                    node_id: 1,
+                    x: 1.0,
+                    y: 2.0,
+                    z: 3.0,
+                    orientation: None,
+                    delay: 0,
+                },
+            ],
+        };
+        let port = FakeSpawnPort(Ok(db_catalog));
+        let (catalog, report) =
+            poll_ready(load_smart_waypoint_catalog_from_port_like_cpp(&port)).unwrap();
+        assert_eq!(report.paths_loaded, 2);
+        assert_eq!(report.skipped_invalid_move_type, 1);
+        assert_eq!(report.nodes_loaded, 2);
+        assert_eq!(report.skipped_missing_path, 1);
+        assert_eq!(report.empty_paths, 1);
+        assert_eq!(catalog.len(), 2);
+        assert!(!catalog.is_empty());
+
+        let nodes = catalog.path(700).unwrap();
+        assert_eq!(nodes[0].point_id, 1);
+        assert_eq!(nodes[1].point_id, 2);
+        assert_eq!(catalog.path_meta(700).unwrap().move_type, WaypointMoveType::Run);
+        assert!(catalog.path_meta(700).unwrap().follow_backwards);
+
+        // Missing or empty path returns false on start_path_from_node_like_cpp.
+        let mut runner = SmartWaypointRunnerLikeCpp::default();
+        assert!(!runner.start_path_from_node_like_cpp(0, false, false, 0, 0, 0, &catalog));
+        assert!(!runner.start_path_from_node_like_cpp(701, false, false, 0, 0, 0, &catalog));
+        assert!(!runner.start_path_from_node_like_cpp(999, false, false, 0, 0, 0, &catalog));
+
+        // Valid backwards path starting at node 2 reverses to node 1 then ends!
+        assert!(runner.start_path_from_node_like_cpp(700, false, false, 0, 0, 2, &catalog));
+        assert!(runner.run);
+        let mut rt = SmartScriptRuntime::new(&[], 1);
+        let step1 = runner.tick_like_cpp(Position::new(15.0, 0.0, 0.0, 0.0), 10.0, 1000, &catalog, &mut rt, None);
+        assert_eq!(step1.reached_points, vec![2]);
+        assert!(!step1.path_ended);
+        assert!(runner.reversing);
+        let step2 = runner.tick_like_cpp(step1.new_position.unwrap(), 10.0, 1500, &catalog, &mut rt, None);
+        assert_eq!(step2.reached_points, vec![1]);
+        assert!(step2.path_ended);
+        assert!(!runner.active);
+
+        // 2. DB error propagates cleanly.
+        let err_port = FakeSpawnPort(Err("db offline".to_string()));
+        let err = poll_ready(load_smart_waypoint_catalog_from_port_like_cpp(&err_port)).unwrap_err();
+        assert_eq!(err, "db offline");
+
+        // 3. Direct movement-path adapter preserves nodes & move type.
+        let mut mp = WaypointPath::new(888, vec![WaypointNode::new(1, 5.0, 6.0, 7.0).with_delay(500)]);
+        mp.move_type = WaypointMoveType::Run;
+        let from_mp = SmartWaypointPathCatalogLikeCpp::from_movement_paths_like_cpp([&mp]);
+        assert_eq!(from_mp.path(888).unwrap()[0].delay_ms, 500);
+        assert_eq!(from_mp.path_meta(888).unwrap().move_type, WaypointMoveType::Run);
     }
 }
