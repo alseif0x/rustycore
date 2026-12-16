@@ -26,6 +26,7 @@ mod instance_script;
 mod instance_session;
 pub mod lfg_manager;
 mod lfg_ops;
+mod lfg_rewards;
 mod map_key;
 mod map_resolution;
 mod operations;
@@ -216,6 +217,14 @@ pub use instance_session::{
     with_owned_player_mut_for_rest_like_cpp,
 };
 pub use map_key::map_db2_entries_from_stores_like_cpp;
+pub use lfg_rewards::{
+    DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,
+    DailyQuestResetOutcomeLikeCpp, LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
+    LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP, LfgDungeonRewardPayoutLikeCpp,
+    LfgRewardCompletionSummaryLikeCpp, SECONDS_PER_DAY_LIKE_CPP,
+    apply_daily_reset_on_map_if_due_like_cpp, next_daily_reset_timestamp_like_cpp,
+    reset_player_daily_lfg_and_quests_like_cpp, reward_lfg_dungeon_done_on_map_like_cpp,
+};
 pub use state::InstanceState;
 pub use wintergrasp::{
     WG_ALL_SOUTH_TOWERS_TIME_REDUCTION_MS_LIKE_CPP, WG_DEFAULT_BATTLE_TIME_MS_LIKE_CPP,
