@@ -9,6 +9,7 @@ mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
 mod binding;
 mod boss_encounters;
+mod boss_encounters_ulduar_toc;
 mod constants;
 mod contracts;
 mod difficulty;
@@ -128,6 +129,13 @@ pub use boss_encounters::{
     NPC_PATCHWERK_LIKE_CPP, NPC_SARTHARION_LIKE_CPP, NPC_THE_LICH_KING_LIKE_CPP,
     RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp,
     apply_boss_encounter_actions_to_map_like_cpp,
+};
+pub use boss_encounters_ulduar_toc::{
+    BOSS_ID_ALGALON_LIKE_CPP, BOSS_ID_ANUBARAK_TRIAL_LIKE_CPP, BOSS_ID_HALION_LIKE_CPP,
+    BOSS_ID_LORD_JARAXXUS_LIKE_CPP, BOSS_ID_XT002_LIKE_CPP, BOSS_ID_YOGG_SARON_LIKE_CPP,
+    NPC_ALGALON_THE_OBSERVER_LIKE_CPP, NPC_ANUBARAK_TRIAL_LIKE_CPP, NPC_HALION_LIKE_CPP,
+    NPC_LORD_JARAXXUS_LIKE_CPP, NPC_XT002_DECONSTRUCTOR_LIKE_CPP, NPC_YOGG_SARON_LIKE_CPP,
+    WotlkTier2BossEncounterLikeCpp,
 };
 pub use constants::{
     DIFFICULTY_10_N_LIKE_CPP, DIFFICULTY_NORMAL_LIKE_CPP, DIFFICULTY_NORMAL_RAID_LIKE_CPP,

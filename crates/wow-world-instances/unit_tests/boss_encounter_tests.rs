@@ -218,3 +218,205 @@ fn marrowgar_kelthuzad_and_sartharion_phase_mechanics_match_cpp() {
         triggered: true,
     }));
 }
+
+#[test]
+fn ulduar_xt002_hardmode_yogg_saron_and_algalon_mechanics_match_cpp() {
+    use crate::boss_encounters_ulduar_toc::*;
+
+    // XT-002 exposes heart at 75% HP; destroying Heart triggers Heartbreak & Hard Mode adds.
+    let mut xt = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_XT002_DECONSTRUCTOR_LIKE_CPP,
+        RaidDifficultyLikeCpp::Normal25,
+    )
+    .unwrap();
+    let _ = xt.on_engage_like_cpp();
+    let heart = xt.tick_like_cpp(1_000, 74);
+    assert_eq!(xt.phase, 2);
+    assert!(heart.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_XT_EXPOSED_HEART_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let hm = xt.trigger_xt002_hard_mode_like_cpp();
+    assert!(xt.hard_mode);
+    assert!(hm.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_XT_HEARTBREAK_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let hm_casts = xt.tick_like_cpp(20_000, 90);
+    assert!(hm_casts.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_XT_SUMMON_LIFE_SPARK_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::RandomPlayer,
+        triggered: true,
+    }));
+    assert!(hm_casts.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_XT_SUMMON_VOID_ZONE_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::RandomPlayer,
+        triggered: true,
+    }));
+
+    // Yogg-Saron: P1 Sara -> P2 Brain/Tentacles -> P3 <= 30% Lunatic Gaze + 25-man Deafening Roar.
+    let mut yogg = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_YOGG_SARON_LIKE_CPP,
+        RaidDifficultyLikeCpp::Normal25,
+    )
+    .unwrap();
+    let _ = yogg.on_engage_like_cpp();
+    let p2 = yogg.advance_yogg_phase_two_like_cpp();
+    assert_eq!(yogg.phase, 2);
+    assert!(p2.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_YOGG_PHASE_2_TRANSFORM_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let p3 = yogg.tick_like_cpp(1_000, 29);
+    assert_eq!(yogg.phase, 3);
+    assert!(p3.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_YOGG_PHASE_3_TRANSFORM_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let p3_roar = yogg.tick_like_cpp(30_000, 20);
+    assert!(p3_roar.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_YOGG_DEAFENING_ROAR_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: false,
+    }));
+
+    // Algalon: Big Bang at 90s, Phase 2 Dark Matter at <= 20% HP, Ascend at 6 min.
+    let mut algalon = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_ALGALON_THE_OBSERVER_LIKE_CPP,
+        RaidDifficultyLikeCpp::Normal25,
+    )
+    .unwrap();
+    let _ = algalon.on_engage_like_cpp();
+    let bb = algalon.tick_like_cpp(90_000, 50);
+    assert!(bb.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_ALGALON_BIG_BANG_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: false,
+    }));
+    let alg_p2 = algalon.tick_like_cpp(1_000, 19);
+    assert_eq!(algalon.phase, 2);
+    assert!(alg_p2.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_ALGALON_DARK_MATTER_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+}
+
+#[test]
+fn toc_jaraxxus_anubarak_and_ruby_sanctum_halion_live_door_match_cpp() {
+    use crate::boss_encounters_ulduar_toc::*;
+    use crate::instance_blueprints_more::INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP;
+
+    // Lord Jaraxxus: Nether Portal at 20s, Infernal Eruption at 80s.
+    let mut jaraxxus = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_LORD_JARAXXUS_LIKE_CPP,
+        RaidDifficultyLikeCpp::Heroic25,
+    )
+    .unwrap();
+    let _ = jaraxxus.on_engage_like_cpp();
+    let j1 = jaraxxus.tick_like_cpp(20_000, 85);
+    assert!(j1.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_JARAXXUS_NETHER_PORTAL_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: false,
+    }));
+    let j2 = jaraxxus.tick_like_cpp(60_000, 60);
+    assert!(j2.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_JARAXXUS_INFERNAL_ERUPTION_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: false,
+    }));
+
+    // Anub'arak: Submerges at 80s -> Emerges at +60s -> Leeching Swarm at <= 30% HP.
+    let mut anub = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_ANUBARAK_TRIAL_LIKE_CPP,
+        RaidDifficultyLikeCpp::Heroic25,
+    )
+    .unwrap();
+    let _ = anub.on_engage_like_cpp();
+    let sub = anub.tick_like_cpp(80_000, 65);
+    assert_eq!(anub.phase, 2);
+    assert!(sub.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_ANUB_SUBMERGE_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let em = anub.tick_like_cpp(60_000, 65);
+    assert_eq!(anub.phase, 1);
+    assert!(em.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_ANUB_EMERGE_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let swarm = anub.tick_like_cpp(1_000, 29);
+    assert_eq!(anub.phase, 3);
+    assert!(swarm.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_ANUB_LEECHING_SWARM_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: false,
+    }));
+
+    // Halion + live Ruby Sanctum Flame Ring (203007): closes on engage, opens on death, P2@75%, P3@50%.
+    let inst_id = 72_443;
+    let script =
+        create_wotlk_instance_script_like_cpp(INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP, inst_id).unwrap();
+    instance_script_register_like_cpp(script);
+    let mut map = Map::new(
+        u32::from(INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP),
+        inst_id,
+        Default::default(),
+        300_000,
+    );
+    let ring_guid = ObjectGuid::create_gameobject_like_cpp(1, 724, 203_007, 7001);
+    let mut go = GameObject::new();
+    go.world_mut().object_mut().create(ring_guid);
+    go.world_mut().set_map(724, inst_id).unwrap();
+    map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).unwrap())
+        .unwrap();
+    assert_eq!(
+        instance_script_register_door_on_map_like_cpp(
+            &mut map,
+            INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP,
+            inst_id,
+            203_007,
+            ring_guid,
+        ),
+        Some(true) // open when Halion is NotStarted
+    );
+
+    let mut halion = WotlkTier2BossEncounterLikeCpp::for_creature_entry_like_cpp(
+        NPC_HALION_LIKE_CPP,
+        RaidDifficultyLikeCpp::Heroic25,
+    )
+    .unwrap();
+    let engage = halion.on_engage_like_cpp();
+    let applied_eng = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &engage);
+    assert_eq!(applied_eng[0].1, 1);
+    assert_eq!(map.get_typed_game_object(ring_guid).unwrap().data().state, 1); // Ready (closed)
+
+    let h_p2 = halion.tick_like_cpp(1_000, 74);
+    assert_eq!(halion.phase, 2);
+    assert!(h_p2.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_HALION_TWILIGHT_PHASING_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+    let h_p3 = halion.tick_like_cpp(1_000, 49);
+    assert_eq!(halion.phase, 3);
+    assert!(h_p3.contains(&BossEncounterActionLikeCpp::CastSpell {
+        spell_id: SPELL_HALION_TWILIGHT_DIVISION_LIKE_CPP,
+        target: BossSpellTargetLikeCpp::SelfUnit,
+        triggered: true,
+    }));
+
+    let death = halion.on_death_like_cpp();
+    let applied_death = apply_boss_encounter_actions_to_map_like_cpp(&mut map, &death);
+    assert_eq!(applied_death[0].1, 1);
+    assert_eq!(map.get_typed_game_object(ring_guid).unwrap().data().state, 0); // Active (open)
+
+    instance_script_clear_like_cpp(INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP, inst_id);
+}
