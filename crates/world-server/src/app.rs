@@ -517,6 +517,7 @@ async fn run_inner(
     let guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp> = Arc::new(wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
+    let criteria_tree_catalog = wow_world_core::session::load_criteria_tree_catalog_from_data_dir_like_cpp(&core.data_dir, &core.locale).map(Arc::new);
     if let Ok(snap) = guild_persistence.load_all_guilds_like_cpp().await { info!("Loaded {} guilds from character DB", wow_world_social::hydrate_guild_registry_from_snapshot_like_cpp(&guild_registry, snap, realm_id)); }
     let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
@@ -1274,6 +1275,7 @@ async fn run_inner(
             guild_persistence: Arc::clone(&guild_persistence),
             arena_persistence: Arc::clone(&arena_persistence),
             pet_stable_persistence: Arc::clone(&pet_stable_persistence),
+            criteria_tree_catalog: criteria_tree_catalog.clone(),
             auction_house: Arc::clone(&auction_house),
             loot_drop_rates: loot_drop_rates_like_cpp(&world_configs),
             reputation_rates: reputation_rates_like_cpp(&world_configs),
@@ -1537,7 +1539,7 @@ async fn run_inner(
         Arc::clone(&world_db),
         db_keepalive_interval_minutes_like_cpp(&world_configs),
     );
-    let mail_auction_expiry_handle = wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp(Arc::clone(&player_mail_persistence_port), Arc::clone(&auction_house), Arc::clone(&player_registry), world_config_u32(&world_configs, "CleanOldMailsTime", 4));
+    let mail_auction_expiry_handle = wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp(Arc::clone(&player_mail_persistence_port), Arc::clone(&auction_house), Arc::clone(&player_registry), world_config_u32(&world_configs, "CleanOldMailsTime", 4), Some(wow_world::build_periodic_quest_reset_hook_like_cpp(Arc::clone(&canonical_map_manager), Arc::new(wow_database::MariaDbPeriodicQuestResetAdapterLikeCpp::new(Arc::clone(&char_db))), world_config_u8(&world_configs, "Quests.DailyResetHour", 3), world_config_u8(&world_configs, "Quests.WeeklyResetWDay", 3))));
     let startup_script_summary = wow_script::lifecycle::on_startup_like_cpp();
     world_module_hooks.startup_like_cpp(&worldserver_full_version_like_cpp(), u32::from(realm_id));
     info!(

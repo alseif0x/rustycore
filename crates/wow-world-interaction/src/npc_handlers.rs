@@ -112,13 +112,41 @@ impl<'a> NpcHandlerCxLikeCpp<'a> {
             }
         };
 
-        // C++ returns before sending anything when CheckStableMaster fails.
-        // The live stable-master validation and Player::SetStableMaster update
-        // fields are not ported here yet, so preserve that observable branch.
+        // C++ `WorldSession::HandleRequestStabledPets` (`NPCHandler.cpp:406-420`):
+        // validate stablemaster (`CheckStableMaster`), clear Feign Death (`66`) &
+        // Mounted (`78`) auras, and hydrate `PetStable` from persistence (no locks across `.await`).
+        let Some(_npc) = self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                request.stable_master,
+                NPCFlags1::STABLE_MASTER.bits(),
+                0,
+            )
+        else {
+            debug!(
+                account = self.hub.shared().core.account_id,
+                stable_master = ?request.stable_master,
+                "RequestStabledPets ignored: stable master check failed"
+            );
+            return;
+        };
+
+        let _ = self.hub.core.with_owned_player_mut_like_cpp(|player| {
+            let auras = &mut player.unit_mut().subsystems_mut().auras;
+            auras.remove_auras_by_type_like_cpp(66); // SPELL_AURA_FEIGN_DEATH
+            auras.remove_auras_by_type_like_cpp(78); // SPELL_AURA_MOUNTED
+        });
+
+        let hydrated = wow_world_core::session::hydrate_session_pet_stable_from_directory_like_cpp(
+            &mut self.hub,
+        )
+        .await;
         debug!(
             account = self.hub.shared().core.account_id,
             stable_master = ?request.stable_master,
-            "RequestStabledPets ignored without represented stable-master runtime"
+            hydrated_pets = ?hydrated,
+            "RequestStabledPets validated and hydrated"
         );
     }
 

@@ -31,6 +31,7 @@ mod instance_script;
 mod instance_session;
 pub mod lfg_manager;
 mod lfg_ops;
+mod lfg_reward_delivery;
 mod lfg_rewards;
 mod map_key;
 mod map_resolution;
@@ -268,6 +269,10 @@ pub use instance_session::{
     with_owned_player_mut_for_rest_like_cpp,
 };
 pub use map_key::map_db2_entries_from_stores_like_cpp;
+pub use lfg_reward_delivery::{
+    PeriodicQuestResetDeliverySummaryLikeCpp, deliver_lfg_dungeon_rewards_on_map_like_cpp,
+    run_periodic_quest_resets_across_maps_like_cpp,
+};
 pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,
     DailyQuestResetOutcomeLikeCpp, LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,

@@ -33,6 +33,7 @@ pub(crate) mod canonical_creature_fixtures;
 #[path = "../unit_tests/handler_contract_tests.rs"]
 mod handler_contract_tests;
 mod player;
+mod periodic_maintenance;
 mod player_cast;
 #[path = "session/directory.rs"]
 pub mod player_directory;
@@ -73,3 +74,4 @@ pub use wow_world_entities::creature_message_to_set_target_allows_like_cpp;
 mod native_death_test_fixtures;
 
 pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccountRegistryLikeCpp};
+pub use periodic_maintenance::build_periodic_quest_reset_hook_like_cpp;

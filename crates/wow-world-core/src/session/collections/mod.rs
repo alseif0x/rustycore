@@ -1,4 +1,5 @@
 mod achievements_runtime;
+mod criteria_loader;
 mod criteria_tree;
 mod loot_achievements;
 mod operations;
@@ -13,6 +14,10 @@ pub use achievements_runtime::{
     calculate_honorable_kill_honor_like_cpp, compute_next_criteria_counter_like_cpp,
     hk_honor_at_level_f_like_cpp, update_achievement_criteria_canonical_like_cpp,
     xp_gray_level_like_cpp,
+};
+pub use criteria_loader::{
+    hydrate_session_pet_stable_from_directory_like_cpp,
+    load_criteria_tree_catalog_from_data_dir_like_cpp,
 };
 pub use criteria_tree::{
     CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,

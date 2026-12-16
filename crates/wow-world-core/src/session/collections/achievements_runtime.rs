@@ -25,6 +25,29 @@ use wow_packet::packets::misc::{
 use crate::session::{HubRef, SessionCore};
 use crate::session::connection_identity::unix_now;
 
+/// Returns `true` if a WoW 3.4.3 race ID belongs to the Alliance faction.
+#[must_use]
+const fn player_is_alliance_race_like_cpp(race: u8) -> bool {
+    matches!(race, 1 | 3 | 4 | 7 | 11 | 22 | 25 | 29 | 30 | 32 | 34 | 37 | 52)
+}
+
+#[must_use]
+const fn default_progress_mode_for_criteria_type_like_cpp(
+    criteria_type: CriteriaTypeLikeCpp,
+) -> CriteriaProgressModeLikeCpp {
+    match criteria_type {
+        CriteriaTypeLikeCpp::ReachLevel
+        | CriteriaTypeLikeCpp::CompleteQuestsCount
+        | CriteriaTypeLikeCpp::TotalExaltedFactions
+        | CriteriaTypeLikeCpp::TotalReveredFactions
+        | CriteriaTypeLikeCpp::TotalHonoredFactions
+        | CriteriaTypeLikeCpp::MostMoneyOwned
+        | CriteriaTypeLikeCpp::SkillRaised
+        | CriteriaTypeLikeCpp::AchieveSkillStep => CriteriaProgressModeLikeCpp::Highest,
+        _ => CriteriaProgressModeLikeCpp::Accumulate,
+    }
+}
+
 /// C++ `CriteriaType` (`DBCEnums.h:463-555`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u16)]
@@ -438,15 +461,54 @@ pub fn update_achievement_criteria_canonical_like_cpp(
     {
         return outcome;
     }
+    let Some(guid) = core.player_guid() else {
+        return outcome;
+    };
+    let now_secs = unix_now().max(0) as u64;
+    if let Some(catalog) = core.directory.criteria_tree_catalog.as_ref() {
+        let mode = default_progress_mode_for_criteria_type_like_cpp(criteria_type);
+        let db2_outcome = core
+            .with_owned_player_mut_like_cpp(|player| {
+                let is_alliance = player_is_alliance_race_like_cpp(player.unit().data().race);
+                catalog.evaluate_event_on_player_like_cpp(
+                    player,
+                    criteria_type,
+                    0,
+                    value,
+                    mode,
+                    is_alliance,
+                    now_secs,
+                )
+            })
+            .unwrap_or_default();
+        if !db2_outcome.criteria_updated.is_empty() || !db2_outcome.achievements_earned.is_empty() {
+            let offset = core.account_state.timezone_offset_minutes;
+            let packed_date = pack_session_wow_time(now_secs as i64, offset);
+            for &(criteria_id, quantity) in &db2_outcome.criteria_updated {
+                core.send_packet(&CriteriaUpdate(AchievementProgress {
+                    id: criteria_id,
+                    player: guid,
+                    quantity,
+                    packed_date,
+                }));
+            }
+            let realm = core.virtual_realm_address();
+            for &achievement_id in &db2_outcome.achievements_earned {
+                core.send_packet(&AchievementEarned(EarnedAchievement {
+                    id: achievement_id,
+                    packed_date,
+                    owner: guid,
+                    realm,
+                }));
+            }
+            return db2_outcome;
+        }
+    }
     let Some((criteria_id, mode, rules)) =
         builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)
     else {
         return outcome;
     };
-    let Some(guid) = core.player_guid() else {
-        return outcome;
-    };
-    let now_secs = unix_now().max(0) as u64;
     let Some((new_counter, newly_earned)) = core.with_owned_player_mut_like_cpp(|player| {
         apply_criteria_progress_to_player_like_cpp(
             player,
@@ -540,6 +602,54 @@ impl HubRef<'_> {
     ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
         if !self.can_earn_loot_money_criteria() || value == 0 {
             return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
+        if let (Some(catalog), Some(guid)) = (
+            self.core.directory.criteria_tree_catalog.as_ref(),
+            self.core.player_guid(),
+        ) {
+            let now_secs = unix_now().max(0) as u64;
+            let mode = default_progress_mode_for_criteria_type_like_cpp(criteria_type);
+            let db2_outcome = self
+                .core
+                .with_owned_player_mut_like_cpp(|player| {
+                    let is_alliance = player_is_alliance_race_like_cpp(player.unit().data().race);
+                    catalog.evaluate_event_on_player_like_cpp(
+                        player,
+                        criteria_type,
+                        0,
+                        value,
+                        mode,
+                        is_alliance,
+                        now_secs,
+                    )
+                })
+                .unwrap_or_default();
+            if !db2_outcome.criteria_updated.is_empty()
+                || !db2_outcome.achievements_earned.is_empty()
+            {
+                let offset = self.core.account_state.timezone_offset_minutes;
+                let packed_date = pack_session_wow_time(now_secs as i64, offset);
+                for &(criteria_id, quantity) in &db2_outcome.criteria_updated {
+                    self.core.send_packet(&CriteriaUpdate(AchievementProgress {
+                        id: criteria_id,
+                        player: guid,
+                        quantity,
+                        packed_date,
+                    }));
+                }
+                let realm = self.core.virtual_realm_address();
+                for &achievement_id in &db2_outcome.achievements_earned {
+                    let award = EarnedAchievement {
+                        id: achievement_id,
+                        packed_date,
+                        owner: guid,
+                        realm,
+                    };
+                    self.core.send_packet(&AchievementEarned(award));
+                    self.broadcast_achievement_award_like_cpp(guid, award, now_secs);
+                }
+                return db2_outcome;
+            }
         }
         let Some((criteria_id, mode, rules)) =
             builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)

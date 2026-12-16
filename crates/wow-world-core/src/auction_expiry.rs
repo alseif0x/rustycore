@@ -11,12 +11,14 @@
 //! - `Globals/ObjectMgr.cpp:6347-6468`
 //! - `AuctionHouse/AuctionHouseMgr.cpp:176-184`
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
-use wow_core::GameTime;
+use wow_core::{GameTime, ObjectGuid};
 use wow_persistence::{MailExpirySweepSummaryLikeCpp, PlayerMailPersistencePortLikeCpp};
 
 use crate::auction::AuctionHouseMgrLikeCpp;
@@ -134,12 +136,26 @@ pub async fn run_mail_and_auction_expiry_tick_like_cpp(
     summary
 }
 
-/// Spawns the C++ `WUPDATE_AUCTIONS` periodic mail + auction expiry background loop.
+/// Optional periodic world-maintenance hook invoked on the 60-second tick
+/// (e.g., `World::CheckScheduledResetTimes` daily/weekly/monthly quest resets).
+/// Receives `(now_unix_secs, online_player_guids)` and returns `(player_guid, packet_bytes)`
+/// pairs to deliver to connected sessions.
+pub type PeriodicWorldTickHookLikeCpp = Box<
+    dyn FnMut(
+            i64,
+            Vec<ObjectGuid>,
+        ) -> Pin<Box<dyn Future<Output = Vec<(ObjectGuid, Vec<u8>)>> + Send>>
+        + Send,
+>;
+
+/// Spawns the C++ `WUPDATE_AUCTIONS` periodic mail + auction expiry background loop
+/// (and optional periodic world-reset hook).
 pub fn spawn_mail_and_auction_expiry_loop_like_cpp(
     mail_port: Arc<dyn PlayerMailPersistencePortLikeCpp>,
     auction_house: Arc<AuctionHouseMgrLikeCpp>,
     player_registry: Arc<PlayerRegistry>,
     clean_old_mails_time_hour: u32,
+    mut periodic_world_hook: Option<PeriodicWorldTickHookLikeCpp>,
 ) -> JoinHandle<()> {
     let now_secs = GameTime::now().as_secs();
     let current_hour_utc = ((now_secs / 3600) % 24) as u32;
@@ -165,6 +181,12 @@ pub fn spawn_mail_and_auction_expiry_loop_like_cpp(
                 &player_registry,
             )
             .await;
+            if let Some(hook) = periodic_world_hook.as_mut() {
+                let online_guids = player_registry.connected_player_guids_like_cpp();
+                for (guid, bytes) in hook(now, online_guids).await {
+                    let _ = player_registry.send_packet_to_online_player_like_cpp(guid, bytes);
+                }
+            }
         }
     })
 }
