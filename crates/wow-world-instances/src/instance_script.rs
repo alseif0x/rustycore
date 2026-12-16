@@ -10,6 +10,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
 
+use wow_core::ObjectGuid;
+use wow_entities::GoState;
+use wow_map::Map;
+
 /// C++ `EncounterState` (`InstanceScript.h:68-76`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
@@ -115,6 +119,8 @@ pub struct InstanceScriptStateLikeCpp {
     pub header: Vec<u8>,
     pub bosses: Vec<InstanceBossInfoLikeCpp>,
     pub door_rules: Vec<InstanceDoorRuleLikeCpp>,
+    /// Live spawned door GameObject GUIDs keyed by `go_entry` (`InstanceScript::AddDoor`).
+    pub door_guids: HashMap<u32, Vec<ObjectGuid>>,
     pub custom_data: BTreeMap<u32, u32>,
     pub combat_res_charges: u8,
 }
@@ -145,9 +151,58 @@ impl InstanceScriptStateLikeCpp {
             header: header.to_vec(),
             bosses: vec![InstanceBossInfoLikeCpp::default(); boss_count],
             door_rules: Vec::new(),
+            door_guids: HashMap::new(),
             custom_data: BTreeMap::new(),
             combat_res_charges: 0,
         }
+    }
+
+    /// C++ `InstanceScript::AddDoor` (`InstanceScript.cpp:176-205`): tracks a live spawned
+    /// door GUID if `go_entry` matches any `DoorData` rule, returning its initial open state.
+    pub fn register_door_guid_like_cpp(&mut self, go_entry: u32, go_guid: ObjectGuid) -> Option<bool> {
+        let initial_open = self.is_door_open_like_cpp(go_entry)?;
+        let list = self.door_guids.entry(go_entry).or_default();
+        if !list.contains(&go_guid) {
+            list.push(go_guid);
+        }
+        Some(initial_open)
+    }
+
+    /// Remove a despawned door GUID (`InstanceScript::AddDoor(door, false)`).
+    pub fn unregister_door_guid_like_cpp(&mut self, go_entry: u32, go_guid: ObjectGuid) {
+        if let Some(list) = self.door_guids.get_mut(&go_entry) {
+            list.retain(|&g| g != go_guid);
+        }
+    }
+
+    /// Apply `(go_entry, is_open)` transitions to every registered door GameObject on `map`
+    /// (`InstanceScript::HandleGameObject` / `UpdateDoorState`). Returns the number of GOs updated.
+    pub fn apply_door_states_to_map_like_cpp(
+        &self,
+        map: &mut Map,
+        door_states: &[(u32, bool)],
+    ) -> usize {
+        let mut updated = 0usize;
+        for &(go_entry, is_open) in door_states {
+            let Some(guids) = self.door_guids.get(&go_entry) else {
+                continue;
+            };
+            let target_state = if is_open {
+                GoState::Active
+            } else {
+                GoState::Ready
+            };
+            for &go_guid in guids {
+                if map
+                    .set_gameobject_go_state_like_cpp(go_guid, target_state)
+                    .new_state
+                    .is_some()
+                {
+                    updated += 1;
+                }
+            }
+        }
+        updated
     }
 
     pub fn bind_dungeon_encounter_like_cpp(&mut self, boss_id: u32, dungeon_encounter_id: u32) {
@@ -396,6 +451,70 @@ pub fn instance_script_set_boss_state_like_cpp(
     let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
     let script = reg.get_mut(&(map_id, instance_id))?;
     Some(script.set_boss_state_like_cpp(boss_id, state))
+}
+
+/// Register a spawned door GameObject against a live `InstanceScript` and synchronize
+/// its initial `GoState` on `map` (`InstanceScript::AddDoor`).
+pub fn instance_script_register_door_on_map_like_cpp(
+    map: &mut Map,
+    map_id: u16,
+    instance_id: u32,
+    go_entry: u32,
+    go_guid: ObjectGuid,
+) -> Option<bool> {
+    let initial_open = {
+        let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+        let script = reg.get_mut(&(map_id, instance_id))?;
+        script.register_door_guid_like_cpp(go_entry, go_guid)?
+    };
+    let target_state = if initial_open {
+        GoState::Active
+    } else {
+        GoState::Ready
+    };
+    let _ = map.set_gameobject_go_state_like_cpp(go_guid, target_state);
+    Some(initial_open)
+}
+
+/// Transition a boss on the registered `InstanceScript` and immediately apply all
+/// affected `DoorData` GameObject state updates onto `map`.
+pub fn instance_script_set_boss_state_on_map_like_cpp(
+    map: &mut Map,
+    map_id: u16,
+    instance_id: u32,
+    boss_id: u32,
+    state: EncounterStateLikeCpp,
+) -> Option<(SetBossStateOutcomeLikeCpp, usize)> {
+    let (outcome, guid_updates): (SetBossStateOutcomeLikeCpp, Vec<(ObjectGuid, bool)>) = {
+        let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+        let script = reg.get_mut(&(map_id, instance_id))?;
+        let outcome = script.set_boss_state_like_cpp(boss_id, state);
+        let mut updates = Vec::new();
+        for &(go_entry, is_open) in &outcome.door_states {
+            if let Some(guids) = script.door_guids.get(&go_entry) {
+                for &g in guids {
+                    updates.push((g, is_open));
+                }
+            }
+        }
+        (outcome, updates)
+    };
+    let mut updated = 0usize;
+    for (go_guid, is_open) in guid_updates {
+        let target_state = if is_open {
+            GoState::Active
+        } else {
+            GoState::Ready
+        };
+        if map
+            .set_gameobject_go_state_like_cpp(go_guid, target_state)
+            .new_state
+            .is_some()
+        {
+            updated += 1;
+        }
+    }
+    Some((outcome, updated))
 }
 
 pub fn instance_script_set_data_like_cpp(

@@ -21,6 +21,7 @@ mod group_session;
 mod handlers;
 mod instance;
 mod instance_blueprints;
+mod instance_blueprints_more;
 mod instance_script;
 mod instance_session;
 pub mod lfg_manager;
@@ -161,13 +162,26 @@ pub use instance_blueprints::{
     create_wotlk_instance_script_like_cpp, instance_script_register_for_map_like_cpp,
     supported_wotlk_instance_blueprint_maps_like_cpp,
 };
+pub use instance_blueprints_more::{
+    INSTANCE_MAP_AHNKAHET_LIKE_CPP, INSTANCE_MAP_AZJOL_NERUB_LIKE_CPP,
+    INSTANCE_MAP_CULLING_OF_STRATHOLME_LIKE_CPP, INSTANCE_MAP_DRAKTHARON_KEEP_LIKE_CPP,
+    INSTANCE_MAP_EYE_OF_ETERNITY_LIKE_CPP, INSTANCE_MAP_FORGE_OF_SOULS_LIKE_CPP,
+    INSTANCE_MAP_GUNDRAK_LIKE_CPP, INSTANCE_MAP_HALLS_OF_LIGHTNING_LIKE_CPP,
+    INSTANCE_MAP_HALLS_OF_REFLECTION_LIKE_CPP, INSTANCE_MAP_HALLS_OF_STONE_LIKE_CPP,
+    INSTANCE_MAP_OBSIDIAN_SANCTUM_LIKE_CPP, INSTANCE_MAP_ONYXIAS_LAIR_LIKE_CPP,
+    INSTANCE_MAP_PIT_OF_SARON_LIKE_CPP, INSTANCE_MAP_RUBY_SANCTUM_LIKE_CPP,
+    INSTANCE_MAP_THE_OCULUS_LIKE_CPP, INSTANCE_MAP_TRIAL_OF_THE_CHAMPION_LIKE_CPP,
+    INSTANCE_MAP_UTGARDE_PINNACLE_LIKE_CPP, INSTANCE_MAP_VAULT_OF_ARCHAVON_LIKE_CPP,
+    INSTANCE_MAP_VIOLET_HOLD_LIKE_CPP,
+};
 pub use instance_script::{
     EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
     InstanceDoorRuleLikeCpp, InstanceScriptStateLikeCpp, SetBossStateOutcomeLikeCpp,
     instance_script_apply_smart_inst_data_like_cpp, instance_script_clear_like_cpp,
     instance_script_completed_encounters_mask_like_cpp,
-    instance_script_ensure_registered_like_cpp, instance_script_register_like_cpp,
-    instance_script_set_boss_state_like_cpp, instance_script_set_data_like_cpp,
+    instance_script_ensure_registered_like_cpp, instance_script_register_door_on_map_like_cpp,
+    instance_script_register_like_cpp, instance_script_set_boss_state_like_cpp,
+    instance_script_set_boss_state_on_map_like_cpp, instance_script_set_data_like_cpp,
 };
 pub use instance_session::{
     AreaTriggerCatalogAccessLikeCpp, AreaTriggerHostLikeCpp,
