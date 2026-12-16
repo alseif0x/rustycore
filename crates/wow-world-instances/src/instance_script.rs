@@ -425,8 +425,9 @@ impl InstanceScriptStateLikeCpp {
 }
 
 /// Process-wide live `InstanceScript` registry keyed by `(map_id, instance_id)`.
-static INSTANCE_SCRIPT_REGISTRY: LazyLock<Mutex<HashMap<(u16, u32), InstanceScriptStateLikeCpp>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+pub(crate) static INSTANCE_SCRIPT_REGISTRY: LazyLock<
+    Mutex<HashMap<(u16, u32), InstanceScriptStateLikeCpp>>,
+> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn instance_script_register_like_cpp(state: InstanceScriptStateLikeCpp) {
     if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
