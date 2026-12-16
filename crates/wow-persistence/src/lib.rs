@@ -18,6 +18,7 @@
 //! frozen Player-lifecycle order is documented in
 //! `docs/migration/player-lifecycle-persistence-contract.md` (#187).
 
+mod achievement_criteria;
 mod arena_and_pet;
 mod auction;
 mod guild;
@@ -41,6 +42,10 @@ mod world;
 #[path = "../unit_tests/account_collections_tests.rs"]
 mod account_collections_tests;
 
+pub use achievement_criteria::{
+    AchievementCriteriaPersistenceOutcomeLikeCpp, AchievementCriteriaPersistencePortLikeCpp,
+    CharacterAchievementPersistRowLikeCpp, CharacterCriteriaProgressPersistRowLikeCpp,
+};
 pub use arena_and_pet::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
     ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp,

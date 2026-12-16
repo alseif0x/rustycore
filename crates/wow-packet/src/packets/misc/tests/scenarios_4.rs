@@ -135,7 +135,7 @@ fn load_equipment_set_empty() {
 
 #[test]
 fn all_account_criteria_empty() {
-    let pkt = AllAccountCriteria;
+    let pkt = AllAccountCriteria::default();
     let bytes = pkt.to_bytes();
     // opcode(2) + i32(4) = 6
     assert_eq!(bytes.len(), 6);
