@@ -218,3 +218,43 @@ pub trait PetStablePersistencePortLikeCpp: Send + Sync {
         auras: Vec<PetAuraPersistRowLikeCpp>,
     ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
 }
+
+// ============================================================================
+// Battleground Entry / Return Data (`character_battleground_data`)
+// ============================================================================
+
+/// Canonical `character_battleground_data` row (`CHAR_SEL_CHARACTER_BGDATA` / `CHAR_INS_PLAYER_BGDATA`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharacterBgDataPersistRowLikeCpp {
+    pub guid_low: u64,
+    pub instance_id: u32,
+    pub team: u16,
+    pub join_x: f32,
+    pub join_y: f32,
+    pub join_z: f32,
+    pub join_o: f32,
+    pub join_map_id: u16,
+    pub taxi_start: u32,
+    pub taxi_end: u32,
+    pub mount_spell: u32,
+    pub queue_id: u64,
+}
+
+/// SQLx-free durable persistence capability for `character_battleground_data`
+/// (`Player::SaveBattlegroundData` / `DeleteBattlegroundData`, `Player.cpp`).
+pub trait BattlegroundDataPersistencePortLikeCpp: Send + Sync {
+    fn load_player_bg_data_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Option<CharacterBgDataPersistRowLikeCpp>, String>>;
+
+    fn save_player_bg_data_like_cpp(
+        &self,
+        row: CharacterBgDataPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+
+    fn delete_player_bg_data_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp>;
+}

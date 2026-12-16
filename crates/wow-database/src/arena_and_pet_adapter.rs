@@ -11,7 +11,8 @@ use std::sync::Arc;
 use sqlx::Row;
 use wow_persistence::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
-    ArenaTeamPersistencePortLikeCpp, CharacterPetPersistRowLikeCpp, LoadedArenaSnapshotLikeCpp,
+    ArenaTeamPersistencePortLikeCpp, BattlegroundDataPersistencePortLikeCpp,
+    CharacterBgDataPersistRowLikeCpp, CharacterPetPersistRowLikeCpp, LoadedArenaSnapshotLikeCpp,
     PersistenceFutureLikeCpp, PetAuraPersistRowLikeCpp, PetSpellPersistRowLikeCpp,
     PetStablePersistencePortLikeCpp,
 };
@@ -58,6 +59,13 @@ const LOAD_PET_AURAS_SQL: &str =
      CAST(recalculateMask AS UNSIGNED), CAST(difficulty AS UNSIGNED), CAST(stackCount AS UNSIGNED), \
      CAST(maxDuration AS SIGNED), CAST(remainTime AS SIGNED), CAST(remainCharges AS UNSIGNED) \
      FROM pet_aura WHERE guid = ?";
+
+const LOAD_PLAYER_BGDATA_SQL: &str =
+    "SELECT CAST(instanceId AS UNSIGNED), CAST(team AS UNSIGNED), \
+     CAST(joinX AS DOUBLE), CAST(joinY AS DOUBLE), CAST(joinZ AS DOUBLE), CAST(joinO AS DOUBLE), \
+     CAST(joinMapId AS UNSIGNED), CAST(taxiStart AS UNSIGNED), CAST(taxiEnd AS UNSIGNED), \
+     CAST(mountSpell AS UNSIGNED), CAST(COALESCE(queueId, 0) AS UNSIGNED) \
+     FROM character_battleground_data WHERE guid = ?";
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
     let mut s = PreparedStatement::for_statement(kind);
@@ -595,6 +603,89 @@ impl PetStablePersistencePortLikeCpp for MariaDbPetStablePersistenceAdapterLikeC
                     s.set_u8(9, a.remain_charges);
                 }));
             }
+            commit_statements(&self.char_db, stmts).await
+        })
+    }
+}
+
+/// MariaDB implementation of [`BattlegroundDataPersistencePortLikeCpp`]
+/// (`character_battleground_data`, C++ `CHAR_SEL_CHARACTER_BGDATA` / `CHAR_INS_PLAYER_BGDATA` / `CHAR_DEL_PLAYER_BGDATA`).
+pub struct MariaDbBattlegroundDataPersistenceAdapterLikeCpp {
+    char_db: Arc<CharacterDatabase>,
+}
+
+impl MariaDbBattlegroundDataPersistenceAdapterLikeCpp {
+    #[must_use]
+    pub fn new(char_db: Arc<CharacterDatabase>) -> Self {
+        Self { char_db }
+    }
+}
+
+impl BattlegroundDataPersistencePortLikeCpp for MariaDbBattlegroundDataPersistenceAdapterLikeCpp {
+    fn load_player_bg_data_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Option<CharacterBgDataPersistRowLikeCpp>, String>>
+    {
+        Box::pin(async move {
+            let row = sqlx::query(LOAD_PLAYER_BGDATA_SQL)
+                .bind(player_guid_low)
+                .fetch_optional(self.char_db.pool())
+                .await
+                .map_err(|e| format!("LOAD_PLAYER_BGDATA_SQL: {e}"))?;
+            Ok(row.map(|r| CharacterBgDataPersistRowLikeCpp {
+                guid_low: player_guid_low,
+                instance_id: get_u64(&r, 0) as u32,
+                team: get_u64(&r, 1) as u16,
+                join_x: r.try_get::<f64, _>(2).unwrap_or(0.0) as f32,
+                join_y: r.try_get::<f64, _>(3).unwrap_or(0.0) as f32,
+                join_z: r.try_get::<f64, _>(4).unwrap_or(0.0) as f32,
+                join_o: r.try_get::<f64, _>(5).unwrap_or(0.0) as f32,
+                join_map_id: get_u64(&r, 6) as u16,
+                taxi_start: get_u64(&r, 7) as u32,
+                taxi_end: get_u64(&r, 8) as u32,
+                mount_spell: get_u64(&r, 9) as u32,
+                queue_id: get_u64(&r, 10),
+            }))
+        })
+    }
+
+    fn save_player_bg_data_like_cpp(
+        &self,
+        row: CharacterBgDataPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let stmts = vec![
+                stmt(CharStatements::DEL_PLAYER_BGDATA, |s| {
+                    s.set_u64(0, row.guid_low);
+                }),
+                stmt(CharStatements::INS_PLAYER_BGDATA, |s| {
+                    s.set_u64(0, row.guid_low);
+                    s.set_u32(1, row.instance_id);
+                    s.set_u16(2, row.team);
+                    s.set_f32(3, row.join_x);
+                    s.set_f32(4, row.join_y);
+                    s.set_f32(5, row.join_z);
+                    s.set_f32(6, row.join_o);
+                    s.set_u16(7, row.join_map_id);
+                    s.set_u32(8, row.taxi_start);
+                    s.set_u32(9, row.taxi_end);
+                    s.set_u32(10, row.mount_spell);
+                    s.set_u64(11, row.queue_id);
+                }),
+            ];
+            commit_statements(&self.char_db, stmts).await
+        })
+    }
+
+    fn delete_player_bg_data_like_cpp(
+        &self,
+        player_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let stmts = vec![stmt(CharStatements::DEL_PLAYER_BGDATA, |s| {
+                s.set_u64(0, player_guid_low);
+            })];
             commit_statements(&self.char_db, stmts).await
         })
     }
