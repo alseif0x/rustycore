@@ -222,6 +222,23 @@ pub enum SmartActionOutput {
         option_id: u32,
         target: SmartTargetSpec,
     },
+    WpStart {
+        run: bool,
+        path_id: u32,
+        repeat: bool,
+        quest_id: u32,
+        despawn_time_ms: u32,
+        react_state: u32,
+    },
+    WpPause {
+        duration_ms: u32,
+    },
+    WpStop {
+        despawn_time_ms: u32,
+        quest_id: u32,
+        fail_quest: bool,
+    },
+    WpResume,
     PlayAnimKit {
         anim_kit_id: u32,
         kit_type: u32,
@@ -584,30 +601,42 @@ impl SmartScriptRuntime {
             }
             SmartActionType::RemoveTimedEvent => self.timed_events.retain(|e| e.id != p[0]),
             SmartActionType::CallTimedActionList => {
-                if let Some(st) = store {
-                    let rows = st.get_script(i64::from(p[0]), SmartScriptType::TimedActionList);
-                    if !rows.is_empty() {
-                        let events = rows
-                            .iter()
-                            .cloned()
-                            .map(|h| {
-                                let t = initial_timer_ms(&h, &mut self.rng);
-                                RuntimeEvent {
-                                    holder: h,
-                                    timer_ms: t,
-                                    active: true,
-                                    run_once: false,
-                                }
-                            })
-                            .collect();
-                        self.action_list = Some(ActiveActionList {
-                            events,
-                            stop_after_combat: p[1] != 0,
-                            timer_update_type: p[2],
-                        });
-                    }
+                self.start_timed_action_list(p[0], p[1] != 0, p[2], store);
+            }
+            SmartActionType::CallRandomTimedActionList => {
+                let candidates: Vec<u32> = p.iter().copied().filter(|&id| id != 0).collect();
+                if !candidates.is_empty() {
+                    let chosen = candidates[self.rng.gen_range(0..candidates.len())];
+                    self.start_timed_action_list(chosen, false, 0, store);
                 }
             }
+            SmartActionType::CallRandomRangeTimedActionList => {
+                let min_id = p[0];
+                let max_id = p[1].max(min_id);
+                if min_id != 0 {
+                    let chosen = if min_id == max_id {
+                        min_id
+                    } else {
+                        self.rng.gen_range(min_id..=max_id)
+                    };
+                    self.start_timed_action_list(chosen, false, 0, store);
+                }
+            }
+            SmartActionType::WpStart => out.push(SmartActionOutput::WpStart {
+                run: p[0] != 0,
+                path_id: p[1],
+                repeat: p[2] != 0,
+                quest_id: p[3],
+                despawn_time_ms: p[4],
+                react_state: p[5],
+            }),
+            SmartActionType::WpPause => out.push(SmartActionOutput::WpPause { duration_ms: p[0] }),
+            SmartActionType::WpStop => out.push(SmartActionOutput::WpStop {
+                despawn_time_ms: p[0],
+                quest_id: p[1],
+                fail_quest: p[2] != 0,
+            }),
+            SmartActionType::WpResume => out.push(SmartActionOutput::WpResume),
             SmartActionType::MoveToPos => out.push(SmartActionOutput::MoveToPos {
                 point_id: p[0],
                 position: target.position,
@@ -688,5 +717,39 @@ impl SmartScriptRuntime {
                 target,
             }),
         }
+    }
+
+    fn start_timed_action_list(
+        &mut self,
+        list_id: u32,
+        stop_after_combat: bool,
+        timer_update_type: u32,
+        store: Option<&SmartScriptStore>,
+    ) {
+        let Some(store) = store else {
+            return;
+        };
+        let rows = store.get_script(i64::from(list_id), SmartScriptType::TimedActionList);
+        if rows.is_empty() {
+            return;
+        }
+        let events = rows
+            .iter()
+            .cloned()
+            .map(|holder| {
+                let timer_ms = initial_timer_ms(&holder, &mut self.rng);
+                RuntimeEvent {
+                    holder,
+                    timer_ms,
+                    active: true,
+                    run_once: false,
+                }
+            })
+            .collect();
+        self.action_list = Some(ActiveActionList {
+            events,
+            stop_after_combat,
+            timer_update_type,
+        });
     }
 }

@@ -36,6 +36,7 @@ mod social_host;
 mod spell_effects;
 mod state;
 mod who_handlers;
+mod zone_channels;
 #[cfg(any(test, feature = "test-fixtures"))]
 mod test_support;
 #[cfg(test)]
@@ -126,6 +127,7 @@ pub use guild_handlers::{
     GuildHandlerCxLikeCpp, GuildHandlerHostLikeCpp, register_guild_handlers_like_cpp,
 };
 pub use who_handlers::filter_who_players_like_cpp;
+pub use zone_channels::sync_session_zone_channels_like_cpp;
 pub use guild_persistence::{
     guild_create_persist_request_like_cpp, guild_rank_persist_row_like_cpp,
     hydrate_guild_registry_from_snapshot_like_cpp,

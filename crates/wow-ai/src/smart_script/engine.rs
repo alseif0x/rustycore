@@ -493,7 +493,13 @@ fn event_condition_matches(
         SmartEventType::Damaged | SmartEventType::DamagedTarget | SmartEventType::ReceiveHeal => {
             ctx.var0 >= p[0] && (p[1] == 0 || ctx.var0 <= p[1])
         }
-        SmartEventType::MovementInform => {
+        SmartEventType::MovementInform
+        | SmartEventType::WaypointStart
+        | SmartEventType::WaypointReached
+        | SmartEventType::WaypointPaused
+        | SmartEventType::WaypointResumed
+        | SmartEventType::WaypointStopped
+        | SmartEventType::WaypointEnded => {
             (p[0] == 0 || p[0] == ctx.var0) && (p[1] == 0 || p[1] == ctx.var1)
         }
         SmartEventType::DataSet | SmartEventType::CounterSet => {
