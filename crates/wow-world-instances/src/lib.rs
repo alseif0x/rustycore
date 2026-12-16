@@ -8,6 +8,7 @@ mod bg_objectives;
 mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
 mod binding;
+mod boss_encounters;
 mod constants;
 mod contracts;
 mod difficulty;
@@ -40,6 +41,9 @@ pub use pending_raid_lock::{
 #[cfg(test)]
 #[path = "../unit_tests/battleground_tests.rs"]
 mod battleground_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_tests.rs"]
+mod boss_encounter_tests;
 #[cfg(test)]
 #[path = "../unit_tests/dungeon_finding_tests.rs"]
 mod dungeon_finding_tests;
@@ -117,6 +121,14 @@ pub use bg_objectives::{
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;
+pub use boss_encounters::{
+    BOSS_ID_KELTHUZAD_LIKE_CPP, BOSS_ID_LORD_MARROWGAR_LIKE_CPP, BOSS_ID_PATCHWERK_LIKE_CPP,
+    BOSS_ID_SARTHARION_LIKE_CPP, BOSS_ID_THE_LICH_KING_LIKE_CPP, BossEncounterActionLikeCpp,
+    BossSpellTargetLikeCpp, NPC_KEL_THUZAD_LIKE_CPP, NPC_LORD_MARROWGAR_LIKE_CPP,
+    NPC_PATCHWERK_LIKE_CPP, NPC_SARTHARION_LIKE_CPP, NPC_THE_LICH_KING_LIKE_CPP,
+    RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp,
+    apply_boss_encounter_actions_to_map_like_cpp,
+};
 pub use constants::{
     DIFFICULTY_10_N_LIKE_CPP, DIFFICULTY_NORMAL_LIKE_CPP, DIFFICULTY_NORMAL_RAID_LIKE_CPP,
 };
