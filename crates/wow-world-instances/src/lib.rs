@@ -178,7 +178,8 @@ pub use instance_blueprints_more::{
 pub use instance_script::{
     EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
     InstanceDoorRuleLikeCpp, InstanceScriptStateLikeCpp, SetBossStateOutcomeLikeCpp,
-    instance_script_apply_smart_inst_data_like_cpp, instance_script_clear_like_cpp,
+    instance_script_apply_smart_inst_data_like_cpp,
+    instance_script_award_encounter_achievements_on_map_like_cpp, instance_script_clear_like_cpp,
     instance_script_completed_encounters_mask_like_cpp,
     instance_script_ensure_registered_like_cpp, instance_script_register_door_on_map_like_cpp,
     instance_script_register_like_cpp, instance_script_set_boss_state_like_cpp,

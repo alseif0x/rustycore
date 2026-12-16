@@ -64,6 +64,8 @@ pub enum CriteriaTypeLikeCpp {
     MostMoneyOwned = 86,
     TotalReveredFactions = 87,
     TotalHonoredFactions = 88,
+    DefeatDungeonEncounterWhileEligibleForLoot = 97,
+    DefeatDungeonEncounter = 165,
 }
 
 /// C++ `CriteriaHandler::ProgressType` (`CriteriaHandler.h`).

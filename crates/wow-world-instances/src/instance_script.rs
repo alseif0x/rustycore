@@ -13,6 +13,10 @@ use std::sync::{LazyLock, Mutex};
 use wow_core::ObjectGuid;
 use wow_entities::GoState;
 use wow_map::Map;
+use wow_world_core::session::{
+    AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
+    CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+};
 
 /// C++ `EncounterState` (`InstanceScript.h:68-76`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -517,6 +521,49 @@ pub fn instance_script_set_boss_state_on_map_like_cpp(
     Some((outcome, updated))
 }
 
+/// Evaluate `CriteriaTypeLikeCpp::DefeatDungeonEncounter` (`165`) on each live
+/// player in `player_guids` present on `map` after a boss encounter completes
+/// (`InstanceScript::UpdateEncounterState`).
+pub fn instance_script_award_encounter_achievements_on_map_like_cpp(
+    map: &mut Map,
+    player_guids: &[ObjectGuid],
+    catalog: &CriteriaTreeCatalogLikeCpp,
+    dungeon_encounter_id: u32,
+    now_secs: u64,
+) -> Vec<(ObjectGuid, AchievementCriteriaUpdateOutcomeLikeCpp)> {
+    if dungeon_encounter_id == 0 {
+        return Vec::new();
+    }
+    let mut awarded = Vec::new();
+    for &guid in player_guids {
+        let Some(player) = map.get_typed_player_mut(guid) else {
+            continue;
+        };
+        let race_id = player.unit().data().race;
+        let is_alliance = matches!(
+            race_id,
+            x if x == wow_constants::Race::Human as u8
+                || x == wow_constants::Race::Dwarf as u8
+                || x == wow_constants::Race::NightElf as u8
+                || x == wow_constants::Race::Gnome as u8
+                || x == wow_constants::Race::Draenei as u8
+        );
+        let outcome = catalog.evaluate_event_on_player_like_cpp(
+            player,
+            CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+            dungeon_encounter_id,
+            1,
+            CriteriaProgressModeLikeCpp::Accumulate,
+            is_alliance,
+            now_secs,
+        );
+        if !outcome.criteria_updated.is_empty() || !outcome.achievements_earned.is_empty() {
+            awarded.push((guid, outcome));
+        }
+    }
+    awarded
+}
+
 pub fn instance_script_set_data_like_cpp(
     map_id: u16,
     instance_id: u32,
@@ -670,5 +717,54 @@ mod tests {
         );
 
         instance_script_clear_like_cpp(574, 9001);
+    }
+
+    #[test]
+    fn encounter_completion_awards_criteria_tree_achievements_to_map_players() {
+        use wow_entities::{MapObjectRecord, Player};
+        use wow_world_core::session::{
+            CriteriaEntryLikeCpp, CriteriaTreeNodeLikeCpp, CriteriaTreeOperatorLikeCpp,
+        };
+
+        let mut catalog = CriteriaTreeCatalogLikeCpp::new();
+        catalog.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+            id: 5001,
+            criteria_type: CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+            asset: 1106, // The Lich King
+            start_event: 0,
+            start_asset: 0,
+            start_timer_secs: 0,
+            fail_event: 0,
+            fail_asset: 0,
+            reset_on_start: false,
+        });
+        catalog.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+            id: 6001,
+            parent_id: 0,
+            criteria_id: Some(5001),
+            operator: CriteriaTreeOperatorLikeCpp::Complete,
+            amount: 1,
+            flags: 0,
+            achievement_id: Some(4530), // The Frozen Throne (10 player)
+        });
+
+        let mut map = Map::new(631, 63199, Default::default(), 300_000);
+        let p_guid = ObjectGuid::create_player(1, 801);
+        let mut player = Player::new(None, false);
+        player.unit_mut().world_mut().object_mut().create(p_guid);
+        let _ = player.unit_mut().world_mut().set_map(631, 63199);
+        map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).unwrap())
+            .unwrap();
+
+        let awarded = instance_script_award_encounter_achievements_on_map_like_cpp(
+            &mut map,
+            &[p_guid],
+            &catalog,
+            1106,
+            9_999,
+        );
+        assert_eq!(awarded.len(), 1);
+        assert_eq!(awarded[0].0, p_guid);
+        assert_eq!(awarded[0].1.achievements_earned, vec![4530]);
     }
 }
