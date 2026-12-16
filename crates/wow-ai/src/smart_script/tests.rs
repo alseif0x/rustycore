@@ -289,3 +289,46 @@ fn dont_reset_and_difficulty_filter_are_enforced() {
             .is_empty()
     );
 }
+
+#[test]
+fn random_range_timed_action_list_and_wp_actions_dispatch_like_cpp() {
+    let mut trigger = row(
+        400,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::GossipHello,
+        SmartActionType::CallRandomRangeTimedActionList,
+    );
+    trigger.action_params[0] = 40001;
+    trigger.action_params[1] = 40001;
+
+    let mut tal_wp = row(
+        40001,
+        SmartScriptType::TimedActionList,
+        0,
+        SmartEventType::UpdateOoc,
+        SmartActionType::WpStart,
+    );
+    tal_wp.event_params = [100, 100, 0, 0, 0];
+    tal_wp.action_params = [1, 777, 1, 50, 0, 0, 0];
+
+    let store = SmartScriptStore::from_rows(vec![trigger, tal_wp]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(400, SmartScriptType::Creature), 11);
+    let ctx = SmartEventContext::default();
+
+    assert!(
+        rt.process_events_for(SmartEventType::GossipHello, &ctx, Some(&store))
+            .is_empty()
+    );
+    let emitted = rt.on_update(100, &ctx, Some(&store));
+    assert!(matches!(
+        emitted.as_slice(),
+        [SmartActionOutput::WpStart {
+            run: true,
+            path_id: 777,
+            repeat: true,
+            quest_id: 50,
+            ..
+        }]
+    ));
+}

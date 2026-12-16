@@ -15,6 +15,15 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use dashmap::DashMap;
 use wow_core::ObjectGuid;
 
+/// C++ WotLK 3.4.3 `ChatChannels.dbc` built-in channel IDs.
+pub mod builtin_channel_ids {
+    pub const GENERAL: i32 = 1;
+    pub const TRADE: i32 = 2;
+    pub const LOCAL_DEFENSE: i32 = 22;
+    pub const GUILD_RECRUITMENT: i32 = 25;
+    pub const LOOKING_FOR_GROUP: i32 = 26;
+}
+
 /// C++ `ChannelFlags` (`Channel.h:83-99`).
 pub mod channel_flags {
     pub const NONE: u32 = 0x00;
@@ -658,6 +667,96 @@ impl ChannelRegistry {
             ChannelPlayerActionLikeCpp::Unban => unreachable!(),
         }
     }
+
+    /// Synchronize a player's built-in zone channels (`General - <Zone>`,
+    /// `LocalDefense - <Zone>`, and `Trade - City` when entering/leaving a capital
+    /// city) across a zone transition (`Player::UpdateZone`, `ChannelMgr.cpp`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn sync_player_zone_channels_like_cpp(
+        &self,
+        realm_id: u16,
+        team_mask: u8,
+        old_zone_name: Option<&str>,
+        old_is_city: bool,
+        new_zone_id: u16,
+        new_zone_name: &str,
+        new_is_city: bool,
+        player_guid: ObjectGuid,
+        player_name: String,
+        virtual_realm_address: u32,
+    ) -> ZoneChannelSyncOutcomeLikeCpp {
+        let mut outcome = ZoneChannelSyncOutcomeLikeCpp::default();
+        let new_trimmed = new_zone_name.trim();
+
+        if let Some(old_name) = old_zone_name.map(str::trim).filter(|s| !s.is_empty())
+            && !old_name.eq_ignore_ascii_case(new_trimmed)
+        {
+            for ch_name in [
+                format!("General - {old_name}"),
+                format!("LocalDefense - {old_name}"),
+            ] {
+                if let Ok(left) = self.leave_channel_like_cpp(team_mask, &ch_name, player_guid) {
+                    outcome.left.push(left);
+                }
+            }
+        }
+
+        if old_is_city
+            && !new_is_city
+            && let Ok(left) = self.leave_channel_like_cpp(team_mask, "Trade - City", player_guid)
+        {
+            outcome.left.push(left);
+        }
+
+        if !new_trimmed.is_empty() {
+            for (channel_id, ch_name) in [
+                (builtin_channel_ids::GENERAL, format!("General - {new_trimmed}")),
+                (
+                    builtin_channel_ids::LOCAL_DEFENSE,
+                    format!("LocalDefense - {new_trimmed}"),
+                ),
+            ] {
+                if let Ok(joined) = self.join_channel_like_cpp(
+                    realm_id,
+                    team_mask,
+                    channel_id,
+                    new_zone_id,
+                    &ch_name,
+                    "",
+                    player_guid,
+                    player_name.clone(),
+                    virtual_realm_address,
+                ) {
+                    outcome.joined.push(joined);
+                }
+            }
+        }
+
+        if new_is_city
+            && let Ok(joined) = self.join_channel_like_cpp(
+                realm_id,
+                team_mask,
+                builtin_channel_ids::TRADE,
+                new_zone_id,
+                "Trade - City",
+                "",
+                player_guid,
+                player_name,
+                virtual_realm_address,
+            )
+        {
+            outcome.joined.push(joined);
+        }
+
+        outcome
+    }
+}
+
+/// Result of [`ChannelRegistry::sync_player_zone_channels_like_cpp`].
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ZoneChannelSyncOutcomeLikeCpp {
+    pub left: Vec<ChannelLeaveOutcomeLikeCpp>,
+    pub joined: Vec<ChannelJoinOutcomeLikeCpp>,
 }
 
 /// Concrete player-targeted channel moderation actions (`ChatHandler.cpp`).
@@ -756,5 +855,64 @@ mod tests {
             .unwrap();
         assert_eq!(trade.channel_flags, channel_flags::BUILTIN_TRADE);
         assert_eq!(trade.member_flags, channel_member_flags::NONE);
+    }
+
+    #[test]
+    fn zone_channel_sync_transitions_general_local_defense_and_trade_city_like_cpp() {
+        let mgr = ChannelRegistry::new();
+        let alice = ObjectGuid::create_player(1, 100);
+
+        // Initial login into Stormwind City (city = true) -> joins General, LocalDefense, Trade.
+        let enter_sw = mgr.sync_player_zone_channels_like_cpp(
+            1,
+            1,
+            None,
+            false,
+            1519,
+            "Stormwind City",
+            true,
+            alice,
+            "Alice".into(),
+            1,
+        );
+        assert!(enter_sw.left.is_empty());
+        assert_eq!(enter_sw.joined.len(), 3);
+        assert_eq!(enter_sw.joined[0].channel_name, "General - Stormwind City");
+        assert_eq!(enter_sw.joined[1].channel_name, "LocalDefense - Stormwind City");
+        assert_eq!(enter_sw.joined[2].channel_name, "Trade - City");
+
+        // Move to Ironforge (still a city) -> leaves Stormwind General/LocalDefense, keeps Trade - City!
+        let enter_if = mgr.sync_player_zone_channels_like_cpp(
+            1,
+            1,
+            Some("Stormwind City"),
+            true,
+            1537,
+            "Ironforge",
+            true,
+            alice,
+            "Alice".into(),
+            1,
+        );
+        assert_eq!(enter_if.left.len(), 2);
+        assert_eq!(enter_if.joined.len(), 2);
+        assert_eq!(enter_if.joined[0].channel_name, "General - Ironforge");
+
+        // Leave Ironforge to Dun Morogh (non-city) -> leaves General, LocalDefense, AND Trade - City.
+        let enter_dm = mgr.sync_player_zone_channels_like_cpp(
+            1,
+            1,
+            Some("Ironforge"),
+            true,
+            1,
+            "Dun Morogh",
+            false,
+            alice,
+            "Alice".into(),
+            1,
+        );
+        assert_eq!(enter_dm.left.len(), 3);
+        assert_eq!(enter_dm.left[2].channel_name, "Trade - City");
+        assert_eq!(enter_dm.joined.len(), 2);
     }
 }
