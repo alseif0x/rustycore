@@ -142,9 +142,11 @@ pub use smart_script_world_actions::{
     SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
 };
 pub use smart_script_waypoints_and_gossip::{
-    SmartGossipDispatchOutcomeLikeCpp, SmartWaypointNodeLikeCpp, SmartWaypointPathCatalogLikeCpp,
-    SmartWaypointRunnerLikeCpp, SmartWaypointTickOutcomeLikeCpp,
+    SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP, SmartGossipDispatchOutcomeLikeCpp,
+    SmartWaypointNodeLikeCpp, SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp,
+    SmartWaypointPathMetaLikeCpp, SmartWaypointRunnerLikeCpp, SmartWaypointTickOutcomeLikeCpp,
     dispatch_smart_gossip_hello_like_cpp, dispatch_smart_gossip_select_like_cpp,
+    load_smart_waypoint_catalog_from_port_like_cpp,
 };
 pub use wow_ai::{SmartScriptHolder, SmartScriptStore};
 pub use native_player_death::{
