@@ -82,6 +82,62 @@ pub struct LoadedGuildEventLogRowLikeCpp {
     pub timestamp: u64,
 }
 
+/// Hydrated row from `guild_bank_tab`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedGuildBankTabRowLikeCpp {
+    pub guild_id: u64,
+    pub tab_id: u8,
+    pub name: String,
+    pub icon: String,
+    pub text: String,
+}
+
+/// Hydrated row from `guild_bank_item LEFT JOIN item_instance`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedGuildBankItemRowLikeCpp {
+    pub guild_id: u64,
+    pub tab_id: u8,
+    pub slot_id: u8,
+    pub item_guid_low: u64,
+    pub item_entry: u32,
+    pub count: u32,
+}
+
+/// Hydrated row from `guild_bank_eventlog`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedGuildBankEventLogRowLikeCpp {
+    pub guild_id: u64,
+    pub log_guid: u32,
+    pub tab_id: u8,
+    pub event_type: u8,
+    pub player_guid_low: u64,
+    pub item_or_money: u64,
+    pub item_stack_count: u16,
+    pub dest_tab_id: u8,
+    pub timestamp: u64,
+}
+
+/// Hydrated row from `guild_member_withdraw`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadedGuildMemberWithdrawRowLikeCpp {
+    pub player_guid_low: u64,
+    pub tab_slots: [u32; 8],
+    pub money: u64,
+}
+
+/// Persisted guild bank event log row (`DEL_GUILD_BANK_EVENTLOG` + `INS_GUILD_BANK_EVENTLOG`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuildBankEventLogPersistRowLikeCpp {
+    pub log_guid: u32,
+    pub tab_id: u8,
+    pub event_type: u8,
+    pub player_guid_low: u64,
+    pub item_or_money: u64,
+    pub item_stack_count: u16,
+    pub dest_tab_id: u8,
+    pub timestamp: u64,
+}
+
 /// Complete startup snapshot from `GuildMgr::LoadGuilds`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoadedGuildSnapshotLikeCpp {
@@ -90,6 +146,10 @@ pub struct LoadedGuildSnapshotLikeCpp {
     pub members: Vec<LoadedGuildMemberRowLikeCpp>,
     pub bank_rights: Vec<LoadedGuildBankRightRowLikeCpp>,
     pub event_logs: Vec<LoadedGuildEventLogRowLikeCpp>,
+    pub bank_tabs: Vec<LoadedGuildBankTabRowLikeCpp>,
+    pub bank_items: Vec<LoadedGuildBankItemRowLikeCpp>,
+    pub bank_event_logs: Vec<LoadedGuildBankEventLogRowLikeCpp>,
+    pub member_withdraws: Vec<LoadedGuildMemberWithdrawRowLikeCpp>,
 }
 
 /// Persisted rank + 8 bank-tab rights payload (`INS_GUILD_RANK` + `INS_GUILD_BANK_RIGHT`).
@@ -232,5 +292,49 @@ pub trait GuildPersistencePortLikeCpp: Send + Sync {
         border_style: i32,
         border_color: i32,
         background_color: i32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn buy_guild_bank_tab_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn update_guild_bank_tab_info_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        name: String,
+        icon: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn update_guild_bank_tab_text_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        text: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn update_guild_bank_money_like_cpp(
+        &self,
+        guild_id: u64,
+        new_bank_money: u64,
+        member_withdraw_money: Option<(u64, u64)>,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn upsert_guild_bank_item_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        slot_id: u8,
+        item_guid_low: Option<u64>,
+        member_withdraw_tabs: Option<(u64, [u32; 8])>,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    fn reset_guild_member_withdrawals_like_cpp(
+        &self,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
 }

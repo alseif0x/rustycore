@@ -729,8 +729,7 @@ fn hydrate_guild_registry_from_snapshot_reconstructs_full_guild_state() {
             player_guid_2_low: 0,
             new_rank: 0,
             timestamp: 1_700_000_001,
-        }],
-    };
+        }], ..Default::default() };
 
     let loaded = crate::hydrate_guild_registry_from_snapshot_like_cpp(&reg, snap, 1);
     assert_eq!(loaded, 1);

@@ -47,10 +47,12 @@ pub use auction::{
     AuctionSellPersistenceRequestLikeCpp, LoadedAuctionRowLikeCpp,
 };
 pub use guild::{
-    GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
-    GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
-    LoadedGuildBankRightRowLikeCpp, LoadedGuildEventLogRowLikeCpp, LoadedGuildMemberRowLikeCpp,
-    LoadedGuildRankRowLikeCpp, LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
+    GuildBankEventLogPersistRowLikeCpp, GuildCreatePersistRequestLikeCpp,
+    GuildEventLogPersistRowLikeCpp, GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp,
+    GuildRankPersistRowLikeCpp, LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
+    LoadedGuildBankRightRowLikeCpp, LoadedGuildBankTabRowLikeCpp, LoadedGuildEventLogRowLikeCpp,
+    LoadedGuildMemberRowLikeCpp, LoadedGuildMemberWithdrawRowLikeCpp, LoadedGuildRankRowLikeCpp,
+    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
 };
 pub use mail::{
     MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,

@@ -223,6 +223,24 @@ impl Guild {
             tab.item_log.push_back(entry);
         }
     }
+
+    /// Hydrate loaded bank tabs, vaulted items, and bank event logs from startup MariaDB snapshot.
+    pub fn hydrate_bank_state_like_cpp(
+        &mut self,
+        tabs: Vec<GuildBankTabLikeCpp>,
+        money_log: VecDeque<GuildBankLogEntryLikeCpp>,
+    ) {
+        let mut max_log_guid = money_log.iter().map(|e| e.log_guid).max().unwrap_or(0);
+        for tab in &tabs {
+            if let Some(m) = tab.item_log.iter().map(|e| e.log_guid).max() {
+                max_log_guid = max_log_guid.max(m);
+            }
+        }
+        self.bank_tabs_count = tabs.len().min(GUILD_BANK_MAX_TABS) as u8;
+        self.bank_tabs = tabs;
+        self.bank_money_log = money_log;
+        self.next_bank_log_guid = max_log_guid.saturating_add(1).max(1);
+    }
 }
 
 impl GuildRegistry {

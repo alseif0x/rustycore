@@ -19,11 +19,12 @@ use std::sync::Arc;
 
 use sqlx::Row;
 use wow_persistence::{
-    GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
-    GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
-    LoadedGuildBankRightRowLikeCpp, LoadedGuildEventLogRowLikeCpp, LoadedGuildMemberRowLikeCpp,
-    LoadedGuildRankRowLikeCpp, LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
-    PersistenceFutureLikeCpp,
+    GuildBankEventLogPersistRowLikeCpp, GuildCreatePersistRequestLikeCpp,
+    GuildEventLogPersistRowLikeCpp, GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp,
+    GuildRankPersistRowLikeCpp, LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
+    LoadedGuildBankRightRowLikeCpp, LoadedGuildBankTabRowLikeCpp, LoadedGuildEventLogRowLikeCpp,
+    LoadedGuildMemberRowLikeCpp, LoadedGuildMemberWithdrawRowLikeCpp, LoadedGuildRankRowLikeCpp,
+    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp, PersistenceFutureLikeCpp,
 };
 
 use crate::{
@@ -62,6 +63,58 @@ const LOAD_GUILD_EVENTLOGS_SQL: &str =
      CAST(PlayerGuid1 AS UNSIGNED), CAST(PlayerGuid2 AS UNSIGNED), CAST(NewRank AS UNSIGNED), \
      CAST(TimeStamp AS UNSIGNED) \
      FROM guild_eventlog ORDER BY guildid ASC, TimeStamp ASC, LogGuid ASC";
+
+const LOAD_GUILD_BANK_TABS_SQL: &str =
+    "SELECT CAST(guildid AS UNSIGNED), CAST(TabId AS UNSIGNED), TabName, TabIcon, \
+     COALESCE(TabText, '') \
+     FROM guild_bank_tab ORDER BY guildid ASC, TabId ASC";
+
+const LOAD_GUILD_BANK_ITEMS_SQL: &str =
+    "SELECT CAST(gbi.guildid AS UNSIGNED), CAST(gbi.TabId AS UNSIGNED), CAST(gbi.SlotId AS UNSIGNED), \
+     CAST(gbi.item_guid AS UNSIGNED), CAST(COALESCE(ii.itemEntry, 0) AS UNSIGNED), \
+     CAST(COALESCE(ii.count, 1) AS UNSIGNED) \
+     FROM guild_bank_item gbi \
+     LEFT JOIN item_instance ii ON ii.guid = gbi.item_guid \
+     ORDER BY gbi.guildid ASC, gbi.TabId ASC, gbi.SlotId ASC";
+
+const LOAD_GUILD_BANK_EVENTLOGS_SQL: &str =
+    "SELECT CAST(guildid AS UNSIGNED), CAST(LogGuid AS UNSIGNED), CAST(TabId AS UNSIGNED), \
+     CAST(EventType AS UNSIGNED), CAST(PlayerGuid AS UNSIGNED), CAST(ItemOrMoney AS UNSIGNED), \
+     CAST(ItemStackCount AS UNSIGNED), CAST(DestTabId AS UNSIGNED), CAST(TimeStamp AS UNSIGNED) \
+     FROM guild_bank_eventlog ORDER BY guildid ASC, TabId ASC, TimeStamp ASC, LogGuid ASC";
+
+const LOAD_GUILD_MEMBER_WITHDRAW_SQL: &str =
+    "SELECT CAST(guid AS UNSIGNED), CAST(tab0 AS UNSIGNED), CAST(tab1 AS UNSIGNED), \
+     CAST(tab2 AS UNSIGNED), CAST(tab3 AS UNSIGNED), CAST(tab4 AS UNSIGNED), \
+     CAST(tab5 AS UNSIGNED), CAST(tab6 AS UNSIGNED), CAST(tab7 AS UNSIGNED), \
+     CAST(money AS UNSIGNED) \
+     FROM guild_member_withdraw ORDER BY guid ASC";
+
+fn push_bank_event_log(
+    out: &mut Vec<PreparedStatement>,
+    guild_id: u64,
+    ev: Option<GuildBankEventLogPersistRowLikeCpp>,
+) {
+    let Some(ev) = ev else {
+        return;
+    };
+    out.push(stmt(CharStatements::DEL_GUILD_BANK_EVENTLOG, |s| {
+        s.set_u64(0, guild_id);
+        s.set_u32(1, ev.log_guid);
+        s.set_u8(2, ev.tab_id);
+    }));
+    out.push(stmt(CharStatements::INS_GUILD_BANK_EVENTLOG, |s| {
+        s.set_u64(0, guild_id);
+        s.set_u32(1, ev.log_guid);
+        s.set_u8(2, ev.tab_id);
+        s.set_u8(3, ev.event_type);
+        s.set_u64(4, ev.player_guid_low);
+        s.set_u64(5, ev.item_or_money);
+        s.set_u16(6, ev.item_stack_count);
+        s.set_u8(7, ev.dest_tab_id);
+        s.set_i64(8, ev.timestamp as i64);
+    }));
+}
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
     let mut s = PreparedStatement::for_statement(kind);
@@ -275,12 +328,88 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
                 })
                 .collect();
 
+            let bank_tab_rows = sqlx::query(LOAD_GUILD_BANK_TABS_SQL)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| format!("LOAD_GUILD_BANK_TABS_SQL: {e}"))?;
+            let bank_tabs = bank_tab_rows
+                .iter()
+                .map(|r| LoadedGuildBankTabRowLikeCpp {
+                    guild_id: get_u64(r, 0),
+                    tab_id: get_u64(r, 1) as u8,
+                    name: get_string(r, 2),
+                    icon: get_string(r, 3),
+                    text: get_string(r, 4),
+                })
+                .collect();
+
+            let bank_item_rows = sqlx::query(LOAD_GUILD_BANK_ITEMS_SQL)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| format!("LOAD_GUILD_BANK_ITEMS_SQL: {e}"))?;
+            let bank_items = bank_item_rows
+                .iter()
+                .map(|r| LoadedGuildBankItemRowLikeCpp {
+                    guild_id: get_u64(r, 0),
+                    tab_id: get_u64(r, 1) as u8,
+                    slot_id: get_u64(r, 2) as u8,
+                    item_guid_low: get_u64(r, 3),
+                    item_entry: get_u64(r, 4) as u32,
+                    count: (get_u64(r, 5) as u32).max(1),
+                })
+                .collect();
+
+            let bank_event_rows = sqlx::query(LOAD_GUILD_BANK_EVENTLOGS_SQL)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| format!("LOAD_GUILD_BANK_EVENTLOGS_SQL: {e}"))?;
+            let bank_event_logs = bank_event_rows
+                .iter()
+                .map(|r| LoadedGuildBankEventLogRowLikeCpp {
+                    guild_id: get_u64(r, 0),
+                    log_guid: get_u64(r, 1) as u32,
+                    tab_id: get_u64(r, 2) as u8,
+                    event_type: get_u64(r, 3) as u8,
+                    player_guid_low: get_u64(r, 4),
+                    item_or_money: get_u64(r, 5),
+                    item_stack_count: get_u64(r, 6) as u16,
+                    dest_tab_id: get_u64(r, 7) as u8,
+                    timestamp: get_u64(r, 8),
+                })
+                .collect();
+
+            let withdraw_rows = sqlx::query(LOAD_GUILD_MEMBER_WITHDRAW_SQL)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| format!("LOAD_GUILD_MEMBER_WITHDRAW_SQL: {e}"))?;
+            let member_withdraws = withdraw_rows
+                .iter()
+                .map(|r| LoadedGuildMemberWithdrawRowLikeCpp {
+                    player_guid_low: get_u64(r, 0),
+                    tab_slots: [
+                        get_u64(r, 1) as u32,
+                        get_u64(r, 2) as u32,
+                        get_u64(r, 3) as u32,
+                        get_u64(r, 4) as u32,
+                        get_u64(r, 5) as u32,
+                        get_u64(r, 6) as u32,
+                        get_u64(r, 7) as u32,
+                        get_u64(r, 8) as u32,
+                    ],
+                    money: get_u64(r, 9),
+                })
+                .collect();
+
             Ok(LoadedGuildSnapshotLikeCpp {
                 guilds,
                 ranks,
                 members,
                 bank_rights,
                 event_logs,
+                bank_tabs,
+                bank_items,
+                bank_event_logs,
+                member_withdraws,
             })
         })
     }
@@ -580,6 +709,130 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
                 s.set_u64(5, guild_id);
             })])
             .await
+        })
+    }
+
+    fn buy_guild_bank_tab_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut stmts = vec![
+                stmt(CharStatements::DEL_GUILD_BANK_TAB, |s| {
+                    s.set_u64(0, guild_id);
+                    s.set_u8(1, tab_id);
+                }),
+                stmt(CharStatements::INS_GUILD_BANK_TAB, |s| {
+                    s.set_u64(0, guild_id);
+                    s.set_u8(1, tab_id);
+                }),
+            ];
+            push_bank_event_log(&mut stmts, guild_id, event_log);
+            self.commit_statements(stmts).await
+        })
+    }
+
+    fn update_guild_bank_tab_info_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        name: String,
+        icon: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            self.commit_statements(vec![stmt(CharStatements::UPD_GUILD_BANK_TAB_INFO, |s| {
+                s.set_string(0, &name);
+                s.set_string(1, &icon);
+                s.set_u64(2, guild_id);
+                s.set_u8(3, tab_id);
+            })])
+            .await
+        })
+    }
+
+    fn update_guild_bank_tab_text_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        text: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            self.commit_statements(vec![stmt(CharStatements::UPD_GUILD_BANK_TAB_TEXT, |s| {
+                s.set_string(0, &text);
+                s.set_u64(1, guild_id);
+                s.set_u8(2, tab_id);
+            })])
+            .await
+        })
+    }
+
+    fn update_guild_bank_money_like_cpp(
+        &self,
+        guild_id: u64,
+        new_bank_money: u64,
+        member_withdraw_money: Option<(u64, u64)>,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut stmts = vec![stmt(CharStatements::UPD_GUILD_BANK_MONEY, |s| {
+                s.set_u64(0, new_bank_money);
+                s.set_u64(1, guild_id);
+            })];
+            if let Some((player_guid_low, withdrawn_money)) = member_withdraw_money {
+                stmts.push(stmt(CharStatements::INS_GUILD_MEMBER_WITHDRAW_MONEY, |s| {
+                    s.set_u64(0, player_guid_low);
+                    s.set_u64(1, withdrawn_money);
+                }));
+            }
+            push_bank_event_log(&mut stmts, guild_id, event_log);
+            self.commit_statements(stmts).await
+        })
+    }
+
+    fn upsert_guild_bank_item_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        slot_id: u8,
+        item_guid_low: Option<u64>,
+        member_withdraw_tabs: Option<(u64, [u32; 8])>,
+        event_log: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut stmts = vec![stmt(CharStatements::DEL_GUILD_BANK_ITEM, |s| {
+                s.set_u64(0, guild_id);
+                s.set_u8(1, tab_id);
+                s.set_u8(2, slot_id);
+            })];
+            if let Some(item_guid_low) = item_guid_low {
+                stmts.push(stmt(CharStatements::INS_GUILD_BANK_ITEM, |s| {
+                    s.set_u64(0, guild_id);
+                    s.set_u8(1, tab_id);
+                    s.set_u8(2, slot_id);
+                    s.set_u64(3, item_guid_low);
+                }));
+            }
+            if let Some((player_guid_low, tabs)) = member_withdraw_tabs {
+                stmts.push(stmt(CharStatements::INS_GUILD_MEMBER_WITHDRAW_TABS, |s| {
+                    s.set_u64(0, player_guid_low);
+                    for (idx, &val) in tabs.iter().enumerate() {
+                        s.set_u32(idx + 1, val);
+                    }
+                }));
+            }
+            push_bank_event_log(&mut stmts, guild_id, event_log);
+            self.commit_statements(stmts).await
+        })
+    }
+
+    fn reset_guild_member_withdrawals_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            self.commit_statements(vec![stmt(CharStatements::DEL_GUILD_MEMBER_WITHDRAW, |_| {})])
+                .await
         })
     }
 }
