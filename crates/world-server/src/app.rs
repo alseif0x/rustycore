@@ -515,6 +515,8 @@ async fn run_inner(
     let guild_registry = Arc::new(wow_social::guild::GuildRegistry::new());
     let channel_registry = Arc::new(wow_social::channel::ChannelRegistry::new());
     let guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
+    let arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
+    let pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp> = Arc::new(wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     if let Ok(snap) = guild_persistence.load_all_guilds_like_cpp().await { info!("Loaded {} guilds from character DB", wow_world_social::hydrate_guild_registry_from_snapshot_like_cpp(&guild_registry, snap, realm_id)); }
     let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
@@ -1270,6 +1272,8 @@ async fn run_inner(
             guild_registry: Arc::clone(&guild_registry),
             channel_registry: Arc::clone(&channel_registry),
             guild_persistence: Arc::clone(&guild_persistence),
+            arena_persistence: Arc::clone(&arena_persistence),
+            pet_stable_persistence: Arc::clone(&pet_stable_persistence),
             auction_house: Arc::clone(&auction_house),
             loot_drop_rates: loot_drop_rates_like_cpp(&world_configs),
             reputation_rates: reputation_rates_like_cpp(&world_configs),

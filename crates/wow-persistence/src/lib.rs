@@ -44,7 +44,8 @@ mod account_collections_tests;
 pub use arena_and_pet::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
     ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp, CharacterPetPersistRowLikeCpp,
-    LoadedArenaSnapshotLikeCpp, PetStablePersistencePortLikeCpp,
+    LoadedArenaSnapshotLikeCpp, PetAuraPersistRowLikeCpp, PetSpellPersistRowLikeCpp,
+    PetStablePersistencePortLikeCpp,
 };
 pub use auction::{
     AuctionBidPersistenceRequestLikeCpp, AuctionBuyoutPersistenceRequestLikeCpp,

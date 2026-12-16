@@ -198,7 +198,9 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 });
             }
             Some(Ok((_, true))) => {
-                self.abandon_owned_pet(req.pet_guid);
+                if let Some(pet_number) = self.abandon_owned_pet(req.pet_guid) {
+                    self.persist_delete_pet_if_present(pet_number).await;
+                }
             }
             Some(Ok((Some((react_state, command_state)), false))) => {
                 self.hub.shared().core.send_packet(&PetMode {
@@ -287,18 +289,31 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if !self.owns_pet_guid(req.pet) {
             return;
         }
-        self.abandon_owned_pet(req.pet);
+        if let Some(pet_number) = self.abandon_owned_pet(req.pet) {
+            self.persist_delete_pet_if_present(pet_number).await;
+        }
     }
 
-    fn abandon_owned_pet(&mut self, pet_guid: ObjectGuid) {
-        let _ = self
+    fn abandon_owned_pet(&mut self, pet_guid: ObjectGuid) -> Option<u32> {
+        let pet_number = self
             .hub
             .shared()
             .core
             .with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
+                let num = pet
+                    .creature()
+                    .unit()
+                    .subsystems()
+                    .control
+                    .charm_info
+                    .as_ref()
+                    .map(|ci| ci.pet_number)
+                    .unwrap_or(0);
                 pet.set_removed(true);
                 pet.creature_mut().combat_stop();
-            });
+                num
+            })
+            .filter(|&n| n != 0);
         let _ = self
             .hub
             .core
@@ -312,6 +327,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 }
             });
         self.hub.shared().core.send_packet(&ClearPetSpells);
+        pet_number
     }
 
     /// `CMSG_PET_SPELL_AUTOCAST` (`0x348F`, `PetHandler.cpp:618-666`).
@@ -334,26 +350,40 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         } else {
             ACT_DISABLED_LIKE_CPP
         };
-        let _ = self
+        let persist_payload = self
             .hub
             .shared()
             .core
             .with_canonical_pet_mut_like_cpp(req.pet_guid, |pet| {
-                if let Some(ci) = pet
+                let ci = pet
                     .creature_mut()
                     .unit_mut()
                     .subsystems_mut()
                     .control
                     .charm_info
-                    .as_mut()
-                {
-                    for btn in &mut ci.action_bar {
-                        if unit_action_button_action_like_cpp(*btn) == req.spell_id {
-                            *btn = make_unit_action_button_like_cpp(req.spell_id, new_state);
-                        }
+                    .as_mut()?;
+                let mut rows = Vec::new();
+                for btn in &mut ci.action_bar {
+                    let action_id = unit_action_button_action_like_cpp(*btn);
+                    if action_id == req.spell_id {
+                        *btn = make_unit_action_button_like_cpp(req.spell_id, new_state);
+                    }
+                    let active = (*btn >> 24) as u8;
+                    if action_id != 0
+                        && matches!(active, ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP)
+                    {
+                        rows.push(wow_persistence::PetSpellPersistRowLikeCpp {
+                            spell_id: action_id,
+                            active,
+                        });
                     }
                 }
-            });
+                (ci.pet_number != 0).then_some((ci.pet_number, rows))
+            })
+            .flatten();
+        if let Some((pet_number, rows)) = persist_payload {
+            self.persist_pet_spells_if_present(pet_number, rows).await;
+        }
     }
 
     /// `CMSG_PET_RENAME` (`0x3686`, `PetHandler.cpp:529-606`).
@@ -381,14 +411,72 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
             });
             return;
         }
-        let _ = self
+        let pet_number = self
             .hub
             .shared()
             .core
             .with_canonical_pet_mut_like_cpp(req.pet_guid, |pet| {
                 pet.set_declined_name(Some(req.new_name.clone()));
                 pet.set_group_update_flag(0x0000_0200); // GROUP_UPDATE_FLAG_PET_NAME
-            });
+                pet.creature()
+                    .unit()
+                    .subsystems()
+                    .control
+                    .charm_info
+                    .as_ref()
+                    .map(|ci| ci.pet_number)
+                    .unwrap_or(0)
+            })
+            .unwrap_or(0);
+        let effective_pet_number = u32::try_from(req.pet_number)
+            .ok()
+            .filter(|&n| n != 0)
+            .unwrap_or(pet_number);
+        if effective_pet_number != 0 {
+            self.persist_rename_pet_if_present(effective_pet_number, req.new_name)
+                .await;
+        }
+    }
+
+    async fn persist_rename_pet_if_present(&self, pet_number: u32, new_name: String) {
+        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        let owner_low = self
+            .hub
+            .shared()
+            .core
+            .player_guid()
+            .map(|g| g.counter() as u64)
+            .unwrap_or(0);
+        if let (Some(port), true) = (port, owner_low != 0) {
+            let outcome = port.rename_pet_like_cpp(owner_low, pet_number, new_name).await;
+            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
+                warn!(pet_number, ?outcome, "pet rename persistence did not commit");
+            }
+        }
+    }
+
+    async fn persist_delete_pet_if_present(&self, pet_number: u32) {
+        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        if let Some(port) = port {
+            let outcome = port.delete_pet_like_cpp(pet_number).await;
+            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
+                warn!(pet_number, ?outcome, "pet delete persistence did not commit");
+            }
+        }
+    }
+
+    async fn persist_pet_spells_if_present(
+        &self,
+        pet_number: u32,
+        spells: Vec<wow_persistence::PetSpellPersistRowLikeCpp>,
+    ) {
+        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        if let Some(port) = port {
+            let outcome = port.save_pet_spells_like_cpp(pet_number, spells).await;
+            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
+                warn!(pet_number, ?outcome, "pet spells persistence did not commit");
+            }
+        }
     }
 
     /// `CMSG_PET_CAST_SPELL` (`0x329B`, `PetHandler.cpp:668-750`).

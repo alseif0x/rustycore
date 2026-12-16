@@ -334,6 +334,8 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) guild_registry: Arc<wow_social::guild::GuildRegistry>,
     pub(super) channel_registry: Arc<wow_social::channel::ChannelRegistry>,
     pub(super) guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
+    pub(super) arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>,
+    pub(super) pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
     pub(super) reputation_rates: ReputationRatesLikeCpp,
@@ -534,14 +536,8 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_phase_store(Arc::clone(&self.phase_store));
         session.set_phase_group_store(Arc::clone(&self.phase_group_store));
         session.set_player_area_phases_like_cpp(Arc::clone(&self.player_area_phases));
-        wow_world::session::install_taxi_network_catalog(
-            session,
-            Arc::clone(&self.taxi_network_catalog),
-        );
-        wow_world::session::install_cinematic_sequences_store(
-            session,
-            Arc::clone(&self.cinematic_sequences_store),
-        );
+        wow_world::session::install_taxi_network_catalog(session, Arc::clone(&self.taxi_network_catalog));
+        wow_world::session::install_cinematic_sequences_store(session, Arc::clone(&self.cinematic_sequences_store));
     }
 }
 
@@ -559,21 +555,14 @@ impl SessionProgressionCapabilitiesLikeCpp {
         session.set_friendship_rep_reaction_store(Arc::clone(&self.friendship_rep_reaction_store));
         session.set_paragon_reputation_store(Arc::clone(&self.paragon_reputation_store));
         session.set_reputation_reward_rate_store(Arc::clone(&self.reputation_reward_rate_store));
-        session.set_creature_onkill_reputation_store(Arc::clone(
-            &self.creature_onkill_reputation_store,
-        ));
-        session.set_reputation_spillover_template_store(Arc::clone(
-            &self.reputation_spillover_template_store,
-        ));
+        session.set_creature_onkill_reputation_store(Arc::clone(&self.creature_onkill_reputation_store));
+        session.set_reputation_spillover_template_store(Arc::clone(&self.reputation_spillover_template_store));
         session.set_min_quest_scaled_xp_ratio_like_cpp(self.min_quest_scaled_xp_ratio);
         session.set_max_player_level_config_like_cpp(self.max_player_level_config);
         session.set_max_primary_trade_skills_like_cpp(self.max_primary_trade_skills);
         session.set_pvp_realm_like_cpp(self.is_pvp_realm);
         session.set_ffa_pvp_realm_like_cpp(self.is_ffa_pvp_realm);
-        session.set_recruit_a_friend_xp_config_like_cpp(
-            self.max_recruit_a_friend_bonus_player_level,
-            self.max_recruit_a_friend_bonus_player_level_difference,
-        );
+        session.set_recruit_a_friend_xp_config_like_cpp(self.max_recruit_a_friend_bonus_player_level, self.max_recruit_a_friend_bonus_player_level_difference);
     }
 }
 
@@ -616,6 +605,8 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         dir.guild_registry = Some(Arc::clone(&self.guild_registry));
         dir.channel_registry = Some(Arc::clone(&self.channel_registry));
         dir.guild_persistence = Some(Arc::clone(&self.guild_persistence));
+        dir.arena_persistence = Some(Arc::clone(&self.arena_persistence));
+        dir.pet_stable_persistence = Some(Arc::clone(&self.pet_stable_persistence));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }
 }
