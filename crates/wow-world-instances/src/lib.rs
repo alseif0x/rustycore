@@ -10,6 +10,7 @@ mod bg_objectives_sota_ioc;
 mod bg_wg_spawns;
 mod binding;
 mod boss_encounters;
+mod boss_encounters_dungeons;
 mod boss_encounters_ulduar_toc;
 mod constants;
 mod contracts;
@@ -34,6 +35,7 @@ mod lfg_rewards;
 mod map_key;
 mod map_resolution;
 mod operations;
+mod outdoor_pvp;
 mod pending_raid_lock;
 mod pvp_handlers;
 pub use pending_raid_lock::{
@@ -142,6 +144,14 @@ pub use boss_encounters::{
     NPC_PATCHWERK_LIKE_CPP, NPC_SARTHARION_LIKE_CPP, NPC_THE_LICH_KING_LIKE_CPP,
     RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp,
     apply_boss_encounter_actions_to_map_like_cpp,
+};
+pub use boss_encounters_dungeons::{
+    BOSS_ID_ANUBARAK_AZJOL_LIKE_CPP, BOSS_ID_FALRIC_LIKE_CPP, BOSS_ID_INGVAR_LIKE_CPP,
+    BOSS_ID_KERISTRASZA_LIKE_CPP, BOSS_ID_KING_YMIRON_LIKE_CPP, BOSS_ID_MALGANIS_LIKE_CPP,
+    BOSS_ID_MARWYN_LIKE_CPP, NPC_ANUBARAK_AZJOL_LIKE_CPP, NPC_FALRIC_LIKE_CPP,
+    NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
+    NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
+    SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
 };
 pub use boss_encounters_ulduar_toc::{
     BOSS_ID_ALGALON_LIKE_CPP, BOSS_ID_ANUBARAK_TRIAL_LIKE_CPP, BOSS_ID_HALION_LIKE_CPP,
@@ -270,6 +280,25 @@ pub use lfg_rewards::{
     persist_due_periodic_quest_resets_like_cpp, reset_player_daily_lfg_and_quests_like_cpp,
     reset_player_monthly_quests_like_cpp, reset_player_weekly_quests_like_cpp,
     reward_lfg_dungeon_done_on_map_like_cpp,
+};
+pub use outdoor_pvp::{
+    HpTowerLikeCpp, NaWyvernRoostLikeCpp, OPVP_HP_BUFF_ZONES_LIKE_CPP,
+    OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP, OPVP_HP_SPELL_ALLIANCE_KILL_REWARD_LIKE_CPP,
+    OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP, OPVP_HP_SPELL_HORDE_KILL_REWARD_LIKE_CPP,
+    OPVP_NA_BUFF_ZONE_LIKE_CPP, OPVP_NA_CAPTURE_WINDOW_MS_LIKE_CPP, OPVP_NA_GUARDS_MAX_LIKE_CPP,
+    OPVP_NA_SPELL_CAPTURE_BUFF_LIKE_CPP, OPVP_NA_SPELL_KILL_TOKEN_ALLIANCE_LIKE_CPP,
+    OPVP_NA_SPELL_KILL_TOKEN_HORDE_LIKE_CPP, OPVP_SI_AREATRIGGER_ALLIANCE_LIKE_CPP,
+    OPVP_SI_AREATRIGGER_HORDE_LIKE_CPP, OPVP_SI_BUFF_ZONES_LIKE_CPP,
+    OPVP_SI_MAX_RESOURCES_LIKE_CPP, OPVP_SI_SPELL_CENARION_FAVOR_LIKE_CPP,
+    OPVP_SI_SPELL_SILITHYST_FLAG_LIKE_CPP, OPVP_SI_SPELL_TRACES_OF_SILITHYST_LIKE_CPP,
+    OPVP_TF_BUFF_ZONES_LIKE_CPP, OPVP_TF_LOCK_TIME_MS_LIKE_CPP,
+    OPVP_TF_SPELL_BLESSING_OF_AUCHINDOUN_LIKE_CPP, OPVP_TF_TOWER_COUNT_LIKE_CPP,
+    OPVP_ZM_BUFF_ZONES_LIKE_CPP, OPVP_ZM_NPC_ALLIANCE_FIELD_SCOUT_LIKE_CPP,
+    OPVP_ZM_NPC_HORDE_FIELD_SCOUT_LIKE_CPP, OPVP_ZM_SPELL_BATTLE_STANDARD_ALLIANCE_LIKE_CPP,
+    OPVP_ZM_SPELL_BATTLE_STANDARD_HORDE_LIKE_CPP, OPVP_ZM_SPELL_CAPTURE_BUFF_LIKE_CPP,
+    OutdoorPvpHellfireStateLikeCpp, OutdoorPvpManagerLikeCpp, OutdoorPvpNagrandStateLikeCpp,
+    OutdoorPvpSilithusStateLikeCpp, OutdoorPvpTerokkarStateLikeCpp,
+    OutdoorPvpZangarmarshStateLikeCpp, TfTowerLikeCpp, ZmBeaconLikeCpp,
 };
 pub use state::InstanceState;
 pub use wintergrasp::{
