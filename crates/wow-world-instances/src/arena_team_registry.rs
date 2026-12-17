@@ -8,7 +8,7 @@
 //! (`ArenaTeamMgr.cpp`, `ArenaTeam.cpp`, L16 / L24 / #48).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
 use wow_persistence::{
@@ -275,6 +275,15 @@ impl ArenaTeamRegistryLikeCpp {
         }
         awarded
     }
+}
+
+static GLOBAL_ARENA_TEAM_REGISTRY: LazyLock<Arc<Mutex<ArenaTeamRegistryLikeCpp>>> =
+    LazyLock::new(|| Arc::new(Mutex::new(ArenaTeamRegistryLikeCpp::new())));
+
+/// Access the shared process-wide canonical [`ArenaTeamRegistryLikeCpp`] (`sArenaTeamMgr`).
+#[must_use]
+pub fn global_arena_team_registry_like_cpp() -> &'static Arc<Mutex<ArenaTeamRegistryLikeCpp>> {
+    &GLOBAL_ARENA_TEAM_REGISTRY
 }
 
 /// Hydrate a shared `ArenaTeamRegistryLikeCpp` from `ArenaTeamPersistencePortLikeCpp`

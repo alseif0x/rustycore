@@ -8,13 +8,63 @@
 
 use std::sync::{Arc, Mutex};
 
+use tracing::warn;
 use wow_core::GameTime;
-use wow_persistence::PeriodicQuestResetPersistencePortLikeCpp;
-use wow_world_core::auction_expiry::PeriodicWorldTickHookLikeCpp;
-use wow_world_core::session::SharedCanonicalMapManager;
-use wow_world_instances::{
-    PeriodicQuestResetScheduleLikeCpp, run_periodic_quest_resets_across_maps_like_cpp,
+use wow_persistence::{
+    ArenaTeamPersistencePortLikeCpp, GuildAchievementPersistencePortLikeCpp,
+    GuildPersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
 };
+use wow_world_core::auction_expiry::PeriodicWorldTickHookLikeCpp;
+use wow_world_core::session::{
+    SharedCanonicalMapManager, global_guild_achievement_registry_like_cpp,
+};
+use wow_world_instances::{
+    PeriodicQuestResetScheduleLikeCpp, global_arena_team_registry_like_cpp,
+    hydrate_arena_team_registry_from_port_like_cpp,
+    run_periodic_quest_resets_across_maps_like_cpp,
+};
+
+/// Counts loaded by [`hydrate_startup_social_state_like_cpp`] during server startup.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StartupSocialHydrationSummaryLikeCpp {
+    pub guilds_loaded: usize,
+    pub guild_achievements_loaded: usize,
+    pub arena_teams_loaded: usize,
+}
+
+/// Hydrate canonical guilds, guild achievements, and rated arena teams from their SQLx-free
+/// persistence ports at `world-server` startup without holding any registry lock across `.await`.
+pub async fn hydrate_startup_social_state_like_cpp(
+    guild_registry: &wow_social::guild::GuildRegistry,
+    guild_port: &dyn GuildPersistencePortLikeCpp,
+    guild_achievement_port: &dyn GuildAchievementPersistencePortLikeCpp,
+    arena_port: &dyn ArenaTeamPersistencePortLikeCpp,
+    realm_id: u16,
+) -> StartupSocialHydrationSummaryLikeCpp {
+    let mut summary = StartupSocialHydrationSummaryLikeCpp::default();
+    if let Ok(snap) = guild_port.load_all_guilds_like_cpp().await {
+        let guild_ids: Vec<u64> = snap.guilds.iter().map(|g| g.guild_id).collect();
+        summary.guilds_loaded = wow_world_social::hydrate_guild_registry_from_snapshot_like_cpp(
+            guild_registry,
+            snap,
+            realm_id,
+        );
+        summary.guild_achievements_loaded = global_guild_achievement_registry_like_cpp()
+            .hydrate_guilds_from_port_like_cpp(&guild_ids, realm_id, guild_achievement_port)
+            .await;
+    }
+    summary.arena_teams_loaded = hydrate_arena_team_registry_from_port_like_cpp(
+        global_arena_team_registry_like_cpp(),
+        arena_port,
+        realm_id,
+    )
+    .await
+    .unwrap_or_else(|e| {
+        warn!("Arena team startup load skipped: {e}");
+        0
+    });
+    summary
+}
 
 /// Build the periodic daily/weekly/monthly quest & LFG reset hook plugged into
 /// `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
