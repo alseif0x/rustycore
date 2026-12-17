@@ -8,8 +8,8 @@ does not override explicit user scope or approval gates.
 ## Project and sources of truth
 
 - **Target:** full functional parity with the TrinityCore-derived WoW **3.4.3** server, not a
-  smaller subset. Target branch `3.4.3` explicitly (GitHub default is `forever`); use one
-  macro-issue, one feature branch (`gh issue develop <N> --repo alseif0x/rustycore --base 3.4.3 --checkout`),
+  smaller subset. Target branch `3.4.3` (the GitHub default branch; `forever` stays in the
+  background); use one macro-issue, one feature branch (`gh issue develop <N> --repo alseif0x/rustycore --base 3.4.3 --checkout`),
   and one PR into `3.4.3`. `main` is an optional stable pointer; releases are tags.
 - **C++ references:** primary 3.4.3 reference at `/home/server/woltk-trinity-legacy`;
   complementary 3.3.5a gameplay reference at `/home/server/azerothcore-wotlk-reference`
