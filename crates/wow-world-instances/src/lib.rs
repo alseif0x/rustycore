@@ -13,6 +13,7 @@ mod binding;
 mod boss_encounter_factory;
 mod boss_encounters;
 mod boss_encounters_dungeons;
+mod boss_encounters_early_5man;
 mod boss_encounters_frozen_toc5;
 mod boss_encounters_icc_extra;
 mod boss_encounters_icc_ulduar;
@@ -170,7 +171,11 @@ pub use bg_objectives::{
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;
-pub use boss_encounter_factory::WotlkAnyBossEncounterLikeCpp;
+pub use boss_encounter_factory::{
+    BossStateTransitionSummaryLikeCpp, WotlkAnyBossEncounterLikeCpp,
+    apply_and_persist_boss_encounter_actions_like_cpp,
+    apply_boss_encounter_state_actions_like_cpp,
+};
 pub use boss_encounters::{
     BOSS_ID_KELTHUZAD_LIKE_CPP, BOSS_ID_LORD_MARROWGAR_LIKE_CPP, BOSS_ID_PATCHWERK_LIKE_CPP,
     BOSS_ID_SARTHARION_LIKE_CPP, BOSS_ID_THE_LICH_KING_LIKE_CPP, BossEncounterActionLikeCpp,
@@ -186,6 +191,18 @@ pub use boss_encounters_dungeons::{
     NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
     NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
     SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+};
+pub use boss_encounters_early_5man::{
+    BOSS_ID_ANOMALUS_LIKE_CPP, BOSS_ID_GORTOK_PALEHOOF_LIKE_CPP, BOSS_ID_HADRONOX_LIKE_CPP,
+    BOSS_ID_KRIKTHIR_LIKE_CPP, BOSS_ID_MAGUS_TELESTRA_LIKE_CPP, BOSS_ID_NEXUS_COMMANDER_LIKE_CPP,
+    BOSS_ID_ORMOROK_LIKE_CPP, BOSS_ID_PRINCE_KELESETH_UK_LIKE_CPP,
+    BOSS_ID_SKADI_THE_RUTHLESS_LIKE_CPP, BOSS_ID_SKARVALD_DALRONN_LIKE_CPP,
+    BOSS_ID_SVALA_SORROWGRAVE_LIKE_CPP, Early5ManBossKindLikeCpp, NPC_ANOMALUS_LIKE_CPP,
+    NPC_COMMANDER_KOLURG_LIKE_CPP, NPC_COMMANDER_STOUTBEARD_LIKE_CPP, NPC_DALRONN_LIKE_CPP,
+    NPC_GORTOK_PALEHOOF_LIKE_CPP, NPC_HADRONOX_LIKE_CPP, NPC_KRIKTHIR_LIKE_CPP,
+    NPC_MAGUS_TELESTRA_LIKE_CPP, NPC_ORMOROK_LIKE_CPP, NPC_PRINCE_KELESETH_UK_LIKE_CPP,
+    NPC_SKADI_THE_RUTHLESS_LIKE_CPP, NPC_SKARVALD_LIKE_CPP, NPC_SVALA_SORROWGRAVE_LIKE_CPP,
+    WotlkEarly5ManBossLikeCpp,
 };
 pub use boss_encounters_frozen_toc5::{
     BOSS_ID_BRONJAHM_LIKE_CPP, BOSS_ID_CONFESSOR_PALETRESS_LIKE_CPP,
