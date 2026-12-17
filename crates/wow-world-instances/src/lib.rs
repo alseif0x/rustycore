@@ -12,6 +12,7 @@ mod bg_wg_spawns;
 mod binding;
 mod boss_encounters;
 mod boss_encounters_dungeons;
+mod boss_encounters_icc_extra;
 mod boss_encounters_icc_ulduar;
 mod boss_encounters_naxx_toc;
 mod boss_encounters_ulduar_toc;
@@ -53,6 +54,9 @@ mod battleground_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_tests.rs"]
 mod boss_encounter_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_icc_extra_tests.rs"]
+mod boss_encounter_icc_extra_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_naxx_toc_tests.rs"]
 mod boss_encounter_naxx_toc_tests;
@@ -169,6 +173,15 @@ pub use boss_encounters_dungeons::{
     NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
     NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
     SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+};
+pub use boss_encounters_icc_extra::{
+    BOSS_ID_BLOOD_PRINCE_COUNCIL_LIKE_CPP, BOSS_ID_BLOOD_QUEEN_LANATHEL_LIKE_CPP,
+    BOSS_ID_FESTERGUT_LIKE_CPP, BOSS_ID_GUNSHIP_LIKE_CPP, BOSS_ID_MALYGOS_LIKE_CPP,
+    BOSS_ID_ONYXIA_LIKE_CPP, BOSS_ID_ROTFACE_LIKE_CPP, BOSS_ID_VALITHRIA_DREAMWALKER_LIKE_CPP,
+    IccExtraBossKindLikeCpp, NPC_BLOOD_QUEEN_LANATHEL_LIKE_CPP, NPC_FESTERGUT_LIKE_CPP,
+    NPC_IGB_MURADIN_LIKE_CPP, NPC_IGB_SAURFANG_LIKE_CPP, NPC_MALYGOS_LIKE_CPP, NPC_ONYXIA_LIKE_CPP,
+    NPC_PRINCE_KELESETH_LIKE_CPP, NPC_PRINCE_TALDARAM_LIKE_CPP, NPC_PRINCE_VALANAR_LIKE_CPP,
+    NPC_ROTFACE_LIKE_CPP, NPC_VALITHRIA_DREAMWALKER_LIKE_CPP, WotlkIccExtraBossLikeCpp,
 };
 pub use boss_encounters_naxx_toc::{
     BOSS_ID_FACTION_CHAMPIONS_LIKE_CPP, BOSS_ID_FOUR_HORSEMEN_LIKE_CPP, BOSS_ID_HEIGAN_LIKE_CPP,
