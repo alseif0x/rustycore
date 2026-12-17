@@ -192,6 +192,46 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             summary.state_mutations += 1;
             None
         }
+        SmartActionOutput::SetHover { enable } => {
+            let unit = creature.unit_mut();
+            let mut mov = unit.movement_flags_like_cpp();
+            mov.set(MovementFlag::HOVER, enable);
+            unit.set_movement_flags_like_cpp(mov);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetCorpseDelay {
+            timer,
+            ignore_decay_ratio,
+        } => {
+            creature.set_corpse_delay(timer, ignore_decay_ratio);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetImmunePc { immune } => {
+            let unit = creature.unit_mut();
+            let mut flags = unit.unit_flags_like_cpp();
+            flags.set(UnitFlags::IMMUNE_TO_PC, immune);
+            unit.set_unit_flags_like_cpp(flags);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetImmuneNpc { immune } => {
+            let unit = creature.unit_mut();
+            let mut flags = unit.unit_flags_like_cpp();
+            flags.set(UnitFlags::IMMUNE_TO_NPC, immune);
+            unit.set_unit_flags_like_cpp(flags);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetUninteractible { uninteractible } => {
+            let unit = creature.unit_mut();
+            let mut flags = unit.unit_flags_like_cpp();
+            flags.set(UnitFlags::UNINTERACTIBLE, uninteractible);
+            unit.set_unit_flags_like_cpp(flags);
+            summary.state_mutations += 1;
+            None
+        }
         SmartActionOutput::SetPower {
             power_type, amount, ..
         } => {
@@ -809,5 +849,37 @@ mod tests {
             &catalogs, &[], &mut deliveries, &mut summary,
         );
         assert!((creature.position().orientation - 2.25).abs() < 0.01);
+
+        // SetCorpseDelay, SetHover, SetImmunePc, SetImmuneNpc, SetUninteractible (Wave P2.75)
+        for action in [
+            SmartActionOutput::SetCorpseDelay { timer: 42, ignore_decay_ratio: true },
+            SmartActionOutput::SetHover { enable: true },
+            SmartActionOutput::SetImmunePc { immune: true },
+            SmartActionOutput::SetImmuneNpc { immune: true },
+            SmartActionOutput::SetUninteractible { uninteractible: true },
+        ] {
+            assert!(apply_extended_creature_smart_action_like_cpp(
+                &mut creature, 0, 0, guid, action, &catalogs, &[], &mut deliveries, &mut summary,
+            ).is_none());
+        }
+        assert_eq!(creature.corpse_delay(), 42);
+        assert!(creature.ignore_corpse_decay_ratio());
+        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::HOVER));
+        let flags = creature.unit().unit_flags_like_cpp();
+        assert!(flags.contains(UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC | UnitFlags::UNINTERACTIBLE));
+        for action in [
+            SmartActionOutput::SetHover { enable: false },
+            SmartActionOutput::SetImmunePc { immune: false },
+            SmartActionOutput::SetImmuneNpc { immune: false },
+            SmartActionOutput::SetUninteractible { uninteractible: false },
+        ] {
+            let _ = apply_extended_creature_smart_action_like_cpp(
+                &mut creature, 0, 0, guid, action, &catalogs, &[], &mut deliveries, &mut summary,
+            );
+        }
+        assert!(!creature.unit().movement_flags_like_cpp().contains(MovementFlag::HOVER));
+        assert!(!creature.unit().unit_flags_like_cpp().intersects(
+            UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC | UnitFlags::UNINTERACTIBLE
+        ));
     }
 }
