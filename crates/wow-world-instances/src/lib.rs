@@ -10,8 +10,10 @@ mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
 mod bg_wg_spawns;
 mod binding;
+mod boss_encounter_factory;
 mod boss_encounters;
 mod boss_encounters_dungeons;
+mod boss_encounters_frozen_toc5;
 mod boss_encounters_icc_extra;
 mod boss_encounters_icc_ulduar;
 mod boss_encounters_naxx_extra;
@@ -168,6 +170,7 @@ pub use bg_objectives::{
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
 pub use binding::create_map_instance_lock_token_like_cpp;
+pub use boss_encounter_factory::WotlkAnyBossEncounterLikeCpp;
 pub use boss_encounters::{
     BOSS_ID_KELTHUZAD_LIKE_CPP, BOSS_ID_LORD_MARROWGAR_LIKE_CPP, BOSS_ID_PATCHWERK_LIKE_CPP,
     BOSS_ID_SARTHARION_LIKE_CPP, BOSS_ID_THE_LICH_KING_LIKE_CPP, BossEncounterActionLikeCpp,
@@ -183,6 +186,17 @@ pub use boss_encounters_dungeons::{
     NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
     NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
     SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+};
+pub use boss_encounters_frozen_toc5::{
+    BOSS_ID_BRONJAHM_LIKE_CPP, BOSS_ID_CONFESSOR_PALETRESS_LIKE_CPP,
+    BOSS_ID_DEVOURER_OF_SOULS_LIKE_CPP, BOSS_ID_EADRIC_THE_PURE_LIKE_CPP,
+    BOSS_ID_GARFROST_LIKE_CPP, BOSS_ID_GRAND_CHAMPIONS_LIKE_CPP,
+    BOSS_ID_HOR_LICH_KING_ESCAPE_LIKE_CPP, BOSS_ID_KRICK_AND_ICK_LIKE_CPP,
+    BOSS_ID_THE_BLACK_KNIGHT_LIKE_CPP, BOSS_ID_TYRANNUS_LIKE_CPP, FrozenToc5BossKindLikeCpp,
+    NPC_BRONJAHM_LIKE_CPP, NPC_CONFESSOR_PALETRESS_LIKE_CPP, NPC_DEVOURER_OF_SOULS_LIKE_CPP,
+    NPC_EADRIC_THE_PURE_LIKE_CPP, NPC_GARFROST_LIKE_CPP, NPC_HOR_LICH_KING_ESCAPE_LIKE_CPP,
+    NPC_ICK_LIKE_CPP, NPC_KRICK_LIKE_CPP, NPC_THE_BLACK_KNIGHT_LIKE_CPP, NPC_TOC5_JACOB_LIKE_CPP,
+    NPC_TOC5_MOKRA_LIKE_CPP, NPC_TYRANNUS_LIKE_CPP, WotlkFrozenToc5BossLikeCpp,
 };
 pub use boss_encounters_icc_extra::{
     BOSS_ID_BLOOD_PRINCE_COUNCIL_LIKE_CPP, BOSS_ID_BLOOD_QUEEN_LANATHEL_LIKE_CPP,
