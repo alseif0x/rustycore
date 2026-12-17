@@ -62,6 +62,7 @@ pub(crate) async fn load_instance_locks_and_retire_chest_sources(
             "Retired chest money from unsaved instance maps"
         );
     }
+    let hydrated_instance_scripts = wow_world::hydrate_instance_scripts_from_rows_like_cpp(&shared_instance_lock_rows, &character_instance_lock_rows, &std::collections::HashMap::new());
     let mut loaded_instance_lock_mgr = InstanceLockMgr::default();
     let instance_lock_load_issues = loaded_instance_lock_mgr.load_from_rows_like_cpp(
         realm_id,
@@ -71,16 +72,9 @@ pub(crate) async fn load_instance_locks_and_retire_chest_sources(
             map_db2_entries_from_stores(map_store, map_difficulty_store, map_id, difficulty_id)
         },
     );
-    for issue in &instance_lock_load_issues {
-        warn!("Instance lock load issue: {issue:?}");
-    }
+    for issue in &instance_lock_load_issues { warn!("Instance lock load issue: {issue:?}"); }
     let instance_lock_stats = loaded_instance_lock_mgr.statistics();
-    info!(
-        "Loaded instance locks: {} shared instances, {} players, {} issues",
-        instance_lock_stats.instance_count,
-        instance_lock_stats.player_count,
-        instance_lock_load_issues.len()
-    );
+    info!("Loaded instance locks: {} shared instances, {} players, {} issues ({} instance scripts hydrated)", instance_lock_stats.instance_count, instance_lock_stats.player_count, instance_lock_load_issues.len(), hydrated_instance_scripts);
     Ok(loaded_instance_lock_mgr)
 }
 

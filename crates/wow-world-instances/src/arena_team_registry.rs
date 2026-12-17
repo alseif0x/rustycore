@@ -162,6 +162,22 @@ impl ArenaTeamRegistryLikeCpp {
         self.teams.insert(entry.record.team_id, entry);
     }
 
+    /// Remove and return the team with `team_id`, if present.
+    pub fn remove(&mut self, team_id: u32) -> Option<ArenaTeamEntryLikeCpp> {
+        self.teams.remove(&team_id)
+    }
+
+    /// Look up the team led by `captain_guid` (`ArenaTeamMgr::GetArenaTeamByCaptain`).
+    #[must_use]
+    pub fn find_by_captain_like_cpp(
+        &self,
+        captain_guid: ObjectGuid,
+    ) -> Option<&ArenaTeamEntryLikeCpp> {
+        self.teams
+            .values()
+            .find(|entry| entry.captain_guid == captain_guid)
+    }
+
     /// Look up the team containing `player_guid` in `bracket`.
     #[must_use]
     pub fn find_player_team_like_cpp(
@@ -542,6 +558,19 @@ mod tests {
             .distribute_weekly_arena_points_and_reset_like_cpp();
         assert!(points.get(&p1).copied().unwrap_or(0) > 260);
         assert!(!points.contains_key(&p2));
+        assert_eq!(
+            reg.lock()
+                .unwrap()
+                .find_by_captain_like_cpp(p1)
+                .map(|t| t.record.team_id),
+            Some(1)
+        );
+        assert!(
+            reg.lock()
+                .unwrap()
+                .find_by_captain_like_cpp(ObjectGuid::create_player(1, 999))
+                .is_none()
+        );
         assert_eq!(reg.lock().unwrap().get(1).unwrap().record.week_games, 0);
     }
 }

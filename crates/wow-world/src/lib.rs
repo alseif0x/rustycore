@@ -74,6 +74,7 @@ pub use wow_world_entities::creature_message_to_set_target_allows_like_cpp;
 mod native_death_test_fixtures;
 
 pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccountRegistryLikeCpp};
+pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
 pub use periodic_maintenance::{
     StartupSocialHydrationSummaryLikeCpp, build_periodic_quest_reset_hook_like_cpp,
     hydrate_startup_social_state_like_cpp,

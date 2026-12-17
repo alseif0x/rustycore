@@ -7,10 +7,39 @@
 use std::sync::Arc;
 
 use tracing::{info, warn};
+use wow_core::ObjectGuid;
 use wow_packet::packets::character::{CharDelete, DeleteChar, response_codes};
 use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
+use wow_social::guild::GuildRegistry;
+use wow_world_instances::{ArenaTeamRegistryLikeCpp, global_arena_team_registry_like_cpp};
 
 use crate::character_handlers::{CharDeleteStepLikeCpp, CharacterHandlerCxLikeCpp};
+
+/// Return the C++ 3.4.3 `ResponseCodes` rejection if `guid` is still a guild leader or an arena
+/// team captain (`WorldSession::HandleCharDeleteOpcode`, `CharacterHandler.cpp:945-959`).
+///
+/// Guild leadership is checked strictly before arena team captaincy, matching C++ order.
+#[must_use]
+fn char_delete_leadership_rejection_code_like_cpp(
+    guid: ObjectGuid,
+    guild_registry: Option<&GuildRegistry>,
+    arena_registry: Option<&ArenaTeamRegistryLikeCpp>,
+) -> Option<u8> {
+    if let Some(guilds) = guild_registry
+        && guilds
+            .guild_id_for_player(&guid)
+            .and_then(|guild_id| guilds.get_by_id(guild_id))
+            .is_some_and(|guild| guild.is_leader(&guid))
+    {
+        return Some(response_codes::CHAR_DELETE_FAILED_GUILD_LEADER);
+    }
+    if let Some(arenas) = arena_registry
+        && arenas.find_by_captain_like_cpp(guid).is_some()
+    {
+        return Some(response_codes::CHAR_DELETE_FAILED_ARENA_CAPTAIN);
+    }
+    None
+}
 
 impl CharacterHandlerCxLikeCpp<'_> {
     /// Handle CMSG_CHAR_DELETE — delete a character.
@@ -49,6 +78,19 @@ impl CharacterHandlerCxLikeCpp<'_> {
             return CharDeleteStepLikeCpp::Complete;
         }
 
+        // Reject guild leaders and arena team captains before touching persistence
+        // (`CharacterHandler.cpp:945-959`). Drop the arena registry guard strictly before
+        // packet delivery or `.await`.
+        let rejection_code = {
+            let guilds = self.hub.shared().core.directory.guild_registry.as_deref();
+            let arena_guard = global_arena_team_registry_like_cpp().lock().ok();
+            char_delete_leadership_rejection_code_like_cpp(pkt.guid, guilds, arena_guard.as_deref())
+        };
+        if let Some(code) = rejection_code {
+            self.hub.core.send_packet(&DeleteChar { code });
+            return CharDeleteStepLikeCpp::Complete;
+        }
+
         let account_id = self.hub.shared().core.account_id;
         match port
             .delete_owned_character_like_cpp(pkt.guid.counter() as u64, account_id)
@@ -80,5 +122,90 @@ impl CharacterHandlerCxLikeCpp<'_> {
         self.hub.core.send_packet(&DeleteChar {
             code: response_codes::CHAR_DELETE_SUCCESS,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wow_social::guild::GuildMemberSeed;
+    use wow_world_instances::{
+        ArenaTeamBracketLikeCpp, ArenaTeamEntryLikeCpp, ArenaTeamRecordLikeCpp,
+    };
+
+    fn arena_entry(team_id: u32, captain_guid: ObjectGuid) -> ArenaTeamEntryLikeCpp {
+        ArenaTeamEntryLikeCpp {
+            record: ArenaTeamRecordLikeCpp {
+                team_id,
+                bracket: ArenaTeamBracketLikeCpp::TwoVsTwo,
+                rating: 1500,
+                week_games: 0,
+                week_wins: 0,
+                season_games: 0,
+                season_wins: 0,
+                rank: 0,
+                members: Vec::new(),
+            },
+            name: "Guards".to_string(),
+            captain_guid,
+            background_color: 0,
+            emblem_style: 0,
+            emblem_color: 0,
+            border_style: 0,
+            border_color: 0,
+        }
+    }
+
+    #[test]
+    fn rejects_guild_leader_before_arena_captain_and_allows_non_leaders() {
+        let leader = ObjectGuid::create_player(1, 66_001);
+        let captain_only = ObjectGuid::create_player(1, 66_002);
+        let plain = ObjectGuid::create_player(1, 66_003);
+
+        let guilds = GuildRegistry::new();
+        let seed = GuildMemberSeed {
+            guid: leader,
+            account_id: 1,
+            name: "Leader".to_string(),
+            level: 80,
+            class_id: 1,
+            race_id: 1,
+            gender: 0,
+            area_id: 12,
+            online: true,
+            now_unix: 1000,
+        };
+        let _ = guilds.create_guild("Order", seed, 1000).unwrap();
+
+        let mut arenas = ArenaTeamRegistryLikeCpp::new();
+        arenas.insert(arena_entry(10, leader));
+        arenas.insert(arena_entry(11, captain_only));
+
+        // Guild leader takes precedence over arena captain (`CharacterHandler.cpp:945-959`).
+        assert_eq!(
+            char_delete_leadership_rejection_code_like_cpp(leader, Some(&guilds), Some(&arenas)),
+            Some(response_codes::CHAR_DELETE_FAILED_GUILD_LEADER)
+        );
+        assert_eq!(
+            char_delete_leadership_rejection_code_like_cpp(
+                captain_only,
+                Some(&guilds),
+                Some(&arenas),
+            ),
+            Some(response_codes::CHAR_DELETE_FAILED_ARENA_CAPTAIN)
+        );
+        assert_eq!(
+            char_delete_leadership_rejection_code_like_cpp(plain, Some(&guilds), Some(&arenas)),
+            None
+        );
+        assert!(arenas.remove(11).is_some());
+        assert_eq!(
+            char_delete_leadership_rejection_code_like_cpp(
+                captain_only,
+                Some(&guilds),
+                Some(&arenas),
+            ),
+            None
+        );
     }
 }

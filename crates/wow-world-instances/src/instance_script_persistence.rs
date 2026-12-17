@@ -10,9 +10,10 @@
 use std::collections::HashMap;
 
 use wow_persistence::{
-    InstanceLockPersistenceLoadOutcomeLikeCpp, InstanceLockPersistenceMutationLikeCpp,
-    InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePlanLikeCpp,
-    InstanceLockPersistencePortLikeCpp,
+    CharacterInstanceLockPersistenceRowLikeCpp, InstanceLockPersistenceLoadOutcomeLikeCpp,
+    InstanceLockPersistenceMutationLikeCpp, InstanceLockPersistenceOutcomeLikeCpp,
+    InstanceLockPersistencePlanLikeCpp, InstanceLockPersistencePortLikeCpp,
+    SharedInstanceLockPersistenceRowLikeCpp,
 };
 
 use crate::instance_blueprints::create_wotlk_instance_script_like_cpp;
@@ -57,27 +58,20 @@ pub async fn persist_instance_script_state_like_cpp(
     Some(port.commit_plan_like_cpp(plan).await)
 }
 
-/// Load shared `instance` rows from `InstanceLockPersistencePortLikeCpp` (ZERO lock held
-/// across `.await`), instantiate each matching WotLK `InstanceScript` blueprint, restore
-/// saved boss states via `load_save_data_like_cpp`, and register it into
-/// `INSTANCE_SCRIPT_REGISTRY`.
+/// Synchronously instantiate and register every matching WotLK `InstanceScript` blueprint from
+/// already-loaded shared `instance` and `character_instance_lock` rows (no `.await` / no extra DB
+/// query; used by `world-server` startup right alongside `InstanceLockMgr::Load`).
 ///
 /// `map_id_by_instance` supplies any known `instance_id -> map_id` mapping in addition to
-/// mappings discovered from `character_instance_lock` rows returned in the same snapshot.
-pub async fn hydrate_instance_scripts_from_port_like_cpp(
-    port: &dyn InstanceLockPersistencePortLikeCpp,
+/// mappings discovered from `character_rows`.
+#[must_use]
+pub fn hydrate_instance_scripts_from_rows_like_cpp(
+    shared_rows: &[SharedInstanceLockPersistenceRowLikeCpp],
+    character_rows: &[CharacterInstanceLockPersistenceRowLikeCpp],
     map_id_by_instance: &HashMap<u32, u16>,
-) -> Result<usize, String> {
-    let (shared_rows, character_rows) = match port.load_all_like_cpp().await {
-        InstanceLockPersistenceLoadOutcomeLikeCpp::Loaded {
-            shared_rows,
-            character_rows,
-        } => (shared_rows, character_rows),
-        InstanceLockPersistenceLoadOutcomeLikeCpp::Failed { reason } => return Err(reason),
-    };
-
+) -> usize {
     let mut resolved_maps = map_id_by_instance.clone();
-    for char_row in &character_rows {
+    for char_row in character_rows {
         if let Ok(map_u16) = u16::try_from(char_row.map_id) {
             resolved_maps.entry(char_row.instance_id).or_insert(map_u16);
         }
@@ -97,16 +91,39 @@ pub async fn hydrate_instance_scripts_from_port_like_cpp(
             hydrated += 1;
         }
     }
-    Ok(hydrated)
+    hydrated
+}
+
+/// Load shared `instance` rows from `InstanceLockPersistencePortLikeCpp` (ZERO lock held
+/// across `.await`), instantiate each matching WotLK `InstanceScript` blueprint, restore
+/// saved boss states via `load_save_data_like_cpp`, and register it into
+/// `INSTANCE_SCRIPT_REGISTRY`.
+///
+/// `map_id_by_instance` supplies any known `instance_id -> map_id` mapping in addition to
+/// mappings discovered from `character_instance_lock` rows returned in the same snapshot.
+pub async fn hydrate_instance_scripts_from_port_like_cpp(
+    port: &dyn InstanceLockPersistencePortLikeCpp,
+    map_id_by_instance: &HashMap<u32, u16>,
+) -> Result<usize, String> {
+    let (shared_rows, character_rows) = match port.load_all_like_cpp().await {
+        InstanceLockPersistenceLoadOutcomeLikeCpp::Loaded {
+            shared_rows,
+            character_rows,
+        } => (shared_rows, character_rows),
+        InstanceLockPersistenceLoadOutcomeLikeCpp::Failed { reason } => return Err(reason),
+    };
+    Ok(hydrate_instance_scripts_from_rows_like_cpp(
+        &shared_rows,
+        &character_rows,
+        map_id_by_instance,
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
 
-    use wow_persistence::{
-        PersistenceFutureLikeCpp, SharedInstanceLockPersistenceRowLikeCpp,
-    };
+    use wow_persistence::PersistenceFutureLikeCpp;
 
     use super::*;
     use crate::instance_blueprints::{
