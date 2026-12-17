@@ -224,6 +224,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_APPLY_ENCHANT_ILLUSION
             | effect_types::SPELL_EFFECT_SEND_CHAT_MESSAGE
             | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY
+            | effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM
+            | effect_types::SPELL_EFFECT_RECHARGE_ITEM
+            | effect_types::SPELL_EFFECT_CAST_BUTTON
+            | effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE
+            | effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND
+            | effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB
+            | effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE
+            | effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM
     )
 }
 

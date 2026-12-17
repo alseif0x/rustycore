@@ -69,19 +69,20 @@ pub fn take_spell_batch5_signals_like_cpp(
         .unwrap_or_default()
 }
 
-/// Returns whether `effect` is handled by the Wave P2.56 Batch 5 direct-effect dispatcher.
+/// Returns whether `effect` is handled by the Wave P2.56/P2.59 direct-effect dispatchers.
 pub(super) const fn is_batch5_effect_like_cpp(effect: u32) -> bool {
-    matches!(
-        effect,
-        effect_types::SPELL_EFFECT_UPDATE_PLAYER_PHASE
-            | effect_types::SPELL_EFFECT_UPDATE_ZONE_AURAS_AND_PHASES
-            | effect_types::SPELL_EFFECT_HEAL_BATTLEPET_PCT
-            | effect_types::SPELL_EFFECT_ENABLE_BATTLE_PETS
-            | effect_types::SPELL_EFFECT_REMOVE_AURA_BY_SPELL_LABEL
-            | effect_types::SPELL_EFFECT_APPLY_ENCHANT_ILLUSION
-            | effect_types::SPELL_EFFECT_SEND_CHAT_MESSAGE
-            | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY
-    )
+    super::wotlk_effects_batch6::is_batch6_effect_like_cpp(effect)
+        || matches!(
+            effect,
+            effect_types::SPELL_EFFECT_UPDATE_PLAYER_PHASE
+                | effect_types::SPELL_EFFECT_UPDATE_ZONE_AURAS_AND_PHASES
+                | effect_types::SPELL_EFFECT_HEAL_BATTLEPET_PCT
+                | effect_types::SPELL_EFFECT_ENABLE_BATTLE_PETS
+                | effect_types::SPELL_EFFECT_REMOVE_AURA_BY_SPELL_LABEL
+                | effect_types::SPELL_EFFECT_APPLY_ENCHANT_ILLUSION
+                | effect_types::SPELL_EFFECT_SEND_CHAT_MESSAGE
+                | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY
+        )
 }
 
 /// Compute healed battle pet HP matching `BattlePetMgr::HealBattlePetsPct`.
@@ -209,6 +210,17 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     .modify_cooldowns_by_category_like_cpp(category_id, i64::from(base_points), now_ms);
                 debug!(spell_id, category_id, delta = base_points, count, "SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY");
             });
+        }
+        x if super::wotlk_effects_batch6::is_batch6_effect_like_cpp(x) => {
+            super::wotlk_effects_batch6::dispatch_batch6_effect_like_cpp(
+                spell_id,
+                x,
+                base_points,
+                misc_value_1,
+                trigger_spell,
+                target_guid,
+                player_guid,
+            );
         }
         _ => {}
     }
