@@ -131,12 +131,12 @@ pub(crate) fn create_remaining_wotlk_instance_script_like_cpp(
                 (192_569, 4, Done),
             ],
         )),
-        // The Violet Hold (608) — instance_violet_hold.cpp
+        // The Violet Hold (608) — instance_violet_hold.cpp (`EncounterCount = 3 + 6`)
         INSTANCE_MAP_VIOLET_HOLD_LIKE_CPP => Some(build_from_table_like_cpp(
             map_id,
             instance_id,
             b"VH",
-            3,
+            9,
             &[(0, 2019), (1, 2018), (2, 2020)],
             &[],
         )),
