@@ -17,12 +17,18 @@
 //! - `SPELL_AURA_CLONE_CASTER` (`247`, `HandleAuraCloneCaster`, `SpellAuraEffects.cpp:2160-2183`)
 //! - `SPELL_AURA_MOD_SCALE` (`61`) & `SPELL_AURA_MOD_SCALE_2` (`239`, `HandleAuraModScale`, `SpellAuraEffects.cpp:2152-2158`)
 
+use std::collections::HashMap;
+
 use wow_constants::{
-    ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags, movement::MovementFlag,
+    PowerType, ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags,
+    movement::MovementFlag,
 };
 use wow_core::ObjectGuid;
 use wow_data::spell::aura_types;
+use wow_data::{DifficultyStore, SpellPowerCostLikeCpp, SpellStore};
+use wow_entities::AuraApplicationLikeCpp;
 use wow_packet::packets::movement::MoveSetFlag;
+use wow_world_core::session::HubRef;
 
 use crate::SpellExecutionHostLikeCpp;
 
@@ -120,6 +126,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub durability_loss_pct_mod: i32,
     pub money_gain_pct_bonus: i32,
     pub mana_regen_pct_bonus: i32,
+    pub max_health_flat_bonus: i32,
+    pub detect_range_mod: i32,
+    pub detected_range_mod: i32,
+    pub no_pvp_credit: bool,
+    pub melee_slow_pct_mod: i32,
+    pub prevent_resurrection: bool,
+    pub cast_while_walking_all: bool,
+    pub ignore_dual_wield_hit_penalty: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -206,6 +220,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             durability_loss_pct_mod: 0,
             money_gain_pct_bonus: 0,
             mana_regen_pct_bonus: 0,
+            max_health_flat_bonus: 0,
+            detect_range_mod: 0,
+            detected_range_mod: 0,
+            no_pvp_credit: false,
+            melee_slow_pct_mod: 0,
+            prevent_resurrection: false,
+            cast_while_walking_all: false,
+            ignore_dual_wield_hit_penalty: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -490,16 +512,38 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_MANA_REGEN_PCT => {
                 self.mana_regen_pct_bonus = self.mana_regen_pct_bonus.saturating_add(base_points);
             }
+            // Batch 12 (P2.74): MiscValue-free active C++ 3.4.3 auras.
+            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH => {
+                self.max_health_flat_bonus = self.max_health_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DETECT_RANGE => {
+                self.detect_range_mod = self.detect_range_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DETECTED_RANGE => {
+                self.detected_range_mod = self.detected_range_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_NO_PVP_CREDIT => {
+                self.no_pvp_credit = true;
+            }
+            aura_types::SPELL_AURA_MELEE_SLOW => {
+                self.melee_slow_pct_mod = self.melee_slow_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_PREVENT_RESURRECTION => {
+                self.prevent_resurrection = true;
+            }
+            aura_types::SPELL_AURA_CAST_WHILE_WALKING_ALL => {
+                self.cast_while_walking_all = true;
+            }
+            aura_types::SPELL_AURA_IGNORE_DUAL_WIELD_HIT_PENALTY => {
+                self.ignore_dual_wield_hit_penalty = true;
+            }
             _ => {}
         }
     }
 
-    /// Compute the aggregated summary across the active visible auras of the canonical player.
+    /// Compute the aggregated summary across the active visible auras of a canonical player hub.
     #[must_use]
-    pub fn compute_for_player_host_like_cpp<H: SpellExecutionHostLikeCpp>(
-        host: &H,
-    ) -> Option<Self> {
-        let hub = host.hub_ref();
+    pub fn compute_for_hub_like_cpp(hub: HubRef<'_>) -> Option<Self> {
         let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
         let store = hub.catalogs.spell_store()?;
         let auras = hub.resolved_player_visible_auras_like_cpp()?;
@@ -512,7 +556,10 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 difficulties,
             ) {
                 for eff in effects {
-                    if aura.effect_mask & (1u32 << eff.effect_index) == 0 {
+                    if 1u32
+                        .checked_shl(eff.effect_index)
+                        .is_none_or(|bit| aura.effect_mask & bit == 0)
+                    {
                         continue;
                     }
                     acc.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
@@ -522,8 +569,16 @@ impl WotlkAuraEffectSummaryLikeCpp {
         Some(acc)
     }
 
-    /// Apply `SPELL_AURA_MOD_XP_PCT` to kill XP (`KillRewarder.cpp:161`,
-    /// `Player::RewardPlayerAndGroupAtKill`; C++ does NOT apply this in `Player::GiveXP`).
+    /// Compute the aggregated summary across the active visible auras of the canonical player.
+    #[must_use]
+    pub fn compute_for_player_host_like_cpp<H: SpellExecutionHostLikeCpp>(
+        host: &H,
+    ) -> Option<Self> {
+        Self::compute_for_hub_like_cpp(host.hub_ref())
+    }
+
+    /// Apply unfiltered additive `SPELL_AURA_MOD_XP_PCT` to kill XP (`KillRewarder.cpp:161`;
+    /// note C++ uses multiplicative `GetTotalAuraMultiplier` and does NOT apply this in `GiveXP`).
     #[must_use]
     pub fn effective_xp_gain_like_cpp(&self, base_xp: u32) -> u32 {
         let factor = (100_i64 + i64::from(self.xp_gain_pct_bonus)).max(0);
@@ -531,7 +586,8 @@ impl WotlkAuraEffectSummaryLikeCpp {
         u32::try_from(scaled).unwrap_or(u32::MAX)
     }
 
-    /// Apply `SPELL_AURA_MOD_MONEY_GAIN` (`348`) to `base_copper`, clamped `>= 0`.
+    /// Apply unfiltered `SPELL_AURA_MOD_MONEY_GAIN` (`348`) to `base_copper`, clamped `>= 0`.
+    /// Live loot money uses `PlayerStatAuraView::loot_money_percent` (filtered to `misc == 1`).
     #[must_use]
     pub fn effective_money_gain_like_cpp(&self, base_copper: u64) -> u64 {
         let factor = (100_i64 + i64::from(self.money_gain_pct_bonus)).max(0);
@@ -539,7 +595,9 @@ impl WotlkAuraEffectSummaryLikeCpp {
         u64::try_from(scaled).unwrap_or(u64::MAX)
     }
 
-    /// Apply flat then percentage power-cost modifiers (`Spell::CalcPowerCost`), clamped `>= 0`.
+    /// Apply unfiltered flat then percentage power-cost modifiers, clamped `>= 0`.
+    /// Live cast power checks/debits use [`adjust_spell_power_costs_for_player_auras_like_cpp`],
+    /// which filters by school mask and power-type bitmask per `SpellInfo.cpp:4094-4122`.
     #[must_use]
     pub fn effective_power_cost_like_cpp(&self, base_cost: i32) -> i32 {
         let flat = i64::from(base_cost) + i64::from(self.power_cost_flat_mod);
@@ -557,7 +615,8 @@ impl WotlkAuraEffectSummaryLikeCpp {
         ((u64::from(base_pushback_ms) * keep_pct) / 100) as u32
     }
 
-    /// Apply flat then percentage melee-damage-taken modifiers, clamped `>= 0`.
+    /// Apply unfiltered flat then percentage melee-damage-taken modifiers, clamped `>= 0`.
+    /// Live melee combat uses `melee_rules::melee_damage_taken_flat_pct_like_cpp`.
     #[must_use]
     pub fn effective_melee_damage_taken_like_cpp(&self, base_damage: i32) -> i32 {
         let flat = i64::from(base_damage) + i64::from(self.melee_damage_taken_flat_mod);
@@ -566,6 +625,97 @@ impl WotlkAuraEffectSummaryLikeCpp {
         }
         let factor = (100_i64 + i64::from(self.melee_damage_taken_pct_mod)).max(0);
         i32::try_from((flat * factor) / 100).unwrap_or(i32::MAX)
+    }
+}
+
+/// Adjust computed [`SpellPowerCostLikeCpp`] entries by active `SPELL_AURA_MOD_POWER_COST_SCHOOL`
+/// (`73`, flat) and `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`, sequential `CalculatePct`)
+/// effects matching C++ 3.4.3 `SpellInfo::CalcPowerCost` (`SpellInfo.cpp:4094-4122, 4166-4168`).
+///
+/// Skips `PowerType::Health`, requires both `(misc1 & school_mask) != 0` and
+/// `(misc2 & (1 << power_type)) != 0`, sorts matching effects by `(slot, effect_index)` for
+/// deterministic sequential rounding, and clamps to `0` if the sign flips from the initial cost.
+pub(crate) fn adjust_spell_power_costs_for_player_auras_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+    school_mask: i32,
+    costs: &mut [SpellPowerCostLikeCpp],
+) {
+    if auras.is_empty() || costs.is_empty() || school_mask == 0 {
+        return;
+    }
+    let mut flat_mods: Vec<(u8, u32, i32, i32)> = Vec::new();
+    let mut pct_mods: Vec<(u8, u32, i32, i32)> = Vec::new();
+    for (&slot, aura) in auras {
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL
+                && eff.effect_aura != aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT
+            {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if eff.effect_misc_value_1 & school_mask == 0 {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            let entry = (slot, eff.effect_index, eff.effect_misc_value_2, amount);
+            if eff.effect_aura == aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL {
+                flat_mods.push(entry);
+            } else {
+                pct_mods.push(entry);
+            }
+        }
+    }
+    if flat_mods.is_empty() && pct_mods.is_empty() {
+        return;
+    }
+    flat_mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
+    pct_mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
+
+    for cost in costs.iter_mut() {
+        if cost.power_type == PowerType::Health as i8 {
+            continue;
+        }
+        let Ok(pt_u32) = u32::try_from(cost.power_type) else {
+            continue;
+        };
+        let Some(power_bit) = 1_i32.checked_shl(pt_u32) else {
+            continue;
+        };
+        let initially_negative = cost.amount < 0;
+        let mut amount = i64::from(cost.amount);
+        for &(_, _, power_mask, delta) in &flat_mods {
+            if power_mask & power_bit != 0 {
+                amount = amount.saturating_add(i64::from(delta));
+            }
+        }
+        for &(_, _, power_mask, pct) in &pct_mods {
+            if power_mask & power_bit != 0 {
+                amount = amount.saturating_add((amount.saturating_mul(i64::from(pct))) / 100);
+            }
+        }
+        if initially_negative != (amount < 0) {
+            amount = 0;
+        }
+        cost.amount = amount.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
     }
 }
 

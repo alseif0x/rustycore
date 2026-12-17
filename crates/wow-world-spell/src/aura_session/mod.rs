@@ -44,6 +44,7 @@ mod selected_visual;
 mod sources;
 mod wotlk_aura_effects;
 pub use wotlk_aura_effects::WotlkAuraEffectSummaryLikeCpp;
+pub(crate) use wotlk_aura_effects::adjust_spell_power_costs_for_player_auras_like_cpp;
 
 pub use application::*;
 pub use aura_state::*;
