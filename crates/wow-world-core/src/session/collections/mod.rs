@@ -30,7 +30,8 @@ pub use criteria_tree::{
     evaluate_criteria_tree_event_canonical_like_cpp,
 };
 pub use guild_achievement_registry::{
-    GuildAchievementRegistryLikeCpp, collect_criteria_ids_for_achievement_like_cpp,
+    GuildAchievementFlushSummaryLikeCpp, GuildAchievementRegistryLikeCpp,
+    collect_criteria_ids_for_achievement_like_cpp,
     global_guild_achievement_registry_like_cpp,
 };
 pub use guild_achievements::{

@@ -388,6 +388,33 @@ impl GuildAchievementStateLikeCpp {
             entry.changed = false;
         }
     }
+
+    /// Clear `changed` flags only on rows whose current values still match the exact snapshot
+    /// confirmed `Committed`, preserving any concurrent mutation that occurred during `.await`.
+    pub fn mark_saved_snapshot_like_cpp(
+        &mut self,
+        earned: &[GuildAchievementPersistRowLikeCpp],
+        progress: &[GuildCriteriaProgressPersistRowLikeCpp],
+    ) {
+        for row in earned {
+            if let Some(data) = self.completed.get_mut(&row.achievement_id)
+                && data.date == row.date
+                && format_guild_achievement_guids_csv_like_cpp(&data.completing_player_guids)
+                    == row.guids_csv
+            {
+                data.changed = false;
+            }
+        }
+        for row in progress {
+            if let Some(entry) = self.progress.get_mut(&row.criteria_id)
+                && entry.counter == row.counter
+                && entry.date == row.date
+                && entry.completed_guid_low == row.completed_guid_low
+            {
+                entry.changed = false;
+            }
+        }
+    }
 }
 
 /// Persist a pre-snapshotted guild achievement delta via `GuildAchievementPersistencePortLikeCpp`
