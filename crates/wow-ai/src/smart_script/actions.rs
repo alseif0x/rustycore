@@ -309,6 +309,26 @@ pub enum SmartActionOutput {
         state: u8,
         target: SmartTargetSpec,
     },
+    GoSetGoState {
+        state: u8,
+        target: SmartTargetSpec,
+    },
+    SetCorpseDelay {
+        timer: u32,
+        ignore_decay_ratio: bool,
+    },
+    SetHover {
+        enable: bool,
+    },
+    SetImmunePc {
+        immune: bool,
+    },
+    SetImmuneNpc {
+        immune: bool,
+    },
+    SetUninteractible {
+        uninteractible: bool,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],
@@ -800,6 +820,29 @@ impl SmartScriptRuntime {
                 state: p[0] as u8,
                 target,
             }),
+            SmartActionType::GoSetGoState => out.push(SmartActionOutput::GoSetGoState {
+                state: p[0] as u8,
+                target,
+            }),
+            // C++ SmartScript.cpp:2120 passes `!e.action.corpseDelay.includeDecayRatio`.
+            SmartActionType::SetCorpseDelay => out.push(SmartActionOutput::SetCorpseDelay {
+                timer: p[0],
+                ignore_decay_ratio: p[1] == 0,
+            }),
+            SmartActionType::SetHover => {
+                out.push(SmartActionOutput::SetHover { enable: p[0] != 0 })
+            }
+            SmartActionType::SetImmunePc => {
+                out.push(SmartActionOutput::SetImmunePc { immune: p[0] != 0 })
+            }
+            SmartActionType::SetImmuneNpc => {
+                out.push(SmartActionOutput::SetImmuneNpc { immune: p[0] != 0 })
+            }
+            SmartActionType::SetUninteractible => {
+                out.push(SmartActionOutput::SetUninteractible {
+                    uninteractible: p[0] != 0,
+                })
+            }
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

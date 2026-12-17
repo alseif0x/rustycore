@@ -6,7 +6,7 @@
 //! Part-2 Wave P2.72 active boss encounter runtime registry (`L15` / `#48`).
 //!
 //! Tracks live [`WotlkAnyBossEncounterLikeCpp`] state machines keyed by
-//! `(map_id, instance_id, creature_guid)` across all **99** concrete WotLK bosses (12 modules),
+//! `(map_id, instance_id, creature_guid)` across all **119** concrete WotLK bosses (13 modules),
 //! applies resulting `SetInstanceBossState` transitions strictly *after* releasing the encounter
 //! map lock (no nested mutexes with `INSTANCE_SCRIPT_REGISTRY`), and persists newly completed
 //! (`Done`) boss encounters strictly outside any lock across `.await`.
@@ -57,6 +57,13 @@ impl ActiveBossEncounterRegistryLikeCpp {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.active.is_empty()
+    }
+
+    /// Snapshot every currently active boss encounter key so callers can release this mutex
+    /// before inspecting `MapManager`.
+    #[must_use]
+    pub fn active_keys_like_cpp(&self) -> Vec<ActiveBossEncounterKeyLikeCpp> {
+        self.active.keys().copied().collect()
     }
 
     /// Remove every active boss encounter belonging to `(map_id, instance_id)` (e.g. on reset/unload).

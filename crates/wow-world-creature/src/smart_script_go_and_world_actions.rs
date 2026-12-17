@@ -266,6 +266,37 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::GoSetGoState { state, target } => {
+            let go_state = match state {
+                0 => Some(GoState::Active),
+                1 => Some(GoState::Ready),
+                2 => Some(GoState::Destroyed),
+                24 => Some(GoState::TransportActive),
+                25 => Some(GoState::TransportStopped),
+                _ => None,
+            };
+            let (Some(go_state), Some(map_entry)) =
+                (go_state, map_guard.find_map_mut(u32::from(map_id), instance_id))
+            else {
+                return None;
+            };
+            let source_pos = map_entry
+                .map()
+                .get_typed_creature(guid)
+                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            for go_guid in go_guids {
+                if map_entry
+                    .map_mut()
+                    .set_gameobject_go_state_like_cpp(go_guid, go_state)
+                    .new_state
+                    == Some(go_state as i8)
+                {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
         SmartActionOutput::ActivateGObject { target } => {
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
@@ -850,5 +881,63 @@ mod tests {
         assert!((pos.x - 50.0).abs() < 0.001 && (pos.y - 60.0).abs() < 0.001);
         assert_eq!(summary.pending_teleports.len(), 1);
         assert!(summary.pending_teleports[0].same_map);
+    }
+
+    #[test]
+    fn go_set_loot_state_and_go_state_mutate_canonical_map_like_cpp() {
+        let (mut manager, creature_guid, go_guid) = setup_map_with_creature_and_go();
+        let mut summary = SmartScriptTickSummaryLikeCpp::default();
+        let target = SmartTargetSpec {
+            target_type: SmartTargetType::ClosestGameObject,
+            params: [2001, 20, 0, 0],
+            position: Position::new(0.0, 0.0, 0.0, 0.0),
+            invoker: None,
+            stored: Vec::new(),
+        };
+
+        for (raw, expected) in [
+            (2, LootState::Activated),
+            (3, LootState::JustDeactivated),
+            (0, LootState::NotReady),
+            (1, LootState::Ready),
+        ] {
+            let _ = execute_go_and_player_smart_action_like_cpp(
+                &mut manager, 0, 0, creature_guid,
+                SmartActionOutput::GoSetLootState { state: raw, target: target.clone() },
+                &[], &mut summary,
+            );
+            let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
+            assert_eq!(go.loot_state(), expected);
+        }
+        // Invalid loot state is ignored without mutating.
+        let before = summary.state_mutations;
+        let _ = execute_go_and_player_smart_action_like_cpp(
+            &mut manager, 0, 0, creature_guid,
+            SmartActionOutput::GoSetLootState { state: 99, target: target.clone() },
+            &[], &mut summary,
+        );
+        assert_eq!(summary.state_mutations, before);
+
+        for (raw, expected) in [
+            (0, GoState::Active),
+            (2, GoState::Destroyed),
+            (1, GoState::Ready),
+        ] {
+            let _ = execute_go_and_player_smart_action_like_cpp(
+                &mut manager, 0, 0, creature_guid,
+                SmartActionOutput::GoSetGoState { state: raw, target: target.clone() },
+                &[], &mut summary,
+            );
+            let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
+            assert_eq!(go.data().state, expected as i8);
+        }
+        // Invalid GO state is ignored without mutating.
+        let before = summary.state_mutations;
+        let _ = execute_go_and_player_smart_action_like_cpp(
+            &mut manager, 0, 0, creature_guid,
+            SmartActionOutput::GoSetGoState { state: 99, target },
+            &[], &mut summary,
+        );
+        assert_eq!(summary.state_mutations, before);
     }
 }
