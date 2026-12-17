@@ -141,14 +141,17 @@ pub use execution_session::{
     RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
     lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
     take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
-    GO_FLAG_DAMAGED_LIKE_CPP, GO_FLAG_DESTROYED_LIKE_CPP, GoDestructibleStateLikeCpp,
-    MAX_COMBO_POINTS_LIKE_CPP, PendingSpellSummonRequestLikeCpp, SpellBatch5SignalLikeCpp,
+    ACTION_BUTTON_CAST_OFFSET_LIKE_CPP, GO_FLAG_DAMAGED_LIKE_CPP, GO_FLAG_DESTROYED_LIKE_CPP,
+    GUILD_VAULT_MAX_TABS_LIKE_CPP, GoDestructibleStateLikeCpp, MAX_COMBO_POINTS_LIKE_CPP,
+    PendingSpellSummonRequestLikeCpp, SpellBatch5SignalLikeCpp, SpellBatch6SignalLikeCpp,
     apply_give_rested_xp_like_cpp, apply_give_xp_capped_like_cpp,
     apply_go_destructible_state_like_cpp, compute_battle_pet_heal_pct_like_cpp,
     compute_modified_aura_stacks_like_cpp, glyph_slot_min_level_like_cpp,
     modify_go_health_pct_like_cpp, push_spell_batch5_signal_like_cpp,
-    register_pending_spell_summon_like_cpp, remove_player_talent_like_cpp,
-    take_pending_spell_summon_like_cpp, take_spell_batch5_signals_like_cpp,
+    push_spell_batch6_signal_like_cpp, register_pending_spell_summon_like_cpp,
+    remove_player_talent_like_cpp, take_pending_spell_summon_like_cpp,
+    take_spell_batch5_signals_like_cpp, take_spell_batch6_signals_like_cpp,
+    unlock_guild_vault_tab_index_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use execution_session::{

@@ -109,6 +109,12 @@ pub use wotlk_effects_batch5::{
     SpellBatch5SignalLikeCpp, compute_battle_pet_heal_pct_like_cpp,
     push_spell_batch5_signal_like_cpp, take_spell_batch5_signals_like_cpp,
 };
+mod wotlk_effects_batch6;
+pub use wotlk_effects_batch6::{
+    ACTION_BUTTON_CAST_OFFSET_LIKE_CPP, GUILD_VAULT_MAX_TABS_LIKE_CPP, SpellBatch6SignalLikeCpp,
+    push_spell_batch6_signal_like_cpp, take_spell_batch6_signals_like_cpp,
+    unlock_guild_vault_tab_index_like_cpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {

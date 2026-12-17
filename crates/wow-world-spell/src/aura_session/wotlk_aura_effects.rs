@@ -80,6 +80,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub health_regen_flat_bonus: i32,
     pub power_regen_flat_bonus: i32,
     pub combat_regen_pct_bonus: i32,
+    pub casting_speed_pct_bonus: i32,
+    pub base_resistance_flat_bonus: i32,
+    pub target_resistance_mod: i32,
+    pub mana_regen_interrupt_pct: i32,
+    pub base_resistance_pct_bonus: i32,
+    pub crit_damage_pct_bonus: i32,
+    pub melee_ranged_haste_pct_bonus: i32,
+    pub spell_haste_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -126,6 +134,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             health_regen_flat_bonus: 0,
             power_regen_flat_bonus: 0,
             combat_regen_pct_bonus: 0,
+            casting_speed_pct_bonus: 0,
+            base_resistance_flat_bonus: 0,
+            target_resistance_mod: 0,
+            mana_regen_interrupt_pct: 0,
+            base_resistance_pct_bonus: 0,
+            crit_damage_pct_bonus: 0,
+            melee_ranged_haste_pct_bonus: 0,
+            spell_haste_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -263,6 +279,38 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_REGEN_DURING_COMBAT => {
                 self.combat_regen_pct_bonus =
                     self.combat_regen_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK => {
+                self.casting_speed_pct_bonus =
+                    self.casting_speed_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BASE_RESISTANCE => {
+                self.base_resistance_flat_bonus =
+                    self.base_resistance_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_TARGET_RESISTANCE => {
+                self.target_resistance_mod =
+                    self.target_resistance_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MANA_REGEN_INTERRUPT => {
+                self.mana_regen_interrupt_pct =
+                    self.mana_regen_interrupt_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT => {
+                self.base_resistance_pct_bonus =
+                    self.base_resistance_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS => {
+                self.crit_damage_pct_bonus =
+                    self.crit_damage_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE => {
+                self.melee_ranged_haste_pct_bonus =
+                    self.melee_ranged_haste_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_HASTE_SPELLS => {
+                self.spell_haste_pct_bonus =
+                    self.spell_haste_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -560,5 +608,23 @@ mod tests {
         assert_eq!(s.health_regen_flat_bonus, 50);
         assert_eq!(s.power_regen_flat_bonus, 90);
         assert_eq!(s.combat_regen_pct_bonus, 50);
+
+        // Batch 7 WotLK haste/crit/resistance/mana-regen auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK, 20);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BASE_RESISTANCE, 240);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_TARGET_RESISTANCE, -35);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MANA_REGEN_INTERRUPT, 15);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS, 50);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE, 12);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_HASTE_SPELLS, 5);
+        assert_eq!(s.casting_speed_pct_bonus, 20);
+        assert_eq!(s.base_resistance_flat_bonus, 240);
+        assert_eq!(s.target_resistance_mod, -35);
+        assert_eq!(s.mana_regen_interrupt_pct, 15);
+        assert_eq!(s.base_resistance_pct_bonus, 10);
+        assert_eq!(s.crit_damage_pct_bonus, 50);
+        assert_eq!(s.melee_ranged_haste_pct_bonus, 12);
+        assert_eq!(s.spell_haste_pct_bonus, 5);
     }
 }

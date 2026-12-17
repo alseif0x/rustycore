@@ -403,10 +403,11 @@ fn normal_prepare_distinguishes_unavailable_authority_from_cast_rejection() {
 fn normal_prepare_rejects_instant_and_timed_unimplemented_mutation_before_publication() {
     for cast_time_ms in [0, 1_750] {
         let mut runtime = Fixture::new(cast_time_ms);
-        runtime.spell.effect_type = 152;
+        // Type 303 (`EffectCreateTraitTreeConfig`) remains unimplemented.
+        runtime.spell.effect_type = 303;
         runtime.spell.effects = vec![wow_data::SpellEffectInfo {
             effect_index: 0,
-            effect: 152,
+            effect: 303,
             ..Default::default()
         }];
         assert_eq!(runtime.spell.cast_time_ms, cast_time_ms);
