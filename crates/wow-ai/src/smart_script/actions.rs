@@ -287,6 +287,28 @@ pub enum SmartActionOutput {
         target: SmartTargetSpec,
     },
     CallScriptReset,
+    ThreatSinglePct {
+        delta_pct: i32,
+        target: SmartTargetSpec,
+    },
+    ThreatAllPct {
+        delta_pct: i32,
+    },
+    SetActive {
+        active: bool,
+    },
+    SetOrientation {
+        orientation: Option<f32>,
+    },
+    JumpToPos {
+        position: Position,
+        speed_xy: u32,
+        speed_z: u32,
+    },
+    GoSetLootState {
+        state: u8,
+        target: SmartTargetSpec,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],
@@ -753,6 +775,31 @@ impl SmartScriptRuntime {
                 self.timed_events.clear();
                 out.push(SmartActionOutput::CallScriptReset);
             }
+            SmartActionType::ThreatSinglePct => out.push(SmartActionOutput::ThreatSinglePct {
+                delta_pct: ((p[0] as i32).saturating_sub(p[1] as i32)).max(-100),
+                target,
+            }),
+            SmartActionType::ThreatAllPct => out.push(SmartActionOutput::ThreatAllPct {
+                delta_pct: ((p[0] as i32).saturating_sub(p[1] as i32)).max(-100),
+            }),
+            SmartActionType::SetActive => {
+                out.push(SmartActionOutput::SetActive { active: p[0] != 0 })
+            }
+            SmartActionType::SetOrientation => {
+                let orientation = (SmartTargetType::from_raw(holder.target_type)
+                    == Some(SmartTargetType::Position))
+                .then_some(holder.target_o);
+                out.push(SmartActionOutput::SetOrientation { orientation });
+            }
+            SmartActionType::JumpToPos => out.push(SmartActionOutput::JumpToPos {
+                position: target.position,
+                speed_xy: p[0],
+                speed_z: p[1],
+            }),
+            SmartActionType::GoSetLootState => out.push(SmartActionOutput::GoSetLootState {
+                state: p[0] as u8,
+                target,
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

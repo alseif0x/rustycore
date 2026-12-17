@@ -235,6 +235,37 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) -> Option<SmartActionOutput> {
     match action {
+        SmartActionOutput::GoSetLootState { state, target } => {
+            let loot_state = match state {
+                0 => Some(LootState::NotReady),
+                1 => Some(LootState::Ready),
+                2 => Some(LootState::Activated),
+                3 => Some(LootState::JustDeactivated),
+                _ => None,
+            };
+            let (Some(loot_state), Some(map_entry)) =
+                (loot_state, map_guard.find_map_mut(u32::from(map_id), instance_id))
+            else {
+                return None;
+            };
+            let source_pos = map_entry
+                .map()
+                .get_typed_creature(guid)
+                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let now = unix_now();
+            for go_guid in go_guids {
+                if map_entry
+                    .map_mut()
+                    .set_gameobject_loot_state_like_cpp(go_guid, loot_state, Some(guid), now, 0, false)
+                    .new_loot_state
+                    == Some(loot_state)
+                {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
         SmartActionOutput::ActivateGObject { target } => {
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
