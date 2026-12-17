@@ -14,6 +14,7 @@ mod boss_encounters;
 mod boss_encounters_dungeons;
 mod boss_encounters_icc_extra;
 mod boss_encounters_icc_ulduar;
+mod boss_encounters_naxx_extra;
 mod boss_encounters_naxx_toc;
 mod boss_encounters_ulduar_extra;
 mod boss_encounters_ulduar_toc;
@@ -58,6 +59,9 @@ mod boss_encounter_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_icc_extra_tests.rs"]
 mod boss_encounter_icc_extra_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_naxx_extra_tests.rs"]
+mod boss_encounter_naxx_extra_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_naxx_toc_tests.rs"]
 mod boss_encounter_naxx_toc_tests;
@@ -186,6 +190,19 @@ pub use boss_encounters_icc_extra::{
     NPC_IGB_MURADIN_LIKE_CPP, NPC_IGB_SAURFANG_LIKE_CPP, NPC_MALYGOS_LIKE_CPP, NPC_ONYXIA_LIKE_CPP,
     NPC_PRINCE_KELESETH_LIKE_CPP, NPC_PRINCE_TALDARAM_LIKE_CPP, NPC_PRINCE_VALANAR_LIKE_CPP,
     NPC_ROTFACE_LIKE_CPP, NPC_VALITHRIA_DREAMWALKER_LIKE_CPP, WotlkIccExtraBossLikeCpp,
+};
+pub use boss_encounters_naxx_extra::{
+    BOSS_ID_ANUBREKHAN_LIKE_CPP, BOSS_ID_FAERLINA_LIKE_CPP, BOSS_ID_GLUTH_LIKE_CPP,
+    BOSS_ID_GOTHIK_LIKE_CPP, BOSS_ID_GROBBULUS_LIKE_CPP, BOSS_ID_MAEXXNA_LIKE_CPP,
+    BOSS_ID_NOTH_LIKE_CPP, BOSS_ID_RAZUVIOUS_LIKE_CPP, GO_NAXX_ANUB_DOOR_LIKE_CPP,
+    GO_NAXX_FAERLINA_WEB_LIKE_CPP, GO_NAXX_GLUTH_EXIT_DOOR_LIKE_CPP,
+    GO_NAXX_GOTHIK_EXIT_DOOR_LIKE_CPP, GO_NAXX_NOTH_EXIT_DOOR_LIKE_CPP,
+    GO_NAXX_RAZUVIOUS_DOOR_LIKE_CPP, NPC_ANUBREKHAN_LIKE_CPP, NPC_CRYPT_GUARD_LIKE_CPP,
+    NPC_FAERLINA_LIKE_CPP, NPC_GLUTH_LIKE_CPP, NPC_GOTHIK_LIKE_CPP,
+    NPC_GOTHIK_LIVE_TRAINEE_LIKE_CPP, NPC_GROBBULUS_LIKE_CPP, NPC_MAEXXNA_LIKE_CPP,
+    NPC_MAEXXNA_SPIDERLING_LIKE_CPP, NPC_NOTH_LIKE_CPP, NPC_PLAGUED_WARRIOR_LIKE_CPP,
+    NPC_RAZUVIOUS_LIKE_CPP, NPC_ZOMBIE_CHOW_10_LIKE_CPP, NPC_ZOMBIE_CHOW_25_LIKE_CPP,
+    NaxxExtraBossKindLikeCpp, WotlkNaxxExtraBossLikeCpp,
 };
 pub use boss_encounters_naxx_toc::{
     BOSS_ID_FACTION_CHAMPIONS_LIKE_CPP, BOSS_ID_FOUR_HORSEMEN_LIKE_CPP, BOSS_ID_HEIGAN_LIKE_CPP,
