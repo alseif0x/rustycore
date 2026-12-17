@@ -3,9 +3,9 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Part-2 Wave P2.64/P2.67 unified WotLK 3.4.3 boss encounter factory, lifecycle dispatcher,
-//! and `InstanceScript` persistence bridge across all **82** concrete boss scripts
-//! (54 raid bosses across 9/9 raids + 28 5-man bosses across 11 modules) (`L15` / `#48`).
+//! Part-2 Wave P2.64/P2.67/P2.70 unified WotLK 3.4.3 boss encounter factory, lifecycle
+//! dispatcher, and `InstanceScript` persistence bridge across all **99** concrete boss scripts
+//! (54 raid bosses across 9/9 raids + 45 5-man bosses across 12 modules) (`L15` / `#48`).
 
 use wow_persistence::{InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePortLikeCpp};
 
@@ -15,6 +15,7 @@ use crate::boss_encounters::{
 use crate::boss_encounters_dungeons::WotlkDungeonBossEncounterLikeCpp;
 use crate::boss_encounters_early_5man::WotlkEarly5ManBossLikeCpp;
 use crate::boss_encounters_frozen_toc5::WotlkFrozenToc5BossLikeCpp;
+use crate::boss_encounters_mid_5man::WotlkMid5ManBossLikeCpp;
 use crate::boss_encounters_icc_extra::WotlkIccExtraBossLikeCpp;
 use crate::boss_encounters_icc_ulduar::WotlkWingBossEncounterLikeCpp;
 use crate::boss_encounters_naxx_extra::WotlkNaxxExtraBossLikeCpp;
@@ -49,6 +50,7 @@ pub enum WotlkAnyBossEncounterLikeCpp {
     DungeonCore(Box<WotlkDungeonBossEncounterLikeCpp>),
     FrozenToc5(Box<WotlkFrozenToc5BossLikeCpp>),
     Early5Man(Box<WotlkEarly5ManBossLikeCpp>),
+    Mid5Man(Box<WotlkMid5ManBossLikeCpp>),
 }
 
 impl WotlkAnyBossEncounterLikeCpp {
@@ -95,8 +97,11 @@ impl WotlkAnyBossEncounterLikeCpp {
         if let Some(b) = WotlkFrozenToc5BossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
             return Some(Self::FrozenToc5(Box::new(b)));
         }
-        WotlkEarly5ManBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)
-            .map(|b| Self::Early5Man(Box::new(b)))
+        if let Some(b) = WotlkEarly5ManBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty) {
+            return Some(Self::Early5Man(Box::new(b)));
+        }
+        WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)
+            .map(|b| Self::Mid5Man(Box::new(b)))
     }
 
     #[must_use]
@@ -141,6 +146,7 @@ impl WotlkAnyBossEncounterLikeCpp {
             Self::DungeonCore(b) => (b.map_id, b.boss_id),
             Self::FrozenToc5(b) => (b.map_id_like_cpp(), b.boss_id_like_cpp()),
             Self::Early5Man(b) => (b.map_id_like_cpp(), b.boss_id_like_cpp()),
+            Self::Mid5Man(b) => (b.map_id_like_cpp(), b.boss_id_like_cpp()),
         }
     }
 
@@ -157,6 +163,7 @@ impl WotlkAnyBossEncounterLikeCpp {
             Self::DungeonCore(b) => b.on_engage_like_cpp(),
             Self::FrozenToc5(b) => b.on_engage_like_cpp(),
             Self::Early5Man(b) => b.on_engage_like_cpp(),
+            Self::Mid5Man(b) => b.on_engage_like_cpp(),
         }
     }
 
@@ -181,6 +188,7 @@ impl WotlkAnyBossEncounterLikeCpp {
             }
             Self::FrozenToc5(b) => b.tick_like_cpp(diff_ms, hp_pct),
             Self::Early5Man(b) => b.tick_like_cpp(diff_ms, hp_pct),
+            Self::Mid5Man(b) => b.tick_like_cpp(diff_ms, hp_pct),
         }
     }
 
@@ -197,6 +205,7 @@ impl WotlkAnyBossEncounterLikeCpp {
             Self::DungeonCore(b) => b.on_death_like_cpp(),
             Self::FrozenToc5(b) => b.on_death_like_cpp(),
             Self::Early5Man(b) => b.on_death_like_cpp(),
+            Self::Mid5Man(b) => b.on_death_like_cpp(),
         }
     }
 
@@ -213,6 +222,7 @@ impl WotlkAnyBossEncounterLikeCpp {
             Self::DungeonCore(b) => b.on_evade_like_cpp(),
             Self::FrozenToc5(b) => b.on_evade_like_cpp(),
             Self::Early5Man(b) => b.on_evade_like_cpp(),
+            Self::Mid5Man(b) => b.on_evade_like_cpp(),
         }
     }
 }
@@ -295,6 +305,7 @@ mod tests {
     use super::*;
     use crate::boss_encounters_early_5man::*;
     use crate::boss_encounters_frozen_toc5::*;
+    use crate::boss_encounters_mid_5man::*;
     use crate::instance_script::EncounterStateLikeCpp;
     use crate::*;
 
@@ -318,7 +329,7 @@ mod tests {
 
     #[test]
     fn unified_factory_resolves_every_module_and_frozen_toc5_mechanics_match_cpp() {
-        // Resolve one representative from each of the 11 encounter modules.
+        // Resolve one representative from each of the 12 encounter modules.
         for npc in [
             NPC_THE_LICH_KING_LIKE_CPP,
             NPC_YOGG_SARON_LIKE_CPP,
@@ -331,6 +342,7 @@ mod tests {
             NPC_INGVAR_LIKE_CPP,
             NPC_BRONJAHM_LIKE_CPP,
             NPC_PRINCE_KELESETH_UK_LIKE_CPP,
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
         ] {
             let mut enc = WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(
                 npc,
@@ -575,5 +587,85 @@ mod tests {
         assert!(s3.maps_to_persist.is_empty() && p3.is_empty());
         assert_eq!(port.0.load(Ordering::SeqCst), 1);
         instance_script_clear_like_cpp(map_id, instance_id);
+    }
+
+    #[test]
+    fn mid_5man_all_17_bosses_resolve_and_key_phases_match_cpp() {
+        for npc in [
+            NPC_ELDER_NADOX_LIKE_CPP,
+            NPC_PRINCE_TALDARAM_AK_LIKE_CPP,
+            NPC_JEDOGA_SHADOWSEEKER_LIKE_CPP,
+            NPC_AMANITAR_LIKE_CPP,
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
+            NPC_DRAKOS_LIKE_CPP,
+            NPC_VAROS_LIKE_CPP,
+            NPC_UROM_LIKE_CPP,
+            NPC_EREGOS_LIKE_CPP,
+            NPC_TROLLGORE_LIKE_CPP,
+            NPC_NOVOS_LIKE_CPP,
+            NPC_KING_DRED_LIKE_CPP,
+            NPC_THARON_JA_LIKE_CPP,
+            NPC_MEATHOOK_LIKE_CPP,
+            NPC_SALRAMM_LIKE_CPP,
+            NPC_CHRONO_LORD_EPOCH_LIKE_CPP,
+            NPC_INFINITE_CORRUPTOR_LIKE_CPP,
+        ] {
+            let mut enc = WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(
+                npc,
+                RaidDifficultyLikeCpp::Heroic10,
+            )
+            .expect("mid 5-man boss should resolve");
+            assert!(!enc.on_engage_like_cpp().is_empty());
+            assert!(has_done(&enc.on_death_like_cpp()));
+        }
+
+        // Volazj Insanity at <66% and <33%.
+        let mut vol = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
+            RaidDifficultyLikeCpp::Heroic10,
+        )
+        .unwrap();
+        let _ = vol.on_engage_like_cpp();
+        assert!(has_spell(&vol.tick_like_cpp(1_000, 65), SPELL_VOLAZJ_INSANITY_LIKE_CPP));
+        assert!(has_spell(&vol.tick_like_cpp(1_000, 32), SPELL_VOLAZJ_INSANITY_LIKE_CPP));
+
+        // Eregos Planar Shift at <60% and <20%.
+        let mut ere = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
+            NPC_EREGOS_LIKE_CPP,
+            RaidDifficultyLikeCpp::Heroic10,
+        )
+        .unwrap();
+        let _ = ere.on_engage_like_cpp();
+        assert!(has_spell(&ere.tick_like_cpp(1_000, 59), SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP));
+        assert!(ere.is_shielded_like_cpp());
+        ere.on_eregos_planar_shift_ended_like_cpp();
+        assert!(has_spell(&ere.tick_like_cpp(1_000, 19), SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP));
+
+        // Novos drops Arcane Field after 4 Crystal Handlers die.
+        let mut nov = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
+            NPC_NOVOS_LIKE_CPP,
+            RaidDifficultyLikeCpp::Normal10,
+        )
+        .unwrap();
+        assert!(has_spell(&nov.on_engage_like_cpp(), SPELL_NOVOS_ARCANE_FIELD_LIKE_CPP));
+        assert!(nov.is_shielded_like_cpp());
+        for _ in 0..3 {
+            assert!(nov.on_novos_crystal_handler_died_like_cpp().is_empty());
+        }
+        assert!(!nov.on_novos_crystal_handler_died_like_cpp().is_empty());
+        assert!(!nov.is_shielded_like_cpp());
+        assert_eq!(nov.phase, 2);
+
+        // Tharon'ja alternates Skeleton <-> Flesh phases every 20s.
+        let mut tha = WotlkMid5ManBossLikeCpp::for_npc_entry_like_cpp(
+            NPC_THARON_JA_LIKE_CPP,
+            RaidDifficultyLikeCpp::Normal10,
+        )
+        .unwrap();
+        let _ = tha.on_engage_like_cpp();
+        assert!(has_spell(&tha.tick_like_cpp(20_000, 80), SPELL_THARON_DECAY_FLESH_LIKE_CPP));
+        assert_eq!(tha.phase, 2);
+        assert!(has_spell(&tha.tick_like_cpp(20_000, 50), SPELL_THARON_RETURN_FLESH_LIKE_CPP));
+        assert_eq!(tha.phase, 1);
     }
 }
