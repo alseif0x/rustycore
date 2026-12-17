@@ -294,6 +294,45 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::ThreatSinglePct { delta_pct, target } => {
+            let victim = target.invoker.or_else(|| creature.unit().attacking());
+            if let Some(victim_guid) = victim
+                && creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .modify_threat_by_percent(victim_guid, delta_pct)
+                    .is_some()
+            {
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::ThreatAllPct { delta_pct } => {
+            let combat = &mut creature.unit_mut().subsystems_mut().combat;
+            let victims = combat.sorted_threat_guids();
+            for victim_guid in victims {
+                if combat.modify_threat_by_percent(victim_guid, delta_pct).is_some() {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
+        SmartActionOutput::SetActive { active } => {
+            creature.unit_mut().world_mut().set_active(active);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetOrientation { orientation } => {
+            let pos = creature.position();
+            let o = orientation.unwrap_or(creature.ai_home_position().orientation);
+            creature
+                .unit_mut()
+                .world_mut()
+                .relocate(Position::new(pos.x, pos.y, pos.z, o));
+            summary.state_mutations += 1;
+            None
+        }
         SmartActionOutput::AttackStart { target } => {
             if let Some(victim_guid) = target.invoker {
                 let combat = &mut creature.unit_mut().subsystems_mut().combat;
@@ -396,6 +435,16 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
 
     for (map_id, instance_id, guid, action) in pending {
         match action {
+            SmartActionOutput::JumpToPos { position, .. } => {
+                if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+                    && map_entry
+                        .map_mut()
+                        .relocate_map_object_like_cpp(guid, position)
+                        .is_ok()
+                {
+                    summary.state_mutations += 1;
+                }
+            }
             SmartActionOutput::MoveToPos {
                 point_id, position, ..
             } => {
@@ -722,9 +771,43 @@ mod tests {
         assert_eq!(creature.unit().get_power(PowerType::Mana), 350);
         let _ = apply_extended_creature_smart_action_like_cpp(
             &mut creature, 0, 0, guid,
-            SmartActionOutput::RemovePower { power_type: 0, amount: 999, target: self_target },
+            SmartActionOutput::RemovePower { power_type: 0, amount: 999, target: self_target.clone() },
             &catalogs, &[], &mut deliveries, &mut summary,
         );
         assert_eq!(creature.unit().get_power(PowerType::Mana), 0);
+
+        // ThreatSinglePct, ThreatAllPct, SetActive, SetOrientation (Wave P2.72)
+        creature.unit_mut().subsystems_mut().combat.set_threat(player_guid, 100.0);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::ThreatSinglePct { delta_pct: 50, target: self_target },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert!((creature.unit().subsystems().combat.threat_value(player_guid).unwrap() - 150.0).abs() < 0.01);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::ThreatAllPct { delta_pct: -50 },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert!((creature.unit().subsystems().combat.threat_value(player_guid).unwrap() - 75.0).abs() < 0.01);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetActive { active: true },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert!(creature.unit().world().is_active());
+        creature.set_ai_home_position(Position::new(0.0, 0.0, 0.0, 1.5));
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetOrientation { orientation: None },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert!((creature.position().orientation - 1.5).abs() < 0.01);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetOrientation { orientation: Some(2.25) },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert!((creature.position().orientation - 2.25).abs() < 0.01);
     }
 }
