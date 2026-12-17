@@ -232,6 +232,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB
             | effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE
             | effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM
+            | effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM
+            | effect_types::SPELL_EFFECT_TRANS_DOOR
+            | effect_types::SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE
+            | effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT
+            | effect_types::SPELL_EFFECT_PLAY_SCENE
+            | effect_types::SPELL_EFFECT_CREATE_CONVERSATION
+            | effect_types::SPELL_EFFECT_JUMP_CHARGE
+            | effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION
     )
 }
 

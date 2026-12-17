@@ -88,6 +88,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub crit_damage_pct_bonus: i32,
     pub melee_ranged_haste_pct_bonus: i32,
     pub spell_haste_pct_bonus: i32,
+    pub threat_pct_bonus: i32,
+    pub damage_done_flat_bonus: i32,
+    pub crit_healing_flat_bonus: i32,
+    pub power_cost_pct_mod: i32,
+    pub power_cost_flat_mod: i32,
+    pub total_stat_pct_bonus: i32,
+    pub reputation_gain_pct_bonus: i32,
+    pub ranged_attack_power_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -142,6 +150,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             crit_damage_pct_bonus: 0,
             melee_ranged_haste_pct_bonus: 0,
             spell_haste_pct_bonus: 0,
+            threat_pct_bonus: 0,
+            damage_done_flat_bonus: 0,
+            crit_healing_flat_bonus: 0,
+            power_cost_pct_mod: 0,
+            power_cost_flat_mod: 0,
+            total_stat_pct_bonus: 0,
+            reputation_gain_pct_bonus: 0,
+            ranged_attack_power_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -311,6 +327,34 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_HASTE_SPELLS => {
                 self.spell_haste_pct_bonus =
                     self.spell_haste_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_THREAT => {
+                self.threat_pct_bonus = self.threat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DAMAGE_DONE => {
+                self.damage_done_flat_bonus =
+                    self.damage_done_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT => {
+                self.crit_healing_flat_bonus =
+                    self.crit_healing_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT => {
+                self.power_cost_pct_mod = self.power_cost_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL => {
+                self.power_cost_flat_mod = self.power_cost_flat_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_TOTAL_STAT_PERCENTAGE => {
+                self.total_stat_pct_bonus = self.total_stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_REPUTATION_GAIN => {
+                self.reputation_gain_pct_bonus =
+                    self.reputation_gain_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT => {
+                self.ranged_attack_power_pct_bonus =
+                    self.ranged_attack_power_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -626,5 +670,23 @@ mod tests {
         assert_eq!(s.crit_damage_pct_bonus, 50);
         assert_eq!(s.melee_ranged_haste_pct_bonus, 12);
         assert_eq!(s.spell_haste_pct_bonus, 5);
+
+        // Batch 8 WotLK threat/damage/cost/stat-pct/reputation auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_THREAT, 45);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DAMAGE_DONE, 120);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT, 75);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, -10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL, -25);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_TOTAL_STAT_PERCENTAGE, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_REPUTATION_GAIN, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT, 15);
+        assert_eq!(s.threat_pct_bonus, 45);
+        assert_eq!(s.damage_done_flat_bonus, 120);
+        assert_eq!(s.crit_healing_flat_bonus, 75);
+        assert_eq!(s.power_cost_pct_mod, -10);
+        assert_eq!(s.power_cost_flat_mod, -25);
+        assert_eq!(s.total_stat_pct_bonus, 10);
+        assert_eq!(s.reputation_gain_pct_bonus, 10);
+        assert_eq!(s.ranged_attack_power_pct_bonus, 15);
     }
 }
