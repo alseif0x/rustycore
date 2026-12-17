@@ -15,6 +15,7 @@ mod boss_encounters_dungeons;
 mod boss_encounters_icc_extra;
 mod boss_encounters_icc_ulduar;
 mod boss_encounters_naxx_toc;
+mod boss_encounters_ulduar_extra;
 mod boss_encounters_ulduar_toc;
 mod constants;
 mod contracts;
@@ -60,6 +61,9 @@ mod boss_encounter_icc_extra_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_naxx_toc_tests.rs"]
 mod boss_encounter_naxx_toc_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_ulduar_extra_tests.rs"]
+mod boss_encounter_ulduar_extra_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_wings_tests.rs"]
 mod boss_encounter_wings_tests;
@@ -203,6 +207,18 @@ pub use boss_encounters_icc_ulduar::{
     NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, NPC_FLAME_LEVIATHAN_LIKE_CPP, NPC_FREYA_LIKE_CPP,
     NPC_LADY_DEATHWHISPER_LIKE_CPP, NPC_MIMIRON_LIKE_CPP, NPC_PROFESSOR_PUTRICIDE_LIKE_CPP,
     NPC_SINDRAGOSA_LIKE_CPP, NPC_THORIM_LIKE_CPP, WotlkWingBossEncounterLikeCpp,
+};
+pub use boss_encounters_ulduar_extra::{
+    BOSS_ID_ASSEMBLY_OF_IRON_LIKE_CPP, BOSS_ID_AURIAYA_LIKE_CPP, BOSS_ID_GENERAL_VEZAX_LIKE_CPP,
+    BOSS_ID_HODIR_LIKE_CPP, BOSS_ID_IGNIS_LIKE_CPP, BOSS_ID_KOLOGARN_LIKE_CPP,
+    BOSS_ID_RAZORSCALE_LIKE_CPP, GO_ULDUAR_ANCIENT_GATE_LIKE_CPP, GO_ULDUAR_ARCHIVUM_DOOR_LIKE_CPP,
+    GO_ULDUAR_HODIR_DOOR_LIKE_CPP, GO_ULDUAR_HODIR_ICE_DOOR_LIKE_CPP,
+    GO_ULDUAR_HODIR_RARE_CACHE_10_LIKE_CPP, GO_ULDUAR_HODIR_RARE_CACHE_25_LIKE_CPP,
+    GO_ULDUAR_VEZAX_DOOR_LIKE_CPP, NPC_AURIAYA_LIKE_CPP, NPC_GENERAL_VEZAX_LIKE_CPP,
+    NPC_HODIR_LIKE_CPP, NPC_IGNIS_IRON_CONSTRUCT_LIKE_CPP, NPC_IGNIS_LIKE_CPP,
+    NPC_KOLOGARN_LEFT_ARM_LIKE_CPP, NPC_KOLOGARN_LIKE_CPP, NPC_KOLOGARN_RIGHT_ARM_LIKE_CPP,
+    NPC_RAZORSCALE_LIKE_CPP, NPC_RUNEMASTER_MOLGEIM_LIKE_CPP, NPC_STEELBREAKER_LIKE_CPP,
+    NPC_STORMCALLER_BRUNDIR_LIKE_CPP, UlduarExtraBossKindLikeCpp, WotlkUlduarExtraBossLikeCpp,
 };
 pub use boss_encounters_ulduar_toc::{
     BOSS_ID_ALGALON_LIKE_CPP, BOSS_ID_ANUBARAK_TRIAL_LIKE_CPP, BOSS_ID_HALION_LIKE_CPP,
