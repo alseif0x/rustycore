@@ -74,6 +74,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
     daily_reset_hour_utc: u8,
     weekly_reset_wday: u8,
     guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
 ) -> PeriodicWorldTickHookLikeCpp {
     let schedule = Arc::new(Mutex::new(
         PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(
@@ -86,6 +87,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
         let guild_registry = guild_registry.clone();
+        let guild_achievement_port = guild_achievement_port.clone();
         let schedule = Arc::clone(&schedule);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
@@ -104,6 +106,18 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
                 && let Some(reg) = guild_registry.as_ref()
             {
                 reg.reset_all_daily_withdrawals_like_cpp();
+            }
+            if let Some(port) = guild_achievement_port.as_ref() {
+                let flush = global_guild_achievement_registry_like_cpp()
+                    .flush_dirty_guilds_to_port_like_cpp(port.as_ref())
+                    .await;
+                if flush.guilds_failed > 0 {
+                    warn!(
+                        flushed = flush.guilds_flushed,
+                        failed = flush.guilds_failed,
+                        "Periodic guild achievement flush reported failed guilds; rows kept dirty for retry"
+                    );
+                }
             }
             if let Ok(mut guard) = schedule.lock() {
                 *guard = local_schedule;

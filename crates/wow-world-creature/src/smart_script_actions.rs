@@ -16,6 +16,7 @@
 use std::collections::HashMap;
 
 use wow_ai::{SmartActionOutput, SmartEventType, SmartTargetType};
+use wow_constants::PowerType;
 use wow_constants::movement::MovementFlag;
 use wow_constants::unit::{SheathState, UnitFlags, UnitStandStateType};
 use wow_core::{ObjectGuid, Position};
@@ -23,6 +24,26 @@ use wow_entities::Creature;
 use wow_map::MapManager;
 use wow_packet::ServerPacket;
 use wow_packet::packets::misc::{SetAiAnimKit, SetMeleeAnimKit, SetMovementAnimKit};
+
+const fn smart_power_type_like_cpp(raw: u32) -> Option<PowerType> {
+    match raw {
+        0 => Some(PowerType::Mana),
+        1 => Some(PowerType::Rage),
+        2 => Some(PowerType::Focus),
+        3 => Some(PowerType::Energy),
+        4 => Some(PowerType::Happiness),
+        5 => Some(PowerType::Runes),
+        6 => Some(PowerType::RunicPower),
+        7 => Some(PowerType::SoulShards),
+        8 => Some(PowerType::LunarPower),
+        9 => Some(PowerType::HolyPower),
+        10 => Some(PowerType::AlternatePower),
+        11 => Some(PowerType::Maelstrom),
+        12 => Some(PowerType::Chi),
+        13 => Some(PowerType::Insanity),
+        _ => None,
+    }
+}
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
@@ -161,6 +182,46 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             mov.set(MovementFlag::ROOT, root);
             unit.set_movement_flags_like_cpp(mov);
             summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetDisableGravity { disable } => {
+            let unit = creature.unit_mut();
+            let mut mov = unit.movement_flags_like_cpp();
+            mov.set(MovementFlag::DISABLE_GRAVITY, disable);
+            unit.set_movement_flags_like_cpp(mov);
+            summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetPower {
+            power_type, amount, ..
+        } => {
+            if let Some(pt) = smart_power_type_like_cpp(power_type) {
+                let value = i32::try_from(amount).unwrap_or(i32::MAX);
+                creature.unit_mut().set_power(pt, value);
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::AddPower {
+            power_type, amount, ..
+        } => {
+            if let Some(pt) = smart_power_type_like_cpp(power_type) {
+                let delta = i32::try_from(amount).unwrap_or(i32::MAX);
+                let next = creature.unit().get_power(pt).saturating_add(delta);
+                creature.unit_mut().set_power(pt, next);
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::RemovePower {
+            power_type, amount, ..
+        } => {
+            if let Some(pt) = smart_power_type_like_cpp(power_type) {
+                let delta = i32::try_from(amount).unwrap_or(i32::MAX);
+                let next = creature.unit().get_power(pt).saturating_sub(delta).max(0);
+                creature.unit_mut().set_power(pt, next);
+                summary.state_mutations += 1;
+            }
             None
         }
         SmartActionOutput::SetVisibility { visible } => {
@@ -457,6 +518,23 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
                     }
                 });
             }
+            SmartActionOutput::CallScriptReset => {
+                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let diff_id = map_entry.difficulty() as u32;
+                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                    let entry = creature.entry();
+                    let spawn_id = creature.spawn_id();
+                    if let Some((rt, _)) =
+                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                    {
+                        let ctx = build_event_context(creature, None, 0, 0, diff_id);
+                        let _ = rt.on_reset(Some(store), &ctx);
+                        summary.state_mutations += 1;
+                    }
+                });
+            }
             SmartActionOutput::SetData {
                 field,
                 data,
@@ -616,9 +694,37 @@ mod tests {
         ).is_none());
         assert!(apply_extended_creature_smart_action_like_cpp(
             &mut creature, 0, 0, guid,
-            SmartActionOutput::AddThreat { add: 250, target: self_target },
+            SmartActionOutput::AddThreat { add: 250, target: self_target.clone() },
             &catalogs, &[], &mut deliveries, &mut summary,
         ).is_none());
         assert!(creature.unit().subsystems().combat.threat_value(player_guid).unwrap_or(0.0) >= 251.0);
+
+        // SetDisableGravity & Set/Add/RemovePower (Wave P2.69)
+        assert!(apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetDisableGravity { disable: true },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        ).is_none());
+        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::DISABLE_GRAVITY));
+        creature.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        creature.unit_mut().set_max_power(PowerType::Mana, 500);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::SetPower { power_type: 0, amount: 200, target: self_target.clone() },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert_eq!(creature.unit().get_power(PowerType::Mana), 200);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::AddPower { power_type: 0, amount: 150, target: self_target.clone() },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert_eq!(creature.unit().get_power(PowerType::Mana), 350);
+        let _ = apply_extended_creature_smart_action_like_cpp(
+            &mut creature, 0, 0, guid,
+            SmartActionOutput::RemovePower { power_type: 0, amount: 999, target: self_target },
+            &catalogs, &[], &mut deliveries, &mut summary,
+        );
+        assert_eq!(creature.unit().get_power(PowerType::Mana), 0);
     }
 }

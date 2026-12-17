@@ -268,6 +268,25 @@ pub enum SmartActionOutput {
         action_id: u32,
         target: SmartTargetSpec,
     },
+    SetDisableGravity {
+        disable: bool,
+    },
+    SetPower {
+        power_type: u32,
+        amount: u32,
+        target: SmartTargetSpec,
+    },
+    AddPower {
+        power_type: u32,
+        amount: u32,
+        target: SmartTargetSpec,
+    },
+    RemovePower {
+        power_type: u32,
+        amount: u32,
+        target: SmartTargetSpec,
+    },
+    CallScriptReset,
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],
@@ -711,6 +730,29 @@ impl SmartScriptRuntime {
                 action_id: p[0],
                 target,
             }),
+            SmartActionType::SetDisableGravity => {
+                out.push(SmartActionOutput::SetDisableGravity { disable: p[0] != 0 })
+            }
+            SmartActionType::SetPower => out.push(SmartActionOutput::SetPower {
+                power_type: p[0],
+                amount: p[1],
+                target,
+            }),
+            SmartActionType::AddPower => out.push(SmartActionOutput::AddPower {
+                power_type: p[0],
+                amount: p[1],
+                target,
+            }),
+            SmartActionType::RemovePower => out.push(SmartActionOutput::RemovePower {
+                power_type: p[0],
+                amount: p[1],
+                target,
+            }),
+            SmartActionType::CallScriptReset => {
+                self.event_phase = 0;
+                self.timed_events.clear();
+                out.push(SmartActionOutput::CallScriptReset);
+            }
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,
