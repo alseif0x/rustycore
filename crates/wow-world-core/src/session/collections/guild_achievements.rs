@@ -203,7 +203,7 @@ impl GuildAchievementStateLikeCpp {
         flags: i32,
         points: u32,
         now_unix: i64,
-        tz_offset_secs: i32,
+        tz_offset_minutes: i32,
         eligible_member_guids_low: &[u64],
     ) -> Option<GuildAchievementEarned> {
         if (flags & ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP) != 0 || self.has_achieved(achievement_id) {
@@ -232,7 +232,7 @@ impl GuildAchievementStateLikeCpp {
         Some(GuildAchievementEarned {
             guild_guid: self.guild_guid(),
             achievement_id,
-            packed_time_earned: pack_session_wow_time(now_unix, tz_offset_secs),
+            packed_time_earned: pack_session_wow_time(now_unix, tz_offset_minutes),
         })
     }
 
@@ -241,10 +241,10 @@ impl GuildAchievementStateLikeCpp {
     pub fn reset_guild_achievements_like_cpp(
         &mut self,
         now_unix: i64,
-        tz_offset_secs: i32,
+        tz_offset_minutes: i32,
     ) -> Vec<GuildAchievementDeleted> {
         let guild_guid = self.guild_guid();
-        let packed_time_deleted = pack_session_wow_time(now_unix, tz_offset_secs);
+        let packed_time_deleted = pack_session_wow_time(now_unix, tz_offset_minutes);
         let packets = self
             .completed
             .keys()
@@ -264,14 +264,14 @@ impl GuildAchievementStateLikeCpp {
     #[must_use]
     pub fn build_all_guild_achievements_packet_like_cpp(
         &self,
-        tz_offset_secs: i32,
+        tz_offset_minutes: i32,
     ) -> AllGuildAchievements {
         let earned = self
             .completed
             .iter()
             .map(|(&id, data)| EarnedAchievement {
                 id,
-                packed_date: pack_session_wow_time(data.date, tz_offset_secs),
+                packed_date: pack_session_wow_time(data.date, tz_offset_minutes),
                 owner: ObjectGuid::EMPTY,
                 realm: 0,
             })
@@ -285,7 +285,7 @@ impl GuildAchievementStateLikeCpp {
     pub fn build_guild_criteria_update_packet_like_cpp(
         &self,
         criteria_ids: &[u32],
-        tz_offset_secs: i32,
+        tz_offset_minutes: i32,
     ) -> GuildCriteriaUpdate {
         let mut progress = Vec::with_capacity(criteria_ids.len());
         for &criteria_id in criteria_ids {
@@ -294,7 +294,7 @@ impl GuildAchievementStateLikeCpp {
                     criteria_id: criteria_id as i32,
                     date_created: 0,
                     date_started: 0,
-                    packed_date_updated: pack_session_wow_time(entry.date, tz_offset_secs),
+                    packed_date_updated: pack_session_wow_time(entry.date, tz_offset_minutes),
                     quantity: entry.counter,
                     player_guid: self.player_guid_from_low(entry.completed_guid_low),
                     unused_10_1_5: 0,

@@ -21,10 +21,11 @@ use wow_handler::{
     RegistryBuilder, SessionStatus,
 };
 use wow_packet::packets::misc::{
-    AcceptGuildInvite, DeclineGuildInvites, GuildSetAchievementTracking,
+    AcceptGuildInvite, DeclineGuildInvites, GuildBankRemainingWithdrawMoney,
+    GuildSetAchievementTracking,
 };
 use wow_packet::{ClientPacket, WorldPacket};
-use wow_world_core::session::HubMut;
+use wow_world_core::session::{HubMut, global_guild_achievement_registry_like_cpp};
 
 use crate::SessionSocialLimits;
 
@@ -125,23 +126,69 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
         crate::mutate_player_guild_state_for_test_like_cpp(&self.hub.shared(), self.social, f)
     }
 
-    /// C++ only delegates when `GetPlayer()->GetGuild()` resolves a live guild.
-    /// Rust has no represented guild-achievement manager here yet, so the
-    /// no-guild branch remains silent.
+    /// `CMSG_GUILD_SET_ACHIEVEMENT_TRACKING` (`0x306F`, `GuildHandler.cpp:596-600`,
+    /// `Guild::HandleSetAchievementTracking`, `Guild.cpp:1407-1437`).
+    /// Silent when the player is not a member of a live guild in `GuildRegistry`.
     pub async fn handle_guild_set_achievement_tracking(&mut self, mut pkt: WorldPacket) {
-        if let Err(error) = GuildSetAchievementTracking::read(&mut pkt) {
-            warn!(
-                account = self.hub.shared().core.account_id,
-                "GuildSetAchievementTracking parse failed: {error}"
+        let request = match GuildSetAchievementTracking::read(&mut pkt) {
+            Ok(request) => request,
+            Err(error) => {
+                warn!(
+                    account = self.hub.shared().core.account_id,
+                    "GuildSetAchievementTracking parse failed: {error}"
+                );
+                return;
+            }
+        };
+        let core = self.hub.shared().core;
+        let (Some(player_guid), Some(reg)) =
+            (core.player_guid(), core.directory.guild_registry.as_ref())
+        else {
+            return;
+        };
+        let Some(guild_id) = reg.guild_id_for_player(&player_guid) else {
+            return;
+        };
+        let update = global_guild_achievement_registry_like_cpp()
+            .set_member_tracked_achievements_like_cpp(
+                guild_id,
+                player_guid,
+                &request.achievement_ids,
+                core.directory.criteria_tree_catalog.as_deref(),
+                core.account_state.timezone_offset_minutes,
             );
-        }
+        core.send_packet_realm(&update);
     }
 
-    /// CMSG_GUILD_BANK_REMAINING_WITHDRAW_MONEY_QUERY.
+    /// `CMSG_GUILD_BANK_REMAINING_WITHDRAW_MONEY_QUERY` (`GuildHandler.cpp:223`,
+    /// `Guild::SendMoneyInfo`, `Guild.cpp:2253-2266`).
+    /// Silent when the player is not a member of a live guild in `GuildRegistry`.
     pub async fn handle_guild_bank_remaining_withdraw_money_query(&mut self, _pkt: WorldPacket) {
-        // C++ only sends GuildBankRemainingWithdrawMoney when GetPlayer()->GetGuild()
-        // resolves a live guild. Rust has no represented guild-bank manager here
-        // yet, so the no-guild branch is correctly silent.
+        let core = self.hub.shared().core;
+        let (Some(player_guid), Some(reg)) =
+            (core.player_guid(), core.directory.guild_registry.as_ref())
+        else {
+            return;
+        };
+        let Some(guild) = reg.get_by_player(&player_guid) else {
+            return;
+        };
+        let remaining_withdraw_money = guild.member_remaining_money_like_cpp(&player_guid);
+        core.send_packet_realm(&GuildBankRemainingWithdrawMoney {
+            remaining_withdraw_money,
+        });
+    }
+
+    /// Send `SMSG_ALL_GUILD_ACHIEVEMENTS` (`Guild::SendLoginInfo` -> `SendAllData`,
+    /// `Guild.cpp:2302`) over `CONNECTION_TYPE_REALM` for `guild_id`.
+    pub fn send_guild_achievements_all_data_like_cpp(&self, guild_id: u64) {
+        let core = self.hub.shared().core;
+        let packet = global_guild_achievement_registry_like_cpp()
+            .build_all_guild_achievements_packet_like_cpp(
+                guild_id,
+                core.account_state.timezone_offset_minutes,
+            );
+        core.send_packet_realm(&packet);
     }
 
     pub async fn handle_guild_decline_invitation(&mut self, _pkt: WorldPacket) {

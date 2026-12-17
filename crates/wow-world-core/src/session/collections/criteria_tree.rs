@@ -253,6 +253,19 @@ impl CriteriaTreeCatalogLikeCpp {
         self.nodes.get(&id)
     }
 
+    /// Iterate over every indexed `CriteriaTree` node (used to locate root trees for an achievement).
+    pub fn iter_nodes(&self) -> impl Iterator<Item = &CriteriaTreeNodeLikeCpp> {
+        self.nodes.values()
+    }
+
+    /// Direct child tree node IDs ordered by `(order_index, id)` under `parent_id`.
+    #[must_use]
+    pub fn children_of(&self, parent_id: u32) -> &[u32] {
+        self.children_by_parent
+            .get(&parent_id)
+            .map_or(&[], Vec::as_slice)
+    }
+
     #[must_use]
     pub fn criteria_for_start_event(&self, start_event: u8, start_asset: u32) -> &[u32] {
         self.criteria_by_start_event
