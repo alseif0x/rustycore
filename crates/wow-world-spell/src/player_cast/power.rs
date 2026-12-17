@@ -1,6 +1,7 @@
 //! Canonical resource checks and consumption for represented cast execution.
 
 use crate::SessionSpellState;
+use crate::aura_session::adjust_spell_power_costs_for_player_auras_like_cpp;
 use num_traits::FromPrimitive;
 use std::sync::OnceLock;
 use tracing::info;
@@ -20,6 +21,29 @@ fn spell_power_trace_enabled_like_cpp() -> bool {
     })
 }
 
+fn calc_adjusted_spell_power_costs_like_cpp(
+    player: &wow_entities::Player,
+    spell_info: &wow_data::SpellInfo,
+    school_mask: i32,
+    spell_store: Option<&wow_data::SpellStore>,
+    difficulty_store: Option<&wow_data::DifficultyStore>,
+) -> (i32, Vec<wow_data::SpellPowerCostLikeCpp>) {
+    let caster_create_mana = player.unit().get_create_mana_like_cpp();
+    let mut power_costs = spell_info.calc_power_costs_like_cpp(caster_create_mana);
+    if !power_costs.is_empty() {
+        if let Some(store) = spell_store {
+            adjust_spell_power_costs_for_player_auras_like_cpp(
+                player.unit().subsystems().auras.runtime_applications_like_cpp(),
+                store,
+                difficulty_store,
+                school_mask,
+                &mut power_costs,
+            );
+        }
+    }
+    (caster_create_mana, power_costs)
+}
+
 impl SessionSpellState {
     fn spell_power_cost_snapshot_like_cpp(
         &mut self,
@@ -34,10 +58,22 @@ impl SessionSpellState {
         Vec<(i8, i32, i32)>,
     )> {
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
+        let difficulty = hub.core.current_map_difficulty_id_like_cpp();
+        let school_mask = hub.catalogs.spell_school_mask_for_difficulty_like_cpp(
+            spell_info.spell_id.max(0) as u32,
+            difficulty,
+        ) as i32;
+        let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
+        let difficulty_store = hub.catalogs.difficulty_store().map(AsRef::as_ref);
         let Some((caster_create_mana, power_costs, before_power)) =
             hub.core.mutate_canonical_player_like_cpp(|player| {
-                let caster_create_mana = player.unit().get_create_mana_like_cpp();
-                let power_costs = spell_info.calc_power_costs_like_cpp(caster_create_mana);
+                let (caster_create_mana, power_costs) = calc_adjusted_spell_power_costs_like_cpp(
+                    player,
+                    spell_info,
+                    school_mask,
+                    spell_store,
+                    difficulty_store,
+                );
                 let before_power = power_costs
                     .iter()
                     .filter_map(|cost| {
@@ -178,14 +214,26 @@ impl SessionSpellState {
             return false;
         }
 
+        let difficulty = hub.core.current_map_difficulty_id_like_cpp();
+        let school_mask = hub.catalogs.spell_school_mask_for_difficulty_like_cpp(
+            spell_info.spell_id.max(0) as u32,
+            difficulty,
+        ) as i32;
+        let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
+        let difficulty_store = hub.catalogs.difficulty_store().map(AsRef::as_ref);
         let update = hub
             .core
             .mutate_canonical_player_like_cpp(|player| {
                 // The map update can change resources after the diagnostic snapshot.
                 // Recompute and admit the complete debit under the same owner guard
                 // as its writes; never launch from a stale successful power check.
-                let power_costs =
-                    spell_info.calc_power_costs_like_cpp(player.unit().get_create_mana_like_cpp());
+                let (_, power_costs) = calc_adjusted_spell_power_costs_like_cpp(
+                    player,
+                    spell_info,
+                    school_mask,
+                    spell_store,
+                    difficulty_store,
+                );
                 let current_power: Vec<_> = power_costs
                     .iter()
                     .filter_map(|cost| {

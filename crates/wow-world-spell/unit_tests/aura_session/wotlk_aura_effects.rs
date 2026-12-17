@@ -194,6 +194,24 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.money_gain_pct_bonus, 10);
     assert_eq!(s.mana_regen_pct_bonus, 15);
 
+    // Batch 12
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_HEALTH, 250);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DETECT_RANGE, 5);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DETECTED_RANGE, -4);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_NO_PVP_CREDIT, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MELEE_SLOW, -20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENT_RESURRECTION, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_CAST_WHILE_WALKING_ALL, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_DUAL_WIELD_HIT_PENALTY, 0);
+    assert_eq!(s.max_health_flat_bonus, 250);
+    assert_eq!(s.detect_range_mod, 5);
+    assert_eq!(s.detected_range_mod, -4);
+    assert!(s.no_pvp_credit);
+    assert_eq!(s.melee_slow_pct_mod, -20);
+    assert!(s.prevent_resurrection);
+    assert!(s.cast_while_walking_all);
+    assert!(s.ignore_dual_wield_hit_penalty);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
@@ -202,4 +220,133 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.effective_pushback_ms_like_cpp(500), 150);
     assert_eq!(s.effective_melee_damage_taken_like_cpp(140), 90);
     assert_eq!(s.effective_melee_damage_taken_like_cpp(20), 0);
+}
+
+#[test]
+fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
+    use std::time::Instant;
+    use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
+    use wow_entities::RepresentedAuraEffectAmountLikeCpp;
+
+    const SCHOOL_FIRE: i32 = 0x04;
+    const SCHOOL_FROST: i32 = 0x10;
+    const MANA_BIT: i32 = 1 << (PowerType::Mana as u32);
+    const RAGE_BIT: i32 = 1 << (PowerType::Rage as u32);
+
+    let make_spell = |spell_id: i32, effects: Vec<wow_data::SpellEffectInfo>| wow_data::SpellInfo {
+        spell_id,
+        cast_time_ms: 0,
+        cooldown_ms: 0,
+        recovery_time_ms: 0,
+        effect_type: SPELL_EFFECT_APPLY_AURA,
+        effect_base_points: 0,
+        effect_bonus_coefficient: 0.0,
+        aura_type: None,
+        display_flags: 0,
+        requires_spell_focus: 0,
+        power_costs: Vec::new(),
+        effects,
+    };
+    let make_eff = |idx: u32, aura: i32, school: i32, power_mask: i32, bp: i32| {
+        wow_data::SpellEffectInfo {
+            effect_index: idx,
+            effect: SPELL_EFFECT_APPLY_AURA,
+            effect_aura: aura,
+            effect_misc_value_1: school,
+            effect_misc_value_2: power_mask,
+            effect_base_points: bp,
+            ..Default::default()
+        }
+    };
+    let make_aura = |slot: u8, spell_id: i32, effect_mask: u32, amounts: Vec<(u8, i32)>| {
+        AuraApplicationLikeCpp {
+            spell_id,
+            difficulty_id: 0,
+            caster_guid: ObjectGuid::EMPTY,
+            slot,
+            duration_total: 60_000,
+            duration_remaining: 60_000,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: amounts
+                .into_iter()
+                .map(|(effect_index, amount)| RepresentedAuraEffectAmountLikeCpp {
+                    effect_index,
+                    amount,
+                })
+                .collect(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: Instant::now(),
+        }
+    };
+
+    let mut store = SpellStore::new();
+    // Spell 1: flat -20 Fire Mana (eff 0) + masked-out flat -500 Fire Mana (eff 1).
+    store.insert(
+        99_001,
+        make_spell(
+            99_001,
+            vec![
+                make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL, SCHOOL_FIRE, MANA_BIT, -10),
+                make_eff(1, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL, SCHOOL_FIRE, MANA_BIT, -500),
+            ],
+        ),
+    );
+    // Spell 2 & 3: two sequential -10% Fire Mana reductions (200 -> 180 -> 162, not 160).
+    store.insert(
+        99_002,
+        make_spell(
+            99_002,
+            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, MANA_BIT, -10)],
+        ),
+    );
+    store.insert(
+        99_003,
+        make_spell(
+            99_003,
+            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, MANA_BIT, -10)],
+        ),
+    );
+    // Spell 4: -50% Fire Rage (must NOT reduce Mana or Health).
+    store.insert(
+        99_004,
+        make_spell(
+            99_004,
+            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, RAGE_BIT, -50)],
+        ),
+    );
+
+    let mut auras = HashMap::new();
+    // represented_effect_amounts overrides base_points (-10 -> -20); effect_mask 0b01 ignores eff 1.
+    auras.insert(0, make_aura(0, 99_001, 0b01, vec![(0, -20)]));
+    auras.insert(1, make_aura(1, 99_002, 0b01, vec![]));
+    auras.insert(2, make_aura(2, 99_003, 0b01, vec![]));
+    auras.insert(3, make_aura(3, 99_004, 0b01, vec![]));
+
+    // Fire spell: Mana 220 -> flat -20 = 200 -> -10% = 180 -> -10% = 162; Rage 40 -> 20; Health untouched.
+    let mut fire_costs = vec![
+        SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 220 },
+        SpellPowerCostLikeCpp { power_type: PowerType::Rage as i8, amount: 40 },
+        SpellPowerCostLikeCpp { power_type: PowerType::Health as i8, amount: 100 },
+    ];
+    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FIRE, &mut fire_costs);
+    assert_eq!(fire_costs[0].amount, 162);
+    assert_eq!(fire_costs[1].amount, 20);
+    assert_eq!(fire_costs[2].amount, 100);
+
+    // Frost spell: none of the Fire auras apply.
+    let mut frost_costs = vec![SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 220 }];
+    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FROST, &mut frost_costs);
+    assert_eq!(frost_costs[0].amount, 220);
+
+    // Positive cost cannot flip negative (`SpellInfo.cpp:4166-4168`).
+    let mut tiny_fire = vec![SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 5 }];
+    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FIRE, &mut tiny_fire);
+    assert_eq!(tiny_fire[0].amount, 0);
 }
