@@ -86,7 +86,8 @@ pub use aura_session::{
 };
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
-    active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp, selected_aura_max_charges,
+    WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp,
+    selected_aura_max_charges,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{flush_pending_selected_aura_updates, tick_auras};
@@ -147,7 +148,7 @@ pub use execution_session::{
     SpellBatch7SignalLikeCpp, SpellDeferredSignalPlanLikeCpp, apply_give_rested_xp_like_cpp,
     apply_give_xp_capped_like_cpp, apply_go_destructible_state_like_cpp,
     clear_all_spell_batch_signals_like_cpp, compute_battle_pet_heal_pct_like_cpp,
-    compute_modified_aura_stacks_like_cpp, glyph_slot_min_level_like_cpp,
+    compute_modified_aura_stacks_like_cpp, drain_and_apply_deferred_spell_phase_signals_like_cpp, glyph_slot_min_level_like_cpp,
     modify_go_health_pct_like_cpp, push_spell_batch5_signal_like_cpp,
     push_spell_batch6_signal_like_cpp, push_spell_batch7_signal_like_cpp,
     register_pending_spell_summon_like_cpp, remove_player_talent_like_cpp,

@@ -43,6 +43,7 @@ mod selected_refresh;
 mod selected_visual;
 mod sources;
 mod wotlk_aura_effects;
+pub use wotlk_aura_effects::WotlkAuraEffectSummaryLikeCpp;
 
 pub use application::*;
 pub use aura_state::*;
