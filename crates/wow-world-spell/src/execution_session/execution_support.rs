@@ -240,6 +240,9 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_CREATE_CONVERSATION
             | effect_types::SPELL_EFFECT_JUMP_CHARGE
             | effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION
+            | effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT
+            | effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG
+            | effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG
     )
 }
 

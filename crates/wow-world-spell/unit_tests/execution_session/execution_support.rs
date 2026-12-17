@@ -57,12 +57,18 @@ fn effect_route_separates_source_noops_direct_post_go_and_unavailable_mutations(
         SpellEffectExecutionRouteLikeCpp::SourceInert
     );
     // Source SpellEffects.cpp dispatches types 24 (EffectCreateItem), 55
-    // (EffectTameCreature), and 152 (EffectSummonRaFFriend) as Direct, while
-    // type 303 (EffectCreateTraitTreeConfig) remains unimplemented.
+    // (EffectTameCreature), 152 (EffectSummonRaFFriend), 197
+    // (EffectCreatePrivateSceneObject), 303 (EffectCreateTraitTreeConfig), and
+    // 304 (EffectChangeActiveCombatTraitConfig) as Direct, leaving no active
+    // non-scripted C++ handler unrouted; out-of-range type 999_999 stays
+    // Unavailable.
     assert_eq!(classify(24), SpellEffectExecutionRouteLikeCpp::Direct);
     assert_eq!(classify(55), SpellEffectExecutionRouteLikeCpp::Direct);
     assert_eq!(classify(152), SpellEffectExecutionRouteLikeCpp::Direct);
-    assert_eq!(classify(303), SpellEffectExecutionRouteLikeCpp::Unavailable);
+    assert_eq!(classify(197), SpellEffectExecutionRouteLikeCpp::Direct);
+    assert_eq!(classify(303), SpellEffectExecutionRouteLikeCpp::Direct);
+    assert_eq!(classify(304), SpellEffectExecutionRouteLikeCpp::Direct);
+    assert_eq!(classify(999_999), SpellEffectExecutionRouteLikeCpp::Unavailable);
     assert_eq!(
         classify(effect_types::SPELL_EFFECT_DUMMY),
         SpellEffectExecutionRouteLikeCpp::Unavailable
@@ -170,9 +176,9 @@ fn effect_route_preflight_checks_all_rows_and_primary_fallback_before_prepare() 
         Ok(())
     );
 
-    let trait_tree = spell_info(vec![effect(303, 0, 0)], 303);
+    let unknown_effect = spell_info(vec![effect(999_999, 0, 0)], 999_999);
     assert_eq!(
-        validate_spell_effect_routes_like_cpp(&trait_tree, 303, guid, guid, false, false),
+        validate_spell_effect_routes_like_cpp(&unknown_effect, 999_999, guid, guid, false, false),
         Err("normal cast contains an unimplemented spell effect")
     );
 
