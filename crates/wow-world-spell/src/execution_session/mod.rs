@@ -104,6 +104,11 @@ pub use wotlk_effects_batch4::{
     compute_modified_aura_stacks_like_cpp, register_pending_spell_summon_like_cpp,
     remove_player_talent_like_cpp, take_pending_spell_summon_like_cpp,
 };
+mod wotlk_effects_batch5;
+pub use wotlk_effects_batch5::{
+    SpellBatch5SignalLikeCpp, compute_battle_pet_heal_pct_like_cpp,
+    push_spell_batch5_signal_like_cpp, take_spell_batch5_signals_like_cpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {
