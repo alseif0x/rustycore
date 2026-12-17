@@ -23,6 +23,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
     quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
     daily_reset_hour_utc: u8,
     weekly_reset_wday: u8,
+    guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
 ) -> PeriodicWorldTickHookLikeCpp {
     let schedule = Arc::new(Mutex::new(
         PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(
@@ -34,6 +35,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
     Box::new(move |now_unix_secs, online_guids| {
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
+        let guild_registry = guild_registry.clone();
         let schedule = Arc::clone(&schedule);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
@@ -48,6 +50,11 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
                 now_unix_secs,
             )
             .await;
+            if summary.daily_reset_triggered
+                && let Some(reg) = guild_registry.as_ref()
+            {
+                reg.reset_all_daily_withdrawals_like_cpp();
+            }
             if let Ok(mut guard) = schedule.lock() {
                 *guard = local_schedule;
             }

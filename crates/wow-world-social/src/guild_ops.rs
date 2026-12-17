@@ -428,6 +428,7 @@ impl GuildHandlerCxLikeCpp<'_> {
                         motd_text: guild.motd,
                     });
                 }
+                self.send_guild_achievements_all_data_like_cpp(guild_id);
                 true
             }
             Err(err) => {
@@ -475,6 +476,8 @@ impl GuildHandlerCxLikeCpp<'_> {
                 remaining_members,
             }) => {
                 self.set_canonical_player_guild_id(0);
+                wow_world_core::session::global_guild_achievement_registry_like_cpp()
+                    .clear_member_tracking_like_cpp(player_guid);
                 let ev = reg
                     .get_by_id(guild_id)
                     .as_ref()
@@ -507,6 +510,12 @@ impl GuildHandlerCxLikeCpp<'_> {
                 ..
             }) => {
                 self.set_canonical_player_guild_id(0);
+                let ach_reg =
+                    wow_world_core::session::global_guild_achievement_registry_like_cpp();
+                for &member_guid in &former_members {
+                    ach_reg.clear_member_tracking_like_cpp(member_guid);
+                }
+                ach_reg.remove_guild_like_cpp(guild_id);
                 self.persist_disband_guild(guild_id).await;
                 self.broadcast_guild_realm_packet(&former_members, &GuildEventDisbanded);
             }
@@ -751,6 +760,12 @@ impl GuildHandlerCxLikeCpp<'_> {
         match reg.disband_guild(actor_guid) {
             Ok((guild_id, _, members)) => {
                 self.set_canonical_player_guild_id(0);
+                let ach_reg =
+                    wow_world_core::session::global_guild_achievement_registry_like_cpp();
+                for &member_guid in &members {
+                    ach_reg.clear_member_tracking_like_cpp(member_guid);
+                }
+                ach_reg.remove_guild_like_cpp(guild_id);
                 self.persist_disband_guild(guild_id).await;
                 self.broadcast_guild_realm_packet(&members, &GuildEventDisbanded);
             }
