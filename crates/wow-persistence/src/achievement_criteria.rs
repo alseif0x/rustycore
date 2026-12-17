@@ -60,3 +60,48 @@ pub trait AchievementCriteriaPersistencePortLikeCpp: Send + Sync {
         character_guid_low: u64,
     ) -> PersistenceFutureLikeCpp<'_, AchievementCriteriaPersistenceOutcomeLikeCpp>;
 }
+
+/// Persisted row in `guild_achievement` (`guildId, achievement, date, guids`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuildAchievementPersistRowLikeCpp {
+    pub achievement_id: u32,
+    pub date: i64,
+    /// Comma-separated completing player low GUIDs (C++ `GuildAchievementMgr::SaveToDB`
+    /// writes trailing-comma `guid1,guid2,`, `AchievementMgr.cpp:798-801`).
+    pub guids_csv: String,
+}
+
+/// Persisted row in `guild_achievement_progress` (`guildId, criteria, counter, date, completedGuid`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuildCriteriaProgressPersistRowLikeCpp {
+    pub criteria_id: u32,
+    pub counter: u64,
+    pub date: i64,
+    pub completed_guid_low: u64,
+}
+
+/// SQLx-free port mirroring C++ `GuildAchievementMgr::LoadFromDB` / `SaveToDB` / `DeleteFromDB`
+/// (`AchievementMgr.cpp:704-829`).
+pub trait GuildAchievementPersistencePortLikeCpp: Send + Sync {
+    fn load_guild_achievements_like_cpp(
+        &self,
+        guild_id: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildAchievementPersistRowLikeCpp>, String>>;
+
+    fn load_guild_criteria_progress_like_cpp(
+        &self,
+        guild_id: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>>;
+
+    fn save_guild_achievements_and_criteria_like_cpp<'a>(
+        &'a self,
+        guild_id: u64,
+        earned: &'a [GuildAchievementPersistRowLikeCpp],
+        progress: &'a [GuildCriteriaProgressPersistRowLikeCpp],
+    ) -> PersistenceFutureLikeCpp<'a, AchievementCriteriaPersistenceOutcomeLikeCpp>;
+
+    fn delete_all_guild_achievements_like_cpp(
+        &self,
+        guild_id: u64,
+    ) -> PersistenceFutureLikeCpp<'_, AchievementCriteriaPersistenceOutcomeLikeCpp>;
+}

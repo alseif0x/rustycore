@@ -34,12 +34,22 @@ impl ServerPacket for CriteriaUpdate {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EarnedAchievement {
     pub id: u32,
     pub packed_date: u32,
     pub owner: ObjectGuid,
     pub realm: u32,
+}
+
+impl EarnedAchievement {
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.id);
+        pkt.write_uint32(self.packed_date);
+        pkt.write_packed_guid(&self.owner);
+        pkt.write_uint32(self.realm);
+        pkt.write_uint32(self.realm);
+    }
 }
 
 #[derive(Default)]
@@ -55,11 +65,7 @@ impl ServerPacket for AllAchievementData {
         pkt.write_uint32(self.earned.len() as u32);
         pkt.write_uint32(self.progress.len() as u32);
         for earned in &self.earned {
-            pkt.write_uint32(earned.id);
-            pkt.write_uint32(earned.packed_date);
-            pkt.write_packed_guid(&earned.owner);
-            pkt.write_uint32(earned.realm);
-            pkt.write_uint32(earned.realm);
+            earned.write(pkt);
         }
         for progress in &self.progress {
             progress.write_through_elapsed(pkt);
@@ -125,6 +131,142 @@ impl ServerPacket for AccountCriteriaUpdate {
     }
 }
 
+/// C++ `WorldPackets::Achievement::GuildCriteriaProgress` (`AchievementPackets.h:168-178`,
+/// `AchievementPackets.cpp:159-169`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuildCriteriaProgress {
+    pub criteria_id: i32,
+    pub date_created: i64,
+    pub date_started: i64,
+    /// Packed `WowTime::GetPackedTime()` (`uint32`), serialized widened as `int64` on the wire
+    /// per `AchievementPackets.cpp:164`.
+    pub packed_date_updated: u32,
+    pub quantity: u64,
+    pub player_guid: ObjectGuid,
+    pub unused_10_1_5: i32,
+    pub flags: i32,
+}
+
+/// C++ `WorldPackets::Achievement::GuildCriteriaUpdate` (`SMSG_GUILD_CRITERIA_UPDATE`, `0x29c4`,
+/// `AchievementPackets.cpp:155-172`).
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct GuildCriteriaUpdate {
+    pub progress: Vec<GuildCriteriaProgress>,
+}
+
+impl ServerPacket for GuildCriteriaUpdate {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildCriteriaUpdate;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.progress.len() as u32);
+        for progress in &self.progress {
+            pkt.write_int32(progress.criteria_id);
+            pkt.write_int64(progress.date_created);
+            pkt.write_int64(progress.date_started);
+            pkt.write_int64(i64::from(progress.packed_date_updated));
+            pkt.write_uint64(progress.quantity);
+            pkt.write_packed_guid(&progress.player_guid);
+            pkt.write_int32(progress.unused_10_1_5);
+            pkt.write_int32(progress.flags);
+        }
+    }
+}
+
+/// C++ `WorldPackets::Achievement::GuildCriteriaDeleted` (`SMSG_GUILD_CRITERIA_DELETED`, `0x29c7`,
+/// `AchievementPackets.cpp:174-180`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuildCriteriaDeleted {
+    pub guild_guid: ObjectGuid,
+    pub criteria_id: i32,
+}
+
+impl ServerPacket for GuildCriteriaDeleted {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildCriteriaDeleted;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guild_guid);
+        pkt.write_int32(self.criteria_id);
+    }
+}
+
+/// C++ `WorldPackets::Achievement::GuildAchievementDeleted` (`SMSG_GUILD_ACHIEVEMENT_DELETED`,
+/// `0x29c6`, `AchievementPackets.cpp:187-194`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuildAchievementDeleted {
+    pub guild_guid: ObjectGuid,
+    pub achievement_id: u32,
+    pub packed_time_deleted: u32,
+}
+
+impl ServerPacket for GuildAchievementDeleted {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildAchievementDeleted;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guild_guid);
+        pkt.write_uint32(self.achievement_id);
+        pkt.write_uint32(self.packed_time_deleted);
+    }
+}
+
+/// C++ `WorldPackets::Achievement::GuildAchievementEarned` (`SMSG_GUILD_ACHIEVEMENT_EARNED`,
+/// `0x29c5`, `AchievementPackets.cpp:196-203`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuildAchievementEarned {
+    pub guild_guid: ObjectGuid,
+    pub achievement_id: u32,
+    pub packed_time_earned: u32,
+}
+
+impl ServerPacket for GuildAchievementEarned {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildAchievementEarned;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guild_guid);
+        pkt.write_uint32(self.achievement_id);
+        pkt.write_uint32(self.packed_time_earned);
+    }
+}
+
+/// C++ `WorldPackets::Achievement::AllGuildAchievements` (`SMSG_ALL_GUILD_ACHIEVEMENTS`, `0x29b8`,
+/// `AchievementPackets.cpp:205-213`).
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct AllGuildAchievements {
+    pub earned: Vec<EarnedAchievement>,
+}
+
+impl ServerPacket for AllGuildAchievements {
+    const OPCODE: ServerOpcodes = ServerOpcodes::AllGuildAchievements;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.earned.len() as u32);
+        for earned in &self.earned {
+            earned.write(pkt);
+        }
+    }
+}
+
+/// C++ `WorldPackets::Achievement::GuildAchievementMembers` (`SMSG_GUILD_ACHIEVEMENT_MEMBERS`,
+/// `0x29c8`, `AchievementPackets.cpp:228-237`).
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct GuildAchievementMembers {
+    pub guild_guid: ObjectGuid,
+    pub achievement_id: i32,
+    pub members: Vec<ObjectGuid>,
+}
+
+impl ServerPacket for GuildAchievementMembers {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildAchievementMembers;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guild_guid);
+        pkt.write_int32(self.achievement_id);
+        pkt.write_uint32(self.members.len() as u32);
+        for member in &self.members {
+            pkt.write_packed_guid(member);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +303,129 @@ mod tests {
             1
         );
         assert_eq!(&all_bytes[6..], &update_bytes[2..]);
+    }
+
+    #[test]
+    fn guild_achievement_packets_serialize_with_exact_343_opcodes_and_layout() {
+        let guild_guid = ObjectGuid::create_guild(wow_core::guid::HighGuid::Guild, 1, 77);
+        let player_guid = ObjectGuid::create_player(1, 9001);
+
+        let all = AllGuildAchievements {
+            earned: vec![EarnedAchievement {
+                id: 5000,
+                packed_date: 0x1122_3344,
+                owner: ObjectGuid::EMPTY,
+                realm: 0,
+            }],
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([all[0], all[1]]),
+            ServerOpcodes::AllGuildAchievements as u16
+        );
+        // 2 opcode + 4 count + 4 id + 4 date + 2 empty packed guid + 4 vrealm + 4 nrealm = 24
+        assert_eq!(all.len(), 24);
+        assert_eq!(u32::from_le_bytes([all[2], all[3], all[4], all[5]]), 1);
+        assert_eq!(u32::from_le_bytes([all[6], all[7], all[8], all[9]]), 5000);
+        assert_eq!(
+            u32::from_le_bytes([all[10], all[11], all[12], all[13]]),
+            0x1122_3344
+        );
+
+        let earned = GuildAchievementEarned {
+            guild_guid,
+            achievement_id: 5000,
+            packed_time_earned: 0x5566_7788,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([earned[0], earned[1]]),
+            ServerOpcodes::GuildAchievementEarned as u16
+        );
+        assert_eq!(
+            u32::from_le_bytes(earned[earned.len() - 8..earned.len() - 4].try_into().unwrap()),
+            5000
+        );
+        assert_eq!(
+            u32::from_le_bytes(earned[earned.len() - 4..].try_into().unwrap()),
+            0x5566_7788
+        );
+
+        let deleted = GuildAchievementDeleted {
+            guild_guid,
+            achievement_id: 5000,
+            packed_time_deleted: 0x5566_7788,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([deleted[0], deleted[1]]),
+            ServerOpcodes::GuildAchievementDeleted as u16
+        );
+        assert_eq!(&deleted[2..], &earned[2..]);
+
+        let crit_del = GuildCriteriaDeleted {
+            guild_guid,
+            criteria_id: 14_001,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([crit_del[0], crit_del[1]]),
+            ServerOpcodes::GuildCriteriaDeleted as u16
+        );
+        assert_eq!(
+            i32::from_le_bytes(crit_del[crit_del.len() - 4..].try_into().unwrap()),
+            14_001
+        );
+
+        let crit_upd = GuildCriteriaUpdate {
+            progress: vec![GuildCriteriaProgress {
+                criteria_id: 14_001,
+                date_created: 0,
+                date_started: 0,
+                packed_date_updated: 0x8000_0001,
+                quantity: 99,
+                player_guid,
+                unused_10_1_5: 0,
+                flags: 2,
+            }],
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([crit_upd[0], crit_upd[1]]),
+            ServerOpcodes::GuildCriteriaUpdate as u16
+        );
+        assert_eq!(
+            u32::from_le_bytes([crit_upd[2], crit_upd[3], crit_upd[4], crit_upd[5]]),
+            1
+        );
+        assert_eq!(
+            i32::from_le_bytes([crit_upd[6], crit_upd[7], crit_upd[8], crit_upd[9]]),
+            14_001
+        );
+        // Zero-extended `uint32 WowTime::GetPackedTime()` cast to `int64` at offset 26..34.
+        assert_eq!(
+            i64::from_le_bytes(crit_upd[26..34].try_into().unwrap()),
+            0x0000_0000_8000_0001
+        );
+        assert_eq!(
+            u64::from_le_bytes(crit_upd[34..42].try_into().unwrap()),
+            99
+        );
+        assert_eq!(
+            i32::from_le_bytes(crit_upd[crit_upd.len() - 4..].try_into().unwrap()),
+            2
+        );
+
+        let members = GuildAchievementMembers {
+            guild_guid,
+            achievement_id: 5000,
+            members: vec![player_guid],
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([members[0], members[1]]),
+            ServerOpcodes::GuildAchievementMembers as u16
+        );
+        assert!(members.len() > crit_del.len() + 4);
     }
 }

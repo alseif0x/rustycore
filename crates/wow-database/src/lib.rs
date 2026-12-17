@@ -145,8 +145,10 @@ pub use player::{
     MariaDbPlayerNameQueryPersistenceAdapterLikeCpp, build_player_name_query_port_like_cpp,
 };
 pub use achievement_criteria_adapter::{
-    MariaDbAchievementCriteriaAdapterLikeCpp, build_delete_achievement_statements_like_cpp,
-    build_save_achievement_statements_like_cpp,
+    MariaDbAchievementCriteriaAdapterLikeCpp, MariaDbGuildAchievementAdapterLikeCpp,
+    build_delete_achievement_statements_like_cpp,
+    build_delete_guild_achievement_statements_like_cpp,
+    build_save_achievement_statements_like_cpp, build_save_guild_achievement_statements_like_cpp,
 };
 pub use arena_and_pet_adapter::{
     MariaDbArenaTeamPersistenceAdapterLikeCpp, MariaDbBattlegroundDataPersistenceAdapterLikeCpp,

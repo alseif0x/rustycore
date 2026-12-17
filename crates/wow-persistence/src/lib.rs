@@ -45,6 +45,8 @@ mod account_collections_tests;
 pub use achievement_criteria::{
     AchievementCriteriaPersistenceOutcomeLikeCpp, AchievementCriteriaPersistencePortLikeCpp,
     CharacterAchievementPersistRowLikeCpp, CharacterCriteriaProgressPersistRowLikeCpp,
+    GuildAchievementPersistRowLikeCpp, GuildAchievementPersistencePortLikeCpp,
+    GuildCriteriaProgressPersistRowLikeCpp,
 };
 pub use arena_and_pet::{
     ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
