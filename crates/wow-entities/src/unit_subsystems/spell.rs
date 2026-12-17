@@ -355,6 +355,31 @@ impl SpellHistory {
         true
     }
 
+    /// C++ `SpellHistory::ModifyCooldowns` filtered by `category_id`
+    /// (`SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY = 292`). Returns count of modified spells.
+    pub fn modify_cooldowns_by_category_like_cpp(
+        &mut self,
+        category_id: u32,
+        cooldown_delta_ms: i64,
+        now_ms: u64,
+    ) -> usize {
+        if category_id == 0 || cooldown_delta_ms == 0 {
+            return 0;
+        }
+        let matching_spells: Vec<u32> = self
+            .cooldowns
+            .iter()
+            .filter_map(|(&spell_id, cd)| (cd.category_id == category_id).then_some(spell_id))
+            .collect();
+        let mut modified = 0usize;
+        for spell_id in matching_spells {
+            if self.modify_cooldown(spell_id, cooldown_delta_ms, false, now_ms) {
+                modified += 1;
+            }
+        }
+        modified
+    }
+
     pub fn clear_cooldown(&mut self, spell_id: u32) -> bool {
         let Some(cooldown) = self.cooldowns.remove(&spell_id) else {
             return false;

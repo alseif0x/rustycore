@@ -72,6 +72,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub melee_haste_pct_bonus: i32,
     pub ranged_haste_pct_bonus: i32,
     pub attack_power_pct_bonus: i32,
+    pub attack_speed_pct_bonus: i32,
+    pub resistance_flat_bonus: i32,
+    pub stat_flat_bonus: i32,
+    pub melee_hit_pct_bonus: i32,
+    pub stat_pct_bonus: i32,
+    pub health_regen_flat_bonus: i32,
+    pub power_regen_flat_bonus: i32,
+    pub combat_regen_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -110,6 +118,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             melee_haste_pct_bonus: 0,
             ranged_haste_pct_bonus: 0,
             attack_power_pct_bonus: 0,
+            attack_speed_pct_bonus: 0,
+            resistance_flat_bonus: 0,
+            stat_flat_bonus: 0,
+            melee_hit_pct_bonus: 0,
+            stat_pct_bonus: 0,
+            health_regen_flat_bonus: 0,
+            power_regen_flat_bonus: 0,
+            combat_regen_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -219,6 +235,34 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_ATTACK_POWER_PCT => {
                 self.attack_power_pct_bonus =
                     self.attack_power_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACKSPEED => {
+                self.attack_speed_pct_bonus =
+                    self.attack_speed_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RESISTANCE => {
+                self.resistance_flat_bonus = self.resistance_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_STAT => {
+                self.stat_flat_bonus = self.stat_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_HIT_CHANCE => {
+                self.melee_hit_pct_bonus = self.melee_hit_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_PERCENT_STAT => {
+                self.stat_pct_bonus = self.stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_REGEN => {
+                self.health_regen_flat_bonus =
+                    self.health_regen_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_POWER_REGEN => {
+                self.power_regen_flat_bonus =
+                    self.power_regen_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_REGEN_DURING_COMBAT => {
+                self.combat_regen_pct_bonus =
+                    self.combat_regen_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -498,5 +542,23 @@ mod tests {
         assert_eq!(s.melee_haste_pct_bonus, 20);
         assert_eq!(s.ranged_haste_pct_bonus, 18);
         assert_eq!(s.attack_power_pct_bonus, 10);
+
+        // Batch 6 WotLK combat/mitigation/regen auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACKSPEED, 15);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RESISTANCE, 130);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STAT, 45);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HIT_CHANCE, 3);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_PERCENT_STAT, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_REGEN, 50);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POWER_REGEN, 90);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_REGEN_DURING_COMBAT, 50);
+        assert_eq!(s.attack_speed_pct_bonus, 15);
+        assert_eq!(s.resistance_flat_bonus, 130);
+        assert_eq!(s.stat_flat_bonus, 45);
+        assert_eq!(s.melee_hit_pct_bonus, 3);
+        assert_eq!(s.stat_pct_bonus, 10);
+        assert_eq!(s.health_regen_flat_bonus, 50);
+        assert_eq!(s.power_regen_flat_bonus, 90);
+        assert_eq!(s.combat_regen_pct_bonus, 50);
     }
 }

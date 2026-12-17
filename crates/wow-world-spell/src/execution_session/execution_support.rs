@@ -216,6 +216,14 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS
             | effect_types::SPELL_EFFECT_MODIFY_AURA_STACKS
             | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS
+            | effect_types::SPELL_EFFECT_UPDATE_PLAYER_PHASE
+            | effect_types::SPELL_EFFECT_UPDATE_ZONE_AURAS_AND_PHASES
+            | effect_types::SPELL_EFFECT_HEAL_BATTLEPET_PCT
+            | effect_types::SPELL_EFFECT_ENABLE_BATTLE_PETS
+            | effect_types::SPELL_EFFECT_REMOVE_AURA_BY_SPELL_LABEL
+            | effect_types::SPELL_EFFECT_APPLY_ENCHANT_ILLUSION
+            | effect_types::SPELL_EFFECT_SEND_CHAT_MESSAGE
+            | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY
     )
 }
 

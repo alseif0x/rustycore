@@ -62,19 +62,20 @@ pub fn take_pending_spell_summon_like_cpp(
         .and_then(|mut guard| guard.remove(&target_guid))
 }
 
-/// Returns whether `effect` is handled by the Wave P2.53 direct-effect batch 4 dispatcher.
+/// Returns whether `effect` is handled by the Wave P2.53/P2.56 direct-effect dispatchers.
 pub(super) const fn is_batch4_effect_like_cpp(effect: u32) -> bool {
-    matches!(
-        effect,
-        effect_types::SPELL_EFFECT_SUMMON_PLAYER
-            | effect_types::SPELL_EFFECT_TELEPORT_GRAVEYARD
-            | effect_types::SPELL_EFFECT_CREATE_AREATRIGGER
-            | effect_types::SPELL_EFFECT_REMOVE_TALENT
-            | effect_types::SPELL_EFFECT_GIVE_EXPERIENCE
-            | effect_types::SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS
-            | effect_types::SPELL_EFFECT_MODIFY_AURA_STACKS
-            | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS
-    )
+    super::wotlk_effects_batch5::is_batch5_effect_like_cpp(effect)
+        || matches!(
+            effect,
+            effect_types::SPELL_EFFECT_SUMMON_PLAYER
+                | effect_types::SPELL_EFFECT_TELEPORT_GRAVEYARD
+                | effect_types::SPELL_EFFECT_CREATE_AREATRIGGER
+                | effect_types::SPELL_EFFECT_REMOVE_TALENT
+                | effect_types::SPELL_EFFECT_GIVE_EXPERIENCE
+                | effect_types::SPELL_EFFECT_GIVE_RESTED_EXPERIENCE_BONUS
+                | effect_types::SPELL_EFFECT_MODIFY_AURA_STACKS
+                | effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS
+        )
 }
 
 /// Grant positive XP delta to canonical `Player` (`SPELL_EFFECT_GIVE_EXPERIENCE = 236`).
@@ -311,6 +312,18 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     target_guid,
                 );
             }
+        }
+        x if super::wotlk_effects_batch5::is_batch5_effect_like_cpp(x) => {
+            super::wotlk_effects_batch5::dispatch_batch5_effect_like_cpp(
+                host,
+                spell_id,
+                x,
+                base_points,
+                misc_value_1,
+                trigger_spell,
+                target_guid,
+                player_guid,
+            );
         }
         _ => {}
     }
