@@ -5,14 +5,15 @@
 
 //! Arena team packet handlers.
 //!
-//! C++ source of truth: `WorldSession::HandleArenaTeamRosterOpcode`,
-//! `HandleArenaTeamAcceptOpcode`, `HandleArenaTeamDeclineOpcode`,
-//! `HandleArenaTeamLeaveOpcode`, `HandleArenaTeamRemoveOpcode`,
-//! `HandleArenaTeamDisbandOpcode`, `HandleArenaTeamLeaderOpcode` and
-//! `HandleQueryArenaTeamOpcode` (`src/server/game/Handlers/ArenaTeamHandler.cpp`).
-//! The live `ArenaTeamMgr` is not ported yet, so the family preserves the
-//! C++ unknown-team branches instead of inventing roster packets; the World
-//! session only builds the borrowed social state plus hub context (#1263 F5).
+//! C++ 3.4.3 bounded hold: `ArenaTeamRegistryLikeCpp` (`wow-world-instances`) is
+//! hydrated at startup and enforced on `HandleCharDeleteOpcode`, whereas in the
+//! 3.4.3 reference (`woltk-trinity-legacy`, `Opcodes.cpp:163-169, 748, 1085, 1931`)
+//! all `CMSG_ARENA_TEAM_*` / `CMSG_QUERY_ARENA_TEAM` handlers and server opcodes
+//! `SMSG_ARENA_TEAM_ROSTER` (`0x2760`) / `SMSG_QUERY_ARENA_TEAM_RESPONSE` (`0x2920`)
+//! are `STATUS_UNHANDLED` (`Handle_NULL`) with no `ArenaTeamPackets` serializers.
+//! Keep wire responses silent until a real 3.4.3 target-build capture establishes
+//! exact payload layouts instead of inventing packets or adding a cross-crate edge
+//! from `wow-world-social` to `wow-world-instances` (#1263 F5).
 
 use tracing::{debug, warn};
 use wow_constants::ClientOpcodes;

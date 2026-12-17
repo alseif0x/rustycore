@@ -344,7 +344,7 @@ pub use instance_script::{
 };
 pub use instance_script_persistence::{
     build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,
-    persist_instance_script_state_like_cpp,
+    hydrate_instance_scripts_from_rows_like_cpp, persist_instance_script_state_like_cpp,
 };
 pub use instance_session::{
     AreaTriggerCatalogAccessLikeCpp, AreaTriggerHostLikeCpp,
