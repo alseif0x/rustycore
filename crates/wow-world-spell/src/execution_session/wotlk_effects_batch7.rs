@@ -199,6 +199,19 @@ pub fn drain_and_apply_deferred_spell_phase_signals_like_cpp<H: crate::SpellEffe
     plan
 }
 
+/// Flush only queued `UpdatePlayerPhase` / `UpdateZoneAurasAndPhases` signals for `player_guid`
+/// (leaving all other pending Batch 5–7 signals intact for outer consumers).
+pub(super) fn flush_pending_phase_signals_only_like_cpp<H: crate::SpellEffectHostLikeCpp>(
+    host: &H,
+    player_guid: ObjectGuid,
+) -> bool {
+    if super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player_guid) {
+        crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
+        return true;
+    }
+    false
+}
+
 /// Returns whether `effect` is handled by the Wave P2.62 Batch 7 direct-effect dispatcher.
 pub(super) const fn is_batch7_effect_like_cpp(effect: u32) -> bool {
     matches!(
@@ -526,5 +539,21 @@ mod tests {
         );
         clear_all_spell_batch_signals_like_cpp(player);
         assert!(take_and_classify_spell_batch_signals_like_cpp(player).is_empty());
+
+        // Selective phase-only drain pops UpdatePlayerPhase while keeping non-phase signals intact.
+        push_spell_batch5_signal_like_cpp(
+            player,
+            SpellBatch5SignalLikeCpp::UpdatePlayerPhase {
+                spell_id: 10,
+                include_zone_auras: false,
+            },
+        );
+        push_spell_batch5_signal_like_cpp(player, SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 25 });
+        assert!(super::super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player));
+        assert!(!super::super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player));
+        assert_eq!(
+            take_spell_batch5_signals_like_cpp(player),
+            vec![SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 25 }]
+        );
     }
 }

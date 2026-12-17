@@ -69,6 +69,25 @@ pub fn take_spell_batch5_signals_like_cpp(
         .unwrap_or_default()
 }
 
+/// Remove only `UpdatePlayerPhase` signals for `player_guid`, preserving all other pending
+/// Batch 5 signals untouched, and return `true` if at least one phase refresh was queued.
+#[must_use]
+pub(super) fn take_pending_phase_refresh_like_cpp(player_guid: ObjectGuid) -> bool {
+    let Ok(mut guard) = PENDING_BATCH5_SIGNALS.lock() else {
+        return false;
+    };
+    let Some(entries) = guard.get_mut(&player_guid) else {
+        return false;
+    };
+    let before = entries.len();
+    entries.retain(|sig| !matches!(sig, SpellBatch5SignalLikeCpp::UpdatePlayerPhase { .. }));
+    let removed = entries.len() != before;
+    if entries.is_empty() {
+        guard.remove(&player_guid);
+    }
+    removed
+}
+
 /// Returns whether `effect` is handled by the Wave P2.56/P2.59 direct-effect dispatchers.
 pub(super) const fn is_batch5_effect_like_cpp(effect: u32) -> bool {
     super::wotlk_effects_batch6::is_batch6_effect_like_cpp(effect)
