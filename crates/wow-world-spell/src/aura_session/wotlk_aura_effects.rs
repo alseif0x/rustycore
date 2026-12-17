@@ -96,6 +96,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub total_stat_pct_bonus: i32,
     pub reputation_gain_pct_bonus: i32,
     pub ranged_attack_power_pct_bonus: i32,
+    pub mechanic_resistance_pct_bonus: i32,
+    pub melee_damage_taken_flat_mod: i32,
+    pub melee_damage_taken_pct_mod: i32,
+    pub pushback_reduction_pct: i32,
+    pub health_regen_in_combat_flat_bonus: i32,
+    pub spell_damage_of_stat_pct_bonus: i32,
+    pub spell_healing_of_stat_pct_bonus: i32,
+    pub xp_gain_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -158,6 +166,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             total_stat_pct_bonus: 0,
             reputation_gain_pct_bonus: 0,
             ranged_attack_power_pct_bonus: 0,
+            mechanic_resistance_pct_bonus: 0,
+            melee_damage_taken_flat_mod: 0,
+            melee_damage_taken_pct_mod: 0,
+            pushback_reduction_pct: 0,
+            health_regen_in_combat_flat_bonus: 0,
+            spell_damage_of_stat_pct_bonus: 0,
+            spell_healing_of_stat_pct_bonus: 0,
+            xp_gain_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -355,6 +371,37 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT => {
                 self.ranged_attack_power_pct_bonus =
                     self.ranged_attack_power_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MECHANIC_RESISTANCE => {
+                self.mechanic_resistance_pct_bonus =
+                    self.mechanic_resistance_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN => {
+                self.melee_damage_taken_flat_mod =
+                    self.melee_damage_taken_flat_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT => {
+                self.melee_damage_taken_pct_mod =
+                    self.melee_damage_taken_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_REDUCE_PUSHBACK => {
+                self.pushback_reduction_pct =
+                    self.pushback_reduction_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT => {
+                self.health_regen_in_combat_flat_bonus =
+                    self.health_regen_in_combat_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT => {
+                self.spell_damage_of_stat_pct_bonus =
+                    self.spell_damage_of_stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPELL_HEALING_OF_STAT_PERCENT => {
+                self.spell_healing_of_stat_pct_bonus =
+                    self.spell_healing_of_stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_XP_PCT => {
+                self.xp_gain_pct_bonus = self.xp_gain_pct_bonus.saturating_add(base_points);
             }
             _ => {}
         }
@@ -688,5 +735,23 @@ mod tests {
         assert_eq!(s.total_stat_pct_bonus, 10);
         assert_eq!(s.reputation_gain_pct_bonus, 10);
         assert_eq!(s.ranged_attack_power_pct_bonus, 15);
+
+        // Batch 9 WotLK mitigation/pushback/combat-regen/stat-conversion/xp auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MECHANIC_RESISTANCE, 30);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN, -40);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, -10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_REDUCE_PUSHBACK, 70);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT, 35);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT, 12);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SPELL_HEALING_OF_STAT_PERCENT, 18);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_XP_PCT, 10);
+        assert_eq!(s.mechanic_resistance_pct_bonus, 30);
+        assert_eq!(s.melee_damage_taken_flat_mod, -40);
+        assert_eq!(s.melee_damage_taken_pct_mod, -10);
+        assert_eq!(s.pushback_reduction_pct, 70);
+        assert_eq!(s.health_regen_in_combat_flat_bonus, 35);
+        assert_eq!(s.spell_damage_of_stat_pct_bonus, 12);
+        assert_eq!(s.spell_healing_of_stat_pct_bonus, 18);
+        assert_eq!(s.xp_gain_pct_bonus, 10);
     }
 }
