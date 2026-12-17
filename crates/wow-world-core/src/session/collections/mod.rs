@@ -1,6 +1,7 @@
 mod achievements_runtime;
 mod criteria_loader;
 mod criteria_tree;
+mod guild_achievements;
 mod loot_achievements;
 mod operations;
 
@@ -26,4 +27,12 @@ pub use criteria_tree::{
     CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
     CriteriaTreeOperatorLikeCpp, TimedCriteriaTrackerLikeCpp, criteria_tree_flags,
     evaluate_criteria_tree_event_canonical_like_cpp,
+};
+pub use guild_achievements::{
+    ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP, ACHIEVEMENT_FLAG_GUILD_LIKE_CPP,
+    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_SHOW_GUILD_MEMBERS_LIKE_CPP,
+    ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP, GuildAchievementStateLikeCpp,
+    GuildCompletedAchievementLikeCpp, GuildCriteriaProgressEntryLikeCpp,
+    format_guild_achievement_guids_csv_like_cpp, hydrate_guild_achievements_from_port_like_cpp,
+    parse_guild_achievement_guids_csv_like_cpp, persist_guild_achievements_snapshot_like_cpp,
 };
