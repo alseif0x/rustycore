@@ -943,6 +943,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
         }
         }
 
+        super::wotlk_effects_batch7::flush_pending_phase_signals_only_like_cpp(host, player_guid);
         Ok((proc_damage_dealt, proc_heal_dealt))
     })
 }

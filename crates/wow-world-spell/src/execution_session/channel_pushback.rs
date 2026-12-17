@@ -50,30 +50,10 @@ pub fn apply_damage_pushback_and_interrupt_like_cpp<H: SpellExecutionHostLikeCpp
         }
     }
 
-    // Sum `SPELL_AURA_REDUCE_PUSHBACK` (`149`) across active player auras.
-    let delay_reduce_pct: i32 = {
-        let hub = host.hub_ref();
-        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        let mut total = 0_i32;
-        if let (Some(auras), Some(store)) = (
-            hub.resolved_player_visible_auras_like_cpp(),
-            hub.catalogs.spell_store(),
-        ) {
-            for aura in auras.values() {
-                if let Some(effects) = store
-                    .effects_for_difficulty_like_cpp(aura.spell_id, difficulty_id, difficulties)
-                    .or_else(|| store.get(aura.spell_id).map(wow_data::SpellInfo::effects))
-                {
-                    for eff in effects {
-                        if eff.effect_aura == aura_types::SPELL_AURA_REDUCE_PUSHBACK {
-                            total = total.saturating_add(eff.effect_base_points);
-                        }
-                    }
-                }
-            }
-        }
-        total
-    };
+    // Sum `SPELL_AURA_REDUCE_PUSHBACK` (`149`) across active player auras via the shared summary.
+    let delay_reduce_pct: i32 =
+        crate::WotlkAuraEffectSummaryLikeCpp::compute_for_player_host_like_cpp(host)
+            .map_or(0, |summary| summary.pushback_reduction_pct);
 
     // 1. Active preparing generic cast (`CURRENT_GENERIC_SPELL`, `SPELL_STATE_PREPARING`).
     let active_cast_info = host
