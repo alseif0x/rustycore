@@ -518,7 +518,7 @@ async fn run_inner(
     let arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp> = Arc::new(wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let criteria_tree_catalog = wow_world_core::session::load_criteria_tree_catalog_from_data_dir_like_cpp(&core.data_dir, &core.locale).map(Arc::new);
-    if let Ok(snap) = guild_persistence.load_all_guilds_like_cpp().await { info!("Loaded {} guilds from character DB", wow_world_social::hydrate_guild_registry_from_snapshot_like_cpp(&guild_registry, snap, realm_id)); }
+    let social_boot = wow_world::hydrate_startup_social_state_like_cpp(&guild_registry, guild_persistence.as_ref(), &wow_database::MariaDbGuildAchievementAdapterLikeCpp::new(Arc::clone(&char_db)), arena_persistence.as_ref(), realm_id).await; info!("Loaded {} guilds, {} guild achievement sets, {} arena teams from character DB", social_boot.guilds_loaded, social_boot.guild_achievements_loaded, social_boot.arena_teams_loaded);
     let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
     let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });

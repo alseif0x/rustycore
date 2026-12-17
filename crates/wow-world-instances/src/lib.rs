@@ -18,6 +18,7 @@ mod boss_encounters_naxx_extra;
 mod boss_encounters_naxx_toc;
 mod boss_encounters_ulduar_extra;
 mod boss_encounters_ulduar_toc;
+mod boss_encounters_voa;
 mod constants;
 mod contracts;
 mod difficulty;
@@ -94,7 +95,8 @@ pub use arena_team_registry::{
     ARENA_POINTS_FLOOR_S6_LIKE_CPP, ARENA_POINTS_RATE_2V2_LIKE_CPP,
     ARENA_POINTS_RATE_3V3_LIKE_CPP, ARENA_POINTS_RATE_5V5_LIKE_CPP, ArenaMatchPersistSummaryLikeCpp,
     ArenaTeamEntryLikeCpp, ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp,
-    hydrate_arena_team_registry_from_port_like_cpp, resolve_and_persist_arena_match_like_cpp,
+    global_arena_team_registry_like_cpp, hydrate_arena_team_registry_from_port_like_cpp,
+    resolve_and_persist_arena_match_like_cpp,
 };
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
@@ -243,6 +245,11 @@ pub use boss_encounters_ulduar_toc::{
     NPC_ALGALON_THE_OBSERVER_LIKE_CPP, NPC_ANUBARAK_TRIAL_LIKE_CPP, NPC_HALION_LIKE_CPP,
     NPC_LORD_JARAXXUS_LIKE_CPP, NPC_XT002_DECONSTRUCTOR_LIKE_CPP, NPC_YOGG_SARON_LIKE_CPP,
     WotlkTier2BossEncounterLikeCpp,
+};
+pub use boss_encounters_voa::{
+    BOSS_ID_ARCHAVON_LIKE_CPP, BOSS_ID_EMALON_LIKE_CPP, BOSS_ID_KORALON_LIKE_CPP,
+    BOSS_ID_TORAVON_LIKE_CPP, NPC_ARCHAVON_LIKE_CPP, NPC_EMALON_LIKE_CPP, NPC_KORALON_LIKE_CPP,
+    NPC_TEMPEST_MINION_LIKE_CPP, NPC_TORAVON_LIKE_CPP, VoaBossKindLikeCpp, WotlkVoaBossLikeCpp,
 };
 pub use constants::{
     DIFFICULTY_10_N_LIKE_CPP, DIFFICULTY_NORMAL_LIKE_CPP, DIFFICULTY_NORMAL_RAID_LIKE_CPP,
