@@ -94,19 +94,20 @@ pub fn unlock_guild_vault_tab_index_like_cpp(base_points: i32) -> Option<u8> {
     (tab < GUILD_VAULT_MAX_TABS_LIKE_CPP).then_some(tab)
 }
 
-/// Returns whether `effect` is handled by the Wave P2.59 Batch 6 direct-effect dispatcher.
+/// Returns whether `effect` is handled by the Wave P2.59/P2.62 direct-effect dispatchers.
 pub(super) const fn is_batch6_effect_like_cpp(effect: u32) -> bool {
-    matches!(
-        effect,
-        effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM
-            | effect_types::SPELL_EFFECT_RECHARGE_ITEM
-            | effect_types::SPELL_EFFECT_CAST_BUTTON
-            | effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE
-            | effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND
-            | effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB
-            | effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE
-            | effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM
-    )
+    super::wotlk_effects_batch7::is_batch7_effect_like_cpp(effect)
+        || matches!(
+            effect,
+            effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM
+                | effect_types::SPELL_EFFECT_RECHARGE_ITEM
+                | effect_types::SPELL_EFFECT_CAST_BUTTON
+                | effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE
+                | effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND
+                | effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB
+                | effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE
+                | effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM
+        )
 }
 
 /// Dispatch Wave P2.59 Batch 6 direct spell effects.
@@ -225,6 +226,16 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                 SpellBatch6SignalLikeCpp::CreateHeirloomItem { item_entry },
             );
             debug!(spell_id, item_entry, "SPELL_EFFECT_CREATE_HEIRLOOM_ITEM queued");
+        }
+        x if super::wotlk_effects_batch7::is_batch7_effect_like_cpp(x) => {
+            super::wotlk_effects_batch7::dispatch_batch7_effect_like_cpp(
+                spell_id,
+                x,
+                base_points,
+                misc_value_1,
+                target_guid,
+                player_guid,
+            );
         }
         _ => {}
     }

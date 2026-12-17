@@ -115,6 +115,11 @@ pub use wotlk_effects_batch6::{
     push_spell_batch6_signal_like_cpp, take_spell_batch6_signals_like_cpp,
     unlock_guild_vault_tab_index_like_cpp,
 };
+mod wotlk_effects_batch7;
+pub use wotlk_effects_batch7::{
+    SpellBatch7SignalLikeCpp, push_spell_batch7_signal_like_cpp,
+    take_spell_batch7_signals_like_cpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {
