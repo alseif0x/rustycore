@@ -104,6 +104,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub spell_damage_of_stat_pct_bonus: i32,
     pub spell_healing_of_stat_pct_bonus: i32,
     pub xp_gain_pct_bonus: i32,
+    pub stealth_detect_bonus: i32,
+    pub resistance_of_stat_pct_bonus: i32,
+    pub attacker_melee_hit_pct_mod: i32,
+    pub attacker_melee_crit_pct_mod: i32,
+    pub mana_regen_from_stat_pct_bonus: i32,
+    pub expertise_bonus: i32,
+    pub prevent_durability_loss: bool,
+    pub all_crit_pct_bonus: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -174,6 +182,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             spell_damage_of_stat_pct_bonus: 0,
             spell_healing_of_stat_pct_bonus: 0,
             xp_gain_pct_bonus: 0,
+            stealth_detect_bonus: 0,
+            resistance_of_stat_pct_bonus: 0,
+            attacker_melee_hit_pct_mod: 0,
+            attacker_melee_crit_pct_mod: 0,
+            mana_regen_from_stat_pct_bonus: 0,
+            expertise_bonus: 0,
+            prevent_durability_loss: false,
+            all_crit_pct_bonus: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -403,8 +419,101 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_XP_PCT => {
                 self.xp_gain_pct_bonus = self.xp_gain_pct_bonus.saturating_add(base_points);
             }
+            aura_types::SPELL_AURA_MOD_STEALTH_DETECT => {
+                self.stealth_detect_bonus = self.stealth_detect_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT => {
+                self.resistance_of_stat_pct_bonus =
+                    self.resistance_of_stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE => {
+                self.attacker_melee_hit_pct_mod =
+                    self.attacker_melee_hit_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_CRIT_CHANCE => {
+                self.attacker_melee_crit_pct_mod =
+                    self.attacker_melee_crit_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MANA_REGEN_FROM_STAT => {
+                self.mana_regen_from_stat_pct_bonus =
+                    self.mana_regen_from_stat_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_EXPERTISE => {
+                self.expertise_bonus = self.expertise_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS => {
+                self.prevent_durability_loss = true;
+            }
+            aura_types::SPELL_AURA_MOD_CRIT_PCT => {
+                self.all_crit_pct_bonus = self.all_crit_pct_bonus.saturating_add(base_points);
+            }
             _ => {}
         }
+    }
+
+    /// Compute the aggregated summary across the active visible auras of the canonical player.
+    #[must_use]
+    pub fn compute_for_player_host_like_cpp<H: SpellExecutionHostLikeCpp>(
+        host: &H,
+    ) -> Option<Self> {
+        let hub = host.hub_ref();
+        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+        let store = hub.catalogs.spell_store()?;
+        let auras = hub.resolved_player_visible_auras_like_cpp()?;
+        let mut acc = Self::default();
+        for aura in auras.values() {
+            if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+                store,
+                aura.spell_id,
+                aura.difficulty_id,
+                difficulties,
+            ) {
+                for eff in effects {
+                    if aura.effect_mask & (1u32 << eff.effect_index) == 0 {
+                        continue;
+                    }
+                    acc.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
+                }
+            }
+        }
+        Some(acc)
+    }
+
+    /// Apply `SPELL_AURA_MOD_XP_PCT` to `base_xp` (`Unit::GetTotalAuraModifier`, `AddPct`).
+    #[must_use]
+    pub fn effective_xp_gain_like_cpp(&self, base_xp: u32) -> u32 {
+        let factor = (100_i64 + i64::from(self.xp_gain_pct_bonus)).max(0);
+        let scaled = (u128::from(base_xp) * (factor as u128)) / 100;
+        u32::try_from(scaled).unwrap_or(u32::MAX)
+    }
+
+    /// Apply flat then percentage power-cost modifiers (`Spell::CalcPowerCost`), clamped `>= 0`.
+    #[must_use]
+    pub fn effective_power_cost_like_cpp(&self, base_cost: i32) -> i32 {
+        let flat = i64::from(base_cost) + i64::from(self.power_cost_flat_mod);
+        if flat <= 0 {
+            return 0;
+        }
+        let factor = (100_i64 + i64::from(self.power_cost_pct_mod)).max(0);
+        i32::try_from((flat * factor) / 100).unwrap_or(i32::MAX)
+    }
+
+    /// Reduce spell pushback delay by `SPELL_AURA_REDUCE_PUSHBACK` (`0..=100`%).
+    #[must_use]
+    pub fn effective_pushback_ms_like_cpp(&self, base_pushback_ms: u32) -> u32 {
+        let keep_pct = (100_i32 - self.pushback_reduction_pct).clamp(0, 100) as u64;
+        ((u64::from(base_pushback_ms) * keep_pct) / 100) as u32
+    }
+
+    /// Apply flat then percentage melee-damage-taken modifiers, clamped `>= 0`.
+    #[must_use]
+    pub fn effective_melee_damage_taken_like_cpp(&self, base_damage: i32) -> i32 {
+        let flat = i64::from(base_damage) + i64::from(self.melee_damage_taken_flat_mod);
+        if flat <= 0 {
+            return 0;
+        }
+        let factor = (100_i64 + i64::from(self.melee_damage_taken_pct_mod)).max(0);
+        i32::try_from((flat * factor) / 100).unwrap_or(i32::MAX)
     }
 }
 
@@ -424,32 +533,9 @@ fn resolve_spell_effects_for_wotlk_aura<'a>(
 /// `Hover`, `Disarm*`, `FeignDeath`, `Unattackable`, `ArenaPreparation`,
 /// `SetFFAPvP`, `CloneCaster`, `ModScale*`) on the canonical Player.
 pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(host: &mut H) {
-    let summary = {
-        let hub = host.hub_ref();
-        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        let Some(store) = hub.catalogs.spell_store() else {
-            return;
-        };
-        let Some(auras) = hub.resolved_player_visible_auras_like_cpp() else {
-            return;
-        };
-        let mut acc = WotlkAuraEffectSummaryLikeCpp::default();
-        for aura in auras.values() {
-            if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
-                store,
-                aura.spell_id,
-                aura.difficulty_id,
-                difficulties,
-            ) {
-                for eff in effects {
-                    if aura.effect_mask & (1u32 << eff.effect_index) == 0 {
-                        continue;
-                    }
-                    acc.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
-                }
-            }
-        }
-        acc
+    let Some(summary) = WotlkAuraEffectSummaryLikeCpp::compute_for_player_host_like_cpp(host)
+    else {
+        return;
     };
 
     let Some((mover_guid, flag_packets)) = host.core().mutate_canonical_player_like_cpp(|player| {
@@ -753,5 +839,34 @@ mod tests {
         assert_eq!(s.spell_damage_of_stat_pct_bonus, 12);
         assert_eq!(s.spell_healing_of_stat_pct_bonus, 18);
         assert_eq!(s.xp_gain_pct_bonus, 10);
+
+        // Batch 10 WotLK stealth-detect/stat-resist/attacker-hit-crit/expertise/durability/crit auras.
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STEALTH_DETECT, 15);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT, 25);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE, -3);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_CRIT_CHANCE, -6);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MANA_REGEN_FROM_STAT, 20);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_EXPERTISE, 10);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS, 0);
+        s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_CRIT_PCT, 5);
+        assert_eq!(s.stealth_detect_bonus, 15);
+        assert_eq!(s.resistance_of_stat_pct_bonus, 25);
+        assert_eq!(s.attacker_melee_hit_pct_mod, -3);
+        assert_eq!(s.attacker_melee_crit_pct_mod, -6);
+        assert_eq!(s.mana_regen_from_stat_pct_bonus, 20);
+        assert_eq!(s.expertise_bonus, 10);
+        assert!(s.prevent_durability_loss);
+        assert_eq!(s.all_crit_pct_bonus, 5);
+
+        // Derived consumer calculations (XP, power cost, pushback, melee damage taken).
+        assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
+        // base 225 - 25 flat = 200; -10% = 180.
+        assert_eq!(s.effective_power_cost_like_cpp(225), 180);
+        assert_eq!(s.effective_power_cost_like_cpp(10), 0);
+        // 500ms reduced by 70% = 150ms.
+        assert_eq!(s.effective_pushback_ms_like_cpp(500), 150);
+        // base 140 - 40 flat = 100; -10% = 90.
+        assert_eq!(s.effective_melee_damage_taken_like_cpp(140), 90);
+        assert_eq!(s.effective_melee_damage_taken_like_cpp(20), 0);
     }
 }

@@ -184,6 +184,21 @@ pub fn clear_all_spell_batch_signals_like_cpp(player_guid: ObjectGuid) {
     let _ = take_spell_batch7_signals_like_cpp(player_guid);
 }
 
+/// Drain and classify pending Batch 5–7 deferred spell signals for `player_guid`, immediately
+/// refreshing peer visibility when `UpdatePlayerPhase` or `UpdateZoneAurasAndPhases` was queued
+/// (`PhasingHandler::OnConditionChange`), with zero queue lock held during notification.
+#[must_use]
+pub fn drain_and_apply_deferred_spell_phase_signals_like_cpp<H: crate::SpellEffectHostLikeCpp>(
+    host: &H,
+    player_guid: ObjectGuid,
+) -> SpellDeferredSignalPlanLikeCpp {
+    let plan = take_and_classify_spell_batch_signals_like_cpp(player_guid);
+    if plan.refresh_player_phase {
+        crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
+    }
+    plan
+}
+
 /// Returns whether `effect` is handled by the Wave P2.62 Batch 7 direct-effect dispatcher.
 pub(super) const fn is_batch7_effect_like_cpp(effect: u32) -> bool {
     matches!(

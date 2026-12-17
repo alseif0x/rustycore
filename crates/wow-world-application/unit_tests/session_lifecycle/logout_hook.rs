@@ -22,7 +22,9 @@ fn the_logout_port_runs_inside_retirement_between_the_registry_and_the_map() {
     let port = position("host.player_logout_hook_like_cpp(&event);");
     let map = position("s.unregister_canonical_player_from_map_like_cpp(&mut h)");
     let publication = position("        LogoutPublication => {");
-    assert!(retirement < registry && registry < port && port < map && map < publication);
+    let spell_cleanup = position("clear_all_spell_batch_signals_like_cpp(guid)");
+    let guild_track_cleanup = position("clear_member_tracking_like_cpp(guid)");
+    assert!(retirement < registry && registry < port && port < spell_cleanup && spell_cleanup < guild_track_cleanup && guild_track_cleanup < map && map < publication);
     assert_eq!(
         FINALIZATION.matches("player_logout_hook_like_cpp(").count(),
         1,

@@ -118,8 +118,9 @@ pub use wotlk_effects_batch6::{
 mod wotlk_effects_batch7;
 pub use wotlk_effects_batch7::{
     SpellBatch7SignalLikeCpp, SpellDeferredSignalPlanLikeCpp,
-    clear_all_spell_batch_signals_like_cpp, push_spell_batch7_signal_like_cpp,
-    take_and_classify_spell_batch_signals_like_cpp, take_spell_batch7_signals_like_cpp,
+    clear_all_spell_batch_signals_like_cpp, drain_and_apply_deferred_spell_phase_signals_like_cpp,
+    push_spell_batch7_signal_like_cpp, take_and_classify_spell_batch_signals_like_cpp,
+    take_spell_batch7_signals_like_cpp,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

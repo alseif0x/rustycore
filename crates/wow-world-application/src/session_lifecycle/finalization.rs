@@ -338,6 +338,11 @@ async fn execute_finalization_step_with_catalogs<H: SessionLifecycleHostLikeCpp>
             host.stop_combat_for_logout_death_release_like_cpp();
             host.stop_combat_for_logout_death_release_like_cpp();
             wow_world_spell::notify_other_players_visibility_changed_like_cpp(host);
+            if let Some(guid) = host.player_guid() {
+                wow_world_spell::clear_all_spell_batch_signals_like_cpp(guid);
+                wow_world_core::session::global_guild_achievement_registry_like_cpp()
+                    .clear_member_tracking_like_cpp(guid);
+            }
             {
                 let (s, mut h) = host.split_lifecycle_mut();
                 s.unregister_canonical_player_from_map_like_cpp(&mut h)
