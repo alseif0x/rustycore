@@ -67,41 +67,8 @@ impl SmartFollowStateLikeCpp {
     }
 }
 
-/// Per-player standalone scene tracking owned by [`CreatureSmartScriptRuntimeStateLikeCpp`]
-/// (avoids growing the `wow-entities/src/player` hotspot; entries are drained on
-/// `SMART_ACTION_SCENE_CANCEL` — logout and client playback-complete cleanup remain deferred).
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct SmartPlayerSceneStateLikeCpp {
-    next_instance_id: u32,
-    active: Vec<(u32, u32)>,
-}
-
-impl SmartPlayerSceneStateLikeCpp {
-    fn allocate(&mut self, scene_id: u32) -> u32 {
-        let mut next = self.next_instance_id.wrapping_add(1);
-        if next == 0 {
-            next = 1;
-        }
-        self.next_instance_id = next;
-        self.active.push((next, scene_id));
-        next
-    }
-
-    fn cancel_by_scene_id(&mut self, scene_id: u32) -> Vec<u32> {
-        let mut removed = Vec::new();
-        self.active.retain(|&(inst_id, sid)| {
-            if sid == scene_id {
-                removed.push(inst_id);
-                false
-            } else {
-                true
-            }
-        });
-        removed
-    }
-}
-
-fn resolve_non_none_targets(
+/// C++ `SMART_ACTION_FOLLOW` (`29`) target helper: empty for `SMART_TARGET_NONE`.
+pub(crate) fn resolve_non_none_targets(
     map: &wow_map::Map,
     guid: ObjectGuid,
     map_id: u16,
@@ -461,8 +428,7 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
 /// C++ `SMART_ACTION_SCENE_PLAY` (`129`, `SmartScript.cpp:2300-2307`, `SceneMgr.cpp:36-81`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_scene_play_like_cpp(
-    map_guard: &MapManager,
-    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    map_guard: &mut MapManager,
     map_id: u16,
     instance_id: u32,
     guid: ObjectGuid,
@@ -487,17 +453,18 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
     {
         return;
     }
-    let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
         return;
     };
-    for target_guid in resolve_non_none_targets(
+    let targets = resolve_non_none_targets(
         map_entry.map(),
         guid,
         map_id,
         instance_id,
         target,
         recipients,
-    ) {
+    );
+    for target_guid in targets {
         if !target_guid.is_player() {
             continue;
         }
@@ -509,7 +476,17 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
         }) else {
             continue;
         };
-        let scene_instance_id = state.player_scenes_mut(target_guid).allocate(tpl.scene_id);
+        let Some(scene_instance_id) = map_entry
+            .map_mut()
+            .get_typed_player_mut(target_guid)
+            .map(|p| {
+                p.gameplay_state_mut()
+                    .scenes
+                    .allocate_like_cpp(tpl.scene_id, tpl.playback_flags)
+            })
+        else {
+            continue;
+        };
         deliveries.push(CreatureTextDeliveryLikeCpp {
             registration: r.registration,
             recipient_guid: r.guid,
@@ -532,8 +509,7 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
 /// C++ `SMART_ACTION_SCENE_CANCEL` (`130`, `SmartScript.cpp:2308-2315`, `SceneMgr.cpp:178-188`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_scene_cancel_like_cpp(
-    map_guard: &MapManager,
-    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    map_guard: &mut MapManager,
     map_id: u16,
     instance_id: u32,
     guid: ObjectGuid,
@@ -543,17 +519,18 @@ pub(crate) fn apply_smart_scene_cancel_like_cpp(
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
-    let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
         return;
     };
-    for target_guid in resolve_non_none_targets(
+    let targets = resolve_non_none_targets(
         map_entry.map(),
         guid,
         map_id,
         instance_id,
         target,
         recipients,
-    ) {
+    );
+    for target_guid in targets {
         if !target_guid.is_player() {
             continue;
         }
@@ -565,7 +542,12 @@ pub(crate) fn apply_smart_scene_cancel_like_cpp(
         }) else {
             continue;
         };
-        for scene_instance_id in state.player_scenes_mut(target_guid).cancel_by_scene_id(scene_id) {
+        let removed = map_entry
+            .map_mut()
+            .get_typed_player_mut(target_guid)
+            .map(|p| p.gameplay_state_mut().scenes.cancel_by_scene_id_like_cpp(scene_id))
+            .unwrap_or_default();
+        for scene_instance_id in removed {
             deliveries.push(CreatureTextDeliveryLikeCpp {
                 registration: r.registration,
                 recipient_guid: r.guid,

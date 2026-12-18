@@ -36,6 +36,15 @@ impl StatementDef for WorldStatements {
             Self::SEL_CREATURE_SUMMON_GROUPS => {
                 "SELECT summonerId, summonerType, groupId, entry, position_x, position_y, position_z, orientation, summonType, summonTime FROM creature_summon_groups"
             }
+            Self::SEL_CONVERSATION_LINE_TEMPLATE => {
+                "SELECT Id, UiCameraID, ActorIdx, Flags, ChatType FROM conversation_line_template"
+            }
+            Self::SEL_CONVERSATION_ACTORS => {
+                "SELECT ConversationId, ConversationActorId, ConversationActorGuid, Idx, CreatureId, CreatureDisplayInfoId, NoActorObject, ActivePlayerObject FROM conversation_actors"
+            }
+            Self::SEL_CONVERSATION_TEMPLATE => {
+                "SELECT Id, FirstLineId, TextureKitId, Flags, ScriptName FROM conversation_template"
+            }
             Self::DEL_GAMEOBJECT => "DELETE FROM gameobject WHERE guid = ?",
             Self::DEL_EVENT_GAMEOBJECT => "DELETE FROM game_event_gameobject WHERE guid = ?",
             Self::SEL_WORLD_SAFE_LOCS => {

@@ -492,3 +492,43 @@ fn p2_95_follow_summon_group_and_scene_actions_emit_expected_outputs() {
     assert!(matches!(emitted[2], SmartActionOutput::ScenePlay { scene_id: 777, .. }));
     assert!(matches!(emitted[3], SmartActionOutput::SceneCancel { scene_id: 777, .. }));
 }
+
+#[test]
+fn p2_98_create_conversation_and_personal_clone_truncate_and_resume_action_list() {
+    let mut conv = row(600, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::CreateConversation);
+    conv.action_params = [1234, 0, 0, 0, 0, 0, 0];
+    let mut al0 = row(600, SmartScriptType::TimedActionList, 0, SmartEventType::Update, SmartActionType::BecomePersonalCloneForPlayer);
+    al0.action_params = [1, 30_000, 0, 0, 0, 0, 0];
+    al0.target_type = SmartTargetType::Position as u8;
+    al0.target_x = 1.0;
+    al0.target_y = 2.0;
+    al0.target_z = 3.0;
+    al0.target_o = 0.5;
+    let mut al1 = row(600, SmartScriptType::TimedActionList, 1, SmartEventType::Update, SmartActionType::SetFaction);
+    al1.action_params = [35, 0, 0, 0, 0, 0, 0];
+    let mut al2 = row(600, SmartScriptType::TimedActionList, 2, SmartEventType::Update, SmartActionType::SetFaction);
+    al2.event_params = [500, 500, 0, 0, 0];
+    al2.action_params = [36, 0, 0, 0, 0, 0, 0];
+    let store = SmartScriptStore::from_rows(vec![conv, al0, al1, al2]);
+    let inv = ObjectGuid::create_player(1, 42);
+    let mut orig = SmartScriptRuntime::new(store.get_script(600, SmartScriptType::Creature), 1);
+    let ctx = SmartEventContext { invoker: Some(inv), ..SmartEventContext::default() };
+    let init = orig.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
+    assert!(matches!(init.as_slice(), [SmartActionOutput::CreateConversation { conversation_id: 1234, .. }]));
+    assert!(orig.start_timed_action_list_from_like_cpp(600, 0, 2, Some(inv), &store));
+    // Ticking 1ms fires event 0 (BecomePersonalCloneForPlayer) and truncates BOTH same-tick al1 and future al2.
+    let tick = orig.on_update(1, &SmartEventContext::default(), Some(&store));
+    assert!(matches!(
+        tick.as_slice(),
+        [SmartActionOutput::BecomePersonalCloneForPlayer { summon_type: 1, duration_ms: 30_000, entry_or_guid: 600, event_id: 0, invoker: Some(g), .. }] if *g == inv
+    ));
+    assert!(orig.on_update(1_000, &SmartEventContext::default(), Some(&store)).is_empty());
+
+    // Clone resumes from event_id + 1 (1) with invoker preserved and does not re-fire event 0.
+    let mut clone = SmartScriptRuntime::new(&[], 2);
+    assert!(clone.start_timed_action_list_from_like_cpp(600, 1, 30_000, Some(inv), &store));
+    let c1 = clone.on_update(1, &SmartEventContext::default(), Some(&store));
+    assert!(matches!(c1.as_slice(), [SmartActionOutput::SetFaction { faction_id: 35, .. }]));
+    let c2 = clone.on_update(500, &SmartEventContext::default(), Some(&store));
+    assert!(matches!(c2.as_slice(), [SmartActionOutput::SetFaction { faction_id: 36, .. }]));
+}

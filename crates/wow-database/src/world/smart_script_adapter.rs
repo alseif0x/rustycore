@@ -172,6 +172,102 @@ pub async fn load_creature_summon_group_rows_like_cpp(
     })
 }
 
+/// Decoded row from `world.conversation_line_template` (`ConversationDataStore.cpp:39`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConversationLineTemplateDbRowLikeCpp {
+    pub id: u32,
+    pub ui_camera_id: u32,
+    pub actor_idx: u8,
+    pub flags: u8,
+    pub chat_type: u8,
+}
+
+/// Decoded row from `world.conversation_actors` (`ConversationDataStore.cpp:71`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConversationActorDbRowLikeCpp {
+    pub conversation_id: u32,
+    pub conversation_actor_id: u32,
+    pub conversation_actor_guid: u64,
+    pub idx: u16,
+    pub creature_id: u32,
+    pub creature_display_info_id: u32,
+    pub no_actor_object: u8,
+    pub active_player_object: u8,
+}
+
+/// Decoded row from `world.conversation_template` (`ConversationDataStore.cpp:215`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationTemplateDbRowLikeCpp {
+    pub id: u32,
+    pub first_line_id: u32,
+    pub texture_kit_id: u32,
+    pub flags: u8,
+    pub script_name: String,
+}
+
+/// Execute `SEL_CONVERSATION_LINE_TEMPLATE`, `SEL_CONVERSATION_ACTORS`, and
+/// `SEL_CONVERSATION_TEMPLATE` (`ConversationDataStore.cpp:39, 71, 215`).
+pub async fn load_conversation_data_rows_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<(
+    Vec<ConversationLineTemplateDbRowLikeCpp>,
+    Vec<ConversationActorDbRowLikeCpp>,
+    Vec<ConversationTemplateDbRowLikeCpp>,
+)> {
+    let line_stmt = world_db.prepare(WorldStatements::SEL_CONVERSATION_LINE_TEMPLATE);
+    let lines = collect_rows_like_cpp(
+        world_db.query(&line_stmt).await?,
+        "conversation_line_template",
+        |row| {
+            Ok(ConversationLineTemplateDbRowLikeCpp {
+                id: row.get_like_cpp(0, "conversation_line_template.Id")?,
+                ui_camera_id: row.get_like_cpp(1, "conversation_line_template.UiCameraID")?,
+                actor_idx: row.get_like_cpp(2, "conversation_line_template.ActorIdx")?,
+                flags: row.get_like_cpp(3, "conversation_line_template.Flags")?,
+                chat_type: row.get_like_cpp(4, "conversation_line_template.ChatType")?,
+            })
+        },
+    )?;
+    let actor_stmt = world_db.prepare(WorldStatements::SEL_CONVERSATION_ACTORS);
+    let actors = collect_rows_like_cpp(
+        world_db.query(&actor_stmt).await?,
+        "conversation_actors",
+        |row| {
+            Ok(ConversationActorDbRowLikeCpp {
+                conversation_id: row.get_like_cpp(0, "conversation_actors.ConversationId")?,
+                conversation_actor_id: row
+                    .get_like_cpp(1, "conversation_actors.ConversationActorId")?,
+                conversation_actor_guid: row
+                    .get_like_cpp(2, "conversation_actors.ConversationActorGuid")?,
+                idx: row.get_like_cpp(3, "conversation_actors.Idx")?,
+                creature_id: row.get_like_cpp(4, "conversation_actors.CreatureId")?,
+                creature_display_info_id: row
+                    .get_like_cpp(5, "conversation_actors.CreatureDisplayInfoId")?,
+                no_actor_object: row.get_like_cpp(6, "conversation_actors.NoActorObject")?,
+                active_player_object: row
+                    .get_like_cpp(7, "conversation_actors.ActivePlayerObject")?,
+            })
+        },
+    )?;
+    let tpl_stmt = world_db.prepare(WorldStatements::SEL_CONVERSATION_TEMPLATE);
+    let templates = collect_rows_like_cpp(
+        world_db.query(&tpl_stmt).await?,
+        "conversation_template",
+        |row| {
+            Ok(ConversationTemplateDbRowLikeCpp {
+                id: row.get_like_cpp(0, "conversation_template.Id")?,
+                first_line_id: row.get_like_cpp(1, "conversation_template.FirstLineId")?,
+                texture_kit_id: row.get_like_cpp(2, "conversation_template.TextureKitId")?,
+                flags: row.get_like_cpp(3, "conversation_template.Flags")?,
+                script_name: row
+                    .get_string_like_cpp(4, "conversation_template.ScriptName")
+                    .unwrap_or_default(),
+            })
+        },
+    )?;
+    Ok((lines, actors, templates))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +356,39 @@ mod tests {
 
         row.action_type = 11;
         assert!(row.as_smart_talk_row_like_cpp().is_none());
+    }
+
+    #[test]
+    fn sel_conversation_statements_project_cpp_columns() {
+        let cols = |stmt: WorldStatements| -> Vec<String> {
+            stmt.sql()
+                .strip_prefix("SELECT ")
+                .and_then(|rest| rest.split(" FROM ").next())
+                .unwrap()
+                .split(',')
+                .map(|c| c.trim().to_string())
+                .collect()
+        };
+        assert_eq!(
+            cols(WorldStatements::SEL_CONVERSATION_LINE_TEMPLATE),
+            ["Id", "UiCameraID", "ActorIdx", "Flags", "ChatType"]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_CONVERSATION_ACTORS),
+            [
+                "ConversationId",
+                "ConversationActorId",
+                "ConversationActorGuid",
+                "Idx",
+                "CreatureId",
+                "CreatureDisplayInfoId",
+                "NoActorObject",
+                "ActivePlayerObject"
+            ]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_CONVERSATION_TEMPLATE),
+            ["Id", "FirstLineId", "TextureKitId", "Flags", "ScriptName"]
+        );
     }
 }

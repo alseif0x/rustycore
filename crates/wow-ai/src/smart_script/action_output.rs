@@ -469,6 +469,19 @@ pub enum SmartActionOutput {
         scene_id: u32,
         target: SmartTargetSpec,
     },
+    CreateConversation {
+        conversation_id: u32,
+        target: SmartTargetSpec,
+    },
+    BecomePersonalCloneForPlayer {
+        summon_type: u32,
+        duration_ms: u32,
+        entry_or_guid: i64,
+        event_id: u32,
+        target: SmartTargetSpec,
+        position: Position,
+        invoker: Option<ObjectGuid>,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

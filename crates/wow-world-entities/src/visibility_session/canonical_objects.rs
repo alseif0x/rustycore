@@ -309,19 +309,23 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
         scene_objects.push(create_data);
     }
 
+    let viewer_guid = host.core().player_guid().unwrap_or(wow_core::ObjectGuid::EMPTY);
     let mut conversations = Vec::new();
     for guid in nearby.grid.conversations {
         let Some(create_data) = map
             .map()
             .with_conversation_like_cpp(guid, |conversation| {
-                (!conversation.is_removed() && allows_world_object(conversation.world())).then(
-                || {
+                let owner = conversation.private_object_owner();
+                let visible_to_viewer = owner.is_empty() || owner == viewer_guid;
+                (!conversation.is_removed()
+                    && visible_to_viewer
+                    && allows_world_object(conversation.world()))
+                .then(|| {
                     wow_world_core::entity_update_bridge::conversation_create_data_from_entity_like_cpp(
                         conversation,
                         &host.core().locale,
                     )
-                },
-            )
+                })
             })
             .flatten()
         else {

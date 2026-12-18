@@ -729,7 +729,6 @@ pub(crate) fn execute_world_smart_action_like_cpp(
         SmartActionOutput::ScenePlay { scene_id, target } => {
             crate::smart_script_follow_and_scenes::apply_smart_scene_play_like_cpp(
                 map_guard,
-                state,
                 map_id,
                 instance_id,
                 guid,
@@ -745,7 +744,6 @@ pub(crate) fn execute_world_smart_action_like_cpp(
         SmartActionOutput::SceneCancel { scene_id, target } => {
             crate::smart_script_follow_and_scenes::apply_smart_scene_cancel_like_cpp(
                 map_guard,
-                state,
                 map_id,
                 instance_id,
                 guid,
@@ -753,6 +751,51 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 &target,
                 recipients,
                 deliveries,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::CreateConversation {
+            conversation_id,
+            target,
+        } => {
+            crate::smart_script_conversations_and_clones::apply_smart_create_conversation_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                conversation_id,
+                &target,
+                catalogs,
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::BecomePersonalCloneForPlayer {
+            summon_type,
+            duration_ms,
+            entry_or_guid,
+            event_id,
+            target,
+            position,
+            invoker,
+        } => {
+            crate::smart_script_conversations_and_clones::apply_smart_become_personal_clone_for_player_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                guid,
+                summon_type,
+                duration_ms,
+                entry_or_guid,
+                event_id,
+                &target,
+                position,
+                invoker,
+                catalogs,
+                recipients,
                 summary,
             );
             None

@@ -85,6 +85,7 @@ pub struct Conversation {
     conversation_data_changes: UpdateMask,
     stationary_position: Position,
     creator_guid: ObjectGuid,
+    private_object_owner: ObjectGuid,
     duration_ms: i32,
     texture_kit_id: u32,
     line_start_times: HashMap<(u8, i32), i32>,
@@ -112,6 +113,7 @@ impl Conversation {
             conversation_data_changes: UpdateMask::new(CONVERSATION_DATA_BITS),
             stationary_position: Position::new(0.0, 0.0, 0.0, 0.0),
             creator_guid: ObjectGuid::EMPTY,
+            private_object_owner: ObjectGuid::EMPTY,
             duration_ms: 0,
             texture_kit_id: 0,
             line_start_times: HashMap::new(),
@@ -207,6 +209,16 @@ impl Conversation {
 
     pub fn set_creator_guid(&mut self, creator_guid: ObjectGuid) {
         self.creator_guid = creator_guid;
+    }
+
+    /// C++ `WorldObject::GetPrivateObjectOwner` (`Object.h`). Empty means visible to all players.
+    pub const fn private_object_owner(&self) -> ObjectGuid {
+        self.private_object_owner
+    }
+
+    /// C++ `WorldObject::SetPrivateObjectOwner` (`Conversation.cpp:159`).
+    pub fn set_private_object_owner(&mut self, owner: ObjectGuid) {
+        self.private_object_owner = owner;
     }
 
     pub fn set_texture_kit_id(&mut self, texture_kit_id: u32) {

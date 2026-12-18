@@ -21,6 +21,7 @@ mod object_accessor;
 mod pet;
 mod player;
 mod player_gameplay_state;
+mod player_scene;
 #[cfg(test)]
 #[path = "../unit_tests/player_interaction_data_tests.rs"]
 mod player_interaction_data_tests;
@@ -337,6 +338,11 @@ pub use player::{
     represented_avg_total_item_level_maybe_replace_slot_like_cpp,
     represented_item_bonus_action_updates_stats_like_cpp,
     represented_total_avg_equipment_slot_candidates_like_cpp,
+};
+pub use player_scene::{
+    PlayerSceneEndOutcomeLikeCpp, PlayerSceneStateLikeCpp,
+    SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP,
+    SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP, SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP,
 };
 pub use player_gameplay_state::{
     PlayerAccountHeirloomDataLikeCpp, PlayerCollectionStateLikeCpp, PlayerCurrency,
