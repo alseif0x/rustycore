@@ -668,9 +668,22 @@ impl HubRef<'_> {
         victim_level: u8,
         group_size: u32,
     ) -> (u32, AchievementCriteriaUpdateOutcomeLikeCpp) {
-        let Some(honor) =
-            calculate_honorable_kill_honor_like_cpp(killer_level, victim_level, group_size)
-        else {
+        let honor_gain_pct = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                crate::session::PlayerStatAuraView::honor_gain_max_positive_pct(
+                    player,
+                    self.catalogs.player_stat_aura_catalogs(),
+                )
+            })
+            .flatten()
+            .unwrap_or(0);
+        let Some(honor) = calculate_honorable_kill_honor_with_aura_pct_like_cpp(
+            killer_level,
+            victim_level,
+            group_size,
+            honor_gain_pct,
+        ) else {
             return (0, AchievementCriteriaUpdateOutcomeLikeCpp::default());
         };
         if honor > 0 {
@@ -806,13 +819,15 @@ pub fn hk_honor_at_level_f_like_cpp(level: u8, multiplier: f32) -> f32 {
     multiplier * f32::from(level) * 1.55
 }
 
-/// C++ `Player::RewardHonor` honorable kill formula (`Player.cpp:6604-6630`).
-/// Returns `None` when the victim is gray (`victim_level <= gray_level`).
+/// C++ `Player::RewardHonor` honorable kill formula (`Player.cpp:6604-6638`).
+/// Applies `SPELL_AURA_MOD_HONOR_GAIN_PCT` (`GetMaxPositiveAuraModifier`) in `f32`
+/// before integer truncation. Returns `None` when the victim is gray.
 #[must_use]
-pub fn calculate_honorable_kill_honor_like_cpp(
+pub fn calculate_honorable_kill_honor_with_aura_pct_like_cpp(
     killer_level: u8,
     victim_level: u8,
     group_size: u32,
+    honor_gain_max_positive_pct: i32,
 ) -> Option<u32> {
     let gray = xp_gray_level_like_cpp(killer_level);
     if victim_level <= gray || killer_level <= gray {
@@ -826,7 +841,20 @@ pub fn calculate_honorable_kill_honor_like_cpp(
     } else {
         scaled
     };
-    Some(per_player.max(0.0) as u32)
+    let pct = honor_gain_max_positive_pct.max(0);
+    let boosted = per_player + per_player * (pct as f32 / 100.0_f32);
+    Some(boosted.max(0.0) as u32)
+}
+
+/// C++ `Player::RewardHonor` honorable kill formula (`Player.cpp:6604-6630`).
+/// Returns `None` when the victim is gray (`victim_level <= gray_level`).
+#[must_use]
+pub fn calculate_honorable_kill_honor_like_cpp(
+    killer_level: u8,
+    victim_level: u8,
+    group_size: u32,
+) -> Option<u32> {
+    calculate_honorable_kill_honor_with_aura_pct_like_cpp(killer_level, victim_level, group_size, 0)
 }
 
 #[cfg(test)]
@@ -922,6 +950,10 @@ mod tests {
         assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 70, 1), None);
         // Level 80 killing level 80 in a 4-player group = 31 honor.
         assert_eq!(calculate_honorable_kill_honor_like_cpp(80, 80, 4), Some(31));
+        // Level 80 vs 80 in 8-player group = 15.5 before truncation; +100% -> 31 (not 30), +25% -> 19 (not 18), negative clamped to 0 -> 15.
+        assert_eq!(calculate_honorable_kill_honor_with_aura_pct_like_cpp(80, 80, 8, 100), Some(31));
+        assert_eq!(calculate_honorable_kill_honor_with_aura_pct_like_cpp(80, 80, 8, 25), Some(19));
+        assert_eq!(calculate_honorable_kill_honor_with_aura_pct_like_cpp(80, 80, 8, -30), Some(15));
         assert_eq!(CriteriaTypeLikeCpp::from_u16(5), Some(CriteriaTypeLikeCpp::ReachLevel));
         assert_eq!(
             CriteriaTypeLikeCpp::from_u16(165),

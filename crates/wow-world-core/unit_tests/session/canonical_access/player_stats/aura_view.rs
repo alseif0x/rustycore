@@ -448,6 +448,90 @@ fn apply_quest_xp_auras_uses_sequential_cpp_add_pct_without_group_dedup() {
 }
 
 #[test]
+fn environmental_damage_multiplier_and_honor_gain_max_positive_match_cpp() {
+    use wow_data::spell::aura_types::{
+        SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, SPELL_AURA_MOD_HONOR_GAIN_PCT,
+    };
+    let caster = ObjectGuid::create_player(1, 999);
+    let mut player = wow_entities::Player::new(Some(1), false);
+    player.set_player_aura_authority_complete_like_cpp(true);
+    assert_eq!(
+        PlayerStatAuraView::environmental_damage_taken_multiplier(&player, None),
+        Some(1.0)
+    );
+    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, None), Some(0));
+
+    let mut spells = keyed_spell_store(&[501, 502, 503, 504, 505, 506]);
+    for (slot, spell_id, aura_type, amount) in [
+        (1, 501, SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, -20),
+        (2, 502, SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, -50),
+        (3, 503, SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, 10),
+        (4, 504, SPELL_AURA_MOD_HONOR_GAIN_PCT, -50),
+        (5, 505, SPELL_AURA_MOD_HONOR_GAIN_PCT, 20),
+        (6, 506, SPELL_AURA_MOD_HONOR_GAIN_PCT, 10),
+    ] {
+        let mut definition = spell(spell_id);
+        definition.effects[0].effect_aura = aura_type;
+        spells.insert(spell_id, definition);
+        player.insert_player_visible_aura_like_cpp(aura(slot, spell_id, caster, Some(amount)));
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(spell_id as u32, caster, slot, 1),
+                aura_type,
+                amount,
+                0,
+            );
+    }
+    let groups = SpellGroupStoreLikeCpp {
+        spell_entries_by_group_id: BTreeMap::from([
+            (GROUP, vec![501, 502]),
+            (GROUP + 1, vec![504, 505, 506]),
+        ]),
+        group_ids_by_spell_id: BTreeMap::from([
+            (501, vec![GROUP]),
+            (502, vec![GROUP]),
+            (504, vec![GROUP + 1]),
+            (505, vec![GROUP + 1]),
+            (506, vec![GROUP + 1]),
+        ]),
+    };
+    let stack_rules = SpellGroupStackRuleStoreLikeCpp {
+        stack_rule_by_group_id: BTreeMap::from([
+            (GROUP, SpellGroupStackRuleLikeCpp::ExclusiveSameEffect),
+            (GROUP + 1, SpellGroupStackRuleLikeCpp::ExclusiveSameEffect),
+        ]),
+        same_effect_stack_by_group_id: BTreeMap::from([
+            (GROUP, BTreeSet::from([SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN])),
+            (GROUP + 1, BTreeSet::from([SPELL_AURA_MOD_HONOR_GAIN_PCT])),
+        ]),
+    };
+    let races = ChrRacesStore::from_entries([]);
+    let chains = SpellChainStoreLikeCpp::default();
+    let catalogs = rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules);
+
+    // 501 (-20) and 502 (-50) share ExclusiveSameEffect -> -50 wins; 503 (+10) stacks -> 1.1 * 0.5 = 0.55.
+    let env_mult =
+        PlayerStatAuraView::environmental_damage_taken_multiplier(&player, Some(catalogs))
+            .expect("env mult");
+    assert!((env_mult - 0.55_f32).abs() < 1e-5, "got {env_mult}");
+    // 504 (-50), 505 (+20), 506 (+10): GetMaxPositiveAuraModifier picks 20 without deduping against -50.
+    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)), Some(20));
+
+    // Missing catalogs and incomplete authority fail closed.
+    assert_eq!(PlayerStatAuraView::environmental_damage_taken_multiplier(&player, None), None);
+    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, None), None);
+    player.set_player_aura_authority_complete_like_cpp(false);
+    assert_eq!(
+        PlayerStatAuraView::environmental_damage_taken_multiplier(&player, Some(catalogs)),
+        None
+    );
+    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)), None);
+}
+
+#[test]
 fn fake_inebriation_uses_first_rank_groups_and_native_registration_tie_order() {
     let spells = keyed_spell_store(&[101, 102]);
     let groups = SpellGroupStoreLikeCpp::from_rows_like_cpp(

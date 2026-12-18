@@ -182,6 +182,51 @@ impl<'a> PlayerStatAuraView<'a> {
         Some(xp)
     }
 
+    /// Read the selected Player's multiplicative environmental-damage-taken modifier
+    /// from active `SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN` (`436`) effects
+    /// (`Player::EnvironmentalDamage`, `Player.cpp:626`, `Unit::GetTotalAuraMultiplier`).
+    pub fn environmental_damage_taken_multiplier(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+    ) -> Option<f32> {
+        Self::player_aura_multiplier_like_cpp(
+            player,
+            catalogs,
+            wow_data::spell::aura_types::SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN,
+            None,
+        )
+    }
+
+    /// Read the selected Player's highest positive `SPELL_AURA_MOD_HONOR_GAIN_PCT` (`212`)
+    /// modifier (`Player::RewardHonor`, `Player.cpp:6633`,
+    /// `Unit::GetMaxPositiveAuraModifier`, `Unit.cpp:4872-4886`: starts at `0`, ignores
+    /// negative amounts, and iterates `GetAuraEffectsByType` without `ExclusiveSameEffect`
+    /// deduplication).
+    pub fn honor_gain_max_positive_pct(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+    ) -> Option<i32> {
+        use wow_data::spell::aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT;
+        let state = &player.unit().subsystems().auras;
+        if !state.persisted_player_aura_authority_complete_like_cpp()
+            || state.spell_hit_aura_authority_tombstoned_like_cpp()
+        {
+            return None;
+        }
+        let registered = state
+            .applied_aura_types
+            .get(&SPELL_AURA_MOD_HONOR_GAIN_PCT)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if registered.is_empty() {
+            return Some(0);
+        }
+        let (amounts, _) =
+            PlayerStatAuraView::new(state.runtime_applications_like_cpp(), catalogs?)?
+                .registered_amounts(SPELL_AURA_MOD_HONOR_GAIN_PCT, None, registered, false)?;
+        Some(amounts.into_iter().fold(0_i32, i32::max))
+    }
+
     pub fn new(
         auras: &'a HashMap<u8, AuraApplicationLikeCpp>,
         catalogs: PlayerStatAuraCatalogs<'a>,

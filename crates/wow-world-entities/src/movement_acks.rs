@@ -81,7 +81,8 @@ pub async fn handle_fall_like_cpp<H: PlayerMovementHostLikeCpp>(
     let requested_damage = if damage_control.environmental_damage_immune {
         0
     } else {
-        damage
+        host.hub_ref()
+            .apply_environmental_damage_taken_auras_like_cpp(damage)
     };
     let attacker = host.player_guid()?;
     let result = host
@@ -102,7 +103,7 @@ pub async fn handle_fall_like_cpp<H: PlayerMovementHostLikeCpp>(
         host.core().send_environmental_damage_log_like_cpp(
             player_guid,
             DAMAGE_FALL_LIKE_CPP,
-            damage,
+            requested_damage,
             0,
             0,
         );
@@ -829,7 +830,9 @@ pub async fn handle_under_map_like_cpp<H: PlayerMovementHostLikeCpp>(
     if let Some(fixtures) = host.test_fixtures_like_cpp() {
         fixtures.movement.player_out_of_bounds_like_cpp = true;
     }
-    let damage = max_health;
+    let damage = host
+        .hub_ref()
+        .apply_environmental_damage_taken_auras_like_cpp(max_health);
     let attacker = host.player_guid()?;
     let result = host
         .apply_native_player_damage_like_cpp(

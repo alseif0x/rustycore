@@ -156,6 +156,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub ranged_damage_taken_multiplier: f32,
     pub shield_block_value_multiplier: f32,
     pub fall_damage_multiplier: f32,
+    pub water_breathing_multiplier: f32,
+    pub honor_gain_max_positive_pct: i32,
+    pub remove_transmog_cost: bool,
+    pub base_health_multiplier: f32,
+    pub base_mana_multiplier: f32,
+    pub environmental_damage_taken_multiplier: f32,
+    pub bonus_armor_multiplier: f32,
+    pub movement_force_magnitude_multiplier: f32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -271,6 +279,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             ranged_damage_taken_multiplier: 1.0,
             shield_block_value_multiplier: 1.0,
             fall_damage_multiplier: 1.0,
+            water_breathing_multiplier: 1.0,
+            honor_gain_max_positive_pct: 0,
+            remove_transmog_cost: false,
+            base_health_multiplier: 1.0,
+            base_mana_multiplier: 1.0,
+            environmental_damage_taken_multiplier: 1.0,
+            bonus_armor_multiplier: 1.0,
+            movement_force_magnitude_multiplier: 1.0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -644,6 +660,39 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_MODIFY_FALL_DAMAGE_PCT => {
                 apply_aura_pct_multiplier_like_cpp(&mut self.fall_damage_multiplier, base_points);
+            }
+            // Batch 16 (P2.85): MiscValue-free active C++ 3.4.3 multiplier, max-positive, and bool auras.
+            aura_types::SPELL_AURA_MOD_WATER_BREATHING => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.water_breathing_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT => {
+                self.honor_gain_max_positive_pct =
+                    self.honor_gain_max_positive_pct.max(base_points);
+            }
+            aura_types::SPELL_AURA_REMOVE_TRANSMOG_COST => self.remove_transmog_cost = true,
+            aura_types::SPELL_AURA_MOD_BASE_HEALTH_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.base_health_multiplier, base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BASE_MANA_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.base_mana_multiplier, base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.environmental_damage_taken_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_BONUS_ARMOR_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.bonus_armor_multiplier, base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MOVEMENT_FORCE_MAGNITUDE => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.movement_force_magnitude_multiplier,
+                    base_points,
+                );
             }
             _ => {}
         }

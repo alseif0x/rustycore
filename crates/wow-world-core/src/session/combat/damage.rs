@@ -114,6 +114,32 @@ impl crate::session::OwnedItemModifiersAccessLikeCpp<'_> {
 }
 
 impl crate::session::HubRef<'_> {
+    /// Scale environmental damage by `SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN` (`436`),
+    /// matching `Player::EnvironmentalDamage` (`Player.cpp:626`, `uint32 *= float`).
+    /// Returns `base_damage` unchanged when aura authority or catalogs are absent in
+    /// incomplete fixtures.
+    #[must_use]
+    pub fn apply_environmental_damage_taken_auras_like_cpp(&self, base_damage: u32) -> u32 {
+        if base_damage == 0 {
+            return 0;
+        }
+        let mult = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                crate::session::PlayerStatAuraView::environmental_damage_taken_multiplier(
+                    player,
+                    self.catalogs.player_stat_aura_catalogs(),
+                )
+            })
+            .flatten()
+            .unwrap_or(1.0);
+        if !mult.is_finite() || mult <= 0.0 {
+            0
+        } else {
+            ((base_damage as f32) * mult) as u32
+        }
+    }
+
     pub fn resolved_player_damage_control_like_cpp(
         &self,
     ) -> Option<wow_entities::PlayerDamageControlStateLikeCpp> {
