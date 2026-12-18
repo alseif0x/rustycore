@@ -6,7 +6,7 @@
 //! SmartAI action dispatch (`SmartScript::ProcessAction`).
 
 use rand::Rng;
-use wow_core::Position;
+use wow_core::{ObjectGuid, Position};
 
 use super::action_output::{FlagMutationOp, SmartActionOutput, SmartEventContext, SmartTargetSpec};
 use super::engine::{ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range};
@@ -735,12 +735,72 @@ impl SmartScriptRuntime {
                 scene_id: p[0],
                 target,
             }),
-            _ => out.push(SmartActionOutput::UnhandledAction {
-                action_type: holder.action_type,
-                params: p,
+            SmartActionType::CreateConversation => out.push(SmartActionOutput::CreateConversation {
+                conversation_id: p[0],
                 target,
             }),
+            SmartActionType::BecomePersonalCloneForPlayer => {
+                // C++ `SmartScript.cpp:2494`: unconditionally truncate trailing action-list rows
+                // (`event_id > e.event_id`), including while executing inside `update_action_list`.
+                self.pending_action_list_truncate_after = Some(
+                    self.pending_action_list_truncate_after
+                        .map_or(holder.event_id, |prev| prev.min(holder.event_id)),
+                );
+                if let Some(al) = self.action_list.as_mut() {
+                    al.events.retain(|ev| ev.holder.event_id <= holder.event_id);
+                }
+                let position = target.position;
+                let invoker = ctx.invoker.or(self.last_invoker);
+                out.push(SmartActionOutput::BecomePersonalCloneForPlayer {
+                    summon_type: p[0],
+                    duration_ms: p[1],
+                    entry_or_guid: holder.entry_or_guid,
+                    event_id: holder.event_id,
+                    target,
+                    position,
+                    invoker,
+                });
+            }
         }
+    }
+
+    /// C++ `SmartScript::SetTimedActionList` (`SmartScript.cpp:4180-4215`): start a timed action
+    /// list at `start_from_event_id` (dropping rows with `event_id < start_from_event_id`) and
+    /// preserving `invoker` for its events. Returns `true` if at least one row was scheduled.
+    pub fn start_timed_action_list_from_like_cpp(
+        &mut self,
+        list_id: i64,
+        start_from_event_id: u32,
+        timer_update_type: u32,
+        invoker: Option<ObjectGuid>,
+        store: &SmartScriptStore,
+    ) -> bool {
+        let rows = store.get_script(list_id, SmartScriptType::TimedActionList);
+        let events: Vec<RuntimeEvent> = rows
+            .iter()
+            .filter(|holder| holder.event_id >= start_from_event_id)
+            .cloned()
+            .map(|holder| {
+                let timer_ms = initial_timer_ms(&holder, &mut self.rng);
+                RuntimeEvent {
+                    holder,
+                    timer_ms,
+                    active: true,
+                    run_once: false,
+                }
+            })
+            .collect();
+        if events.is_empty() {
+            return false;
+        }
+        self.action_list = Some(ActiveActionList {
+            events,
+            stop_after_combat: false,
+            timer_update_type,
+        });
+        self.action_list_invoker = invoker;
+        self.pending_action_list_truncate_after = None;
+        true
     }
 
     fn start_timed_action_list(

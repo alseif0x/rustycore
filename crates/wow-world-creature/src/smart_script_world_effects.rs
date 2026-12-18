@@ -402,8 +402,15 @@ pub(crate) fn apply_smart_equip_like_cpp(
     let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
         return;
     };
-    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
-    {
+    let targets = resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    );
+    for target_guid in targets {
         if !target_guid.is_creature() {
             continue;
         }
@@ -463,8 +470,15 @@ pub(crate) fn apply_smart_load_equipment_like_cpp(
     let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
         return;
     };
-    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
-    {
+    let targets = resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    );
+    for target_guid in targets {
         if !target_guid.is_creature() {
             continue;
         }

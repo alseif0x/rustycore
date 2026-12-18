@@ -19,11 +19,11 @@ use wow_data::{
     CreatureSummonGroupRowLikeCpp, CreatureSummonGroupStoreLikeCpp, Db2IdStore,
     SceneTemplateRowLikeCpp, SceneTemplateStoreLikeCpp, ScriptNameInternerLikeCpp,
 };
-use wow_entities::{Creature, MapObjectRecord, MovementGeneratorKind};
+use wow_entities::{Creature, MapObjectRecord, MovementGeneratorKind, PlayerSceneStateLikeCpp};
 use wow_map::MapManager;
 
 use super::{
-    SmartPlayerSceneStateLikeCpp, apply_smart_follow_like_cpp, apply_smart_scene_play_like_cpp,
+    apply_smart_follow_like_cpp, apply_smart_scene_play_like_cpp,
     apply_smart_summon_creature_group_like_cpp, update_smart_follows_like_cpp,
 };
 use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
@@ -203,13 +203,17 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
 
 #[test]
 fn p2_95_scene_state_and_missing_catalog_guards() {
-    let mut sc = SmartPlayerSceneStateLikeCpp::default();
-    assert_eq!(sc.allocate(77), 1);
-    assert_eq!(sc.allocate(77), 2);
-    assert_eq!(sc.allocate(88), 3);
-    assert_eq!(sc.cancel_by_scene_id(77), vec![1, 2]);
-    assert!(sc.cancel_by_scene_id(77).is_empty());
-    assert_eq!(sc.cancel_by_scene_id(88), vec![3]);
+    let mut sc = PlayerSceneStateLikeCpp::default();
+    assert_eq!(sc.allocate_like_cpp(77, 0x02), 1);
+    assert_eq!(sc.allocate_like_cpp(77, 0x04), 2);
+    assert_eq!(sc.allocate_like_cpp(88, 0x08), 3);
+    assert!(sc.cancel_like_cpp(2).is_none()); // NotCancelable
+    let done = sc.complete_like_cpp(1).unwrap();
+    assert_eq!((done.scene_id, done.send_cancel_scene), (77, true));
+    let canc = sc.cancel_like_cpp(3).unwrap();
+    assert_eq!((canc.scene_id, canc.send_cancel_scene), (88, true));
+    assert_eq!(sc.cancel_by_scene_id_like_cpp(77), vec![2]);
+    assert_eq!(sc.active_count_like_cpp(), 0);
 
     // Missing package or template emits no deliveries.
     let mut mgr = MapManager::new(300_000, 10);
@@ -230,11 +234,10 @@ fn p2_95_scene_state_and_missing_catalog_guards() {
     );
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_scene_stores_like_cpp(tpl_store, Arc::new(Db2IdStore::from_ids("SceneScriptPackage", [901])));
-    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
     let mut deliveries = Vec::new();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
     apply_smart_scene_play_like_cpp(
-        &mgr, &mut state, 0, 0, npc, 77, &target_spec(SmartTargetType::None, vec![]),
+        &mut mgr, 0, 0, npc, 77, &target_spec(SmartTargetType::None, vec![]),
         &catalogs, &[], &mut deliveries, &mut summary,
     );
     assert!(deliveries.is_empty());

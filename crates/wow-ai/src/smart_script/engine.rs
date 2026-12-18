@@ -58,6 +58,9 @@ pub struct SmartScriptRuntime {
     pub(super) stored_targets: HashMap<u32, Vec<ObjectGuid>>,
     pub(super) timed_events: Vec<TimedEvent>,
     pub(super) action_list: Option<ActiveActionList>,
+    pub(super) pending_action_list_truncate_after: Option<u32>,
+    pub(super) last_invoker: Option<ObjectGuid>,
+    pub(super) action_list_invoker: Option<ObjectGuid>,
     pub(super) rng: StdRng,
 }
 
@@ -91,6 +94,9 @@ impl SmartScriptRuntime {
             stored_targets: HashMap::new(),
             timed_events: Vec::new(),
             action_list: None,
+            pending_action_list_truncate_after: None,
+            last_invoker: None,
+            action_list_invoker: None,
             rng,
         }
     }
@@ -171,6 +177,8 @@ impl SmartScriptRuntime {
                 .is_some_and(|al| al.stop_after_combat)
         {
             self.action_list = None;
+            self.action_list_invoker = None;
+            self.pending_action_list_truncate_after = None;
         }
     }
 
@@ -207,6 +215,8 @@ impl SmartScriptRuntime {
             .is_some_and(|al| al.stop_after_combat)
         {
             self.action_list = None;
+            self.action_list_invoker = None;
+            self.pending_action_list_truncate_after = None;
         }
         self.process_events_for(SmartEventType::Reset, ctx, store)
     }
@@ -323,6 +333,9 @@ impl SmartScriptRuntime {
         ctx: &SmartEventContext,
         store: Option<&SmartScriptStore>,
     ) -> Vec<SmartActionOutput> {
+        if ctx.invoker.is_some() {
+            self.last_invoker = ctx.invoker;
+        }
         let mut out = Vec::new();
         let len = self.events.len();
         for idx in 0..len {
@@ -441,12 +454,29 @@ impl SmartScriptRuntime {
                 ev.run_once = true;
                 to_execute.push(ev.holder.clone());
             }
-            for holder in to_execute {
-                self.execute_action(&holder, ctx, store, out);
+            self.pending_action_list_truncate_after = None;
+            let mut list_ctx = ctx.clone();
+            if self.action_list_invoker.is_some() {
+                list_ctx.invoker = self.action_list_invoker;
             }
+            for holder in to_execute {
+                if self
+                    .pending_action_list_truncate_after
+                    .is_some_and(|max_id| holder.event_id > max_id)
+                {
+                    continue;
+                }
+                self.execute_action(&holder, &list_ctx, store, out);
+                if let Some(max_id) = self.pending_action_list_truncate_after {
+                    al.events.retain(|ev| ev.holder.event_id <= max_id);
+                }
+            }
+            self.pending_action_list_truncate_after = None;
         }
         if al.events.iter().any(|e| e.active && !e.run_once) && self.action_list.is_none() {
             self.action_list = Some(al);
+        } else if self.action_list.is_none() {
+            self.action_list_invoker = None;
         }
     }
 }

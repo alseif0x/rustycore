@@ -121,6 +121,7 @@ mod pet_ai_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
+mod smart_script_conversations_and_clones;
 mod smart_script_follow_and_scenes;
 mod smart_script_go_and_world_actions;
 mod smart_script_pending_casts;

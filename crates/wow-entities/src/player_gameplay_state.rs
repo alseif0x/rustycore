@@ -114,6 +114,8 @@ pub struct PlayerGameplayState {
     /// C++ `Player::m_cinematic`, `m_movie` and the active `CinematicMgr`
     /// camera cursor.
     pub cinematic: PlayerCinematicStateLikeCpp,
+    /// C++ `Player::m_sceneMgr` standalone scene tracking (`SceneMgr.{h,cpp}`).
+    pub scenes: crate::PlayerSceneStateLikeCpp,
     pub pet_lifecycle: PlayerPetLifecycleStateLikeCpp,
     /// C++ `Player::PlayerTalkClass` state. The network session services the
     /// menu, but its mutable interaction lifetime belongs to the Player.

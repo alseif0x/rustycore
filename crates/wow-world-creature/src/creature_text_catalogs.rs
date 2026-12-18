@@ -74,6 +74,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub summon_groups: Option<Arc<wow_data::CreatureSummonGroupStoreLikeCpp>>,
     pub scene_templates: Option<Arc<wow_data::SceneTemplateStoreLikeCpp>>,
     pub scene_script_packages: Option<Arc<wow_data::Db2IdStore>>,
+    pub conversations: Option<Arc<wow_data::ConversationDataStoreLikeCpp>>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -102,6 +103,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             summon_groups: None,
             scene_templates: None,
             scene_script_packages: None,
+            conversations: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -141,6 +143,7 @@ impl CreatureTextCatalogsLikeCpp {
             summon_groups: None,
             scene_templates: None,
             scene_script_packages: None,
+            conversations: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -248,6 +251,15 @@ impl CreatureTextCatalogsLikeCpp {
     ) -> Self {
         self.scene_templates = Some(scene_templates);
         self.scene_script_packages = Some(scene_script_packages);
+        self
+    }
+
+    #[must_use]
+    pub fn with_conversations_like_cpp(
+        mut self,
+        conversations: Arc<wow_data::ConversationDataStoreLikeCpp>,
+    ) -> Self {
+        self.conversations = Some(conversations);
         self
     }
 

@@ -12,8 +12,8 @@
 
 use tracing::{debug, warn};
 use wow_packet::packets::world_services::{
-    CommerceTokenGetMarketPrice, CommerceTokenGetMarketPriceResponse, ConversationLineStarted,
-    ScenePlaybackCanceled, ScenePlaybackComplete, SceneTriggerEvent,
+    CancelScene, CommerceTokenGetMarketPrice, CommerceTokenGetMarketPriceResponse,
+    ConversationLineStarted, ScenePlaybackCanceled, ScenePlaybackComplete, SceneTriggerEvent,
 };
 use wow_packet::{ClientPacket, WorldPacket};
 
@@ -24,7 +24,8 @@ const DEFAULT_TOKEN_MARKET_PRICE_LIKE_CPP: u64 = 300_000_000;
 const TOKEN_RESULT_SUCCESS_LIKE_CPP: u32 = 0;
 
 impl<'a> DataServiceHandlerCxLikeCpp<'a> {
-    /// `CMSG_SCENE_PLAYBACK_COMPLETE` (`0x321F`, `SceneHandler.cpp:31-36`).
+    /// `CMSG_SCENE_PLAYBACK_COMPLETE` (`0x321F`, `SceneHandler.cpp:31-36`, `SceneMgr.cpp:142-161`).
+    /// Note: `RemoveAurasDueToSceneId` and `SceneScript`/`SMART_EVENT_SCENE_COMPLETE` remain deferred.
     pub async fn handle_scene_playback_complete(&mut self, mut pkt: WorldPacket) {
         match ScenePlaybackComplete::read(&mut pkt) {
             Ok(req) => {
@@ -33,12 +34,29 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                     scene_instance_id = req.scene_instance_id,
                     "HandleScenePlaybackComplete"
                 );
+                let outcome = self
+                    .hub
+                    .shared()
+                    .core
+                    .with_owned_player_mut_like_cpp(|player| {
+                        player
+                            .gameplay_state_mut()
+                            .scenes
+                            .complete_like_cpp(req.scene_instance_id)
+                    })
+                    .flatten();
+                if outcome.is_some_and(|o| o.send_cancel_scene) {
+                    self.publication_like_cpp().send_packet(&CancelScene {
+                        scene_instance_id: req.scene_instance_id as i32,
+                    });
+                }
             }
             Err(error) => warn!("ScenePlaybackComplete parse failed: {error}"),
         }
     }
 
-    /// `CMSG_SCENE_PLAYBACK_CANCELED` (`0x3220`, `SceneHandler.cpp:38-43`).
+    /// `CMSG_SCENE_PLAYBACK_CANCELED` (`0x3220`, `SceneHandler.cpp:38-43`, `SceneMgr.cpp:117-140`).
+    /// Note: `RemoveAurasDueToSceneId` and `SceneScript`/`SMART_EVENT_SCENE_CANCEL` remain deferred.
     pub async fn handle_scene_playback_canceled(&mut self, mut pkt: WorldPacket) {
         match ScenePlaybackCanceled::read(&mut pkt) {
             Ok(req) => {
@@ -47,6 +65,22 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                     scene_instance_id = req.scene_instance_id,
                     "HandleScenePlaybackCanceled"
                 );
+                let outcome = self
+                    .hub
+                    .shared()
+                    .core
+                    .with_owned_player_mut_like_cpp(|player| {
+                        player
+                            .gameplay_state_mut()
+                            .scenes
+                            .cancel_like_cpp(req.scene_instance_id)
+                    })
+                    .flatten();
+                if outcome.is_some_and(|o| o.send_cancel_scene) {
+                    self.publication_like_cpp().send_packet(&CancelScene {
+                        scene_instance_id: req.scene_instance_id as i32,
+                    });
+                }
             }
             Err(error) => warn!("ScenePlaybackCanceled parse failed: {error}"),
         }

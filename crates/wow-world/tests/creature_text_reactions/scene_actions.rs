@@ -173,4 +173,16 @@ fn smart_scene_play_and_cancel_deliver_instance_packets_and_validate_package() {
 
     assert_eq!(WorldPacket::from_bytes(&pkts[2].1).read_int32().unwrap(), 1);
     assert_eq!(WorldPacket::from_bytes(&pkts[3].1).read_int32().unwrap(), 2);
+    let active_after = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_player(ObjectGuid::create_player(1, 9501))
+        .unwrap()
+        .gameplay_state()
+        .scenes
+        .active_count_like_cpp();
+    assert_eq!(active_after, 0);
 }

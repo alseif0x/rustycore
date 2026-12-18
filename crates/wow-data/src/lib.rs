@@ -54,6 +54,7 @@ pub mod quest_xp;
 pub mod rand_prop_points;
 pub mod reputation;
 pub mod reserved_names;
+pub mod conversation;
 pub mod creature_summon_groups;
 pub mod scene_template;
 pub mod script_name;
@@ -402,6 +403,12 @@ pub use quest_item::{
 };
 pub use rand_prop_points::{RandPropPointsEntry, RandPropPointsStore};
 pub use reserved_names::ReservedNameStoreLikeCpp;
+pub use conversation::{
+    CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP, ConversationActorDataLikeCpp,
+    ConversationActorRowLikeCpp, ConversationActorTemplateLikeCpp, ConversationDataStoreLikeCpp,
+    ConversationLineEntryLikeCpp, ConversationLineTemplateLikeCpp, ConversationTemplateLikeCpp,
+    ConversationTemplateRowLikeCpp, load_conversation_lines_db2_like_cpp,
+};
 pub use creature_summon_groups::{
     CreatureSummonGroupRowLikeCpp, CreatureSummonGroupStoreLikeCpp,
     SUMMONER_TYPE_CREATURE_LIKE_CPP, SUMMONER_TYPE_GAMEOBJECT_LIKE_CPP,

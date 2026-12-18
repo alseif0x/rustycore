@@ -38,7 +38,7 @@ use crate::creature_text_runtime::{
 pub struct CreatureSmartScriptRuntimeStateLikeCpp {
     runtimes: HashMap<(u16, u32, ObjectGuid), SmartScriptRuntime>,
     follows: HashMap<(u16, u32, ObjectGuid), crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp>,
-    player_scenes: HashMap<ObjectGuid, crate::smart_script_follow_and_scenes::SmartPlayerSceneStateLikeCpp>,
+    personal_clones: HashMap<(u16, u32, ObjectGuid), (ObjectGuid, ObjectGuid)>,
 }
 
 impl CreatureSmartScriptRuntimeStateLikeCpp {
@@ -116,11 +116,73 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
         self.follows.is_empty()
     }
 
-    pub(crate) fn player_scenes_mut(
+    pub(crate) fn insert_personal_clone(
         &mut self,
-        player_guid: ObjectGuid,
-    ) -> &mut crate::smart_script_follow_and_scenes::SmartPlayerSceneStateLikeCpp {
-        self.player_scenes.entry(player_guid).or_default()
+        map_id: u16,
+        instance_id: u32,
+        clone_guid: ObjectGuid,
+        original_guid: ObjectGuid,
+        owner_guid: ObjectGuid,
+    ) {
+        self.personal_clones
+            .insert((map_id, instance_id, clone_guid), (original_guid, owner_guid));
+    }
+
+    pub(crate) fn remove_personal_clone(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        clone_guid: ObjectGuid,
+    ) {
+        self.personal_clones
+            .remove(&(map_id, instance_id, clone_guid));
+    }
+
+    pub(crate) fn personal_clones_is_empty(&self) -> bool {
+        self.personal_clones.is_empty()
+    }
+
+    pub(crate) fn personal_clone_entries(
+        &self,
+    ) -> Vec<((u16, u32, ObjectGuid), (ObjectGuid, ObjectGuid))> {
+        self.personal_clones
+            .iter()
+            .map(|(&k, &v)| (k, v))
+            .collect()
+    }
+
+    pub(crate) fn start_clone_timed_action_list_like_cpp(
+        &mut self,
+        key: (u16, u32, ObjectGuid),
+        entry: u32,
+        list_id: i64,
+        start_from_event_id: u32,
+        timer_update_type: u32,
+        invoker: Option<ObjectGuid>,
+        store: &SmartScriptStore,
+    ) {
+        if let Some(rt) = self.runtimes.get_mut(&key) {
+            rt.start_timed_action_list_from_like_cpp(
+                list_id,
+                start_from_event_id,
+                timer_update_type,
+                invoker,
+                store,
+            );
+            return;
+        }
+        let rows = store.get_script_for_creature(entry, 0);
+        let mut rt = SmartScriptRuntime::new(rows, Self::seed_for(key.2, entry, 0));
+        let started = rt.start_timed_action_list_from_like_cpp(
+            list_id,
+            start_from_event_id,
+            timer_update_type,
+            invoker,
+            store,
+        );
+        if started || !rows.is_empty() {
+            self.runtimes.insert(key, rt);
+        }
     }
 
     fn seed_for(guid: ObjectGuid, entry: u32, spawn_id: u64) -> u64 {
@@ -777,6 +839,14 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     &mut summary,
                 );
             }
+        }
+        // 7c. Clear smooth-phasing replacement when a personal clone is removed from its map.
+        if !state.personal_clones_is_empty() {
+            crate::smart_script_conversations_and_clones::reconcile_removed_personal_clones_like_cpp(
+                &mut map_guard,
+                &mut state,
+                &mut summary,
+            );
         }
         // 8. Drain spawn-group actions strictly after dropping `smart_runtime_state` lock.
         drop(state);
