@@ -4,8 +4,8 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
-use wow_entities::{Creature, Item, Player, PlayerInventoryItem};
-use wow_map::MapManager;
+use wow_entities::{BASE_MOVE_SPEED, Creature, Item, Player, PlayerInventoryItem};
+use wow_map::{MapManager, SpawnObjectType};
 
 fn setup_map_with_creature_and_go() -> (MapManager, ObjectGuid, ObjectGuid) {
     let mut manager = MapManager::new(300_000, 10);

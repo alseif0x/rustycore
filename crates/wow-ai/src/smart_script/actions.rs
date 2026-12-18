@@ -12,7 +12,7 @@ use super::action_output::{FlagMutationOp, SmartActionOutput, SmartEventContext,
 use super::engine::{ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range};
 use super::types::{
     SmartActionType, SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore,
-    SmartScriptType, SmartTargetType,
+    SmartScriptType, SmartTargetType, smart_event_flags,
 };
 
 impl SmartScriptRuntime {
@@ -584,6 +584,39 @@ impl SmartScriptRuntime {
                 area_light_id: p[1],
                 override_light_id: p[2],
                 transition_ms: p[3],
+            }),
+            SmartActionType::MoveOffset => out.push(SmartActionOutput::MoveOffset {
+                point_id: p[0],
+                offset: [holder.target_x, holder.target_y, holder.target_z],
+                while_charmed: (holder.event_flags & smart_event_flags::WHILE_CHARMED) != 0,
+                target,
+            }),
+            SmartActionType::RandomMove => out.push(SmartActionOutput::RandomMove {
+                distance: p[0],
+                target,
+            }),
+            // C++ SmartScriptMgr.h:1125-1130: p[0]=movementSlot, p[1]=pauseTimer, p[2]=force.
+            SmartActionType::PauseMovement => out.push(SmartActionOutput::PauseMovement {
+                movement_slot: p[0],
+                pause_timer_ms: p[1],
+                force: p[2] != 0,
+                target,
+            }),
+            SmartActionType::SetRangedMovement => out.push(SmartActionOutput::SetRangedMovement {
+                distance: p[0],
+                angle_deg: p[1],
+                target,
+            }),
+            SmartActionType::Equip => out.push(SmartActionOutput::Equip {
+                entry: p[0] as i8,
+                mask: p[1],
+                slots: [p[2], p[3], p[4]],
+                target,
+            }),
+            SmartActionType::LoadEquipment => out.push(SmartActionOutput::LoadEquipment {
+                id: p[0] as i8,
+                force: p[1] != 0,
+                target,
             }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,

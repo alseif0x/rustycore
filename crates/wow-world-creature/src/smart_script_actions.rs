@@ -56,6 +56,73 @@ use crate::smart_script_runtime::{
 /// C++ `POINT_MOTION_TYPE` (`MotionMaster.h`: 8), passed as `var0` to `SMART_EVENT_MOVEMENTINFORM`.
 const POINT_MOTION_TYPE_LIKE_CPP: u32 = 8;
 
+/// Relocate `target_guid` on `(map_id, instance_id)` and dispatch
+/// `SMART_EVENT_MOVEMENTINFORM(POINT_MOTION_TYPE, point_id)` to its SmartAI runtime.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn relocate_creature_and_fire_movement_inform_like_cpp(
+    map_guard: &mut MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    map_id: u16,
+    instance_id: u32,
+    target_guid: ObjectGuid,
+    position: Position,
+    point_id: u32,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    creature_names: Option<&HashMap<u32, String>>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) -> bool {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return false;
+    };
+    let diff_id = map_entry.difficulty() as u32;
+    let store = catalogs.smart_scripts.as_ref();
+    if map_entry
+        .map_mut()
+        .relocate_map_object_like_cpp(target_guid, position)
+        .is_err()
+    {
+        return false;
+    }
+    summary.state_mutations += 1;
+    let _ = map_entry
+        .map_mut()
+        .with_creature_mut_like_cpp(target_guid, |creature| {
+            let entry = creature.entry();
+            let spawn_id = creature.spawn_id();
+            if let Some((rt, _)) =
+                state.ensure_runtime((map_id, instance_id, target_guid), entry, spawn_id, store)
+            {
+                let ctx = build_event_context(
+                    creature,
+                    creature.unit().attacking(),
+                    POINT_MOTION_TYPE_LIKE_CPP,
+                    point_id,
+                    diff_id,
+                );
+                let chained =
+                    rt.process_events_for(SmartEventType::MovementInform, &ctx, Some(store));
+                summary.events_processed += 1;
+                for next in chained {
+                    apply_smart_action_to_creature(
+                        creature,
+                        map_id,
+                        instance_id,
+                        target_guid,
+                        next,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    );
+                }
+            }
+        });
+    true
+}
+
 /// Convert C++ `UNIT_STAND_STATE_*` byte (`0..=9`) into `UnitStandStateType`.
 pub(crate) fn stand_state_from_byte_like_cpp(byte: u8) -> UnitStandStateType {
     match byte {
@@ -488,52 +555,20 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
             SmartActionOutput::MoveToPos {
                 point_id, position, ..
             } => {
-                let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
-                    continue;
-                };
-                let diff_id = map_entry.difficulty() as u32;
-                let relocated = map_entry
-                    .map_mut()
-                    .relocate_map_object_like_cpp(guid, position)
-                    .is_ok();
-                if relocated {
-                    summary.state_mutations += 1;
-                    let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                        let entry = creature.entry();
-                        let spawn_id = creature.spawn_id();
-                        if let Some((rt, _)) =
-                            state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                        {
-                            let ctx = build_event_context(
-                                creature,
-                                creature.unit().attacking(),
-                                POINT_MOTION_TYPE_LIKE_CPP,
-                                point_id,
-                                diff_id,
-                            );
-                            let chained = rt.process_events_for(
-                                SmartEventType::MovementInform,
-                                &ctx,
-                                Some(store),
-                            );
-                            summary.events_processed += 1;
-                            for next in chained {
-                                apply_smart_action_to_creature(
-                                    creature,
-                                    map_id,
-                                    instance_id,
-                                    guid,
-                                    next,
-                                    catalogs,
-                                    recipients,
-                                    creature_names,
-                                    deliveries,
-                                    summary,
-                                );
-                            }
-                        }
-                    });
-                }
+                let _ = relocate_creature_and_fire_movement_inform_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    guid,
+                    position,
+                    point_id,
+                    catalogs,
+                    recipients,
+                    creature_names,
+                    deliveries,
+                    summary,
+                );
             }
             SmartActionOutput::CallForHelp { radius, .. } => {
                 let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {

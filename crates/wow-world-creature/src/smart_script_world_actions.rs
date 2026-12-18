@@ -487,6 +487,166 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::MoveOffset {
+            point_id,
+            offset,
+            while_charmed,
+            target,
+        } => {
+            let targets =
+                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                    guid, map_id, instance_id, &target, recipients,
+                );
+            let moves: Vec<(ObjectGuid, Position)> = map_guard
+                .find_map(u32::from(map_id), instance_id)
+                .map(|map_entry| {
+                    targets
+                        .into_iter()
+                        .filter(|g| g.is_creature())
+                        .filter_map(|target_guid| {
+                            let c = map_entry.map().get_typed_creature(target_guid)?;
+                            if !while_charmed && c.unit().subsystems().control.is_charmed() {
+                                return None;
+                            }
+                            let pos = c.position();
+                            let o = f64::from(pos.orientation);
+                            let tx = f64::from(offset[0]);
+                            let ty = f64::from(offset[1]);
+                            // C++ SmartScript.cpp:1199-1201: target_x is lateral, target_y is forward.
+                            let x = (f64::from(pos.x)
+                                + (o - std::f64::consts::FRAC_PI_2).cos() * tx
+                                + o.cos() * ty) as f32;
+                            let y = (f64::from(pos.y)
+                                + (o - std::f64::consts::FRAC_PI_2).sin() * tx
+                                + o.sin() * ty) as f32;
+                            Some((target_guid, Position::new(x, y, pos.z + offset[2], pos.orientation)))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (target_guid, dest) in moves {
+                let _ = crate::smart_script_actions::relocate_creature_and_fire_movement_inform_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    target_guid,
+                    dest,
+                    point_id,
+                    catalogs,
+                    recipients,
+                    creature_names,
+                    deliveries,
+                    summary,
+                );
+            }
+            None
+        }
+        SmartActionOutput::SetRangedMovement {
+            distance,
+            angle_deg,
+            target,
+        } => {
+            if state.get(map_id, instance_id, guid).is_none() {
+                return None;
+            }
+            let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                return None;
+            };
+            let range = wow_movement::ChaseRange::new(distance as f32);
+            let angle = wow_movement::ChaseAngle::new(
+                (angle_deg as f32) / 180.0 * std::f32::consts::PI,
+            );
+            for target_guid in
+                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                    guid, map_id, instance_id, &target, recipients,
+                )
+            {
+                if !target_guid.is_creature()
+                    || !state
+                        .get(map_id, instance_id, target_guid)
+                        .is_some_and(|rt| rt.allow_combat_movement())
+                {
+                    continue;
+                }
+                if map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(target_guid, |creature| {
+                        let Some(victim) = creature.unit().attacking() else {
+                            return false;
+                        };
+                        let mut chase = wow_movement::ChaseMovementGenerator::new(
+                            victim,
+                            Some(range),
+                            Some(angle),
+                        );
+                        chase.initialize_like_cpp();
+                        let rt = creature.runtime_like_cpp_mut();
+                        rt.active_chase_generator = Some(chase);
+                        rt.active_chase_path_poly_refs.clear();
+                        rt.runtime_motion_master.remove_kind(
+                            wow_movement::MovementGeneratorType::Chase,
+                            wow_movement::MovementSlot::Active,
+                        );
+                        rt.runtime_motion_master.add(
+                            Box::new(wow_movement::ChaseMovementGenerator::new(
+                                victim,
+                                Some(range),
+                                Some(angle),
+                            )),
+                            wow_movement::MovementSlot::Active,
+                        );
+                        rt.runtime_chase_target = Some(victim);
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .motion
+                            .move_chase_like_cpp(victim);
+                        true
+                    })
+                    .unwrap_or(false)
+                {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
+        SmartActionOutput::Equip {
+            entry,
+            mask,
+            slots,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_equip_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                entry,
+                mask,
+                slots,
+                &target,
+                catalogs.equipment_store.as_deref(),
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::LoadEquipment { id, force, target } => {
+            crate::smart_script_world_effects::apply_smart_load_equipment_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                id,
+                force,
+                &target,
+                catalogs.equipment_store.as_deref(),
+                recipients,
+                summary,
+            );
+            None
+        }
         other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
             map_guard,
             map_id,
@@ -629,268 +789,5 @@ pub fn execute_smart_pending_casts_like_cpp(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use wow_ai::SmartTargetType;
-    use wow_data::{SpellEffectInfo, SpellInfo};
-    use wow_entities::{Player, PlayerQuestStatusRecord};
-
-    fn make_creature(guid: ObjectGuid, entry: u32, pos: Position) -> Creature {
-        let mut c = Creature::new(false);
-        c.unit_mut().world_mut().object_mut().create(guid);
-        c.unit_mut().world_mut().object_mut().set_entry(entry);
-        c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut().world_mut().relocate(pos);
-        c.unit_mut().set_max_health(1000);
-        c.unit_mut().set_health(1000);
-        c.set_faction(14);
-        c
-    }
-
-    #[test]
-    fn summon_creature_kill_unit_and_pending_cast_execute_on_canonical_map() {
-        let mut mgr = MapManager::new(300_000, 10);
-        let map = mgr.create_world_map(0, 0);
-        let summoner_guid = ObjectGuid::create_creature_like_cpp(0, 0, 1001, 1);
-        let victim_guid = ObjectGuid::create_creature_like_cpp(0, 0, 1002, 2);
-        let player_guid = ObjectGuid::create_player(0, 77);
-
-        let summoner = make_creature(summoner_guid, 1001, Position::new(10.0, 20.0, 0.0, 0.0));
-        let victim = make_creature(victim_guid, 1002, Position::new(15.0, 20.0, 0.0, 0.0));
-        map.map_mut()
-            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(summoner).unwrap())
-            .unwrap();
-        map.map_mut()
-            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(victim).unwrap())
-            .unwrap();
-
-        let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
-        let catalogs = CreatureTextCatalogsLikeCpp::default();
-        let mut deliveries = Vec::new();
-        let mut summary = SmartScriptTickSummaryLikeCpp::default();
-
-        // 1. SummonCreature spawns a new creature at target position and attacks invoker.
-        let summon_action = SmartActionOutput::SummonCreature {
-            entry: 2005,
-            summon_type: 1,
-            duration_ms: 15_000,
-            attack_invoker: true,
-            flags: 0,
-            target: SmartTargetSpec {
-                target_type: SmartTargetType::Position,
-                params: [0; 4],
-                position: Position::new(12.0, 22.0, 0.0, 1.0),
-                invoker: Some(player_guid),
-                stored: Vec::new(),
-            },
-        };
-        assert!(
-            execute_world_smart_action_like_cpp(
-                &mut mgr,
-                &mut state,
-                0,
-                0,
-                summoner_guid,
-                summon_action,
-                &catalogs,
-                &[],
-                None,
-                &mut deliveries,
-                &mut summary,
-            )
-            .is_none()
-        );
-        assert_eq!(summary.state_mutations, 1);
-
-        // 2. Non-self KillUnit kills the targeted creature on the map.
-        let kill_action = SmartActionOutput::KillUnit {
-            target: SmartTargetSpec {
-                target_type: SmartTargetType::Stored,
-                params: [0; 4],
-                position: Position::default(),
-                invoker: None,
-                stored: vec![victim_guid],
-            },
-        };
-        assert!(
-            execute_world_smart_action_like_cpp(
-                &mut mgr,
-                &mut state,
-                0,
-                0,
-                summoner_guid,
-                kill_action,
-                &catalogs,
-                &[],
-                None,
-                &mut deliveries,
-                &mut summary,
-            )
-            .is_none()
-        );
-        assert!(!mgr.find_map(0, 0).unwrap().map().get_typed_creature(victim_guid).unwrap().is_alive());
-
-        // 3. Pending cast applies direct heal onto self when injured.
-        let _ = mgr
-            .find_map_mut(0, 0)
-            .unwrap()
-            .map_mut()
-            .with_creature_mut_like_cpp(summoner_guid, |c| {
-                c.unit_mut().set_health(400);
-            });
-        let mut spell_store = SpellStore::new();
-        let heal_spell = SpellInfo {
-            spell_id: 2061,
-            cast_time_ms: 0,
-            cooldown_ms: 0,
-            recovery_time_ms: 0,
-            effect_type: spell_effect_types::SPELL_EFFECT_HEAL,
-            effect_base_points: 250,
-            effect_bonus_coefficient: 0.0,
-            aura_type: None,
-            display_flags: 0,
-            requires_spell_focus: 0,
-            power_costs: Vec::new(),
-            effects: vec![SpellEffectInfo {
-                effect_index: 0,
-                effect: spell_effect_types::SPELL_EFFECT_HEAL,
-                effect_base_points: 250,
-                ..Default::default()
-            }],
-        };
-        spell_store.insert(2061, heal_spell);
-        let casts = execute_smart_pending_casts_like_cpp(
-            &mut mgr,
-            &[SmartScriptPendingCastLikeCpp {
-                map_id: 0,
-                instance_id: 0,
-                caster_guid: summoner_guid,
-                spell_id: 2061,
-                cast_flags: 0,
-                self_cast: true,
-                invoker_cast: false,
-                invoker_guid: None,
-            }],
-            Some(&spell_store),
-        );
-        assert_eq!(casts.len(), 1);
-        assert_eq!(casts[0].heal_applied, 250);
-        assert_eq!(
-            mgr.find_map(0, 0)
-                .unwrap()
-                .map()
-                .get_typed_creature(summoner_guid)
-                .unwrap()
-                .current_health(),
-            650
-        );
-    }
-
-    #[test]
-    fn quest_event_happens_and_fail_quest_mutate_canonical_player() {
-        let mut mgr = MapManager::new(300_000, 10);
-        let _ = mgr.create_world_map(0, 0);
-        let player_guid = ObjectGuid::create_player(0, 88);
-        let npc_guid = ObjectGuid::create_creature_like_cpp(0, 0, 1001, 5);
-
-        let mut player = Player::new(None, false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
-        player.gameplay_state_mut().quests.insert_status_like_cpp(
-            501,
-            PlayerQuestStatusRecord {
-                quest_id: 501,
-                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: Vec::new(),
-                slot: 0,
-            },
-        );
-        player.gameplay_state_mut().quests.insert_status_like_cpp(
-            502,
-            PlayerQuestStatusRecord {
-                quest_id: 502,
-                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                explored: false,
-                accept_time_secs: 0,
-                end_time_secs: 0,
-                objective_counts: vec![0],
-                slot: 1,
-            },
-        );
-        let handle = mgr
-            .install_detached_player_like_cpp(Box::new(player))
-            .unwrap();
-        mgr.attach_player_like_cpp(
-            handle,
-            wow_map::MapKey {
-                map_id: 0,
-                instance_id: 0,
-            },
-            Position::new(10.0, 20.0, 0.0, 0.0),
-        )
-        .unwrap();
-
-        let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
-        let catalogs = CreatureTextCatalogsLikeCpp::default();
-        let mut deliveries = Vec::new();
-        let mut summary = SmartScriptTickSummaryLikeCpp::default();
-        let target = SmartTargetSpec {
-            target_type: SmartTargetType::ActionInvoker,
-            params: [0; 4],
-            position: Position::default(),
-            invoker: Some(player_guid),
-            stored: Vec::new(),
-        };
-
-        // Complete quest 501 via CallAreaExploredOrEventHappens.
-        assert!(
-            execute_world_smart_action_like_cpp(
-                &mut mgr,
-                &mut state,
-                0,
-                0,
-                npc_guid,
-                SmartActionOutput::CallAreaExploredOrEventHappens {
-                    quest_id: 501,
-                    group: false,
-                    target: target.clone(),
-                },
-                &catalogs,
-                &[],
-                None,
-                &mut deliveries,
-                &mut summary,
-            )
-            .is_none()
-        );
-        // Fail quest 502 via FailQuest.
-        assert!(
-            execute_world_smart_action_like_cpp(
-                &mut mgr,
-                &mut state,
-                0,
-                0,
-                npc_guid,
-                SmartActionOutput::FailQuest {
-                    quest_id: 502,
-                    target,
-                },
-                &catalogs,
-                &[],
-                None,
-                &mut deliveries,
-                &mut summary,
-            )
-            .is_none()
-        );
-
-        let p = mgr.find_map(0, 0).unwrap().map().get_typed_player(player_guid).unwrap();
-        let q501 = p.gameplay_state().quests.status_like_cpp(501).unwrap();
-        assert_eq!(q501.status, QUEST_STATUS_COMPLETE_LIKE_CPP);
-        assert!(q501.explored);
-        let q502 = p.gameplay_state().quests.status_like_cpp(502).unwrap();
-        assert_eq!(q502.status, QUEST_STATUS_FAILED_LIKE_CPP);
-    }
-}
+#[path = "../unit_tests/smart_script_world_actions.rs"]
+mod tests;
