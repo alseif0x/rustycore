@@ -569,7 +569,7 @@ impl CriteriaTreeCatalogLikeCpp {
 
 /// Per-player active timed criteria tracker (`CriteriaHandler::_startedCriteria`,
 /// `CriteriaHandler.cpp:862-930`).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TimedCriteriaTrackerLikeCpp {
     active_ms: HashMap<u32, u32>,
 }

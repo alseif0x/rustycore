@@ -86,6 +86,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub broadcast_texts: Option<Arc<BroadcastTextStore>>,
     pub spell_store: Option<Arc<wow_data::SpellStore>>,
     pub equipment_store: Option<Arc<wow_data::CreatureEquipmentStoreLikeCpp>>,
+    pub criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -105,6 +106,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             broadcast_texts: None,
             spell_store: None,
             equipment_store: None,
+            criteria_tree_catalog: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -135,6 +137,7 @@ impl CreatureTextCatalogsLikeCpp {
             broadcast_texts,
             spell_store: None,
             equipment_store: None,
+            criteria_tree_catalog: None,
             post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
@@ -167,6 +170,15 @@ impl CreatureTextCatalogsLikeCpp {
         equipment_store: Arc<wow_data::CreatureEquipmentStoreLikeCpp>,
     ) -> Self {
         self.equipment_store = Some(equipment_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_criteria_tree_catalog_like_cpp(
+        mut self,
+        catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
+    ) -> Self {
+        self.criteria_tree_catalog = catalog;
         self
     }
 

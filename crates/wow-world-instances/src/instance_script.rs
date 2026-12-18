@@ -15,8 +15,22 @@ use wow_entities::GoState;
 use wow_map::Map;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
-    CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+    CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, TimedCriteriaTrackerLikeCpp,
 };
+
+/// C++ `CriteriaStartEvent::SendEvent` (`DBCEnums.h:425`).
+pub const CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP: u8 = 13;
+/// C++ `CriteriaFailEvent::SendEvent` (`DBCEnums.h:445`).
+pub const CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP: u8 = 14;
+/// Maximum retained `ZoneScript::ProcessEvent` entries per `InstanceScript`.
+const MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP: usize = 1_024;
+
+/// Summary of `InstanceScript::TriggerGameEvent` timed-criteria transitions.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct InstanceGameEventTriggerOutcomeLikeCpp {
+    pub failed_criteria_count: usize,
+    pub started_criteria_count: usize,
+}
 
 /// C++ `EncounterState` (`InstanceScript.h:68-76`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -127,6 +141,10 @@ pub struct InstanceScriptStateLikeCpp {
     pub door_guids: HashMap<u32, Vec<ObjectGuid>>,
     pub custom_data: BTreeMap<u32, u32>,
     pub combat_res_charges: u8,
+    /// Bounded history of `(event_id, source)` passed through `ZoneScript::ProcessEvent`.
+    pub triggered_events: Vec<(u32, Option<ObjectGuid>)>,
+    /// Per-player active timed criteria started/failed via `GameEvents::TriggerForPlayer`.
+    pub player_timed_criteria: HashMap<ObjectGuid, TimedCriteriaTrackerLikeCpp>,
 }
 
 impl InstanceScriptStateLikeCpp {
@@ -158,7 +176,65 @@ impl InstanceScriptStateLikeCpp {
             door_guids: HashMap::new(),
             custom_data: BTreeMap::new(),
             combat_res_charges: 0,
+            triggered_events: Vec::new(),
+            player_timed_criteria: HashMap::new(),
         }
+    }
+
+    /// C++ `InstanceScript::TriggerGameEvent` (`InstanceScript.cpp:130-145`) +
+    /// `GameEvents::TriggerForPlayer` (`GameEventSender.cpp:54-67`).
+    ///
+    /// Records `(event_id, source)` in the bounded `triggered_events` log (`ZoneScript::ProcessEvent`),
+    /// then when `instance_id != 0` and `catalog` is provided runs `FailCriteria(SendEvent=14)`
+    /// followed by `StartCriteria(SendEvent=13)` for every player in `instance_players` (when
+    /// `source.is_none()`, e.g. Patchwerk `10286`) or only for `source` when it is a `Player`.
+    /// Does not run `sEventScripts`, `ScriptMgr::OnEventTrigger`, or `CriteriaType::PlayerTriggerGameEvent`.
+    pub fn trigger_game_event_like_cpp(
+        &mut self,
+        event_id: u32,
+        source: Option<ObjectGuid>,
+        instance_players: &[ObjectGuid],
+        catalog: Option<&CriteriaTreeCatalogLikeCpp>,
+    ) -> InstanceGameEventTriggerOutcomeLikeCpp {
+        if self.triggered_events.len() >= MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP {
+            let excess = self.triggered_events.len() + 1 - MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP;
+            self.triggered_events.drain(..excess);
+        }
+        self.triggered_events.push((event_id, source));
+
+        let mut outcome = InstanceGameEventTriggerOutcomeLikeCpp::default();
+        let Some(catalog) = catalog else {
+            return outcome;
+        };
+        if self.instance_id == 0 {
+            return outcome;
+        }
+        let mut apply_to_player = |player_guid: ObjectGuid| {
+            let tracker = self.player_timed_criteria.entry(player_guid).or_default();
+            outcome.failed_criteria_count += tracker
+                .fail_event_like_cpp(catalog, CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP, event_id)
+                .len();
+            outcome.started_criteria_count += tracker
+                .start_event_like_cpp(
+                    catalog,
+                    CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
+                    event_id,
+                    0,
+                )
+                .len();
+        };
+        match source {
+            None => {
+                for &player_guid in instance_players {
+                    if player_guid.is_player() {
+                        apply_to_player(player_guid);
+                    }
+                }
+            }
+            Some(player_guid) if player_guid.is_player() => apply_to_player(player_guid),
+            Some(_) => {}
+        }
+        outcome
     }
 
     /// C++ `InstanceScript::AddDoor` (`InstanceScript.cpp:176-205`): tracks a live spawned
@@ -610,6 +686,48 @@ pub fn instance_script_completed_encounters_mask_like_cpp(map_id: u16, instance_
     };
     reg.get(&(map_id, instance_id))
         .map_or(0, InstanceScriptStateLikeCpp::completed_encounters_mask_like_cpp)
+}
+
+/// Trigger a C++ `GameEvents::Trigger` (`InstanceScript::TriggerGameEvent`) on a registered
+/// `InstanceScript` under a single short lock (caller must NOT hold `MapManager`).
+#[must_use]
+pub fn instance_script_trigger_game_event_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    event_id: u32,
+    source: Option<ObjectGuid>,
+    instance_players: &[ObjectGuid],
+    catalog: Option<&CriteriaTreeCatalogLikeCpp>,
+) -> Option<InstanceGameEventTriggerOutcomeLikeCpp> {
+    let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+    let script = reg.get_mut(&(map_id, instance_id))?;
+    Some(script.trigger_game_event_like_cpp(event_id, source, instance_players, catalog))
+}
+
+#[must_use]
+pub fn instance_script_triggered_events_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+) -> Vec<(u32, Option<ObjectGuid>)> {
+    let Ok(reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return Vec::new();
+    };
+    reg.get(&(map_id, instance_id))
+        .map_or_else(Vec::new, |s| s.triggered_events.clone())
+}
+
+#[must_use]
+pub fn instance_script_player_timed_criteria_remaining_ms_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    criteria_id: u32,
+) -> Option<u32> {
+    let reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+    reg.get(&(map_id, instance_id))?
+        .player_timed_criteria
+        .get(&player_guid)?
+        .remaining_ms(criteria_id)
 }
 
 pub fn instance_script_clear_like_cpp(map_id: u16, instance_id: u32) {
