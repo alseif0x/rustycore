@@ -132,6 +132,7 @@ impl ServerPacket for SetMeleeAnimKit {
 // ── UpdateCapturePoint (SMSG 0xbadd) ───────────────────────────────
 
 /// Starts a cinematic sequence for the player.
+/// C++ `WorldPackets::Misc::TriggerCinematic::Write` (`MiscPackets.cpp:181-187`).
 pub struct TriggerCinematic {
     pub cinematic_id: u32,
     pub conversation_guid: ObjectGuid,
@@ -142,9 +143,7 @@ impl ServerPacket for TriggerCinematic {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_uint32(self.cinematic_id);
-        for byte in self.conversation_guid.to_raw_bytes() {
-            pkt.write_uint8(byte);
-        }
+        pkt.write_packed_guid(&self.conversation_guid);
     }
 }
 

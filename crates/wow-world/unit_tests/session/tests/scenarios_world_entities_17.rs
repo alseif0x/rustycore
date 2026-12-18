@@ -380,7 +380,7 @@ fn gameobject_use_camera_records_cinematic_and_event_like_cpp() {
         .to_le_bytes()
         .to_vec();
     expected.extend_from_slice(&444_u32.to_le_bytes());
-    expected.extend_from_slice(&ObjectGuid::EMPTY.to_raw_bytes());
+    expected.extend_from_slice(&[0x00, 0x00]);
     assert_eq!(send_rx.try_recv().unwrap(), expected);
     assert_eq!(rep_cinematic(&session), None);
 
@@ -410,7 +410,7 @@ fn gameobject_use_camera_records_cinematic_and_event_like_cpp() {
         .to_le_bytes()
         .to_vec();
     expected.extend_from_slice(&444_u32.to_le_bytes());
-    expected.extend_from_slice(&ObjectGuid::EMPTY.to_raw_bytes());
+    expected.extend_from_slice(&[0x00, 0x00]);
     assert_eq!(send_rx.try_recv().unwrap(), expected);
 
     session
