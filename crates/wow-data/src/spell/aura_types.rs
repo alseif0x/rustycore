@@ -517,3 +517,5 @@ pub const SPELL_AURA_MOD_COOLDOWN: i32 = 196;
 pub const SPELL_AURA_MOD_VEHICLE_SPEED_ALWAYS: i32 = 210;
 /// C++ `AuraType::SPELL_AURA_MOD_MAX_POWER` (`SpellAuraDefines.h:513`).
 pub const SPELL_AURA_MOD_MAX_POWER: i32 = 418;
+/// C++ `AuraType::SPELL_AURA_PLAY_SCENE` (`SpellAuraDefines.h:525`).
+pub const SPELL_AURA_PLAY_SCENE: i32 = 430;

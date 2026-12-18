@@ -345,6 +345,10 @@ fn unit_create_extras_for_viewer_like_cpp(
         pet_flags: data.pet_flags,
         shapeshift_form: data.shapeshift_form,
         transport,
+        smooth_phasing: unit
+            .world()
+            .smooth_phasing_like_cpp()
+            .and_then(|sp| sp.info_for_seer_like_cpp(viewer_guid).copied()),
         ..Default::default()
     };
     (!extras.is_default_like_cpp()).then_some(extras)
@@ -715,5 +719,30 @@ mod tests {
         assert!((transport.y + 2.0).abs() < 1e-6);
         assert!((transport.z - 0.5).abs() < 1e-6);
         assert!((transport.o - 0.75).abs() < 1e-6);
+
+        // `SmoothPhasing::GetInfoForSeer` populates per-viewer extras (including `disabled: true`).
+        let mut phased = Creature::new(true);
+        let phased_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9002, 4);
+        let replace_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9002, 5);
+        phased.unit_mut().world_mut().object_mut().create(phased_guid);
+        let info = wow_entities::SmoothPhasingInfoLikeCpp {
+            replace_object: Some(replace_guid),
+            replace_active: true,
+            stop_anim_kits: false,
+            disabled: true,
+        };
+        phased
+            .unit_mut()
+            .world_mut()
+            .get_or_create_smooth_phasing_like_cpp()
+            .set_viewer_dependent_info_like_cpp(owner_guid, info);
+        let owner_sp = unit_create_extras_for_viewer_like_cpp(&map, &phased, None, None, owner_guid)
+            .expect("seer with SmoothPhasing entry receives extras");
+        assert_eq!(owner_sp.smooth_phasing, Some(info));
+        assert!(
+            unit_create_extras_for_viewer_like_cpp(&map, &phased, None, None, stranger_guid)
+                .is_none(),
+            "unrelated viewer gets no SmoothPhasing extras"
+        );
     }
 }

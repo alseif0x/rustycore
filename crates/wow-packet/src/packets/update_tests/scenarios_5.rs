@@ -445,3 +445,140 @@ fn creature_create_with_extras_honors_owner_empath_unit_all_pet_and_transport_li
         "CreatedBySpell must appear in pet CREATE bytes"
     );
 }
+
+fn sample_creature_create_data(guid: ObjectGuid, entry: u32) -> CreatureCreateData {
+    CreatureCreateData {
+        guid,
+        entry,
+        display_id: 4449,
+        native_display_id: 4449,
+        display_scale: 1.0,
+        native_x_display_scale: 1.0,
+        bounding_radius: 0.5,
+        combat_reach: 1.5,
+        health: 100,
+        max_health: 100,
+        level: 10,
+        faction_template: 35,
+        npc_flags: 0,
+        unit_flags: 0,
+        unit_flags2: 0,
+        unit_flags3: 0,
+        aura_state: 0,
+        damage_school: 0,
+        scale: 1.0,
+        unit_class: 1,
+        display_power: 0,
+        power: [0; 10],
+        max_power: [0; 10],
+        base_mana: 0,
+        virtual_items: [(0, 0, 0); 3],
+        base_attack_time: 2000,
+        ranged_attack_time: 2000,
+        movement_flags: 0,
+        vehicle_id: 0,
+        play_hover_anim: false,
+        hover_height: 1.0,
+        mount_display_id: 0,
+        stand_state: 0,
+        vis_flags: 0,
+        anim_tier: 0,
+        emote_state: 0,
+        sheathe_state: 0,
+        pvp_flags: 0,
+        current_area_id: 0,
+        speed_walk_rate: 1.0,
+        speed_run_rate: 1.14286,
+        ai_anim_kit_id: 0,
+        movement_anim_kit_id: 0,
+        melee_anim_kit_id: 0,
+    }
+}
+
+#[test]
+fn p2_101_smooth_phasing_wire_payload_matches_cpp_build_movement_update() {
+    let guid = ObjectGuid::create_creature_like_cpp(1, 0, 9001, 1);
+    let replace_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9001, 2);
+    let pos = Position::new(1.0, 2.0, 3.0, 0.5);
+    let data = sample_creature_create_data(guid, 9001);
+
+    let base_block = UpdateObject::create_creature_block_with_extras_like_cpp(
+        data.clone(),
+        &pos,
+        None,
+        None,
+    );
+    let base_bytes = UpdateObject::create_creatures(vec![base_block], 0).to_bytes();
+
+    // `is_default_like_cpp` is false when `smooth_phasing` is present, and `disabled` is not serialized.
+    let mut guid_pkt = WorldPacket::new_empty();
+    guid_pkt.write_packed_guid(&replace_guid);
+    let packed_guid_len = guid_pkt.data().len();
+
+    let with_guid_extras = UnitCreateExtrasLikeCpp {
+        smooth_phasing: Some(wow_entities::SmoothPhasingInfoLikeCpp {
+            replace_object: Some(replace_guid),
+            replace_active: true,
+            stop_anim_kits: false,
+            disabled: false,
+        }),
+        ..Default::default()
+    };
+    assert!(!with_guid_extras.is_default_like_cpp());
+    let with_guid_block = UpdateObject::create_creature_block_with_extras_like_cpp(
+        data.clone(),
+        &pos,
+        None,
+        Some(with_guid_extras),
+    );
+    let with_guid_bytes = UpdateObject::create_creatures(vec![with_guid_block], 0).to_bytes();
+    assert_eq!(with_guid_bytes.len(), base_bytes.len() + 1 + packed_guid_len);
+    assert!(with_guid_bytes.windows(packed_guid_len).any(|w| w == guid_pkt.data()));
+
+    let disabled_same_bytes = UpdateObject::create_creatures(
+        vec![UpdateObject::create_creature_block_with_extras_like_cpp(
+            data.clone(),
+            &pos,
+            None,
+            Some(UnitCreateExtrasLikeCpp {
+                smooth_phasing: Some(wow_entities::SmoothPhasingInfoLikeCpp {
+                    replace_object: Some(replace_guid),
+                    replace_active: true,
+                    stop_anim_kits: false,
+                    disabled: true,
+                }),
+                ..Default::default()
+            }),
+        )],
+        0,
+    )
+    .to_bytes();
+    assert_eq!(disabled_same_bytes, with_guid_bytes);
+
+    let no_guid_bytes = UpdateObject::create_creatures(
+        vec![UpdateObject::create_creature_block_with_extras_like_cpp(
+            data,
+            &pos,
+            None,
+            Some(UnitCreateExtrasLikeCpp {
+                smooth_phasing: Some(wow_entities::SmoothPhasingInfoLikeCpp {
+                    replace_object: None,
+                    replace_active: false,
+                    stop_anim_kits: true,
+                    disabled: false,
+                }),
+                ..Default::default()
+            }),
+        )],
+        0,
+    )
+    .to_bytes();
+    assert_eq!(no_guid_bytes.len(), base_bytes.len() + 1);
+    // Bit 13 of the 18-bit CreateObjectBits (byte index 1, bit 0x04 MSB-first) flips in both payloads.
+    let diff_count = base_bytes
+        .iter()
+        .zip(no_guid_bytes.iter())
+        .take_while(|(a, b)| a == b)
+        .count();
+    assert!(diff_count < base_bytes.len());
+}

@@ -45,8 +45,9 @@ fn next_smart_conversation_low_guid() -> i64 {
 }
 
 /// C++ `SMART_ACTION_CREATE_CONVERSATION` (`143`, `SmartScript.cpp:2389-2406`,
-/// `Conversation.cpp:154-245`). Note: `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` filtering and
-/// `ScriptMgr::OnConversationCreate`/`Start` remain deferred.
+/// `Conversation.cpp:154-245`). Evaluates `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`) via
+/// `condition_meets_basic_like_cpp` (`WorldObject` target 0 only); player-snapshot condition types
+/// and `ScriptMgr::OnConversationCreate`/`Start` remain deferred.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_create_conversation_like_cpp(
     map_guard: &mut MapManager,
@@ -169,12 +170,27 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
             }
         }
 
+        let creator_world = map_entry
+            .map()
+            .get_typed_player(target_guid)
+            .map(|p| p.unit().world());
         let mut last_end = [0i32; TOTAL_LOCALES_LIKE_CPP];
         let mut lines = Vec::with_capacity(tpl.lines.len());
         for line in &tpl.lines {
             let Some(db2) = store.get_db2_line(line.id) else {
                 continue;
             };
+            // C++ `Conversation::Create` (`Conversation.cpp:182-185`).
+            if !creator_world.is_some_and(|w| {
+                wow_world_core::session::is_conversation_line_condition_met_like_cpp(
+                    catalogs.condition_store.as_deref(),
+                    catalogs.area_table_store.as_deref(),
+                    line.id,
+                    w,
+                )
+            }) {
+                continue;
+            }
             let mut start_default = 0u32;
             for (locale, slot_end) in last_end.iter_mut().enumerate() {
                 if locale == LOCALE_NONE_LIKE_CPP {
@@ -231,9 +247,8 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
 
 /// C++ `SMART_ACTION_BECOME_PERSONAL_CLONE_FOR_PLAYER` (`149`, `SmartScript.cpp:2469-2495`,
 /// `Object.cpp:2050-2065`). Note: `TempSummonType` `1..=4` schedule `forced_despawn_runtime`
-/// (with OOC-only `4` and full `1..=8` death/corpse lifecycle deferred) and the optional
-/// `SmoothPhasing` wire block bit remains deferred (visibility gating hides the original and
-/// reveals the clone).
+/// (with OOC-only `4` and full `1..=8` death/corpse lifecycle deferred); per-viewer `SmoothPhasing`
+/// wire payload (bit 13 + 3 bits + optional `PackedGuid`) is emitted in `write_creature_create_block`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_become_personal_clone_for_player_like_cpp(
     map_guard: &mut MapManager,

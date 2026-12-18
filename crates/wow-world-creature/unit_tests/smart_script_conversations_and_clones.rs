@@ -251,3 +251,93 @@ fn p2_98_equip_and_load_equipment_resolve_closest_creature() {
         54321
     );
 }
+
+#[test]
+fn p2_101_conversation_line_conditions_filter_lines_before_accumulating_durations() {
+    use wow_constants::conditions::{ConditionSourceType, ConditionType};
+    use wow_data::{Condition, ConditionEntriesByTypeStore};
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc = spawn_creature(&mut mgr, 9820, 1, Position::new(0.0, 0.0, 0.0, 0.0));
+    let p1 = spawn_player(&mut mgr, 301, Position::new(2.0, 2.0, 0.0, 0.0));
+    let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
+        [
+            ConversationLineEntryLikeCpp { id: 101, additional_duration_ms: 1_000, next_conversation_line_id: 102, ..Default::default() },
+            ConversationLineEntryLikeCpp { id: 102, additional_duration_ms: 700, next_conversation_line_id: 103, ..Default::default() },
+            ConversationLineEntryLikeCpp { id: 103, additional_duration_ms: 500, next_conversation_line_id: 0, ..Default::default() },
+        ],
+        [
+            ConversationLineTemplateLikeCpp { id: 101, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0 },
+            ConversationLineTemplateLikeCpp { id: 102, ui_camera_id: 2, actor_idx: 0, flags: 0, chat_type: 0 },
+            ConversationLineTemplateLikeCpp { id: 103, ui_camera_id: 3, actor_idx: 0, flags: 0, chat_type: 0 },
+        ],
+        [],
+        [ConversationTemplateRowLikeCpp {
+            id: 20,
+            first_line_id: 101,
+            texture_kit_id: 0,
+            flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
+            script_name: String::new(),
+        }],
+        |_| false,
+        |_| false,
+        |_| true,
+    ));
+    let mut conds = ConditionEntriesByTypeStore::default();
+    // Line 101 requires map 1 (unmet on map 0) -> skipped, must not advance `last_end`.
+    conds.add_condition_like_cpp(Condition {
+        source_type: ConditionSourceType::ConversationLine,
+        source_entry: 101,
+        condition_type: ConditionType::MapId,
+        condition_value1: 1,
+        ..Condition::default()
+    });
+    // Line 102: ElseGroup 0 fails (map 1), ElseGroup 1 passes (map 0) -> included at t = 0.
+    conds.add_condition_like_cpp(Condition {
+        source_type: ConditionSourceType::ConversationLine,
+        source_entry: 102,
+        else_group: 0,
+        condition_type: ConditionType::MapId,
+        condition_value1: 1,
+        ..Condition::default()
+    });
+    conds.add_condition_like_cpp(Condition {
+        source_type: ConditionSourceType::ConversationLine,
+        source_entry: 102,
+        else_group: 1,
+        condition_type: ConditionType::MapId,
+        condition_value1: 0,
+        ..Condition::default()
+    });
+    // Line 103: no condition -> included at t = 700.
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_conversations_like_cpp(store)
+        .with_condition_store_like_cpp(Arc::new(conds));
+    let target = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: vec![p1],
+    };
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 20, &target, &catalogs, &[], &mut summary);
+    assert_eq!(summary.state_mutations, 1);
+
+    let map = mgr.find_map(0, 0).unwrap().map();
+    let conv_guids = map.nearby_cell_guids_like_cpp(2.0, 2.0, 10.0).grid.conversations;
+    assert_eq!(conv_guids.len(), 1);
+    let conv_guid = *conv_guids.iter().next().unwrap();
+    map.with_conversation_like_cpp(conv_guid, |c| {
+        let ids_and_times: Vec<_> = c
+            .data()
+            .lines
+            .iter()
+            .map(|l| (l.conversation_line_id, l.start_time))
+            .collect();
+        assert_eq!(ids_and_times, vec![(102, 0), (103, 700)]);
+        assert_eq!(c.last_line_end_time(0), Some(1_200));
+        assert_eq!(c.line_start_time(0, 101), None);
+    })
+    .unwrap();
+}

@@ -45,6 +45,8 @@ pub struct UnitCreateExtrasLikeCpp {
     pub ranged_attack_power: i32,
     /// C++ `Unit::m_movementInfo.transport` when riding a vehicle seat or transport.
     pub transport: Option<TransportInfo>,
+    /// C++ `WorldObject::GetSmoothPhasing()->GetInfoForSeer(viewer)` (`Object.cpp:154-155`).
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl UnitCreateExtrasLikeCpp {
@@ -79,6 +81,7 @@ impl UnitCreateExtrasLikeCpp {
             && self.attack_power == 0
             && self.ranged_attack_power == 0
             && self.transport.is_none()
+            && self.smooth_phasing.is_none()
     }
 }
 
@@ -435,6 +438,7 @@ pub(in crate::packets::update) fn write_creature_create_block(
         || create_data.movement_anim_kit_id != 0
         || create_data.melee_anim_kit_id != 0;
     let has_vehicle = create_data.vehicle_id != 0;
+    let smooth_phasing = extras.and_then(|e| e.smooth_phasing);
     buf.write_bit(false); // 0: NoBirthAnim
     buf.write_bit(false); // 1: EnablePortals
     buf.write_bit(create_data.play_hover_anim); // 2: PlayHoverAnim
@@ -448,7 +452,7 @@ pub(in crate::packets::update) fn write_creature_create_block(
     buf.write_bit(false); // 10: Rotation
     buf.write_bit(false); // 11: AreaTrigger
     buf.write_bit(false); // 12: GameObject
-    buf.write_bit(false); // 13: SmoothPhasing
+    buf.write_bit(smooth_phasing.is_some()); // 13: SmoothPhasing
     buf.write_bit(false); // 14: ThisIsYou (false for creatures)
     buf.write_bit(false); // 15: SceneObject
     buf.write_bit(false); // 16: ActivePlayer (false for creatures)
@@ -470,6 +474,17 @@ pub(in crate::packets::update) fn write_creature_create_block(
         buf.write_uint16(create_data.ai_anim_kit_id);
         buf.write_uint16(create_data.movement_anim_kit_id);
         buf.write_uint16(create_data.melee_anim_kit_id);
+    }
+
+    if let Some(info) = smooth_phasing {
+        // C++ `Object::BuildMovementUpdate` (`Object.cpp:599-610`): `disabled` is serverside-only.
+        buf.write_bit(info.replace_active);
+        buf.write_bit(info.stop_anim_kits);
+        buf.write_bit(info.replace_object.is_some());
+        buf.flush_bits();
+        if let Some(replace_guid) = info.replace_object {
+            buf.write_packed_guid(&replace_guid);
+        }
     }
 
     // No ActivePlayer block (bit 16 = false)

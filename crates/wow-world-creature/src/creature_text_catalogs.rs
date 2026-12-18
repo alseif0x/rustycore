@@ -75,6 +75,8 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub scene_templates: Option<Arc<wow_data::SceneTemplateStoreLikeCpp>>,
     pub scene_script_packages: Option<Arc<wow_data::Db2IdStore>>,
     pub conversations: Option<Arc<wow_data::ConversationDataStoreLikeCpp>>,
+    pub condition_store: Option<Arc<wow_data::ConditionEntriesByTypeStore>>,
+    pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -104,6 +106,8 @@ impl Default for CreatureTextCatalogsLikeCpp {
             scene_templates: None,
             scene_script_packages: None,
             conversations: None,
+            condition_store: None,
+            area_table_store: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -144,6 +148,8 @@ impl CreatureTextCatalogsLikeCpp {
             scene_templates: None,
             scene_script_packages: None,
             conversations: None,
+            condition_store: None,
+            area_table_store: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -260,6 +266,24 @@ impl CreatureTextCatalogsLikeCpp {
         conversations: Arc<wow_data::ConversationDataStoreLikeCpp>,
     ) -> Self {
         self.conversations = Some(conversations);
+        self
+    }
+
+    #[must_use]
+    pub fn with_condition_store_like_cpp(
+        mut self,
+        condition_store: Arc<wow_data::ConditionEntriesByTypeStore>,
+    ) -> Self {
+        self.condition_store = Some(condition_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_area_table_store_like_cpp(
+        mut self,
+        area_table_store: Arc<wow_data::AreaTableStore>,
+    ) -> Self {
+        self.area_table_store = Some(area_table_store);
         self
     }
 
