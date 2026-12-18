@@ -269,6 +269,36 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!((s.shield_block_value_multiplier - 1.30_f32).abs() < 1e-5);
     assert_eq!(s.fall_damage_multiplier, 0.0_f32);
 
+    // Batch 16
+    assert!((s.water_breathing_multiplier - 1.0_f32).abs() < 1e-6);
+    assert_eq!(s.honor_gain_max_positive_pct, 0);
+    assert!(!s.remove_transmog_cost);
+    assert!((s.base_health_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.base_mana_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.environmental_damage_taken_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.bonus_armor_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.movement_force_magnitude_multiplier - 1.0_f32).abs() < 1e-6);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_WATER_BREATHING, 200);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT, -40);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT, 25);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_HONOR_GAIN_PCT, 15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_REMOVE_TRANSMOG_COST, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BASE_HEALTH_PCT, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BASE_MANA_PCT, -20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, -50);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN, 20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BONUS_ARMOR_PCT, 15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MOVEMENT_FORCE_MAGNITUDE, -200);
+    assert!((s.water_breathing_multiplier - 3.0_f32).abs() < 1e-5);
+    assert_eq!(s.honor_gain_max_positive_pct, 25);
+    assert!(s.remove_transmog_cost);
+    assert!((s.base_health_multiplier - 1.10_f32).abs() < 1e-5);
+    assert!((s.base_mana_multiplier - 0.80_f32).abs() < 1e-5);
+    assert!((s.environmental_damage_taken_multiplier - 0.60_f32).abs() < 1e-5);
+    assert!((s.bonus_armor_multiplier - 1.15_f32).abs() < 1e-5);
+    assert_eq!(s.movement_force_magnitude_multiplier, 0.0_f32);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

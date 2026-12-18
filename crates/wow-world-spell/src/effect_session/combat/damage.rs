@@ -38,7 +38,10 @@ pub async fn apply_effect_environmental_damage_like_cpp<H: SpellEffectHostLikeCp
         return;
     }
 
-    let damage = u32::try_from(effect.effect_base_points.max(0)).unwrap_or(0);
+    let base_damage = u32::try_from(effect.effect_base_points.max(0)).unwrap_or(0);
+    let damage = host
+        .hub_ref()
+        .apply_environmental_damage_taken_auras_like_cpp(base_damage);
     let Ok(_) = crate::SpellClickHostLikeCpp::apply_native_player_damage_like_cpp(
         host,
         damage,
