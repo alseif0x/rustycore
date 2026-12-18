@@ -28,6 +28,7 @@ mod aura_state;
 mod duration;
 mod mount;
 mod periodic_and_cc;
+mod power_cost_auras;
 mod proc_engine;
 mod publication;
 mod selected_caster;
@@ -44,7 +45,7 @@ mod selected_visual;
 mod sources;
 mod wotlk_aura_effects;
 pub use wotlk_aura_effects::WotlkAuraEffectSummaryLikeCpp;
-pub(crate) use wotlk_aura_effects::adjust_spell_power_costs_for_player_auras_like_cpp;
+pub(crate) use power_cost_auras::adjust_spell_power_costs_for_player_auras_like_cpp;
 
 pub use application::*;
 pub use aura_state::*;

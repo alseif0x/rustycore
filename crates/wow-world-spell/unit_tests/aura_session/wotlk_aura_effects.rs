@@ -242,9 +242,13 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
 
 #[test]
 fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
+    use std::collections::HashMap;
     use std::time::Instant;
+    use super::super::adjust_spell_power_costs_for_player_auras_like_cpp;
+    use wow_constants::PowerType;
     use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
-    use wow_entities::RepresentedAuraEffectAmountLikeCpp;
+    use wow_data::{SpellPowerCostLikeCpp, SpellStore};
+    use wow_entities::{AuraApplicationLikeCpp, RepresentedAuraEffectAmountLikeCpp};
 
     const SCHOOL_FIRE: i32 = 0x04;
     const SCHOOL_FROST: i32 = 0x10;
