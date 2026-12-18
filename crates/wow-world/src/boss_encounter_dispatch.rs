@@ -60,7 +60,7 @@ use wow_world_creature::{
     AdmittedCreatureExecutionLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSpeakerLikeCpp, MapPlayerCombatCallback, NativePlayerDeathFailure,
     PostLifecycleTalksHookLikeCpp, SharedCreatureExecutionLeaseLikeCpp,
-    SmartScriptPendingCastLikeCpp, creature_ai_talk_like_cpp,
+    SmartScriptPendingCastLikeCpp, SmartScriptTriggeredGameEventLikeCpp, creature_ai_talk_like_cpp,
     execute_smart_pending_casts_like_cpp, summon_temporary_creature_like_cpp,
 };
 use wow_world_instances::{
@@ -125,21 +125,78 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
 /// [`BossEncounterActionLikeCpp`] `Talk` and `CastSpell` actions from `wow-world-instances`.
 #[must_use]
 pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLikeCpp {
-    Arc::new(|catalogs, manager, snapshot_recipients, creature_names| {
-        let pending = drain_pending_boss_encounter_actions_like_cpp();
-        if pending.is_empty() {
-            return Vec::new();
-        }
-        let (deliveries, _casts) = collect_boss_encounter_action_deliveries_like_cpp(
-            catalogs,
-            manager,
-            global_active_boss_encounter_registry_like_cpp(),
-            snapshot_recipients,
-            creature_names,
-            pending,
+    Arc::new(
+        |catalogs, manager, snapshot_recipients, creature_names, _admitted_diff_ms, smart_summary| {
+            let pending = drain_pending_boss_encounter_actions_like_cpp();
+            let deliveries = if pending.is_empty() {
+                Vec::new()
+            } else {
+                let (deliveries, _casts) = collect_boss_encounter_action_deliveries_like_cpp(
+                    catalogs,
+                    manager,
+                    global_active_boss_encounter_registry_like_cpp(),
+                    snapshot_recipients,
+                    creature_names,
+                    pending,
+                );
+                deliveries
+            };
+            if let Some(summary) = smart_summary {
+                drain_smart_triggered_game_events_like_cpp(
+                    catalogs,
+                    manager,
+                    &summary.triggered_game_events,
+                );
+            }
+            deliveries
+        },
+    )
+}
+
+fn drain_smart_triggered_game_events_like_cpp(
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    manager: &SharedCanonicalMapManager,
+    events: &[SmartScriptTriggeredGameEventLikeCpp],
+) {
+    if events.is_empty() {
+        return;
+    }
+    let catalog = catalogs.criteria_tree_catalog.as_deref();
+    let prepared: Vec<(u16, u32, u32, Option<ObjectGuid>, Vec<ObjectGuid>)> = events
+        .iter()
+        .filter(|ev| ev.event_id != 0 && ev.instance_id != 0)
+        .map(|ev| {
+            let players = if ev.source_guid.is_none() {
+                manager
+                    .lock()
+                    .ok()
+                    .and_then(|g| {
+                        g.find_map(u32::from(ev.map_id), ev.instance_id).map(|m| {
+                            m.map()
+                                .typed_combat_unit_guids_like_cpp()
+                                .into_iter()
+                                .filter(ObjectGuid::is_player)
+                                .collect()
+                        })
+                    })
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            (ev.map_id, ev.instance_id, ev.event_id, ev.source_guid, players)
+        })
+        .collect();
+    for (map_id, instance_id, event_id, source_guid, players) in prepared {
+        let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
+        let _ = instance_script_trigger_game_event_like_cpp(
+            map_id,
+            instance_id,
+            event_id,
+            source_guid,
+            &players,
+            catalog,
         );
-        deliveries
-    })
+    }
 }
 
 async fn persist_newly_done_maps_like_cpp(

@@ -47,6 +47,15 @@ pub fn step_creature_movement_on_view_like_cpp(
         // leaving the client with a dead model that continues to move.
         return None;
     }
+    if creature
+        .creature
+        .unit()
+        .subsystems()
+        .motion
+        .is_current_movement_paused_like_cpp()
+    {
+        return None;
+    }
 
     if creature.state() == wow_entities::CreatureAiState::Returning {
         // C++ `HomeMovementGenerator<Creature>::SetTargetLocation` launches

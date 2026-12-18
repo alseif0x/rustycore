@@ -110,6 +110,16 @@ pub struct SmartScriptPendingCastLikeCpp {
     pub invoker_guid: Option<ObjectGuid>,
 }
 
+/// Deferred `SMART_ACTION_TRIGGER_GAME_EVENT` (`150`) emitted for instance dispatch outside `wow-world-creature`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmartScriptTriggeredGameEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub event_id: u32,
+    pub source_guid: Option<ObjectGuid>,
+    pub target_guid: Option<ObjectGuid>,
+}
+
 /// Summary of SmartAI events and actions executed for one admitted creature tick.
 #[derive(Debug, Clone, Default)]
 pub struct SmartScriptTickSummaryLikeCpp {
@@ -121,6 +131,7 @@ pub struct SmartScriptTickSummaryLikeCpp {
     pub pending_casts: Vec<SmartScriptPendingCastLikeCpp>,
     pub instance_data_events:
         Vec<crate::smart_script_go_and_world_actions::SmartScriptInstanceDataEventLikeCpp>,
+    pub triggered_game_events: Vec<SmartScriptTriggeredGameEventLikeCpp>,
     pub pending_teleports:
         Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingTeleportLikeCpp>,
     pub pending_player_actions:

@@ -411,6 +411,22 @@ pub enum SmartActionOutput {
         force: bool,
         target: SmartTargetSpec,
     },
+    SetIngamePhaseGroup {
+        phase_group_id: u32,
+        apply: bool,
+        target: SmartTargetSpec,
+    },
+    CrossCast {
+        spell_id: u32,
+        cast_flags: u32,
+        caster_target: SmartTargetSpec,
+        target: SmartTargetSpec,
+    },
+    TriggerGameEvent {
+        event_id: u32,
+        use_sai_target_as_source: bool,
+        target: SmartTargetSpec,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

@@ -373,5 +373,25 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     assert_eq!(s_die.died, 1);
     assert_eq!(count_adds(), 0);
 
+    // 4. SmartAI TriggerGameEvent drained via post-lifecycle hook even when boss actions are empty.
+    let other_player = ObjectGuid::create_player(1, 88);
+    let mut smart = wow_world_creature::SmartScriptTickSummaryLikeCpp::default();
+    smart
+        .triggered_game_events
+        .push(wow_world_creature::SmartScriptTriggeredGameEventLikeCpp {
+            map_id,
+            instance_id,
+            event_id: 10_286,
+            source_guid: Some(other_player),
+            target_guid: Some(loken_guid),
+        });
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp();
+    let _ = hook(&catalogs, &manager, &Vec::new, None, 0, Some(&smart));
+    assert_eq!(
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        Some(180_000)
+    );
+    assert!(instance_script_triggered_events_like_cpp(map_id, instance_id).contains(&(10_286, Some(other_player))));
+
     instance_script_clear_like_cpp(map_id, instance_id);
 }

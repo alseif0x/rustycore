@@ -134,7 +134,8 @@ pub use creature_text_runtime::{
 };
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
-    SmartScriptTickSummaryLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
+    SmartScriptTickSummaryLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
+    run_admitted_creature_smart_scripts_like_cpp,
 };
 pub use smart_script_go_and_world_actions::{
     SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
