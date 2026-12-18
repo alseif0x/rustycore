@@ -6,10 +6,15 @@
 //! SmartAI visual, environment, phase, movement-state, respawn, and equipment
 //! action executors split from `smart_script_go_and_world_actions.rs` (`L7` / `#48`).
 
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
 use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
 use wow_core::{ObjectGuid, Position};
 use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp, PhaseGroupStore, PhaseStore};
-use wow_entities::{BASE_MOVE_SPEED, MovementGeneratorType, MovementSlot, VisibleItemValues};
+use wow_entities::{
+    BASE_MOVE_SPEED, CreatureAiState, MovementGeneratorType, MovementSlot, VisibleItemValues,
+};
 use wow_map::{MapManager, SpawnObjectType};
 use wow_packet::ServerPacket;
 use wow_packet::packets::misc::{OverrideLight, TriggerCinematic, TriggerMovie, Weather};
@@ -23,8 +28,8 @@ use crate::smart_script_go_and_world_actions::{
     resolve_gameobject_targets_like_cpp, resolve_unit_targets_like_cpp,
 };
 use crate::smart_script_runtime::{
-    SmartScriptPendingCastLikeCpp, SmartScriptTickSummaryLikeCpp,
-    SmartScriptTriggeredGameEventLikeCpp,
+    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
+    SmartScriptTickSummaryLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
 use crate::smart_script_world_actions::{push_packet_to_player, resolve_player_targets};
 
@@ -157,52 +162,19 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
             apply,
             target,
         } => {
-            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                let mut mutated = false;
-                let targets = resolve_world_object_targets_like_cpp(
-                    map_entry.map(),
-                    guid,
-                    map_id,
-                    instance_id,
-                    &target,
-                    recipients,
-                );
-                for target_guid in targets {
-                    let update_ps = |ps: &mut wow_entities::PhaseShift| -> bool {
-                        if apply {
-                            ps.insert(phase_id);
-                            true
-                        } else {
-                            ps.remove_phase_like_cpp(phase_id)
-                        }
-                    };
-                    if target_guid.is_creature() {
-                        if map_entry
-                            .map_mut()
-                            .with_creature_mut_like_cpp(target_guid, |c| {
-                                update_ps(c.unit_mut().world_mut().phase_shift_mut())
-                            })
-                            .unwrap_or(false)
-                        {
-                            mutated = true;
-                        }
-                    } else if target_guid.is_game_object() {
-                        if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(target_guid)
-                            && update_ps(go.world_mut().phase_shift_mut())
-                        {
-                            mutated = true;
-                        }
-                    } else if target_guid.is_player()
-                        && let Some(p) = map_entry.map_mut().get_typed_player_mut(target_guid)
-                        && update_ps(p.unit_mut().world_mut().phase_shift_mut())
-                    {
-                        mutated = true;
-                    }
-                }
-                if mutated {
-                    summary.state_mutations += 1;
-                }
-            }
+            apply_smart_phase_id_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                phase_id,
+                apply,
+                &target,
+                None,
+                recipients,
+                deliveries,
+                summary,
+            );
             None
         }
         SmartActionOutput::SetHealthRegen { enabled, target } => {
@@ -564,6 +536,117 @@ fn resolve_world_object_targets_like_cpp(
     }
 }
 
+fn push_player_phase_shift_change_like_cpp(
+    player_guid: ObjectGuid,
+    phase_shift: &wow_entities::PhaseShift,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    // C++ `PhasingHandler::UpdateVisibilityIfNeeded` (`PhasingHandler.cpp:686-701`) and
+    // `Opcodes.cpp:1876`: send `SMSG_PHASE_SHIFT_CHANGE` (`0x2578`, `CONNECTION_TYPE_INSTANCE`)
+    // only to the mutated player when its phase shift actually changed.
+    if let Ok(pkt) =
+        wow_world_core::phasing::phase_shift_change_for_player_like_cpp(player_guid, phase_shift)
+    {
+        push_packet_to_player(player_guid, pkt.to_bytes(), recipients, deliveries);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_phase_mutation_to_targets_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+    apply_to_obj: impl Fn(&mut wow_entities::WorldObject) -> bool,
+) {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    let targets = resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    );
+    let mut mutated = false;
+    for target_guid in targets {
+        let changed = if target_guid.is_creature() {
+            map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(target_guid, |c| apply_to_obj(c.unit_mut().world_mut()))
+                .unwrap_or(false)
+        } else if target_guid.is_game_object() {
+            map_entry
+                .map_mut()
+                .get_typed_game_object_mut(target_guid)
+                .is_some_and(|go| apply_to_obj(go.world_mut()))
+        } else if target_guid.is_player()
+            && let Some(p) = map_entry.map_mut().get_typed_player_mut(target_guid)
+        {
+            let changed = apply_to_obj(p.unit_mut().world_mut());
+            if changed {
+                push_player_phase_shift_change_like_cpp(
+                    target_guid,
+                    p.unit().world().phase_shift(),
+                    recipients,
+                    deliveries,
+                );
+            }
+            changed
+        } else {
+            false
+        };
+        mutated |= changed;
+    }
+    if mutated {
+        summary.state_mutations += 1;
+    }
+}
+
+/// C++ `SMART_ACTION_SET_INGAME_PHASE_ID` (`44`, `SmartScript.cpp:1092-1102`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_phase_id_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    phase_id: u32,
+    apply: bool,
+    target: &SmartTargetSpec,
+    phase_store: Option<&PhaseStore>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    static EMPTY_PHASE_STORE: OnceLock<PhaseStore> = OnceLock::new();
+    let store = phase_store.unwrap_or_else(|| EMPTY_PHASE_STORE.get_or_init(|| PhaseStore::from_entries([])));
+    apply_phase_mutation_to_targets_like_cpp(
+        map_guard,
+        map_id,
+        instance_id,
+        guid,
+        target,
+        recipients,
+        deliveries,
+        summary,
+        |obj| {
+            if apply {
+                wow_world_core::phasing::add_object_phase_like_cpp(obj, store, phase_id, true)
+                    .changed
+            } else {
+                wow_world_core::phasing::remove_phase_like_cpp(obj, phase_id, true).changed
+            }
+        },
+    );
+}
+
 /// C++ `SMART_ACTION_SET_INGAME_PHASE_GROUP` (`16`, `SmartScript.cpp:1103-1113`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_phase_group_like_cpp(
@@ -577,6 +660,7 @@ pub(crate) fn apply_smart_phase_group_like_cpp(
     phase_store: Option<&PhaseStore>,
     phase_group_store: Option<&PhaseGroupStore>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
     let Some(group_store) = phase_group_store else {
@@ -585,64 +669,115 @@ pub(crate) fn apply_smart_phase_group_like_cpp(
     if phase_group_id == 0 || (apply && phase_store.is_none()) {
         return;
     }
+    apply_phase_mutation_to_targets_like_cpp(
+        map_guard,
+        map_id,
+        instance_id,
+        guid,
+        target,
+        recipients,
+        deliveries,
+        summary,
+        |obj| {
+            if apply {
+                let Some(p_store) = phase_store else {
+                    return false;
+                };
+                wow_world_core::phasing::add_object_phase_group_like_cpp(
+                    obj,
+                    p_store,
+                    group_store,
+                    phase_group_id,
+                    true,
+                )
+                .is_some_and(|u| u.changed)
+            } else {
+                wow_world_core::phasing::remove_phase_group_like_cpp(
+                    obj,
+                    group_store,
+                    phase_group_id,
+                    true,
+                )
+                .is_some_and(|u| u.changed)
+            }
+        },
+    );
+}
+
+/// C++ `SMART_ACTION_START_CLOSEST_WAYPOINT` (`113`, `SmartScript.cpp:2051-2090`).
+/// Preserves C++'s outer `distanceToClosest`/`closest` accumulator across `targets`,
+/// 3D `GetDistance` (`(exact_dist - combat_reach).max(0.0)`), and strict `<` tie-breaking.
+/// Matches `SmartAI::StartPath` (`SmartAI.cpp:48-75`), which starts `MovePath(path, true)`
+/// without forwarding `nodeId` to `WaypointMovementGenerator`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_start_closest_waypoint_like_cpp(
+    map_guard: &mut MapManager,
+    state: &CreatureSmartScriptRuntimeStateLikeCpp,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    path_ids: [u32; 7],
+    target: &SmartTargetSpec,
+    waypoint_paths: Option<&BTreeMap<u32, wow_movement::WaypointPath>>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(paths) = waypoint_paths else {
+        return;
+    };
+    let candidates: Vec<u32> = path_ids.into_iter().filter(|&id| id != 0).collect();
+    if candidates.is_empty() {
+        return;
+    }
     let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
         return;
     };
-    let targets = resolve_world_object_targets_like_cpp(
-        map_entry.map(),
-        guid,
-        map_id,
-        instance_id,
-        target,
-        recipients,
-    );
-    let mut mutated = false;
-    let apply_to_obj = |obj: &mut wow_entities::WorldObject| -> bool {
-        if apply {
-            let Some(p_store) = phase_store else {
-                return false;
-            };
-            wow_world_core::phasing::add_object_phase_group_like_cpp(
-                obj,
-                p_store,
-                group_store,
-                phase_group_id,
-                true,
-            )
-            .is_some_and(|u| u.changed)
-        } else {
-            wow_world_core::phasing::remove_phase_group_like_cpp(
-                obj,
-                group_store,
-                phase_group_id,
-                true,
-            )
-            .is_some_and(|u| u.changed)
+    let mut distance_to_closest = f32::MAX;
+    let mut closest: Option<(u32, u32)> = None;
+    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    {
+        if !target_guid.is_creature() || state.get(map_id, instance_id, target_guid).is_none() {
+            continue;
         }
-    };
-    for target_guid in targets {
-        let changed = if target_guid.is_creature() {
-            map_entry
-                .map_mut()
-                .with_creature_mut_like_cpp(target_guid, |c| apply_to_obj(c.unit_mut().world_mut()))
-                .unwrap_or(false)
-        } else if target_guid.is_game_object() {
-            map_entry
-                .map_mut()
-                .get_typed_game_object_mut(target_guid)
-                .is_some_and(|go| apply_to_obj(go.world_mut()))
-        } else if target_guid.is_player() {
-            map_entry
-                .map_mut()
-                .get_typed_player_mut(target_guid)
-                .is_some_and(|p| apply_to_obj(p.unit_mut().world_mut()))
-        } else {
-            false
+        let Some((pos, reach)) = map_entry
+            .map()
+            .get_typed_creature(target_guid)
+            .map(|c| (c.position(), c.unit().data().combat_reach))
+        else {
+            continue;
         };
-        mutated |= changed;
-    }
-    if mutated {
-        summary.state_mutations += 1;
+        for &path_id in &candidates {
+            let Some(path) = paths.get(&path_id) else {
+                continue;
+            };
+            for node in &path.nodes {
+                let dx = pos.x - node.position.x;
+                let dy = pos.y - node.position.y;
+                let dz = pos.z - node.position.z;
+                let dist = ((dx * dx + dy * dy + dz * dz).sqrt() - reach).max(0.0);
+                if dist < distance_to_closest {
+                    distance_to_closest = dist;
+                    closest = Some((path_id, node.id));
+                }
+            }
+        }
+        if let Some((path_id, _node_id)) = closest
+            && map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(target_guid, |c| {
+                    c.load_path_like_cpp(path_id);
+                    c.set_default_movement_type_runtime_like_cpp(MovementGeneratorType::Waypoint);
+                    c.runtime_like_cpp_mut().active_waypoint_generator = None;
+                    if c.state() == CreatureAiState::WalkingWaypoint {
+                        c.set_ai_state(CreatureAiState::Idle);
+                    }
+                    c.sync_runtime_motion_master_like_cpp();
+                    true
+                })
+                .unwrap_or(false)
+        {
+            summary.state_mutations += 1;
+        }
     }
 }
 

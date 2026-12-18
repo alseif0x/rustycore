@@ -620,3 +620,153 @@ fn p2_86_phase_group_cross_cast_and_trigger_game_event() {
     assert_eq!((summary.triggered_game_events[0].source_guid, summary.triggered_game_events[0].target_guid), (Some(player_guid), Some(src_guid)));
     assert_eq!((summary.triggered_game_events[1].source_guid, summary.triggered_game_events[1].target_guid), (Some(src_guid), Some(player_guid)));
 }
+
+#[test]
+fn p2_89_closest_waypoint_activate_taxi_and_phase_flags_sync() {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+    use wow_ai::{SmartActionType, SmartScriptHolder, SmartScriptStore, SmartScriptType};
+    use wow_data::phase::PHASE_ENTRY_FLAG_PERSONAL;
+    use wow_data::{PhaseEntry, PhaseStore};
+    use wow_entities::{CreatureAiState, MovementGeneratorType};
+    use wow_movement::{WaypointNode, WaypointPath};
+    use crate::smart_script_go_and_world_actions::SmartScriptPendingPlayerActionLikeCpp;
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc_a = ObjectGuid::create_creature_like_cpp(0, 0, 8901, 1);
+    let npc_no_ai = ObjectGuid::create_creature_like_cpp(0, 0, 8902, 2);
+    let npc_far = ObjectGuid::create_creature_like_cpp(0, 0, 8903, 3);
+    let player_guid = ObjectGuid::create_player(0, 8904);
+
+    let mut ca = make_creature(npc_a, 8901, Position::new(0.0, 0.0, 10.0, 0.0));
+    ca.unit_mut().set_combat_reach(2.0);
+    ca.set_ai_state(CreatureAiState::WalkingWaypoint);
+    let cb = make_creature(npc_no_ai, 8902, Position::new(0.0, 0.0, 0.0, 0.0));
+    let mut cc = make_creature(npc_far, 8903, Position::new(0.0, 0.0, 100.0, 0.0));
+    cc.unit_mut().set_combat_reach(2.0);
+    let mut player = Player::new(Some(1), false);
+    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player.unit_mut().world_mut().set_map(0, 0).unwrap();
+    player.unit_mut().world_mut().relocate(Position::new(1.0, 0.0, 10.0, 0.0));
+
+    {
+        let map = mgr.create_world_map(0, 0);
+        for rec in [
+            MapObjectRecord::new_creature(ca).unwrap(),
+            MapObjectRecord::new_creature(cb).unwrap(),
+            MapObjectRecord::new_creature(cc).unwrap(),
+            MapObjectRecord::new_player(player).unwrap(),
+        ] {
+            map.map_mut().add_map_object_record_to_map_like_cpp(rec).unwrap();
+        }
+    }
+
+    let mut paths = BTreeMap::new();
+    // Path 10 is directly below npc_a (3D dist 10, minus reach 2 = 8; 2D would be 0).
+    paths.insert(10, WaypointPath::new(10, vec![WaypointNode::new(1, 0.0, 0.0, 0.0)]));
+    // Path 20 & 30: exact dist 6 and 9; path 25 ties path 20 at exact dist 6.
+    paths.insert(20, WaypointPath::new(20, vec![WaypointNode::new(1, 6.0, 0.0, 10.0)]));
+    paths.insert(25, WaypointPath::new(25, vec![WaypointNode::new(1, 0.0, 6.0, 10.0)]));
+    paths.insert(30, WaypointPath::new(30, vec![WaypointNode::new(1, 0.0, 9.0, 10.0)]));
+    paths.insert(40, WaypointPath::new(40, Vec::new()));
+
+    let dummy = |entry: i64| SmartScriptHolder {
+        entry_or_guid: entry, source_type: SmartScriptType::Creature, event_id: 1, link: 0,
+        difficulties: Vec::new(), event_type: SmartEventType::AiInit as u8, event_phase_mask: 0,
+        event_chance: 100, event_flags: 0, event_params: [0; 5], event_param_string: String::new(),
+        action_type: SmartActionType::None as u8, action_params: [0; 7],
+        target_type: SmartTargetType::Self_ as u8, target_params: [0; 4],
+        target_x: 0.0, target_y: 0.0, target_z: 0.0, target_o: 0.0,
+    };
+    let script_store = SmartScriptStore::from_rows(vec![dummy(8901), dummy(8903)]);
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    state.ensure_runtime((0, 0, npc_a), 8901, 1, &script_store);
+    state.ensure_runtime((0, 0, npc_far), 8903, 3, &script_store);
+
+    let phase_store = Arc::new(PhaseStore::from_entries([PhaseEntry {
+        id: 180,
+        flags: PHASE_ENTRY_FLAG_PERSONAL,
+    }]));
+    let group_store = Arc::new(wow_data::PhaseGroupStore::from_entries(&phase_store, []));
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_phase_stores_like_cpp(phase_store, group_store)
+        .with_waypoint_paths_like_cpp(Arc::new(paths));
+    let mut deliveries = Vec::new();
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+
+    // 1. StartClosestWaypoint: skips 0/missing/empty and npc_no_ai, uses 3D dist (20 beats 10),
+    // keeps strict `<` tie-break (20 beats 25), resets WalkingWaypoint -> Idle, and preserves
+    // C++'s outer accumulator so npc_far also receives path 20.
+    let stored = SmartTargetSpec {
+        target_type: SmartTargetType::Stored, params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0), invoker: None,
+        stored: vec![npc_no_ai, npc_a, npc_far],
+    };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::StartClosestWaypoint { path_ids: [0, 99, 40, 10, 20, 25, 30], target: stored },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let map = mgr.find_map(0, 0).unwrap().map();
+        let a = map.get_typed_creature(npc_a).unwrap();
+        assert_eq!(a.waypoint_path_id_like_cpp(), 20);
+        assert_eq!(a.default_movement_type(), MovementGeneratorType::Waypoint);
+        assert_eq!(a.state(), CreatureAiState::Idle);
+        assert_eq!(map.get_typed_creature(npc_no_ai).unwrap().waypoint_path_id_like_cpp(), 0);
+        assert_eq!(map.get_typed_creature(npc_far).unwrap().waypoint_path_id_like_cpp(), 20);
+    }
+
+    // 2. Large combat_reach clamps both path 30 (9) and path 20 (6) to 0.0; strict `<` keeps first (30).
+    mgr.find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(npc_a, |c| {
+        c.unit_mut().set_combat_reach(10.0);
+    });
+    let self_target = SmartTargetSpec {
+        target_type: SmartTargetType::Self_, params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0), invoker: Some(player_guid), stored: Vec::new(),
+    };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::StartClosestWaypoint { path_ids: [30, 20, 0, 0, 0, 0, 0], target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_a).unwrap().waypoint_path_id_like_cpp(), 30);
+
+    // 3. ActivateTaxi skips 0 and queues non-zero taxi_path_id for player invoker.
+    let inv_target = SmartTargetSpec { target_type: SmartTargetType::ActionInvoker, ..self_target };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::ActivateTaxi { taxi_path_id: 0, target: inv_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::ActivateTaxi { taxi_path_id: 584, target: inv_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(
+        summary.pending_player_actions,
+        vec![SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi { player_guid, taxi_path_id: 584 }]
+    );
+
+    // 4. SetIngamePhaseId applies PHASE_ENTRY_FLAG_PERSONAL & personal_guid; duplicate add is no-op.
+    let m_before = summary.state_mutations;
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::SetIngamePhaseId { phase_id: 180, apply: true, target: inv_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.state_mutations, m_before + 1);
+    {
+        let ps = mgr.find_map(0, 0).unwrap().map().get_typed_player(player_guid).unwrap().unit().world().phase_shift();
+        assert!(ps.has_phase_like_cpp(180));
+        assert!(ps.has_personal_phase_like_cpp());
+        assert_eq!(ps.personal_guid_like_cpp(), player_guid);
+    }
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_a,
+        SmartActionOutput::SetIngamePhaseId { phase_id: 180, apply: true, target: inv_target },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.state_mutations, m_before + 1);
+}

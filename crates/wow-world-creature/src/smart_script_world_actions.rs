@@ -647,6 +647,26 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             );
             None
         }
+        SmartActionOutput::SetIngamePhaseId {
+            phase_id,
+            apply,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_phase_id_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                phase_id,
+                apply,
+                &target,
+                catalogs.phase_store.as_deref(),
+                recipients,
+                deliveries,
+                summary,
+            );
+            None
+        }
         SmartActionOutput::SetIngamePhaseGroup {
             phase_group_id,
             apply,
@@ -662,6 +682,22 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 &target,
                 catalogs.phase_store.as_deref(),
                 catalogs.phase_group_store.as_deref(),
+                recipients,
+                deliveries,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::StartClosestWaypoint { path_ids, target } => {
+            crate::smart_script_world_effects::apply_smart_start_closest_waypoint_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                guid,
+                path_ids,
+                &target,
+                catalogs.waypoint_paths.as_deref(),
                 recipients,
                 summary,
             );

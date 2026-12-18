@@ -432,3 +432,17 @@ fn p2_86_actions_emit_expected_outputs_including_cross_cast_stored_casters() {
     ));
     assert!(matches!(emitted[3], SmartActionOutput::TriggerGameEvent { event_id: 10_286, use_sai_target_as_source: true, .. }));
 }
+
+#[test]
+fn p2_89_actions_emit_expected_outputs() {
+    let mut wp = row(503, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::StartClosestWaypoint);
+    wp.action_params = [10, 0, 20, 30, 0, 0, 40];
+    let mut taxi = row(503, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::ActivateTaxi);
+    taxi.action_params = [584, 0, 0, 0, 0, 0, 0];
+    let store = SmartScriptStore::from_rows(vec![wp, taxi]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(503, SmartScriptType::Creature), 1);
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    assert_eq!(emitted.len(), 2);
+    assert!(matches!(emitted[0], SmartActionOutput::StartClosestWaypoint { path_ids: [10, 0, 20, 30, 0, 0, 40], .. }));
+    assert!(matches!(emitted[1], SmartActionOutput::ActivateTaxi { taxi_path_id: 584, .. }));
+}

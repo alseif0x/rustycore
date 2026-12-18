@@ -712,3 +712,107 @@ fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
 
     instance_script_clear_like_cpp(map_id, instance_id);
 }
+
+#[test]
+fn smart_phase_id_and_group_deliver_phase_shift_change_only_to_mutated_player() {
+    use wow_ai::{
+        SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType,
+        SmartTargetType,
+    };
+    use wow_data::phase::PHASE_ENTRY_FLAG_PERSONAL;
+    use wow_data::{PhaseEntry, PhaseGroupStore, PhaseStore, PhaseXPhaseGroupEntry};
+    use wow_world_core::session::mailbox::CreatureAttackStartLikeCppCommand;
+    use wow_world_creature::{
+        AdmittedCreatureCombatPhasesOutcomeLikeCpp, CreatureExecutionAdmissionLikeCpp,
+        CreatureExecutionOwnerLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
+    };
+
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let p1 = register_player(
+        &manager, &registry, ObjectGuid::create_player(1, 8901), "Phased", "enUS", 1, 0,
+        Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let p2 = register_player(
+        &manager, &registry, ObjectGuid::create_player(1, 8902), "Bystander", "enUS", 1, 0,
+        Position::new(2.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let c1_guid = ObjectGuid::create_creature_like_cpp(0, 0, 98_901, 98_901);
+    let c2_guid = ObjectGuid::create_creature_like_cpp(0, 0, 98_902, 98_902);
+    {
+        let mut mgr = manager.lock().unwrap();
+        let map = mgr.create_world_map(0, 0);
+        for (guid, entry, spawn_id) in [(c1_guid, 98_901, 98_901), (c2_guid, 98_902, 98_902)] {
+            let mut c = Creature::new(false);
+            c.unit_mut().world_mut().object_mut().create(guid);
+            c.unit_mut().world_mut().object_mut().set_entry(entry);
+            c.unit_mut().world_mut().set_map(0, 0).unwrap();
+            c.unit_mut().world_mut().relocate(Position::new(1.0, 0.0, 0.0, 0.0));
+            c.set_spawn_id(spawn_id);
+            map.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap()).unwrap();
+        }
+    }
+    let row = |entry: i64, id: u32, act: SmartActionType, p0: u32, tgt: SmartTargetType| SmartScriptHolder {
+        entry_or_guid: entry, source_type: SmartScriptType::Creature, event_id: id, link: 0,
+        difficulties: Vec::new(), event_type: SmartEventType::Aggro as u8, event_phase_mask: 0,
+        event_chance: 100, event_flags: 0, event_params: [0; 5], event_param_string: String::new(),
+        action_type: act as u8, action_params: [p0, 1, 0, 0, 0, 0, 0],
+        target_type: tgt as u8, target_params: [0; 4],
+        target_x: 0.0, target_y: 0.0, target_z: 0.0, target_o: 0.0,
+    };
+    let scripts = Arc::new(SmartScriptStore::from_rows(vec![
+        row(98_901, 1, SmartActionType::SetIngamePhaseId, 180, SmartTargetType::ActionInvoker),
+        row(98_901, 2, SmartActionType::SetIngamePhaseId, 180, SmartTargetType::ActionInvoker),
+        row(98_901, 3, SmartActionType::SetIngamePhaseGroup, 55, SmartTargetType::Self_),
+        row(98_902, 1, SmartActionType::SetIngamePhaseGroup, 55, SmartTargetType::ActionInvoker),
+        row(98_902, 2, SmartActionType::SetIngamePhaseGroup, 55, SmartTargetType::ActionInvoker),
+    ]));
+    let phase_store = Arc::new(PhaseStore::from_entries([
+        PhaseEntry { id: 180, flags: PHASE_ENTRY_FLAG_PERSONAL },
+        PhaseEntry { id: 181, flags: 0 },
+    ]));
+    let group_store = Arc::new(PhaseGroupStore::from_entries(
+        &phase_store,
+        [PhaseXPhaseGroupEntry { id: 1, phase_id: 181, phase_group_id: 55 }],
+    ));
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_smart_scripts_like_cpp(scripts)
+        .with_phase_stores_like_cpp(phase_store, group_store);
+    let aggro = |caster: ObjectGuid, victim: ObjectGuid| {
+        let out = AdmittedCreatureCombatPhasesOutcomeLikeCpp {
+            admission: CreatureExecutionAdmissionLikeCpp::Admitted,
+            owner: CreatureExecutionOwnerLikeCpp::CanonicalAdmitted,
+            clock_advanced_ms: 0,
+            admitted_diff_ms: 0,
+            admitted_creatures: vec![(0, 0, caster)],
+            player_melee: Default::default(),
+            lifecycle: Default::default(),
+            movement: Default::default(),
+            aggro: Default::default(),
+            aggro_committed_starts: vec![CreatureAttackStartLikeCppCommand {
+                attacker_guid: caster, victim_guid: victim, previous_victim_guid: None,
+                map_id: 0, instance_id: 0, packet_already_broadcast: false,
+            }],
+            aggro_committed_stops: Vec::new(),
+            spell_phase_executed: false,
+            spell: Default::default(),
+            melee: Default::default(),
+        };
+        run_admitted_creature_smart_scripts_like_cpp(&out, &catalogs, &manager, &registry, |_| None, None)
+    };
+
+    // c1: SetIngamePhaseId(180) + duplicate + creature-targeted SetIngamePhaseGroup(55) -> 1 pkt to p1, 0 to p2.
+    aggro(c1_guid, p1.guid);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(pkts.len(), 1);
+    assert_eq!(pkts[0].0, ServerOpcodes::PhaseShiftChange as u16);
+    assert!(drain_packets(&p2.send_rx).is_empty());
+
+    // c2: SetIngamePhaseGroup(55) + duplicate -> 1 pkt to p1, 0 to p2.
+    aggro(c2_guid, p1.guid);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(pkts.len(), 1);
+    assert_eq!(pkts[0].0, ServerOpcodes::PhaseShiftChange as u16);
+    assert!(drain_packets(&p2.send_rx).is_empty());
+}
