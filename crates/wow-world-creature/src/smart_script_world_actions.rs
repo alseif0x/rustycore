@@ -30,7 +30,8 @@ use wow_packet::packets::quest::{
 };
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptSpawnGroupActionLikeCpp,
     SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,

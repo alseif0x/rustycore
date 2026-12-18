@@ -27,9 +27,10 @@ use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_core::session::directory::{PlayerCreatureTextRecipientLikeCpp, PlayerRegistry};
 
 use crate::AdmittedCreatureCombatPhasesOutcomeLikeCpp;
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_lifecycle::deliver_creature_text_packets_like_cpp;
 use crate::creature_text_runtime::{
-    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp, CreatureTextSpeakerLikeCpp,
-    creature_ai_talk_like_cpp, deliver_creature_text_packets_like_cpp,
+    CreatureTextDeliveryLikeCpp, CreatureTextSpeakerLikeCpp, creature_ai_talk_like_cpp,
 };
 
 /// Canonical per-creature `SmartScriptRuntime` instances keyed by `(map_id, instance_id, guid)`.

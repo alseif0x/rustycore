@@ -1,0 +1,229 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Shared immutable creature-text / SmartAI catalogs and lifecycle hook types,
+//! split from `creature_text_runtime.rs` (`L7` / `#48`).
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use wow_data::{
+    BroadcastTextStore, CreatureTextStoreLikeCpp, DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
+    DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP, DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
+    SmartTalkCatalogLikeCpp,
+};
+use wow_world_core::session::SharedCanonicalMapManager;
+use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
+
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
+
+/// Immutable creature-text and SmartAI catalogs shared across ticks.
+/// Optional post-lifecycle delivery hook invoked after SmartAI / legacy lifecycle talks.
+/// Receives a lazy recipient snapshot callback (so callers with no pending talks avoid scanning
+/// `PlayerRegistry`) and returns pre-serialized packets for lock-free delivery.
+pub type PostLifecycleTalksHookLikeCpp = Arc<
+    dyn Fn(
+            &CreatureTextCatalogsLikeCpp,
+            &SharedCanonicalMapManager,
+            &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
+            Option<&HashMap<u32, String>>,
+            u32,
+            Option<&crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp>,
+            &mut Vec<(u16, u32)>,
+        ) -> Vec<CreatureTextDeliveryLikeCpp>
+        + Send
+        + Sync,
+>;
+
+/// Callback executed after dropping `smart_runtime_state` (holding `MapManager` before
+/// `CanonicalSpawnMetadataLikeCpp`, matching `update_loop.rs`) for `SMART_ACTION_SPAWN_SPAWNGROUP`
+/// (`131`) and `SMART_ACTION_DESPAWN_SPAWNGROUP` (`132`).
+/// Args: `(map, group_id, spawn, spawn_flags)`. Returns `true` if live spawns or active state changed.
+pub type SmartSpawnGroupHookLikeCpp =
+    Arc<dyn Fn(&mut wow_map::Map, u32, bool, u32) -> bool + Send + Sync>;
+
+/// Shared read-only `CreatureTemplate` / stats / model-info catalogs used by
+/// `summon_temporary_creature_like_cpp` (`L15` / `#48`).
+#[derive(Clone)]
+pub struct CreatureSummonTemplateCatalogsLikeCpp {
+    pub template_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+    pub difficulty_store: Arc<wow_data::CreatureDifficultyStoreLikeCpp>,
+    pub base_stats_store: Arc<wow_data::CreatureBaseStatsStoreLikeCpp>,
+    pub health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
+    pub model_info_store: Arc<wow_data::CreatureModelInfoStoreLikeCpp>,
+}
+
+#[derive(Clone)]
+pub struct CreatureTextCatalogsLikeCpp {
+    pub texts: Arc<CreatureTextStoreLikeCpp>,
+    pub smart_talks: Arc<SmartTalkCatalogLikeCpp>,
+    pub smart_scripts: Arc<wow_ai::SmartScriptStore>,
+    pub smart_runtime_state:
+        Arc<std::sync::Mutex<crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp>>,
+    pub broadcast_texts: Option<Arc<BroadcastTextStore>>,
+    pub spell_store: Option<Arc<wow_data::SpellStore>>,
+    pub equipment_store: Option<Arc<wow_data::CreatureEquipmentStoreLikeCpp>>,
+    pub criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
+    pub phase_store: Option<Arc<wow_data::PhaseStore>>,
+    pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
+    pub waypoint_paths: Option<Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>>,
+    pub summon_templates: Option<CreatureSummonTemplateCatalogsLikeCpp>,
+    pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
+    pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
+    pub listen_range_say: f32,
+    pub listen_range_yell: f32,
+    pub listen_range_textemote: f32,
+    pub virtual_realm: u32,
+}
+
+impl Default for CreatureTextCatalogsLikeCpp {
+    fn default() -> Self {
+        Self {
+            texts: Arc::new(CreatureTextStoreLikeCpp::default()),
+            smart_talks: Arc::new(SmartTalkCatalogLikeCpp::default()),
+            smart_scripts: Arc::new(wow_ai::SmartScriptStore::default()),
+            smart_runtime_state: Arc::new(std::sync::Mutex::new(
+                crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
+            )),
+            broadcast_texts: None,
+            spell_store: None,
+            equipment_store: None,
+            criteria_tree_catalog: None,
+            phase_store: None,
+            phase_group_store: None,
+            waypoint_paths: None,
+            summon_templates: None,
+            spawn_group_hook: None,
+            post_lifecycle_hook: None,
+            listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
+            listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
+            listen_range_textemote: DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP,
+            virtual_realm: 0,
+        }
+    }
+}
+
+impl CreatureTextCatalogsLikeCpp {
+    #[must_use]
+    pub fn from_loaded_parts_like_cpp(
+        texts: Arc<CreatureTextStoreLikeCpp>,
+        smart_talks: Arc<SmartTalkCatalogLikeCpp>,
+        broadcast_texts: Option<Arc<BroadcastTextStore>>,
+        listen_range_say: f32,
+        listen_range_yell: f32,
+        listen_range_textemote: f32,
+        virtual_realm: u32,
+    ) -> Self {
+        Self {
+            texts,
+            smart_talks,
+            smart_scripts: Arc::new(wow_ai::SmartScriptStore::default()),
+            smart_runtime_state: Arc::new(std::sync::Mutex::new(
+                crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
+            )),
+            broadcast_texts,
+            spell_store: None,
+            equipment_store: None,
+            criteria_tree_catalog: None,
+            phase_store: None,
+            phase_group_store: None,
+            waypoint_paths: None,
+            summon_templates: None,
+            spawn_group_hook: None,
+            post_lifecycle_hook: None,
+            listen_range_say,
+            listen_range_yell,
+            listen_range_textemote,
+            virtual_realm,
+        }
+    }
+
+    #[must_use]
+    pub fn with_smart_scripts_like_cpp(mut self, smart_scripts: Arc<wow_ai::SmartScriptStore>) -> Self {
+        self.smart_scripts = smart_scripts;
+        self
+    }
+
+    #[must_use]
+    pub fn with_texts_like_cpp(mut self, texts: Arc<CreatureTextStoreLikeCpp>) -> Self {
+        self.texts = texts;
+        self
+    }
+
+    #[must_use]
+    pub fn with_spell_store_like_cpp(mut self, spell_store: Arc<wow_data::SpellStore>) -> Self {
+        self.spell_store = Some(spell_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_equipment_store_like_cpp(
+        mut self,
+        equipment_store: Arc<wow_data::CreatureEquipmentStoreLikeCpp>,
+    ) -> Self {
+        self.equipment_store = Some(equipment_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_criteria_tree_catalog_like_cpp(
+        mut self,
+        catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
+    ) -> Self {
+        self.criteria_tree_catalog = catalog;
+        self
+    }
+
+    #[must_use]
+    pub fn with_phase_stores_like_cpp(
+        mut self,
+        phase_store: Arc<wow_data::PhaseStore>,
+        phase_group_store: Arc<wow_data::PhaseGroupStore>,
+    ) -> Self {
+        self.phase_store = Some(phase_store);
+        self.phase_group_store = Some(phase_group_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_waypoint_paths_like_cpp(
+        mut self,
+        waypoint_paths: Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>,
+    ) -> Self {
+        self.waypoint_paths = Some(waypoint_paths);
+        self
+    }
+
+    #[must_use]
+    pub fn with_summon_template_catalogs_like_cpp(
+        mut self,
+        template_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+        difficulty_store: Arc<wow_data::CreatureDifficultyStoreLikeCpp>,
+        base_stats_store: Arc<wow_data::CreatureBaseStatsStoreLikeCpp>,
+        health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
+        model_info_store: Arc<wow_data::CreatureModelInfoStoreLikeCpp>,
+    ) -> Self {
+        self.summon_templates = Some(CreatureSummonTemplateCatalogsLikeCpp {
+            template_store,
+            difficulty_store,
+            base_stats_store,
+            health_rates,
+            model_info_store,
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn with_post_lifecycle_hook_like_cpp(mut self, hook: PostLifecycleTalksHookLikeCpp) -> Self {
+        self.post_lifecycle_hook = Some(hook);
+        self
+    }
+
+    #[must_use]
+    pub fn with_spawn_group_hook_like_cpp(mut self, hook: SmartSpawnGroupHookLikeCpp) -> Self {
+        self.spawn_group_hook = Some(hook);
+        self
+    }
+}
