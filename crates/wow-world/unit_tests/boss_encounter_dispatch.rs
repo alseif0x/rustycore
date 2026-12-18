@@ -5,8 +5,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use super::driver::drive_boss_encounter_events_like_cpp;
 use super::*;
 use wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE;
+use wow_world_creature::SmartScriptInstanceDataEventLikeCpp;
 use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_persistence::{
