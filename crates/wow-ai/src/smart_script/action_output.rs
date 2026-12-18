@@ -353,6 +353,32 @@ pub enum SmartActionOutput {
         weather_id: u32,
         intensity: f32,
     },
+    SetInstData64 {
+        field: u32,
+        target: SmartTargetSpec,
+    },
+    SendTargetToTarget {
+        id: u32,
+        target: SmartTargetSpec,
+    },
+    SetHealthRegen {
+        enabled: bool,
+        target: SmartTargetSpec,
+    },
+    RespawnBySpawnId {
+        spawn_type: u32,
+        spawn_id: u32,
+    },
+    PlayCinematic {
+        cinematic_id: u32,
+        target: SmartTargetSpec,
+    },
+    OverrideLight {
+        zone_id: u32,
+        area_light_id: u32,
+        override_light_id: u32,
+        transition_ms: u32,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

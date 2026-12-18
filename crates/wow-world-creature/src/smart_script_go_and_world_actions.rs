@@ -29,9 +29,9 @@ use wow_entities::{
     BASE_MOVE_SPEED, GameObject, GoState, ItemObjectUpdateLikeCpp, LootState, MapObjectRecord,
     PlayerQuestStatusRecord,
 };
-use wow_map::MapManager;
+use wow_map::{MapManager, SpawnObjectType};
 use wow_packet::ServerPacket;
-use wow_packet::packets::misc::{TriggerMovie, Weather};
+use wow_packet::packets::misc::{OverrideLight, TriggerCinematic, TriggerMovie, Weather};
 use wow_packet::packets::spell::PlaySpellVisualKit;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
@@ -54,7 +54,7 @@ fn next_smart_go_summon_low_guid() -> i64 {
 }
 
 /// Structured instance-script mutation emitted by `SMART_ACTION_SET_INST_DATA`
-/// (`SmartScript.cpp:968-1000`).
+/// (`SmartScript.cpp:968-1000`) or `SMART_ACTION_SET_INST_DATA64` (`1001-1024`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SmartScriptInstanceDataEventLikeCpp {
     pub map_id: u16,
@@ -62,6 +62,7 @@ pub struct SmartScriptInstanceDataEventLikeCpp {
     pub field: u32,
     pub data: u32,
     pub is_boss_state: bool,
+    pub guid: Option<ObjectGuid>,
 }
 
 /// Structured player teleport emitted by `SMART_ACTION_TELEPORT`
@@ -229,7 +230,7 @@ fn remove_player_item_count_like_cpp(
     removed_total
 }
 
-fn resolve_unit_targets_like_cpp(
+pub(crate) fn resolve_unit_targets_like_cpp(
     source_guid: ObjectGuid,
     map_id: u16,
     instance_id: u32,
@@ -472,8 +473,48 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                     field,
                     data,
                     is_boss_state,
+                    guid: None,
                 });
             summary.state_mutations += 1;
+            None
+        }
+        SmartActionOutput::SetInstData64 { field, target } => {
+            let first = if matches!(
+                target.target_type,
+                SmartTargetType::ClosestGameObject
+                    | SmartTargetType::GameObjectGuid
+                    | SmartTargetType::GameObjectRange
+                    | SmartTargetType::GameObjectDistance
+            ) {
+                map_guard
+                    .find_map(u32::from(map_id), instance_id)
+                    .and_then(|map_entry| {
+                        let source_pos = map_entry
+                            .map()
+                            .get_typed_creature(guid)
+                            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+                        resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target)
+                            .into_iter()
+                            .next()
+                    })
+            } else {
+                resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                    .into_iter()
+                    .next()
+            };
+            if let Some(target_guid) = first {
+                summary
+                    .instance_data_events
+                    .push(SmartScriptInstanceDataEventLikeCpp {
+                        map_id,
+                        instance_id,
+                        field,
+                        data: 0,
+                        is_boss_state: false,
+                        guid: Some(target_guid),
+                    });
+                summary.state_mutations += 1;
+            }
             None
         }
         SmartActionOutput::Teleport {
@@ -807,6 +848,97 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                 }
                 if mutated {
                     summary.state_mutations += 1;
+                }
+            }
+            None
+        }
+        SmartActionOutput::SetHealthRegen { enabled, target } => {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                for unit_guid in
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                {
+                    if unit_guid.is_creature()
+                        && map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(unit_guid, |c| {
+                                c.set_regenerate_health(enabled);
+                                true
+                            })
+                            .unwrap_or(false)
+                    {
+                        summary.state_mutations += 1;
+                    }
+                }
+            }
+            None
+        }
+        SmartActionOutput::RespawnBySpawnId {
+            spawn_type,
+            spawn_id,
+        } => {
+            if let Some(object_type) = u8::try_from(spawn_type)
+                .ok()
+                .and_then(SpawnObjectType::from_raw)
+                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+                && map_entry
+                    .map_mut()
+                    .respawn_store_like_cpp_mut()
+                    .respawn_by_spawn_id_like_cpp(object_type, u64::from(spawn_id), unix_now())
+            {
+                summary.state_mutations += 1;
+            }
+            None
+        }
+        SmartActionOutput::PlayCinematic {
+            cinematic_id,
+            target,
+        } => {
+            if cinematic_id != 0 {
+                let bytes = TriggerCinematic {
+                    cinematic_id,
+                    conversation_guid: ObjectGuid::EMPTY,
+                }
+                .to_bytes();
+                for player_guid in
+                    resolve_player_targets(&target, map_id, instance_id, false, recipients)
+                {
+                    push_packet_to_player(player_guid, bytes.clone(), recipients, deliveries);
+                }
+            }
+            None
+        }
+        SmartActionOutput::OverrideLight {
+            zone_id,
+            area_light_id,
+            override_light_id,
+            transition_ms,
+        } => {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                map_entry.map_mut().set_zone_override_light_like_cpp(
+                    zone_id,
+                    area_light_id,
+                    override_light_id,
+                    transition_ms,
+                );
+                summary.state_mutations += 1;
+                let bytes = OverrideLight {
+                    area_light_id: area_light_id as i32,
+                    override_light_id: override_light_id as i32,
+                    transition_milliseconds: transition_ms as i32,
+                }
+                .to_bytes();
+                for r in recipients {
+                    if r.is_in_world
+                        && r.map_id == map_id
+                        && r.instance_id == instance_id
+                        && r.zone_id == zone_id
+                    {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            registration: r.registration,
+                            recipient_guid: r.guid,
+                            packet_bytes: bytes.clone(),
+                        });
+                    }
                 }
             }
             None

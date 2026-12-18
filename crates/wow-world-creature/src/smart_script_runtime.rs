@@ -54,6 +54,15 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
         self.runtimes.get(&(map_id, instance_id, guid))
     }
 
+    pub fn get_mut(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> Option<&mut SmartScriptRuntime> {
+        self.runtimes.get_mut(&(map_id, instance_id, guid))
+    }
+
     pub fn remove(&mut self, map_id: u16, instance_id: u32, guid: ObjectGuid) {
         self.runtimes.remove(&(map_id, instance_id, guid));
     }

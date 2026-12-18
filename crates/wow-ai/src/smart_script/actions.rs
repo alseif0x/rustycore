@@ -560,6 +560,31 @@ impl SmartScriptRuntime {
                 weather_id: p[1],
                 intensity: p[2] as f32,
             }),
+            SmartActionType::SetInstData64 => out.push(SmartActionOutput::SetInstData64 {
+                field: p[0],
+                target,
+            }),
+            SmartActionType::SendTargetToTarget => {
+                out.push(SmartActionOutput::SendTargetToTarget { id: p[0], target })
+            }
+            SmartActionType::SetHealthRegen => out.push(SmartActionOutput::SetHealthRegen {
+                enabled: p[0] != 0,
+                target,
+            }),
+            SmartActionType::RespawnBySpawnId => out.push(SmartActionOutput::RespawnBySpawnId {
+                spawn_type: p[0],
+                spawn_id: p[1],
+            }),
+            SmartActionType::PlayCinematic => out.push(SmartActionOutput::PlayCinematic {
+                cinematic_id: p[0],
+                target,
+            }),
+            SmartActionType::OverrideLight => out.push(SmartActionOutput::OverrideLight {
+                zone_id: p[0],
+                area_light_id: p[1],
+                override_light_id: p[2],
+                transition_ms: p[3],
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

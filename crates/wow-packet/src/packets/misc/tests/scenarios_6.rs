@@ -151,6 +151,24 @@ fn trigger_movie_writes_movie_id_like_cpp() {
 }
 
 #[test]
+fn override_light_writes_area_override_and_transition_like_cpp() {
+    let bytes = OverrideLight {
+        area_light_id: 12,
+        override_light_id: 345,
+        transition_milliseconds: 5000,
+    }
+    .to_bytes();
+    assert_eq!(
+        bytes[0..2],
+        (ServerOpcodes::OverrideLight as u16).to_le_bytes()
+    );
+    assert_eq!(&bytes[2..6], &12_i32.to_le_bytes());
+    assert_eq!(&bytes[6..10], &345_i32.to_le_bytes());
+    assert_eq!(&bytes[10..14], &5000_i32.to_le_bytes());
+    assert_eq!(bytes.len(), 14);
+}
+
+#[test]
 fn far_sight_reads_enable_bit_true_and_false_like_cpp() {
     for enable in [false, true] {
         let mut pkt = WorldPacket::new_empty();

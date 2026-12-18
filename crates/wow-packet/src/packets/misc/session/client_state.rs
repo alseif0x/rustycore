@@ -147,6 +147,25 @@ impl ServerPacket for TriggerCinematic {
     }
 }
 
+/// Overrides a zone area light for players in that zone.
+/// C++ `WorldPackets::Misc::OverrideLight::Write` (`MiscPackets.cpp:700-707`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverrideLight {
+    pub area_light_id: i32,
+    pub override_light_id: i32,
+    pub transition_milliseconds: i32,
+}
+
+impl ServerPacket for OverrideLight {
+    const OPCODE: ServerOpcodes = ServerOpcodes::OverrideLight;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.area_light_id);
+        pkt.write_int32(self.override_light_id);
+        pkt.write_int32(self.transition_milliseconds);
+    }
+}
+
 /// SMSG_NPC_INTERACTION_OPEN_RESULT — opens an NPC interaction UI on client.
 /// C++ `WorldPackets::NPC::NPCInteractionOpenResult::Write`
 /// (`Server/Packets/NPCPackets.cpp:96-104`).

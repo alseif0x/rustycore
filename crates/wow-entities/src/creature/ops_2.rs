@@ -659,6 +659,10 @@ impl Creature {
     pub const fn regenerate_health(&self) -> bool {
         self.regenerate_health
     }
+    /// C++ `Creature::SetRegenerateHealth` (`Creature.h`).
+    pub fn set_regenerate_health(&mut self, value: bool) {
+        self.regenerate_health = value;
+    }
     pub const fn is_missing_can_swim_flag_out_of_combat(&self) -> bool {
         self.is_missing_can_swim_flag_out_of_combat
     }

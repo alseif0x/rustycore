@@ -14,6 +14,7 @@ pub mod pool;
 pub mod spawn;
 pub mod terrain;
 pub mod vmap;
+mod zone_dynamic_info;
 
 use std::fmt;
 

@@ -138,6 +138,18 @@ impl SmartScriptRuntime {
             .unwrap_or(&[])
     }
 
+    /// Returns `None` when `var_id` has never been stored, matching C++
+    /// `SmartScript::GetStoredTargetVector` returning `nullptr`.
+    #[must_use]
+    pub fn stored_targets_opt(&self, var_id: u32) -> Option<&[ObjectGuid]> {
+        self.stored_targets.get(&var_id).map(Vec::as_slice)
+    }
+
+    /// Replaces the stored target list for `var_id` (`SmartScript::StoreTargetList`).
+    pub fn set_stored_targets(&mut self, var_id: u32, targets: Vec<ObjectGuid>) {
+        self.stored_targets.insert(var_id, targets);
+    }
+
     pub fn set_in_combat(&mut self, in_combat: bool) {
         self.in_combat = in_combat;
         if !in_combat
