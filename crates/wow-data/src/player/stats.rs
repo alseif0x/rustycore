@@ -195,6 +195,14 @@ pub struct PlayerStatSystemInputLikeCpp {
     pub gear_stats: [i32; 5],
     pub gear_health: i32,
     pub gear_mana: i32,
+    /// C++ `GetPctModifierValue(UNIT_MOD_HEALTH, BASE_PCT)` from
+    /// `SPELL_AURA_MOD_BASE_HEALTH_PCT` (`282`). Scales `BASE_VALUE + GetCreateHealth()`
+    /// (`gear_health + 0`), not stamina bonus (`StatSystem.cpp:302-304`).
+    pub health_base_pct: f32,
+    /// C++ `GetPctModifierValue(UNIT_MOD_MANA, BASE_PCT)` from
+    /// `SPELL_AURA_MOD_BASE_MANA_PCT` (`419`). Scales `BASE_VALUE + GetCreatePowerValue(POWER_MANA)`
+    /// (`gear_mana + base_mana`), not intellect bonus (`StatSystem.cpp:325-327`).
+    pub mana_base_pct: f32,
     pub gear_armor: i32,
     /// C++ `GetPctModifierValue(UNIT_MOD_ARMOR, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_RESISTANCE_PCT` effects carrying the normal school
@@ -524,17 +532,28 @@ pub fn calculate_player_stat_system_like_cpp(
             * input.stat_buff_total_multipliers[index].max(0.0)) as i32
     });
 
-    let max_health =
-        i64::from(input.gear_health).saturating_add(health_bonus_from_stamina_like_cpp(stats[2]));
+    let health_bonus = health_bonus_from_stamina_like_cpp(stats[2]);
+    let max_health = if input.health_base_pct == 1.0 {
+        i64::from(input.gear_health).saturating_add(health_bonus)
+    } else {
+        let base_hp = (input.gear_health as f32) * input.health_base_pct.max(0.0);
+        i64::from(((base_hp + health_bonus as f32).max(0.0)) as u32)
+    };
     let base_mana = i32::try_from(input.base.base_mana).unwrap_or(i32::MAX);
     let mana_bonus = if base_mana > 0 {
         mana_bonus_from_intellect_like_cpp(stats[3])
     } else {
         0
     };
-    let max_mana = i64::from(base_mana)
-        .saturating_add(i64::from(input.gear_mana))
-        .saturating_add(mana_bonus);
+    let max_mana = if input.mana_base_pct == 1.0 {
+        i64::from(base_mana)
+            .saturating_add(i64::from(input.gear_mana))
+            .saturating_add(mana_bonus)
+    } else {
+        let scaled_base =
+            (base_mana as f32 + input.gear_mana as f32) * input.mana_base_pct.max(0.0);
+        i64::from(((scaled_base + mana_bonus as f32).max(0.0).round()) as i32)
+    };
 
     let class_specific_attack_power = match input.class {
         1 | 2 | 6 => f32::from(input.level) * 3.0 - 20.0,

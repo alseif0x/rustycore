@@ -147,6 +147,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub environmental_damage_taken_multiplier: f32,
     pub bonus_armor_multiplier: f32,
     pub movement_force_magnitude_multiplier: f32,
+    pub reflect_spells_pct: i32,
+    pub max_health_pct2_multiplier: f32,
+    pub deflect_spells_pct: i32,
+    pub open_stable: bool,
+    pub fake_inebriate_pct: i32,
+    pub mastery_pct: i32,
+    pub battle_pet_xp_multiplier: f32,
+    pub charge_recovery_affected_by_haste: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -270,6 +278,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             environmental_damage_taken_multiplier: 1.0,
             bonus_armor_multiplier: 1.0,
             movement_force_magnitude_multiplier: 1.0,
+            reflect_spells_pct: 0,
+            max_health_pct2_multiplier: 1.0,
+            deflect_spells_pct: 0,
+            open_stable: false,
+            fake_inebriate_pct: 0,
+            mastery_pct: 0,
+            battle_pet_xp_multiplier: 1.0,
+            charge_recovery_affected_by_haste: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -676,6 +692,32 @@ impl WotlkAuraEffectSummaryLikeCpp {
                     &mut self.movement_force_magnitude_multiplier,
                     base_points,
                 );
+            }
+            // Batch 17 (P2.88): MiscValue-free active C++ 3.4.3 auras.
+            aura_types::SPELL_AURA_REFLECT_SPELLS => {
+                self.reflect_spells_pct = self.reflect_spells_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2 => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.max_health_pct2_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_DEFLECT_SPELLS => {
+                self.deflect_spells_pct = self.deflect_spells_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_OPEN_STABLE => self.open_stable = true,
+            aura_types::SPELL_AURA_MOD_FAKE_INEBRIATE => {
+                self.fake_inebriate_pct = self.fake_inebriate_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MASTERY => {
+                self.mastery_pct = self.mastery_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BATTLE_PET_XP_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.battle_pet_xp_multiplier, base_points);
+            }
+            aura_types::SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE => {
+                self.charge_recovery_affected_by_haste = true;
             }
             _ => {}
         }

@@ -300,6 +300,28 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!((s.bonus_armor_multiplier - 1.15_f32).abs() < 1e-5);
     assert_eq!(s.movement_force_magnitude_multiplier, 0.0_f32);
 
+    // Batch 17
+    assert!((s.max_health_pct2_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.battle_pet_xp_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!(!s.open_stable && !s.charge_recovery_affected_by_haste);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_REFLECT_SPELLS, 25);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2, 20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_DEFLECT_SPELLS, 15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_OPEN_STABLE, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_FAKE_INEBRIATE, 50);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MASTERY, 8);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BATTLE_PET_XP_PCT, 50);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE, 0);
+    assert_eq!(s.reflect_spells_pct, 25);
+    assert!((s.max_health_pct2_multiplier - 1.32_f32).abs() < 1e-5);
+    assert_eq!(s.deflect_spells_pct, 15);
+    assert!(s.open_stable);
+    assert_eq!(s.fake_inebriate_pct, 50);
+    assert_eq!(s.mastery_pct, 8);
+    assert!((s.battle_pet_xp_multiplier - 1.50_f32).abs() < 1e-5);
+    assert!(s.charge_recovery_affected_by_haste);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
