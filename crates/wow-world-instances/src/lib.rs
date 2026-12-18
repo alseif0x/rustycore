@@ -183,9 +183,10 @@ pub use boss_encounter_runtime::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp,
     PendingBossEncounterActionLikeCpp, die_active_boss_encounter_like_cpp,
     die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
-    engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
-    global_active_boss_encounter_registry_like_cpp, push_pending_boss_encounter_actions_like_cpp,
-    raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
+    drain_pending_completed_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
+    evade_active_boss_encounter_like_cpp, global_active_boss_encounter_registry_like_cpp,
+    push_pending_boss_encounter_actions_like_cpp,
+    push_pending_completed_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
     tick_active_boss_encounter_like_cpp,
 };
 pub use boss_encounters::{
@@ -399,11 +400,12 @@ pub use instance_script::{
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
     instance_script_award_encounter_achievements_on_map_like_cpp, instance_script_clear_like_cpp,
     instance_script_completed_encounters_mask_like_cpp,
-    instance_script_ensure_registered_like_cpp,
+    instance_script_ensure_registered_like_cpp, instance_script_get_guid_data_like_cpp,
     instance_script_player_timed_criteria_remaining_ms_like_cpp,
     instance_script_register_door_on_map_like_cpp, instance_script_register_like_cpp,
     instance_script_set_boss_state_like_cpp, instance_script_set_boss_state_on_map_like_cpp,
-    instance_script_set_data_like_cpp, instance_script_tick_all_timed_criteria_like_cpp,
+    instance_script_set_data_like_cpp, instance_script_set_guid_data_like_cpp,
+    instance_script_tick_all_timed_criteria_like_cpp,
     instance_script_trigger_game_event_like_cpp,
     instance_script_triggered_events_like_cpp,
 };

@@ -770,3 +770,113 @@ fn p2_89_closest_waypoint_activate_taxi_and_phase_flags_sync() {
     );
     assert_eq!(summary.state_mutations, m_before + 1);
 }
+
+#[test]
+fn p2_90_summon_temporary_creature_applies_template_and_fallbacks() {
+    use std::sync::Arc;
+    use wow_constants::unit::{UNIT_FLAGS_ALLOWED_LIKE_CPP, UnitFlags};
+    use wow_data::{
+        CreatureBaseStatsRecordLikeCpp, CreatureBaseStatsStoreLikeCpp,
+        CreatureClassificationHealthRatesLikeCpp, CreatureDifficultyRecordLikeCpp,
+        CreatureDifficultyStoreLikeCpp, CreatureModelInfoLikeCpp, CreatureModelInfoStoreLikeCpp,
+        CreatureTemplateLifecycleModelLikeCpp, CreatureTemplateLifecycleRecordLikeCpp,
+        CreatureTemplateLifecycleStoreLikeCpp,
+    };
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let summoner_guid = ObjectGuid::create_creature_like_cpp(0, 0, 9001, 1);
+    mgr.create_world_map(0, 0)
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_creature(make_creature(summoner_guid, 9001, Position::new(0.0, 0.0, 0.0, 0.0))).unwrap(),
+        )
+        .unwrap();
+
+    let allowed_bit = UnitFlags::IMMUNE_TO_PC.bits();
+    let raw_flags = allowed_bit | UnitFlags::NON_ATTACKABLE.bits() | !UNIT_FLAGS_ALLOWED_LIKE_CPP;
+    let tmpl_full = CreatureTemplateLifecycleRecordLikeCpp {
+        entry: 9010,
+        faction: 35,
+        unit_class: 8,
+        scale: 1.75,
+        classification: 1,
+        unit_flags: raw_flags,
+        regen_health: false,
+        models: vec![CreatureTemplateLifecycleModelLikeCpp {
+            creature_display_id: 12_345,
+            display_scale: 1.0,
+            probability: 1.0,
+        }],
+        ..Default::default()
+    };
+    let tmpl_zero = CreatureTemplateLifecycleRecordLikeCpp {
+        entry: 9011,
+        faction: 0,
+        unit_class: 1,
+        scale: 0.0,
+        regen_health: true,
+        ..Default::default()
+    };
+    let template_store = Arc::new(CreatureTemplateLifecycleStoreLikeCpp::from_templates([tmpl_full, tmpl_zero]));
+    let mut diff_full = CreatureDifficultyRecordLikeCpp::default_fallback_like_cpp();
+    diff_full.entry = 9010;
+    diff_full.difficulty_id = 0;
+    diff_full.min_level = 78;
+    diff_full.max_level = 80;
+    diff_full.health_scaling_expansion = 0;
+    diff_full.health_modifier = 2.0;
+    let difficulty_store = Arc::new(CreatureDifficultyStoreLikeCpp::from_records([diff_full], |_| 1.0));
+    let mut bs = CreatureBaseStatsRecordLikeCpp::default();
+    bs.base_health[0] = 500;
+    let base_stats_store = Arc::new(CreatureBaseStatsStoreLikeCpp::from_records([
+        (78, 8, bs.clone()),
+        (79, 8, bs.clone()),
+        (80, 8, bs),
+    ]));
+    let health_rates = CreatureClassificationHealthRatesLikeCpp { elite: 1.5, ..Default::default() };
+    let model_info_store = Arc::new(CreatureModelInfoStoreLikeCpp::from_entries([
+        CreatureModelInfoLikeCpp {
+            display_id: 12_345,
+            bounding_radius: 1.25,
+            combat_reach: 3.5,
+            display_id_other_gender: 0,
+            is_trigger: false,
+        },
+    ]));
+    let catalogs = CreatureTextCatalogsLikeCpp::default().with_summon_template_catalogs_like_cpp(
+        template_store, difficulty_store, base_stats_store, health_rates, model_info_store,
+    );
+    let summon_cats = catalogs.summon_templates.as_ref();
+
+    let g_full = summon_temporary_creature_like_cpp(
+        &mut mgr, 0, 0, summoner_guid, 9010, None, 0, false, None, summon_cats,
+    ).unwrap();
+    let g_zero = summon_temporary_creature_like_cpp(
+        &mut mgr, 0, 0, summoner_guid, 9011, None, 0, false, None, summon_cats,
+    ).unwrap();
+    let g_missing = summon_temporary_creature_like_cpp(
+        &mut mgr, 0, 0, summoner_guid, 99_999, None, 0, false, None, summon_cats,
+    ).unwrap();
+
+    let map = mgr.find_map(0, 0).unwrap().map();
+    let c_full = map.get_typed_creature(g_full).unwrap();
+    assert_eq!(c_full.faction(), 35);
+    assert_eq!(c_full.unit().data().class_id, 8);
+    assert!((78..=80).contains(&c_full.level()));
+    assert_eq!(c_full.max_health(), 1500);
+    assert_eq!(c_full.current_health(), 1500);
+    assert_eq!(c_full.display_id(), 12_345);
+    assert!((c_full.unit().data().combat_reach - 3.5 * 1.75).abs() < 1e-4);
+    assert!((c_full.unit().world().object().scale() - 1.75).abs() < 1e-4);
+    assert_eq!(c_full.unit().data().flags, allowed_bit);
+    assert!(!c_full.regenerate_health());
+
+    let c_zero = map.get_typed_creature(g_zero).unwrap();
+    assert_eq!(c_zero.faction(), 14);
+    assert_eq!(c_zero.max_health(), 1000);
+    assert!(c_zero.regenerate_health());
+
+    let c_missing = map.get_typed_creature(g_missing).unwrap();
+    assert_eq!(c_missing.faction(), 14);
+    assert_eq!(c_missing.max_health(), 1000);
+}

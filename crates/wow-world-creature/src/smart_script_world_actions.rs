@@ -35,7 +35,9 @@ use wow_packet::packets::quest::{
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
+use crate::creature_text_runtime::{
+    CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
+};
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
     SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,
@@ -109,13 +111,96 @@ pub(crate) fn push_packet_to_player(
     }
 }
 
+struct DeterministicSummonRandomLikeCpp(u64);
+
+impl DeterministicSummonRandomLikeCpp {
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+}
+
+impl wow_data::CreatureModelSelectionRandomLikeCpp for DeterministicSummonRandomLikeCpp {
+    fn weighted_model_roll_like_cpp(&mut self, total_weight: f32) -> f32 {
+        if total_weight <= 0.0 || !total_weight.is_finite() {
+            return 0.0;
+        }
+        let unit = ((self.next_u64() >> 40) as f32) / ((1_u32 << 24) as f32);
+        (unit * total_weight).clamp(0.0, total_weight)
+    }
+
+    fn other_gender_roll_zero_like_cpp(&mut self) -> bool {
+        (self.next_u64() & 1) == 0
+    }
+}
+
+fn apply_creature_summon_template_like_cpp(
+    summon: &mut Creature,
+    entry: u32,
+    difficulty_id: u8,
+    summoner_faction: u32,
+    seed: u64,
+    catalogs: &CreatureSummonTemplateCatalogsLikeCpp,
+) -> bool {
+    let Some(template) = catalogs.template_store.get(entry) else {
+        return false;
+    };
+    let mut rng = DeterministicSummonRandomLikeCpp(seed);
+    let faction = if template.faction != 0 { template.faction } else { summoner_faction };
+    if faction != 0 {
+        summon.set_faction(faction);
+    }
+    let difficulty = catalogs.difficulty_store.get_like_cpp(template.entry, difficulty_id);
+    let level = if difficulty.min_level >= difficulty.max_level {
+        difficulty.min_level
+    } else {
+        let span = u64::from(difficulty.max_level - difficulty.min_level) + 1;
+        difficulty.min_level + (rng.next_u64() % span) as u8
+    };
+    summon.unit_mut().set_level(level);
+    summon.unit_mut().set_class(template.unit_class);
+    if template.scale > 0.0 {
+        summon.unit_mut().world_mut().object_mut().set_scale(template.scale);
+    }
+    let base_stats = catalogs.base_stats_store.get_like_cpp(level, template.unit_class);
+    let health_rate = catalogs.health_rates.modifier_for_classification_like_cpp(template.classification);
+    let scaled_hp = u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
+    let final_hp = if scaled_hp > 0 { scaled_hp } else { 1000 };
+    summon.unit_mut().set_max_health(final_hp);
+    summon.unit_mut().set_health(final_hp);
+    if let Some(model) = template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng) {
+        let dims = catalogs.model_info_store.get(model.creature_display_id).map(|m| {
+            wow_entities::CreatureModelDimensions {
+                bounding_radius: m.bounding_radius,
+                combat_reach: m.combat_reach,
+            }
+        });
+        summon.set_display_id(model.creature_display_id, true, dims);
+    }
+    use wow_constants::unit::{
+        UNIT_FLAGS_ALLOWED_LIKE_CPP, UNIT_FLAGS2_ALLOWED_LIKE_CPP, UNIT_FLAGS3_ALLOWED_LIKE_CPP,
+        UnitFlags, UnitFlags2, UnitFlags3,
+    };
+    summon.unit_mut().set_unit_flags_like_cpp(UnitFlags::from_bits_truncate(template.unit_flags & UNIT_FLAGS_ALLOWED_LIKE_CPP));
+    summon.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
+    summon.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
+    summon.set_regenerate_health(template.regen_health);
+    true
+}
+
 /// Spawn a temporary creature on the canonical `Map` owned by `summoner_guid`.
 /// Shared by `SMART_ACTION_SUMMON_CREATURE` (`SmartScript.cpp:12`) and boss encounter
 /// `SummonCreature` dispatch (`L15`).
 ///
-/// Uses the existing represented summon contract: inherits non-zero summoner faction,
-/// initializes health to `1000` (no `CreatureTemplate` lookup), does not emit `UpdateObject`
-/// create packets, and schedules optional `forced_despawn_runtime` when `duration_ms > 0`.
+/// When `summon_templates` contains `entry`, applies `CreatureTemplate` faction (falling back to
+/// non-zero `summoner_faction` when `0`), deterministic level in `min..=max`, difficulty/class
+/// base-stats health scaled by `health_rates` (falling back to `1000` HP when `0`), display model
+/// and dimensions via `choose_display_model_like_cpp`, class, scale, allowed unit flags, and
+/// `regen_health`. Otherwise falls back to non-zero `summoner_faction` and `1000` HP.
+/// Does not emit `UpdateObject` create packets; schedules `forced_despawn_runtime` if `duration_ms > 0`.
 #[allow(clippy::too_many_arguments)]
 pub fn summon_temporary_creature_like_cpp(
     map_guard: &mut MapManager,
@@ -127,11 +212,13 @@ pub fn summon_temporary_creature_like_cpp(
     duration_ms: u32,
     attack_invoker: bool,
     invoker: Option<ObjectGuid>,
+    summon_templates: Option<&CreatureSummonTemplateCatalogsLikeCpp>,
 ) -> Option<ObjectGuid> {
     if entry == 0 {
         return None;
     }
     let map_entry = map_guard.find_map_mut(u32::from(map_id), instance_id)?;
+    let difficulty_id = map_entry.difficulty();
     let (summoner_pos, summoner_faction, summoner_victim) = map_entry
         .map()
         .get_typed_creature(summoner_guid)
@@ -151,11 +238,23 @@ pub fn summon_temporary_creature_like_cpp(
         .ok()?;
     summon.unit_mut().world_mut().relocate(spawn_pos);
     summon.set_ai_home_position(spawn_pos);
-    if summoner_faction != 0 {
-        summon.set_faction(summoner_faction);
+    let seed = (low_guid as u64) ^ (u64::from(entry) << 32) ^ (u64::from(map_id) << 48);
+    if !summon_templates.is_some_and(|cats| {
+        apply_creature_summon_template_like_cpp(
+            &mut summon,
+            entry,
+            difficulty_id,
+            summoner_faction,
+            seed,
+            cats,
+        )
+    }) {
+        if summoner_faction != 0 {
+            summon.set_faction(summoner_faction);
+        }
+        summon.unit_mut().set_max_health(1000);
+        summon.unit_mut().set_health(1000);
     }
-    summon.unit_mut().set_max_health(1000);
-    summon.unit_mut().set_health(1000);
     if duration_ms > 0 {
         let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
     }
@@ -210,6 +309,7 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 duration_ms,
                 attack_invoker,
                 target.invoker,
+                catalogs.summon_templates.as_ref(),
             ) else {
                 return None;
             };

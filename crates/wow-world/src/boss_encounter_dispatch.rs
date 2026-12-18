@@ -24,8 +24,9 @@
 //! packet delivery.
 //!
 //! **Recorded boundaries:**
-//! - `SummonCreature` reuses [`summon_temporary_creature_like_cpp`] (hardcoded `1000` HP, no
-//!   `CreatureTemplate` lookup, no `UpdateObject` create packet) while tracking spawned GUIDs in
+//! - `SummonCreature` reuses [`summon_temporary_creature_like_cpp`] (applying `CreatureTemplate`
+//!   stats/display/flags when `catalogs.summon_templates` is wired, `1000` HP fallback otherwise;
+//!   no `UpdateObject` create packet yet) while tracking spawned GUIDs in
 //!   the boss's [`wow_ai::SummonListLikeCpp`] and removing them via
 //!   [`remove_canonical_creature_map_object_on_locked_map_like_cpp`] on both evade
 //!   (`BossAI::_Reset`, `ScriptedCreature.cpp:549`) and death (`BossAI::_JustDied`, `:558`).
@@ -38,8 +39,13 @@
 //!   (`InstanceScript.cpp:130-145`) + `GameEvents::TriggerForPlayer` (`GameEventSender.cpp:54-67`,
 //!   `FailCriteria(14)` then `StartCriteria(13)` on `InstanceScriptStateLikeCpp::player_timed_criteria`
 //!   using `catalogs.criteria_tree_catalog` wired from `world-server`), not `GameEventMgr::StartEvent`
-//!   (`wow-game-events`). Periodic timer ticking/expiry publication, `sEventScripts`,
-//!   `ScriptMgr::OnEventTrigger`, and `CriteriaType::PlayerTriggerGameEvent` (`73`) remain deferred.
+//!   (`wow-game-events`). `sEventScripts`, `ScriptMgr::OnEventTrigger`, and
+//!   `CriteriaType::PlayerTriggerGameEvent` (`73`) remain deferred; timed ticking/expiry
+//!   publication (`CriteriaUpdate`/`CriteriaDeleted`) runs inside the post-lifecycle hook.
+//! - Newly completed `Done` boss transitions queue `(map_id, instance_id, dungeon_encounter_id)`
+//!   for `CriteriaType::DefeatDungeonEncounter` (`165`) and emit `CriteriaUpdate`/`AchievementEarned`
+//!   to matching earning online players (UTC offset `0`); `SendBossKillCredit`,
+//!   `DefeatDungeonEncounterWhileElegibleForLoot`, LFG updates, and `AtEndOfEncounter` remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
@@ -53,7 +59,9 @@ use std::sync::{Arc, Mutex};
 use wow_core::ObjectGuid;
 use wow_entities::GoState;
 use wow_packet::ServerPacket;
-use wow_packet::packets::misc::{AchievementProgress, CriteriaDeleted, CriteriaUpdate};
+use wow_packet::packets::misc::{
+    AchievementEarned, AchievementProgress, CriteriaDeleted, CriteriaUpdate, EarnedAchievement,
+};
 use wow_persistence::InstanceLockPersistencePortLikeCpp;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
@@ -72,13 +80,16 @@ use wow_world_creature::{
 use wow_world_instances::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp, BossEncounterActionLikeCpp,
     BossSpellTargetLikeCpp, PendingBossEncounterActionLikeCpp, RaidDifficultyLikeCpp,
-    die_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
-    engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
-    global_active_boss_encounter_registry_like_cpp,
+    SetBossStateOutcomeLikeCpp, die_active_boss_encounter_like_cpp,
+    drain_pending_boss_encounter_actions_like_cpp,
+    drain_pending_completed_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
+    evade_active_boss_encounter_like_cpp, global_active_boss_encounter_registry_like_cpp,
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
-    instance_script_register_for_map_like_cpp, instance_script_tick_all_timed_criteria_like_cpp,
-    instance_script_trigger_game_event_like_cpp, persist_instance_script_state_like_cpp,
-    push_pending_boss_encounter_actions_like_cpp, raid_difficulty_from_map_like_cpp,
+    instance_script_award_encounter_achievements_on_map_like_cpp,
+    instance_script_register_for_map_like_cpp, instance_script_set_guid_data_like_cpp,
+    instance_script_tick_all_timed_criteria_like_cpp, instance_script_trigger_game_event_like_cpp,
+    persist_instance_script_state_like_cpp, push_pending_boss_encounter_actions_like_cpp,
+    push_pending_completed_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
     register_active_boss_encounter_summon_like_cpp, tick_active_boss_encounter_like_cpp,
 };
 
@@ -140,6 +151,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
             let get_recipients = || cached_recipients.get_or_init(snapshot_recipients).clone();
             let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
+            let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
 
             let pending = drain_pending_boss_encounter_actions_like_cpp();
             let mut deliveries = if pending.is_empty() {
@@ -165,7 +177,9 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     &mut timed_failed,
                     &mut timed_started,
                 );
-                let door_updates = drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
+                let (door_updates, smart_completed) =
+                    drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
+                completed_encounters.extend(smart_completed);
                 if (!door_updates.is_empty() || !summary.pending_casts.is_empty())
                     && let Ok(mut map_guard) = manager.lock()
                 {
@@ -196,6 +210,27 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                 timed_failed.extend(instance_script_tick_all_timed_criteria_like_cpp(
                     admitted_diff_ms,
                 ));
+            }
+            if !completed_encounters.is_empty()
+                && let Some(catalog) = catalogs.criteria_tree_catalog.as_deref()
+            {
+                let now_secs = unix_now().max(0) as u64;
+                let awarded = award_completed_encounters_like_cpp(
+                    manager,
+                    &completed_encounters,
+                    catalog,
+                    now_secs,
+                );
+                if !awarded.is_empty() {
+                    let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                    push_encounter_achievement_deliveries_like_cpp(
+                        recipients,
+                        &awarded,
+                        catalogs.virtual_realm,
+                        now_secs,
+                        &mut deliveries,
+                    );
+                }
             }
             if !timed_failed.is_empty() || !timed_started.is_empty() {
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
@@ -262,30 +297,142 @@ fn drain_smart_triggered_game_events_like_cpp(
     }
 }
 
-/// Apply `SMART_ACTION_SET_INST_DATA` (`guid.is_none()`) strictly outside `MapManager` lock.
-/// Boundary: `SET_INST_DATA64` (`guid.is_some()`) has no `set_guid_data` store on `InstanceScriptStateLikeCpp` yet.
+/// Apply `SMART_ACTION_SET_INST_DATA` (`guid.is_none()`) and `SMART_ACTION_SET_INST_DATA64`
+/// (`guid.is_some()`, ephemeral `guid_data`) strictly outside `MapManager` lock.
 fn drain_smart_instance_data_events_like_cpp(
     events: &[SmartScriptInstanceDataEventLikeCpp],
-) -> Vec<(u16, u32, ObjectGuid, bool)> {
+) -> (Vec<(u16, u32, ObjectGuid, bool)>, Vec<(u16, u32, u32)>) {
     let mut door_updates = Vec::new();
+    let mut completed = Vec::new();
     for ev in events {
-        if ev.instance_id == 0 || ev.guid.is_some() {
+        if ev.instance_id == 0 {
             continue;
         }
         let _ = instance_script_register_for_map_like_cpp(ev.map_id, ev.instance_id);
-        if let Some(doors) = instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
-            ev.map_id,
-            ev.instance_id,
-            ev.field,
-            ev.data,
-            ev.is_boss_state,
-        ) {
+        if let Some(target_guid) = ev.guid {
+            let _ = instance_script_set_guid_data_like_cpp(
+                ev.map_id,
+                ev.instance_id,
+                ev.field,
+                target_guid,
+            );
+            continue;
+        }
+        if let Some((doors, completed_enc)) =
+            instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
+                ev.map_id,
+                ev.instance_id,
+                ev.field,
+                ev.data,
+                ev.is_boss_state,
+            )
+        {
             for (go_guid, is_open) in doors {
                 door_updates.push((ev.map_id, ev.instance_id, go_guid, is_open));
             }
+            if let Some(enc_id) = completed_enc.filter(|&id| id != 0) {
+                completed.push((ev.map_id, ev.instance_id, enc_id));
+            }
         }
     }
-    door_updates
+    (door_updates, completed)
+}
+
+fn enqueue_completed_encounters_like_cpp(
+    instance_id: u32,
+    transitions: &[(u16, u32, SetBossStateOutcomeLikeCpp)],
+) {
+    for (t_map_id, _, outcome) in transitions {
+        if outcome.transitioned
+            && let Some(enc_id) = outcome.dungeon_encounter_completed
+        {
+            push_pending_completed_dungeon_encounter_like_cpp(*t_map_id, instance_id, enc_id);
+        }
+    }
+}
+
+fn award_completed_encounters_like_cpp(
+    manager: &SharedCanonicalMapManager,
+    completed: &[(u16, u32, u32)],
+    catalog: &wow_world_core::session::CriteriaTreeCatalogLikeCpp,
+    now_secs: u64,
+) -> Vec<(
+    ObjectGuid,
+    wow_world_core::session::AchievementCriteriaUpdateOutcomeLikeCpp,
+)> {
+    let Ok(mut map_guard) = manager.lock() else {
+        return Vec::new();
+    };
+    let mut awarded = Vec::new();
+    for &(map_id, instance_id, enc_id) in completed {
+        if instance_id == 0 || enc_id == 0 {
+            continue;
+        }
+        let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+            continue;
+        };
+        let players: Vec<ObjectGuid> = map_entry
+            .map()
+            .typed_combat_unit_guids_like_cpp()
+            .into_iter()
+            .filter(ObjectGuid::is_player)
+            .collect();
+        if players.is_empty() {
+            continue;
+        }
+        awarded.extend(instance_script_award_encounter_achievements_on_map_like_cpp(
+            map_entry.map_mut(),
+            &players,
+            catalog,
+            enc_id,
+            now_secs,
+        ));
+    }
+    awarded
+}
+
+fn push_encounter_achievement_deliveries_like_cpp(
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    awarded: &[(
+        ObjectGuid,
+        wow_world_core::session::AchievementCriteriaUpdateOutcomeLikeCpp,
+    )],
+    virtual_realm: u32,
+    now_secs: u64,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let packed_date = wow_core::time::pack_session_wow_time(now_secs as i64, 0);
+    for (player_guid, outcome) in awarded {
+        let Some(r) = recipients.iter().find(|r| r.guid == *player_guid && r.is_in_world) else {
+            continue;
+        };
+        for &(criteria_id, quantity) in &outcome.criteria_updated {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: *player_guid,
+                registration: r.registration,
+                packet_bytes: CriteriaUpdate(AchievementProgress {
+                    id: criteria_id,
+                    quantity,
+                    player: *player_guid,
+                    packed_date,
+                })
+                .to_bytes(),
+            });
+        }
+        for &achievement_id in &outcome.achievements_earned {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: *player_guid,
+                registration: r.registration,
+                packet_bytes: AchievementEarned(EarnedAchievement {
+                    id: achievement_id,
+                    packed_date,
+                    owner: *player_guid,
+                    realm: virtual_realm,
+                })
+                .to_bytes(),
+            });
+        }
+    }
 }
 
 /// Encode `SMSG_CRITERIA_DELETED` (`0x26e7`) and `SMSG_CRITERIA_UPDATE` (`0x26e1`, `flags = 1`)
@@ -519,6 +666,7 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                             0,
                             true,
                             None,
+                            catalogs.summon_templates.as_ref(),
                         ) {
                             spawned_summons.push((map_id, instance_id, guid, summon_guid));
                         }
@@ -742,6 +890,7 @@ fn drive_boss_encounter_events_like_cpp(
         ) {
             summary.engaged += 1;
             if enqueue_actions {
+                enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
                     map_id,
                     instance_id,
@@ -757,6 +906,7 @@ fn drive_boss_encounter_events_like_cpp(
         ) {
             summary.ticked += 1;
             if enqueue_actions {
+                enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
                     map_id,
                     instance_id,
@@ -776,6 +926,7 @@ fn drive_boss_encounter_events_like_cpp(
                 summons_to_despawn.push((map_id, instance_id, summon_guid));
             }
             if enqueue_actions {
+                enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
                     map_id,
                     instance_id,
@@ -810,6 +961,7 @@ fn drive_boss_encounter_events_like_cpp(
                 summary.maps_to_persist.push((persist_map_id, instance_id));
             }
             if enqueue_actions {
+                enqueue_completed_encounters_like_cpp(instance_id, &res.transitions);
                 push_pending_boss_encounter_actions_like_cpp(
                     map_id,
                     instance_id,

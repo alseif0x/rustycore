@@ -37,6 +37,9 @@ const MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP: usize = 1024;
 static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<Mutex<VecDeque<PendingBossEncounterActionLikeCpp>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
+static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, u32)>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
+
 /// Convert a map's raw `Difficulty` (`u8`) into the closest [`RaidDifficultyLikeCpp`] bucket.
 #[must_use]
 pub const fn raid_difficulty_from_map_like_cpp(difficulty: u8) -> RaidDifficultyLikeCpp {
@@ -80,6 +83,35 @@ pub fn push_pending_boss_encounter_actions_like_cpp(
 #[must_use]
 pub fn drain_pending_boss_encounter_actions_like_cpp() -> Vec<PendingBossEncounterActionLikeCpp> {
     PENDING_BOSS_ENCOUNTER_ACTIONS
+        .lock()
+        .ok()
+        .map(|mut guard| guard.drain(..).collect())
+        .unwrap_or_default()
+}
+
+/// Queue a newly completed `(map_id, instance_id, dungeon_encounter_id)` for post-tick
+/// `CriteriaType::DefeatDungeonEncounter` (`165`) evaluation (`InstanceScript.cpp:441`),
+/// capped at [`MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP`].
+pub fn push_pending_completed_dungeon_encounter_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    dungeon_encounter_id: u32,
+) {
+    if instance_id == 0 || dungeon_encounter_id == 0 {
+        return;
+    }
+    if let Ok(mut guard) = PENDING_COMPLETED_DUNGEON_ENCOUNTERS.lock() {
+        if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
+            let _ = guard.pop_front();
+        }
+        guard.push_back((map_id, instance_id, dungeon_encounter_id));
+    }
+}
+
+/// Drain every queued completed dungeon encounter in FIFO order.
+#[must_use]
+pub fn drain_pending_completed_dungeon_encounters_like_cpp() -> Vec<(u16, u32, u32)> {
+    PENDING_COMPLETED_DUNGEON_ENCOUNTERS
         .lock()
         .ok()
         .map(|mut guard| guard.drain(..).collect())
@@ -351,5 +383,17 @@ mod tests {
         assert_eq!(reg.lock().unwrap().clear_instance_like_cpp(map_id, instance_id), 1);
         assert!(reg.lock().unwrap().is_empty());
         instance_script_clear_like_cpp(map_id, instance_id);
+
+        // Pending completed dungeon encounters queue skips zero IDs and preserves FIFO order.
+        let _ = drain_pending_completed_dungeon_encounters_like_cpp();
+        push_pending_completed_dungeon_encounter_like_cpp(map_id, 0, 1118);
+        push_pending_completed_dungeon_encounter_like_cpp(map_id, instance_id, 0);
+        push_pending_completed_dungeon_encounter_like_cpp(map_id, instance_id, 1118);
+        push_pending_completed_dungeon_encounter_like_cpp(map_id, instance_id, 1119);
+        assert_eq!(
+            drain_pending_completed_dungeon_encounters_like_cpp(),
+            vec![(map_id, instance_id, 1118), (map_id, instance_id, 1119)]
+        );
+        assert!(drain_pending_completed_dungeon_encounters_like_cpp().is_empty());
     }
 }

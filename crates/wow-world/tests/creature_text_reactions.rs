@@ -38,6 +38,7 @@ struct TestPlayerEndpoint {
     send_rx: flume::Receiver<Vec<u8>>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn register_player(
     manager: &Arc<Mutex<MapManager>>,
     registry: &PlayerRegistry,
@@ -51,12 +52,30 @@ fn register_player(
     area_id: u32,
     is_gm: bool,
 ) -> TestPlayerEndpoint {
+    register_player_in_instance(manager, registry, guid, name, locale, race, map_id, 0, pos, zone_id, area_id, is_gm)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn register_player_in_instance(
+    manager: &Arc<Mutex<MapManager>>,
+    registry: &PlayerRegistry,
+    guid: ObjectGuid,
+    name: &str,
+    locale: &str,
+    race: u8,
+    map_id: u16,
+    instance_id: u32,
+    pos: Position,
+    zone_id: u32,
+    area_id: u32,
+    is_gm: bool,
+) -> TestPlayerEndpoint {
     let handle = {
         let mut mgr = manager.lock().unwrap();
-        let map = mgr.create_world_map(u32::from(map_id), 0);
+        let map = mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Player::new(Some(1), false);
         player.unit_mut().world_mut().object_mut().create(guid);
-        player.unit_mut().world_mut().set_map(u32::from(map_id), 0).unwrap();
+        player.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().set_active(true);
         player.unit_mut().set_race(race);
@@ -88,7 +107,7 @@ fn register_player(
             ),
             placement: PlayerDirectoryPlacementLikeCpp {
                 map_id,
-                instance_id: 0,
+                instance_id,
                 position: pos,
                 is_in_world: true,
                 level: 80,
@@ -815,4 +834,89 @@ fn smart_phase_id_and_group_deliver_phase_shift_change_only_to_mutated_player() 
     assert_eq!(pkts.len(), 1);
     assert_eq!(pkts[0].0, ServerOpcodes::PhaseShiftChange as u16);
     assert!(drain_packets(&p2.send_rx).is_empty());
+}
+
+#[test]
+fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
+    use wow_world::session::{
+        SmartScriptTickSummaryLikeCpp, boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
+        CriteriaTreeOperatorLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_creature::SmartScriptInstanceDataEventLikeCpp;
+    use wow_world_instances::{
+        InstanceScriptStateLikeCpp, drain_pending_completed_dungeon_encounters_like_cpp,
+        instance_script_clear_like_cpp, instance_script_get_guid_data_like_cpp,
+        instance_script_register_like_cpp, push_pending_completed_dungeon_encounter_like_cpp,
+    };
+
+    let (map_id, inst_a, inst_b) = (533_u16, 55_555_u32, 55_556_u32);
+    instance_script_clear_like_cpp(map_id, inst_a);
+    let _ = drain_pending_completed_dungeon_encounters_like_cpp();
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let p1 = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 9001), "Raider", "enUS", 1,
+        map_id, inst_a, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let p_other = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 9002), "OtherInst", "enUS", 1,
+        map_id, inst_b, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let mut script = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_a, [b'N', b'X'], 1);
+    script.bosses[0].dungeon_encounter_id = Some(1_118);
+    instance_script_register_like_cpp(script);
+
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    for (id, asset) in [(9_201, 1_118), (9_202, 1_119)] {
+        cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+            id, criteria_type: CriteriaTypeLikeCpp::DefeatDungeonEncounter, asset,
+            start_event: 0, start_asset: 0, start_timer_secs: 0,
+            fail_event: 0, fail_asset: 0, reset_on_start: false,
+        });
+    }
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 9_301, parent_id: 0, criteria_id: Some(9_201),
+        operator: CriteriaTreeOperatorLikeCpp::Complete, amount: 1, flags: 0,
+        achievement_id: Some(578),
+    });
+    let mut catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
+    catalogs.virtual_realm = 42;
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp();
+    let snapshot = || registry.creature_text_recipients(|_| None);
+
+    let mut smart = SmartScriptTickSummaryLikeCpp::default();
+    smart.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id, instance_id: inst_a, field: 0, data: 3, is_boss_state: true, guid: None,
+    });
+    smart.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id, instance_id: inst_a, field: 9, data: 0, is_boss_state: false, guid: Some(p1.guid),
+    });
+    let deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart));
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 2);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(
+        pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
+        vec![ServerOpcodes::CriteriaUpdate as u16, ServerOpcodes::AchievementEarned as u16]
+    );
+    assert!(drain_packets(&p_other.send_rx).is_empty());
+    assert_eq!(instance_script_get_guid_data_like_cpp(map_id, inst_a, 9), Some(p1.guid));
+
+    // Duplicate Done produces no additional packets.
+    assert!(hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart)).is_empty());
+
+    // Pending completed encounter queue drains and awards criteria 9_202 to inst_a only.
+    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_a, 1_119);
+    let deliv2 = hook(&catalogs, &manager, &snapshot, None, 0, None);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv2, &registry), 1);
+    let pkts2 = drain_packets(&p1.send_rx);
+    assert_eq!(pkts2.len(), 1);
+    assert_eq!(pkts2[0].0, ServerOpcodes::CriteriaUpdate as u16);
+    assert!(drain_packets(&p_other.send_rx).is_empty());
+
+    instance_script_clear_like_cpp(map_id, inst_a);
 }

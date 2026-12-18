@@ -78,6 +78,17 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
         + Sync,
 >;
 
+/// Shared read-only `CreatureTemplate` / stats / model-info catalogs used by
+/// `summon_temporary_creature_like_cpp` (`L15` / `#48`).
+#[derive(Clone)]
+pub struct CreatureSummonTemplateCatalogsLikeCpp {
+    pub template_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+    pub difficulty_store: Arc<wow_data::CreatureDifficultyStoreLikeCpp>,
+    pub base_stats_store: Arc<wow_data::CreatureBaseStatsStoreLikeCpp>,
+    pub health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
+    pub model_info_store: Arc<wow_data::CreatureModelInfoStoreLikeCpp>,
+}
+
 #[derive(Clone)]
 pub struct CreatureTextCatalogsLikeCpp {
     pub texts: Arc<CreatureTextStoreLikeCpp>,
@@ -92,6 +103,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub phase_store: Option<Arc<wow_data::PhaseStore>>,
     pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
     pub waypoint_paths: Option<Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>>,
+    pub summon_templates: Option<CreatureSummonTemplateCatalogsLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -115,6 +127,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             phase_store: None,
             phase_group_store: None,
             waypoint_paths: None,
+            summon_templates: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -149,6 +162,7 @@ impl CreatureTextCatalogsLikeCpp {
             phase_store: None,
             phase_group_store: None,
             waypoint_paths: None,
+            summon_templates: None,
             post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
@@ -210,6 +224,25 @@ impl CreatureTextCatalogsLikeCpp {
         waypoint_paths: Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>,
     ) -> Self {
         self.waypoint_paths = Some(waypoint_paths);
+        self
+    }
+
+    #[must_use]
+    pub fn with_summon_template_catalogs_like_cpp(
+        mut self,
+        template_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+        difficulty_store: Arc<wow_data::CreatureDifficultyStoreLikeCpp>,
+        base_stats_store: Arc<wow_data::CreatureBaseStatsStoreLikeCpp>,
+        health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
+        model_info_store: Arc<wow_data::CreatureModelInfoStoreLikeCpp>,
+    ) -> Self {
+        self.summon_templates = Some(CreatureSummonTemplateCatalogsLikeCpp {
+            template_store,
+            difficulty_store,
+            base_stats_store,
+            health_rates,
+            model_info_store,
+        });
         self
     }
 
