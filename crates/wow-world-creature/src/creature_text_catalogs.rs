@@ -28,6 +28,7 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
             &CreatureTextCatalogsLikeCpp,
             &SharedCanonicalMapManager,
             &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
+            &dyn Fn(wow_core::ObjectGuid) -> Option<wow_core::ObjectGuid>,
             Option<&HashMap<u32, String>>,
             u32,
             Option<&crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp>,

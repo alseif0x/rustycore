@@ -94,6 +94,7 @@ pub(crate) fn push_packet_to_player(
             registration: r.registration,
             recipient_guid: r.guid,
             packet_bytes,
+            realm: false,
         });
     }
 }

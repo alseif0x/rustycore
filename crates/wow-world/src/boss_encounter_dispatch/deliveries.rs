@@ -6,7 +6,16 @@
 //! SmartAI instance-event drains and criteria/achievement delivery helpers,
 //! split from `boss_encounter_dispatch.rs` (`L15` / `L18` / `#48`).
 
+use std::sync::{Arc, Mutex, RwLock};
+
 use wow_core::ObjectGuid;
+use wow_data::progression_rewards::QuestMoneyRewardStore;
+use wow_data::quest::QuestStore;
+use wow_data::quest_xp::QuestXpStore;
+use wow_data::{
+    DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp, MapDifficultyStore, MapStore,
+};
+use wow_instances::InstanceLockMgr;
 use wow_packet::ServerPacket;
 use wow_packet::packets::instance::BossKill;
 use wow_packet::packets::misc::{
@@ -22,13 +31,46 @@ use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
+use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
 use wow_world_instances::{
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
-    instance_script_award_criteria_on_map_like_cpp,
-    instance_script_award_encounter_achievements_on_map_like_cpp,
-    instance_script_register_for_map_like_cpp, instance_script_set_guid_data_like_cpp,
-    instance_script_trigger_game_event_like_cpp,
+    instance_script_award_criteria_on_map_like_cpp, instance_script_register_for_map_like_cpp,
+    instance_script_set_guid_data_like_cpp, instance_script_trigger_game_event_like_cpp,
+    on_dungeon_encounter_done_on_map_like_cpp,
+    player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
+    try_reward_global_lfg_on_encounter_done_like_cpp,
 };
+
+/// Optional encounter-lock authority used by `DefeatDungeonEncounterWhileElegibleForLoot` (`97`,
+/// `InstanceScript.cpp:435-439`, `Player.cpp:20725-20736`).
+#[derive(Clone)]
+pub struct BossEncounterLockContextLikeCpp {
+    pub instance_lock_mgr: Arc<RwLock<InstanceLockMgr>>,
+    pub dungeon_encounter_store: Arc<DungeonEncounterStore>,
+    pub map_store: Arc<MapStore>,
+    pub map_difficulty_store: Arc<MapDifficultyStore>,
+    pub difficulty_store: Arc<DifficultyStore>,
+}
+
+/// Optional LFG context used by `InstanceScript::UpdateLfgEncounterState` (`InstanceScript.cpp:444,
+/// 863-882`). When `lfg_manager_override` is `None`, delegates to `GLOBAL_LFG_MANAGER`.
+#[derive(Clone)]
+pub struct BossEncounterLfgContextLikeCpp {
+    pub lfg_dungeon_store: Arc<LfgDungeonStoreLikeCpp>,
+    pub quest_store: Arc<QuestStore>,
+    pub quest_money_reward_store: Option<Arc<QuestMoneyRewardStore>>,
+    pub quest_xp_store: Option<Arc<QuestXpStore>>,
+    pub max_player_level: u8,
+    pub lfg_manager_override: Option<Arc<Mutex<LfgQueueManagerLikeCpp>>>,
+}
+
+/// Optional authorities supplied by `world-server` (or tests) to
+/// [`super::boss_encounter_post_lifecycle_hook_like_cpp`].
+#[derive(Clone, Default)]
+pub struct BossEncounterPostLifecycleConfigLikeCpp {
+    pub encounter_lock: Option<BossEncounterLockContextLikeCpp>,
+    pub lfg: Option<BossEncounterLfgContextLikeCpp>,
+}
 
 pub(super) fn drain_smart_triggered_game_events_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
@@ -136,44 +178,174 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
     (door_updates, completed)
 }
 
-pub(super) fn award_completed_encounters_like_cpp(
+/// Process newly completed dungeon encounters in C++ `InstanceScript::SetBossState` (`case DONE:`)
+/// order (`InstanceScript.cpp:435-444, 863-882`):
+/// 1. `DefeatDungeonEncounterWhileEligibleForLoot` (`97`) for players unlocked in `InstanceLockMgr`.
+/// 2. `DefeatDungeonEncounter` (`165`) for all players on the map.
+/// 3. `SMSG_BOSS_KILL` (`0x2951`, `CONNECTION_TYPE_INSTANCE`) regardless of catalog/awards.
+/// 4. LFG `OnDungeonEncounterDone` for the first LFG-group player on the map (`SMSG_LFG_PLAYER_REWARD`
+///    queued with `realm: true` for `CONNECTION_TYPE_REALM` delivery outside all locks).
+///
+/// Lock discipline: never nests `MapManager` with `instance_lock_mgr` or `group_registry`, and
+/// buffers all packets until every lock is released.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn process_completed_encounters_like_cpp(
     manager: &SharedCanonicalMapManager,
     completed: &[(u16, u32, u32)],
-    catalog: &wow_world_core::session::CriteriaTreeCatalogLikeCpp,
+    catalog: Option<&CriteriaTreeCatalogLikeCpp>,
+    config: &BossEncounterPostLifecycleConfigLikeCpp,
+    lfg_group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    virtual_realm: u32,
     now_secs: u64,
-) -> Vec<(
-    ObjectGuid,
-    wow_world_core::session::AchievementCriteriaUpdateOutcomeLikeCpp,
-)> {
-    let Ok(mut map_guard) = manager.lock() else {
-        return Vec::new();
-    };
-    let mut awarded = Vec::new();
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
     for &(map_id, instance_id, enc_id) in completed {
         if instance_id == 0 || enc_id == 0 {
             continue;
         }
-        let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        let snapshot = manager.lock().ok().and_then(|map_guard| {
+            let map_entry = map_guard.find_map(u32::from(map_id), instance_id)?;
+            let players: Vec<ObjectGuid> = map_entry
+                .map()
+                .typed_combat_unit_guids_like_cpp()
+                .into_iter()
+                .filter(ObjectGuid::is_player)
+                .collect();
+            Some((map_entry.difficulty(), players))
+        });
+        let Some((difficulty_id, players)) = snapshot else {
+            push_boss_kill_deliveries_like_cpp(recipients, &[(map_id, instance_id, enc_id)], deliveries);
             continue;
         };
-        let players: Vec<ObjectGuid> = map_entry
-            .map()
-            .typed_combat_unit_guids_like_cpp()
-            .into_iter()
-            .filter(ObjectGuid::is_player)
-            .collect();
-        if players.is_empty() {
-            continue;
+
+        if let Some(catalog) = catalog
+            && !players.is_empty()
+        {
+            // Read `instance_lock_mgr` strictly outside `MapManager`; fail-closed (`Some(false)` only).
+            let eligible_players: Vec<ObjectGuid> = if let Some(lock_ctx) =
+                config.encounter_lock.as_ref()
+                && let Ok(lock_mgr) = lock_ctx.instance_lock_mgr.read()
+            {
+                players
+                    .iter()
+                    .copied()
+                    .filter(|&pg| {
+                        player_is_locked_to_dungeon_encounter_with_stores_like_cpp(
+                            pg,
+                            u32::from(map_id),
+                            difficulty_id,
+                            enc_id,
+                            &lock_ctx.dungeon_encounter_store,
+                            &lock_ctx.map_store,
+                            &lock_ctx.map_difficulty_store,
+                            &lock_ctx.difficulty_store,
+                            &lock_mgr,
+                            now_secs,
+                        ) == Some(false)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+
+            let awarded = if let Ok(mut map_guard) = manager.lock()
+                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+            {
+                let mut out = Vec::new();
+                if !eligible_players.is_empty() {
+                    out.extend(instance_script_award_criteria_on_map_like_cpp(
+                        map_entry.map_mut(),
+                        &eligible_players,
+                        catalog,
+                        CriteriaTypeLikeCpp::DefeatDungeonEncounterWhileEligibleForLoot,
+                        enc_id,
+                        now_secs,
+                    ));
+                }
+                out.extend(instance_script_award_criteria_on_map_like_cpp(
+                    map_entry.map_mut(),
+                    &players,
+                    catalog,
+                    CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+                    enc_id,
+                    now_secs,
+                ));
+                out
+            } else {
+                Vec::new()
+            };
+            if !awarded.is_empty() {
+                push_encounter_achievement_deliveries_like_cpp(
+                    recipients,
+                    &awarded,
+                    virtual_realm,
+                    now_secs,
+                    deliveries,
+                );
+            }
         }
-        awarded.extend(instance_script_award_encounter_achievements_on_map_like_cpp(
-            map_entry.map_mut(),
-            &players,
-            catalog,
-            enc_id,
-            now_secs,
-        ));
+
+        push_boss_kill_deliveries_like_cpp(recipients, &[(map_id, instance_id, enc_id)], deliveries);
+
+        if let Some(lfg_ctx) = config.lfg.as_ref()
+            && !players.is_empty()
+        {
+            let lfg_group_guid = players.iter().find_map(|&pg| lfg_group_for_player(pg));
+            if let Some(group_guid) = lfg_group_guid {
+                let mut queued_realm: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+                let mut buffer_send = |pg: ObjectGuid, bytes: Vec<u8>| {
+                    queued_realm.push((pg, bytes));
+                    true
+                };
+                let now_i64 = now_secs.min(i64::MAX as u64) as i64;
+                if let Ok(mut map_guard) = manager.lock()
+                    && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+                {
+                    if let Some(override_mgr) = lfg_ctx.lfg_manager_override.as_ref() {
+                        if let Ok(mut mgr) = override_mgr.lock() {
+                            let _ = on_dungeon_encounter_done_on_map_like_cpp(
+                                map_entry.map_mut(),
+                                &mut mgr,
+                                &lfg_ctx.lfg_dungeon_store,
+                                &lfg_ctx.quest_store,
+                                lfg_ctx.quest_money_reward_store.as_deref(),
+                                lfg_ctx.quest_xp_store.as_deref(),
+                                group_guid,
+                                &[enc_id],
+                                lfg_ctx.max_player_level,
+                                now_i64,
+                                &mut buffer_send,
+                            );
+                        }
+                    } else {
+                        let _ = try_reward_global_lfg_on_encounter_done_like_cpp(
+                            map_entry.map_mut(),
+                            &lfg_ctx.lfg_dungeon_store,
+                            &lfg_ctx.quest_store,
+                            lfg_ctx.quest_money_reward_store.as_deref(),
+                            lfg_ctx.quest_xp_store.as_deref(),
+                            group_guid,
+                            &[enc_id],
+                            lfg_ctx.max_player_level,
+                            now_i64,
+                            &mut buffer_send,
+                        );
+                    }
+                }
+                for (pg, packet_bytes) in queued_realm {
+                    if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: pg,
+                            registration: r.registration,
+                            packet_bytes,
+                            realm: true,
+                        });
+                    }
+                }
+            }
+        }
     }
-    awarded
 }
 
 /// Evaluate `CriteriaTypeLikeCpp::PlayerTriggerGameEvent` (`73`) under one short `MapManager`
@@ -228,6 +400,7 @@ pub(super) fn push_boss_kill_deliveries_like_cpp(
                     recipient_guid: r.guid,
                     registration: r.registration,
                     packet_bytes: bytes.clone(),
+                    realm: false,
                 });
             }
         }
@@ -260,6 +433,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     packed_date,
                 })
                 .to_bytes(),
+                realm: false,
             });
         }
         for &achievement_id in &outcome.achievements_earned {
@@ -273,6 +447,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     realm: virtual_realm,
                 })
                 .to_bytes(),
+                realm: false,
             });
         }
     }
@@ -293,6 +468,7 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
                 recipient_guid: player_guid,
                 registration: r.registration,
                 packet_bytes: CriteriaDeleted { criteria_id }.to_bytes(),
+                realm: false,
             });
         }
     }
@@ -312,6 +488,7 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
                 recipient_guid: player_guid,
                 registration: r.registration,
                 packet_bytes: CriteriaUpdate::to_timed_bytes_like_cpp(progress, 1, 0),
+                realm: false,
             });
         }
     }

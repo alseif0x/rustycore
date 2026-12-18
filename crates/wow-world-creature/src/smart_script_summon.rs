@@ -16,7 +16,7 @@ use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
 use crate::creature_text_catalogs::CreatureSummonTemplateCatalogsLikeCpp;
-use crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp;
+use crate::smart_script_go_and_world_actions::resolve_world_object_targets_like_cpp;
 use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
 
 /// Non-colliding counter range for runtime SmartAI temporary summons.
@@ -202,7 +202,14 @@ pub(crate) fn apply_smart_update_template_like_cpp(
     };
     let difficulty_id = map_entry.difficulty();
     let mut mutated = false;
-    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    for target_guid in resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    )
     {
         if !target_guid.is_creature() {
             continue;

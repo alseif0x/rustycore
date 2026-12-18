@@ -60,6 +60,47 @@ pub(crate) fn player_instance_reset_forgets_recent_like_cpp(
     }
 }
 
+/// Session-free C++ `Player::IsLockedToDungeonEncounter(uint32)` (`Player.cpp:20725-20736`).
+/// Caller must NOT hold `MapManager` while reading `instance_lock_mgr`.
+/// Returns `Some(false)` when the encounter is unknown or no active lock exists, and `None`
+/// when `encounter.bit >= 32` or the map/difficulty row is missing (fail-closed).
+#[allow(clippy::too_many_arguments)]
+pub fn player_is_locked_to_dungeon_encounter_with_stores_like_cpp(
+    player_guid: ObjectGuid,
+    map_id: u32,
+    difficulty_id: wow_map::Difficulty,
+    dungeon_encounter_id: u32,
+    dungeon_encounter_store: &wow_data::DungeonEncounterStore,
+    map_store: &wow_data::MapStore,
+    map_difficulty_store: &wow_data::MapDifficultyStore,
+    difficulty_store: &wow_data::DifficultyStore,
+    instance_lock_mgr: &wow_instances::InstanceLockMgr,
+    now_secs: u64,
+) -> Option<bool> {
+    let Some(encounter) = dungeon_encounter_store.get(dungeon_encounter_id) else {
+        return Some(false);
+    };
+    let bit = u32::try_from(encounter.bit).ok().filter(|bit| *bit < 32)?;
+    let entries = crate::map_key::map_db2_entries_downscaled_from_stores_like_cpp(
+        map_store,
+        map_difficulty_store,
+        difficulty_store,
+        map_id,
+        difficulty_id,
+    )?;
+    let Some(lock) = instance_lock_mgr.find_active_instance_lock_at(player_guid, &entries, now_secs)
+    else {
+        return Some(false);
+    };
+    Some(
+        (lock
+            .instance_initialization_data()
+            .completed_encounters_mask
+            & (1u32 << bit))
+            != 0,
+    )
+}
+
 impl InstanceState {
     /// C++ `Player::IsLockedToDungeonEncounter(uint32)`.
     ///
@@ -78,7 +119,7 @@ impl InstanceState {
         let Some(encounter) = store.get(dungeon_encounter_id) else {
             return Some(false);
         };
-        let bit = u32::try_from(encounter.bit).ok().filter(|bit| *bit < 32)?;
+        let _ = u32::try_from(encounter.bit).ok().filter(|bit| *bit < 32)?;
 
         let manager = hub.core.canonical_map_manager.as_ref()?.lock().ok()?;
         let mut residence = None;
@@ -98,18 +139,22 @@ impl InstanceState {
             return None;
         }
         let (map_id, difficulty_id) = residence?;
-        let entries = self.create_map_db2_entries_like_cpp(hub, map_id, difficulty_id)?;
+        let map_store = hub.catalogs.map_store()?;
+        let map_difficulty_store = hub.catalogs.map_difficulty_store()?;
+        let difficulty_store = hub.catalogs.difficulty_store()?;
         let now = u64::try_from(unix_now()).ok()?;
         let lock_mgr = hub.core.instance_lock_mgr.as_ref()?.read().ok()?;
-        let Some(lock) = lock_mgr.find_active_instance_lock_at(player_guid, &entries, now) else {
-            return Some(false);
-        };
-        Some(
-            (lock
-                .instance_initialization_data()
-                .completed_encounters_mask
-                & (1u32 << bit))
-                != 0,
+        player_is_locked_to_dungeon_encounter_with_stores_like_cpp(
+            player_guid,
+            map_id,
+            difficulty_id,
+            dungeon_encounter_id,
+            store.as_ref(),
+            map_store.as_ref(),
+            map_difficulty_store.as_ref(),
+            difficulty_store.as_ref(),
+            &lock_mgr,
+            now,
         )
     }
 

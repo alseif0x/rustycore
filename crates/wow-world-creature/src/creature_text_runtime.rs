@@ -102,6 +102,9 @@ pub struct CreatureTextDeliveryLikeCpp {
     pub registration: PlayerRegistration,
     pub recipient_guid: ObjectGuid,
     pub packet_bytes: Vec<u8>,
+    /// Route to the realm socket (`CONNECTION_TYPE_REALM`, e.g. `SMSG_LFG_PLAYER_REWARD`)
+    /// instead of the default instance socket (`CONNECTION_TYPE_INSTANCE`).
+    pub realm: bool,
 }
 
 /// Outcome of one `CreatureTextMgr::SendChat` invocation.
@@ -338,6 +341,7 @@ pub fn send_creature_chat_like_cpp(
                 registration: recipient.registration,
                 recipient_guid: recipient.guid,
                 packet_bytes: sound_bytes.clone(),
+                realm: false,
             });
         }
     }
@@ -363,6 +367,7 @@ pub fn send_creature_chat_like_cpp(
                     registration: recipient.registration,
                     recipient_guid: recipient.guid,
                     packet_bytes: emote_bytes.clone(),
+                    realm: false,
                 });
             }
         }
@@ -451,6 +456,7 @@ pub fn send_creature_chat_like_cpp(
             registration: recipient.registration,
             recipient_guid: recipient.guid,
             packet_bytes,
+            realm: false,
         });
     }
 

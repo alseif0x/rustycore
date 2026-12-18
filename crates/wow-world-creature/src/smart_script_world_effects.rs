@@ -123,6 +123,7 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
                             registration: r.registration,
                             recipient_guid: r.guid,
                             packet_bytes: bytes.clone(),
+                            realm: false,
                         });
                     }
                 }
@@ -262,6 +263,7 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
                             registration: r.registration,
                             recipient_guid: r.guid,
                             packet_bytes: bytes.clone(),
+                            realm: false,
                         });
                     }
                 }
@@ -710,7 +712,14 @@ pub(crate) fn apply_smart_start_closest_waypoint_like_cpp(
     };
     let mut distance_to_closest = f32::MAX;
     let mut closest: Option<(u32, u32)> = None;
-    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    for target_guid in resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    )
     {
         if !target_guid.is_creature() || state.get(map_id, instance_id, target_guid).is_none() {
             continue;

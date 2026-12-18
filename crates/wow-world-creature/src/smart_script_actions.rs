@@ -169,6 +169,7 @@ pub(crate) fn broadcast_creature_packet_to_nearby_recipients(
                 registration: recipient.registration,
                 recipient_guid: recipient.guid,
                 packet_bytes: bytes.clone(),
+                realm: false,
             });
         }
     }
