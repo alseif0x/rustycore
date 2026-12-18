@@ -185,7 +185,8 @@ pub use boss_encounter_runtime::{
     die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
     engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
     global_active_boss_encounter_registry_like_cpp, push_pending_boss_encounter_actions_like_cpp,
-    raid_difficulty_from_map_like_cpp, tick_active_boss_encounter_like_cpp,
+    raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
+    tick_active_boss_encounter_like_cpp,
 };
 pub use boss_encounters::{
     BOSS_ID_KELTHUZAD_LIKE_CPP, BOSS_ID_LORD_MARROWGAR_LIKE_CPP, BOSS_ID_PATCHWERK_LIKE_CPP,
@@ -391,14 +392,18 @@ pub use instance_blueprints_more::{
     INSTANCE_MAP_VIOLET_HOLD_LIKE_CPP,
 };
 pub use instance_script::{
+    CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP, CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
     EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
-    InstanceDoorRuleLikeCpp, InstanceScriptStateLikeCpp, SetBossStateOutcomeLikeCpp,
-    instance_script_apply_smart_inst_data_like_cpp,
+    InstanceDoorRuleLikeCpp, InstanceGameEventTriggerOutcomeLikeCpp, InstanceScriptStateLikeCpp,
+    SetBossStateOutcomeLikeCpp, instance_script_apply_smart_inst_data_like_cpp,
     instance_script_award_encounter_achievements_on_map_like_cpp, instance_script_clear_like_cpp,
     instance_script_completed_encounters_mask_like_cpp,
-    instance_script_ensure_registered_like_cpp, instance_script_register_door_on_map_like_cpp,
-    instance_script_register_like_cpp, instance_script_set_boss_state_like_cpp,
-    instance_script_set_boss_state_on_map_like_cpp, instance_script_set_data_like_cpp,
+    instance_script_ensure_registered_like_cpp,
+    instance_script_player_timed_criteria_remaining_ms_like_cpp,
+    instance_script_register_door_on_map_like_cpp, instance_script_register_like_cpp,
+    instance_script_set_boss_state_like_cpp, instance_script_set_boss_state_on_map_like_cpp,
+    instance_script_set_data_like_cpp, instance_script_trigger_game_event_like_cpp,
+    instance_script_triggered_events_like_cpp,
 };
 pub use instance_script_persistence::{
     build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,

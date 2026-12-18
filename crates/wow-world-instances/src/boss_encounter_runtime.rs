@@ -14,6 +14,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{LazyLock, Mutex};
 
+use wow_ai::SummonListLikeCpp;
 use wow_constants::Difficulty;
 use wow_core::ObjectGuid;
 use wow_persistence::{InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePortLikeCpp};
@@ -85,10 +86,17 @@ pub fn drain_pending_boss_encounter_actions_like_cpp() -> Vec<PendingBossEncount
         .unwrap_or_default()
 }
 
-/// Shared registry owning active [`WotlkAnyBossEncounterLikeCpp`] state machines.
+#[derive(Debug)]
+struct ActiveBossEncounterEntry {
+    encounter: WotlkAnyBossEncounterLikeCpp,
+    summons: SummonListLikeCpp,
+}
+
+/// Shared registry owning active [`WotlkAnyBossEncounterLikeCpp`] state machines
+/// and their tracked [`SummonListLikeCpp`] (`BossAI::summons`).
 #[derive(Debug, Default)]
 pub struct ActiveBossEncounterRegistryLikeCpp {
-    active: HashMap<ActiveBossEncounterKeyLikeCpp, WotlkAnyBossEncounterLikeCpp>,
+    active: HashMap<ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterEntry>,
 }
 
 static GLOBAL_ACTIVE_BOSS_ENCOUNTERS: LazyLock<Mutex<ActiveBossEncounterRegistryLikeCpp>> =
@@ -153,10 +161,36 @@ pub fn engage_active_boss_encounter_like_cpp(
             return None;
         }
         let actions = enc.on_engage_like_cpp();
-        guard.active.insert(key, enc);
+        guard.active.insert(
+            key,
+            ActiveBossEncounterEntry {
+                encounter: enc,
+                summons: SummonListLikeCpp::new(),
+            },
+        );
         actions
     };
     Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
+}
+
+/// Register a spawned temporary creature GUID on an actively engaged boss's `SummonListLikeCpp`
+/// (`BossAI::JustSummoned`, `ScriptedCreature.cpp:601-606`). Returns `false` if the boss is not
+/// currently active (preventing leaked summon entries after an evade or death).
+pub fn register_active_boss_encounter_summon_like_cpp(
+    registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
+    map_id: u16,
+    instance_id: u32,
+    boss_guid: ObjectGuid,
+    summon_guid: ObjectGuid,
+) -> bool {
+    let Ok(mut guard) = registry.lock() else {
+        return false;
+    };
+    let Some(entry) = guard.active.get_mut(&(map_id, instance_id, boss_guid)) else {
+        return false;
+    };
+    entry.summons.summon_like_cpp(summon_guid);
+    true
 }
 
 /// Advance an active boss encounter by `diff_ms` at `hp_pct` (`0..=100`), release the registry
@@ -172,8 +206,8 @@ pub fn tick_active_boss_encounter_like_cpp(
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
     let actions = {
         let mut guard = registry.lock().ok()?;
-        let enc = guard.active.get_mut(&(map_id, instance_id, creature_guid))?;
-        enc.tick_like_cpp(diff_ms, hp_pct)
+        let entry = guard.active.get_mut(&(map_id, instance_id, creature_guid))?;
+        entry.encounter.tick_like_cpp(diff_ms, hp_pct)
     };
     Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
 }
@@ -187,16 +221,19 @@ pub fn evade_active_boss_encounter_like_cpp(
     instance_id: u32,
     creature_guid: ObjectGuid,
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
-    let mut enc = {
+    let mut entry = {
         let mut guard = registry.lock().ok()?;
         guard.active.remove(&(map_id, instance_id, creature_guid))?
     };
-    let actions = enc.on_evade_like_cpp();
-    Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
+    let actions = entry.encounter.on_evade_like_cpp();
+    let mut summary = apply_boss_encounter_state_actions_like_cpp(instance_id, actions);
+    // C++ BossAI::_Reset (`ScriptedCreature.cpp:549`): `summons.DespawnAll()`.
+    summary.summons_to_despawn = entry.summons.iter_like_cpp().collect();
+    Some(summary)
 }
 
 /// Complete and remove an active boss encounter on death, apply `Done` synchronously (no nested
-/// lock), and return the transition summary (including `maps_to_persist`).
+/// lock), and return the transition summary (including `maps_to_persist` and `summons_to_despawn`).
 #[must_use]
 pub fn die_active_boss_encounter_like_cpp(
     registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
@@ -204,12 +241,15 @@ pub fn die_active_boss_encounter_like_cpp(
     instance_id: u32,
     creature_guid: ObjectGuid,
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
-    let mut enc = {
+    let mut entry = {
         let mut guard = registry.lock().ok()?;
         guard.active.remove(&(map_id, instance_id, creature_guid))?
     };
-    let actions = enc.on_death_like_cpp();
-    Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
+    let actions = entry.encounter.on_death_like_cpp();
+    let mut summary = apply_boss_encounter_state_actions_like_cpp(instance_id, actions);
+    // C++ BossAI::_JustDied (`ScriptedCreature.cpp:558`): `summons.DespawnAll()`.
+    summary.summons_to_despawn = entry.summons.iter_like_cpp().collect();
+    Some(summary)
 }
 
 /// Complete and remove an active boss encounter on death and persist every newly `Done`

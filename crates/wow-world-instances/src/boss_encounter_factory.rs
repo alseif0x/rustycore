@@ -7,6 +7,7 @@
 //! dispatcher, and `InstanceScript` persistence bridge across all **119** concrete boss scripts
 //! (54 raid bosses across 9/9 raids + 65 5-man bosses across 16/16 dungeons; 13 modules) (`L15` / `#48`).
 
+use wow_core::ObjectGuid;
 use wow_persistence::{InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePortLikeCpp};
 
 use crate::boss_encounters::{
@@ -245,6 +246,8 @@ pub struct BossStateTransitionSummaryLikeCpp {
     pub maps_to_persist: Vec<u16>,
     /// Non-instance-state actions (`CastSpell`, `SummonCreature`, `Talk`, etc.) for the creature AI.
     pub remaining_actions: Vec<BossEncounterActionLikeCpp>,
+    /// Tracked summon GUIDs drained on evade (`BossAI::_Reset`) or death (`BossAI::_JustDied`).
+    pub summons_to_despawn: Vec<ObjectGuid>,
 }
 
 /// Apply all `SetInstanceBossState` actions in `actions` against `INSTANCE_SCRIPT_REGISTRY`

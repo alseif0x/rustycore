@@ -25,13 +25,21 @@
 //!
 //! **Recorded boundaries:**
 //! - `SummonCreature` reuses [`summon_temporary_creature_like_cpp`] (hardcoded `1000` HP, no
-//!   `CreatureTemplate` lookup, no `UpdateObject` create packet, no evade-despawn tracking).
+//!   `CreatureTemplate` lookup, no `UpdateObject` create packet) while tracking spawned GUIDs in
+//!   the boss's [`wow_ai::SummonListLikeCpp`] and removing them via
+//!   [`remove_canonical_creature_map_object_on_locked_map_like_cpp`] on both evade
+//!   (`BossAI::_Reset`, `ScriptedCreature.cpp:549`) and death (`BossAI::_JustDied`, `:558`).
+//!   A same-tick `SummonCreature` queued before an evade/death is skipped if the boss is dead or
+//!   untracked once the registry is checked after releasing `MapManager`.
 //! - One-shot kills on unengaged bosses (both spell kills via `died_guids_like_cpp` and melee
 //!   kills via `killed_creature`) engage-and-die in one non-nested pass while the creature stays
 //!   on `Map`, without enqueueing engage-only casts/summons for the already-dead boss.
-//! - `TriggerGameEvent` (e.g. Patchwerk `10286`) is C++ `GameEvents::Trigger`
-//!   (`ZoneScript::ProcessEvent` / `ScriptMgr::OnEventTrigger` / timed criteria, `GameEventSender.cpp:28-72`),
-//!   not `GameEventMgr::StartEvent` (`wow-game-events`); no canonical `ProcessEvent` sink exists yet.
+//! - `TriggerGameEvent` (e.g. Patchwerk `10286`) routes to C++ `InstanceScript::TriggerGameEvent`
+//!   (`InstanceScript.cpp:130-145`) + `GameEvents::TriggerForPlayer` (`GameEventSender.cpp:54-67`,
+//!   `FailCriteria(14)` then `StartCriteria(13)` on `InstanceScriptStateLikeCpp::player_timed_criteria`
+//!   using `catalogs.criteria_tree_catalog` wired from `world-server`), not `GameEventMgr::StartEvent`
+//!   (`wow-game-events`). Periodic timer ticking/expiry publication, `sEventScripts`,
+//!   `ScriptMgr::OnEventTrigger`, and `CriteriaType::PlayerTriggerGameEvent` (`73`) remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
@@ -43,8 +51,10 @@ use std::sync::{Arc, Mutex};
 
 use wow_core::ObjectGuid;
 use wow_persistence::InstanceLockPersistencePortLikeCpp;
-use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
+use wow_world_core::session::{
+    SharedCanonicalMapManager, remove_canonical_creature_map_object_on_locked_map_like_cpp,
+};
 use wow_world_creature::{
     AdmittedCreatureCombatPhaseInputsLikeCpp, AdmittedCreatureCombatPhasesOutcomeLikeCpp,
     AdmittedCreatureExecutionLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
@@ -59,8 +69,9 @@ use wow_world_instances::{
     die_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
     engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
     global_active_boss_encounter_registry_like_cpp, instance_script_register_for_map_like_cpp,
-    persist_instance_script_state_like_cpp, push_pending_boss_encounter_actions_like_cpp,
-    raid_difficulty_from_map_like_cpp, tick_active_boss_encounter_like_cpp,
+    instance_script_trigger_game_event_like_cpp, persist_instance_script_state_like_cpp,
+    push_pending_boss_encounter_actions_like_cpp, raid_difficulty_from_map_like_cpp,
+    register_active_boss_encounter_summon_like_cpp, tick_active_boss_encounter_like_cpp,
 };
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -122,6 +133,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
         let (deliveries, _casts) = collect_boss_encounter_action_deliveries_like_cpp(
             catalogs,
             manager,
+            global_active_boss_encounter_registry_like_cpp(),
             snapshot_recipients,
             creature_names,
             pending,
@@ -156,6 +168,7 @@ async fn persist_newly_done_maps_like_cpp(
 fn collect_boss_encounter_action_deliveries_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
+    registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
     snapshot_recipients: &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
     creature_names: Option<&HashMap<u32, String>>,
     pending: Vec<PendingBossEncounterActionLikeCpp>,
@@ -172,6 +185,8 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
 
     let mut deliveries = Vec::new();
     let mut pending_casts = Vec::new();
+    let mut spawned_summons: Vec<(u16, u32, ObjectGuid, ObjectGuid)> = Vec::new();
+    let mut triggered_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
     let mut cast_seq = 0usize;
     let mut casts_executed = 0usize;
 
@@ -275,8 +290,15 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
                     if entry == 0 || count == 0 {
                         continue;
                     }
+                    let summoner_alive = map_guard
+                        .find_map(u32::from(map_id), instance_id)
+                        .and_then(|m| m.map().get_typed_creature(guid))
+                        .is_some_and(wow_entities::Creature::is_alive);
+                    if !summoner_alive {
+                        continue;
+                    }
                     for _ in 0..count {
-                        let _ = summon_temporary_creature_like_cpp(
+                        if let Some(summon_guid) = summon_temporary_creature_like_cpp(
                             &mut map_guard,
                             map_id,
                             instance_id,
@@ -286,17 +308,26 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
                             0,
                             true,
                             None,
-                        );
+                        ) {
+                            spawned_summons.push((map_id, instance_id, guid, summon_guid));
+                        }
                     }
                 }
                 BossEncounterActionLikeCpp::TriggerGameEvent { event_id } => {
-                    tracing::debug!(
-                        map_id,
-                        instance_id,
-                        %guid,
-                        event_id,
-                        "boss encounter TriggerGameEvent deferred (requires GameEvents::Trigger / ZoneScript::ProcessEvent)"
-                    );
+                    if event_id == 0 {
+                        continue;
+                    }
+                    let players = map_guard
+                        .find_map(u32::from(map_id), instance_id)
+                        .map(|m| {
+                            m.map()
+                                .typed_combat_unit_guids_like_cpp()
+                                .into_iter()
+                                .filter(ObjectGuid::is_player)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    triggered_events.push((map_id, instance_id, event_id, players));
                 }
                 BossEncounterActionLikeCpp::EnterPhase { phase } => {
                     tracing::trace!(
@@ -318,6 +349,29 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
             )
             .len();
         }
+    }
+
+    // Register tracked summons and dispatch instance game events strictly outside `MapManager` lock.
+    for (map_id, instance_id, boss_guid, summon_guid) in spawned_summons {
+        let _ = register_active_boss_encounter_summon_like_cpp(
+            registry,
+            map_id,
+            instance_id,
+            boss_guid,
+            summon_guid,
+        );
+    }
+    let catalog = catalogs.criteria_tree_catalog.as_deref();
+    for (map_id, instance_id, event_id, players) in triggered_events {
+        let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
+        let _ = instance_script_trigger_game_event_like_cpp(
+            map_id,
+            instance_id,
+            event_id,
+            None,
+            &players,
+            catalog,
+        );
     }
 
     (deliveries, casts_executed)
@@ -498,11 +552,15 @@ fn drive_boss_encounter_events_like_cpp(
             }
         }
     }
+    let mut summons_to_despawn: Vec<(u16, u32, ObjectGuid)> = Vec::new();
     for (map_id, instance_id, guid) in evade_set {
         if let Some(res) =
             evade_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid)
         {
             summary.evaded += 1;
+            for summon_guid in res.summons_to_despawn {
+                summons_to_despawn.push((map_id, instance_id, summon_guid));
+            }
             if enqueue_actions {
                 push_pending_boss_encounter_actions_like_cpp(
                     map_id,
@@ -531,6 +589,9 @@ fn drive_boss_encounter_events_like_cpp(
         }
         if let Some(res) = death_res {
             summary.died += 1;
+            for summon_guid in res.summons_to_despawn {
+                summons_to_despawn.push((map_id, instance_id, summon_guid));
+            }
             for persist_map_id in res.maps_to_persist {
                 summary.maps_to_persist.push((persist_map_id, instance_id));
             }
@@ -540,6 +601,20 @@ fn drive_boss_encounter_events_like_cpp(
                     instance_id,
                     guid,
                     res.remaining_actions,
+                );
+            }
+        }
+    }
+    if !summons_to_despawn.is_empty()
+        && let Ok(mut map_guard) = manager.lock()
+    {
+        for (map_id, instance_id, summon_guid) in summons_to_despawn {
+            if summon_guid.is_creature() {
+                remove_canonical_creature_map_object_on_locked_map_like_cpp(
+                    &mut map_guard,
+                    u32::from(map_id),
+                    instance_id,
+                    summon_guid,
                 );
             }
         }
