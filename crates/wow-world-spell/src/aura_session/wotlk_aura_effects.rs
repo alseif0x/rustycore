@@ -160,6 +160,15 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub force_breath_bar: bool,
     pub spirit_of_redemption: bool,
     pub phase_always_visible: bool,
+    pub healing_taken_pct_pos_max: i32,
+    pub healing_taken_pct_neg_max: i32,
+    pub ranged_attack_power_attacker_bonus: i32,
+    pub melee_attack_power_attacker_bonus: i32,
+    pub normal_movement_speed_max_positive: i32,
+    pub hot_taken_pct_pos_max: i32,
+    pub hot_taken_pct_neg_max: i32,
+    pub minimum_speed_pct_max_positive: i32,
+    pub minimum_speed_rate_max_positive: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -296,6 +305,15 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             force_breath_bar: false,
             spirit_of_redemption: false,
             phase_always_visible: false,
+            healing_taken_pct_pos_max: 0,
+            healing_taken_pct_neg_max: 0,
+            ranged_attack_power_attacker_bonus: 0,
+            melee_attack_power_attacker_bonus: 0,
+            normal_movement_speed_max_positive: 0,
+            hot_taken_pct_pos_max: 0,
+            hot_taken_pct_neg_max: 0,
+            minimum_speed_pct_max_positive: 0,
+            minimum_speed_rate_max_positive: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -744,6 +762,48 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             // Records active aura presence (`Player.cpp:2072` `HasAuraType(SPELL_AURA_PHASE_ALWAYS_VISIBLE)`).
             aura_types::SPELL_AURA_PHASE_ALWAYS_VISIBLE => self.phase_always_visible = true,
+            // Batch 19 (P2.94): MiscValue-free active C++ 3.4.3 auras.
+            // `Unit::SpellHealingBonusTaken` (`Unit.cpp:7234-7240`): max positive + max negative.
+            aura_types::SPELL_AURA_MOD_HEALING_PCT => {
+                self.healing_taken_pct_pos_max = self.healing_taken_pct_pos_max.max(base_points);
+                self.healing_taken_pct_neg_max = self.healing_taken_pct_neg_max.min(base_points);
+            }
+            // `Unit.cpp:7579, 7586`: victim-side additive `GetTotalAuraModifier`.
+            aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS => {
+                self.ranged_attack_power_attacker_bonus = self
+                    .ranged_attack_power_attacker_bonus
+                    .saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS => {
+                self.melee_attack_power_attacker_bonus = self
+                    .melee_attack_power_attacker_bonus
+                    .saturating_add(base_points);
+            }
+            // `Unit.cpp:8382`: `GetMaxPositiveAuraModifier`.
+            aura_types::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED => {
+                self.normal_movement_speed_max_positive =
+                    self.normal_movement_speed_max_positive.max(base_points);
+            }
+            // `Unit::SpellHealingBonusTaken` (`Unit.cpp:7254-7260`): max positive + max negative.
+            aura_types::SPELL_AURA_MOD_HOT_PCT => {
+                self.hot_taken_pct_pos_max = self.hot_taken_pct_pos_max.max(base_points);
+                self.hot_taken_pct_neg_max = self.hot_taken_pct_neg_max.min(base_points);
+            }
+            // `Unit.cpp:8436`: `GetMaxPositiveAuraModifier`.
+            aura_types::SPELL_AURA_MOD_MINIMUM_SPEED => {
+                self.minimum_speed_pct_max_positive =
+                    self.minimum_speed_pct_max_positive.max(base_points);
+            }
+            // `SpellAuraEffects.cpp:413, 4317-4328`: shares `HandleModMeleeRangedSpeedPct` with `192`.
+            aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE_2 => {
+                self.melee_ranged_haste_pct_bonus =
+                    self.melee_ranged_haste_pct_bonus.saturating_add(base_points);
+            }
+            // `Unit.cpp:8400`: `GetMaxPositiveAuraModifier`.
+            aura_types::SPELL_AURA_MOD_MINIMUM_SPEED_RATE => {
+                self.minimum_speed_rate_max_positive =
+                    self.minimum_speed_rate_max_positive.max(base_points);
+            }
             _ => {}
         }
     }

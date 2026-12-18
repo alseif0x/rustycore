@@ -505,3 +505,5 @@ pub const SPELL_AURA_SPIRIT_OF_REDEMPTION: i32 = 176;
 pub const SPELL_AURA_FORCE_MOVE_FORWARD: i32 = 241;
 /// C++ `AuraType::SPELL_AURA_PHASE_ALWAYS_VISIBLE` (`SpellAuraDefines.h:422`).
 pub const SPELL_AURA_PHASE_ALWAYS_VISIBLE: i32 = 327;
+/// C++ `AuraType::SPELL_AURA_MOD_HOT_PCT` (`SpellAuraDefines.h:354`).
+pub const SPELL_AURA_MOD_HOT_PCT: i32 = 259;

@@ -197,12 +197,17 @@ pub struct PlayerStatSystemInputLikeCpp {
     pub gear_mana: i32,
     /// C++ `GetPctModifierValue(UNIT_MOD_HEALTH, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_HEALTH_PCT` (`282`). Scales `BASE_VALUE + GetCreateHealth()`
-    /// (`gear_health + 0`), not stamina bonus (`StatSystem.cpp:302-304`).
+    /// (`gear_health + 0`), not flat aura or stamina bonus (`StatSystem.cpp:302-304`).
     pub health_base_pct: f32,
+    /// C++ `GetFlatModifierValue(UNIT_MOD_HEALTH, TOTAL_VALUE)` from
+    /// `SPELL_AURA_MOD_INCREASE_HEALTH` (`34`), `SPELL_AURA_MOD_MAX_HEALTH` (`230`),
+    /// and `SPELL_AURA_MOD_INCREASE_HEALTH_2` (`250`) (`SpellAuraEffects.cpp:105,301,321,3875-3890`,
+    /// `StatSystem.cpp:304`). Added after `health_base_pct` and scaled by `health_total_pct`.
+    pub health_flat_aura: i32,
     /// C++ `GetPctModifierValue(UNIT_MOD_HEALTH, TOTAL_PCT)` from
     /// `SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT` (`133`) *
     /// `SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2` (`145`) (`SpellAuraEffects.cpp:3977-3978`,
-    /// `StatSystem.cpp:305`). Scales `(base * health_base_pct) + stamina_bonus`.
+    /// `StatSystem.cpp:305`). Scales `(base * health_base_pct) + health_flat_aura + stamina_bonus`.
     pub health_total_pct: f32,
     /// C++ `GetPctModifierValue(UNIT_MOD_MANA, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_MANA_PCT` (`419`). Scales `BASE_VALUE + GetCreatePowerValue(POWER_MANA)`
@@ -538,11 +543,15 @@ pub fn calculate_player_stat_system_like_cpp(
     });
 
     let health_bonus = health_bonus_from_stamina_like_cpp(stats[2]);
-    let max_health = if input.health_base_pct == 1.0 && input.health_total_pct == 1.0 {
+    let max_health = if input.health_base_pct == 1.0
+        && input.health_flat_aura == 0
+        && input.health_total_pct == 1.0
+    {
         i64::from(input.gear_health).saturating_add(health_bonus)
     } else {
         let base_hp = (input.gear_health as f32) * input.health_base_pct.max(0.0);
-        let total_hp = (base_hp + health_bonus as f32) * input.health_total_pct.max(0.0);
+        let total_hp = (base_hp + input.health_flat_aura as f32 + health_bonus as f32)
+            * input.health_total_pct.max(0.0);
         i64::from(total_hp.max(0.0) as u32)
     };
     let base_mana = i32::try_from(input.base.base_mana).unwrap_or(i32::MAX);
