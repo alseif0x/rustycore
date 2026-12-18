@@ -181,9 +181,11 @@ pub use boss_encounter_factory::{
 };
 pub use boss_encounter_runtime::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp,
-    die_active_boss_encounter_like_cpp, die_and_persist_active_boss_encounter_like_cpp,
+    PendingBossEncounterActionLikeCpp, die_active_boss_encounter_like_cpp,
+    die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
     engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
-    global_active_boss_encounter_registry_like_cpp, tick_active_boss_encounter_like_cpp,
+    global_active_boss_encounter_registry_like_cpp, push_pending_boss_encounter_actions_like_cpp,
+    raid_difficulty_from_map_like_cpp, tick_active_boss_encounter_like_cpp,
 };
 pub use boss_encounters::{
     BOSS_ID_KELTHUZAD_LIKE_CPP, BOSS_ID_LORD_MARROWGAR_LIKE_CPP, BOSS_ID_PATCHWERK_LIKE_CPP,

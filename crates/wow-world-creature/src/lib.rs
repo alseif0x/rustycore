@@ -126,7 +126,8 @@ mod smart_script_world_actions;
 pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
-    creature_ai_talk_like_cpp, deliver_admitted_creature_lifecycle_talks_like_cpp,
+    PostLifecycleTalksHookLikeCpp, creature_ai_talk_like_cpp,
+    deliver_admitted_creature_lifecycle_talks_like_cpp,
     deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
     send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
 };
