@@ -656,6 +656,18 @@ impl SmartScriptRuntime {
                 use_sai_target_as_source: p[1] != 0,
                 target,
             }),
+            // C++ SmartScriptMgr.h:1077-1080: p[0..7] = candidate waypoint path IDs (0 skipped).
+            SmartActionType::StartClosestWaypoint => {
+                out.push(SmartActionOutput::StartClosestWaypoint {
+                    path_ids: p,
+                    target,
+                });
+            }
+            // C++ SmartScriptMgr.h:864-867: p[0] = taxi path ID.
+            SmartActionType::ActivateTaxi => out.push(SmartActionOutput::ActivateTaxi {
+                taxi_path_id: p[0],
+                target,
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

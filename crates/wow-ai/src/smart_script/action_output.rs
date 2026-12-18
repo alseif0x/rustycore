@@ -427,6 +427,14 @@ pub enum SmartActionOutput {
         use_sai_target_as_source: bool,
         target: SmartTargetSpec,
     },
+    StartClosestWaypoint {
+        path_ids: [u32; 7],
+        target: SmartTargetSpec,
+    },
+    ActivateTaxi {
+        taxi_path_id: u32,
+        target: SmartTargetSpec,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

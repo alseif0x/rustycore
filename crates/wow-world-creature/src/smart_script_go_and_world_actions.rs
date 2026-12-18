@@ -85,6 +85,10 @@ pub enum SmartScriptPendingPlayerActionLikeCpp {
         item_id: u32,
         count: u32,
     },
+    ActivateTaxi {
+        player_guid: ObjectGuid,
+        taxi_path_id: u32,
+    },
 }
 
 /// Resolve target GameObject GUIDs on `map` from a SmartAI `SmartTargetSpec`.
@@ -654,6 +658,24 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                         player_guid,
                         item_id,
                         count,
+                    });
+            }
+            None
+        }
+        SmartActionOutput::ActivateTaxi {
+            taxi_path_id,
+            target,
+        } => {
+            if taxi_path_id == 0 {
+                return None;
+            }
+            for player_guid in resolve_player_targets(&target, map_id, instance_id, false, recipients)
+            {
+                summary
+                    .pending_player_actions
+                    .push(SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi {
+                        player_guid,
+                        taxi_path_id,
                     });
             }
             None

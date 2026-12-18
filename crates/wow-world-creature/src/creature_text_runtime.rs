@@ -91,6 +91,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
     pub phase_store: Option<Arc<wow_data::PhaseStore>>,
     pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
+    pub waypoint_paths: Option<Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -113,6 +114,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             criteria_tree_catalog: None,
             phase_store: None,
             phase_group_store: None,
+            waypoint_paths: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -146,6 +148,7 @@ impl CreatureTextCatalogsLikeCpp {
             criteria_tree_catalog: None,
             phase_store: None,
             phase_group_store: None,
+            waypoint_paths: None,
             post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
@@ -198,6 +201,15 @@ impl CreatureTextCatalogsLikeCpp {
     ) -> Self {
         self.phase_store = Some(phase_store);
         self.phase_group_store = Some(phase_group_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_waypoint_paths_like_cpp(
+        mut self,
+        waypoint_paths: Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>,
+    ) -> Self {
+        self.waypoint_paths = Some(waypoint_paths);
         self
     }
 
