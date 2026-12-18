@@ -199,6 +199,11 @@ pub struct PlayerStatSystemInputLikeCpp {
     /// `SPELL_AURA_MOD_BASE_HEALTH_PCT` (`282`). Scales `BASE_VALUE + GetCreateHealth()`
     /// (`gear_health + 0`), not stamina bonus (`StatSystem.cpp:302-304`).
     pub health_base_pct: f32,
+    /// C++ `GetPctModifierValue(UNIT_MOD_HEALTH, TOTAL_PCT)` from
+    /// `SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT` (`133`) *
+    /// `SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2` (`145`) (`SpellAuraEffects.cpp:3977-3978`,
+    /// `StatSystem.cpp:305`). Scales `(base * health_base_pct) + stamina_bonus`.
+    pub health_total_pct: f32,
     /// C++ `GetPctModifierValue(UNIT_MOD_MANA, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_MANA_PCT` (`419`). Scales `BASE_VALUE + GetCreatePowerValue(POWER_MANA)`
     /// (`gear_mana + base_mana`), not intellect bonus (`StatSystem.cpp:325-327`).
@@ -533,11 +538,12 @@ pub fn calculate_player_stat_system_like_cpp(
     });
 
     let health_bonus = health_bonus_from_stamina_like_cpp(stats[2]);
-    let max_health = if input.health_base_pct == 1.0 {
+    let max_health = if input.health_base_pct == 1.0 && input.health_total_pct == 1.0 {
         i64::from(input.gear_health).saturating_add(health_bonus)
     } else {
         let base_hp = (input.gear_health as f32) * input.health_base_pct.max(0.0);
-        i64::from(((base_hp + health_bonus as f32).max(0.0)) as u32)
+        let total_hp = (base_hp + health_bonus as f32) * input.health_total_pct.max(0.0);
+        i64::from(total_hp.max(0.0) as u32)
     };
     let base_mana = i32::try_from(input.base.base_mana).unwrap_or(i32::MAX);
     let mana_bonus = if base_mana > 0 {
@@ -918,3 +924,7 @@ impl PlayerStatsStore {
 #[cfg(test)]
 #[path = "stats_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stats_tests_2.rs"]
+mod tests_2;

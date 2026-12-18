@@ -47,6 +47,11 @@ pub(super) fn project(
         gear_mana: gear.mana,
         health_base_pct: aura
             .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_HEALTH_PCT),
+        health_total_pct: aura.total_aura_multiplier(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT,
+        ) * aura.total_aura_multiplier(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2,
+        ),
         mana_base_pct: aura
             .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_MANA_PCT),
         gear_armor: gear.armor,

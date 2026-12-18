@@ -26,7 +26,8 @@ const AURA_EXTENDED_UNIT_FLAGS2_MASK: UnitFlags2 = UnitFlags2::FEIGN_DEATH
     .union(UnitFlags2::MIRROR_IMAGE)
     .union(UnitFlags2::DISARM_OFFHAND)
     .union(UnitFlags2::DISARM_RANGED)
-    .union(UnitFlags2::NO_ACTIONS);
+    .union(UnitFlags2::NO_ACTIONS)
+    .union(UnitFlags2::FORCE_MOVEMENT);
 
 const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD;
 
@@ -48,9 +49,14 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         unit.set_unit_flags_like_cpp((f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags);
 
         let f2 = unit.unit_flags2_like_cpp();
-        unit.set_unit_flags2_like_cpp(
-            (f2 & !AURA_EXTENDED_UNIT_FLAGS2_MASK) | summary.unit_flags2,
-        );
+        // `SPELL_AURA_ALLOW_TALENT_SWAPPING` (`SpellAuraEffects.cpp:2567`) is player-only.
+        let player_f2_mask = AURA_EXTENDED_UNIT_FLAGS2_MASK.union(UnitFlags2::ALLOW_CHANGING_TALENTS);
+        let player_f2_bits = if summary.allow_talent_swapping {
+            summary.unit_flags2.union(UnitFlags2::ALLOW_CHANGING_TALENTS)
+        } else {
+            summary.unit_flags2
+        };
+        unit.set_unit_flags2_like_cpp((f2 & !player_f2_mask) | player_f2_bits);
 
         let f3 = unit.unit_flags3_like_cpp();
         unit.set_unit_flags3_like_cpp(

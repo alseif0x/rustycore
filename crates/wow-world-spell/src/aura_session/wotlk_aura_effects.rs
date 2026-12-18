@@ -155,6 +155,11 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub mastery_pct: i32,
     pub battle_pet_xp_multiplier: f32,
     pub charge_recovery_affected_by_haste: bool,
+    pub track_stealthed: bool,
+    pub allow_talent_swapping: bool,
+    pub force_breath_bar: bool,
+    pub spirit_of_redemption: bool,
+    pub phase_always_visible: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -286,6 +291,11 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             mastery_pct: 0,
             battle_pet_xp_multiplier: 1.0,
             charge_recovery_affected_by_haste: false,
+            track_stealthed: false,
+            allow_talent_swapping: false,
+            force_breath_bar: false,
+            spirit_of_redemption: false,
+            phase_always_visible: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -719,6 +729,21 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE => {
                 self.charge_recovery_affected_by_haste = true;
             }
+            // Batch 18 (P2.91): MiscValue-free active C++ 3.4.3 auras.
+            aura_types::SPELL_AURA_TRACK_STEALTHED => self.track_stealthed = true,
+            aura_types::SPELL_AURA_ALLOW_TALENT_SWAPPING => self.allow_talent_swapping = true,
+            aura_types::SPELL_AURA_FORCE_BREATH_BAR => self.force_breath_bar = true,
+            aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION => self.spirit_of_redemption = true,
+            aura_types::SPELL_AURA_FORCE_MOVE_FORWARD => {
+                self.unit_flags2 |= UnitFlags2::FORCE_MOVEMENT;
+            }
+            // C++ `Player.cpp:25558-25559`: additive `GetTotalAuraModifier` into melee haste pct.
+            aura_types::SPELL_AURA_MOD_MELEE_HASTE_2
+            | aura_types::SPELL_AURA_MOD_MELEE_HASTE_3 => {
+                self.melee_haste_pct_bonus = self.melee_haste_pct_bonus.saturating_add(base_points);
+            }
+            // Records active aura presence (`Player.cpp:2072` `HasAuraType(SPELL_AURA_PHASE_ALWAYS_VISIBLE)`).
+            aura_types::SPELL_AURA_PHASE_ALWAYS_VISIBLE => self.phase_always_visible = true,
             _ => {}
         }
     }

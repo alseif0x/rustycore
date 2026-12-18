@@ -322,6 +322,24 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!((s.battle_pet_xp_multiplier - 1.50_f32).abs() < 1e-5);
     assert!(s.charge_recovery_affected_by_haste);
 
+    // Batch 18
+    assert!(!s.track_stealthed && !s.allow_talent_swapping && !s.force_breath_bar);
+    assert!(!s.spirit_of_redemption && !s.phase_always_visible);
+    assert!(!s.unit_flags2.contains(UnitFlags2::FORCE_MOVEMENT));
+    let mh_before = s.melee_haste_pct_bonus;
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_TRACK_STEALTHED, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_ALLOW_TALENT_SWAPPING, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_FORCE_BREATH_BAR, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_FORCE_MOVE_FORWARD, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_HASTE_2, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MELEE_HASTE_3, 5);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_PHASE_ALWAYS_VISIBLE, 0);
+    assert!(s.track_stealthed && s.allow_talent_swapping && s.force_breath_bar);
+    assert!(s.spirit_of_redemption && s.phase_always_visible);
+    assert!(s.unit_flags2.contains(UnitFlags2::FORCE_MOVEMENT));
+    assert_eq!(s.melee_haste_pct_bonus, mh_before + 15);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
