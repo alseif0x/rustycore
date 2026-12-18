@@ -390,6 +390,32 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.melee_ranged_haste_pct_bonus, mrh_before + 12);
     assert_eq!(s.minimum_speed_rate_max_positive, 9);
 
+    // Batch 20 (P2.97): versatility, rested XP consumption, flat cooldown, speed multipliers, flight speed.
+    for (aura, bp) in [
+        (aura_types::SPELL_AURA_MOD_VERSATILITY, 10),
+        (aura_types::SPELL_AURA_MOD_VERSATILITY, 5),
+        (aura_types::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION, -50),
+        (aura_types::SPELL_AURA_MOD_COOLDOWN, -1_500),
+        (aura_types::SPELL_AURA_MOD_COOLDOWN, 500),
+        (aura_types::SPELL_AURA_MOD_SPEED_ALWAYS, 10),
+        (aura_types::SPELL_AURA_MOD_SPEED_ALWAYS, 20),
+        (aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_ALWAYS, 20),
+        (aura_types::SPELL_AURA_MOD_MOUNTED_FLIGHT_SPEED_ALWAYS, 10),
+        (aura_types::SPELL_AURA_MOD_VEHICLE_SPEED_ALWAYS, 25),
+        (aura_types::SPELL_AURA_MOD_INCREASE_FLIGHT_SPEED, 150),
+        (aura_types::SPELL_AURA_MOD_INCREASE_FLIGHT_SPEED, 60),
+    ] {
+        s.observe_effect_like_cpp(aura, bp);
+    }
+    assert_eq!(s.versatility_pct_bonus, 15);
+    assert_eq!(s.rested_xp_consumption_pct_mod, -50);
+    assert_eq!(s.cooldown_flat_ms_mod, -1_000);
+    assert!((s.speed_always_multiplier - 1.32).abs() < 1e-5);
+    assert!((s.mounted_speed_always_multiplier - 1.2).abs() < 1e-5);
+    assert!((s.mounted_flight_speed_always_multiplier - 1.1).abs() < 1e-5);
+    assert!((s.vehicle_speed_always_multiplier - 1.25).abs() < 1e-5);
+    assert_eq!(s.flight_speed_pct_bonus, 210);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

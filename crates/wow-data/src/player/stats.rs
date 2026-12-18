@@ -142,8 +142,19 @@ pub struct PlayerStatSystemInputLikeCpp {
     pub health_total_pct: f32,
     /// C++ `GetPctModifierValue(UNIT_MOD_MANA, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_MANA_PCT` (`419`). Scales `BASE_VALUE + GetCreatePowerValue(POWER_MANA)`
-    /// (`gear_mana + base_mana`), not intellect bonus (`StatSystem.cpp:325-327`).
+    /// (`gear_mana + base_mana`), not flat aura or intellect bonus (`StatSystem.cpp:325-327`).
     pub mana_base_pct: f32,
+    /// C++ `GetFlatModifierValue(UNIT_MOD_MANA, TOTAL_VALUE)` from
+    /// `SPELL_AURA_MOD_INCREASE_ENERGY` (`35`) and `SPELL_AURA_MOD_MAX_POWER` (`418`)
+    /// with `MiscValue == POWER_MANA` (`0`) (`SpellAuraEffects.cpp:3810-3820, 3911-3919`,
+    /// `StatSystem.cpp:327`). Added after `mana_base_pct` and scaled by `mana_total_pct`.
+    pub mana_flat_aura: i32,
+    /// C++ `GetPctModifierValue(UNIT_MOD_MANA, TOTAL_PCT)` from
+    /// `SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT` (`132`) *
+    /// `SPELL_AURA_MOD_MAX_POWER_PCT` (`178`) with `MiscValue == POWER_MANA` (`0`)
+    /// (`SpellAuraEffects.cpp:3922-3956, 4085-4121`, `StatSystem.cpp:328`).
+    /// Scales `(base * mana_base_pct) + mana_flat_aura + intellect_bonus`.
+    pub mana_total_pct: f32,
     pub gear_armor: i32,
     /// C++ `GetPctModifierValue(UNIT_MOD_ARMOR, BASE_PCT)` from
     /// `SPELL_AURA_MOD_BASE_RESISTANCE_PCT` effects carrying the normal school
@@ -491,14 +502,19 @@ pub fn calculate_player_stat_system_like_cpp(
     } else {
         0
     };
-    let max_mana = if input.mana_base_pct == 1.0 {
+    let max_mana = if input.mana_base_pct == 1.0
+        && input.mana_flat_aura == 0
+        && input.mana_total_pct == 1.0
+    {
         i64::from(base_mana)
             .saturating_add(i64::from(input.gear_mana))
             .saturating_add(mana_bonus)
     } else {
         let scaled_base =
             (base_mana as f32 + input.gear_mana as f32) * input.mana_base_pct.max(0.0);
-        i64::from(((scaled_base + mana_bonus as f32).max(0.0).round()) as i32)
+        let total_mana = (scaled_base + input.mana_flat_aura as f32 + mana_bonus as f32)
+            * input.mana_total_pct.max(0.0);
+        i64::from(total_mana.max(0.0).round() as i32)
     };
 
     let class_specific_attack_power = match input.class {

@@ -500,6 +500,48 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.minimum_speed_rate_max_positive =
                     self.minimum_speed_rate_max_positive.max(base_points);
             }
+            // Batch 20 (P2.97): MiscValue-free active C++ 3.4.3 auras.
+            // `SpellAuraEffects.cpp:3804`: additive `GetTotalAuraModifier`.
+            aura_types::SPELL_AURA_MOD_VERSATILITY => {
+                self.versatility_pct_bonus =
+                    self.versatility_pct_bonus.saturating_add(base_points);
+            }
+            // `RestMgr.cpp:131`: additive `GetTotalAuraModifier`.
+            aura_types::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION => {
+                self.rested_xp_consumption_pct_mod =
+                    self.rested_xp_consumption_pct_mod.saturating_add(base_points);
+            }
+            // `SpellHistory.cpp:463`: additive `GetTotalAuraModifier` (ms, own non-category CDs).
+            aura_types::SPELL_AURA_MOD_COOLDOWN => {
+                self.cooldown_flat_ms_mod = self.cooldown_flat_ms_mod.saturating_add(base_points);
+            }
+            // `Unit.cpp:8320, 8314, 8348, 8335`: multiplicative `GetTotalAuraMultiplier`.
+            aura_types::SPELL_AURA_MOD_SPEED_ALWAYS => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.speed_always_multiplier, base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_ALWAYS => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.mounted_speed_always_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_MOUNTED_FLIGHT_SPEED_ALWAYS => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.mounted_flight_speed_always_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_VEHICLE_SPEED_ALWAYS => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.vehicle_speed_always_multiplier,
+                    base_points,
+                );
+            }
+            // `Unit.cpp:8351`: additive `GetTotalAuraModifier`.
+            aura_types::SPELL_AURA_MOD_INCREASE_FLIGHT_SPEED => {
+                self.flight_speed_pct_bonus =
+                    self.flight_speed_pct_bonus.saturating_add(base_points);
+            }
             _ => {}
         }
     }
