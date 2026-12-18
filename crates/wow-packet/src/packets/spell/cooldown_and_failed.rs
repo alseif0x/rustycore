@@ -96,3 +96,46 @@ impl ServerPacket for SpellCooldownPkt {
         }
     }
 }
+
+// ── ClearCooldowns (SMSG 0x2c23) ─────────────────────────────────────
+
+/// `SMSG_CLEAR_COOLDOWNS` (`0x2C23`, `SpellPackets.h:523-532`, `SpellPackets.cpp:585-595`,
+/// `CONNECTION_TYPE_INSTANCE`). Sent by `SpellHistory::ResetCooldowns` (e.g. `AtEndOfEncounter`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClearCooldowns {
+    pub spell_ids: Vec<i32>,
+    pub is_pet: bool,
+}
+
+impl ServerPacket for ClearCooldowns {
+    const OPCODE: ServerOpcodes = ServerOpcodes::ClearCooldowns;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.spell_ids.len() as u32);
+        for &spell_id in &self.spell_ids {
+            pkt.write_int32(spell_id);
+        }
+        pkt.write_bit(self.is_pet);
+        pkt.flush_bits();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clear_cooldowns_encodes_count_ids_and_is_pet_bit() {
+        let mut pkt = WorldPacket::new_empty();
+        ClearCooldowns {
+            spell_ids: vec![2825, 32_182],
+            is_pet: true,
+        }
+        .write(&mut pkt);
+        let mut reader = WorldPacket::from_bytes(pkt.data());
+        assert_eq!(reader.read_uint32().unwrap(), 2);
+        assert_eq!(reader.read_int32().unwrap(), 2825);
+        assert_eq!(reader.read_int32().unwrap(), 32_182);
+        assert!(reader.read_bit().unwrap());
+    }
+}

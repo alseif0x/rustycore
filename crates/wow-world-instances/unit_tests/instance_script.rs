@@ -201,20 +201,20 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
     instance_script_register_like_cpp(script);
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 3, 99, false),
-        Some((Vec::new(), None))
+        Some((Vec::new(), None, false))
     );
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 3, true),
-        Some((vec![(door_guid, true)], None))
+        Some((vec![(door_guid, true)], None, true))
     );
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), Some(1118)))
+        Some((Vec::new(), Some(1118), true))
     );
     // Duplicate Done returns None for completed_dungeon_encounter (transitioned == false).
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), None))
+        Some((Vec::new(), None, false))
     );
     assert!(instance_script_set_guid_data_like_cpp(533, 9876, 9, p2));
     assert_eq!(instance_script_get_guid_data_like_cpp(533, 9876, 9), Some(p2));

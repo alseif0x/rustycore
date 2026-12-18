@@ -186,10 +186,12 @@ pub use boss_encounter_runtime::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp,
     PendingBossEncounterActionLikeCpp, die_active_boss_encounter_like_cpp,
     die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
-    drain_pending_completed_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
+    drain_pending_completed_dungeon_encounters_like_cpp,
+    drain_pending_ended_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
     evade_active_boss_encounter_like_cpp, global_active_boss_encounter_registry_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
-    push_pending_completed_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
+    push_pending_completed_dungeon_encounter_like_cpp,
+    push_pending_ended_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
     tick_active_boss_encounter_like_cpp,
 };
 pub use boss_encounters::{

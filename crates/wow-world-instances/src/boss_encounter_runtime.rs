@@ -40,6 +40,9 @@ static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<Mutex<VecDeque<PendingBossEncoun
 static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, u32)>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
+static PENDING_ENDED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32)>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
+
 /// Convert a map's raw `Difficulty` (`u8`) into the closest [`RaidDifficultyLikeCpp`] bucket.
 #[must_use]
 pub const fn raid_difficulty_from_map_like_cpp(difficulty: u8) -> RaidDifficultyLikeCpp {
@@ -112,6 +115,31 @@ pub fn push_pending_completed_dungeon_encounter_like_cpp(
 #[must_use]
 pub fn drain_pending_completed_dungeon_encounters_like_cpp() -> Vec<(u16, u32, u32)> {
     PENDING_COMPLETED_DUNGEON_ENCOUNTERS
+        .lock()
+        .ok()
+        .map(|mut guard| guard.drain(..).collect())
+        .unwrap_or_default()
+}
+
+/// Queue a `(map_id, instance_id)` whose boss encounter transitioned to `Fail` or `Done`
+/// (even when `dungeon_encounter_id == None`) for post-tick `Unit::AtEndOfEncounter`
+/// (`InstanceScript.cpp:424, 449`, `Unit.cpp:534-553`).
+pub fn push_pending_ended_dungeon_encounter_like_cpp(map_id: u16, instance_id: u32) {
+    if instance_id == 0 {
+        return;
+    }
+    if let Ok(mut guard) = PENDING_ENDED_DUNGEON_ENCOUNTERS.lock() {
+        if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
+            let _ = guard.pop_front();
+        }
+        guard.push_back((map_id, instance_id));
+    }
+}
+
+/// Drain every queued ended dungeon encounter `(map_id, instance_id)` in FIFO order.
+#[must_use]
+pub fn drain_pending_ended_dungeon_encounters_like_cpp() -> Vec<(u16, u32)> {
+    PENDING_ENDED_DUNGEON_ENCOUNTERS
         .lock()
         .ok()
         .map(|mut guard| guard.drain(..).collect())
@@ -395,5 +423,11 @@ mod tests {
             vec![(map_id, instance_id, 1118), (map_id, instance_id, 1119)]
         );
         assert!(drain_pending_completed_dungeon_encounters_like_cpp().is_empty());
+
+        let _ = drain_pending_ended_dungeon_encounters_like_cpp();
+        push_pending_ended_dungeon_encounter_like_cpp(map_id, 0);
+        push_pending_ended_dungeon_encounter_like_cpp(map_id, instance_id);
+        assert_eq!(drain_pending_ended_dungeon_encounters_like_cpp(), vec![(map_id, instance_id)]);
+        assert!(drain_pending_ended_dungeon_encounters_like_cpp().is_empty());
     }
 }

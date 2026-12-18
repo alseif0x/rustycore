@@ -7,6 +7,8 @@
 
 use super::*;
 
+static PENDING_ENCOUNTER_QUEUE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
     use wow_world::session::{
@@ -538,6 +540,7 @@ fn p2_96_encounter_loot_eligibility_wildcard_rejection_and_lfg_realm_reward() {
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let hook = boss_encounter_post_lifecycle_hook_like_cpp(config);
     push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_id, enc_id);
     let snapshot = || registry.creature_text_recipients(|_| None);
@@ -577,4 +580,139 @@ fn p2_96_encounter_loot_eligibility_wildcard_rejection_and_lfg_realm_reward() {
         lfg_override.lock().unwrap().get_player_state(p_unlocked.guid).unwrap().state,
         LfgStateLikeCpp::FinishedDungeon
     );
+}
+
+#[test]
+fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
+    use std::time::Instant;
+    use wow_data::quest::QuestStore;
+    use wow_data::{
+        LFG_TYPE_HEROIC_LIKE_CPP, LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp,
+        LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry, MapDifficultyStore, SpellStore,
+    };
+    use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp};
+    use wow_world::session::{
+        BossEncounterLfgContextLikeCpp, BossEncounterPostLifecycleConfigLikeCpp,
+        boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
+    use wow_world_instances::{
+        push_pending_completed_dungeon_encounter_like_cpp,
+        push_pending_ended_dungeon_encounter_like_cpp,
+    };
+
+    let (map_id, inst_id, enc_id) = (574_u16, 99_001_u32, 2026_u32);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let p_solo = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 9901), "Solo", "enUS", 1,
+        map_id, inst_id, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let mut spell_store = SpellStore::new();
+    let mut attr10 = [0u32; 15];
+    attr10[10] = 0x0000_2000; // SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END
+    spell_store.insert_spell_misc_attributes_like_cpp(2825, attr10);
+    spell_store.insert_spell_misc_attributes_like_cpp(133, [0u32; 15]);
+    {
+        let mut g = manager.lock().unwrap();
+        let p = g.find_map_mut(u32::from(map_id), inst_id).unwrap().map_mut().get_typed_player_mut(p_solo.guid).unwrap();
+        let mk_aura = |slot, spell_id, f2| AuraApplicationLikeCpp {
+            spell_id, difficulty_id: 2, caster_guid: p_solo.guid, slot, duration_total: 60_000,
+            duration_remaining: 60_000, stack_count: 1, aura_flags: 1, effect_mask: 1,
+            aura_interrupt_flags: 0, aura_interrupt_flags2: f2, represented_effect: None,
+            represented_amount: 0, represented_effect_amounts: Vec::new(), represented_misc_value: None,
+            represented_multiplier: 1.0, applied_at: Instant::now(),
+        };
+        p.insert_player_visible_aura_like_cpp(mk_aura(0, 50_001, 0x0000_0200)); // EndOfEncounter
+        p.insert_player_visible_aura_like_cpp(mk_aura(1, 50_002, 0x0100_0000)); // EndOfDungeonEncounter
+        p.insert_player_visible_aura_like_cpp(mk_aura(2, 50_003, 0));           // stays
+        let aref = AppliedAuraRef { spell_id: 50_004, caster_guid: p_solo.guid, slot: 3, effect_mask: 1 };
+        p.unit_mut().subsystems_mut().auras.add_applied(aref);
+        p.unit_mut().subsystems_mut().auras.aura_interrupt_flags.insert(aref, (0, 0x0000_0200));
+        p.unit_mut().subsystems_mut().spells.history.set_cooldown(2825, 0, 300_000);
+        p.unit_mut().subsystems_mut().spells.history.set_cooldown(133, 0, 10_000);
+    }
+
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 99_119, criteria_type: CriteriaTypeLikeCpp::CompletedLFGDungeonWithStrangers, asset: 0,
+        start_event: 0, start_asset: 0, start_timer_secs: 0, fail_event: 0, fail_asset: 0, reset_on_start: false,
+    });
+    let mk_lfg = |id, type_id, group_id, mid, final_encounter_id| LfgDungeonsEntry {
+        id, name: format!("D{id}"), description: String::new(), min_level: 80, max_level: 80,
+        type_id, subtype: 0, faction: 0, icon_texture_file_id: 0, rewards_bg_texture_file_id: 0,
+        popup_bg_texture_file_id: 0, expansion_level: 2, map_id: mid, difficulty_id: 2,
+        min_gear: 0.0, group_id, order_index: 0, required_player_condition_id: 0,
+        target_level: 80, target_level_min: 80, target_level_max: 80, random_id: 0,
+        scenario_id: 0, final_encounter_id, count_tank: 1, count_healer: 1, count_damage: 3,
+        min_count_tank: 1, min_count_healer: 1, min_count_damage: 3, bonus_reputation_amount: 0,
+        mentor_item_level: 0, mentor_char_level: 0, flags: [0; 2],
+    };
+    let map_diff = MapDifficultyStore::from_entries([MapDifficultyEntry {
+        id: 1, message: String::new(), map_id: u32::from(map_id), difficulty_id: 2,
+        lock_id: 0, reset_interval: 1, max_players: 5, flags: 0,
+    }]);
+    let db2 = LfgDungeonsStore::from_entries([
+        mk_lfg(242, LFG_TYPE_HEROIC_LIKE_CPP, 2, i16::try_from(map_id).unwrap(), enc_id as u16),
+        mk_lfg(262, LFG_TYPE_RANDOM_LIKE_CPP, 2, -1, 0),
+    ]);
+    // Empty lfg_dungeon_rewards: CompletedLFGDungeonWithStrangers must STILL fire with quantity = 4!
+    let lfg_store = Arc::new(
+        LfgDungeonStoreLikeCpp::from_sources_like_cpp(&db2, &map_diff, [], [], &QuestStore::default()).store,
+    );
+    let mut lfg_mgr = LfgQueueManagerLikeCpp::default();
+    let _ = lfg_mgr.start_run_for_accepted_proposal_like_cpp(
+        (6 << 24) | 262,
+        &[(p_solo.guid, 0x08, Some(true))],
+        &lfg_store,
+    ).unwrap();
+    let config = BossEncounterPostLifecycleConfigLikeCpp {
+        encounter_lock: None,
+        lfg: Some(BossEncounterLfgContextLikeCpp {
+            lfg_dungeon_store: lfg_store,
+            quest_store: Arc::new(QuestStore::default()),
+            quest_money_reward_store: None,
+            quest_xp_store: None,
+            max_player_level: 80,
+            lfg_manager_override: Some(Arc::new(Mutex::new(lfg_mgr))),
+        }),
+    };
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)))
+        .with_spell_store_like_cpp(Arc::new(spell_store));
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_id, enc_id);
+    push_pending_ended_dungeon_encounter_like_cpp(map_id, inst_id);
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(config);
+    let mut dirty = Vec::new();
+    let snapshot = || registry.creature_text_recipients(|_| None);
+    // `lfg_group_for_player` returns `None` -> exercises active-run fallback without GroupRegistry LFG flag.
+    let deliveries = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, None, &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&deliveries, &registry);
+
+    let pkts = drain_packets(&p_solo.send_rx);
+    assert_eq!(pkts[0].0, ServerOpcodes::BossKill as u16);
+    assert_eq!(pkts[1].0, ServerOpcodes::CriteriaUpdate as u16);
+    let mut cr = WorldPacket::from_bytes(&pkts[1].1);
+    assert_eq!(cr.read_uint32().unwrap(), 99_119);
+    assert_eq!(cr.read_uint64().unwrap(), 4); // solo => 4 strangers
+    assert_eq!(pkts[2].0, ServerOpcodes::AuraUpdate as u16);
+    assert_eq!(pkts[3].0, ServerOpcodes::ClearCooldowns as u16);
+    let mut cc = WorldPacket::from_bytes(&pkts[3].1);
+    assert_eq!(cc.read_uint32().unwrap(), 1);
+    assert_eq!(cc.read_int32().unwrap(), 2825);
+    assert!(!cc.read_bit().unwrap());
+    assert!(drain_packets(&p_solo.realm_send_rx).is_empty());
+
+    let g = manager.lock().unwrap();
+    let p = g.find_map(u32::from(map_id), inst_id).unwrap().map().get_typed_player(p_solo.guid).unwrap();
+    assert_eq!(p.unit().subsystems().auras.runtime_applications_like_cpp().len(), 1);
+    assert!(p.unit().subsystems().auras.runtime_applications_like_cpp().contains_key(&2));
+    assert!(!p.unit().subsystems().auras.has_applied(AppliedAuraRef { spell_id: 50_004, caster_guid: p_solo.guid, slot: 3, effect_mask: 1 }));
+    assert!(!p.unit().subsystems().spells.history.cooldowns.contains_key(&2825));
+    assert!(p.unit().subsystems().spells.history.cooldowns.contains_key(&133));
 }

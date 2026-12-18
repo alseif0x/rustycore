@@ -21,7 +21,8 @@ use wow_packet::{ClientPacket, WorldPacket};
 
 use crate::dungeon_finding_handlers::DungeonFindingHandlerCxLikeCpp;
 use crate::lfg_manager::{
-    GLOBAL_LFG_MANAGER, LFG_JOIN_OK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
+    GLOBAL_LFG_MANAGER, LFG_JOIN_OK_LIKE_CPP, LFG_PROPOSAL_SUCCESS_LIKE_CPP,
+    LFG_ROLECHECK_ABORTED_LIKE_CPP,
     LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
     LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
     LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
@@ -72,6 +73,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         } else {
             (None, Vec::new())
         };
+        // C++ `LFGHandler.cpp:47`: strip `(type << 24)` tag byte before inserting into queue.
+        let masked_slots: Vec<u32> = req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect();
         let now = now_unix_secs();
         let outcome = {
             let mut mgr = GLOBAL_LFG_MANAGER
@@ -82,7 +85,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 group_guid,
                 &group_members,
                 req.roles,
-                req.slots.clone(),
+                masked_slots,
                 now,
             )
         };
@@ -219,7 +222,19 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             let mut mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
-            mgr.update_proposal(req.proposal_id, player_guid, req.accepted)
+            let outcome = mgr.update_proposal(req.proposal_id, player_guid, req.accepted);
+            if let LfgProposalOutcomeLikeCpp::Updated {
+                slot,
+                state,
+                ref players,
+                ..
+            } = outcome
+                && state == LFG_PROPOSAL_SUCCESS_LIKE_CPP
+                && let Some(lfg_dungeons) = self.lfg_dungeons
+            {
+                let _ = mgr.start_run_for_accepted_proposal_like_cpp(slot, players, lfg_dungeons);
+            }
+            outcome
         };
         if let LfgProposalOutcomeLikeCpp::Updated {
             proposal_id,

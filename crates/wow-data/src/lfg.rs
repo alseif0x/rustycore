@@ -236,9 +236,15 @@ impl LfgDungeonStoreLikeCpp {
         self.dungeons.is_empty()
     }
 
+    /// C++ `LFGMgr::GetDungeonsByRandom` (`LFGMgr.cpp:1589-1594`): resolves `random_id`'s
+    /// `LFGDungeonGroup` (`0` when `random_id` is absent) and returns `CachedDungeonMapStore[group]`.
     pub fn dungeons_by_random_like_cpp(&self, random_id: u32) -> BTreeSet<u32> {
-        self.cached_by_random
+        let group = self
+            .dungeons
             .get(&random_id)
+            .map_or(0, |dungeon| u32::from(dungeon.group));
+        self.cached_by_random
+            .get(&group)
             .cloned()
             .unwrap_or_default()
     }
