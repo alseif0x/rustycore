@@ -142,6 +142,9 @@ pub struct InstanceScriptStateLikeCpp {
     /// Live spawned door GameObject GUIDs keyed by `go_entry` (`InstanceScript::AddDoor`).
     pub door_guids: HashMap<u32, Vec<ObjectGuid>>,
     pub custom_data: BTreeMap<u32, u32>,
+    /// Ephemeral per-instance GUID slots (`ZoneScript::SetGuidData`/`GetGuidData`, `ZoneScript.h:83-84`).
+    /// Not serialized into `serialize_save_data_like_cpp`.
+    pub guid_data: BTreeMap<u32, ObjectGuid>,
     pub combat_res_charges: u8,
     /// Bounded history of `(event_id, source)` passed through `ZoneScript::ProcessEvent`.
     pub triggered_events: Vec<(u32, Option<ObjectGuid>)>,
@@ -177,6 +180,7 @@ impl InstanceScriptStateLikeCpp {
             door_rules: Vec::new(),
             door_guids: HashMap::new(),
             custom_data: BTreeMap::new(),
+            guid_data: BTreeMap::new(),
             combat_res_charges: 0,
             triggered_events: Vec::new(),
             player_timed_criteria: HashMap::new(),
@@ -460,6 +464,16 @@ impl InstanceScriptStateLikeCpp {
         self.custom_data.get(&field).copied().unwrap_or(0)
     }
 
+    /// C++ `ZoneScript::SetGuidData` / `GetGuidData` (`ZoneScript.h:83-84`, ephemeral in-memory).
+    pub fn set_guid_data_like_cpp(&mut self, field: u32, guid: ObjectGuid) {
+        self.guid_data.insert(field, guid);
+    }
+
+    #[must_use]
+    pub fn get_guid_data_like_cpp(&self, field: u32) -> Option<ObjectGuid> {
+        self.guid_data.get(&field).copied()
+    }
+
     /// Serialize save string matching C++ `InstanceScript::GetSaveData` header +
     /// boss state tokens + optional custom `k=v` pairs.
     #[must_use]
@@ -682,12 +696,37 @@ pub fn instance_script_set_data_like_cpp(
     true
 }
 
-/// Apply one `SMART_ACTION_SET_INST_DATA` event (`SmartScript.cpp:984-998`) to
-/// the registered `InstanceScript`. Returns `Some(door_states)` when a script
-/// was registered and handled (`door_states` non-empty on boss transitions with
-/// door rules), or `None` when no script is registered or boss state is invalid.
-/// Apply one `SMART_ACTION_SET_INST_DATA` event and resolve affected door GUIDs under
-/// a single short `INSTANCE_SCRIPT_REGISTRY` lock (caller must NOT hold `MapManager`).
+/// C++ `SMART_ACTION_SET_INST_DATA64` (`SmartScript.cpp:1001-1024`) -> `ZoneScript::SetGuidData`.
+pub fn instance_script_set_guid_data_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    field: u32,
+    guid: ObjectGuid,
+) -> bool {
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return false;
+    };
+    let Some(script) = reg.get_mut(&(map_id, instance_id)) else {
+        return false;
+    };
+    script.set_guid_data_like_cpp(field, guid);
+    true
+}
+
+/// Read ephemeral `ZoneScript::GetGuidData` (`ZoneScript.h:84`) for `(map_id, instance_id)`.
+#[must_use]
+pub fn instance_script_get_guid_data_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    field: u32,
+) -> Option<ObjectGuid> {
+    let reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+    reg.get(&(map_id, instance_id))?.get_guid_data_like_cpp(field)
+}
+
+/// Apply one `SMART_ACTION_SET_INST_DATA` event (`SmartScript.cpp:984-998`) and resolve affected
+/// door GUIDs plus any newly completed `dungeon_encounter_id` under one short
+/// `INSTANCE_SCRIPT_REGISTRY` lock (caller must NOT hold `MapManager`).
 #[must_use]
 pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
     map_id: u16,
@@ -695,7 +734,7 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
     field: u32,
     data: u32,
     is_boss_state: bool,
-) -> Option<Vec<(ObjectGuid, bool)>> {
+) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>)> {
     let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
     let script = reg.get_mut(&(map_id, instance_id))?;
     if is_boss_state {
@@ -709,10 +748,14 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
                 }
             }
         }
-        Some(updates)
+        let completed = outcome
+            .transitioned
+            .then_some(outcome.dungeon_encounter_completed)
+            .flatten();
+        Some((updates, completed))
     } else {
         script.set_data_like_cpp(field, data);
-        Some(Vec::new())
+        Some((Vec::new(), None))
     }
 }
 

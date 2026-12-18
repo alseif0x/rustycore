@@ -125,7 +125,8 @@ mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
 pub use creature_text_runtime::{
-    CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
+    CreatureLifecycleTalkEventLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,
+    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
     PostLifecycleTalksHookLikeCpp, creature_ai_talk_like_cpp,
     deliver_admitted_creature_lifecycle_talks_like_cpp,

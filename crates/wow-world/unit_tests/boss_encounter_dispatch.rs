@@ -488,6 +488,10 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     let mask = wow_world_instances::instance_script_completed_encounters_mask_like_cpp(map_id, instance_id);
     assert_ne!(mask & (1 << 1), 0);
     assert_eq!(mask & (1 << 2), 0);
+    assert_eq!(
+        wow_world_instances::instance_script_get_guid_data_like_cpp(map_id, instance_id, 2),
+        Some(loken_guid)
+    );
 
     instance_script_clear_like_cpp(map_id, instance_id);
 }
