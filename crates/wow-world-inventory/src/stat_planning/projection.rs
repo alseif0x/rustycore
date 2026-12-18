@@ -45,6 +45,10 @@ pub(super) fn project(
         gear_stats: gear.stats,
         gear_health: gear.health,
         gear_mana: gear.mana,
+        health_base_pct: aura
+            .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_HEALTH_PCT),
+        mana_base_pct: aura
+            .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_MANA_PCT),
         gear_armor: gear.armor,
         armor_base_pct: aura.resistance_aura_multiplier(
             wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT,
