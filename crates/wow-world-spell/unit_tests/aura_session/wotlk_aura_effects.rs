@@ -4,6 +4,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use wow_core::ObjectGuid;
 
 #[test]
 fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {

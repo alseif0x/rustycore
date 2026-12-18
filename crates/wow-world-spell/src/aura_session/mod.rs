@@ -44,6 +44,7 @@ mod selected_refresh;
 mod selected_visual;
 mod sources;
 mod wotlk_aura_effects;
+mod wotlk_aura_sync;
 pub use wotlk_aura_effects::WotlkAuraEffectSummaryLikeCpp;
 pub(crate) use power_cost_auras::adjust_spell_power_costs_for_player_auras_like_cpp;
 
