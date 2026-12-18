@@ -6,6 +6,7 @@
 //! SmartAI instance-event drains and criteria/achievement delivery helpers,
 //! split from `boss_encounter_dispatch.rs` (`L15` / `L18` / `#48`).
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, RwLock};
 
 use wow_core::ObjectGuid;
@@ -14,24 +15,29 @@ use wow_data::quest::QuestStore;
 use wow_data::quest_xp::QuestXpStore;
 use wow_data::{
     DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp, MapDifficultyStore, MapStore,
+    SpellStore,
 };
 use wow_instances::InstanceLockMgr;
 use wow_packet::ServerPacket;
 use wow_packet::packets::instance::BossKill;
 use wow_packet::packets::misc::{
-    AchievementEarned, AchievementProgress, CriteriaDeleted, CriteriaUpdate, EarnedAchievement,
+    AchievementEarned, AchievementProgress, AuraInfoLikeCpp, AuraUpdate, CriteriaDeleted,
+    CriteriaUpdate, EarnedAchievement,
 };
+use wow_packet::packets::spell::ClearCooldowns;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
-    AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
-    SharedCanonicalMapManager,
+    AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
+    CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, SharedCanonicalMapManager,
 };
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
-use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
+use wow_world_instances::lfg_manager::{
+    LfgQueueManagerLikeCpp, active_global_lfg_run_group_for_player_like_cpp,
+};
 use wow_world_instances::{
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
     instance_script_award_criteria_on_map_like_cpp, instance_script_register_for_map_like_cpp,
@@ -141,9 +147,14 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
 /// (`guid.is_some()`, ephemeral `guid_data`) strictly outside `MapManager` lock.
 pub(super) fn drain_smart_instance_data_events_like_cpp(
     events: &[SmartScriptInstanceDataEventLikeCpp],
-) -> (Vec<(u16, u32, ObjectGuid, bool)>, Vec<(u16, u32, u32)>) {
+) -> (
+    Vec<(u16, u32, ObjectGuid, bool)>,
+    Vec<(u16, u32, u32)>,
+    Vec<(u16, u32)>,
+) {
     let mut door_updates = Vec::new();
     let mut completed = Vec::new();
+    let mut ended = Vec::new();
     for ev in events {
         if ev.instance_id == 0 {
             continue;
@@ -158,7 +169,7 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
             );
             continue;
         }
-        if let Some((doors, completed_enc)) =
+        if let Some((doors, completed_enc, is_ended)) =
             instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
                 ev.map_id,
                 ev.instance_id,
@@ -173,9 +184,12 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
             if let Some(enc_id) = completed_enc.filter(|&id| id != 0) {
                 completed.push((ev.map_id, ev.instance_id, enc_id));
             }
+            if is_ended {
+                ended.push((ev.map_id, ev.instance_id));
+            }
         }
     }
-    (door_updates, completed)
+    (door_updates, completed, ended)
 }
 
 /// Process newly completed dungeon encounters in C++ `InstanceScript::SetBossState` (`case DONE:`)
@@ -291,20 +305,40 @@ pub(super) fn process_completed_encounters_like_cpp(
         if let Some(lfg_ctx) = config.lfg.as_ref()
             && !players.is_empty()
         {
-            let lfg_group_guid = players.iter().find_map(|&pg| lfg_group_for_player(pg));
+            // Prefer canonical `GroupRegistry` LFG group; fall back to `LfgQueueManagerLikeCpp`'s
+            // active run until full `LFGMgr::MakeNewGroup` registers `GROUP_FLAG_LFG_LIKE_CPP`
+            // groups in `GroupRegistry`. Executed strictly outside `MapManager` lock.
+            let lfg_group_guid = players
+                .iter()
+                .find_map(|&pg| lfg_group_for_player(pg))
+                .or_else(|| {
+                    if let Some(override_mgr) = lfg_ctx.lfg_manager_override.as_ref() {
+                        override_mgr.lock().ok().and_then(|mgr| {
+                            players
+                                .iter()
+                                .find_map(|&pg| mgr.active_run_group_guid_for_player_like_cpp(pg))
+                        })
+                    } else {
+                        players
+                            .iter()
+                            .find_map(|&pg| active_global_lfg_run_group_for_player_like_cpp(pg))
+                    }
+                });
             if let Some(group_guid) = lfg_group_guid {
                 let mut queued_realm: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
                 let mut buffer_send = |pg: ObjectGuid, bytes: Vec<u8>| {
                     queued_realm.push((pg, bytes));
                     true
                 };
+                let mut stranger_awarded = Vec::new();
                 let now_i64 = now_secs.min(i64::MAX as u64) as i64;
                 if let Ok(mut map_guard) = manager.lock()
                     && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
                 {
-                    if let Some(override_mgr) = lfg_ctx.lfg_manager_override.as_ref() {
-                        if let Ok(mut mgr) = override_mgr.lock() {
-                            let _ = on_dungeon_encounter_done_on_map_like_cpp(
+                    let outcome = if let Some(override_mgr) = lfg_ctx.lfg_manager_override.as_ref()
+                    {
+                        override_mgr.lock().ok().map(|mut mgr| {
+                            on_dungeon_encounter_done_on_map_like_cpp(
                                 map_entry.map_mut(),
                                 &mut mgr,
                                 &lfg_ctx.lfg_dungeon_store,
@@ -316,10 +350,10 @@ pub(super) fn process_completed_encounters_like_cpp(
                                 lfg_ctx.max_player_level,
                                 now_i64,
                                 &mut buffer_send,
-                            );
-                        }
+                            )
+                        })
                     } else {
-                        let _ = try_reward_global_lfg_on_encounter_done_like_cpp(
+                        Some(try_reward_global_lfg_on_encounter_done_like_cpp(
                             map_entry.map_mut(),
                             &lfg_ctx.lfg_dungeon_store,
                             &lfg_ctx.quest_store,
@@ -330,8 +364,51 @@ pub(super) fn process_completed_encounters_like_cpp(
                             lfg_ctx.max_player_level,
                             now_i64,
                             &mut buffer_send,
-                        );
+                        ))
+                    };
+                    if let Some(catalog) = catalog
+                        && let Some(summary) = outcome.and_then(|o| o.summary)
+                    {
+                        for (pg, strangers) in summary.heroic_stranger_credits {
+                            if strangers == 0 {
+                                continue;
+                            }
+                            let Some(player) = map_entry.map_mut().get_typed_player_mut(pg) else {
+                                continue;
+                            };
+                            let race = player.unit().data().race;
+                            let is_alliance = matches!(
+                                race,
+                                x if x == wow_constants::Race::Human as u8
+                                    || x == wow_constants::Race::Dwarf as u8
+                                    || x == wow_constants::Race::NightElf as u8
+                                    || x == wow_constants::Race::Gnome as u8
+                                    || x == wow_constants::Race::Draenei as u8
+                            );
+                            let res = catalog.evaluate_event_on_player_like_cpp(
+                                player,
+                                CriteriaTypeLikeCpp::CompletedLFGDungeonWithStrangers,
+                                0,
+                                u64::from(strangers),
+                                CriteriaProgressModeLikeCpp::Accumulate,
+                                is_alliance,
+                                now_secs,
+                            );
+                            if !res.criteria_updated.is_empty() || !res.achievements_earned.is_empty()
+                            {
+                                stranger_awarded.push((pg, res));
+                            }
+                        }
                     }
+                }
+                if !stranger_awarded.is_empty() {
+                    push_encounter_achievement_deliveries_like_cpp(
+                        recipients,
+                        &stranger_awarded,
+                        virtual_realm,
+                        now_secs,
+                        deliveries,
+                    );
                 }
                 for (pg, packet_bytes) in queued_realm {
                     if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
@@ -344,6 +421,139 @@ pub(super) fn process_completed_encounters_like_cpp(
                     }
                 }
             }
+        }
+    }
+}
+
+/// C++ `SpellAuraInterruptFlags2::EndOfEncounter | EndOfDungeonEncounter` (`SpellDefines.h:123, 138`).
+const END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP: u32 = 0x0000_0200 | 0x0100_0000;
+/// C++ `SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END` (`SharedDefines.h:814`).
+const SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END_LIKE_CPP: u32 = 0x0000_2000;
+
+/// C++ `Unit::AtEndOfEncounter(EncounterType::DungeonEncounter)` (`Unit.cpp:534-553`,
+/// `InstanceScript.cpp:424, 449`): removes `EndOfEncounter` / `EndOfDungeonEncounter` auras and
+/// resets cooldowns carrying `SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END` for every player on
+/// each ended `(map_id, instance_id)`. Emits `SMSG_AURA_UPDATE` and `SMSG_CLEAR_COOLDOWNS`
+/// (`CONNECTION_TYPE_INSTANCE`) strictly after dropping `MapManager`.
+pub(super) fn apply_at_end_of_encounter_like_cpp(
+    manager: &SharedCanonicalMapManager,
+    ended_encounters: &[(u16, u32)],
+    spell_store: Option<&SpellStore>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let mut seen: HashSet<(u16, u32)> = HashSet::new();
+    let mut buffered: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+    if let Ok(mut map_guard) = manager.lock() {
+        for &(map_id, instance_id) in ended_encounters {
+            if instance_id == 0 || !seen.insert((map_id, instance_id)) {
+                continue;
+            }
+            let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                continue;
+            };
+            let players: Vec<ObjectGuid> = map_entry
+                .map()
+                .typed_combat_unit_guids_like_cpp()
+                .into_iter()
+                .filter(ObjectGuid::is_player)
+                .collect();
+            for pg in players {
+                let Some(player) = map_entry.map_mut().get_typed_player_mut(pg) else {
+                    continue;
+                };
+                let mut visible_slots: Vec<u8> = player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .filter(|a| {
+                        a.aura_interrupt_flags2 & END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP != 0
+                    })
+                    .map(|a| a.slot)
+                    .collect();
+                visible_slots.sort_unstable();
+                let mut cleared_slots = Vec::new();
+                for slot in visible_slots {
+                    if player.remove_player_visible_aura_like_cpp(slot).is_some() {
+                        cleared_slots.push(slot);
+                    }
+                }
+                let applied_refs: Vec<_> = player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .aura_interrupt_flags
+                    .iter()
+                    .filter(|&(_, &(_, f2))| f2 & END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP != 0)
+                    .map(|(&aref, _)| aref)
+                    .collect();
+                for aref in applied_refs {
+                    let _ = player.unit_mut().subsystems_mut().auras.remove_applied(aref);
+                }
+                if !cleared_slots.is_empty() {
+                    buffered.push((
+                        pg,
+                        AuraUpdate {
+                            unit_guid: pg,
+                            update_all: false,
+                            auras: cleared_slots
+                                .into_iter()
+                                .map(|slot| AuraInfoLikeCpp {
+                                    slot,
+                                    aura_data: None,
+                                })
+                                .collect(),
+                        }
+                        .to_bytes(),
+                    ));
+                }
+                if let Some(store) = spell_store {
+                    let mut cd_ids: Vec<u32> = player
+                        .unit()
+                        .subsystems()
+                        .spells
+                        .history
+                        .cooldowns
+                        .keys()
+                        .copied()
+                        .filter(|&id| {
+                            store.has_attribute10_like_cpp(
+                                id as i32,
+                                SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END_LIKE_CPP,
+                            )
+                        })
+                        .collect();
+                    cd_ids.sort_unstable();
+                    let mut cleared_ids = Vec::new();
+                    for id in cd_ids {
+                        if player.unit_mut().subsystems_mut().spells.history.clear_cooldown(id) {
+                            cleared_ids.push(id as i32);
+                        }
+                    }
+                    if !cleared_ids.is_empty() {
+                        buffered.push((
+                            pg,
+                            ClearCooldowns {
+                                spell_ids: cleared_ids,
+                                is_pet: false,
+                            }
+                            .to_bytes(),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    for (pg, packet_bytes) in buffered {
+        if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: pg,
+                registration: r.registration,
+                packet_bytes,
+                realm: false,
+            });
         }
     }
 }

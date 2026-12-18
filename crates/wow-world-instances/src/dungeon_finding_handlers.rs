@@ -26,11 +26,24 @@ use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 /// Borrowed inputs of one dungeon-finder handler invocation.
 pub struct DungeonFindingHandlerCxLikeCpp<'a> {
     pub(crate) hub: HubMut<'a>,
+    pub(crate) lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     pub fn new(hub: HubMut<'a>) -> Self {
-        Self { hub }
+        Self {
+            hub,
+            lfg_dungeons: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_lfg_dungeons(
+        mut self,
+        lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
+    ) -> Self {
+        self.lfg_dungeons = lfg_dungeons;
+        self
     }
 
     pub(crate) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {

@@ -81,6 +81,7 @@ use wow_world_instances::{
     ActiveBossEncounterRegistryLikeCpp, BossEncounterActionLikeCpp, BossSpellTargetLikeCpp,
     PendingBossEncounterActionLikeCpp, drain_pending_boss_encounter_actions_like_cpp,
     drain_pending_completed_dungeon_encounters_like_cpp,
+    drain_pending_ended_dungeon_encounters_like_cpp,
     global_active_boss_encounter_registry_like_cpp, instance_script_register_for_map_like_cpp,
     instance_script_tick_all_timed_criteria_like_cpp, instance_script_trigger_game_event_like_cpp,
     register_active_boss_encounter_summon_like_cpp,
@@ -91,8 +92,9 @@ pub use self::deliveries::{
     BossEncounterPostLifecycleConfigLikeCpp,
 };
 use self::deliveries::{
-    award_player_triggered_game_events_like_cpp, drain_smart_instance_data_events_like_cpp,
-    drain_smart_triggered_game_events_like_cpp, process_completed_encounters_like_cpp,
+    apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
+    drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
+    process_completed_encounters_like_cpp,
     push_encounter_achievement_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
@@ -157,6 +159,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
+            let mut ended_encounters = drain_pending_ended_dungeon_encounters_like_cpp();
 
             let pending = drain_pending_boss_encounter_actions_like_cpp();
             let mut deliveries = if pending.is_empty() {
@@ -185,9 +188,10 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &mut timed_started,
                     &mut player_game_events,
                 );
-                let (door_updates, smart_completed) =
+                let (door_updates, smart_completed, smart_ended) =
                     drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
                 completed_encounters.extend(smart_completed);
+                ended_encounters.extend(smart_ended);
                 if (!door_updates.is_empty() || !summary.pending_casts.is_empty())
                     && let Ok(mut map_guard) = manager.lock()
                 {
@@ -267,6 +271,16 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     recipients,
                     catalogs.virtual_realm,
                     now_secs,
+                    &mut deliveries,
+                );
+            }
+            if !ended_encounters.is_empty() {
+                let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                apply_at_end_of_encounter_like_cpp(
+                    manager,
+                    &ended_encounters,
+                    catalogs.spell_store.as_deref(),
+                    recipients,
                     &mut deliveries,
                 );
             }

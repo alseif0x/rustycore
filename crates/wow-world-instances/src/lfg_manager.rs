@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
+use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
 use wow_packet::packets::misc::LfgRideTicket;
 
 pub const LFG_ROLE_LEADER_LIKE_CPP: u8 = 0x01;
@@ -62,6 +63,8 @@ pub struct LfgPlayerQueueState {
     pub slots: Vec<u32>,
     pub group_guid: Option<ObjectGuid>,
     pub proposal_id: Option<u32>,
+    /// Party size when joining LFG (`0` for solo; `LFGMgr.cpp:1139-1141`).
+    pub party_size_at_join: u8,
 }
 
 #[derive(Debug, Clone)]
@@ -160,6 +163,7 @@ pub enum LfgBootVoteOutcomeLikeCpp {
 pub struct LfgQueueManagerLikeCpp {
     next_ticket_id: u32,
     next_proposal_id: u32,
+    next_run_group_id: u64,
     players: HashMap<ObjectGuid, LfgPlayerQueueState>,
     role_checks: HashMap<ObjectGuid, LfgRoleCheckState>,
     proposals: HashMap<u32, LfgProposalState>,
@@ -222,6 +226,7 @@ impl LfgQueueManagerLikeCpp {
                         slots: slots.clone(),
                         group_guid: Some(gguid),
                         proposal_id: None,
+                        party_size_at_join: members.len().min(5) as u8,
                     },
                 );
             }
@@ -257,6 +262,7 @@ impl LfgQueueManagerLikeCpp {
                 slots: slots.clone(),
                 group_guid: None,
                 proposal_id: None,
+                party_size_at_join: 0,
             },
         );
         let matched_proposal_id = self.try_form_proposal();
@@ -538,6 +544,72 @@ impl LfgQueueManagerLikeCpp {
         None
     }
 
+    fn alloc_run_group_guid(&mut self) -> ObjectGuid {
+        self.next_run_group_id = self.next_run_group_id.wrapping_add(1).max(1);
+        ObjectGuid::create_group(0x4000_0000_u64.wrapping_add(self.next_run_group_id))
+    }
+
+    /// Resolve an accepted LFG proposal (`LFG_PROPOSAL_SUCCESS`) into an active dungeon run via
+    /// [`Self::start_dungeon_run_like_cpp`]. Returns `None` if `players` is empty, `slot & 0x00FF_FFFF`
+    /// is missing from `lfg_dungeons`, or a random dungeon has no candidate dungeons.
+    pub fn start_run_for_accepted_proposal_like_cpp(
+        &mut self,
+        slot: u32,
+        players: &[(ObjectGuid, u8, Option<bool>)],
+        lfg_dungeons: &LfgDungeonStoreLikeCpp,
+    ) -> Option<ObjectGuid> {
+        if players.is_empty() {
+            return None;
+        }
+        let queued_id = slot & 0x00FF_FFFF;
+        let entry = lfg_dungeons.get(queued_id)?;
+        let (random_dungeon_id, actual_dungeon_id) = if entry.type_id == LFG_TYPE_RANDOM_LIKE_CPP {
+            if entry.group == 0 {
+                return None;
+            }
+            let actual = lfg_dungeons.dungeons_by_random_like_cpp(queued_id).into_iter().next()?;
+            (queued_id, actual)
+        } else {
+            (queued_id, queued_id)
+        };
+        let first_group = players
+            .first()
+            .and_then(|(g, _, _)| self.players.get(g).and_then(|p| p.group_guid));
+        let group_guid = match first_group {
+            Some(gg)
+                if players
+                    .iter()
+                    .all(|(g, _, _)| self.players.get(g).and_then(|p| p.group_guid) == Some(gg)) =>
+            {
+                gg
+            }
+            _ => self.alloc_run_group_guid(),
+        };
+        let participants: Vec<(ObjectGuid, u8)> = players
+            .iter()
+            .map(|(g, _, _)| (*g, self.players.get(g).map_or(0, |p| p.party_size_at_join)))
+            .collect();
+        for (g, _, _) in players {
+            if let Some(p) = self.players.get_mut(g) {
+                p.group_guid = Some(group_guid);
+            }
+        }
+        self.start_dungeon_run_like_cpp(group_guid, random_dungeon_id, actual_dungeon_id, participants);
+        Some(group_guid)
+    }
+
+    /// Look up the `group_guid` of an active (unrewarded) LFG run containing `player_guid`.
+    #[must_use]
+    pub fn active_run_group_guid_for_player_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+    ) -> Option<ObjectGuid> {
+        self.active_runs.values().find_map(|run| {
+            (!run.rewarded && run.participants.iter().any(|&(g, _)| g == player_guid))
+                .then_some(run.group_guid)
+        })
+    }
+
     /// Register an active LFG dungeon run for `group_guid` so `RewardDungeonDoneFor`
     /// knows the random dungeon queue entry, concrete dungeon ID, and join party sizes.
     pub fn start_dungeon_run_like_cpp(
@@ -596,6 +668,18 @@ impl LfgQueueManagerLikeCpp {
 
 pub(crate) static GLOBAL_LFG_MANAGER: LazyLock<Mutex<LfgQueueManagerLikeCpp>> =
     LazyLock::new(|| Mutex::new(LfgQueueManagerLikeCpp::default()));
+
+/// Temporary bridge used until `LFGMgr::MakeNewGroup` registers `GROUP_FLAG_LFG_LIKE_CPP` groups
+/// in `GroupRegistry`: resolve an active unrewarded LFG run `group_guid` from `GLOBAL_LFG_MANAGER`.
+#[must_use]
+pub fn active_global_lfg_run_group_for_player_like_cpp(
+    player_guid: ObjectGuid,
+) -> Option<ObjectGuid> {
+    GLOBAL_LFG_MANAGER
+        .lock()
+        .ok()
+        .and_then(|mgr| mgr.active_run_group_guid_for_player_like_cpp(player_guid))
+}
 
 #[cfg(test)]
 mod tests {
@@ -690,5 +774,70 @@ mod tests {
                 passed: Some(true),
             }
         );
+    }
+
+    #[test]
+    fn p2_99_start_run_for_accepted_proposal_resolves_random_specific_and_party_sizes() {
+        use wow_data::quest::QuestStore;
+        use wow_data::{
+            LFG_TYPE_HEROIC_LIKE_CPP, LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry,
+            MapDifficultyStore,
+        };
+
+        let mk = |id, type_id, group_id, map_id| LfgDungeonsEntry {
+            id, name: format!("D{id}"), description: String::new(), min_level: 80, max_level: 80,
+            type_id, subtype: 0, faction: 0, icon_texture_file_id: 0, rewards_bg_texture_file_id: 0,
+            popup_bg_texture_file_id: 0, expansion_level: 2, map_id, difficulty_id: 2,
+            min_gear: 0.0, group_id, order_index: 0, required_player_condition_id: 0,
+            target_level: 80, target_level_min: 80, target_level_max: 80, random_id: 0,
+            scenario_id: 0, final_encounter_id: 2026, count_tank: 1, count_healer: 1, count_damage: 3,
+            min_count_tank: 1, min_count_healer: 1, min_count_damage: 3, bonus_reputation_amount: 0,
+            mentor_item_level: 0, mentor_char_level: 0, flags: [0; 2],
+        };
+        let db2 = LfgDungeonsStore::from_entries([
+            mk(242, LFG_TYPE_HEROIC_LIKE_CPP, 2, 574),
+            mk(262, LFG_TYPE_RANDOM_LIKE_CPP, 2, -1),
+            mk(263, LFG_TYPE_RANDOM_LIKE_CPP, 9, -1), // empty group -> fail-closed
+            mk(264, LFG_TYPE_RANDOM_LIKE_CPP, 0, -1), // group 0 -> fail-closed
+        ]);
+        let map_diff = MapDifficultyStore::from_entries([MapDifficultyEntry {
+            id: 1, message: String::new(), map_id: 574, difficulty_id: 2,
+            lock_id: 0, reset_interval: 1, max_players: 5, flags: 0,
+        }]);
+        let store = LfgDungeonStoreLikeCpp::from_sources_like_cpp(
+            &db2, &map_diff, [], [], &QuestStore::default(),
+        ).store;
+
+        let mut mgr = LfgQueueManagerLikeCpp::default();
+        let solo = ObjectGuid::create_player(1, 1);
+        let premade_a = ObjectGuid::create_player(1, 2);
+        let premade_b = ObjectGuid::create_player(1, 3);
+        let premade_grp = ObjectGuid::create_group(55);
+        let _ = mgr.join_lfg(solo, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![262], 100);
+        let _ = mgr.join_lfg(premade_a, Some(premade_grp), &[premade_a, premade_b], LFG_ROLE_HEALER_LIKE_CPP, vec![262], 100);
+        let roster = vec![
+            (solo, LFG_ROLE_TANK_LIKE_CPP, Some(true)),
+            (premade_a, LFG_ROLE_HEALER_LIKE_CPP, Some(true)),
+            (premade_b, LFG_ROLE_DAMAGE_LIKE_CPP, Some(true)),
+        ];
+
+        assert!(mgr.start_run_for_accepted_proposal_like_cpp(263, &roster, &store).is_none());
+        assert!(mgr.start_run_for_accepted_proposal_like_cpp(264, &roster, &store).is_none());
+        // Wire-tagged random slot `(6 << 24) | 262` resolves to (262, 242) with fresh group GUID.
+        let gg = mgr.start_run_for_accepted_proposal_like_cpp((6 << 24) | 262, &roster, &store).unwrap();
+        assert_ne!(gg, premade_grp);
+        let run = mgr.active_dungeon_run_like_cpp(gg).unwrap();
+        assert_eq!((run.random_dungeon_id, run.actual_dungeon_id), (262, 242));
+        assert_eq!(run.participants, vec![(solo, 0), (premade_a, 2), (premade_b, 2)]);
+        assert_eq!(mgr.active_run_group_guid_for_player_like_cpp(solo), Some(gg));
+        // Full shared premade reuses its existing `group_guid`.
+        let mut mgr2 = LfgQueueManagerLikeCpp::default();
+        let _ = mgr2.join_lfg(premade_a, Some(premade_grp), &[premade_a, premade_b], LFG_ROLE_TANK_LIKE_CPP, vec![242], 100);
+        let gg2 = mgr2.start_run_for_accepted_proposal_like_cpp(
+            242,
+            &[(premade_a, LFG_ROLE_TANK_LIKE_CPP, Some(true)), (premade_b, LFG_ROLE_HEALER_LIKE_CPP, Some(true))],
+            &store,
+        ).unwrap();
+        assert_eq!(gg2, premade_grp);
     }
 }

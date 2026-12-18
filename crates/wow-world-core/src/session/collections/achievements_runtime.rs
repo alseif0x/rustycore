@@ -92,6 +92,8 @@ pub enum CriteriaTypeLikeCpp {
     TotalReveredFactions = 87,
     TotalHonoredFactions = 88,
     DefeatDungeonEncounterWhileEligibleForLoot = 97,
+    /// C++ `CriteriaType::CompletedLFGDungeonWithStrangers` (`DBCEnums.h:584`, `LFGMgr.cpp:1544`).
+    CompletedLFGDungeonWithStrangers = 119,
     DefeatDungeonEncounter = 165,
 }
 
@@ -137,6 +139,7 @@ impl CriteriaTypeLikeCpp {
             87 => Some(Self::TotalReveredFactions),
             88 => Some(Self::TotalHonoredFactions),
             97 => Some(Self::DefeatDungeonEncounterWhileEligibleForLoot),
+            119 => Some(Self::CompletedLFGDungeonWithStrangers),
             165 => Some(Self::DefeatDungeonEncounter),
             _ => None,
         }

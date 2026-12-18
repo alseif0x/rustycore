@@ -297,4 +297,10 @@ impl SpellStore {
             .get(&spell_id)
             .is_some_and(|attributes| attributes[8] & attribute != 0)
     }
+    /// C++ `SpellInfo::HasAttribute(SpellAttr10)` for attributes hydrated from `SpellMisc.db2`.
+    pub fn has_attribute10_like_cpp(&self, spell_id: i32, attribute: u32) -> bool {
+        self.spell_misc_attributes
+            .get(&spell_id)
+            .is_some_and(|attributes| attributes[10] & attribute != 0)
+    }
 }

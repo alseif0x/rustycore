@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 
 use wow_core::ObjectGuid;
-use wow_data::LfgDungeonStoreLikeCpp;
+use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
 use wow_data::progression_rewards::QuestMoneyRewardStore;
 use wow_data::quest::{QuestStore, QuestTemplate};
 use wow_data::quest_xp::QuestXpStore;
@@ -62,6 +62,9 @@ pub struct LfgRewardCompletionSummaryLikeCpp {
     pub random_dungeon_id: u32,
     pub actual_dungeon_id: u32,
     pub payouts: Vec<LfgDungeonRewardPayoutLikeCpp>,
+    /// `(player_guid, strangers_count)` recorded for every Heroic random/seasonal participant on the
+    /// map with `strangers_count > 0`, even when no quest reward row exists (`LFGMgr.cpp:1539-1548`).
+    pub heroic_stranger_credits: Vec<(ObjectGuid, u8)>,
 }
 
 /// Outcome of resetting one player's daily quests and daily LFG random completions (`Player::DailyReset`).
@@ -137,6 +140,7 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
         random_dungeon_id,
         actual_dungeon_id,
         payouts: Vec::new(),
+        heroic_stranger_credits: Vec::new(),
     };
 
     let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else {
@@ -148,10 +152,12 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
     let Some(random_dungeon) = lfg_store.get(random_dungeon_id) else {
         return summary;
     };
+    if random_dungeon.type_id != LFG_TYPE_RANDOM_LIKE_CPP && !random_dungeon.seasonal {
+        return summary;
+    }
     let queued_slot = random_dungeon.entry_like_cpp();
     let actual_slot = actual_dungeon.entry_like_cpp();
-    let is_heroic = random_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP
-        || actual_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP;
+    let is_heroic = random_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP;
 
     for &(player_guid, party_size_at_join) in participants {
         let Some(player) = map.get_typed_player_mut(player_guid) else {
@@ -168,6 +174,18 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
                 0,
             )
             .is_empty();
+        let strangers_count = if is_heroic {
+            if party_size_at_join == 0 {
+                4
+            } else {
+                5u8.saturating_sub(party_size_at_join.min(5))
+            }
+        } else {
+            0
+        };
+        if strangers_count > 0 {
+            summary.heroic_stranger_credits.push((player_guid, strangers_count));
+        }
 
         let player_level = u8::try_from(player.unit().data().level.max(1)).unwrap_or(1);
         let Some(reward) = lfg_store.random_dungeon_reward_like_cpp(queued_slot, player_level)
@@ -237,16 +255,6 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
             reward_currencies.push((currency_id, qty));
             packet_entries.push(LfgPlayerRewardEntry::currency(currency_id as i32, qty, 0));
         }
-
-        let strangers_count = if is_heroic {
-            if party_size_at_join == 0 {
-                4
-            } else {
-                5u8.saturating_sub(party_size_at_join.min(5))
-            }
-        } else {
-            0
-        };
 
         let packet = LfgPlayerReward {
             queued_slot,

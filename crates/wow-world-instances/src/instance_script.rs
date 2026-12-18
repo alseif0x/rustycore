@@ -754,7 +754,7 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
     field: u32,
     data: u32,
     is_boss_state: bool,
-) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>)> {
+) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>, bool)> {
     let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
     let script = reg.get_mut(&(map_id, instance_id))?;
     if is_boss_state {
@@ -772,10 +772,12 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
             .transitioned
             .then_some(outcome.dungeon_encounter_completed)
             .flatten();
-        Some((updates, completed))
+        let ended = outcome.transitioned
+            && matches!(state, EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done);
+        Some((updates, completed, ended))
     } else {
         script.set_data_like_cpp(field, data);
-        Some((Vec::new(), None))
+        Some((Vec::new(), None, false))
     }
 }
 

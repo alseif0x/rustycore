@@ -16,12 +16,13 @@ use wow_world_core::session::{
 };
 use wow_world_creature::AdmittedCreatureCombatPhasesOutcomeLikeCpp;
 use wow_world_instances::{
-    ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp, RaidDifficultyLikeCpp,
-    SetBossStateOutcomeLikeCpp, die_active_boss_encounter_like_cpp,
+    ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp, EncounterStateLikeCpp,
+    RaidDifficultyLikeCpp, SetBossStateOutcomeLikeCpp, die_active_boss_encounter_like_cpp,
     engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
     instance_script_register_for_map_like_cpp, persist_instance_script_state_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
-    push_pending_completed_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
+    push_pending_completed_dungeon_encounter_like_cpp,
+    push_pending_ended_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
     tick_active_boss_encounter_like_cpp,
 };
 
@@ -39,10 +40,17 @@ fn enqueue_completed_encounters_like_cpp(
     transitions: &[(u16, u32, SetBossStateOutcomeLikeCpp)],
 ) {
     for (t_map_id, _, outcome) in transitions {
-        if outcome.transitioned
-            && let Some(enc_id) = outcome.dungeon_encounter_completed
-        {
+        if !outcome.transitioned {
+            continue;
+        }
+        if let Some(enc_id) = outcome.dungeon_encounter_completed {
             push_pending_completed_dungeon_encounter_like_cpp(*t_map_id, instance_id, enc_id);
+        }
+        if matches!(
+            outcome.new_state,
+            EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done
+        ) {
+            push_pending_ended_dungeon_encounter_like_cpp(*t_map_id, instance_id);
         }
     }
 }
