@@ -47,10 +47,15 @@
 //!   visibility/full-log routing are not carried by `PostLifecycleTalksHookLikeCpp`).
 
 use std::collections::{HashMap, HashSet};
+use std::cell::OnceCell;
 use std::sync::{Arc, Mutex};
 
 use wow_core::ObjectGuid;
+use wow_entities::GoState;
+use wow_packet::ServerPacket;
+use wow_packet::packets::misc::{AchievementProgress, CriteriaDeleted, CriteriaUpdate};
 use wow_persistence::InstanceLockPersistencePortLikeCpp;
+use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     SharedCanonicalMapManager, remove_canonical_creature_map_object_on_locked_map_like_cpp,
@@ -60,7 +65,8 @@ use wow_world_creature::{
     AdmittedCreatureExecutionLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSpeakerLikeCpp, MapPlayerCombatCallback, NativePlayerDeathFailure,
     PostLifecycleTalksHookLikeCpp, SharedCreatureExecutionLeaseLikeCpp,
-    SmartScriptPendingCastLikeCpp, SmartScriptTriggeredGameEventLikeCpp, creature_ai_talk_like_cpp,
+    SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingCastLikeCpp,
+    SmartScriptTriggeredGameEventLikeCpp, creature_ai_talk_like_cpp,
     execute_smart_pending_casts_like_cpp, summon_temporary_creature_like_cpp,
 };
 use wow_world_instances::{
@@ -68,7 +74,9 @@ use wow_world_instances::{
     BossSpellTargetLikeCpp, PendingBossEncounterActionLikeCpp, RaidDifficultyLikeCpp,
     die_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
     engage_active_boss_encounter_like_cpp, evade_active_boss_encounter_like_cpp,
-    global_active_boss_encounter_registry_like_cpp, instance_script_register_for_map_like_cpp,
+    global_active_boss_encounter_registry_like_cpp,
+    instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
+    instance_script_register_for_map_like_cpp, instance_script_tick_all_timed_criteria_like_cpp,
     instance_script_trigger_game_event_like_cpp, persist_instance_script_state_like_cpp,
     push_pending_boss_encounter_actions_like_cpp, raid_difficulty_from_map_like_cpp,
     register_active_boss_encounter_summon_like_cpp, tick_active_boss_encounter_like_cpp,
@@ -126,18 +134,26 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
 #[must_use]
 pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLikeCpp {
     Arc::new(
-        |catalogs, manager, snapshot_recipients, creature_names, _admitted_diff_ms, smart_summary| {
+        |catalogs, manager, snapshot_recipients, creature_names, admitted_diff_ms, smart_summary| {
+            let cached_recipients: OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
+                OnceCell::new();
+            let get_recipients = || cached_recipients.get_or_init(snapshot_recipients).clone();
+            let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
+            let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
+
             let pending = drain_pending_boss_encounter_actions_like_cpp();
-            let deliveries = if pending.is_empty() {
+            let mut deliveries = if pending.is_empty() {
                 Vec::new()
             } else {
-                let (deliveries, _casts) = collect_boss_encounter_action_deliveries_like_cpp(
+                let (deliveries, _casts) = collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                     catalogs,
                     manager,
                     global_active_boss_encounter_registry_like_cpp(),
-                    snapshot_recipients,
+                    &get_recipients,
                     creature_names,
                     pending,
+                    &mut timed_failed,
+                    &mut timed_started,
                 );
                 deliveries
             };
@@ -146,6 +162,48 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     catalogs,
                     manager,
                     &summary.triggered_game_events,
+                    &mut timed_failed,
+                    &mut timed_started,
+                );
+                let door_updates = drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
+                if (!door_updates.is_empty() || !summary.pending_casts.is_empty())
+                    && let Ok(mut map_guard) = manager.lock()
+                {
+                    for (map_id, instance_id, go_guid, is_open) in door_updates {
+                        if let Some(map_entry) =
+                            map_guard.find_map_mut(u32::from(map_id), instance_id)
+                        {
+                            let state = if is_open {
+                                GoState::Active
+                            } else {
+                                GoState::Ready
+                            };
+                            let _ = map_entry
+                                .map_mut()
+                                .set_gameobject_go_state_like_cpp(go_guid, state);
+                        }
+                    }
+                    if !summary.pending_casts.is_empty() {
+                        let _ = execute_smart_pending_casts_like_cpp(
+                            &mut map_guard,
+                            &summary.pending_casts,
+                            catalogs.spell_store.as_deref(),
+                        );
+                    }
+                }
+            }
+            if admitted_diff_ms > 0 {
+                timed_failed.extend(instance_script_tick_all_timed_criteria_like_cpp(
+                    admitted_diff_ms,
+                ));
+            }
+            if !timed_failed.is_empty() || !timed_started.is_empty() {
+                let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                push_timed_criteria_deliveries_like_cpp(
+                    recipients,
+                    &timed_failed,
+                    &timed_started,
+                    &mut deliveries,
                 );
             }
             deliveries
@@ -157,6 +215,8 @@ fn drain_smart_triggered_game_events_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
     events: &[SmartScriptTriggeredGameEventLikeCpp],
+    timed_failed: &mut Vec<(ObjectGuid, u32)>,
+    timed_started: &mut Vec<(ObjectGuid, u32)>,
 ) {
     if events.is_empty() {
         return;
@@ -188,14 +248,82 @@ fn drain_smart_triggered_game_events_like_cpp(
         .collect();
     for (map_id, instance_id, event_id, source_guid, players) in prepared {
         let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
-        let _ = instance_script_trigger_game_event_like_cpp(
+        if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
             map_id,
             instance_id,
             event_id,
             source_guid,
             &players,
             catalog,
-        );
+        ) {
+            timed_failed.extend(outcome.failed_criteria);
+            timed_started.extend(outcome.started_criteria);
+        }
+    }
+}
+
+/// Apply `SMART_ACTION_SET_INST_DATA` (`guid.is_none()`) strictly outside `MapManager` lock.
+/// Boundary: `SET_INST_DATA64` (`guid.is_some()`) has no `set_guid_data` store on `InstanceScriptStateLikeCpp` yet.
+fn drain_smart_instance_data_events_like_cpp(
+    events: &[SmartScriptInstanceDataEventLikeCpp],
+) -> Vec<(u16, u32, ObjectGuid, bool)> {
+    let mut door_updates = Vec::new();
+    for ev in events {
+        if ev.instance_id == 0 || ev.guid.is_some() {
+            continue;
+        }
+        let _ = instance_script_register_for_map_like_cpp(ev.map_id, ev.instance_id);
+        if let Some(doors) = instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
+            ev.map_id,
+            ev.instance_id,
+            ev.field,
+            ev.data,
+            ev.is_boss_state,
+        ) {
+            for (go_guid, is_open) in doors {
+                door_updates.push((ev.map_id, ev.instance_id, go_guid, is_open));
+            }
+        }
+    }
+    door_updates
+}
+
+/// Encode `SMSG_CRITERIA_DELETED` (`0x26e7`) and `SMSG_CRITERIA_UPDATE` (`0x26e1`, `flags = 1`)
+/// for matching online players (`Opcodes.cpp:1326-1327`, `CONNECTION_TYPE_INSTANCE`).
+/// Boundary: uses UTC offset `0` because `PlayerCreatureTextRecipientLikeCpp` omits timezone offset.
+fn push_timed_criteria_deliveries_like_cpp(
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    timed_failed: &[(ObjectGuid, u32)],
+    timed_started: &[(ObjectGuid, u32)],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    for &(player_guid, criteria_id) in timed_failed {
+        if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: player_guid,
+                registration: r.registration,
+                packet_bytes: CriteriaDeleted { criteria_id }.to_bytes(),
+            });
+        }
+    }
+    if timed_started.is_empty() {
+        return;
+    }
+    let packed_date = wow_core::time::pack_session_wow_time(unix_now().max(0), 0);
+    for &(player_guid, criteria_id) in timed_started {
+        if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
+            let progress = AchievementProgress {
+                id: criteria_id,
+                quantity: 0,
+                player: player_guid,
+                packed_date,
+            };
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: player_guid,
+                registration: r.registration,
+                packet_bytes: CriteriaUpdate::to_timed_bytes_like_cpp(progress, 1, 0),
+            });
+        }
     }
 }
 
@@ -222,6 +350,7 @@ async fn persist_newly_done_maps_like_cpp(
     persisted
 }
 
+#[cfg(test)]
 fn collect_boss_encounter_action_deliveries_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
@@ -229,6 +358,31 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
     snapshot_recipients: &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
     creature_names: Option<&HashMap<u32, String>>,
     pending: Vec<PendingBossEncounterActionLikeCpp>,
+) -> (Vec<CreatureTextDeliveryLikeCpp>, usize) {
+    let mut failed = Vec::new();
+    let mut started = Vec::new();
+    collect_boss_encounter_action_deliveries_with_timed_like_cpp(
+        catalogs,
+        manager,
+        registry,
+        snapshot_recipients,
+        creature_names,
+        pending,
+        &mut failed,
+        &mut started,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    manager: &SharedCanonicalMapManager,
+    registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
+    snapshot_recipients: &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
+    creature_names: Option<&HashMap<u32, String>>,
+    pending: Vec<PendingBossEncounterActionLikeCpp>,
+    timed_failed: &mut Vec<(ObjectGuid, u32)>,
+    timed_started: &mut Vec<(ObjectGuid, u32)>,
 ) -> (Vec<CreatureTextDeliveryLikeCpp>, usize) {
     let want_talks = !catalogs.texts.is_empty()
         && pending
@@ -421,14 +575,17 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
     let catalog = catalogs.criteria_tree_catalog.as_deref();
     for (map_id, instance_id, event_id, players) in triggered_events {
         let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
-        let _ = instance_script_trigger_game_event_like_cpp(
+        if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
             map_id,
             instance_id,
             event_id,
             None,
             &players,
             catalog,
-        );
+        ) {
+            timed_failed.extend(outcome.failed_criteria);
+            timed_started.extend(outcome.started_criteria);
+        }
     }
 
     (deliveries, casts_executed)

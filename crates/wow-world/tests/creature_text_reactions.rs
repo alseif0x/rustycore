@@ -637,3 +637,78 @@ fn smart_ai_talk_hooks_fire_on_spawn_aggro_evade_death_without_duplicate_evade()
     assert_eq!(fire(SmartTalkTriggerKindLikeCpp::Death), 0);
     assert_eq!(fire(SmartTalkTriggerKindLikeCpp::Spawn), 2);
 }
+
+#[test]
+fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
+    use wow_world::session::{
+        SmartScriptTickSummaryLikeCpp, boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_creature::SmartScriptTriggeredGameEventLikeCpp;
+    use wow_world_instances::{
+        CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP, instance_script_clear_like_cpp,
+    };
+
+    let (map_id, instance_id) = (533_u16, 44_444_u32);
+    instance_script_clear_like_cpp(map_id, instance_id);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let p1 = register_player(
+        &manager,
+        &registry,
+        ObjectGuid::create_player(1, 301),
+        "Runner",
+        "enUS",
+        1,
+        map_id,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        0,
+        0,
+        false,
+    );
+
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 9_101,
+        criteria_type: CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+        asset: 1_118,
+        start_event: CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
+        start_asset: 30_001,
+        start_timer_secs: 5,
+        fail_event: 0,
+        fail_asset: 0,
+        reset_on_start: true,
+    });
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp();
+    let snapshot = || registry.creature_text_recipients(|_| None);
+
+    let mut smart = SmartScriptTickSummaryLikeCpp::default();
+    smart
+        .triggered_game_events
+        .push(SmartScriptTriggeredGameEventLikeCpp {
+            map_id,
+            instance_id,
+            event_id: 30_001,
+            source_guid: Some(p1.guid),
+            target_guid: None,
+        });
+    let start_deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart));
+    assert_eq!(deliver_creature_text_packets_like_cpp(&start_deliv, &registry), 1);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(pkts.len(), 1);
+    assert_eq!(pkts[0].0, ServerOpcodes::CriteriaUpdate as u16);
+
+    let exp_deliv = hook(&catalogs, &manager, &snapshot, None, 5_000, None);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&exp_deliv, &registry), 1);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(pkts.len(), 1);
+    assert_eq!(pkts[0].0, ServerOpcodes::CriteriaDeleted as u16);
+    assert_eq!(pkts[0].1, 9_101_u32.to_le_bytes());
+
+    instance_script_clear_like_cpp(map_id, instance_id);
+}
