@@ -70,7 +70,30 @@ impl WorldEntitiesState {
             (pl * 5 + n_base_exp) * (zd + ml - pl) / zd
         };
 
-        base_gain.max(0) as u32
+        let base_xp = base_gain.max(0) as u32;
+        if base_xp == 0 {
+            return 0;
+        }
+        // C++ `KillRewarder::_RewardXP` (`KillRewarder.cpp:161`): apply multiplicative
+        // `SPELL_AURA_MOD_XP_PCT` symmetrically across both spell and melee kill callers.
+        // `SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE` (`:162`) remains deferred until creature
+        // type is passed here. Falls back to `1.0` when aura authority/catalogs are absent
+        // in incomplete fixtures.
+        let multiplier = hub
+            .core
+            .with_owned_player_like_cpp(|player| {
+                wow_world_core::session::PlayerStatAuraView::kill_xp_multiplier(
+                    player,
+                    hub.catalogs.player_stat_aura_catalogs(),
+                )
+            })
+            .flatten()
+            .unwrap_or(1.0);
+        if multiplier <= 0.0 {
+            0
+        } else {
+            (base_xp as f32 * multiplier) as u32
+        }
     }
 
     pub fn represented_creature_can_skin_after_death_state_like_cpp(

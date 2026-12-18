@@ -88,6 +88,34 @@ impl<'a> PlayerStatAuraView<'a> {
             .map(|(amount, _)| amount)
     }
 
+    /// Read the selected Player's multiplicative kill-XP modifier from active
+    /// `SPELL_AURA_MOD_XP_PCT` effects (`KillRewarder.cpp:161`,
+    /// `Unit::GetTotalAuraMultiplier`, `Unit.cpp:4845-4870`).
+    /// Returns `Some(1.0)` immediately when no `SPELL_AURA_MOD_XP_PCT` effects
+    /// are registered and canonical aura authority is complete.
+    pub fn kill_xp_multiplier(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+    ) -> Option<f32> {
+        use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_PCT;
+        let state = &player.unit().subsystems().auras;
+        if !state.persisted_player_aura_authority_complete_like_cpp()
+            || state.spell_hit_aura_authority_tombstoned_like_cpp()
+        {
+            return None;
+        }
+        let registered = state
+            .applied_aura_types
+            .get(&SPELL_AURA_MOD_XP_PCT)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if registered.is_empty() {
+            return Some(1.0);
+        }
+        PlayerStatAuraView::new(state.runtime_applications_like_cpp(), catalogs?)?
+            .registered_multiplier(SPELL_AURA_MOD_XP_PCT, None, registered)
+    }
+
     pub fn new(
         auras: &'a HashMap<u8, AuraApplicationLikeCpp>,
         catalogs: PlayerStatAuraCatalogs<'a>,
@@ -157,6 +185,36 @@ impl<'a> PlayerStatAuraView<'a> {
         misc_value: Option<i32>,
         applied_effects_in_registration_order: &[AppliedAuraRef],
     ) -> Option<(i32, bool)> {
+        let (amounts, any_present) =
+            self.registered_amounts(aura_type, misc_value, applied_effects_in_registration_order)?;
+        let mut total = 0_i32;
+        for amount in amounts {
+            total = total.checked_add(amount)?;
+        }
+        Some((total, any_present))
+    }
+
+    fn registered_multiplier(
+        &self,
+        aura_type: i32,
+        misc_value: Option<i32>,
+        applied_effects_in_registration_order: &[AppliedAuraRef],
+    ) -> Option<f32> {
+        let (amounts, _) =
+            self.registered_amounts(aura_type, misc_value, applied_effects_in_registration_order)?;
+        let mut multiplier = 1.0_f32;
+        for amount in amounts {
+            multiplier += multiplier * (amount as f32 / 100.0_f32);
+        }
+        Some(multiplier.max(0.0_f32))
+    }
+
+    fn registered_amounts(
+        &self,
+        aura_type: i32,
+        misc_value: Option<i32>,
+        applied_effects_in_registration_order: &[AppliedAuraRef],
+    ) -> Option<(Vec<i32>, bool)> {
         let mut expected = HashSet::new();
         for (&slot, aura) in self.auras {
             for effect in self.effects_for_aura(aura) {
@@ -174,7 +232,7 @@ impl<'a> PlayerStatAuraView<'a> {
         if expected.is_empty() {
             return applied_effects_in_registration_order
                 .is_empty()
-                .then_some((0, false));
+                .then_some((Vec::new(), false));
         }
 
         if applied_effects_in_registration_order.len() != expected.len() {
@@ -193,7 +251,7 @@ impl<'a> PlayerStatAuraView<'a> {
             return None;
         }
 
-        let mut total = 0_i32;
+        let mut amounts = Vec::new();
         let mut same_effect_group_amounts = BTreeMap::<u32, i32>::new();
 
         // C++ Unit::_RegisterAuraEffect pushes to the front of m_modAuras.
@@ -250,14 +308,12 @@ impl<'a> PlayerStatAuraView<'a> {
                     std::collections::btree_map::Entry::Occupied(_) => {}
                 }
             } else {
-                total = total.checked_add(amount)?;
+                amounts.push(amount);
             }
         }
 
-        for amount in same_effect_group_amounts.into_values() {
-            total = total.checked_add(amount)?;
-        }
-        Some((total, true))
+        amounts.extend(same_effect_group_amounts.into_values());
+        Some((amounts, true))
     }
 
     pub fn total_aura_multiplier_by_type_and_misc_value(

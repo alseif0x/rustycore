@@ -212,6 +212,24 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!(s.cast_while_walking_all);
     assert!(s.ignore_dual_wield_hit_penalty);
 
+    // Batch 13
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, -30);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_SAFE_FALL, 20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_AUTOATTACK_RANGE, 3);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE, -4);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT, 25);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BLOCK_CRIT_CHANCE, 15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_HIT_DIRECTION, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_VENDOR_ITEMS_PRICES, -10);
+    assert_eq!(s.ranged_damage_taken_flat_mod, -30);
+    assert_eq!(s.safe_fall_bonus, 20);
+    assert_eq!(s.autoattack_range_mod, 3);
+    assert_eq!(s.attacker_ranged_hit_pct_mod, -4);
+    assert_eq!(s.rage_from_damage_dealt_pct_bonus, 25);
+    assert_eq!(s.block_crit_pct_bonus, 15);
+    assert!(s.ignore_hit_direction);
+    assert_eq!(s.vendor_items_price_pct_mod, -10);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
