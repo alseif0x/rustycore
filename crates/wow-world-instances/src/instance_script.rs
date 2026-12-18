@@ -146,6 +146,8 @@ pub struct InstanceScriptStateLikeCpp {
     /// Not serialized into `serialize_save_data_like_cpp`.
     pub guid_data: BTreeMap<u32, ObjectGuid>,
     pub combat_res_charges: u8,
+    /// Full combat-resurrection counter/timer (`InstanceScript.cpp:908-941`), kept synced with `combat_res_charges`.
+    pub combat_resurrections: wow_instances::CombatResurrectionTracker,
     /// Bounded history of `(event_id, source)` passed through `ZoneScript::ProcessEvent`.
     pub triggered_events: Vec<(u32, Option<ObjectGuid>)>,
     /// Per-player active timed criteria started/failed via `GameEvents::TriggerForPlayer`.
@@ -182,6 +184,7 @@ impl InstanceScriptStateLikeCpp {
             custom_data: BTreeMap::new(),
             guid_data: BTreeMap::new(),
             combat_res_charges: 0,
+            combat_resurrections: wow_instances::CombatResurrectionTracker::default(),
             triggered_events: Vec::new(),
             player_timed_criteria: HashMap::new(),
         }
@@ -421,14 +424,17 @@ impl InstanceScriptStateLikeCpp {
         let dungeon_encounter_completed = match new_state {
             EncounterStateLikeCpp::InProgress => {
                 self.combat_res_charges = 1;
+                self.combat_resurrections.initialize_like_cpp(1, 0);
                 None
             }
             EncounterStateLikeCpp::Fail => {
                 self.combat_res_charges = 0;
+                self.combat_resurrections.reset_like_cpp();
                 None
             }
             EncounterStateLikeCpp::Done => {
                 self.combat_res_charges = 0;
+                self.combat_resurrections.reset_like_cpp();
                 boss.dungeon_encounter_id
             }
             _ => None,
@@ -754,7 +760,7 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
     field: u32,
     data: u32,
     is_boss_state: bool,
-) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>, bool)> {
+) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>, bool, bool)> {
     let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
     let script = reg.get_mut(&(map_id, instance_id))?;
     if is_boss_state {
@@ -774,11 +780,43 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
             .flatten();
         let ended = outcome.transitioned
             && matches!(state, EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done);
-        Some((updates, completed, ended))
+        let started = outcome.transitioned && state == EncounterStateLikeCpp::InProgress;
+        Some((updates, completed, ended, started))
     } else {
         script.set_data_like_cpp(field, data);
-        Some((Vec::new(), None, false))
+        Some((Vec::new(), None, false, false))
     }
+}
+
+/// C++ `InstanceScript::InitializeCombatResurrections` (`InstanceScript.cpp:908-916`).
+pub fn instance_script_initialize_combat_resurrections_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    charges: u8,
+    interval_ms: u32,
+) -> bool {
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return false;
+    };
+    let Some(script) = reg.get_mut(&(map_id, instance_id)) else {
+        return false;
+    };
+    script.combat_res_charges = charges;
+    script.combat_resurrections.initialize_like_cpp(charges, interval_ms);
+    true
+}
+
+/// Snapshot the live [`wow_instances::CombatResurrectionTracker`] for `(map_id, instance_id)`.
+#[must_use]
+pub fn instance_script_combat_resurrections_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+) -> Option<wow_instances::CombatResurrectionTracker> {
+    INSTANCE_SCRIPT_REGISTRY
+        .lock()
+        .ok()?
+        .get(&(map_id, instance_id))
+        .map(|s| s.combat_resurrections)
 }
 
 /// Advance timed criteria across every registered `InstanceScript` by `diff_ms` under

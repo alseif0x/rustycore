@@ -261,17 +261,19 @@ fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
     });
     let mut dirty = Vec::new();
     let deliv = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, Some(&smart), &mut dirty);
-    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 3);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 4);
     let pkts = drain_packets(&p1.send_rx);
     assert_eq!(
         pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
         vec![
+            ServerOpcodes::InstanceEncounterEnd as u16,
             ServerOpcodes::CriteriaUpdate as u16,
             ServerOpcodes::AchievementEarned as u16,
             ServerOpcodes::BossKill as u16,
         ]
     );
-    assert_eq!(pkts[2].1, 1_118_u32.to_le_bytes());
+    assert!(pkts[0].1.is_empty());
+    assert_eq!(pkts[3].1, 1_118_u32.to_le_bytes());
     assert!(drain_packets(&p_other.send_rx).is_empty());
     assert_eq!(instance_script_get_guid_data_like_cpp(map_id, inst_a, 9), Some(p1.guid));
 
@@ -695,14 +697,16 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
     let _ = deliver_creature_text_packets_like_cpp(&deliveries, &registry);
 
     let pkts = drain_packets(&p_solo.send_rx);
-    assert_eq!(pkts[0].0, ServerOpcodes::BossKill as u16);
-    assert_eq!(pkts[1].0, ServerOpcodes::CriteriaUpdate as u16);
-    let mut cr = WorldPacket::from_bytes(&pkts[1].1);
+    assert_eq!(pkts[0].0, ServerOpcodes::InstanceEncounterEnd as u16);
+    assert!(pkts[0].1.is_empty());
+    assert_eq!(pkts[1].0, ServerOpcodes::BossKill as u16);
+    assert_eq!(pkts[2].0, ServerOpcodes::CriteriaUpdate as u16);
+    let mut cr = WorldPacket::from_bytes(&pkts[2].1);
     assert_eq!(cr.read_uint32().unwrap(), 99_119);
     assert_eq!(cr.read_uint64().unwrap(), 4); // solo => 4 strangers
-    assert_eq!(pkts[2].0, ServerOpcodes::AuraUpdate as u16);
-    assert_eq!(pkts[3].0, ServerOpcodes::ClearCooldowns as u16);
-    let mut cc = WorldPacket::from_bytes(&pkts[3].1);
+    assert_eq!(pkts[3].0, ServerOpcodes::AuraUpdate as u16);
+    assert_eq!(pkts[4].0, ServerOpcodes::ClearCooldowns as u16);
+    let mut cc = WorldPacket::from_bytes(&pkts[4].1);
     assert_eq!(cc.read_uint32().unwrap(), 1);
     assert_eq!(cc.read_int32().unwrap(), 2825);
     assert!(!cc.read_bit().unwrap());
@@ -715,4 +719,126 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
     assert!(!p.unit().subsystems().auras.has_applied(AppliedAuraRef { spell_id: 50_004, caster_guid: p_solo.guid, slot: 3, effect_mask: 1 }));
     assert!(!p.unit().subsystems().spells.history.cooldowns.contains_key(&2825));
     assert!(p.unit().subsystems().spells.history.cooldowns.contains_key(&133));
+}
+
+#[test]
+fn p2_102_encounter_start_end_combat_res_and_achievement_broadcast() {
+    use wow_world::session::{
+        SmartScriptTickSummaryLikeCpp, boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
+        CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
+        CriteriaTreeOperatorLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_creature::{
+        SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
+    };
+    use wow_world_instances::{
+        InstanceScriptStateLikeCpp, instance_script_clear_like_cpp,
+        instance_script_combat_resurrections_like_cpp, instance_script_register_like_cpp,
+    };
+
+    let (map_id, inst_id) = (533_u16, 55_102_u32);
+    instance_script_clear_like_cpp(map_id, inst_id);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let earner = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 5101), "Earner", "enUS", 1,
+        map_id, inst_id, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let near = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 5102), "Near", "enUS", 1,
+        map_id, inst_id, Position::new(10.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let far = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 5103), "Far", "enUS", 1,
+        map_id, inst_id, Position::new(40.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let phased = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 5104), "Phased", "enUS", 1,
+        map_id, inst_id, Position::new(5.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    manager
+        .lock()
+        .unwrap()
+        .find_map_mut(u32::from(map_id), inst_id)
+        .unwrap()
+        .map_mut()
+        .get_typed_player_mut(phased.guid)
+        .unwrap()
+        .unit_mut()
+        .world_mut()
+        .phase_shift_mut()
+        .insert(999);
+    instance_script_register_like_cpp(InstanceScriptStateLikeCpp::new_like_cpp(
+        map_id, inst_id, [b'N', b'X'], 2,
+    ));
+
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    for (cid, tid, aid, flags) in [
+        (71_001, 72_001, 73_001, 0),
+        (71_002, 72_002, 73_002, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP),
+        (71_003, 72_003, 73_003, ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP),
+    ] {
+        cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+            id: cid, criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent, asset: 88_102,
+            start_event: 0, start_asset: 0, start_timer_secs: 0,
+            fail_event: 0, fail_asset: 0, reset_on_start: false,
+        });
+        cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+            id: tid, parent_id: 0, criteria_id: Some(cid),
+            operator: CriteriaTreeOperatorLikeCpp::Complete, amount: 1, flags: 0,
+            achievement_id: Some(aid),
+        });
+        cat.insert_achievement_flags_like_cpp(aid, flags);
+    }
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(Default::default());
+    let snapshot = || registry.creature_text_recipients(|_| None);
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+    // Boss 0 -> InProgress (1): 4 players -> interval = 5_400_000 / 4 = 1_350_000 ms.
+    let mut smart = SmartScriptTickSummaryLikeCpp::default();
+    smart.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id, instance_id: inst_id, field: 0, data: 1, is_boss_state: true, guid: None,
+    });
+    smart.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
+        map_id, instance_id: inst_id, event_id: 88_102, source_guid: Some(earner.guid), target_guid: None,
+    });
+    let mut dirty = Vec::new();
+    let deliv = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, Some(&smart), &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&deliv, &registry);
+    let cres = instance_script_combat_resurrections_like_cpp(map_id, inst_id).unwrap();
+    assert_eq!((cres.charges(), cres.timer_ms(), cres.timer_started()), (1, 1_350_000, true));
+
+    let earner_pkts = drain_packets(&earner.send_rx);
+    let earner_earned = earner_pkts.iter().filter(|(op, _)| *op == ServerOpcodes::AchievementEarned as u16).count();
+    assert_eq!(earner_earned, 2); // normal + tracking; hidden suppressed
+    let start_pkt = earner_pkts.iter().find(|(op, _)| *op == ServerOpcodes::InstanceEncounterStart as u16).unwrap();
+    let mut sr = WorldPacket::from_bytes(&start_pkt.1);
+    assert_eq!((sr.read_uint32().unwrap(), sr.read_uint32().unwrap(), sr.read_uint32().unwrap(), sr.read_uint32().unwrap()), (1, 9, 1_350_000, 1_350_000));
+    assert!(sr.read_bit().unwrap());
+
+    // Near same-phase gets normal AchievementEarned only (+ InstanceEncounterStart).
+    let near_pkts = drain_packets(&near.send_rx);
+    assert_eq!(near_pkts.iter().filter(|(op, _)| *op == ServerOpcodes::AchievementEarned as u16).count(), 1);
+    // Out-of-range and different-phase get zero AchievementEarned.
+    assert_eq!(drain_packets(&far.send_rx).iter().filter(|(op, _)| *op == ServerOpcodes::AchievementEarned as u16).count(), 0);
+    assert_eq!(drain_packets(&phased.send_rx).iter().filter(|(op, _)| *op == ServerOpcodes::AchievementEarned as u16).count(), 0);
+
+    // Same-tick InProgress + Done (one-shot on boss 1) leaves combat_resurrections reset to 0.
+    let mut smart2 = SmartScriptTickSummaryLikeCpp::default();
+    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id, instance_id: inst_id, field: 1, data: 1, is_boss_state: true, guid: None,
+    });
+    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id, instance_id: inst_id, field: 1, data: 3, is_boss_state: true, guid: None,
+    });
+    let deliv2 = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, Some(&smart2), &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&deliv2, &registry);
+    let cres2 = instance_script_combat_resurrections_like_cpp(map_id, inst_id).unwrap();
+    assert_eq!((cres2.charges(), cres2.timer_ms(), cres2.timer_started()), (0, 0, false));
 }

@@ -43,6 +43,9 @@ static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, 
 static PENDING_ENDED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32)>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
+static PENDING_STARTED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32)>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
+
 /// Convert a map's raw `Difficulty` (`u8`) into the closest [`RaidDifficultyLikeCpp`] bucket.
 #[must_use]
 pub const fn raid_difficulty_from_map_like_cpp(difficulty: u8) -> RaidDifficultyLikeCpp {
@@ -140,6 +143,31 @@ pub fn push_pending_ended_dungeon_encounter_like_cpp(map_id: u16, instance_id: u
 #[must_use]
 pub fn drain_pending_ended_dungeon_encounters_like_cpp() -> Vec<(u16, u32)> {
     PENDING_ENDED_DUNGEON_ENCOUNTERS
+        .lock()
+        .ok()
+        .map(|mut guard| guard.drain(..).collect())
+        .unwrap_or_default()
+}
+
+/// Queue a `(map_id, instance_id)` whose boss encounter transitioned to `InProgress`
+/// for post-tick `InitializeCombatResurrections` + `SMSG_INSTANCE_ENCOUNTER_START`
+/// (`InstanceScript.cpp:405-416, 838-847`).
+pub fn push_pending_started_dungeon_encounter_like_cpp(map_id: u16, instance_id: u32) {
+    if instance_id == 0 {
+        return;
+    }
+    if let Ok(mut guard) = PENDING_STARTED_DUNGEON_ENCOUNTERS.lock() {
+        if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
+            let _ = guard.pop_front();
+        }
+        guard.push_back((map_id, instance_id));
+    }
+}
+
+/// Drain every queued started dungeon encounter `(map_id, instance_id)` in FIFO order.
+#[must_use]
+pub fn drain_pending_started_dungeon_encounters_like_cpp() -> Vec<(u16, u32)> {
+    PENDING_STARTED_DUNGEON_ENCOUNTERS
         .lock()
         .ok()
         .map(|mut guard| guard.drain(..).collect())

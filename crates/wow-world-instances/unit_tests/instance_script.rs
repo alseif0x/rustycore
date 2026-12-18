@@ -201,20 +201,29 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
     instance_script_register_like_cpp(script);
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 3, 99, false),
-        Some((Vec::new(), None, false))
+        Some((Vec::new(), None, false, false))
     );
+    assert_eq!(
+        instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 1, true),
+        Some((vec![(door_guid, false)], None, false, true))
+    );
+    assert!(instance_script_initialize_combat_resurrections_like_cpp(533, 9876, 1, 540_000));
+    let cres = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
+    assert_eq!((cres.charges(), cres.timer_ms(), cres.timer_started()), (1, 540_000, true));
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 3, true),
-        Some((vec![(door_guid, true)], None, true))
+        Some((vec![(door_guid, true)], None, true, false))
     );
+    let cres_after = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
+    assert_eq!((cres_after.charges(), cres_after.timer_ms(), cres_after.timer_started()), (0, 0, false));
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), Some(1118), true))
+        Some((Vec::new(), Some(1118), true, false))
     );
     // Duplicate Done returns None for completed_dungeon_encounter (transitioned == false).
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), None, false))
+        Some((Vec::new(), None, false, false))
     );
     assert!(instance_script_set_guid_data_like_cpp(533, 9876, 9, p2));
     assert_eq!(instance_script_get_guid_data_like_cpp(533, 9876, 9), Some(p2));

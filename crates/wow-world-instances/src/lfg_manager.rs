@@ -26,7 +26,8 @@ pub const LFG_ROLE_ANY_COMBAT_LIKE_CPP: u8 =
     LFG_ROLE_TANK_LIKE_CPP | LFG_ROLE_HEALER_LIKE_CPP | LFG_ROLE_DAMAGE_LIKE_CPP;
 
 pub const LFG_JOIN_OK_LIKE_CPP: u8 = 0;
-pub const LFG_JOIN_NO_SLOTS_LIKE_CPP: u8 = 11;
+/// C++ `LFG_JOIN_NO_SLOTS = 0x22` (`LFGMgr.h:118`).
+pub const LFG_JOIN_NO_SLOTS_LIKE_CPP: u8 = 0x22;
 pub const LFG_JOIN_NO_ROLES_LIKE_CPP: u8 = 12;
 
 pub const LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP: u8 = 13;
@@ -550,14 +551,35 @@ impl LfgQueueManagerLikeCpp {
     }
 
     /// Resolve an accepted LFG proposal (`LFG_PROPOSAL_SUCCESS`) into an active dungeon run via
-    /// [`Self::start_dungeon_run_like_cpp`]. Returns `None` if `players` is empty, `slot & 0x00FF_FFFF`
-    /// is missing from `lfg_dungeons`, or a random dungeon has no candidate dungeons.
+    /// [`Self::start_dungeon_run_like_cpp`], choosing a uniform random candidate for random queues
+    /// (`LFGQueue::CheckCompatibility`, `LFGQueue.cpp:545`).
     pub fn start_run_for_accepted_proposal_like_cpp(
         &mut self,
         slot: u32,
         players: &[(ObjectGuid, u8, Option<bool>)],
         lfg_dungeons: &LfgDungeonStoreLikeCpp,
     ) -> Option<ObjectGuid> {
+        self.start_run_for_accepted_proposal_with_picker_like_cpp(
+            slot,
+            players,
+            lfg_dungeons,
+            |len| rand::Rng::gen_range(&mut rand::thread_rng(), 0..len),
+        )
+    }
+
+    /// Deterministic-picker variant of [`Self::start_run_for_accepted_proposal_like_cpp`].
+    /// Returns `None` if `players` is empty, `slot & 0x00FF_FFFF` is missing from `lfg_dungeons`,
+    /// or a random dungeon has no candidate dungeons.
+    pub fn start_run_for_accepted_proposal_with_picker_like_cpp<F>(
+        &mut self,
+        slot: u32,
+        players: &[(ObjectGuid, u8, Option<bool>)],
+        lfg_dungeons: &LfgDungeonStoreLikeCpp,
+        pick_index: F,
+    ) -> Option<ObjectGuid>
+    where
+        F: FnOnce(usize) -> usize,
+    {
         if players.is_empty() {
             return None;
         }
@@ -567,7 +589,12 @@ impl LfgQueueManagerLikeCpp {
             if entry.group == 0 {
                 return None;
             }
-            let actual = lfg_dungeons.dungeons_by_random_like_cpp(queued_id).into_iter().next()?;
+            let candidates = lfg_dungeons.dungeons_by_random_like_cpp(queued_id);
+            if candidates.is_empty() {
+                return None;
+            }
+            let idx = pick_index(candidates.len()) % candidates.len();
+            let actual = *candidates.iter().nth(idx)?;
             (queued_id, actual)
         } else {
             (queued_id, queued_id)
@@ -839,5 +866,25 @@ mod tests {
             &store,
         ).unwrap();
         assert_eq!(gg2, premade_grp);
+
+        // Multi-candidate random queue selects the candidate returned by `pick_index`.
+        let db2_multi = LfgDungeonsStore::from_entries([
+            mk(242, LFG_TYPE_HEROIC_LIKE_CPP, 2, 574),
+            mk(243, LFG_TYPE_HEROIC_LIKE_CPP, 2, 574),
+            mk(262, LFG_TYPE_RANDOM_LIKE_CPP, 2, -1),
+        ]);
+        let store_multi = LfgDungeonStoreLikeCpp::from_sources_like_cpp(
+            &db2_multi, &map_diff, [], [], &QuestStore::default(),
+        ).store;
+        let expected = store_multi.dungeons_by_random_like_cpp(262);
+        assert_eq!(expected.len(), 2);
+        let mut mgr3 = LfgQueueManagerLikeCpp::default();
+        let gg_second = mgr3
+            .start_run_for_accepted_proposal_with_picker_like_cpp(262, &roster, &store_multi, |_| 1)
+            .unwrap();
+        assert_eq!(
+            mgr3.active_dungeon_run_like_cpp(gg_second).unwrap().actual_dungeon_id,
+            expected.iter().copied().nth(1).unwrap()
+        );
     }
 }

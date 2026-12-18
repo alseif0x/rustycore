@@ -43,12 +43,19 @@
 //!   `AnyoneTriggerGameEventScenario` (`92`) remain deferred; `CriteriaType::PlayerTriggerGameEvent`
 //!   (`73`) and timed ticking/expiry publication (`CriteriaUpdate`/`CriteriaDeleted`) run inside the
 //!   post-lifecycle hook.
-//! - Newly completed `Done` boss transitions run in C++ `InstanceScript::SetBossState` (`case DONE:`)
-//!   order: `DefeatDungeonEncounterWhileEligibleForLoot` (`97`, fail-closed when unlocked in
-//!   `InstanceLockMgr`), `DefeatDungeonEncounter` (`165`), `SMSG_BOSS_KILL` (`0x2951`), and LFG
+//! - Newly started/ended/completed boss transitions run in C++ `InstanceScript::SetBossState`
+//!   order (`InstanceScript.cpp:405-452`): `InProgress` initializes `CombatResurrectionTracker`
+//!   and emits `SMSG_INSTANCE_ENCOUNTER_START` (`0x27B6`); `Fail`/`Done` reset combat resurrections
+//!   and emit `SMSG_INSTANCE_ENCOUNTER_END` (`0x27BA`) before `Done`'s
+//!   `DefeatDungeonEncounterWhileEligibleForLoot` (`97`, fail-closed when unlocked in
+//!   `InstanceLockMgr`), `DefeatDungeonEncounter` (`165`), `SMSG_BOSS_KILL` (`0x2951`), LFG
 //!   `OnDungeonEncounterDone` (`SMSG_LFG_PLAYER_REWARD` on `CONNECTION_TYPE_REALM` when an active
-//!   LFG run exists). `AtEndOfEncounter`, guild/group/nearby `AchievementEarned`, timezone-aware
-//!   timestamps (UTC `0`), and `start_dungeon_run_like_cpp` production registration remain deferred.
+//!   LFG run exists), and `AtEndOfEncounter` (`SMSG_AURA_UPDATE` / `SMSG_CLEAR_COOLDOWNS`).
+//!   (`SMSG_ENCOUNTER_START` `0x2781` and `SMSG_ENCOUNTER_END` `0x2782` are `STATUS_UNHANDLED` in
+//!   3.4.3 C++.) `SMSG_ACHIEVEMENT_EARNED` skips `HIDDEN`, keeps `TRACKING_FLAG` earner-only, and
+//!   broadcasts within 2D `listen_range_say` in the same `PhaseShift`; `CHAT_MSG_ACHIEVEMENT`,
+//!   `CHAT_MSG_GUILD_ACHIEVEMENT`, `SMSG_BROADCAST_ACHIEVEMENT`, per-receiver timezone offsets
+//!   (UTC `0`), and `LFGMgr::MakeNewGroup` `GroupRegistry` creation remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
@@ -82,6 +89,7 @@ use wow_world_instances::{
     PendingBossEncounterActionLikeCpp, drain_pending_boss_encounter_actions_like_cpp,
     drain_pending_completed_dungeon_encounters_like_cpp,
     drain_pending_ended_dungeon_encounters_like_cpp,
+    drain_pending_started_dungeon_encounters_like_cpp,
     global_active_boss_encounter_registry_like_cpp, instance_script_register_for_map_like_cpp,
     instance_script_tick_all_timed_criteria_like_cpp, instance_script_trigger_game_event_like_cpp,
     register_active_boss_encounter_summon_like_cpp,
@@ -94,8 +102,9 @@ pub use self::deliveries::{
 use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
     drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
-    process_completed_encounters_like_cpp,
-    push_encounter_achievement_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
+    process_completed_encounters_like_cpp, process_started_encounters_like_cpp,
+    push_encounter_achievement_deliveries_like_cpp,
+    push_instance_encounter_end_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
 
@@ -160,6 +169,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
             let mut ended_encounters = drain_pending_ended_dungeon_encounters_like_cpp();
+            let mut started_encounters = drain_pending_started_dungeon_encounters_like_cpp();
 
             let pending = drain_pending_boss_encounter_actions_like_cpp();
             let mut deliveries = if pending.is_empty() {
@@ -188,10 +198,11 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &mut timed_started,
                     &mut player_game_events,
                 );
-                let (door_updates, smart_completed, smart_ended) =
+                let (door_updates, smart_completed, smart_ended, smart_started) =
                     drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
                 completed_encounters.extend(smart_completed);
                 ended_encounters.extend(smart_ended);
+                started_encounters.extend(smart_started);
                 if (!door_updates.is_empty() || !summary.pending_casts.is_empty())
                     && let Ok(mut map_guard) = manager.lock()
                 {
@@ -251,13 +262,34 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                 if !awarded.is_empty() {
                     let recipients = cached_recipients.get_or_init(snapshot_recipients);
                     push_encounter_achievement_deliveries_like_cpp(
+                        manager,
+                        Some(catalog),
                         recipients,
                         &awarded,
                         catalogs.virtual_realm,
+                        catalogs.listen_range_say,
                         now_secs,
                         &mut deliveries,
                     );
                 }
+            }
+            if !started_encounters.is_empty() {
+                let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                process_started_encounters_like_cpp(
+                    manager,
+                    &started_encounters,
+                    &ended_encounters,
+                    recipients,
+                    &mut deliveries,
+                );
+            }
+            if !ended_encounters.is_empty() {
+                let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                push_instance_encounter_end_deliveries_like_cpp(
+                    &ended_encounters,
+                    recipients,
+                    &mut deliveries,
+                );
             }
             if !completed_encounters.is_empty() {
                 let now_secs = unix_now().max(0) as u64;
@@ -270,6 +302,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     lfg_group_for_player,
                     recipients,
                     catalogs.virtual_realm,
+                    catalogs.listen_range_say,
                     now_secs,
                     &mut deliveries,
                 );

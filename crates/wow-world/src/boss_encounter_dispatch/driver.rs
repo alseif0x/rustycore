@@ -22,7 +22,8 @@ use wow_world_instances::{
     instance_script_register_for_map_like_cpp, persist_instance_script_state_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounter_like_cpp,
-    push_pending_ended_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
+    push_pending_ended_dungeon_encounter_like_cpp,
+    push_pending_started_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp,
     tick_active_boss_encounter_like_cpp,
 };
 
@@ -45,6 +46,9 @@ fn enqueue_completed_encounters_like_cpp(
         }
         if let Some(enc_id) = outcome.dungeon_encounter_completed {
             push_pending_completed_dungeon_encounter_like_cpp(*t_map_id, instance_id, enc_id);
+        }
+        if outcome.new_state == EncounterStateLikeCpp::InProgress {
+            push_pending_started_dungeon_encounter_like_cpp(*t_map_id, instance_id);
         }
         if matches!(
             outcome.new_state,
