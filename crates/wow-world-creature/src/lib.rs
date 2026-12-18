@@ -141,6 +141,7 @@ pub use smart_script_go_and_world_actions::{
 };
 pub use smart_script_world_actions::{
     SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
+    summon_temporary_creature_like_cpp,
 };
 pub use smart_script_waypoints_and_gossip::{
     SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP, SmartGossipDispatchOutcomeLikeCpp,

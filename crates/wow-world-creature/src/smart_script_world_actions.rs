@@ -109,6 +109,72 @@ pub(crate) fn push_packet_to_player(
     }
 }
 
+/// Spawn a temporary creature on the canonical `Map` owned by `summoner_guid`.
+/// Shared by `SMART_ACTION_SUMMON_CREATURE` (`SmartScript.cpp:12`) and boss encounter
+/// `SummonCreature` dispatch (`L15`).
+///
+/// Uses the existing represented summon contract: inherits non-zero summoner faction,
+/// initializes health to `1000` (no `CreatureTemplate` lookup), does not emit `UpdateObject`
+/// create packets, and schedules optional `forced_despawn_runtime` when `duration_ms > 0`.
+#[allow(clippy::too_many_arguments)]
+pub fn summon_temporary_creature_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    summoner_guid: ObjectGuid,
+    entry: u32,
+    position: Option<Position>,
+    duration_ms: u32,
+    attack_invoker: bool,
+    invoker: Option<ObjectGuid>,
+) -> Option<ObjectGuid> {
+    if entry == 0 {
+        return None;
+    }
+    let map_entry = map_guard.find_map_mut(u32::from(map_id), instance_id)?;
+    let (summoner_pos, summoner_faction, summoner_victim) = map_entry
+        .map()
+        .get_typed_creature(summoner_guid)
+        .map(|c| (c.position(), c.faction(), c.unit().attacking()))?;
+    let spawn_pos = position.unwrap_or(summoner_pos);
+    let low_guid = next_smart_summon_low_guid();
+    let summon_guid =
+        ObjectGuid::create_creature_like_cpp(summoner_guid.realm_id(), map_id, entry, low_guid);
+
+    let mut summon = Creature::new(false);
+    summon.unit_mut().world_mut().object_mut().create(summon_guid);
+    summon.unit_mut().world_mut().object_mut().set_entry(entry);
+    summon
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .ok()?;
+    summon.unit_mut().world_mut().relocate(spawn_pos);
+    summon.set_ai_home_position(spawn_pos);
+    if summoner_faction != 0 {
+        summon.set_faction(summoner_faction);
+    }
+    summon.unit_mut().set_max_health(1000);
+    summon.unit_mut().set_health(1000);
+    if duration_ms > 0 {
+        let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
+    }
+    if attack_invoker
+        && let Some(victim) = invoker.or(summoner_victim)
+    {
+        let combat = &mut summon.unit_mut().subsystems_mut().combat;
+        let _ = combat.set_in_combat_with(victim, false, false);
+        combat.add_threat(victim, 1.0);
+        summon.unit_mut().set_attacking(Some(victim));
+    }
+    let record = MapObjectRecord::new_creature(summon).ok()?;
+    map_entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(record)
+        .ok()?;
+    Some(summon_guid)
+}
+
 /// Execute world/map-level SmartAI actions that span multiple creatures or
 /// canonical `Player` quest state. Unhandled actions are returned as `Some(action)`.
 #[allow(clippy::too_many_arguments)]
@@ -134,76 +200,32 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             target,
             ..
         } => {
-            if entry == 0 {
+            let Some(summon_guid) = summon_temporary_creature_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                entry,
+                is_nonzero_position(target.position).then_some(target.position),
+                duration_ms,
+                attack_invoker,
+                target.invoker,
+            ) else {
                 return None;
-            }
+            };
+            summary.state_mutations += 1;
+
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
             };
             let diff_id = map_entry.difficulty() as u32;
-            let summoner_info = map_entry.map().get_typed_creature(guid).map(|c| {
-                (
-                    c.position(),
-                    c.faction(),
-                    c.unit().attacking(),
-                    c.entry(),
-                    c.spawn_id(),
-                )
-            });
-            let Some((summoner_pos, summoner_faction, summoner_victim, summoner_entry, summoner_spawn)) =
-                summoner_info
+            let Some((summoner_entry, summoner_spawn)) = map_entry
+                .map()
+                .get_typed_creature(guid)
+                .map(|c| (c.entry(), c.spawn_id()))
             else {
                 return None;
             };
-            let spawn_pos = if is_nonzero_position(target.position) {
-                target.position
-            } else {
-                summoner_pos
-            };
-            let low_guid = next_smart_summon_low_guid();
-            let summon_guid =
-                ObjectGuid::create_creature_like_cpp(guid.realm_id(), map_id, entry, low_guid);
-
-            let mut summon = Creature::new(false);
-            summon.unit_mut().world_mut().object_mut().create(summon_guid);
-            summon.unit_mut().world_mut().object_mut().set_entry(entry);
-            if summon
-                .unit_mut()
-                .world_mut()
-                .set_map(u32::from(map_id), instance_id)
-                .is_err()
-            {
-                return None;
-            }
-            summon.unit_mut().world_mut().relocate(spawn_pos);
-            summon.set_ai_home_position(spawn_pos);
-            if summoner_faction != 0 {
-                summon.set_faction(summoner_faction);
-            }
-            summon.unit_mut().set_max_health(1000);
-            summon.unit_mut().set_health(1000);
-            if duration_ms > 0 {
-                let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
-            }
-            if attack_invoker
-                && let Some(victim) = target.invoker.or(summoner_victim)
-            {
-                let combat = &mut summon.unit_mut().subsystems_mut().combat;
-                let _ = combat.set_in_combat_with(victim, false, false);
-                combat.add_threat(victim, 1.0);
-                summon.unit_mut().set_attacking(Some(victim));
-            }
-            let Ok(record) = MapObjectRecord::new_creature(summon) else {
-                return None;
-            };
-            if map_entry
-                .map_mut()
-                .add_map_object_record_to_map_like_cpp(record)
-                .is_err()
-            {
-                return None;
-            }
-            summary.state_mutations += 1;
 
             // Fire SMART_EVENT_SUMMONED_UNIT on the summoner.
             let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
