@@ -381,6 +381,73 @@ fn kill_xp_creature_type_multiplier_matches_exact_misc_value_like_cpp() {
 }
 
 #[test]
+fn apply_quest_xp_auras_uses_sequential_cpp_add_pct_without_group_dedup() {
+    use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_QUEST_PCT;
+    let caster = ObjectGuid::create_player(1, 998);
+    let mut player = wow_entities::Player::new(Some(1), false);
+    player.set_player_aura_authority_complete_like_cpp(true);
+    assert_eq!(
+        PlayerStatAuraView::apply_quest_xp_auras_like_cpp(&player, None, 33),
+        Some(33)
+    );
+
+    let mut spells = keyed_spell_store(&[401, 402]);
+    // Register +10% then +50%; C++ front-push iterates +50% first, then +10%.
+    // 33 -> +16 = 49 -> +4 = 53 (whereas +10% then +50% would yield 33 -> 36 -> 54).
+    for (slot, spell_id, amount) in [(1, 401, 10), (2, 402, 50)] {
+        let mut definition = spell(spell_id);
+        definition.effects[0].effect_aura = SPELL_AURA_MOD_XP_QUEST_PCT;
+        spells.insert(spell_id, definition);
+        player.insert_player_visible_aura_like_cpp(aura(slot, spell_id, caster, Some(amount)));
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(spell_id as u32, caster, slot, 1),
+                SPELL_AURA_MOD_XP_QUEST_PCT,
+                amount,
+                0,
+            );
+    }
+    let groups = SpellGroupStoreLikeCpp {
+        spell_entries_by_group_id: BTreeMap::from([(GROUP, vec![401, 402])]),
+        group_ids_by_spell_id: BTreeMap::from([(401, vec![GROUP]), (402, vec![GROUP])]),
+    };
+    let stack_rules = SpellGroupStackRuleStoreLikeCpp {
+        stack_rule_by_group_id: BTreeMap::from([(
+            GROUP,
+            SpellGroupStackRuleLikeCpp::ExclusiveSameEffect,
+        )]),
+        same_effect_stack_by_group_id: BTreeMap::from([(
+            GROUP,
+            BTreeSet::from([SPELL_AURA_MOD_XP_QUEST_PCT]),
+        )]),
+    };
+    let races = ChrRacesStore::from_entries([]);
+    let chains = SpellChainStoreLikeCpp::default();
+    let catalogs = rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules);
+
+    assert_eq!(
+        PlayerStatAuraView::apply_quest_xp_auras_like_cpp(&player, Some(catalogs), 33),
+        Some(53)
+    );
+    assert_eq!(
+        PlayerStatAuraView::apply_quest_xp_auras_like_cpp(&player, None, 33),
+        None
+    );
+    assert_eq!(
+        PlayerStatAuraView::apply_quest_xp_auras_like_cpp(&player, None, 0),
+        Some(0)
+    );
+    player.set_player_aura_authority_complete_like_cpp(false);
+    assert_eq!(
+        PlayerStatAuraView::apply_quest_xp_auras_like_cpp(&player, Some(catalogs), 0),
+        None
+    );
+}
+
+#[test]
 fn fake_inebriation_uses_first_rank_groups_and_native_registration_tie_order() {
     let spells = keyed_spell_store(&[101, 102]);
     let groups = SpellGroupStoreLikeCpp::from_rows_like_cpp(

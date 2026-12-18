@@ -125,6 +125,25 @@ impl OwnedPlayerCurrencyAccessLikeCpp<'_> {
 }
 
 impl QuestRewardPlayerAccessLikeCpp<'_> {
+    /// Apply active `SPELL_AURA_MOD_XP_QUEST_PCT` (`291`) auras (`Player::GetQuestXPReward`,
+    /// `Player.cpp:14550-14552`), returning `base_xp` unchanged when authority/catalogs are
+    /// absent in incomplete fixtures.
+    pub fn apply_quest_xp_auras_like_cpp(&self, catalogs: &SessionCatalogs, base_xp: u32) -> u32 {
+        if base_xp == 0 {
+            return 0;
+        }
+        self.core
+            .with_owned_player_like_cpp(|player| {
+                crate::session::PlayerStatAuraView::apply_quest_xp_auras_like_cpp(
+                    player,
+                    catalogs.player_stat_aura_catalogs(),
+                    base_xp,
+                )
+            })
+            .flatten()
+            .unwrap_or(base_xp)
+    }
+
     /// Deliver one quest-reward mail onto the canonical `Player` and notify the
     /// client on the realm socket (`Player::RewardQuest` / `MailDraft::SendMailTo`,
     /// #37 & #41).
