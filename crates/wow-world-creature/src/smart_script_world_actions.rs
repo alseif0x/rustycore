@@ -94,7 +94,7 @@ pub(crate) fn resolve_player_targets(
     targets
 }
 
-fn push_packet_to_player(
+pub(crate) fn push_packet_to_player(
     player_guid: ObjectGuid,
     packet_bytes: Vec<u8>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
@@ -436,6 +436,8 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             guid,
             other,
             recipients,
+            catalogs.listen_range_yell,
+            deliveries,
             summary,
         ),
     }

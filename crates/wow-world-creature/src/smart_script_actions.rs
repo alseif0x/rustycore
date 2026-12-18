@@ -81,7 +81,7 @@ pub(crate) fn sheath_state_from_u32_like_cpp(sheath: u32) -> SheathState {
     }
 }
 
-fn broadcast_creature_packet_to_nearby_recipients(
+pub(crate) fn broadcast_creature_packet_to_nearby_recipients(
     creature_pos: Position,
     map_id: u16,
     instance_id: u32,

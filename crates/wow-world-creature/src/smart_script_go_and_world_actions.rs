@@ -26,15 +26,22 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{
-    GameObject, GoState, ItemObjectUpdateLikeCpp, LootState, MapObjectRecord,
+    BASE_MOVE_SPEED, GameObject, GoState, ItemObjectUpdateLikeCpp, LootState, MapObjectRecord,
     PlayerQuestStatusRecord,
 };
 use wow_map::MapManager;
+use wow_packet::ServerPacket;
+use wow_packet::packets::misc::{TriggerMovie, Weather};
+use wow_packet::packets::spell::PlaySpellVisualKit;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
+use crate::smart_script_actions::broadcast_creature_packet_to_nearby_recipients;
 use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
-use crate::smart_script_world_actions::{is_nonzero_position, resolve_player_targets};
+use crate::smart_script_world_actions::{
+    is_nonzero_position, push_packet_to_player, resolve_player_targets,
+};
 
 /// C++ `QUEST_STATUS_INCOMPLETE` (`QuestDef.h`).
 const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
@@ -222,8 +229,40 @@ fn remove_player_item_count_like_cpp(
     removed_total
 }
 
-/// Execute Wave P2.27 SmartAI GameObject, InstanceData, Teleport, Quest, and
-/// Item actions on the canonical `Map`. Unhandled actions are returned as `Some`.
+fn resolve_unit_targets_like_cpp(
+    source_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+) -> Vec<ObjectGuid> {
+    let mut targets = Vec::new();
+    match target.target_type {
+        SmartTargetType::Self_ | SmartTargetType::None => targets.push(source_guid),
+        SmartTargetType::ActionInvoker | SmartTargetType::ActionInvokerVehicle => {
+            if let Some(inv) = target.invoker {
+                targets.push(inv);
+            }
+        }
+        _ => {
+            for g in resolve_player_targets(target, map_id, instance_id, false, recipients) {
+                if !targets.contains(&g) {
+                    targets.push(g);
+                }
+            }
+            for &g in &target.stored {
+                if !targets.contains(&g) {
+                    targets.push(g);
+                }
+            }
+        }
+    }
+    targets
+}
+
+/// Execute Wave P2.27+ SmartAI GameObject, InstanceData, Teleport, Quest,
+/// Item, and extended phase/weather/visual actions on the canonical `Map`.
+/// Unhandled actions are returned as `Some`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn execute_go_and_player_smart_action_like_cpp(
     map_guard: &mut MapManager,
@@ -232,6 +271,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
     guid: ObjectGuid,
     action: SmartActionOutput,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    broadcast_range: f32,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) -> Option<SmartActionOutput> {
     match action {
@@ -572,372 +613,208 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::EnableTempGObj { duration, target } => {
+            let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                return None;
+            };
+            let source_pos = map_entry
+                .map()
+                .get_typed_creature(guid)
+                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let now = unix_now();
+            for go_guid in go_guids {
+                if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(go_guid)
+                    && !go.spawned_by_default()
+                {
+                    // C++ `GameObject::SetRespawnTime` (`GameObject.cpp:2201-2207`) updates both
+                    // `m_respawnTime` and `m_respawnDelayTime` (visibility refresh stays external).
+                    let respawn_time = if duration > 0 {
+                        now.saturating_add(i64::from(duration))
+                    } else {
+                        0
+                    };
+                    go.set_respawn_time(respawn_time);
+                    go.set_respawn_delay_time(duration);
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
+        SmartActionOutput::PlayMovie { movie_id, target } => {
+            if movie_id != 0 {
+                let bytes = TriggerMovie { movie_id }.to_bytes();
+                for player_guid in
+                    resolve_player_targets(&target, map_id, instance_id, false, recipients)
+                {
+                    push_packet_to_player(player_guid, bytes.clone(), recipients, deliveries);
+                }
+            }
+            None
+        }
+        SmartActionOutput::PlaySpellVisualKit {
+            kit_id,
+            kit_type,
+            duration,
+            target,
+        } => {
+            if kit_id != 0
+                && let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id)
+            {
+                for unit_guid in
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                {
+                    let pos = if unit_guid.is_creature() {
+                        map_entry.map().get_typed_creature(unit_guid).map(|c| c.position())
+                    } else if unit_guid.is_player() {
+                        map_entry
+                            .map()
+                            .get_typed_player(unit_guid)
+                            .map(|p| p.unit().world().position())
+                    } else {
+                        None
+                    };
+                    if let Some(pos) = pos {
+                        let bytes = PlaySpellVisualKit {
+                            unit: unit_guid,
+                            kit_record_id: kit_id,
+                            kit_type,
+                            duration,
+                            mounted_visual: false,
+                        }
+                        .to_bytes();
+                        broadcast_creature_packet_to_nearby_recipients(
+                            pos,
+                            map_id,
+                            instance_id,
+                            broadcast_range,
+                            bytes,
+                            recipients,
+                            deliveries,
+                        );
+                    }
+                }
+            }
+            None
+        }
+        SmartActionOutput::OverrideWeather {
+            zone_id,
+            weather_id,
+            intensity,
+        } => {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                map_entry
+                    .map_mut()
+                    .set_zone_weather_like_cpp(zone_id, weather_id, intensity);
+                summary.state_mutations += 1;
+                let bytes = Weather::new(weather_id, intensity, false).to_bytes();
+                for r in recipients {
+                    if r.is_in_world
+                        && r.map_id == map_id
+                        && r.instance_id == instance_id
+                        && r.zone_id == zone_id
+                    {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            registration: r.registration,
+                            recipient_guid: r.guid,
+                            packet_bytes: bytes.clone(),
+                        });
+                    }
+                }
+            }
+            None
+        }
+        SmartActionOutput::SetMovementSpeed {
+            move_type,
+            speed,
+            target,
+        } => {
+            let idx = move_type as usize;
+            if let Some(&base_speed) = BASE_MOVE_SPEED.get(idx)
+                && base_speed > 0.0
+                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+            {
+                let rate = (speed / base_speed).max(0.01_f32);
+                for unit_guid in
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                {
+                    if unit_guid.is_creature()
+                        && map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(unit_guid, |c| {
+                                c.unit_mut().set_speed_rate_at_like_cpp(idx, rate)
+                            })
+                            .unwrap_or(false)
+                    {
+                        summary.state_mutations += 1;
+                    }
+                }
+            }
+            None
+        }
+        SmartActionOutput::SetIngamePhaseId {
+            phase_id,
+            apply,
+            target,
+        } => {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                let mut mutated = false;
+                let targets = if matches!(
+                    target.target_type,
+                    SmartTargetType::ClosestGameObject
+                        | SmartTargetType::GameObjectGuid
+                        | SmartTargetType::GameObjectRange
+                ) {
+                    let source_pos = map_entry
+                        .map()
+                        .get_typed_creature(guid)
+                        .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+                    resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target)
+                } else {
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                };
+                for target_guid in targets {
+                    let update_ps = |ps: &mut wow_entities::PhaseShift| -> bool {
+                        if apply {
+                            ps.insert(phase_id);
+                            true
+                        } else {
+                            ps.remove_phase_like_cpp(phase_id)
+                        }
+                    };
+                    if target_guid.is_creature() {
+                        if map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(target_guid, |c| {
+                                update_ps(c.unit_mut().world_mut().phase_shift_mut())
+                            })
+                            .unwrap_or(false)
+                        {
+                            mutated = true;
+                        }
+                    } else if target_guid.is_game_object() {
+                        if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(target_guid)
+                            && update_ps(go.world_mut().phase_shift_mut())
+                        {
+                            mutated = true;
+                        }
+                    } else if target_guid.is_player()
+                        && let Some(p) = map_entry.map_mut().get_typed_player_mut(target_guid)
+                        && update_ps(p.unit_mut().world_mut().phase_shift_mut())
+                    {
+                        mutated = true;
+                    }
+                }
+                if mutated {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
         other => Some(other),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use wow_entities::{Creature, Item, Player, PlayerInventoryItem};
-    use wow_map::MapManager;
-
-    fn setup_map_with_creature_and_go() -> (MapManager, ObjectGuid, ObjectGuid) {
-        let mut manager = MapManager::new(300_000, 10);
-        let creature_guid = ObjectGuid::create_creature_like_cpp(1, 0, 1001, 501);
-        let go_guid = ObjectGuid::create_gameobject_like_cpp(1, 0, 2001, 601);
-
-        let mut creature = Creature::new(false);
-        creature.unit_mut().world_mut().object_mut().create(creature_guid);
-        creature.unit_mut().world_mut().object_mut().set_entry(1001);
-        creature.unit_mut().world_mut().set_map(0, 0).expect("map");
-        creature
-            .unit_mut()
-            .world_mut()
-            .relocate(Position::new(10.0, 20.0, 5.0, 0.0));
-        creature.unit_mut().set_max_health(1000);
-        creature.unit_mut().set_health(1000);
-
-        let mut go = GameObject::new();
-        go.world_mut().object_mut().create(go_guid);
-        go.world_mut().object_mut().set_entry(2001);
-        go.world_mut().set_map(0, 0).expect("map");
-        go.world_mut()
-            .relocate(Position::new(12.0, 20.0, 5.0, 0.0));
-        go.set_go_state(GoState::Ready);
-        go.set_loot_state(LootState::Ready, None);
-
-        let entry = manager.create_world_map(0, 0);
-        entry
-            .map_mut()
-            .add_map_object_record_to_map_like_cpp(
-                MapObjectRecord::new_creature(creature).expect("creature"),
-            )
-            .expect("add creature");
-        entry
-            .map_mut()
-            .add_map_object_record_to_map_like_cpp(
-                MapObjectRecord::new_game_object(go).expect("go"),
-            )
-            .expect("add go");
-        (manager, creature_guid, go_guid)
-    }
-
-    #[test]
-    fn activate_reset_and_summon_go_mutate_canonical_map_like_cpp() {
-        let (mut manager, creature_guid, go_guid) = setup_map_with_creature_and_go();
-        let mut summary = SmartScriptTickSummaryLikeCpp::default();
-
-        // 1. ActivateGObject by ClosestGameObject target.
-        let target = SmartTargetSpec {
-            target_type: SmartTargetType::ClosestGameObject,
-            params: [2001, 20, 0, 0],
-            position: Position::new(0.0, 0.0, 0.0, 0.0),
-            invoker: None,
-            stored: Vec::new(),
-        };
-        assert!(
-            execute_go_and_player_smart_action_like_cpp(
-                &mut manager,
-                0,
-                0,
-                creature_guid,
-                SmartActionOutput::ActivateGObject { target: target.clone() },
-                &[],
-                &mut summary,
-            )
-            .is_none()
-        );
-        {
-            let map = manager.find_map(0, 0).expect("map").map();
-            let go = map.get_typed_game_object(go_guid).expect("go");
-            assert_eq!(go.data().state, GoState::Active as i8);
-            assert_eq!(go.loot_state(), LootState::Activated);
-        }
-
-        // 2. ResetGObject restores Ready + JustDeactivated.
-        assert!(
-            execute_go_and_player_smart_action_like_cpp(
-                &mut manager,
-                0,
-                0,
-                creature_guid,
-                SmartActionOutput::ResetGObject { target },
-                &[],
-                &mut summary,
-            )
-            .is_none()
-        );
-        {
-            let map = manager.find_map(0, 0).expect("map").map();
-            let go = map.get_typed_game_object(go_guid).expect("go");
-            assert_eq!(go.data().state, GoState::Ready as i8);
-            assert_eq!(go.loot_state(), LootState::JustDeactivated);
-        }
-
-        // 3. SummonGo spawns a new GameObject on the canonical map.
-        let summon_target = SmartTargetSpec {
-            target_type: SmartTargetType::Position,
-            params: [0; 4],
-            position: Position::new(15.0, 22.0, 5.0, 1.5),
-            invoker: None,
-            stored: Vec::new(),
-        };
-        assert!(
-            execute_go_and_player_smart_action_like_cpp(
-                &mut manager,
-                0,
-                0,
-                creature_guid,
-                SmartActionOutput::SummonGo {
-                    entry: 2002,
-                    despawn_secs: 30,
-                    target: summon_target,
-                },
-                &[],
-                &mut summary,
-            )
-            .is_none()
-        );
-        let nearby = manager
-            .find_map(0, 0)
-            .expect("map")
-            .map()
-            .nearby_cell_guids_like_cpp(15.0, 22.0, 5.0);
-        assert!(
-            nearby.grid.gameobjects.iter().any(|&g| {
-                manager
-                    .find_map(0, 0)
-                    .expect("map")
-                    .map()
-                    .get_typed_game_object(g)
-                    .is_some_and(|go| go.world().object().entry() == 2002)
-            }),
-            "summoned GameObject 2002 must exist on canonical map"
-        );
-    }
-
-    #[test]
-    fn set_inst_data_teleport_offer_quest_and_remove_item_execute_cleanly() {
-        let (mut manager, creature_guid, _) = setup_map_with_creature_and_go();
-        let player_guid = ObjectGuid::create_player(1, 777);
-        let item_guid = ObjectGuid::create_item(1, 9001);
-        let mut player = Player::new(None, false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
-        player.unit_mut().world_mut().set_map(0, 0).expect("map");
-        player
-            .unit_mut()
-            .world_mut()
-            .relocate(Position::new(10.0, 20.0, 5.0, 0.0));
-        let mut item = Item::new(0);
-        item.object_mut().create(item_guid);
-        item.object_mut().set_entry(40001);
-        item.set_count(5);
-        player
-            .inventory_runtime_mut_like_cpp()
-            .store_item_object_like_cpp(item);
-        player
-            .inventory_runtime_mut_like_cpp()
-            .store_item_in_slot_like_cpp(
-                23,
-                PlayerInventoryItem {
-                    guid: item_guid,
-                    entry_id: 40001,
-                    db_guid: 9001,
-                    inventory_type: None,
-                },
-            );
-        manager
-            .find_map_mut(0, 0)
-            .expect("map")
-            .map_mut()
-            .add_map_object_record_to_map_like_cpp(
-                MapObjectRecord::new_player(player).expect("player"),
-            )
-            .expect("add player");
-
-        let invoker_target = SmartTargetSpec {
-            target_type: SmartTargetType::ActionInvoker,
-            params: [0; 4],
-            position: Position::new(0.0, 0.0, 0.0, 0.0),
-            invoker: Some(player_guid),
-            stored: Vec::new(),
-        };
-        let mut summary = SmartScriptTickSummaryLikeCpp::default();
-
-        // SetInstData emits structured event.
-        execute_go_and_player_smart_action_like_cpp(
-            &mut manager,
-            533,
-            42,
-            creature_guid,
-            SmartActionOutput::SetInstData {
-                field: 2,
-                data: 3,
-                is_boss_state: true,
-            },
-            &[],
-            &mut summary,
-        );
-        assert_eq!(summary.instance_data_events.len(), 1);
-        assert!(summary.instance_data_events[0].is_boss_state);
-        assert_eq!(summary.instance_data_events[0].field, 2);
-        assert_eq!(summary.instance_data_events[0].data, 3);
-
-        // OfferQuest direct_add adds quest directly; dialog queues pending action.
-        execute_go_and_player_smart_action_like_cpp(
-            &mut manager,
-            0,
-            0,
-            creature_guid,
-            SmartActionOutput::OfferQuest {
-                quest_id: 12001,
-                direct_add: true,
-                target: invoker_target.clone(),
-            },
-            &[],
-            &mut summary,
-        );
-        execute_go_and_player_smart_action_like_cpp(
-            &mut manager,
-            0,
-            0,
-            creature_guid,
-            SmartActionOutput::OfferQuest {
-                quest_id: 12002,
-                direct_add: false,
-                target: invoker_target.clone(),
-            },
-            &[],
-            &mut summary,
-        );
-        assert_eq!(
-            manager
-                .find_map(0, 0)
-                .expect("map")
-                .map()
-                .get_typed_player(player_guid)
-                .expect("player")
-                .gameplay_state()
-                .quests
-                .status_like_cpp(12001)
-                .map(|r| r.status),
-            Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP)
-        );
-        assert_eq!(summary.pending_player_actions.len(), 1);
-
-        // RemoveItem decrements stack from 5 -> 2.
-        execute_go_and_player_smart_action_like_cpp(
-            &mut manager,
-            0,
-            0,
-            creature_guid,
-            SmartActionOutput::RemoveItem {
-                item_id: 40001,
-                count: 3,
-                target: invoker_target.clone(),
-            },
-            &[],
-            &mut summary,
-        );
-        assert_eq!(
-            manager
-                .find_map(0, 0)
-                .expect("map")
-                .map()
-                .get_typed_player(player_guid)
-                .expect("player")
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&item_guid)
-                .map(|i| i.count()),
-            Some(2)
-        );
-
-        // Same-map Teleport relocates player and emits PendingTeleport.
-        let dest = Position::new(50.0, 60.0, 7.0, 1.0);
-        execute_go_and_player_smart_action_like_cpp(
-            &mut manager,
-            0,
-            0,
-            creature_guid,
-            SmartActionOutput::Teleport {
-                map_id: 0,
-                position: dest,
-                target: invoker_target,
-            },
-            &[],
-            &mut summary,
-        );
-        let pos = manager
-            .find_map(0, 0)
-            .expect("map")
-            .map()
-            .get_typed_player(player_guid)
-            .expect("player")
-            .unit()
-            .world()
-            .position();
-        assert!((pos.x - 50.0).abs() < 0.001 && (pos.y - 60.0).abs() < 0.001);
-        assert_eq!(summary.pending_teleports.len(), 1);
-        assert!(summary.pending_teleports[0].same_map);
-    }
-
-    #[test]
-    fn go_set_loot_state_and_go_state_mutate_canonical_map_like_cpp() {
-        let (mut manager, creature_guid, go_guid) = setup_map_with_creature_and_go();
-        let mut summary = SmartScriptTickSummaryLikeCpp::default();
-        let target = SmartTargetSpec {
-            target_type: SmartTargetType::ClosestGameObject,
-            params: [2001, 20, 0, 0],
-            position: Position::new(0.0, 0.0, 0.0, 0.0),
-            invoker: None,
-            stored: Vec::new(),
-        };
-
-        for (raw, expected) in [
-            (2, LootState::Activated),
-            (3, LootState::JustDeactivated),
-            (0, LootState::NotReady),
-            (1, LootState::Ready),
-        ] {
-            let _ = execute_go_and_player_smart_action_like_cpp(
-                &mut manager, 0, 0, creature_guid,
-                SmartActionOutput::GoSetLootState { state: raw, target: target.clone() },
-                &[], &mut summary,
-            );
-            let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
-            assert_eq!(go.loot_state(), expected);
-        }
-        // Invalid loot state is ignored without mutating.
-        let before = summary.state_mutations;
-        let _ = execute_go_and_player_smart_action_like_cpp(
-            &mut manager, 0, 0, creature_guid,
-            SmartActionOutput::GoSetLootState { state: 99, target: target.clone() },
-            &[], &mut summary,
-        );
-        assert_eq!(summary.state_mutations, before);
-
-        for (raw, expected) in [
-            (0, GoState::Active),
-            (2, GoState::Destroyed),
-            (1, GoState::Ready),
-        ] {
-            let _ = execute_go_and_player_smart_action_like_cpp(
-                &mut manager, 0, 0, creature_guid,
-                SmartActionOutput::GoSetGoState { state: raw, target: target.clone() },
-                &[], &mut summary,
-            );
-            let go = manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap();
-            assert_eq!(go.data().state, expected as i8);
-        }
-        // Invalid GO state is ignored without mutating.
-        let before = summary.state_mutations;
-        let _ = execute_go_and_player_smart_action_like_cpp(
-            &mut manager, 0, 0, creature_guid,
-            SmartActionOutput::GoSetGoState { state: 99, target },
-            &[], &mut summary,
-        );
-        assert_eq!(summary.state_mutations, before);
-    }
-}
+#[path = "../unit_tests/smart_script_go_and_world_actions.rs"]
+mod tests;
