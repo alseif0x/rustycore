@@ -416,6 +416,39 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!((s.vehicle_speed_always_multiplier - 1.25).abs() < 1e-5);
     assert_eq!(s.flight_speed_pct_bonus, 210);
 
+    // Batch 21 (P2.100): remaining MiscValue-free speed auras (`Unit.cpp:8313-8432`).
+    for (aura, bp) in [
+        (aura_types::SPELL_AURA_MOD_INCREASE_SPEED, -10),
+        (aura_types::SPELL_AURA_MOD_INCREASE_SPEED, 30),
+        (aura_types::SPELL_AURA_MOD_INCREASE_SPEED, 15),
+        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED, 60),
+        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED, 100),
+        (aura_types::SPELL_AURA_MOD_DECREASE_SPEED, 20),
+        (aura_types::SPELL_AURA_MOD_DECREASE_SPEED, -30),
+        (aura_types::SPELL_AURA_MOD_DECREASE_SPEED, -50),
+        (aura_types::SPELL_AURA_MOD_DECREASE_SPEED, -20),
+        (aura_types::SPELL_AURA_MOD_INCREASE_SWIM_SPEED, 50),
+        (aura_types::SPELL_AURA_MOD_INCREASE_SWIM_SPEED, 35),
+        (aura_types::SPELL_AURA_MOD_SPEED_NOT_STACK, 8),
+        (aura_types::SPELL_AURA_MOD_SPEED_NOT_STACK, 15),
+        (aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK, 10),
+        (aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK, 20),
+        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED, 150),
+        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED, 280),
+        (aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK, 20),
+        (aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK, 10),
+    ] {
+        s.observe_effect_like_cpp(aura, bp);
+    }
+    assert_eq!(s.increase_speed_max_positive_pct, 30);
+    assert_eq!(s.increase_mounted_speed_max_positive_pct, 100);
+    assert_eq!(s.decrease_speed_max_negative_pct, -50);
+    assert_eq!(s.increase_swim_speed_max_positive_pct, 50);
+    assert_eq!(s.speed_not_stack_max_positive_pct, 15);
+    assert_eq!(s.mounted_speed_not_stack_max_positive_pct, 20);
+    assert_eq!(s.increase_mounted_flight_speed_max_positive_pct, 280);
+    assert_eq!(s.flight_speed_not_stack_max_positive_pct, 20);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
@@ -557,4 +590,29 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
     let mut tiny_fire = vec![SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 5 }];
     adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FIRE, &mut tiny_fire);
     assert_eq!(tiny_fire[0].amount, 0);
+
+    // `player_flat_cooldown_mod_ms_like_cpp` honors `represented_effect_amounts` and `effect_mask`.
+    store.insert(
+        99_005,
+        make_spell(
+            99_005,
+            vec![
+                make_eff(0, aura_types::SPELL_AURA_MOD_COOLDOWN, 0, 0, -500),
+                make_eff(1, aura_types::SPELL_AURA_MOD_COOLDOWN, 0, 0, -9_000),
+            ],
+        ),
+    );
+    store.insert(
+        99_006,
+        make_spell(
+            99_006,
+            vec![make_eff(0, aura_types::SPELL_AURA_MOD_COOLDOWN, 0, 0, 750)],
+        ),
+    );
+    auras.insert(4, make_aura(4, 99_005, 0b01, vec![(0, -2_000)]));
+    auras.insert(5, make_aura(5, 99_006, 0b01, vec![]));
+    assert_eq!(
+        super::super::player_flat_cooldown_mod_ms_like_cpp(&auras, &store, None),
+        -1_250
+    );
 }
