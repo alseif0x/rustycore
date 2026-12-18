@@ -268,6 +268,57 @@ fn loot_money_percent_excludes_quest_money_and_uses_the_strongest_group_effect()
 }
 
 #[test]
+fn kill_xp_multiplier_stacks_multiplicatively_and_dedups_same_effect_group() {
+    use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_PCT;
+    let caster = ObjectGuid::create_player(1, 996);
+    let mut player = wow_entities::Player::new(Some(1), false);
+    player.set_player_aura_authority_complete_like_cpp(true);
+    // Empty aura list returns 1.0 without requiring spell catalogs.
+    assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, None), Some(1.0));
+
+    let mut spells = keyed_spell_store(&[201, 202, 203]);
+    for (slot, spell_id, amount) in [(1, 201, 10), (2, 202, 20), (3, 203, 10)] {
+        let mut definition = spell(spell_id);
+        definition.effects[0].effect_aura = SPELL_AURA_MOD_XP_PCT;
+        spells.insert(spell_id, definition);
+        player.insert_player_visible_aura_like_cpp(aura(slot, spell_id, caster, Some(amount)));
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(spell_id as u32, caster, slot, 1),
+                SPELL_AURA_MOD_XP_PCT,
+                amount,
+                0,
+            );
+    }
+    let groups = SpellGroupStoreLikeCpp {
+        spell_entries_by_group_id: BTreeMap::from([(GROUP, vec![201, 202])]),
+        group_ids_by_spell_id: BTreeMap::from([(201, vec![GROUP]), (202, vec![GROUP])]),
+    };
+    let stack_rules = SpellGroupStackRuleStoreLikeCpp {
+        stack_rule_by_group_id: BTreeMap::from([(
+            GROUP,
+            SpellGroupStackRuleLikeCpp::ExclusiveSameEffect,
+        )]),
+        same_effect_stack_by_group_id: BTreeMap::from([(
+            GROUP,
+            BTreeSet::from([SPELL_AURA_MOD_XP_PCT]),
+        )]),
+    };
+    let races = ChrRacesStore::from_entries([]);
+    let chains = SpellChainStoreLikeCpp::default();
+    let catalogs = rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules);
+    // Group keeps +20% (not +10%), stacked multiplicatively with independent +10% => 1.1 * 1.2 = 1.32.
+    let mult = PlayerStatAuraView::kill_xp_multiplier(&player, Some(catalogs)).expect("mult");
+    assert!((mult - 1.32_f32).abs() < 1e-5, "unexpected mult {mult}");
+    assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, None), None);
+    player.set_player_aura_authority_complete_like_cpp(false);
+    assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, Some(catalogs)), None);
+}
+
+#[test]
 fn fake_inebriation_uses_first_rank_groups_and_native_registration_tie_order() {
     let spells = keyed_spell_store(&[101, 102]);
     let groups = SpellGroupStoreLikeCpp::from_rows_like_cpp(

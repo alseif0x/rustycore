@@ -134,6 +134,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub prevent_resurrection: bool,
     pub cast_while_walking_all: bool,
     pub ignore_dual_wield_hit_penalty: bool,
+    pub ranged_damage_taken_flat_mod: i32,
+    pub safe_fall_bonus: i32,
+    pub autoattack_range_mod: i32,
+    pub attacker_ranged_hit_pct_mod: i32,
+    pub rage_from_damage_dealt_pct_bonus: i32,
+    pub block_crit_pct_bonus: i32,
+    pub ignore_hit_direction: bool,
+    pub vendor_items_price_pct_mod: i32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -228,6 +236,14 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             prevent_resurrection: false,
             cast_while_walking_all: false,
             ignore_dual_wield_hit_penalty: false,
+            ranged_damage_taken_flat_mod: 0,
+            safe_fall_bonus: 0,
+            autoattack_range_mod: 0,
+            attacker_ranged_hit_pct_mod: 0,
+            rage_from_damage_dealt_pct_bonus: 0,
+            block_crit_pct_bonus: 0,
+            ignore_hit_direction: false,
+            vendor_items_price_pct_mod: 0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -537,6 +553,31 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_IGNORE_DUAL_WIELD_HIT_PENALTY => {
                 self.ignore_dual_wield_hit_penalty = true;
             }
+            // Batch 13 (P2.76): MiscValue-free active C++ 3.4.3 auras.
+            aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN => {
+                self.ranged_damage_taken_flat_mod = self.ranged_damage_taken_flat_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_SAFE_FALL => {
+                self.safe_fall_bonus = self.safe_fall_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_AUTOATTACK_RANGE => {
+                self.autoattack_range_mod = self.autoattack_range_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE => {
+                self.attacker_ranged_hit_pct_mod = self.attacker_ranged_hit_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT => {
+                self.rage_from_damage_dealt_pct_bonus = self.rage_from_damage_dealt_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_BLOCK_CRIT_CHANCE => {
+                self.block_crit_pct_bonus = self.block_crit_pct_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_IGNORE_HIT_DIRECTION => {
+                self.ignore_hit_direction = true;
+            }
+            aura_types::SPELL_AURA_MOD_VENDOR_ITEMS_PRICES => {
+                self.vendor_items_price_pct_mod = self.vendor_items_price_pct_mod.saturating_add(base_points);
+            }
             _ => {}
         }
     }
@@ -577,8 +618,8 @@ impl WotlkAuraEffectSummaryLikeCpp {
         Self::compute_for_hub_like_cpp(host.hub_ref())
     }
 
-    /// Apply unfiltered additive `SPELL_AURA_MOD_XP_PCT` to kill XP (`KillRewarder.cpp:161`;
-    /// note C++ uses multiplicative `GetTotalAuraMultiplier` and does NOT apply this in `GiveXP`).
+    /// Apply unfiltered additive `SPELL_AURA_MOD_XP_PCT` to kill XP (`KillRewarder.cpp:161`).
+    /// Live kill XP uses multiplicative `PlayerStatAuraView::kill_xp_multiplier` in `creature_kill_xp`.
     #[must_use]
     pub fn effective_xp_gain_like_cpp(&self, base_xp: u32) -> u32 {
         let factor = (100_i64 + i64::from(self.xp_gain_pct_bonus)).max(0);
