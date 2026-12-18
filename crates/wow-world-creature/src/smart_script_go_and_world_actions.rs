@@ -26,21 +26,17 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{
-    BASE_MOVE_SPEED, GameObject, GoState, ItemObjectUpdateLikeCpp, LootState, MapObjectRecord,
+    GameObject, GoState, ItemObjectUpdateLikeCpp, LootState, MapObjectRecord,
     PlayerQuestStatusRecord,
 };
-use wow_map::{MapManager, SpawnObjectType};
-use wow_packet::ServerPacket;
-use wow_packet::packets::misc::{OverrideLight, TriggerCinematic, TriggerMovie, Weather};
-use wow_packet::packets::spell::PlaySpellVisualKit;
+use wow_map::MapManager;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
 use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
-use crate::smart_script_actions::broadcast_creature_packet_to_nearby_recipients;
 use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
 use crate::smart_script_world_actions::{
-    is_nonzero_position, push_packet_to_player, resolve_player_targets,
+    is_nonzero_position, resolve_player_targets,
 };
 
 /// C++ `QUEST_STATUS_INCOMPLETE` (`QuestDef.h`).
@@ -92,7 +88,7 @@ pub enum SmartScriptPendingPlayerActionLikeCpp {
 }
 
 /// Resolve target GameObject GUIDs on `map` from a SmartAI `SmartTargetSpec`.
-fn resolve_gameobject_targets_like_cpp(
+pub(crate) fn resolve_gameobject_targets_like_cpp(
     map: &wow_map::Map,
     source_pos: Position,
     target: &SmartTargetSpec,
@@ -682,268 +678,17 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             }
             None
         }
-        SmartActionOutput::PlayMovie { movie_id, target } => {
-            if movie_id != 0 {
-                let bytes = TriggerMovie { movie_id }.to_bytes();
-                for player_guid in
-                    resolve_player_targets(&target, map_id, instance_id, false, recipients)
-                {
-                    push_packet_to_player(player_guid, bytes.clone(), recipients, deliveries);
-                }
-            }
-            None
-        }
-        SmartActionOutput::PlaySpellVisualKit {
-            kit_id,
-            kit_type,
-            duration,
-            target,
-        } => {
-            if kit_id != 0
-                && let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id)
-            {
-                for unit_guid in
-                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
-                {
-                    let pos = if unit_guid.is_creature() {
-                        map_entry.map().get_typed_creature(unit_guid).map(|c| c.position())
-                    } else if unit_guid.is_player() {
-                        map_entry
-                            .map()
-                            .get_typed_player(unit_guid)
-                            .map(|p| p.unit().world().position())
-                    } else {
-                        None
-                    };
-                    if let Some(pos) = pos {
-                        let bytes = PlaySpellVisualKit {
-                            unit: unit_guid,
-                            kit_record_id: kit_id,
-                            kit_type,
-                            duration,
-                            mounted_visual: false,
-                        }
-                        .to_bytes();
-                        broadcast_creature_packet_to_nearby_recipients(
-                            pos,
-                            map_id,
-                            instance_id,
-                            broadcast_range,
-                            bytes,
-                            recipients,
-                            deliveries,
-                        );
-                    }
-                }
-            }
-            None
-        }
-        SmartActionOutput::OverrideWeather {
-            zone_id,
-            weather_id,
-            intensity,
-        } => {
-            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                map_entry
-                    .map_mut()
-                    .set_zone_weather_like_cpp(zone_id, weather_id, intensity);
-                summary.state_mutations += 1;
-                let bytes = Weather::new(weather_id, intensity, false).to_bytes();
-                for r in recipients {
-                    if r.is_in_world
-                        && r.map_id == map_id
-                        && r.instance_id == instance_id
-                        && r.zone_id == zone_id
-                    {
-                        deliveries.push(CreatureTextDeliveryLikeCpp {
-                            registration: r.registration,
-                            recipient_guid: r.guid,
-                            packet_bytes: bytes.clone(),
-                        });
-                    }
-                }
-            }
-            None
-        }
-        SmartActionOutput::SetMovementSpeed {
-            move_type,
-            speed,
-            target,
-        } => {
-            let idx = move_type as usize;
-            if let Some(&base_speed) = BASE_MOVE_SPEED.get(idx)
-                && base_speed > 0.0
-                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
-            {
-                let rate = (speed / base_speed).max(0.01_f32);
-                for unit_guid in
-                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
-                {
-                    if unit_guid.is_creature()
-                        && map_entry
-                            .map_mut()
-                            .with_creature_mut_like_cpp(unit_guid, |c| {
-                                c.unit_mut().set_speed_rate_at_like_cpp(idx, rate)
-                            })
-                            .unwrap_or(false)
-                    {
-                        summary.state_mutations += 1;
-                    }
-                }
-            }
-            None
-        }
-        SmartActionOutput::SetIngamePhaseId {
-            phase_id,
-            apply,
-            target,
-        } => {
-            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                let mut mutated = false;
-                let targets = if matches!(
-                    target.target_type,
-                    SmartTargetType::ClosestGameObject
-                        | SmartTargetType::GameObjectGuid
-                        | SmartTargetType::GameObjectRange
-                ) {
-                    let source_pos = map_entry
-                        .map()
-                        .get_typed_creature(guid)
-                        .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-                    resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target)
-                } else {
-                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
-                };
-                for target_guid in targets {
-                    let update_ps = |ps: &mut wow_entities::PhaseShift| -> bool {
-                        if apply {
-                            ps.insert(phase_id);
-                            true
-                        } else {
-                            ps.remove_phase_like_cpp(phase_id)
-                        }
-                    };
-                    if target_guid.is_creature() {
-                        if map_entry
-                            .map_mut()
-                            .with_creature_mut_like_cpp(target_guid, |c| {
-                                update_ps(c.unit_mut().world_mut().phase_shift_mut())
-                            })
-                            .unwrap_or(false)
-                        {
-                            mutated = true;
-                        }
-                    } else if target_guid.is_game_object() {
-                        if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(target_guid)
-                            && update_ps(go.world_mut().phase_shift_mut())
-                        {
-                            mutated = true;
-                        }
-                    } else if target_guid.is_player()
-                        && let Some(p) = map_entry.map_mut().get_typed_player_mut(target_guid)
-                        && update_ps(p.unit_mut().world_mut().phase_shift_mut())
-                    {
-                        mutated = true;
-                    }
-                }
-                if mutated {
-                    summary.state_mutations += 1;
-                }
-            }
-            None
-        }
-        SmartActionOutput::SetHealthRegen { enabled, target } => {
-            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                for unit_guid in
-                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
-                {
-                    if unit_guid.is_creature()
-                        && map_entry
-                            .map_mut()
-                            .with_creature_mut_like_cpp(unit_guid, |c| {
-                                c.set_regenerate_health(enabled);
-                                true
-                            })
-                            .unwrap_or(false)
-                    {
-                        summary.state_mutations += 1;
-                    }
-                }
-            }
-            None
-        }
-        SmartActionOutput::RespawnBySpawnId {
-            spawn_type,
-            spawn_id,
-        } => {
-            if let Some(object_type) = u8::try_from(spawn_type)
-                .ok()
-                .and_then(SpawnObjectType::from_raw)
-                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
-                && map_entry
-                    .map_mut()
-                    .respawn_store_like_cpp_mut()
-                    .respawn_by_spawn_id_like_cpp(object_type, u64::from(spawn_id), unix_now())
-            {
-                summary.state_mutations += 1;
-            }
-            None
-        }
-        SmartActionOutput::PlayCinematic {
-            cinematic_id,
-            target,
-        } => {
-            if cinematic_id != 0 {
-                let bytes = TriggerCinematic {
-                    cinematic_id,
-                    conversation_guid: ObjectGuid::EMPTY,
-                }
-                .to_bytes();
-                for player_guid in
-                    resolve_player_targets(&target, map_id, instance_id, false, recipients)
-                {
-                    push_packet_to_player(player_guid, bytes.clone(), recipients, deliveries);
-                }
-            }
-            None
-        }
-        SmartActionOutput::OverrideLight {
-            zone_id,
-            area_light_id,
-            override_light_id,
-            transition_ms,
-        } => {
-            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
-                map_entry.map_mut().set_zone_override_light_like_cpp(
-                    zone_id,
-                    area_light_id,
-                    override_light_id,
-                    transition_ms,
-                );
-                summary.state_mutations += 1;
-                let bytes = OverrideLight {
-                    area_light_id: area_light_id as i32,
-                    override_light_id: override_light_id as i32,
-                    transition_milliseconds: transition_ms as i32,
-                }
-                .to_bytes();
-                for r in recipients {
-                    if r.is_in_world
-                        && r.map_id == map_id
-                        && r.instance_id == instance_id
-                        && r.zone_id == zone_id
-                    {
-                        deliveries.push(CreatureTextDeliveryLikeCpp {
-                            registration: r.registration,
-                            recipient_guid: r.guid,
-                            packet_bytes: bytes.clone(),
-                        });
-                    }
-                }
-            }
-            None
-        }
-        other => Some(other),
+        other => crate::smart_script_world_effects::execute_world_effects_smart_action_like_cpp(
+            map_guard,
+            map_id,
+            instance_id,
+            guid,
+            other,
+            recipients,
+            broadcast_range,
+            deliveries,
+            summary,
+        ),
     }
 }
 
