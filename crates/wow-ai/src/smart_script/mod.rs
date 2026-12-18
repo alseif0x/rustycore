@@ -5,11 +5,12 @@
 
 //! Canonical SmartAI runtime engine (`SmartScriptMgr` + `SmartScript`, Part-2 Wave P2.2a / #48).
 
+mod action_output;
 mod actions;
 mod engine;
 mod types;
 
-pub use actions::*;
+pub use action_output::*;
 pub use engine::*;
 pub use types::*;
 

@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use wow_core::ObjectGuid;
 
-use super::actions::{SmartActionOutput, SmartEventContext};
+use super::action_output::{SmartActionOutput, SmartEventContext};
 use super::types::{
     SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore, smart_event_flags,
 };
