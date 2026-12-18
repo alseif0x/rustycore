@@ -647,6 +647,64 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             );
             None
         }
+        SmartActionOutput::SetIngamePhaseGroup {
+            phase_group_id,
+            apply,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_phase_group_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                phase_group_id,
+                apply,
+                &target,
+                catalogs.phase_store.as_deref(),
+                catalogs.phase_group_store.as_deref(),
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::CrossCast {
+            spell_id,
+            cast_flags,
+            caster_target,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_cross_cast_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                spell_id,
+                cast_flags,
+                &caster_target,
+                &target,
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::TriggerGameEvent {
+            event_id,
+            use_sai_target_as_source,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_trigger_game_event_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                event_id,
+                use_sai_target_as_source,
+                &target,
+                recipients,
+                summary,
+            );
+            None
+        }
         other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
             map_guard,
             map_id,

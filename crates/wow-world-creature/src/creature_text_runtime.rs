@@ -71,6 +71,8 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
             &SharedCanonicalMapManager,
             &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
             Option<&HashMap<u32, String>>,
+            u32,
+            Option<&crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp>,
         ) -> Vec<CreatureTextDeliveryLikeCpp>
         + Send
         + Sync,
@@ -87,6 +89,8 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub spell_store: Option<Arc<wow_data::SpellStore>>,
     pub equipment_store: Option<Arc<wow_data::CreatureEquipmentStoreLikeCpp>>,
     pub criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
+    pub phase_store: Option<Arc<wow_data::PhaseStore>>,
+    pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -107,6 +111,8 @@ impl Default for CreatureTextCatalogsLikeCpp {
             spell_store: None,
             equipment_store: None,
             criteria_tree_catalog: None,
+            phase_store: None,
+            phase_group_store: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -138,6 +144,8 @@ impl CreatureTextCatalogsLikeCpp {
             spell_store: None,
             equipment_store: None,
             criteria_tree_catalog: None,
+            phase_store: None,
+            phase_group_store: None,
             post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
@@ -179,6 +187,17 @@ impl CreatureTextCatalogsLikeCpp {
         catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
     ) -> Self {
         self.criteria_tree_catalog = catalog;
+        self
+    }
+
+    #[must_use]
+    pub fn with_phase_stores_like_cpp(
+        mut self,
+        phase_store: Arc<wow_data::PhaseStore>,
+        phase_group_store: Arc<wow_data::PhaseGroupStore>,
+    ) -> Self {
+        self.phase_store = Some(phase_store);
+        self.phase_group_store = Some(phase_group_store);
         self
     }
 
@@ -786,7 +805,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
-    let delivered = if !catalogs.smart_scripts.is_empty() {
+    let (delivered, smart_summary) = if !catalogs.smart_scripts.is_empty() {
         let smart_summary = crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
             phases,
             catalogs,
@@ -795,9 +814,9 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             &group_for_player,
             creature_names,
         );
-        smart_summary.packets_delivered
+        (smart_summary.packets_delivered, Some(smart_summary))
     } else if catalogs.texts.is_empty() || catalogs.smart_talks.is_empty() {
-        0
+        (0, None)
     } else {
         let mut events = Vec::new();
         for &(map_id, instance_id, creature_guid) in &phases.lifecycle.spawned_guids_like_cpp {
@@ -847,18 +866,26 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
                 invoker_guid: None,
             });
         }
-        dispatch_canonical_creature_lifecycle_talks_like_cpp(
+        let count = dispatch_canonical_creature_lifecycle_talks_like_cpp(
             &events,
             catalogs,
             manager,
             registry,
             &group_for_player,
             creature_names,
-        )
+        );
+        (count, None)
     };
     if let Some(hook) = catalogs.post_lifecycle_hook.as_ref() {
         let snapshot_recipients = || registry.creature_text_recipients(&group_for_player);
-        let extra = hook(catalogs, manager, &snapshot_recipients, creature_names);
+        let extra = hook(
+            catalogs,
+            manager,
+            &snapshot_recipients,
+            creature_names,
+            phases.admitted_diff_ms,
+            smart_summary.as_ref(),
+        );
         if !extra.is_empty() {
             return delivered + deliver_creature_text_packets_like_cpp(&extra, registry);
         }

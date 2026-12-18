@@ -241,6 +241,14 @@ pub(crate) fn resolve_unit_targets_like_cpp(
                 targets.push(inv);
             }
         }
+        // C++ `SMART_TARGET_STORED` returns only the stored vector, never `invoker`.
+        SmartTargetType::Stored => {
+            for &g in &target.stored {
+                if !targets.contains(&g) {
+                    targets.push(g);
+                }
+            }
+        }
         _ => {
             for g in resolve_player_targets(target, map_id, instance_id, false, recipients) {
                 if !targets.contains(&g) {

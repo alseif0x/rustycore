@@ -8,7 +8,7 @@
 
 use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
 use wow_core::{ObjectGuid, Position};
-use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp};
+use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp, PhaseGroupStore, PhaseStore};
 use wow_entities::{BASE_MOVE_SPEED, MovementGeneratorType, MovementSlot, VisibleItemValues};
 use wow_map::{MapManager, SpawnObjectType};
 use wow_packet::ServerPacket;
@@ -22,7 +22,10 @@ use crate::smart_script_actions::broadcast_creature_packet_to_nearby_recipients;
 use crate::smart_script_go_and_world_actions::{
     resolve_gameobject_targets_like_cpp, resolve_unit_targets_like_cpp,
 };
-use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
+use crate::smart_script_runtime::{
+    SmartScriptPendingCastLikeCpp, SmartScriptTickSummaryLikeCpp,
+    SmartScriptTriggeredGameEventLikeCpp,
+};
 use crate::smart_script_world_actions::{push_packet_to_player, resolve_player_targets};
 
 #[allow(clippy::too_many_arguments)]
@@ -156,20 +159,14 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
         } => {
             if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
                 let mut mutated = false;
-                let targets = if matches!(
-                    target.target_type,
-                    SmartTargetType::ClosestGameObject
-                        | SmartTargetType::GameObjectGuid
-                        | SmartTargetType::GameObjectRange
-                ) {
-                    let source_pos = map_entry
-                        .map()
-                        .get_typed_creature(guid)
-                        .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-                    resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target)
-                } else {
-                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
-                };
+                let targets = resolve_world_object_targets_like_cpp(
+                    map_entry.map(),
+                    guid,
+                    map_id,
+                    instance_id,
+                    &target,
+                    recipients,
+                );
                 for target_guid in targets {
                     let update_ps = |ps: &mut wow_entities::PhaseShift| -> bool {
                         if apply {
@@ -536,5 +533,248 @@ pub(crate) fn apply_smart_load_equipment_like_cpp(
         if mutated {
             summary.state_mutations += 1;
         }
+    }
+}
+
+/// C++ `SmartScriptMgr.h:1612, 1617`.
+const SMARTCAST_INTERRUPT_PREVIOUS_LIKE_CPP: u32 = 0x01;
+const SMARTCAST_AURA_NOT_PRESENT_LIKE_CPP: u32 = 0x20;
+
+fn resolve_world_object_targets_like_cpp(
+    map: &wow_map::Map,
+    source_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+) -> Vec<ObjectGuid> {
+    if matches!(
+        target.target_type,
+        SmartTargetType::ClosestGameObject
+            | SmartTargetType::GameObjectGuid
+            | SmartTargetType::GameObjectRange
+            | SmartTargetType::GameObjectDistance
+    ) {
+        let source_pos = map
+            .get_typed_creature(source_guid)
+            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
+        resolve_gameobject_targets_like_cpp(map, source_pos, target)
+    } else {
+        resolve_unit_targets_like_cpp(source_guid, map_id, instance_id, target, recipients)
+    }
+}
+
+/// C++ `SMART_ACTION_SET_INGAME_PHASE_GROUP` (`16`, `SmartScript.cpp:1103-1113`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_phase_group_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    phase_group_id: u32,
+    apply: bool,
+    target: &SmartTargetSpec,
+    phase_store: Option<&PhaseStore>,
+    phase_group_store: Option<&PhaseGroupStore>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(group_store) = phase_group_store else {
+        return;
+    };
+    if phase_group_id == 0 || (apply && phase_store.is_none()) {
+        return;
+    }
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    let targets = resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    );
+    let mut mutated = false;
+    let apply_to_obj = |obj: &mut wow_entities::WorldObject| -> bool {
+        if apply {
+            let Some(p_store) = phase_store else {
+                return false;
+            };
+            wow_world_core::phasing::add_object_phase_group_like_cpp(
+                obj,
+                p_store,
+                group_store,
+                phase_group_id,
+                true,
+            )
+            .is_some_and(|u| u.changed)
+        } else {
+            wow_world_core::phasing::remove_phase_group_like_cpp(
+                obj,
+                group_store,
+                phase_group_id,
+                true,
+            )
+            .is_some_and(|u| u.changed)
+        }
+    };
+    for target_guid in targets {
+        let changed = if target_guid.is_creature() {
+            map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(target_guid, |c| apply_to_obj(c.unit_mut().world_mut()))
+                .unwrap_or(false)
+        } else if target_guid.is_game_object() {
+            map_entry
+                .map_mut()
+                .get_typed_game_object_mut(target_guid)
+                .is_some_and(|go| apply_to_obj(go.world_mut()))
+        } else if target_guid.is_player() {
+            map_entry
+                .map_mut()
+                .get_typed_player_mut(target_guid)
+                .is_some_and(|p| apply_to_obj(p.unit_mut().world_mut()))
+        } else {
+            false
+        };
+        mutated |= changed;
+    }
+    if mutated {
+        summary.state_mutations += 1;
+    }
+}
+
+fn unit_has_aura_spell_like_cpp(unit: &wow_entities::Unit, spell_id: u32) -> bool {
+    let auras = &unit.subsystems().auras;
+    auras.has_aura_spell_like_cpp(spell_id)
+        || auras
+            .runtime_applications_like_cpp()
+            .values()
+            .any(|a| a.spell_id == spell_id as i32)
+}
+
+/// C++ `SMART_ACTION_CROSS_CAST` (`86`, `SmartScript.cpp:1671-1705`).
+/// Boundary: `execute_smart_pending_casts_like_cpp` currently resolves creature casters only.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_cross_cast_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    spell_id: u32,
+    cast_flags: u32,
+    caster_target: &SmartTargetSpec,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    if spell_id == 0 {
+        return;
+    }
+    let targets = resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients);
+    if targets.is_empty() {
+        return;
+    }
+    let casters =
+        resolve_unit_targets_like_cpp(guid, map_id, instance_id, caster_target, recipients);
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    let require_absent = (cast_flags & SMARTCAST_AURA_NOT_PRESENT_LIKE_CPP) != 0;
+    let interrupt_prev = (cast_flags & SMARTCAST_INTERRUPT_PREVIOUS_LIKE_CPP) != 0;
+    for caster_guid in casters {
+        if !caster_guid.is_creature()
+            || map_entry.map().get_typed_creature(caster_guid).is_none()
+        {
+            continue;
+        }
+        let mut interrupted = false;
+        for &target_guid in &targets {
+            if require_absent {
+                let already_has = if target_guid.is_creature() {
+                    map_entry
+                        .map()
+                        .get_typed_creature(target_guid)
+                        .is_some_and(|c| unit_has_aura_spell_like_cpp(c.unit(), spell_id))
+                } else if target_guid.is_player() {
+                    map_entry
+                        .map()
+                        .get_typed_player(target_guid)
+                        .is_some_and(|p| unit_has_aura_spell_like_cpp(p.unit(), spell_id))
+                } else {
+                    false
+                };
+                if already_has {
+                    continue;
+                }
+            }
+            if interrupt_prev && !interrupted {
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(caster_guid, |c| {
+                        c.unit_mut().interrupt_non_melee_spells(None, false, false);
+                    });
+                interrupted = true;
+            }
+            summary.pending_casts.push(SmartScriptPendingCastLikeCpp {
+                map_id,
+                instance_id,
+                caster_guid,
+                spell_id,
+                cast_flags,
+                self_cast: caster_guid == target_guid,
+                invoker_cast: caster_guid != target_guid,
+                invoker_guid: Some(target_guid),
+            });
+            summary.state_mutations += 1;
+        }
+    }
+}
+
+/// C++ `SMART_ACTION_TRIGGER_GAME_EVENT` (`150`, `SmartScript.cpp:2497-2509`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_trigger_game_event_like_cpp(
+    map_guard: &MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    event_id: u32,
+    use_sai_target_as_source: bool,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    if event_id == 0 {
+        return;
+    }
+    let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
+        return;
+    };
+    let targets = resolve_world_object_targets_like_cpp(
+        map_entry.map(),
+        guid,
+        map_id,
+        instance_id,
+        target,
+        recipients,
+    );
+    for target_guid in targets {
+        let (source_guid, target_guid) = if use_sai_target_as_source {
+            (Some(target_guid), Some(guid))
+        } else {
+            (Some(guid), Some(target_guid))
+        };
+        summary
+            .triggered_game_events
+            .push(SmartScriptTriggeredGameEventLikeCpp {
+                map_id,
+                instance_id,
+                event_id,
+                source_guid,
+                target_guid,
+            });
+        summary.state_mutations += 1;
     }
 }

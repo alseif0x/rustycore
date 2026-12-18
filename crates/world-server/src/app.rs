@@ -1525,7 +1525,7 @@ async fn run_inner(
             creature_aggro_config.clone(),
             Some(Arc::clone(&group_registry)),
             Some(Arc::clone(&live_terrain)),
-        ).with_creature_texts_like_cpp(CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp(&world_db, &core.data_dir, &core.locale, &core.emotes_store, world_config_f32(&world_configs, "ListenRange.Say", 25.0), world_config_f32(&world_configs, "ListenRange.Yell", 300.0), world_config_f32(&world_configs, "ListenRange.TextEmote", 25.0), u32::from(realm_id), Arc::clone(&spell_store), Arc::clone(&items.creature_equipment_store), criteria_tree_catalog.clone()).await, Some(Arc::clone(&instance_lock_persistence_port)))),
+        ).with_creature_texts_like_cpp(CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp(&world_db, &core.data_dir, &core.locale, &core.emotes_store, world_config_f32(&world_configs, "ListenRange.Say", 25.0), world_config_f32(&world_configs, "ListenRange.Yell", 300.0), world_config_f32(&world_configs, "ListenRange.TextEmote", 25.0), u32::from(realm_id), Arc::clone(&spell_store), Arc::clone(&items.creature_equipment_store), criteria_tree_catalog.clone(), Arc::clone(&core.phase_store), Arc::clone(&core.phase_group_store)).await, Some(Arc::clone(&instance_lock_persistence_port)))),
         world_module_hooks.clone(),
     );
     let ready_check_tick_handle = spawn_group_ready_check_tick_loop(

@@ -399,3 +399,36 @@ fn p2_83_actions_emit_expected_outputs() {
     assert!(matches!(emitted[4], SmartActionOutput::Equip { entry: 0, mask: 5, slots: [100, 200, 300], .. }));
     assert!(matches!(emitted[5], SmartActionOutput::LoadEquipment { id: 2, force: false, .. }));
 }
+
+#[test]
+fn p2_86_actions_emit_expected_outputs_including_cross_cast_stored_casters() {
+    let mut pg_add = row(502, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::SetIngamePhaseGroup);
+    pg_add.action_params = [42, 1, 0, 0, 0, 0, 0];
+
+    // Strict `apply == 1`: value 2 means remove, matching C++ SmartScript.cpp:1106.
+    let mut pg_rm = row(502, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SetIngamePhaseGroup);
+    pg_rm.action_params = [42, 2, 0, 0, 0, 0, 0];
+
+    let mut cross = row(502, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::CrossCast);
+    cross.action_params = [5555, 0x21, SmartTargetType::Stored as u32, 7, 1, 2, 0];
+
+    let mut trig = row(502, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::TriggerGameEvent);
+    trig.action_params = [10_286, 1, 0, 0, 0, 0, 0];
+
+    let stored_caster = ObjectGuid::new(0x2000, 77);
+    let store = SmartScriptStore::from_rows(vec![pg_add, pg_rm, cross, trig]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(502, SmartScriptType::Creature), 1);
+    rt.set_stored_targets(7, vec![stored_caster]);
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    assert_eq!(emitted.len(), 4);
+    assert!(matches!(emitted[0], SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: true, .. }));
+    assert!(matches!(emitted[1], SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: false, .. }));
+    assert!(matches!(
+        &emitted[2],
+        SmartActionOutput::CrossCast { spell_id: 5555, cast_flags: 0x21, caster_target, .. }
+            if caster_target.target_type == SmartTargetType::Stored
+                && caster_target.stored == vec![stored_caster]
+                && caster_target.params == [7, 1, 2, 0]
+    ));
+    assert!(matches!(emitted[3], SmartActionOutput::TriggerGameEvent { event_id: 10_286, use_sai_target_as_source: true, .. }));
+}

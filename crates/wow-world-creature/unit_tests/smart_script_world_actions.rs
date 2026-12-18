@@ -469,3 +469,154 @@ fn p2_83_smart_actions_move_offset_random_pause_ranged_and_equipment_match_cpp()
         assert_eq!(c.unit().data().virtual_items, [VisibleItemValues::default(); 3]);
     }
 }
+
+#[test]
+fn p2_86_phase_group_cross_cast_and_trigger_game_event() {
+    use std::sync::Arc;
+    use wow_data::{PhaseEntry, PhaseGroupStore, PhaseStore, PhaseXPhaseGroupEntry};
+    use wow_entities::{AppliedAuraRef, CurrentSpellRef, CurrentSpellSlot, GameObject};
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let map = mgr.create_world_map(0, 0);
+    let src_guid = ObjectGuid::create_creature_like_cpp(0, 0, 4001, 1);
+    let caster_guid = ObjectGuid::create_creature_like_cpp(0, 0, 4002, 2);
+    let target_guid = ObjectGuid::create_creature_like_cpp(0, 0, 4003, 3);
+    let player_guid = ObjectGuid::create_player(0, 99);
+    let go_guid = ObjectGuid::create_gameobject_like_cpp(0, 0, 5001, 4);
+
+    let mut caster = make_creature(caster_guid, 4002, Position::new(2.0, 0.0, 0.0, 0.0));
+    caster.unit_mut().subsystems_mut().spells.set_current_spell(
+        CurrentSpellSlot::Generic,
+        CurrentSpellRef::new(9001, Some(caster_guid), None).with_cast_time_ms(2_000),
+    );
+    let mut target_npc = make_creature(target_guid, 4003, Position::new(4.0, 0.0, 0.0, 0.0));
+    target_npc
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .applied_auras
+        .push(AppliedAuraRef::new(5555, src_guid, 0, 1));
+    let mut go = GameObject::new();
+    go.world_mut().object_mut().create(go_guid);
+    go.world_mut().object_mut().set_entry(5001);
+    go.world_mut().set_map(0, 0).unwrap();
+    go.world_mut().relocate(Position::new(3.0, 0.0, 0.0, 0.0));
+
+    map.map_mut()
+        .add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_creature(make_creature(src_guid, 4001, Position::new(0.0, 0.0, 0.0, 0.0))).unwrap(),
+        )
+        .unwrap();
+    map.map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(caster).unwrap())
+        .unwrap();
+    map.map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(target_npc).unwrap())
+        .unwrap();
+    map.map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).unwrap())
+        .unwrap();
+
+    let phase_store = Arc::new(PhaseStore::from_entries([
+        PhaseEntry { id: 170, flags: 0 },
+        PhaseEntry { id: 171, flags: 0 },
+    ]));
+    let phase_group_store = Arc::new(PhaseGroupStore::from_entries(
+        &phase_store,
+        [
+            PhaseXPhaseGroupEntry { id: 1, phase_id: 170, phase_group_id: 42 },
+            PhaseXPhaseGroupEntry { id: 2, phase_id: 171, phase_group_id: 42 },
+        ],
+    ));
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_phase_stores_like_cpp(phase_store, phase_group_store);
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    let mut deliveries = Vec::new();
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    let go_dist = SmartTargetSpec {
+        target_type: SmartTargetType::GameObjectDistance,
+        params: [5001, 10, 0, 0],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: Vec::new(),
+    };
+    let self_target = SmartTargetSpec {
+        target_type: SmartTargetType::Self_,
+        params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: Some(player_guid),
+        stored: Vec::new(),
+    };
+
+    // 1. SetIngamePhaseId supports GameObjectDistance.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::SetIngamePhaseId { phase_id: 169, apply: true, target: go_dist.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert!(mgr.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().world().phase_shift().has_phase_like_cpp(169));
+
+    // 2. SetIngamePhaseGroup adds & removes all phases in group 42.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: true, target: go_dist.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let ps = mgr.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().world().phase_shift();
+        assert!(ps.has_phase_like_cpp(170) && ps.has_phase_like_cpp(171));
+    }
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::SetIngamePhaseGroup { phase_group_id: 42, apply: false, target: go_dist },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let ps = mgr.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().world().phase_shift();
+        assert!(!ps.has_phase_like_cpp(170) && !ps.has_phase_like_cpp(171));
+    }
+
+    // 3. CrossCast: skips target_guid (already has aura 5555), skips non-creature player caster,
+    // interrupts caster's generic spell once (0x01), and queues cast onto src_guid.
+    let casters = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        stored: vec![player_guid, caster_guid],
+        ..self_target.clone()
+    };
+    let targets = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        stored: vec![target_guid, src_guid],
+        ..self_target.clone()
+    };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::CrossCast { spell_id: 5555, cast_flags: 0x21, caster_target: casters, target: targets },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.pending_casts.len(), 1);
+    assert_eq!(summary.pending_casts[0].caster_guid, caster_guid);
+    assert_eq!(summary.pending_casts[0].invoker_guid, Some(src_guid));
+    assert!(summary.pending_casts[0].invoker_cast && !summary.pending_casts[0].self_cast);
+    assert!(mgr.find_map(0, 0).unwrap().map().get_typed_creature(caster_guid).unwrap().unit().current_spell(CurrentSpellSlot::Generic).is_none());
+
+    // 4. TriggerGameEvent swaps source/target based on use_sai_target_as_source and skips event_id=0.
+    let invoker_target = SmartTargetSpec { target_type: SmartTargetType::ActionInvoker, ..self_target };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::TriggerGameEvent { event_id: 0, use_sai_target_as_source: true, target: invoker_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::TriggerGameEvent { event_id: 777, use_sai_target_as_source: true, target: invoker_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, src_guid,
+        SmartActionOutput::TriggerGameEvent { event_id: 778, use_sai_target_as_source: false, target: invoker_target },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.triggered_game_events.len(), 2);
+    assert_eq!((summary.triggered_game_events[0].source_guid, summary.triggered_game_events[0].target_guid), (Some(player_guid), Some(src_guid)));
+    assert_eq!((summary.triggered_game_events[1].source_guid, summary.triggered_game_events[1].target_guid), (Some(src_guid), Some(player_guid)));
+}

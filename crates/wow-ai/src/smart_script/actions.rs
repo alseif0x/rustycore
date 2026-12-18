@@ -618,6 +618,44 @@ impl SmartScriptRuntime {
                 force: p[1] != 0,
                 target,
             }),
+            // C++ SmartScript.cpp:1103-1113: strict `apply == 1` check.
+            SmartActionType::SetIngamePhaseGroup => {
+                out.push(SmartActionOutput::SetIngamePhaseGroup {
+                    phase_group_id: p[0],
+                    apply: p[1] == 1,
+                    target,
+                });
+            }
+            // C++ SmartScriptMgr.h:698-706: p[0]=spell, p[1]=castFlags, p[2]=targetType, p[3..6]=targetParam1..3.
+            SmartActionType::CrossCast => {
+                let caster_type = u8::try_from(p[2])
+                    .ok()
+                    .and_then(SmartTargetType::from_raw)
+                    .unwrap_or(SmartTargetType::None);
+                let stored = if caster_type == SmartTargetType::Stored {
+                    self.stored_targets(p[3]).to_vec()
+                } else {
+                    Vec::new()
+                };
+                out.push(SmartActionOutput::CrossCast {
+                    spell_id: p[0],
+                    cast_flags: p[1],
+                    caster_target: SmartTargetSpec {
+                        target_type: caster_type,
+                        params: [p[3], p[4], p[5], 0],
+                        position: Position::new(0.0, 0.0, 0.0, 0.0),
+                        invoker: ctx.invoker,
+                        stored,
+                    },
+                    target,
+                });
+            }
+            // C++ SmartScriptMgr.h:1235-1239: p[0]=eventId, p[1]=useSaiTargetAsGameEventSource.
+            SmartActionType::TriggerGameEvent => out.push(SmartActionOutput::TriggerGameEvent {
+                event_id: p[0],
+                use_sai_target_as_source: p[1] != 0,
+                target,
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,
