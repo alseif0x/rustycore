@@ -6,7 +6,7 @@
 //! SmartAI instance-event drains and criteria/achievement delivery helpers,
 //! split from `boss_encounter_dispatch.rs` (`L15` / `L18` / `#48`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
 use wow_core::ObjectGuid;
@@ -17,9 +17,9 @@ use wow_data::{
     DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp, MapDifficultyStore, MapStore,
     SpellStore,
 };
-use wow_instances::InstanceLockMgr;
+use wow_instances::{InstanceLockMgr, combat_resurrection_charge_interval_like_cpp};
 use wow_packet::ServerPacket;
-use wow_packet::packets::instance::BossKill;
+use wow_packet::packets::instance::{BossKill, InstanceEncounterEnd, InstanceEncounterStart};
 use wow_packet::packets::misc::{
     AchievementEarned, AchievementProgress, AuraInfoLikeCpp, AuraUpdate, CriteriaDeleted,
     CriteriaUpdate, EarnedAchievement,
@@ -28,6 +28,7 @@ use wow_packet::packets::spell::ClearCooldowns;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
+    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
     CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, SharedCanonicalMapManager,
 };
@@ -40,7 +41,9 @@ use wow_world_instances::lfg_manager::{
 };
 use wow_world_instances::{
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
-    instance_script_award_criteria_on_map_like_cpp, instance_script_register_for_map_like_cpp,
+    instance_script_award_criteria_on_map_like_cpp,
+    instance_script_initialize_combat_resurrections_like_cpp,
+    instance_script_register_for_map_like_cpp,
     instance_script_set_guid_data_like_cpp, instance_script_trigger_game_event_like_cpp,
     on_dungeon_encounter_done_on_map_like_cpp,
     player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
@@ -151,10 +154,12 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
     Vec<(u16, u32, ObjectGuid, bool)>,
     Vec<(u16, u32, u32)>,
     Vec<(u16, u32)>,
+    Vec<(u16, u32)>,
 ) {
     let mut door_updates = Vec::new();
     let mut completed = Vec::new();
     let mut ended = Vec::new();
+    let mut started = Vec::new();
     for ev in events {
         if ev.instance_id == 0 {
             continue;
@@ -169,7 +174,7 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
             );
             continue;
         }
-        if let Some((doors, completed_enc, is_ended)) =
+        if let Some((doors, completed_enc, is_ended, is_started)) =
             instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
                 ev.map_id,
                 ev.instance_id,
@@ -187,9 +192,12 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
             if is_ended {
                 ended.push((ev.map_id, ev.instance_id));
             }
+            if is_started {
+                started.push((ev.map_id, ev.instance_id));
+            }
         }
     }
-    (door_updates, completed, ended)
+    (door_updates, completed, ended, started)
 }
 
 /// Process newly completed dungeon encounters in C++ `InstanceScript::SetBossState` (`case DONE:`)
@@ -211,6 +219,7 @@ pub(super) fn process_completed_encounters_like_cpp(
     lfg_group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     virtual_realm: u32,
+    listen_range_say: f32,
     now_secs: u64,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
@@ -291,9 +300,12 @@ pub(super) fn process_completed_encounters_like_cpp(
             };
             if !awarded.is_empty() {
                 push_encounter_achievement_deliveries_like_cpp(
+                    manager,
+                    Some(catalog),
                     recipients,
                     &awarded,
                     virtual_realm,
+                    listen_range_say,
                     now_secs,
                     deliveries,
                 );
@@ -403,9 +415,12 @@ pub(super) fn process_completed_encounters_like_cpp(
                 }
                 if !stranger_awarded.is_empty() {
                     push_encounter_achievement_deliveries_like_cpp(
+                        manager,
+                        catalog,
                         recipients,
                         &stranger_awarded,
                         virtual_realm,
+                        listen_range_say,
                         now_secs,
                         deliveries,
                     );
@@ -617,25 +632,175 @@ pub(super) fn push_boss_kill_deliveries_like_cpp(
     }
 }
 
+/// C++ `InstanceScript::SetBossState` (`case IN_PROGRESS:`, `InstanceScript.cpp:405-416, 838-847,
+/// 908-950`): snapshots player counts under one short `MapManager` lock, initializes
+/// `CombatResurrectionTracker(1, interval)` under `INSTANCE_SCRIPT_REGISTRY` (never nested; skipped
+/// if the same instance also ended in the same tick), and queues `SMSG_INSTANCE_ENCOUNTER_START`
+/// (`0x27B6`, `CONNECTION_TYPE_INSTANCE`, `max = 9`).
+pub(super) fn process_started_encounters_like_cpp(
+    manager: &SharedCanonicalMapManager,
+    started: &[(u16, u32)],
+    ended: &[(u16, u32)],
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let mut seen: HashSet<(u16, u32)> = HashSet::new();
+    let unique: Vec<(u16, u32)> = started
+        .iter()
+        .copied()
+        .filter(|&(m, i)| i != 0 && seen.insert((m, i)))
+        .collect();
+    if unique.is_empty() {
+        return;
+    }
+    let counts: Vec<(u16, u32, u32)> = if let Ok(map_guard) = manager.lock() {
+        unique
+            .iter()
+            .map(|&(map_id, instance_id)| {
+                let count = map_guard
+                    .find_map(u32::from(map_id), instance_id)
+                    .map_or(0, |entry| {
+                        entry
+                            .map()
+                            .typed_combat_unit_guids_like_cpp()
+                            .into_iter()
+                            .filter(ObjectGuid::is_player)
+                            .count() as u32
+                    });
+                (map_id, instance_id, count)
+            })
+            .collect()
+    } else {
+        unique.into_iter().map(|(m, i)| (m, i, 0)).collect()
+    };
+    for (map_id, instance_id, player_count) in counts {
+        let interval = combat_resurrection_charge_interval_like_cpp(player_count);
+        if !ended.contains(&(map_id, instance_id)) {
+            let _ = instance_script_initialize_combat_resurrections_like_cpp(
+                map_id,
+                instance_id,
+                1,
+                interval,
+            );
+        }
+        let bytes = InstanceEncounterStart {
+            in_combat_res_count: 1,
+            max_in_combat_res_count: 9,
+            combat_res_charge_recovery: interval,
+            next_combat_res_charge_time: interval,
+            in_progress: true,
+        }
+        .to_bytes();
+        for r in recipients {
+            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration,
+                    packet_bytes: bytes.clone(),
+                    realm: false,
+                });
+            }
+        }
+    }
+}
+
+/// C++ `InstanceScript::SendEncounterEnd` (`SMSG_INSTANCE_ENCOUNTER_END`, `0x27BA`,
+/// `InstanceScript.cpp:423, 433, 849-853`, `CONNECTION_TYPE_INSTANCE`): queued before
+/// `process_completed_encounters_like_cpp` and `apply_at_end_of_encounter_like_cpp`.
+pub(super) fn push_instance_encounter_end_deliveries_like_cpp(
+    ended: &[(u16, u32)],
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let mut seen: HashSet<(u16, u32)> = HashSet::new();
+    let bytes = InstanceEncounterEnd.to_bytes();
+    for &(map_id, instance_id) in ended {
+        if instance_id == 0 || !seen.insert((map_id, instance_id)) {
+            continue;
+        }
+        for r in recipients {
+            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration,
+                    packet_bytes: bytes.clone(),
+                    realm: false,
+                });
+            }
+        }
+    }
+}
+
+/// C++ `PlayerAchievementMgr::SendAchievementEarned` (`AchievementMgr.cpp:608-664`) for
+/// `SMSG_CRITERIA_UPDATE` (earner-only) and `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance):
+/// skips `ACHIEVEMENT_FLAG_HIDDEN`, restricts `ACHIEVEMENT_FLAG_TRACKING_FLAG` to the earner,
+/// and otherwise broadcasts `SMSG_ACHIEVEMENT_EARNED` to in-world same-map/instance, same-phase
+/// players within 2D `listen_range_say`. (`CHAT_MSG_ACHIEVEMENT`, `CHAT_MSG_GUILD_ACHIEVEMENT`,
+/// `SMSG_BROADCAST_ACHIEVEMENT`, and per-receiver timezone offsets remain deferred.)
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_encounter_achievement_deliveries_like_cpp(
+    manager: &SharedCanonicalMapManager,
+    catalog: Option<&CriteriaTreeCatalogLikeCpp>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     awarded: &[(
         ObjectGuid,
         wow_world_core::session::AchievementCriteriaUpdateOutcomeLikeCpp,
     )],
     virtual_realm: u32,
+    listen_range_say: f32,
     now_secs: u64,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
     let packed_date = wow_core::time::pack_session_wow_time(now_secs as i64, 0);
+    let max_dist_sq = listen_range_say.max(0.0) * listen_range_say.max(0.0);
+    let needs_phase_snapshot = awarded.iter().any(|(_, outcome)| {
+        outcome.achievements_earned.iter().any(|&id| {
+            let flags = catalog.map_or(0, |c| c.achievement_flags_like_cpp(id));
+            flags & (ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP | ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP)
+                == 0
+        })
+    });
+    let phase_shifts: HashMap<ObjectGuid, wow_entities::PhaseShift> = if needs_phase_snapshot {
+        let map_keys: HashSet<(u16, u32)> = awarded
+            .iter()
+            .filter_map(|(pg, _)| {
+                recipients
+                    .iter()
+                    .find(|r| r.guid == *pg && r.is_in_world)
+                    .map(|r| (r.map_id, r.instance_id))
+            })
+            .collect();
+        let mut out = HashMap::new();
+        if let Ok(map_guard) = manager.lock() {
+            for (map_id, instance_id) in map_keys {
+                let Some(entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                for r in recipients {
+                    if r.is_in_world
+                        && r.map_id == map_id
+                        && r.instance_id == instance_id
+                        && let Some(player) = entry.map().get_typed_player(r.guid)
+                    {
+                        out.insert(r.guid, player.unit().world().phase_shift().clone());
+                    }
+                }
+            }
+        }
+        out
+    } else {
+        HashMap::new()
+    };
+
     for (player_guid, outcome) in awarded {
-        let Some(r) = recipients.iter().find(|r| r.guid == *player_guid && r.is_in_world) else {
+        let Some(earner) = recipients.iter().find(|r| r.guid == *player_guid && r.is_in_world)
+        else {
             continue;
         };
         for &(criteria_id, quantity) in &outcome.criteria_updated {
             deliveries.push(CreatureTextDeliveryLikeCpp {
                 recipient_guid: *player_guid,
-                registration: r.registration,
+                registration: earner.registration,
                 packet_bytes: CriteriaUpdate(AchievementProgress {
                     id: criteria_id,
                     quantity,
@@ -646,19 +811,52 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                 realm: false,
             });
         }
+        let earner_phase = phase_shifts.get(player_guid);
         for &achievement_id in &outcome.achievements_earned {
-            deliveries.push(CreatureTextDeliveryLikeCpp {
-                recipient_guid: *player_guid,
-                registration: r.registration,
-                packet_bytes: AchievementEarned(EarnedAchievement {
-                    id: achievement_id,
-                    packed_date,
-                    owner: *player_guid,
-                    realm: virtual_realm,
-                })
-                .to_bytes(),
-                realm: false,
-            });
+            let flags = catalog.map_or(0, |c| c.achievement_flags_like_cpp(achievement_id));
+            if flags & ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP != 0 {
+                continue;
+            }
+            let bytes = AchievementEarned(EarnedAchievement {
+                id: achievement_id,
+                packed_date,
+                owner: *player_guid,
+                realm: virtual_realm,
+            })
+            .to_bytes();
+            if flags & ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP != 0 {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: *player_guid,
+                    registration: earner.registration,
+                    packet_bytes: bytes,
+                    realm: false,
+                });
+                continue;
+            }
+            for r in recipients {
+                if !r.is_in_world || r.map_id != earner.map_id || r.instance_id != earner.instance_id
+                {
+                    continue;
+                }
+                let in_range_and_phase = if r.guid == *player_guid {
+                    true
+                } else {
+                    let dx = r.position.x - earner.position.x;
+                    let dy = r.position.y - earner.position.y;
+                    (dx * dx + dy * dy) <= max_dist_sq
+                        && earner_phase.zip(phase_shifts.get(&r.guid)).is_some_and(
+                            |(ep, rp)| rp.can_see(ep),
+                        )
+                };
+                if in_range_and_phase {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: r.guid,
+                        registration: r.registration,
+                        packet_bytes: bytes.clone(),
+                        realm: false,
+                    });
+                }
+            }
         }
     }
 }

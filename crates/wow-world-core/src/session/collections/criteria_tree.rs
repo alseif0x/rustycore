@@ -110,6 +110,7 @@ pub struct CriteriaTreeCatalogLikeCpp {
     criteria_by_type_asset: HashMap<(u16, u32), Vec<u32>>,
     criteria_by_start_event: HashMap<(u8, u32), Vec<u32>>,
     criteria_by_fail_event: HashMap<(u8, u32), Vec<u32>>,
+    achievement_flags: HashMap<u32, i32>,
 }
 
 impl CriteriaTreeCatalogLikeCpp {
@@ -133,6 +134,9 @@ impl CriteriaTreeCatalogLikeCpp {
         // (skipping `ACHIEVEMENT_FLAG_COUNTER` statistic-only rows per `AchievementMgr.cpp:124`).
         let mut achievement_by_tree_id: HashMap<u32, (u32, i8)> = HashMap::new();
         for ach in achievements.entries() {
+            if ach.flags != 0 {
+                catalog.achievement_flags.insert(ach.id, ach.flags);
+            }
             if ach.criteria_tree == 0 || (ach.flags & ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP) != 0 {
                 continue;
             }
@@ -241,6 +245,17 @@ impl CriteriaTreeCatalogLikeCpp {
                 .push(node.id);
         }
         self.nodes.insert(node.id, node);
+    }
+
+    /// Record raw `Achievement.db2` flags (`AchievementEntry::Flags`) for an achievement ID.
+    pub fn insert_achievement_flags_like_cpp(&mut self, achievement_id: u32, flags: i32) {
+        self.achievement_flags.insert(achievement_id, flags);
+    }
+
+    /// Raw `Achievement.db2` flags (`0` when absent).
+    #[must_use]
+    pub fn achievement_flags_like_cpp(&self, achievement_id: u32) -> i32 {
+        self.achievement_flags.get(&achievement_id).copied().unwrap_or(0)
     }
 
     #[must_use]
