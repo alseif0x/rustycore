@@ -73,6 +73,31 @@ impl RespawnStoreLikeCpp {
         }
     }
 
+    /// C++ `Map::Respawn(SpawnObjectType, LowType)` (`Map.h:677-681`, `Map.cpp:2025-2031`):
+    /// pulls a future respawn timer forward to `now` so the next respawn pass spawns it.
+    /// Does not execute `SaveRespawnInfoDB` persistence.
+    pub fn respawn_by_spawn_id_like_cpp(
+        &mut self,
+        object_type: SpawnObjectType,
+        spawn_id: SpawnId,
+        now: i64,
+    ) -> bool {
+        let Some(mut info) = self
+            .get_respawn_info_like_cpp(object_type, spawn_id)
+            .cloned()
+        else {
+            return false;
+        };
+        if info.respawn_time <= now {
+            return false;
+        }
+        info.respawn_time = now;
+        matches!(
+            self.add_respawn_info_like_cpp(info),
+            AddRespawnInfoOutcomeLikeCpp::ReplacedExisting
+        )
+    }
+
     pub fn get_respawn_time_like_cpp(
         &self,
         object_type: SpawnObjectType,

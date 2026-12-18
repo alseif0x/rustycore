@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use wow_core::ObjectGuid;
 
-use super::actions::{SmartActionOutput, SmartEventContext};
+use super::action_output::{SmartActionOutput, SmartEventContext};
 use super::types::{
     SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore, smart_event_flags,
 };
@@ -136,6 +136,18 @@ impl SmartScriptRuntime {
             .get(&var_id)
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// Returns `None` when `var_id` has never been stored, matching C++
+    /// `SmartScript::GetStoredTargetVector` returning `nullptr`.
+    #[must_use]
+    pub fn stored_targets_opt(&self, var_id: u32) -> Option<&[ObjectGuid]> {
+        self.stored_targets.get(&var_id).map(Vec::as_slice)
+    }
+
+    /// Replaces the stored target list for `var_id` (`SmartScript::StoreTargetList`).
+    pub fn set_stored_targets(&mut self, var_id: u32, targets: Vec<ObjectGuid>) {
+        self.stored_targets.insert(var_id, targets);
     }
 
     pub fn set_in_combat(&mut self, in_combat: bool) {

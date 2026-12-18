@@ -132,6 +132,7 @@ impl ServerPacket for SetMeleeAnimKit {
 // ── UpdateCapturePoint (SMSG 0xbadd) ───────────────────────────────
 
 /// Starts a cinematic sequence for the player.
+/// C++ `WorldPackets::Misc::TriggerCinematic::Write` (`MiscPackets.cpp:181-187`).
 pub struct TriggerCinematic {
     pub cinematic_id: u32,
     pub conversation_guid: ObjectGuid,
@@ -142,9 +143,26 @@ impl ServerPacket for TriggerCinematic {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_uint32(self.cinematic_id);
-        for byte in self.conversation_guid.to_raw_bytes() {
-            pkt.write_uint8(byte);
-        }
+        pkt.write_packed_guid(&self.conversation_guid);
+    }
+}
+
+/// Overrides a zone area light for players in that zone.
+/// C++ `WorldPackets::Misc::OverrideLight::Write` (`MiscPackets.cpp:700-707`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverrideLight {
+    pub area_light_id: i32,
+    pub override_light_id: i32,
+    pub transition_milliseconds: i32,
+}
+
+impl ServerPacket for OverrideLight {
+    const OPCODE: ServerOpcodes = ServerOpcodes::OverrideLight;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.area_light_id);
+        pkt.write_int32(self.override_light_id);
+        pkt.write_int32(self.transition_milliseconds);
     }
 }
 

@@ -429,6 +429,42 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::SendTargetToTarget { id, target } => {
+            let Some(cloned) = state
+                .get(map_id, instance_id, guid)
+                .and_then(|rt| rt.stored_targets_opt(id))
+                .map(ToOwned::to_owned)
+            else {
+                return None;
+            };
+            let targets =
+                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                    guid, map_id, instance_id, &target, recipients,
+                );
+            for target_guid in targets {
+                if !target_guid.is_creature() {
+                    continue;
+                }
+                if let Some(rt) = state.get_mut(map_id, instance_id, target_guid) {
+                    rt.set_stored_targets(id, cloned.clone());
+                    summary.state_mutations += 1;
+                } else if let Some((entry, spawn_id)) = map_guard
+                    .find_map(u32::from(map_id), instance_id)
+                    .and_then(|m| m.map().get_typed_creature(target_guid))
+                    .map(|c| (c.entry(), c.spawn_id()))
+                    && let Some((rt, _)) = state.ensure_runtime(
+                        (map_id, instance_id, target_guid),
+                        entry,
+                        spawn_id,
+                        store,
+                    )
+                {
+                    rt.set_stored_targets(id, cloned.clone());
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
         other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
             map_guard,
             map_id,

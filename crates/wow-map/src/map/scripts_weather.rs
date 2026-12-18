@@ -197,6 +197,20 @@ where
         info.intensity = intensity;
     }
 
+    /// C++ `Map::SetZoneOverrideLight` (`Map.cpp:3946-3962`); packet fanout is caller-owned.
+    pub fn set_zone_override_light_like_cpp(
+        &mut self,
+        zone_id: u32,
+        area_light_id: u32,
+        override_light_id: u32,
+        transition_ms: u32,
+    ) {
+        self.zone_dynamic_info_like_cpp
+            .entry(zone_id)
+            .or_default()
+            .set_light_override_like_cpp(area_light_id, override_light_id, transition_ms);
+    }
+
     /// Represented C++ `_weatherUpdateTimer` / `_zoneDynamicInfo.DefaultWeather` step (`Map.cpp:777-798`).
     pub fn update_weather_like_cpp(&mut self, diff_ms: u32) -> WeatherUpdateSummaryLikeCpp {
         let interval_ms = self.weather_update_timer_interval_ms_like_cpp;

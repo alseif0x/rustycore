@@ -332,3 +332,34 @@ fn random_range_timed_action_list_and_wp_actions_dispatch_like_cpp() {
         }]
     ));
 }
+
+#[test]
+fn p2_79_actions_emit_expected_outputs() {
+    let cases = [
+        (SmartActionType::SetInstData64, [7, 0, 0, 0, 0, 0, 0]),
+        (SmartActionType::SendTargetToTarget, [4, 0, 0, 0, 0, 0, 0]),
+        (SmartActionType::SetHealthRegen, [0, 0, 0, 0, 0, 0, 0]),
+        (SmartActionType::RespawnBySpawnId, [0, 9001, 0, 0, 0, 0, 0]),
+        (SmartActionType::PlayCinematic, [444, 0, 0, 0, 0, 0, 0]),
+        (SmartActionType::OverrideLight, [12, 3, 44, 1000, 0, 0, 0]),
+    ];
+    let rows: Vec<_> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, &(act, params))| {
+            let mut r = row(500, SmartScriptType::Creature, i as u32, SmartEventType::AiInit, act);
+            r.action_params = params;
+            r
+        })
+        .collect();
+    let store = SmartScriptStore::from_rows(rows);
+    let mut rt = SmartScriptRuntime::new(store.get_script(500, SmartScriptType::Creature), 1);
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    assert_eq!(emitted.len(), 6);
+    assert!(matches!(emitted[0], SmartActionOutput::SetInstData64 { field: 7, .. }));
+    assert!(matches!(emitted[1], SmartActionOutput::SendTargetToTarget { id: 4, .. }));
+    assert!(matches!(emitted[2], SmartActionOutput::SetHealthRegen { enabled: false, .. }));
+    assert!(matches!(emitted[3], SmartActionOutput::RespawnBySpawnId { spawn_type: 0, spawn_id: 9001 }));
+    assert!(matches!(emitted[4], SmartActionOutput::PlayCinematic { cinematic_id: 444, .. }));
+    assert!(matches!(emitted[5], SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 44, transition_ms: 1000 }));
+}

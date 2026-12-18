@@ -120,8 +120,23 @@ fn trigger_cinematic_writes_id_and_conversation_guid_like_cpp() {
         (ServerOpcodes::TriggerCinematic as u16).to_le_bytes()
     );
     assert_eq!(&bytes[2..6], &444_u32.to_le_bytes());
-    assert_eq!(&bytes[6..22], &ObjectGuid::EMPTY.to_raw_bytes());
-    assert_eq!(bytes.len(), 22);
+    assert_eq!(&bytes[6..8], &[0x00, 0x00]);
+    assert_eq!(bytes.len(), 8);
+
+    let conv = ObjectGuid::new(0x0102_0000_0000_0000, 0x0000_0000_0000_002a);
+    let non_empty = TriggerCinematic {
+        cinematic_id: 77,
+        conversation_guid: conv,
+    }
+    .to_bytes();
+    assert_eq!(
+        non_empty[0..2],
+        (ServerOpcodes::TriggerCinematic as u16).to_le_bytes()
+    );
+    assert_eq!(&non_empty[2..6], &77_u32.to_le_bytes());
+    // lowMask=0x01 (byte 0 = 0x2a), highMask=0xc0 (byte 6 = 0x02, byte 7 = 0x01).
+    assert_eq!(&non_empty[6..11], &[0x01, 0xc0, 0x2a, 0x02, 0x01]);
+    assert_eq!(non_empty.len(), 11);
 }
 
 #[test]
@@ -133,6 +148,24 @@ fn trigger_movie_writes_movie_id_like_cpp() {
     );
     assert_eq!(&bytes[2..6], &7788_u32.to_le_bytes());
     assert_eq!(bytes.len(), 6);
+}
+
+#[test]
+fn override_light_writes_area_override_and_transition_like_cpp() {
+    let bytes = OverrideLight {
+        area_light_id: 12,
+        override_light_id: 345,
+        transition_milliseconds: 5000,
+    }
+    .to_bytes();
+    assert_eq!(
+        bytes[0..2],
+        (ServerOpcodes::OverrideLight as u16).to_le_bytes()
+    );
+    assert_eq!(&bytes[2..6], &12_i32.to_le_bytes());
+    assert_eq!(&bytes[6..10], &345_i32.to_le_bytes());
+    assert_eq!(&bytes[10..14], &5000_i32.to_le_bytes());
+    assert_eq!(bytes.len(), 14);
 }
 
 #[test]

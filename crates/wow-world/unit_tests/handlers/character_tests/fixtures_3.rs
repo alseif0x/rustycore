@@ -464,7 +464,7 @@ pub(super) fn expected_trigger_cinematic(cinematic_id: u32) -> Vec<u8> {
         .to_le_bytes()
         .to_vec();
     expected.extend_from_slice(&cinematic_id.to_le_bytes());
-    expected.extend_from_slice(&ObjectGuid::EMPTY.to_raw_bytes());
+    expected.extend_from_slice(&[0x00, 0x00]);
     expected
 }
 

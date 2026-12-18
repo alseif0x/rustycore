@@ -3,367 +3,17 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! SmartAI action outputs, event context, and action dispatch (`SmartScript::ProcessAction`).
+//! SmartAI action dispatch (`SmartScript::ProcessAction`).
 
 use rand::Rng;
-use wow_core::{ObjectGuid, Position};
+use wow_core::Position;
 
+use super::action_output::{FlagMutationOp, SmartActionOutput, SmartEventContext, SmartTargetSpec};
 use super::engine::{ActiveActionList, RuntimeEvent, SmartScriptRuntime, TimedEvent, initial_timer_ms, roll_range};
 use super::types::{
     SmartActionType, SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore,
     SmartScriptType, SmartTargetType,
 };
-
-/// Target selector carried on every emitted [`SmartActionOutput`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct SmartTargetSpec {
-    pub target_type: SmartTargetType,
-    pub params: [u32; 4],
-    pub position: Position,
-    pub invoker: Option<ObjectGuid>,
-    pub stored: Vec<ObjectGuid>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FlagMutationOp {
-    Set,
-    Add,
-    Remove,
-}
-
-/// Snapshot of world/combat context passed into SmartAI event evaluation.
-#[derive(Clone, Debug, Default)]
-pub struct SmartEventContext {
-    pub invoker: Option<ObjectGuid>,
-    pub var0: u32,
-    pub var1: u32,
-    pub string_param: Option<String>,
-    pub health_pct: Option<u32>,
-    pub mana_pct: Option<u32>,
-    pub target_health_pct: Option<u32>,
-    pub distance: Option<f32>,
-    pub difficulty_id: u32,
-    pub is_player_invoker: bool,
-    pub active_auras: Vec<u32>,
-}
-
-/// Typed world/entity effect emitted by [`SmartScriptRuntime`] for host execution.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SmartActionOutput {
-    Talk {
-        group_id: u32,
-        duration_ms: u32,
-        use_talk_target: bool,
-        simple: bool,
-        target: SmartTargetSpec,
-    },
-    Cast {
-        spell_id: u32,
-        cast_flags: u32,
-        triggered_flags: u32,
-        self_cast: bool,
-        invoker_cast: bool,
-        target: SmartTargetSpec,
-    },
-    SummonCreature {
-        entry: u32,
-        summon_type: u32,
-        duration_ms: u32,
-        attack_invoker: bool,
-        flags: u32,
-        target: SmartTargetSpec,
-    },
-    SummonGo {
-        entry: u32,
-        despawn_secs: u32,
-        target: SmartTargetSpec,
-    },
-    ForceDespawn {
-        delay_ms: u32,
-        respawn_secs: u32,
-        target: SmartTargetSpec,
-    },
-    FleeForAssist {
-        with_emote: bool,
-    },
-    CallForHelp {
-        radius: f32,
-        with_emote: bool,
-    },
-    Evade {
-        to_respawn_pos: bool,
-    },
-    Die {
-        target: SmartTargetSpec,
-    },
-    KillUnit {
-        target: SmartTargetSpec,
-    },
-    SetFaction {
-        faction_id: u32,
-        target: SmartTargetSpec,
-    },
-    SetReactState {
-        state: SmartReactState,
-    },
-    SetEmoteState {
-        emote_id: u32,
-        target: SmartTargetSpec,
-    },
-    PlayEmote {
-        emote_id: u32,
-        target: SmartTargetSpec,
-    },
-    PlaySound {
-        sound_id: u32,
-        only_self: bool,
-        target: SmartTargetSpec,
-    },
-    Morph {
-        entry: u32,
-        model_id: u32,
-    },
-    Mount {
-        entry: u32,
-        model_id: u32,
-    },
-    SetSheath {
-        sheath: u32,
-    },
-    SetNpcFlags {
-        op: FlagMutationOp,
-        flags: u32,
-        target: SmartTargetSpec,
-    },
-    SetUnitFieldBytes1 {
-        apply: bool,
-        bytes: u32,
-        target: SmartTargetSpec,
-    },
-    OfferQuest {
-        quest_id: u32,
-        direct_add: bool,
-        target: SmartTargetSpec,
-    },
-    FailQuest {
-        quest_id: u32,
-        target: SmartTargetSpec,
-    },
-    CallAreaExploredOrEventHappens {
-        quest_id: u32,
-        group: bool,
-        target: SmartTargetSpec,
-    },
-    CallKilledMonster {
-        creature_entry: u32,
-        target: SmartTargetSpec,
-    },
-    AddItem {
-        item_id: u32,
-        count: u32,
-        target: SmartTargetSpec,
-    },
-    RemoveItem {
-        item_id: u32,
-        count: u32,
-        target: SmartTargetSpec,
-    },
-    RemoveAurasFromSpell {
-        spell_id: u32,
-        charges: u32,
-        target: SmartTargetSpec,
-    },
-    InterruptSpell {
-        with_delayed: bool,
-        spell_id: u32,
-        with_instant: bool,
-        target: SmartTargetSpec,
-    },
-    MoveToPos {
-        point_id: u32,
-        position: Position,
-        transport: bool,
-        disable_pathfinding: bool,
-    },
-    SetHomePos {
-        target: SmartTargetSpec,
-    },
-    SetRun {
-        run: bool,
-    },
-    SetRoot {
-        root: bool,
-    },
-    SetVisibility {
-        visible: bool,
-    },
-    SetHealthPct {
-        percent: u32,
-        target: SmartTargetSpec,
-    },
-    SetData {
-        field: u32,
-        data: u32,
-        target: SmartTargetSpec,
-    },
-    SetInstData {
-        field: u32,
-        data: u32,
-        is_boss_state: bool,
-    },
-    Teleport {
-        map_id: u32,
-        position: Position,
-        target: SmartTargetSpec,
-    },
-    CloseGossip,
-    SendGossipMenu {
-        menu_id: u32,
-        option_id: u32,
-        target: SmartTargetSpec,
-    },
-    WpStart {
-        run: bool,
-        path_id: u32,
-        repeat: bool,
-        quest_id: u32,
-        despawn_time_ms: u32,
-        react_state: u32,
-    },
-    WpPause {
-        duration_ms: u32,
-    },
-    WpStop {
-        despawn_time_ms: u32,
-        quest_id: u32,
-        fail_quest: bool,
-    },
-    WpResume,
-    PlayAnimKit {
-        anim_kit_id: u32,
-        kit_type: u32,
-        target: SmartTargetSpec,
-    },
-    ActivateGObject {
-        target: SmartTargetSpec,
-    },
-    ResetGObject {
-        target: SmartTargetSpec,
-    },
-    AttackStart {
-        target: SmartTargetSpec,
-    },
-    AttackStop,
-    CombatStop,
-    SetInCombatWithZone,
-    AddThreat {
-        add: i32,
-        target: SmartTargetSpec,
-    },
-    GameEventControl {
-        event_id: u32,
-        start: bool,
-    },
-    DoAction {
-        action_id: u32,
-        target: SmartTargetSpec,
-    },
-    SetDisableGravity {
-        disable: bool,
-    },
-    SetPower {
-        power_type: u32,
-        amount: u32,
-        target: SmartTargetSpec,
-    },
-    AddPower {
-        power_type: u32,
-        amount: u32,
-        target: SmartTargetSpec,
-    },
-    RemovePower {
-        power_type: u32,
-        amount: u32,
-        target: SmartTargetSpec,
-    },
-    CallScriptReset,
-    ThreatSinglePct {
-        delta_pct: i32,
-        target: SmartTargetSpec,
-    },
-    ThreatAllPct {
-        delta_pct: i32,
-    },
-    SetActive {
-        active: bool,
-    },
-    SetOrientation {
-        orientation: Option<f32>,
-    },
-    JumpToPos {
-        position: Position,
-        speed_xy: u32,
-        speed_z: u32,
-    },
-    GoSetLootState {
-        state: u8,
-        target: SmartTargetSpec,
-    },
-    GoSetGoState {
-        state: u8,
-        target: SmartTargetSpec,
-    },
-    SetCorpseDelay {
-        timer: u32,
-        ignore_decay_ratio: bool,
-    },
-    SetHover {
-        enable: bool,
-    },
-    SetImmunePc {
-        immune: bool,
-    },
-    SetImmuneNpc {
-        immune: bool,
-    },
-    SetUninteractible {
-        uninteractible: bool,
-    },
-    SetIngamePhaseId {
-        phase_id: u32,
-        apply: bool,
-        target: SmartTargetSpec,
-    },
-    PlayMovie {
-        movie_id: u32,
-        target: SmartTargetSpec,
-    },
-    EnableTempGObj {
-        duration: u32,
-        target: SmartTargetSpec,
-    },
-    SetMovementSpeed {
-        move_type: u32,
-        speed: f32,
-        target: SmartTargetSpec,
-    },
-    PlaySpellVisualKit {
-        kit_id: i32,
-        kit_type: i32,
-        duration: u32,
-        target: SmartTargetSpec,
-    },
-    OverrideWeather {
-        zone_id: u32,
-        weather_id: u32,
-        intensity: f32,
-    },
-    UnhandledAction {
-        action_type: u8,
-        params: [u32; 7],
-        target: SmartTargetSpec,
-    },
-}
 
 impl SmartScriptRuntime {
     pub(super) fn build_target(
@@ -909,6 +559,31 @@ impl SmartScriptRuntime {
                 zone_id: p[0],
                 weather_id: p[1],
                 intensity: p[2] as f32,
+            }),
+            SmartActionType::SetInstData64 => out.push(SmartActionOutput::SetInstData64 {
+                field: p[0],
+                target,
+            }),
+            SmartActionType::SendTargetToTarget => {
+                out.push(SmartActionOutput::SendTargetToTarget { id: p[0], target })
+            }
+            SmartActionType::SetHealthRegen => out.push(SmartActionOutput::SetHealthRegen {
+                enabled: p[0] != 0,
+                target,
+            }),
+            SmartActionType::RespawnBySpawnId => out.push(SmartActionOutput::RespawnBySpawnId {
+                spawn_type: p[0],
+                spawn_id: p[1],
+            }),
+            SmartActionType::PlayCinematic => out.push(SmartActionOutput::PlayCinematic {
+                cinematic_id: p[0],
+                target,
+            }),
+            SmartActionType::OverrideLight => out.push(SmartActionOutput::OverrideLight {
+                zone_id: p[0],
+                area_light_id: p[1],
+                override_light_id: p[2],
+                transition_ms: p[3],
             }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
