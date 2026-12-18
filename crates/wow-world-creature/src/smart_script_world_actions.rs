@@ -20,26 +20,19 @@
 //!   `SmartScriptPendingCastLikeCpp` spells against canonical map entities.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicI64, Ordering};
 
 use wow_ai::{SmartActionOutput, SmartEventType, SmartTargetSpec};
 use wow_core::{ObjectGuid, Position};
-use wow_data::SpellStore;
-use wow_data::spell::spell_effect_types;
-use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_packet::ServerPacket;
 use wow_packet::packets::quest::{
     QuestGiverQuestFailed, QuestUpdateAddCreditSimple, QuestUpdateComplete,
 };
-use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::{
-    CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
-};
+use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
 use crate::smart_script_runtime::{
-    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
+    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptSpawnGroupActionLikeCpp,
     SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,
 };
 
@@ -55,13 +48,6 @@ const QUEST_STATE_COMPLETE_LIKE_CPP: u32 = 0x0001;
 const QUEST_STATE_FAIL_LIKE_CPP: u32 = 0x0002;
 /// C++ `QUEST_OBJECTIVE_MONSTER` (`QuestDef.h`).
 const QUEST_OBJECTIVE_MONSTER_LIKE_CPP: u8 = 0;
-
-/// Non-colliding counter range for runtime SmartAI temporary summons.
-static SMART_SUMMON_COUNTER: AtomicI64 = AtomicI64::new(0x4000_0000);
-
-fn next_smart_summon_low_guid() -> i64 {
-    SMART_SUMMON_COUNTER.fetch_add(1, Ordering::Relaxed)
-}
 
 pub(crate) fn is_nonzero_position(pos: Position) -> bool {
     pos.x != 0.0 || pos.y != 0.0 || pos.z != 0.0
@@ -111,169 +97,6 @@ pub(crate) fn push_packet_to_player(
     }
 }
 
-struct DeterministicSummonRandomLikeCpp(u64);
-
-impl DeterministicSummonRandomLikeCpp {
-    fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-}
-
-impl wow_data::CreatureModelSelectionRandomLikeCpp for DeterministicSummonRandomLikeCpp {
-    fn weighted_model_roll_like_cpp(&mut self, total_weight: f32) -> f32 {
-        if total_weight <= 0.0 || !total_weight.is_finite() {
-            return 0.0;
-        }
-        let unit = ((self.next_u64() >> 40) as f32) / ((1_u32 << 24) as f32);
-        (unit * total_weight).clamp(0.0, total_weight)
-    }
-
-    fn other_gender_roll_zero_like_cpp(&mut self) -> bool {
-        (self.next_u64() & 1) == 0
-    }
-}
-
-fn apply_creature_summon_template_like_cpp(
-    summon: &mut Creature,
-    entry: u32,
-    difficulty_id: u8,
-    summoner_faction: u32,
-    seed: u64,
-    catalogs: &CreatureSummonTemplateCatalogsLikeCpp,
-) -> bool {
-    let Some(template) = catalogs.template_store.get(entry) else {
-        return false;
-    };
-    let mut rng = DeterministicSummonRandomLikeCpp(seed);
-    let faction = if template.faction != 0 { template.faction } else { summoner_faction };
-    if faction != 0 {
-        summon.set_faction(faction);
-    }
-    let difficulty = catalogs.difficulty_store.get_like_cpp(template.entry, difficulty_id);
-    let level = if difficulty.min_level >= difficulty.max_level {
-        difficulty.min_level
-    } else {
-        let span = u64::from(difficulty.max_level - difficulty.min_level) + 1;
-        difficulty.min_level + (rng.next_u64() % span) as u8
-    };
-    summon.unit_mut().set_level(level);
-    summon.unit_mut().set_class(template.unit_class);
-    if template.scale > 0.0 {
-        summon.unit_mut().world_mut().object_mut().set_scale(template.scale);
-    }
-    let base_stats = catalogs.base_stats_store.get_like_cpp(level, template.unit_class);
-    let health_rate = catalogs.health_rates.modifier_for_classification_like_cpp(template.classification);
-    let scaled_hp = u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
-    let final_hp = if scaled_hp > 0 { scaled_hp } else { 1000 };
-    summon.unit_mut().set_max_health(final_hp);
-    summon.unit_mut().set_health(final_hp);
-    if let Some(model) = template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng) {
-        let dims = catalogs.model_info_store.get(model.creature_display_id).map(|m| {
-            wow_entities::CreatureModelDimensions {
-                bounding_radius: m.bounding_radius,
-                combat_reach: m.combat_reach,
-            }
-        });
-        summon.set_display_id(model.creature_display_id, true, dims);
-    }
-    use wow_constants::unit::{
-        UNIT_FLAGS_ALLOWED_LIKE_CPP, UNIT_FLAGS2_ALLOWED_LIKE_CPP, UNIT_FLAGS3_ALLOWED_LIKE_CPP,
-        UnitFlags, UnitFlags2, UnitFlags3,
-    };
-    summon.unit_mut().set_unit_flags_like_cpp(UnitFlags::from_bits_truncate(template.unit_flags & UNIT_FLAGS_ALLOWED_LIKE_CPP));
-    summon.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
-    summon.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
-    summon.set_regenerate_health(template.regen_health);
-    true
-}
-
-/// Spawn a temporary creature on the canonical `Map` owned by `summoner_guid`.
-/// Shared by `SMART_ACTION_SUMMON_CREATURE` (`SmartScript.cpp:12`) and boss encounter
-/// `SummonCreature` dispatch (`L15`).
-///
-/// When `summon_templates` contains `entry`, applies `CreatureTemplate` faction (falling back to
-/// non-zero `summoner_faction` when `0`), deterministic level in `min..=max`, difficulty/class
-/// base-stats health scaled by `health_rates` (falling back to `1000` HP when `0`), display model
-/// and dimensions via `choose_display_model_like_cpp`, class, scale, allowed unit flags, and
-/// `regen_health`. Otherwise falls back to non-zero `summoner_faction` and `1000` HP.
-/// Does not emit `UpdateObject` create packets; schedules `forced_despawn_runtime` if `duration_ms > 0`.
-#[allow(clippy::too_many_arguments)]
-pub fn summon_temporary_creature_like_cpp(
-    map_guard: &mut MapManager,
-    map_id: u16,
-    instance_id: u32,
-    summoner_guid: ObjectGuid,
-    entry: u32,
-    position: Option<Position>,
-    duration_ms: u32,
-    attack_invoker: bool,
-    invoker: Option<ObjectGuid>,
-    summon_templates: Option<&CreatureSummonTemplateCatalogsLikeCpp>,
-) -> Option<ObjectGuid> {
-    if entry == 0 {
-        return None;
-    }
-    let map_entry = map_guard.find_map_mut(u32::from(map_id), instance_id)?;
-    let difficulty_id = map_entry.difficulty();
-    let (summoner_pos, summoner_faction, summoner_victim) = map_entry
-        .map()
-        .get_typed_creature(summoner_guid)
-        .map(|c| (c.position(), c.faction(), c.unit().attacking()))?;
-    let spawn_pos = position.unwrap_or(summoner_pos);
-    let low_guid = next_smart_summon_low_guid();
-    let summon_guid =
-        ObjectGuid::create_creature_like_cpp(summoner_guid.realm_id(), map_id, entry, low_guid);
-
-    let mut summon = Creature::new(false);
-    summon.unit_mut().world_mut().object_mut().create(summon_guid);
-    summon.unit_mut().world_mut().object_mut().set_entry(entry);
-    summon
-        .unit_mut()
-        .world_mut()
-        .set_map(u32::from(map_id), instance_id)
-        .ok()?;
-    summon.unit_mut().world_mut().relocate(spawn_pos);
-    summon.set_ai_home_position(spawn_pos);
-    let seed = (low_guid as u64) ^ (u64::from(entry) << 32) ^ (u64::from(map_id) << 48);
-    if !summon_templates.is_some_and(|cats| {
-        apply_creature_summon_template_like_cpp(
-            &mut summon,
-            entry,
-            difficulty_id,
-            summoner_faction,
-            seed,
-            cats,
-        )
-    }) {
-        if summoner_faction != 0 {
-            summon.set_faction(summoner_faction);
-        }
-        summon.unit_mut().set_max_health(1000);
-        summon.unit_mut().set_health(1000);
-    }
-    if duration_ms > 0 {
-        let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
-    }
-    if attack_invoker
-        && let Some(victim) = invoker.or(summoner_victim)
-    {
-        let combat = &mut summon.unit_mut().subsystems_mut().combat;
-        let _ = combat.set_in_combat_with(victim, false, false);
-        combat.add_threat(victim, 1.0);
-        summon.unit_mut().set_attacking(Some(victim));
-    }
-    let record = MapObjectRecord::new_creature(summon).ok()?;
-    map_entry
-        .map_mut()
-        .add_map_object_record_to_map_like_cpp(record)
-        .ok()?;
-    Some(summon_guid)
-}
-
 /// Execute world/map-level SmartAI actions that span multiple creatures or
 /// canonical `Player` quest state. Unhandled actions are returned as `Some(action)`.
 #[allow(clippy::too_many_arguments)]
@@ -299,7 +122,8 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             target,
             ..
         } => {
-            let Some(summon_guid) = summon_temporary_creature_like_cpp(
+            let Some(summon_guid) =
+                crate::smart_script_summon::summon_temporary_creature_like_cpp(
                 map_guard,
                 map_id,
                 instance_id,
@@ -314,6 +138,7 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 return None;
             };
             summary.state_mutations += 1;
+            summary.mark_visibility_dirty_like_cpp(map_id, instance_id);
 
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
@@ -803,6 +628,59 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             );
             None
         }
+        SmartActionOutput::UpdateTemplate {
+            entry,
+            update_level,
+            target,
+        } => {
+            crate::smart_script_summon::apply_smart_update_template_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                entry,
+                update_level,
+                &target,
+                catalogs.summon_templates.as_ref(),
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::SpawnSpawnGroup {
+            group_id,
+            spawn_flags,
+        } => {
+            if group_id != 0 {
+                summary
+                    .pending_spawn_group_actions
+                    .push(SmartScriptSpawnGroupActionLikeCpp {
+                        map_id,
+                        instance_id,
+                        group_id,
+                        spawn: true,
+                        spawn_flags,
+                    });
+            }
+            None
+        }
+        SmartActionOutput::DespawnSpawnGroup {
+            group_id,
+            spawn_flags,
+        } => {
+            if group_id != 0 {
+                summary
+                    .pending_spawn_group_actions
+                    .push(SmartScriptSpawnGroupActionLikeCpp {
+                        map_id,
+                        instance_id,
+                        group_id,
+                        spawn: false,
+                        spawn_flags,
+                    });
+            }
+            None
+        }
         SmartActionOutput::CrossCast {
             spell_id,
             cast_flags,
@@ -853,133 +731,6 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             summary,
         ),
     }
-}
-
-/// Outcome of executing one `SmartScriptPendingCastLikeCpp` entry on the canonical map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SmartScriptExecutedCastLikeCpp {
-    pub map_id: u16,
-    pub instance_id: u32,
-    pub caster_guid: ObjectGuid,
-    pub target_guid: ObjectGuid,
-    pub spell_id: u32,
-    pub damage_applied: u32,
-    pub heal_applied: u32,
-}
-
-/// Execute queued `SmartScriptPendingCastLikeCpp` spells against canonical map
-/// creatures/players using `SpellStore` base effects (`SPELL_EFFECT_SCHOOL_DAMAGE`
-/// / `SPELL_EFFECT_HEAL`).
-pub fn execute_smart_pending_casts_like_cpp(
-    map_guard: &mut MapManager,
-    pending_casts: &[SmartScriptPendingCastLikeCpp],
-    spell_store: Option<&SpellStore>,
-) -> Vec<SmartScriptExecutedCastLikeCpp> {
-    let mut executed = Vec::new();
-    for cast in pending_casts {
-        if cast.spell_id == 0 {
-            continue;
-        }
-        let Some(map_entry) = map_guard.find_map_mut(u32::from(cast.map_id), cast.instance_id)
-        else {
-            continue;
-        };
-        let Some((caster_alive, current_victim)) = map_entry
-            .map()
-            .get_typed_creature(cast.caster_guid)
-            .map(|c| (c.is_alive(), c.unit().attacking()))
-        else {
-            continue;
-        };
-        if !caster_alive {
-            continue;
-        }
-        let target_guid = if cast.self_cast {
-            cast.caster_guid
-        } else if cast.invoker_cast {
-            cast.invoker_guid.or(current_victim).unwrap_or(cast.caster_guid)
-        } else {
-            current_victim.or(cast.invoker_guid).unwrap_or(cast.caster_guid)
-        };
-
-        let (mut damage_amt, mut heal_amt) = (0u32, 0u32);
-        if let Some(info) = spell_store.and_then(|s| s.get(cast.spell_id as i32)) {
-            for eff in info.effects() {
-                match eff.effect {
-                    spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
-                    | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE
-                    | spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG => {
-                        if let Ok(dmg) = u32::try_from(eff.effect_base_points) {
-                            damage_amt = damage_amt.saturating_add(dmg);
-                        }
-                    }
-                    spell_effect_types::SPELL_EFFECT_HEAL
-                    | spell_effect_types::SPELL_EFFECT_HEAL_MECHANICAL => {
-                        if let Ok(heal) = u32::try_from(eff.effect_base_points) {
-                            heal_amt = heal_amt.saturating_add(heal);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        let mut damage_applied = 0u32;
-        let mut heal_applied = 0u32;
-        if target_guid.is_creature() {
-            let _ = map_entry
-                .map_mut()
-                .with_creature_mut_like_cpp(target_guid, |target| {
-                    if !target.is_alive() {
-                        return;
-                    }
-                    if damage_amt > 0 {
-                        let cur = target.current_health();
-                        let next = cur.saturating_sub(u64::from(damage_amt));
-                        damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
-                        target.unit_mut().set_health(next);
-                        if next == 0 {
-                            target.combat_stop();
-                        }
-                    }
-                    if heal_amt > 0 && target.is_alive() {
-                        let cur = target.current_health();
-                        let max_hp = target.max_health();
-                        let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
-                        heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
-                        target.unit_mut().set_health(next);
-                    }
-                });
-        } else if target_guid.is_player()
-            && let Some(player) = map_entry.map_mut().get_typed_player_mut(target_guid)
-            && player.unit().is_alive()
-        {
-            if damage_amt > 0 {
-                let cur = player.unit().data().health;
-                let next = cur.saturating_sub(u64::from(damage_amt));
-                damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
-                player.unit_mut().set_health(next);
-            }
-            if heal_amt > 0 && player.unit().is_alive() {
-                let cur = player.unit().data().health;
-                let max_hp = player.unit().data().max_health;
-                let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
-                heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
-                player.unit_mut().set_health(next);
-            }
-        }
-
-        executed.push(SmartScriptExecutedCastLikeCpp {
-            map_id: cast.map_id,
-            instance_id: cast.instance_id,
-            caster_guid: cast.caster_guid,
-            target_guid,
-            spell_id: cast.spell_id,
-            damage_applied,
-            heal_applied,
-        });
-    }
-    executed
 }
 
 #[cfg(test)]

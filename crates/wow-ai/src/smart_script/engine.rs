@@ -150,6 +150,18 @@ impl SmartScriptRuntime {
         self.stored_targets.insert(var_id, targets);
     }
 
+    /// Append a synthetic delayed event (C++ `mStoredEvents`, `SmartScript.cpp:2138-2164`).
+    /// Safe during `on_update`/`process_events_for` because both iterate `0..initial_len`.
+    pub(super) fn push_stored_event(&mut self, holder: SmartScriptHolder) {
+        let timer_ms = initial_timer_ms(&holder, &mut self.rng);
+        self.events.push(RuntimeEvent {
+            holder,
+            timer_ms,
+            active: true,
+            run_once: false,
+        });
+    }
+
     pub fn set_in_combat(&mut self, in_combat: bool) {
         self.in_combat = in_combat;
         if !in_combat

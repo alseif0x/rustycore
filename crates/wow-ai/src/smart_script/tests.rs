@@ -446,3 +446,27 @@ fn p2_89_actions_emit_expected_outputs() {
     assert!(matches!(emitted[0], SmartActionOutput::StartClosestWaypoint { path_ids: [10, 0, 20, 30, 0, 0, 40], .. }));
     assert!(matches!(emitted[1], SmartActionOutput::ActivateTaxi { taxi_path_id: 584, .. }));
 }
+
+#[test]
+fn p2_92_update_template_and_spawn_group_actions_including_delay() {
+    let mut ut = row(504, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::UpdateTemplate);
+    ut.action_params = [12_345, 1, 0, 0, 0, 0, 0];
+    let mut sg_now = row(504, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SpawnSpawnGroup);
+    sg_now.action_params = [77, 0, 0, 0x03, 0, 0, 0];
+    let mut sg_delay = row(504, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::DespawnSpawnGroup);
+    sg_delay.action_params = [77, 500, 500, 0x04, 0, 0, 0];
+    let store = SmartScriptStore::from_rows(vec![ut, sg_now, sg_delay]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(504, SmartScriptType::Creature), 1);
+    let ctx = SmartEventContext::default();
+
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
+    assert_eq!(emitted.len(), 2);
+    assert!(matches!(emitted[0], SmartActionOutput::UpdateTemplate { entry: 12_345, update_level: true, .. }));
+    assert!(matches!(emitted[1], SmartActionOutput::SpawnSpawnGroup { group_id: 77, spawn_flags: 0x03 }));
+
+    assert!(rt.on_update(400, &ctx, Some(&store)).is_empty());
+    let delayed = rt.on_update(100, &ctx, Some(&store));
+    assert_eq!(delayed.len(), 1);
+    assert!(matches!(delayed[0], SmartActionOutput::DespawnSpawnGroup { group_id: 77, spawn_flags: 0x04 }));
+    assert!(rt.on_update(1_000, &ctx, Some(&store)).is_empty());
+}

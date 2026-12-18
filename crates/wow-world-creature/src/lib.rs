@@ -120,7 +120,9 @@ mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
 mod smart_script_go_and_world_actions;
+mod smart_script_pending_casts;
 mod smart_script_runtime;
+mod smart_script_summon;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
@@ -128,24 +130,24 @@ pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
-    PostLifecycleTalksHookLikeCpp, creature_ai_talk_like_cpp,
+    PostLifecycleTalksHookLikeCpp, SmartSpawnGroupHookLikeCpp, creature_ai_talk_like_cpp,
     deliver_admitted_creature_lifecycle_talks_like_cpp,
     deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
     send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
 };
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
-    SmartScriptTickSummaryLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
-    run_admitted_creature_smart_scripts_like_cpp,
+    SmartScriptSpawnGroupActionLikeCpp, SmartScriptTickSummaryLikeCpp,
+    SmartScriptTriggeredGameEventLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
 };
 pub use smart_script_go_and_world_actions::{
     SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
     SmartScriptPendingTeleportLikeCpp,
 };
-pub use smart_script_world_actions::{
+pub use smart_script_pending_casts::{
     SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
-    summon_temporary_creature_like_cpp,
 };
+pub use smart_script_summon::summon_temporary_creature_like_cpp;
 pub use smart_script_waypoints_and_gossip::{
     SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP, SmartGossipDispatchOutcomeLikeCpp,
     SmartWaypointNodeLikeCpp, SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp,

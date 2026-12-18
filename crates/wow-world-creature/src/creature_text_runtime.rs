@@ -78,6 +78,13 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
         + Sync,
 >;
 
+/// Callback executed after dropping `smart_runtime_state` (holding `MapManager` before
+/// `CanonicalSpawnMetadataLikeCpp`, matching `update_loop.rs`) for `SMART_ACTION_SPAWN_SPAWNGROUP`
+/// (`131`) and `SMART_ACTION_DESPAWN_SPAWNGROUP` (`132`).
+/// Args: `(map, group_id, spawn, spawn_flags)`. Returns `true` if live spawns or active state changed.
+pub type SmartSpawnGroupHookLikeCpp =
+    Arc<dyn Fn(&mut wow_map::Map, u32, bool, u32) -> bool + Send + Sync>;
+
 /// Shared read-only `CreatureTemplate` / stats / model-info catalogs used by
 /// `summon_temporary_creature_like_cpp` (`L15` / `#48`).
 #[derive(Clone)]
@@ -104,6 +111,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
     pub waypoint_paths: Option<Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>>,
     pub summon_templates: Option<CreatureSummonTemplateCatalogsLikeCpp>,
+    pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
@@ -128,6 +136,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             phase_group_store: None,
             waypoint_paths: None,
             summon_templates: None,
+            spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
@@ -163,6 +172,7 @@ impl CreatureTextCatalogsLikeCpp {
             phase_group_store: None,
             waypoint_paths: None,
             summon_templates: None,
+            spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
@@ -249,6 +259,12 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_post_lifecycle_hook_like_cpp(mut self, hook: PostLifecycleTalksHookLikeCpp) -> Self {
         self.post_lifecycle_hook = Some(hook);
+        self
+    }
+
+    #[must_use]
+    pub fn with_spawn_group_hook_like_cpp(mut self, hook: SmartSpawnGroupHookLikeCpp) -> Self {
+        self.spawn_group_hook = Some(hook);
         self
     }
 }

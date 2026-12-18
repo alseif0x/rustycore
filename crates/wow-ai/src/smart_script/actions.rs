@@ -668,6 +668,52 @@ impl SmartScriptRuntime {
                 taxi_path_id: p[0],
                 target,
             }),
+            // C++ SmartScriptMgr.h:795-799: p[0] = creature entry, p[1] = updateLevel != 0.
+            SmartActionType::UpdateTemplate => out.push(SmartActionOutput::UpdateTemplate {
+                entry: p[0],
+                update_level: p[1] != 0,
+                target,
+            }),
+            // C++ SmartScript.cpp:2125-2209: instant when minDelay == 0 && maxDelay == 0;
+            // otherwise schedules a one-shot SMART_EVENT_UPDATE using raw min/max ms.
+            SmartActionType::SpawnSpawnGroup | SmartActionType::DespawnSpawnGroup => {
+                let (group_id, min_delay, max_delay, spawn_flags) = (p[0], p[1], p[2], p[3]);
+                if min_delay == 0 && max_delay == 0 {
+                    if action == SmartActionType::SpawnSpawnGroup {
+                        out.push(SmartActionOutput::SpawnSpawnGroup {
+                            group_id,
+                            spawn_flags,
+                        });
+                    } else {
+                        out.push(SmartActionOutput::DespawnSpawnGroup {
+                            group_id,
+                            spawn_flags,
+                        });
+                    }
+                } else {
+                    self.push_stored_event(SmartScriptHolder {
+                        entry_or_guid: holder.entry_or_guid,
+                        source_type: holder.source_type,
+                        event_id: holder.event_id,
+                        link: 0,
+                        difficulties: Vec::new(),
+                        event_type: SmartEventType::Update as u8,
+                        event_phase_mask: 0,
+                        event_chance: 100,
+                        event_flags: smart_event_flags::NOT_REPEATABLE,
+                        event_params: [min_delay, max_delay, 0, 0, 0],
+                        event_param_string: String::new(),
+                        action_type: action as u8,
+                        action_params: [group_id, 0, 0, spawn_flags, 0, 0, 0],
+                        target_type: holder.target_type,
+                        target_params: holder.target_params,
+                        target_x: holder.target_x,
+                        target_y: holder.target_y,
+                        target_z: holder.target_z,
+                        target_o: holder.target_o,
+                    });
+                }
+            }
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

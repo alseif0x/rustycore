@@ -435,6 +435,19 @@ pub enum SmartActionOutput {
         taxi_path_id: u32,
         target: SmartTargetSpec,
     },
+    UpdateTemplate {
+        entry: u32,
+        update_level: bool,
+        target: SmartTargetSpec,
+    },
+    SpawnSpawnGroup {
+        group_id: u32,
+        spawn_flags: u32,
+    },
+    DespawnSpawnGroup {
+        group_id: u32,
+        spawn_flags: u32,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

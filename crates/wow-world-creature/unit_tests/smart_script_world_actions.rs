@@ -4,9 +4,14 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::{
+    SmartScriptPendingCastLikeCpp, execute_smart_pending_casts_like_cpp,
+    summon_temporary_creature_like_cpp,
+};
 use wow_ai::SmartTargetType;
-use wow_data::{SpellEffectInfo, SpellInfo};
-use wow_entities::{Player, PlayerQuestStatusRecord};
+use wow_data::spell::spell_effect_types;
+use wow_data::{SpellEffectInfo, SpellInfo, SpellStore};
+use wow_entities::{Creature, MapObjectRecord, Player, PlayerQuestStatusRecord};
 
 fn make_creature(guid: ObjectGuid, entry: u32, pos: Position) -> Creature {
     let mut c = Creature::new(false);
