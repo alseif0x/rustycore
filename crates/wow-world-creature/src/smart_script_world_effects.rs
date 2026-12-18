@@ -6,9 +6,10 @@
 //! SmartAI visual, environment, phase, movement-state, respawn, and equipment
 //! action executors split from `smart_script_go_and_world_actions.rs` (`L7` / `#48`).
 
-use wow_ai::{SmartActionOutput, SmartTargetType};
+use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
 use wow_core::{ObjectGuid, Position};
-use wow_entities::BASE_MOVE_SPEED;
+use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp};
+use wow_entities::{BASE_MOVE_SPEED, MovementGeneratorType, MovementSlot, VisibleItemValues};
 use wow_map::{MapManager, SpawnObjectType};
 use wow_packet::ServerPacket;
 use wow_packet::packets::misc::{OverrideLight, TriggerCinematic, TriggerMovie, Weather};
@@ -298,6 +299,242 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::RandomMove { distance, target } => {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                let mut found_target = false;
+                let mut apply_random = |target_guid: ObjectGuid| {
+                    if map_entry
+                        .map_mut()
+                        .with_creature_mut_like_cpp(target_guid, |creature| {
+                            creature.runtime_like_cpp_mut().active_random_generator = None;
+                            if distance != 0 {
+                                creature.ai_ownership_mut().wander_radius = distance as f32;
+                                creature.set_default_movement_type_runtime_like_cpp(
+                                    MovementGeneratorType::Random,
+                                );
+                            } else {
+                                creature.set_default_movement_type_runtime_like_cpp(
+                                    MovementGeneratorType::Idle,
+                                );
+                                creature.unit_mut().subsystems_mut().motion.move_idle();
+                            }
+                            creature.sync_runtime_motion_master_like_cpp();
+                            true
+                        })
+                        .unwrap_or(false)
+                    {
+                        summary.state_mutations += 1;
+                    }
+                };
+                for target_guid in
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                {
+                    if target_guid.is_creature() {
+                        found_target = true;
+                        apply_random(target_guid);
+                    }
+                }
+                // C++ SmartScript.cpp:1791: falls back to `me` when no creature target resolved.
+                if !found_target && guid.is_creature() {
+                    apply_random(guid);
+                }
+            }
+            None
+        }
+        SmartActionOutput::PauseMovement {
+            movement_slot,
+            pause_timer_ms,
+            force,
+            target,
+        } => {
+            let slot = match movement_slot {
+                0 => Some(MovementSlot::Default),
+                1 => Some(MovementSlot::Active),
+                _ => None,
+            };
+            if let Some(slot) = slot
+                && let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id)
+            {
+                for target_guid in
+                    resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+                {
+                    let paused = if target_guid.is_creature() {
+                        map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(target_guid, |c| {
+                                c.unit_mut()
+                                    .subsystems_mut()
+                                    .motion
+                                    .pause_current_movement_like_cpp(pause_timer_ms, slot, force)
+                            })
+                            .unwrap_or(false)
+                    } else if target_guid.is_player() {
+                        map_entry
+                            .map_mut()
+                            .get_typed_player_mut(target_guid)
+                            .is_some_and(|p| {
+                                p.unit_mut()
+                                    .subsystems_mut()
+                                    .motion
+                                    .pause_current_movement_like_cpp(pause_timer_ms, slot, force)
+                            })
+                    } else {
+                        false
+                    };
+                    if paused {
+                        summary.state_mutations += 1;
+                    }
+                }
+            }
+            None
+        }
         other => Some(other),
+    }
+}
+
+fn lookup_equipment_like_cpp(
+    store: Option<&CreatureEquipmentStoreLikeCpp>,
+    npc_entry: u32,
+    target_guid: ObjectGuid,
+    equip_id: &mut i8,
+) -> Option<CreatureEquipmentInfoLikeCpp> {
+    store?
+        .get_equipment_info_like_cpp(npc_entry, equip_id, |lo, hi| {
+            let span = hi.saturating_sub(lo).saturating_add(1);
+            if span == 0 {
+                lo
+            } else {
+                let mix = (unix_now() as u64)
+                    ^ (target_guid.counter() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    ^ u64::from(npc_entry);
+                lo + (mix % u64::from(span)) as u32
+            }
+        })
+        .copied()
+}
+
+/// C++ `SMART_ACTION_EQUIP` (`SmartScript.cpp:1523-1556`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_equip_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    entry: i8,
+    mask: u32,
+    slots: [u32; 3],
+    target: &SmartTargetSpec,
+    equipment_store: Option<&CreatureEquipmentStoreLikeCpp>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    {
+        if !target_guid.is_creature() {
+            continue;
+        }
+        let outcome = map_entry.map_mut().with_creature_mut_like_cpp(target_guid, |npc| {
+            let mut items = [VisibleItemValues::default(); 3];
+            let mut equip_id = entry;
+            if equip_id != 0 {
+                let Some(info) =
+                    lookup_equipment_like_cpp(equipment_store, npc.entry(), target_guid, &mut equip_id)
+                else {
+                    // C++ SmartScript.cpp:1536 breaks the outer target loop on missing equipment.
+                    return Err(());
+                };
+                npc.set_equipment_id_like_cpp(equip_id as u8);
+                for i in 0..3 {
+                    items[i] = VisibleItemValues {
+                        item_id: info.items[i].item_id as i32,
+                        item_appearance_mod_id: info.items[i].appearance_mod_id,
+                        item_visual: info.items[i].item_visual,
+                    };
+                }
+            } else {
+                for i in 0..3 {
+                    items[i].item_id = slots[i] as i32;
+                }
+            }
+            for (i, item) in items.into_iter().enumerate() {
+                if mask == 0 || (mask & (1 << i)) != 0 {
+                    npc.unit_mut().set_virtual_item(i, Some(item));
+                }
+            }
+            Ok(())
+        });
+        match outcome {
+            Some(Ok(())) => summary.state_mutations += 1,
+            Some(Err(())) => break,
+            None => {}
+        }
+    }
+}
+
+/// C++ `SMART_ACTION_LOAD_EQUIPMENT` (`SmartScript.cpp:2227-2233`, `Creature::LoadEquipment`,
+/// `Creature.cpp:1931-1952`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_load_equipment_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    id: i8,
+    force: bool,
+    target: &SmartTargetSpec,
+    equipment_store: Option<&CreatureEquipmentStoreLikeCpp>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    {
+        if !target_guid.is_creature() {
+            continue;
+        }
+        let mutated = map_entry
+            .map_mut()
+            .with_creature_mut_like_cpp(target_guid, |npc| {
+                let mut equip_id = id;
+                if equip_id == 0 {
+                    if !force {
+                        return false;
+                    }
+                    for i in 0..3 {
+                        npc.unit_mut().set_virtual_item(i, None);
+                    }
+                    npc.set_equipment_id_like_cpp(0);
+                    return true;
+                }
+                let Some(info) = lookup_equipment_like_cpp(
+                    equipment_store,
+                    npc.entry(),
+                    target_guid,
+                    &mut equip_id,
+                ) else {
+                    return false;
+                };
+                npc.set_equipment_id_like_cpp(equip_id as u8);
+                for (i, src) in info.items.into_iter().enumerate() {
+                    npc.unit_mut().set_virtual_item(
+                        i,
+                        Some(VisibleItemValues {
+                            item_id: src.item_id as i32,
+                            item_appearance_mod_id: src.appearance_mod_id,
+                            item_visual: src.item_visual,
+                        }),
+                    );
+                }
+                true
+            })
+            .unwrap_or(false);
+        if mutated {
+            summary.state_mutations += 1;
+        }
     }
 }

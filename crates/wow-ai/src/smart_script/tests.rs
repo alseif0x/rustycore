@@ -363,3 +363,39 @@ fn p2_79_actions_emit_expected_outputs() {
     assert!(matches!(emitted[4], SmartActionOutput::PlayCinematic { cinematic_id: 444, .. }));
     assert!(matches!(emitted[5], SmartActionOutput::OverrideLight { zone_id: 12, area_light_id: 3, override_light_id: 44, transition_ms: 1000 }));
 }
+
+#[test]
+fn p2_83_actions_emit_expected_outputs() {
+    let mut move_off = row(501, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::MoveOffset);
+    move_off.action_params = [9, 0, 0, 0, 0, 0, 0];
+    move_off.target_x = 3.0;
+    move_off.target_y = -4.0;
+    move_off.target_z = 1.5;
+    move_off.event_flags = smart_event_flags::WHILE_CHARMED;
+
+    let mut rand_move = row(501, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::RandomMove);
+    rand_move.action_params = [15, 0, 0, 0, 0, 0, 0];
+
+    let mut pause = row(501, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::PauseMovement);
+    pause.action_params = [1, 2500, 1, 0, 0, 0, 0];
+
+    let mut ranged = row(501, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::SetRangedMovement);
+    ranged.action_params = [20, 90, 0, 0, 0, 0, 0];
+
+    let mut equip = row(501, SmartScriptType::Creature, 4, SmartEventType::AiInit, SmartActionType::Equip);
+    equip.action_params = [0, 0b101, 100, 200, 300, 0, 0];
+
+    let mut load_eq = row(501, SmartScriptType::Creature, 5, SmartEventType::AiInit, SmartActionType::LoadEquipment);
+    load_eq.action_params = [2, 0, 0, 0, 0, 0, 0];
+
+    let store = SmartScriptStore::from_rows(vec![move_off, rand_move, pause, ranged, equip, load_eq]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(501, SmartScriptType::Creature), 1);
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &SmartEventContext::default(), Some(&store));
+    assert_eq!(emitted.len(), 6);
+    assert!(matches!(emitted[0], SmartActionOutput::MoveOffset { point_id: 9, offset: [x, y, z], while_charmed: true, .. } if x == 3.0 && y == -4.0 && z == 1.5));
+    assert!(matches!(emitted[1], SmartActionOutput::RandomMove { distance: 15, .. }));
+    assert!(matches!(emitted[2], SmartActionOutput::PauseMovement { movement_slot: 1, pause_timer_ms: 2500, force: true, .. }));
+    assert!(matches!(emitted[3], SmartActionOutput::SetRangedMovement { distance: 20, angle_deg: 90, .. }));
+    assert!(matches!(emitted[4], SmartActionOutput::Equip { entry: 0, mask: 5, slots: [100, 200, 300], .. }));
+    assert!(matches!(emitted[5], SmartActionOutput::LoadEquipment { id: 2, force: false, .. }));
+}

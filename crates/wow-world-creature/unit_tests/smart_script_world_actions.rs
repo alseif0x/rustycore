@@ -266,3 +266,206 @@ fn quest_event_happens_and_fail_quest_mutate_canonical_player() {
     let q502 = p.gameplay_state().quests.status_like_cpp(502).unwrap();
     assert_eq!(q502.status, QUEST_STATUS_FAILED_LIKE_CPP);
 }
+
+#[test]
+fn p2_83_smart_actions_move_offset_random_pause_ranged_and_equipment_match_cpp() {
+    use std::sync::Arc;
+    use wow_ai::{SmartActionType, SmartScriptHolder, SmartScriptStore, SmartScriptType};
+    use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentItemLikeCpp, CreatureEquipmentStoreLikeCpp};
+    use wow_entities::{MovementGeneratorType, VisibleItemValues};
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc_guid = ObjectGuid::create_creature_like_cpp(0, 0, 3001, 10);
+    let other_guid = ObjectGuid::create_creature_like_cpp(0, 0, 3002, 11);
+    let victim_guid = ObjectGuid::create_player(0, 91);
+
+    let mut npc = make_creature(npc_guid, 3001, Position::new(10.0, 20.0, 5.0, std::f32::consts::FRAC_PI_2));
+    npc.unit_mut().set_attacking(Some(victim_guid));
+    let other = make_creature(other_guid, 3002, Position::new(0.0, 0.0, 0.0, 0.0));
+    {
+        let map = mgr.create_world_map(0, 0);
+        map.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(npc).unwrap()).unwrap();
+        map.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(other).unwrap()).unwrap();
+    }
+
+    let eq_store = Arc::new(CreatureEquipmentStoreLikeCpp::from_entries([(
+        3001,
+        2,
+        CreatureEquipmentInfoLikeCpp {
+            items: [
+                CreatureEquipmentItemLikeCpp { item_id: 1111, appearance_mod_id: 1, item_visual: 2 },
+                CreatureEquipmentItemLikeCpp { item_id: 2222, appearance_mod_id: 0, item_visual: 0 },
+                CreatureEquipmentItemLikeCpp { item_id: 3333, appearance_mod_id: 3, item_visual: 4 },
+            ],
+        },
+    )]));
+    let dummy_row = |entry: i64| SmartScriptHolder {
+        entry_or_guid: entry,
+        source_type: SmartScriptType::Creature,
+        event_id: 1,
+        link: 0,
+        difficulties: Vec::new(),
+        event_type: SmartEventType::AiInit as u8,
+        event_phase_mask: 0,
+        event_chance: 100,
+        event_flags: 0,
+        event_params: [0; 5],
+        event_param_string: String::new(),
+        action_type: SmartActionType::None as u8,
+        action_params: [0; 7],
+        target_type: SmartTargetType::Self_ as u8,
+        target_params: [0; 4],
+        target_x: 0.0,
+        target_y: 0.0,
+        target_z: 0.0,
+        target_o: 0.0,
+    };
+    let script_store = SmartScriptStore::from_rows(vec![dummy_row(3001), dummy_row(3002)]);
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    let catalogs = CreatureTextCatalogsLikeCpp::default().with_equipment_store_like_cpp(eq_store);
+    let mut deliveries = Vec::new();
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    let self_target = SmartTargetSpec {
+        target_type: SmartTargetType::Self_,
+        params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: Vec::new(),
+    };
+
+    // 1. MoveOffset: facing +Y (PI/2), tx=+3 (right -> +X), ty=+4 (forward -> +Y), tz=+1.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::MoveOffset { point_id: 5, offset: [3.0, 4.0, 1.0], while_charmed: false, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    let p = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().position();
+    assert!((p.x - 13.0).abs() < 1e-4 && (p.y - 24.0).abs() < 1e-4 && (p.z - 6.0).abs() < 1e-4);
+
+    // Charmed skipped unless while_charmed is true.
+    mgr.find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(npc_guid, |c| {
+        c.unit_mut().subsystems_mut().control.set_charmer(victim_guid, true);
+    });
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::MoveOffset { point_id: 6, offset: [0.0, 10.0, 0.0], while_charmed: false, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert!((mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().position().y - 24.0).abs() < 1e-4);
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::MoveOffset { point_id: 7, offset: [0.0, 10.0, 0.0], while_charmed: true, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert!((mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().position().y - 34.0).abs() < 1e-4);
+
+    // 2. RandomMove: distance > 0 sets Random + wander_radius; distance == 0 sets Idle; empty target falls back to self.
+    let empty_target = SmartTargetSpec { target_type: SmartTargetType::ActionInvoker, ..self_target.clone() };
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::RandomMove { distance: 12, target: empty_target },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap();
+        assert_eq!(c.default_movement_type(), MovementGeneratorType::Random);
+        assert!((c.ai_ownership().wander_radius - 12.0).abs() < 1e-4);
+    }
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::RandomMove { distance: 0, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(
+        mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().default_movement_type(),
+        MovementGeneratorType::Idle
+    );
+
+    // 3. PauseMovement: slot >= 2 rejected; slot 0 pauses default slot; slot 1 fails without active generator then succeeds after chase.
+    let m_before = summary.state_mutations;
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::PauseMovement { movement_slot: 2, pause_timer_ms: 1000, force: false, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.state_mutations, m_before);
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::PauseMovement { movement_slot: 0, pause_timer_ms: 1500, force: true, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.state_mutations, m_before + 1);
+
+    // 4. SetRangedMovement: skipped without SmartAI runtime; installs ChaseRange + ChaseAngle once runtime exists.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::SetRangedMovement { distance: 20, angle_deg: 90, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert!(mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().runtime_like_cpp().active_chase_generator.is_none());
+
+    state.ensure_runtime((0, 0, npc_guid), 3001, 10, &script_store);
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::SetRangedMovement { distance: 20, angle_deg: 90, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap();
+        let chase = c.runtime_like_cpp().active_chase_generator.as_ref().expect("chase");
+        assert_eq!(chase.target(), Some(victim_guid));
+        assert!((chase.range().unwrap().max_tolerance - 20.0).abs() < 1e-4);
+        assert!((chase.angle().unwrap().relative_angle - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+    }
+
+    // 5. Equip: direct slots with mask 0b101 leaves slot 1 untouched; entry=2 pulls from equipment_store; missing breaks loop.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::Equip { entry: 0, mask: 0b101, slots: [10, 20, 30], target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let v = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().unit().data().virtual_items;
+        assert_eq!(v[0].item_id, 10);
+        assert_eq!(v[1].item_id, 0);
+        assert_eq!(v[2].item_id, 30);
+    }
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::Equip { entry: 2, mask: 0, slots: [0; 3], target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap();
+        assert_eq!(c.equipment_id(), 2);
+        assert_eq!(c.unit().data().virtual_items[0], VisibleItemValues { item_id: 1111, item_appearance_mod_id: 1, item_visual: 2 });
+        assert_eq!(c.unit().data().virtual_items[1].item_id, 2222);
+    }
+    // Missing template on first target (`other_guid`, entry 3002) breaks loop without touching `npc_guid`.
+    let both = SmartTargetSpec { target_type: SmartTargetType::Stored, stored: vec![other_guid, npc_guid], ..self_target.clone() };
+    let m_eq = summary.state_mutations;
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::Equip { entry: 2, mask: 0, slots: [0; 3], target: both },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(summary.state_mutations, m_eq);
+
+    // 6. LoadEquipment: id=0 force=false is noop; id=0 force=true clears virtual items and equipment_id.
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::LoadEquipment { id: 0, force: false, target: self_target.clone() },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    assert_eq!(mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap().equipment_id(), 2);
+    let _ = execute_world_smart_action_like_cpp(
+        &mut mgr, &mut state, 0, 0, npc_guid,
+        SmartActionOutput::LoadEquipment { id: 0, force: true, target: self_target },
+        &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
+    {
+        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc_guid).unwrap();
+        assert_eq!(c.equipment_id(), 0);
+        assert_eq!(c.unit().data().virtual_items, [VisibleItemValues::default(); 3]);
+    }
+}

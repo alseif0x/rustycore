@@ -379,6 +379,38 @@ pub enum SmartActionOutput {
         override_light_id: u32,
         transition_ms: u32,
     },
+    MoveOffset {
+        point_id: u32,
+        offset: [f32; 3],
+        while_charmed: bool,
+        target: SmartTargetSpec,
+    },
+    RandomMove {
+        distance: u32,
+        target: SmartTargetSpec,
+    },
+    PauseMovement {
+        movement_slot: u32,
+        pause_timer_ms: u32,
+        force: bool,
+        target: SmartTargetSpec,
+    },
+    SetRangedMovement {
+        distance: u32,
+        angle_deg: u32,
+        target: SmartTargetSpec,
+    },
+    Equip {
+        entry: i8,
+        mask: u32,
+        slots: [u32; 3],
+        target: SmartTargetSpec,
+    },
+    LoadEquipment {
+        id: i8,
+        force: bool,
+        target: SmartTargetSpec,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

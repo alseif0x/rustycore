@@ -487,6 +487,166 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::MoveOffset {
+            point_id,
+            offset,
+            while_charmed,
+            target,
+        } => {
+            let targets =
+                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                    guid, map_id, instance_id, &target, recipients,
+                );
+            let moves: Vec<(ObjectGuid, Position)> = map_guard
+                .find_map(u32::from(map_id), instance_id)
+                .map(|map_entry| {
+                    targets
+                        .into_iter()
+                        .filter(|g| g.is_creature())
+                        .filter_map(|target_guid| {
+                            let c = map_entry.map().get_typed_creature(target_guid)?;
+                            if !while_charmed && c.unit().subsystems().control.is_charmed() {
+                                return None;
+                            }
+                            let pos = c.position();
+                            let o = f64::from(pos.orientation);
+                            let tx = f64::from(offset[0]);
+                            let ty = f64::from(offset[1]);
+                            // C++ SmartScript.cpp:1199-1201: target_x is lateral, target_y is forward.
+                            let x = (f64::from(pos.x)
+                                + (o - std::f64::consts::FRAC_PI_2).cos() * tx
+                                + o.cos() * ty) as f32;
+                            let y = (f64::from(pos.y)
+                                + (o - std::f64::consts::FRAC_PI_2).sin() * tx
+                                + o.sin() * ty) as f32;
+                            Some((target_guid, Position::new(x, y, pos.z + offset[2], pos.orientation)))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (target_guid, dest) in moves {
+                let _ = crate::smart_script_actions::relocate_creature_and_fire_movement_inform_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    target_guid,
+                    dest,
+                    point_id,
+                    catalogs,
+                    recipients,
+                    creature_names,
+                    deliveries,
+                    summary,
+                );
+            }
+            None
+        }
+        SmartActionOutput::SetRangedMovement {
+            distance,
+            angle_deg,
+            target,
+        } => {
+            if state.get(map_id, instance_id, guid).is_none() {
+                return None;
+            }
+            let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                return None;
+            };
+            let range = wow_movement::ChaseRange::new(distance as f32);
+            let angle = wow_movement::ChaseAngle::new(
+                (angle_deg as f32) / 180.0 * std::f32::consts::PI,
+            );
+            for target_guid in
+                crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp(
+                    guid, map_id, instance_id, &target, recipients,
+                )
+            {
+                if !target_guid.is_creature()
+                    || !state
+                        .get(map_id, instance_id, target_guid)
+                        .is_some_and(|rt| rt.allow_combat_movement())
+                {
+                    continue;
+                }
+                if map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(target_guid, |creature| {
+                        let Some(victim) = creature.unit().attacking() else {
+                            return false;
+                        };
+                        let mut chase = wow_movement::ChaseMovementGenerator::new(
+                            victim,
+                            Some(range),
+                            Some(angle),
+                        );
+                        chase.initialize_like_cpp();
+                        let rt = creature.runtime_like_cpp_mut();
+                        rt.active_chase_generator = Some(chase);
+                        rt.active_chase_path_poly_refs.clear();
+                        rt.runtime_motion_master.remove_kind(
+                            wow_movement::MovementGeneratorType::Chase,
+                            wow_movement::MovementSlot::Active,
+                        );
+                        rt.runtime_motion_master.add(
+                            Box::new(wow_movement::ChaseMovementGenerator::new(
+                                victim,
+                                Some(range),
+                                Some(angle),
+                            )),
+                            wow_movement::MovementSlot::Active,
+                        );
+                        rt.runtime_chase_target = Some(victim);
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .motion
+                            .move_chase_like_cpp(victim);
+                        true
+                    })
+                    .unwrap_or(false)
+                {
+                    summary.state_mutations += 1;
+                }
+            }
+            None
+        }
+        SmartActionOutput::Equip {
+            entry,
+            mask,
+            slots,
+            target,
+        } => {
+            crate::smart_script_world_effects::apply_smart_equip_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                entry,
+                mask,
+                slots,
+                &target,
+                catalogs.equipment_store.as_deref(),
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::LoadEquipment { id, force, target } => {
+            crate::smart_script_world_effects::apply_smart_load_equipment_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                id,
+                force,
+                &target,
+                catalogs.equipment_store.as_deref(),
+                recipients,
+                summary,
+            );
+            None
+        }
         other => crate::smart_script_go_and_world_actions::execute_go_and_player_smart_action_like_cpp(
             map_guard,
             map_id,
