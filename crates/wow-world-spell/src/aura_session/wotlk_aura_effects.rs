@@ -137,6 +137,12 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub block_crit_pct_bonus: i32,
     pub ignore_hit_direction: bool,
     pub vendor_items_price_pct_mod: i32,
+    pub untrackable: bool,
+    pub remove_barber_shop_cost: bool,
+    pub can_turn_while_falling: bool,
+    pub ignore_movement_forces: bool,
+    pub bonus_armor_flat_bonus: i32,
+    pub prevent_durability_loss_from_combat: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -239,6 +245,12 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             block_crit_pct_bonus: 0,
             ignore_hit_direction: false,
             vendor_items_price_pct_mod: 0,
+            untrackable: false,
+            remove_barber_shop_cost: false,
+            can_turn_while_falling: false,
+            ignore_movement_forces: false,
+            bonus_armor_flat_bonus: 0,
+            prevent_durability_loss_from_combat: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -523,8 +535,11 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_MANA_REGEN_PCT => {
                 self.mana_regen_pct_bonus = self.mana_regen_pct_bonus.saturating_add(base_points);
             }
-            // Batch 12 (P2.74): MiscValue-free active C++ 3.4.3 auras.
-            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH => {
+            // Batch 12 (P2.74) + Batch 14 (P2.80): `34`, `230`, and `250` all share
+            // `AuraEffect::HandleAuraModIncreaseHealth` (`SpellAuraEffects.cpp:3875-3890`).
+            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH
+            | aura_types::SPELL_AURA_MOD_MAX_HEALTH
+            | aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2 => {
                 self.max_health_flat_bonus = self.max_health_flat_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_DETECT_RANGE => {
@@ -572,6 +587,18 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_MOD_VENDOR_ITEMS_PRICES => {
                 self.vendor_items_price_pct_mod = self.vendor_items_price_pct_mod.saturating_add(base_points);
+            }
+            // Batch 14 (P2.80): MiscValue-free active C++ 3.4.3 bool & flat-additive auras
+            // (`230` & `250` are merged above into `HandleAuraModIncreaseHealth`).
+            aura_types::SPELL_AURA_UNTRACKABLE => self.untrackable = true,
+            aura_types::SPELL_AURA_REMOVE_BARBER_SHOP_COST => self.remove_barber_shop_cost = true,
+            aura_types::SPELL_AURA_CAN_TURN_WHILE_FALLING => self.can_turn_while_falling = true,
+            aura_types::SPELL_AURA_IGNORE_MOVEMENT_FORCES => self.ignore_movement_forces = true,
+            aura_types::SPELL_AURA_MOD_BONUS_ARMOR => {
+                self.bonus_armor_flat_bonus = self.bonus_armor_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT => {
+                self.prevent_durability_loss_from_combat = true;
             }
             _ => {}
         }

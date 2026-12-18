@@ -41,9 +41,29 @@ impl WorldEntitiesState {
         }
     }
 
+    /// Resolve `CreatureTemplate::type` (`Unit::GetCreatureType`, `Unit.cpp:8778`) from the
+    /// lifecycle template store, falling back to a non-zero cached `lifecycle_metadata.creature_type`.
+    #[must_use]
+    pub fn resolve_creature_type_for_kill_xp_like_cpp(
+        hub: HubRef<'_>,
+        creature_entry: u32,
+        fallback_metadata_type: u32,
+    ) -> Option<i32> {
+        hub.catalogs
+            .creature_template_lifecycle_store_like_cpp()
+            .and_then(|store| store.get(creature_entry))
+            .map(|template| template.creature_type as i32)
+            .or_else(|| (fallback_metadata_type != 0).then_some(fallback_metadata_type as i32))
+    }
+
     /// XP reward for killing a creature.
     /// C++ `Trinity::XP::Gain` / `Trinity::XP::BaseGain`.
-    pub fn creature_kill_xp(&self, hub: HubRef<'_>, mob_level: u8) -> u32 {
+    pub fn creature_kill_xp(
+        &self,
+        hub: HubRef<'_>,
+        mob_level: u8,
+        creature_type: Option<i32>,
+    ) -> u32 {
         let pl = hub.player_level_like_cpp() as i32;
         let ml = mob_level as i32;
 
@@ -74,25 +94,35 @@ impl WorldEntitiesState {
         if base_xp == 0 {
             return 0;
         }
-        // C++ `KillRewarder::_RewardXP` (`KillRewarder.cpp:161`): apply multiplicative
-        // `SPELL_AURA_MOD_XP_PCT` symmetrically across both spell and melee kill callers.
-        // `SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE` (`:162`) remains deferred until creature
-        // type is passed here. Falls back to `1.0` when aura authority/catalogs are absent
-        // in incomplete fixtures.
-        let multiplier = hub
+        // C++ `KillRewarder::_RewardXP` (`KillRewarder.cpp:161-162`): apply multiplicative
+        // `SPELL_AURA_MOD_XP_PCT` then `SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE` with separate
+        // `uint32 *= float` truncations symmetrically across both spell and melee kill callers.
+        // Falls back to `1.0` when aura authority/catalogs are absent in incomplete fixtures.
+        let (pct_mult, ct_mult) = hub
             .core
             .with_owned_player_like_cpp(|player| {
-                wow_world_core::session::PlayerStatAuraView::kill_xp_multiplier(
-                    player,
-                    hub.catalogs.player_stat_aura_catalogs(),
-                )
+                let catalogs = hub.catalogs.player_stat_aura_catalogs();
+                let pct = wow_world_core::session::PlayerStatAuraView::kill_xp_multiplier(
+                    player, catalogs,
+                );
+                let ct = creature_type.and_then(|ct| {
+                    wow_world_core::session::PlayerStatAuraView::kill_xp_creature_type_multiplier(
+                        player, catalogs, ct,
+                    )
+                });
+                (pct, ct)
             })
-            .flatten()
-            .unwrap_or(1.0);
-        if multiplier <= 0.0 {
+            .unwrap_or((None, None));
+        let pct_mult = pct_mult.unwrap_or(1.0);
+        if pct_mult <= 0.0 {
+            return 0;
+        }
+        let xp_after_pct = (base_xp as f32 * pct_mult) as u32;
+        let ct_mult = ct_mult.unwrap_or(1.0);
+        if ct_mult <= 0.0 {
             0
         } else {
-            (base_xp as f32 * multiplier) as u32
+            (xp_after_pct as f32 * ct_mult) as u32
         }
     }
 

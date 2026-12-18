@@ -230,6 +230,23 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!(s.ignore_hit_direction);
     assert_eq!(s.vendor_items_price_pct_mod, -10);
 
+    // Batch 14
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_UNTRACKABLE, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_REMOVE_BARBER_SHOP_COST, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MAX_HEALTH, 100);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2, 50);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_CAN_TURN_WHILE_FALLING, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_MOVEMENT_FORCES, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BONUS_ARMOR, 120);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT, 0);
+    assert!(s.untrackable);
+    assert!(s.remove_barber_shop_cost);
+    assert_eq!(s.max_health_flat_bonus, 400);
+    assert!(s.can_turn_while_falling);
+    assert!(s.ignore_movement_forces);
+    assert_eq!(s.bonus_armor_flat_bonus, 120);
+    assert!(s.prevent_durability_loss_from_combat);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

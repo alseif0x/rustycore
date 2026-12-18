@@ -88,6 +88,30 @@ impl<'a> PlayerStatAuraView<'a> {
             .map(|(amount, _)| amount)
     }
 
+    fn player_aura_multiplier_like_cpp(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+        aura_type: i32,
+        misc_value: Option<i32>,
+    ) -> Option<f32> {
+        let state = &player.unit().subsystems().auras;
+        if !state.persisted_player_aura_authority_complete_like_cpp()
+            || state.spell_hit_aura_authority_tombstoned_like_cpp()
+        {
+            return None;
+        }
+        let registered = state
+            .applied_aura_types
+            .get(&aura_type)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if registered.is_empty() {
+            return Some(1.0);
+        }
+        PlayerStatAuraView::new(state.runtime_applications_like_cpp(), catalogs?)?
+            .registered_multiplier(aura_type, misc_value, registered)
+    }
+
     /// Read the selected Player's multiplicative kill-XP modifier from active
     /// `SPELL_AURA_MOD_XP_PCT` effects (`KillRewarder.cpp:161`,
     /// `Unit::GetTotalAuraMultiplier`, `Unit.cpp:4845-4870`).
@@ -97,23 +121,29 @@ impl<'a> PlayerStatAuraView<'a> {
         player: &wow_entities::Player,
         catalogs: Option<PlayerStatAuraCatalogs<'_>>,
     ) -> Option<f32> {
-        use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_PCT;
-        let state = &player.unit().subsystems().auras;
-        if !state.persisted_player_aura_authority_complete_like_cpp()
-            || state.spell_hit_aura_authority_tombstoned_like_cpp()
-        {
-            return None;
-        }
-        let registered = state
-            .applied_aura_types
-            .get(&SPELL_AURA_MOD_XP_PCT)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        if registered.is_empty() {
-            return Some(1.0);
-        }
-        PlayerStatAuraView::new(state.runtime_applications_like_cpp(), catalogs?)?
-            .registered_multiplier(SPELL_AURA_MOD_XP_PCT, None, registered)
+        Self::player_aura_multiplier_like_cpp(
+            player,
+            catalogs,
+            wow_data::spell::aura_types::SPELL_AURA_MOD_XP_PCT,
+            None,
+        )
+    }
+
+    /// Read the selected Player's multiplicative kill-XP modifier from active
+    /// `SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE` (`447`) effects matching `creature_type`
+    /// by exact equality (`KillRewarder.cpp:162`, `Unit::GetTotalAuraMultiplierByMiscValue`,
+    /// `Unit.cpp:4974-4982`).
+    pub fn kill_xp_creature_type_multiplier(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+        creature_type: i32,
+    ) -> Option<f32> {
+        Self::player_aura_multiplier_like_cpp(
+            player,
+            catalogs,
+            wow_data::spell::aura_types::SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE,
+            Some(creature_type),
+        )
     }
 
     pub fn new(

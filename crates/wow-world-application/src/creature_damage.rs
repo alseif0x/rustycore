@@ -573,16 +573,25 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         }
         wow_world_loot_ops::ensure_represented_creature_kill_loot_like_cpp(host, guid).await;
         // Give XP for the kill
-        let (mob_level, can_give_experience) = host
+        let (mob_level, can_give_experience, meta_creature_type) = host
             .core_mut()
             .mutate_world_creature(guid, |creature| {
-                (creature.level(), creature.can_give_experience_like_cpp())
+                (
+                    creature.level(),
+                    creature.can_give_experience_like_cpp(),
+                    creature.lifecycle_metadata().creature_type,
+                )
             })
-            .unwrap_or((1, false));
+            .unwrap_or((1, false, 0));
         let xp = can_give_experience
             .then(|| {
                 let (s, h) = WorldEntitiesHostLikeCpp::split_world_entities_ref(host);
-                s.creature_kill_xp(h, mob_level)
+                let creature_type = wow_world_entities::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
+                    h,
+                    entry,
+                    meta_creature_type,
+                );
+                s.creature_kill_xp(h, mob_level, creature_type)
             })
             .unwrap_or(0);
         if caster_rewards_session_player && xp > 0 {
