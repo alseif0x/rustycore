@@ -64,6 +64,22 @@ pub(super) fn project(
         ),
         mana_base_pct: aura
             .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_MANA_PCT),
+        mana_flat_aura: aura
+            .total_aura_modifier_by_type_and_misc_value(
+                wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_ENERGY,
+                wow_constants::PowerType::Mana as i32,
+            )
+            .saturating_add(aura.total_aura_modifier_by_type_and_misc_value(
+                wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_POWER,
+                wow_constants::PowerType::Mana as i32,
+            )),
+        mana_total_pct: aura.total_aura_multiplier_by_type_and_misc_value(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT,
+            wow_constants::PowerType::Mana as i32,
+        ) * aura.total_aura_multiplier_by_type_and_misc_value(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_POWER_PCT,
+            wow_constants::PowerType::Mana as i32,
+        ),
         gear_armor: gear.armor,
         armor_base_pct: aura.resistance_aura_multiplier(
             wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT,

@@ -507,3 +507,13 @@ pub const SPELL_AURA_FORCE_MOVE_FORWARD: i32 = 241;
 pub const SPELL_AURA_PHASE_ALWAYS_VISIBLE: i32 = 327;
 /// C++ `AuraType::SPELL_AURA_MOD_HOT_PCT` (`SpellAuraDefines.h:354`).
 pub const SPELL_AURA_MOD_HOT_PCT: i32 = 259;
+/// C++ `AuraType::SPELL_AURA_MOD_INCREASE_ENERGY` (`SpellAuraDefines.h:130`).
+pub const SPELL_AURA_MOD_INCREASE_ENERGY: i32 = 35;
+/// C++ `AuraType::SPELL_AURA_MOD_MAX_POWER_PCT` (`SpellAuraDefines.h:273`).
+pub const SPELL_AURA_MOD_MAX_POWER_PCT: i32 = 178;
+/// C++ `AuraType::SPELL_AURA_MOD_COOLDOWN` (`SpellAuraDefines.h:291`).
+pub const SPELL_AURA_MOD_COOLDOWN: i32 = 196;
+/// C++ `AuraType::SPELL_AURA_MOD_VEHICLE_SPEED_ALWAYS` (`SpellAuraDefines.h:305`).
+pub const SPELL_AURA_MOD_VEHICLE_SPEED_ALWAYS: i32 = 210;
+/// C++ `AuraType::SPELL_AURA_MOD_MAX_POWER` (`SpellAuraDefines.h:513`).
+pub const SPELL_AURA_MOD_MAX_POWER: i32 = 418;

@@ -4,7 +4,7 @@
 //! Unit tests for `wow_data::player::stats`.
 
 use super::*;
-use crate::BaseMpEntryLikeCpp;
+use crate::{BaseMpEntryLikeCpp, BaseMpGameTableLikeCpp, PlayerStatsStore};
 
 fn base_mp_fixture() -> BaseMpGameTableLikeCpp {
     BaseMpGameTableLikeCpp::from_rows([
@@ -135,6 +135,8 @@ fn stat_system_uses_create_health_zero_base_mp_and_chrclasses_ap_coefficients() 
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.0,
         armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5],
@@ -209,6 +211,8 @@ fn stat_system_applies_cpp_attack_power_aura_producers_like_cpp() {
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.0,
         armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5],
@@ -278,6 +282,8 @@ fn stat_system_applies_cpp_armor_aura_producers_order_like_cpp() {
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.5,
         armor_flat_aura: 40,
         // 50% of the final Agility (12) is added before the multipliers.
@@ -339,6 +345,8 @@ fn stat_system_applies_cpp_avoidance_aura_percentages_like_cpp() {
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.0,
         armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5],
@@ -412,6 +420,8 @@ fn stat_system_applies_cpp_crit_aura_percentages_like_cpp() {
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.0,
         armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5],
@@ -472,6 +482,8 @@ fn stat_system_uses_cpp_rating_and_diminishing_return_branches() {
         health_flat_aura: 0,
         health_total_pct: 1.0,
         mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
         armor_base_pct: 1.0,
         armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5],
