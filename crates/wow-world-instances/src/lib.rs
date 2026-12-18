@@ -173,7 +173,10 @@ pub use bg_objectives::{
     EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
 pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
-pub use binding::create_map_instance_lock_token_like_cpp;
+pub use binding::{
+    create_map_instance_lock_token_like_cpp,
+    player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
+};
 pub use boss_encounter_factory::{
     BossStateTransitionSummaryLikeCpp, WotlkAnyBossEncounterLikeCpp,
     apply_and_persist_boss_encounter_actions_like_cpp,
@@ -444,7 +447,9 @@ pub use instance_session::{
     update_zone_represented_without_rest_update_packet_like_cpp,
     with_owned_player_mut_for_rest_like_cpp,
 };
-pub use map_key::map_db2_entries_from_stores_like_cpp;
+pub use map_key::{
+    map_db2_entries_downscaled_from_stores_like_cpp, map_db2_entries_from_stores_like_cpp,
+};
 pub use lfg_reward_delivery::{
     LfgEncounterCompletionOutcomeLikeCpp, PeriodicQuestResetDeliverySummaryLikeCpp,
     deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,

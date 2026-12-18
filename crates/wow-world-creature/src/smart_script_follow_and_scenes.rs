@@ -523,6 +523,7 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
                 encrypted: tpl.encrypted,
             }
             .to_bytes(),
+            realm: false,
         });
         summary.state_mutations += 1;
     }
@@ -572,6 +573,7 @@ pub(crate) fn apply_smart_scene_cancel_like_cpp(
                     scene_instance_id: scene_instance_id as i32,
                 }
                 .to_bytes(),
+                realm: false,
             });
             summary.state_mutations += 1;
         }

@@ -864,7 +864,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
             // `SendObjectUpdates`; the deferred creature output goes first.
             if let Some(phases) = creature_phases.as_ref() {
                 let delivery = deliver_canonical_creature_phases_like_cpp(phases, &player_registry);
-                if let Some(rt) = canonical_creature_runtime.as_ref() && let Some(texts) = rt.creature_texts.as_ref() { let _ = wow_world::session::deliver_admitted_creature_lifecycle_talks_like_cpp(phases, texts, &map_manager, &player_registry, |g| rt.group_registry.as_ref().and_then(|gr| gr.snapshots().into_iter().find(|grp| grp.members.contains(&g)).and_then(|grp| grp.members.first().copied())), None); }
+                if let Some(rt) = canonical_creature_runtime.as_ref() && let Some(texts) = rt.creature_texts.as_ref() { let group_snaps: std::cell::OnceCell<Vec<_>> = std::cell::OnceCell::new(); let get_groups = || group_snaps.get_or_init(|| rt.group_registry.as_ref().map(|gr| gr.snapshots()).unwrap_or_default()).as_slice(); let _ = wow_world::session::deliver_admitted_creature_lifecycle_talks_like_cpp(phases, texts, &map_manager, &player_registry, |g| get_groups().iter().find(|grp| grp.members.contains(&g)).and_then(|grp| grp.members.first().copied()), |g| get_groups().iter().find(|grp| grp.members.contains(&g) && grp.is_lfg_group_like_cpp()).map(|grp| wow_core::ObjectGuid::create_group(grp.group_guid)), None); }
                 debug!(
                     executed = phases.executed_like_cpp(),
                     tick_epoch,

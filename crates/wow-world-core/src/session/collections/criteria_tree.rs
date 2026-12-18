@@ -456,16 +456,23 @@ impl CriteriaTreeCatalogLikeCpp {
 
         while let Some((ctype, ev_asset, ev_val, ev_mode)) = queue.pop() {
             let mut matched_ids: Vec<u32> = Vec::new();
-            // C++ `CriteriaHandler.cpp:1654-1658`: `PlayerTriggerGameEvent` requires exact non-zero `Asset.EventID`.
-            if ctype == CriteriaTypeLikeCpp::PlayerTriggerGameEvent && ev_asset == 0 {
+            // C++ `CriteriaHandler.cpp:1622-1626, 1654-1658`: encounter-defeat (`97`, `165`) and
+            // `PlayerTriggerGameEvent` (`73`) require an exact non-zero asset (no `asset == 0` wildcard).
+            let exact_nonzero_asset = matches!(
+                ctype,
+                CriteriaTypeLikeCpp::PlayerTriggerGameEvent
+                    | CriteriaTypeLikeCpp::DefeatDungeonEncounter
+                    | CriteriaTypeLikeCpp::DefeatDungeonEncounterWhileEligibleForLoot
+            );
+            if exact_nonzero_asset && ev_asset == 0 {
                 continue;
             }
             if let Some(exact) = self.criteria_by_type_asset.get(&(ctype as u16, ev_asset)) {
                 matched_ids.extend_from_slice(exact);
             }
-            // Asset == 0 acts as wildcard ("any") when ev_asset != 0 (except `PlayerTriggerGameEvent`).
+            // Asset == 0 acts as wildcard ("any") when ev_asset != 0 (except exact-asset types above).
             if ev_asset != 0
-                && ctype != CriteriaTypeLikeCpp::PlayerTriggerGameEvent
+                && !exact_nonzero_asset
                 && let Some(wild) = self.criteria_by_type_asset.get(&(ctype as u16, 0))
             {
                 matched_ids.extend_from_slice(wild);

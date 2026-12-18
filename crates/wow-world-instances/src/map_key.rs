@@ -25,6 +25,29 @@ pub fn map_db2_entries_from_stores_like_cpp(
     ))
 }
 
+/// Project exact downscaled `MapStore` + `MapDifficultyStore` rows into
+/// `wow_instances::MapDb2Entries` (`InstanceState::create_map_db2_entries_from_stores_like_cpp`).
+pub fn map_db2_entries_downscaled_from_stores_like_cpp(
+    map_store: &wow_data::MapStore,
+    map_difficulty_store: &wow_data::MapDifficultyStore,
+    difficulty_store: &wow_data::DifficultyStore,
+    map_id: u32,
+    difficulty_id: wow_map::Difficulty,
+) -> Option<wow_instances::MapDb2Entries> {
+    let map = map_store.get(map_id)?;
+    let (map_difficulty, effective_difficulty_id) = map_difficulty_store
+        .downscaled_for_map_like_cpp(map_id, difficulty_id, difficulty_store)?;
+    Some(wow_instances::MapDb2Entries::from_raw_fields_like_cpp(
+        map_id,
+        effective_difficulty_id,
+        u32::from(map_difficulty.lock_id),
+        map_difficulty.reset_interval,
+        map_difficulty.max_players,
+        map.is_flex_locking(),
+        map_difficulty.is_using_encounter_locks(),
+    ))
+}
+
 impl InstanceState {
     pub fn create_map_db2_entries_like_cpp(
         &self,
@@ -32,7 +55,7 @@ impl InstanceState {
         map_id: u32,
         difficulty_id: wow_map::Difficulty,
     ) -> Option<wow_instances::MapDb2Entries> {
-        self.create_map_db2_entries_from_stores_like_cpp(
+        map_db2_entries_downscaled_from_stores_like_cpp(
             hub.catalogs.map_store()?.as_ref(),
             hub.catalogs.map_difficulty_store()?.as_ref(),
             hub.catalogs.difficulty_store()?.as_ref(),
@@ -51,18 +74,13 @@ impl InstanceState {
         map_id: u32,
         difficulty_id: wow_map::Difficulty,
     ) -> Option<wow_instances::MapDb2Entries> {
-        let map = map_store.get(map_id)?;
-        let (map_difficulty, effective_difficulty_id) = map_difficulty_store
-            .downscaled_for_map_like_cpp(map_id, difficulty_id, difficulty_store)?;
-        Some(wow_instances::MapDb2Entries::from_raw_fields_like_cpp(
+        map_db2_entries_downscaled_from_stores_like_cpp(
+            map_store,
+            map_difficulty_store,
+            difficulty_store,
             map_id,
-            effective_difficulty_id,
-            u32::from(map_difficulty.lock_id),
-            map_difficulty.reset_interval,
-            map_difficulty.max_players,
-            map.is_flex_locking(),
-            map_difficulty.is_using_encounter_locks(),
-        ))
+            difficulty_id,
+        )
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

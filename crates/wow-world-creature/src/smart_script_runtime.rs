@@ -369,6 +369,7 @@ pub(crate) fn apply_smart_action_to_creature(
                             registration: recipient.registration,
                             recipient_guid: recipient.guid,
                             packet_bytes: bytes.clone(),
+                            realm: false,
                         });
                     }
                 }
@@ -401,6 +402,7 @@ pub(crate) fn apply_smart_action_to_creature(
                             registration: recipient.registration,
                             recipient_guid: recipient.guid,
                             packet_bytes: bytes.clone(),
+                            realm: false,
                         });
                     }
                 }

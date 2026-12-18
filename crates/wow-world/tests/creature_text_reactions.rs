@@ -36,6 +36,8 @@ use wow_world_creature::{
 struct TestPlayerEndpoint {
     guid: ObjectGuid,
     send_rx: flume::Receiver<Vec<u8>>,
+    #[allow(dead_code)]
+    realm_send_rx: flume::Receiver<Vec<u8>>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -89,6 +91,7 @@ fn register_player_in_instance(
     };
 
     let (send_tx, send_rx) = flume::unbounded();
+    let (realm_tx, realm_send_rx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     registry.register_or_replace(
         guid,
@@ -114,8 +117,8 @@ fn register_player_in_instance(
                 is_alive: true,
             },
             active_loot_rolls: Vec::new(),
-            send_tx: send_tx.clone(),
-            realm_send_tx: send_tx,
+            send_tx,
+            realm_send_tx: realm_tx,
             command_tx: cmd_tx,
             session_phase_tx: detached_session_phase_rail_like_cpp(),
             durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
@@ -128,7 +131,7 @@ fn register_player_in_instance(
         },
         Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
     );
-    TestPlayerEndpoint { guid, send_rx }
+    TestPlayerEndpoint { guid, send_rx, realm_send_rx }
 }
 
 fn drain_packets(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {

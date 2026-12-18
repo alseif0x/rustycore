@@ -125,6 +125,25 @@ impl PlayerRegistry {
             .map_err(|_| PlayerDirectorySendError::Disconnected)
     }
 
+    /// Queue packet bytes on the realm socket only for the current incarnation (non-blocking).
+    pub fn try_send_current_realm_packet(
+        &self,
+        registration: PlayerRegistration,
+        packet: Vec<u8>,
+    ) -> Result<(), PlayerDirectorySendError> {
+        let entry = self
+            .entries
+            .get(&registration.guid)
+            .filter(|entry| entry.generation == registration.generation)
+            .ok_or(PlayerDirectorySendError::StaleRegistration)?;
+        let tx = entry.realm_send_tx.clone();
+        drop(entry);
+        tx.try_send(packet).map_err(|error| match error {
+            flume::TrySendError::Full(_) => PlayerDirectorySendError::Full,
+            flume::TrySendError::Disconnected(_) => PlayerDirectorySendError::Disconnected,
+        })
+    }
+
     /// Send packet bytes on the realm socket for the selected incarnation.
     pub fn send_current_realm_packet(
         &self,

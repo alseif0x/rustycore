@@ -40,12 +40,15 @@
 //!   `FailCriteria(14)` then `StartCriteria(13)` on `InstanceScriptStateLikeCpp::player_timed_criteria`
 //!   using `catalogs.criteria_tree_catalog` wired from `world-server`), not `GameEventMgr::StartEvent`
 //!   (`wow-game-events`). `sEventScripts`, `ScriptMgr::OnEventTrigger`, and
-//!   `CriteriaType::PlayerTriggerGameEvent` (`73`) remain deferred; timed ticking/expiry
-//!   publication (`CriteriaUpdate`/`CriteriaDeleted`) runs inside the post-lifecycle hook.
-//! - Newly completed `Done` boss transitions queue `(map_id, instance_id, dungeon_encounter_id)`
-//!   for `CriteriaType::DefeatDungeonEncounter` (`165`) and emit `CriteriaUpdate`/`AchievementEarned`
-//!   to matching earning online players (UTC offset `0`); `SendBossKillCredit`,
-//!   `DefeatDungeonEncounterWhileElegibleForLoot`, LFG updates, and `AtEndOfEncounter` remain deferred.
+//!   `AnyoneTriggerGameEventScenario` (`92`) remain deferred; `CriteriaType::PlayerTriggerGameEvent`
+//!   (`73`) and timed ticking/expiry publication (`CriteriaUpdate`/`CriteriaDeleted`) run inside the
+//!   post-lifecycle hook.
+//! - Newly completed `Done` boss transitions run in C++ `InstanceScript::SetBossState` (`case DONE:`)
+//!   order: `DefeatDungeonEncounterWhileEligibleForLoot` (`97`, fail-closed when unlocked in
+//!   `InstanceLockMgr`), `DefeatDungeonEncounter` (`165`), `SMSG_BOSS_KILL` (`0x2951`), and LFG
+//!   `OnDungeonEncounterDone` (`SMSG_LFG_PLAYER_REWARD` on `CONNECTION_TYPE_REALM` when an active
+//!   LFG run exists). `AtEndOfEncounter`, guild/group/nearby `AchievementEarned`, timezone-aware
+//!   timestamps (UTC `0`), and `start_dungeon_run_like_cpp` production registration remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
@@ -83,11 +86,14 @@ use wow_world_instances::{
     register_active_boss_encounter_summon_like_cpp,
 };
 
+pub use self::deliveries::{
+    BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp,
+    BossEncounterPostLifecycleConfigLikeCpp,
+};
 use self::deliveries::{
-    award_completed_encounters_like_cpp, award_player_triggered_game_events_like_cpp,
-    drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
-    push_boss_kill_deliveries_like_cpp, push_encounter_achievement_deliveries_like_cpp,
-    push_timed_criteria_deliveries_like_cpp,
+    award_player_triggered_game_events_like_cpp, drain_smart_instance_data_events_like_cpp,
+    drain_smart_triggered_game_events_like_cpp, process_completed_encounters_like_cpp,
+    push_encounter_achievement_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
 
@@ -132,11 +138,14 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
 /// Keeps `PlayerRegistry` access strictly inside `wow-world-creature` while draining queued
 /// [`BossEncounterActionLikeCpp`] `Talk` and `CastSpell` actions from `wow-world-instances`.
 #[must_use]
-pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLikeCpp {
+pub fn boss_encounter_post_lifecycle_hook_like_cpp(
+    config: BossEncounterPostLifecycleConfigLikeCpp,
+) -> PostLifecycleTalksHookLikeCpp {
     Arc::new(
-        |catalogs,
+        move |catalogs,
          manager,
          snapshot_recipients,
+         lfg_group_for_player,
          creature_names,
          admitted_diff_ms,
          smart_summary,
@@ -210,11 +219,12 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     admitted_diff_ms,
                 ));
             }
-            // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:441-442`):
+            // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:435-444`):
             // 1. Timed FailCriteria / StartCriteria
             // 2. PlayerTriggerGameEvent (73)
-            // 3. DefeatDungeonEncounter (165)
-            // 4. SMSG_BOSS_KILL (0x2951), even when criteria_tree_catalog is None or awarded is empty.
+            // 3. DefeatDungeonEncounterWhileEligibleForLoot (97) -> DefeatDungeonEncounter (165)
+            // 4. SMSG_BOSS_KILL (0x2951), even when criteria_tree_catalog is None or awarded is empty
+            // 5. LFG OnDungeonEncounterDone (`SMSG_LFG_PLAYER_REWARD` queued with `realm: true`)
             if !timed_failed.is_empty() || !timed_started.is_empty() {
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
                 push_timed_criteria_deliveries_like_cpp(
@@ -246,27 +256,19 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                 }
             }
             if !completed_encounters.is_empty() {
-                if let Some(catalog) = catalogs.criteria_tree_catalog.as_deref() {
-                    let now_secs = unix_now().max(0) as u64;
-                    let awarded = award_completed_encounters_like_cpp(
-                        manager,
-                        &completed_encounters,
-                        catalog,
-                        now_secs,
-                    );
-                    if !awarded.is_empty() {
-                        let recipients = cached_recipients.get_or_init(snapshot_recipients);
-                        push_encounter_achievement_deliveries_like_cpp(
-                            recipients,
-                            &awarded,
-                            catalogs.virtual_realm,
-                            now_secs,
-                            &mut deliveries,
-                        );
-                    }
-                }
+                let now_secs = unix_now().max(0) as u64;
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
-                push_boss_kill_deliveries_like_cpp(recipients, &completed_encounters, &mut deliveries);
+                process_completed_encounters_like_cpp(
+                    manager,
+                    &completed_encounters,
+                    catalogs.criteria_tree_catalog.as_deref(),
+                    &config,
+                    lfg_group_for_player,
+                    recipients,
+                    catalogs.virtual_realm,
+                    now_secs,
+                    &mut deliveries,
+                );
             }
             deliveries
         },

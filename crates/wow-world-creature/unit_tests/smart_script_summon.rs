@@ -226,3 +226,72 @@ fn p2_92_spawn_group_hook_runs_outside_runtime_state_and_marks_visibility_dirty(
     assert_eq!(summary.state_mutations, 1);
     assert_eq!(summary.visibility_dirty_maps, vec![(571, 0)]);
 }
+
+#[test]
+fn p2_96_update_template_and_start_closest_waypoint_resolve_closest_creature() {
+    use std::collections::BTreeMap;
+    use wow_entities::MovementGeneratorType;
+    use wow_movement::{WaypointNode, WaypointPath};
+    use crate::creature_text_catalogs::CreatureSummonTemplateCatalogsLikeCpp;
+    use crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp;
+    use crate::smart_script_world_effects::apply_smart_start_closest_waypoint_like_cpp;
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let src = ObjectGuid::create_creature_like_cpp(0, 0, 9610, 1);
+    let near = ObjectGuid::create_creature_like_cpp(0, 0, 9610, 2);
+    let far = ObjectGuid::create_creature_like_cpp(0, 0, 9610, 3);
+    for (g, x) in [(src, 0.0), (near, 4.0), (far, 15.0)] {
+        let mut c = Creature::new(false);
+        c.unit_mut().world_mut().object_mut().create(g);
+        c.unit_mut().world_mut().object_mut().set_entry(9610);
+        c.unit_mut().world_mut().set_map(0, 0).unwrap();
+        c.unit_mut().world_mut().relocate(Position::new(x, 0.0, 0.0, 0.0));
+        c.unit_mut().set_max_health(500);
+        c.unit_mut().set_health(500);
+        mgr.create_world_map(0, 0).map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap()).unwrap();
+    }
+
+    let tmpl = CreatureTemplateLifecycleRecordLikeCpp { entry: 9611, ..Default::default() };
+    let cats = CreatureSummonTemplateCatalogsLikeCpp {
+        template_store: Arc::new(CreatureTemplateLifecycleStoreLikeCpp::from_templates([tmpl])),
+        difficulty_store: Arc::new(CreatureDifficultyStoreLikeCpp::from_records([], |_| 1.0)),
+        base_stats_store: Arc::new(CreatureBaseStatsStoreLikeCpp::from_records([])),
+        health_rates: CreatureClassificationHealthRatesLikeCpp::default(),
+        model_info_store: Arc::new(CreatureModelInfoStoreLikeCpp::from_entries([])),
+    };
+    let closest = SmartTargetSpec {
+        target_type: SmartTargetType::ClosestCreature,
+        params: [9610, 50, 0, 0],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: Vec::new(),
+    };
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    apply_smart_update_template_like_cpp(&mut mgr, 0, 0, src, 9611, false, &closest, Some(&cats), &[], &mut summary);
+    let map = mgr.find_map(0, 0).unwrap().map();
+    assert_eq!(map.get_typed_creature(src).unwrap().entry(), 9610); // excludes self
+    assert_eq!(map.get_typed_creature(near).unwrap().entry(), 9611);
+    assert_eq!(map.get_typed_creature(far).unwrap().entry(), 9610);
+
+    // StartClosestWaypoint targets `near` (now entry 9611) via ClosestCreature.
+    let holder = SmartScriptHolder {
+        entry_or_guid: 9611, source_type: SmartScriptType::Creature, event_id: 0, link: 0,
+        difficulties: Vec::new(), event_type: SmartEventType::AiInit as u8, event_phase_mask: 0,
+        event_chance: 100, event_flags: 0, event_params: [0; 5], event_param_string: String::new(),
+        action_type: SmartActionType::None as u8, action_params: [0; 7],
+        target_type: SmartTargetType::None as u8, target_params: [0; 4],
+        target_x: 0.0, target_y: 0.0, target_z: 0.0, target_o: 0.0,
+    };
+    let store = SmartScriptStore::from_rows(vec![holder]);
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    assert!(state.ensure_runtime((0, 0, near), 9611, 0, &store).is_some());
+    let mut paths = BTreeMap::new();
+    paths.insert(700, WaypointPath { id: 700, move_type: wow_movement::WaypointMoveType::Walk, follow_path_backwards_from_end_to_start: false, nodes: vec![WaypointNode { id: 1, position: Position::new(5.0, 0.0, 0.0, 0.0), orientation: None, delay_ms: 0, move_type: wow_movement::WaypointMoveType::Walk }] });
+    let closest_near = SmartTargetSpec { params: [9611, 50, 0, 0], ..closest };
+    apply_smart_start_closest_waypoint_like_cpp(
+        &mut mgr, &state, 0, 0, src, [700, 0, 0, 0, 0, 0, 0], &closest_near, Some(&paths), &[], &mut summary,
+    );
+    let c_near = mgr.find_map(0, 0).unwrap().map().get_typed_creature(near).unwrap();
+    assert_eq!(c_near.default_movement_type(), MovementGeneratorType::Waypoint);
+}

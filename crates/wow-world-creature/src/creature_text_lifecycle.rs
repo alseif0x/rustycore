@@ -164,10 +164,12 @@ pub fn deliver_creature_text_packets_like_cpp(
 ) -> usize {
     let mut delivered = 0usize;
     for delivery in deliveries {
-        if registry
-            .try_send_current_packet(delivery.registration, delivery.packet_bytes.clone())
-            .is_ok()
-        {
+        let res = if delivery.realm {
+            registry.try_send_current_realm_packet(delivery.registration, delivery.packet_bytes.clone())
+        } else {
+            registry.try_send_current_packet(delivery.registration, delivery.packet_bytes.clone())
+        };
+        if res.is_ok() {
             delivered += 1;
         }
     }
@@ -182,6 +184,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     manager: &SharedCanonicalMapManager,
     registry: &PlayerRegistry,
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
+    lfg_group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
     let (delivered, smart_summary) = if !catalogs.smart_scripts.is_empty() {
@@ -268,6 +271,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             catalogs,
             manager,
             &snapshot_recipients,
+            &lfg_group_for_player,
             creature_names,
             phases.admitted_diff_ms,
             smart_summary.as_ref(),
