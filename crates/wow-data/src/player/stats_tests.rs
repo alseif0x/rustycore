@@ -4,7 +4,7 @@
 //! Unit tests for `wow_data::player::stats`.
 
 use super::*;
-use crate::BaseMpEntryLikeCpp;
+use crate::{BaseMpEntryLikeCpp, BaseMpGameTableLikeCpp, PlayerStatsStore};
 
 fn base_mp_fixture() -> BaseMpGameTableLikeCpp {
     BaseMpGameTableLikeCpp::from_rows([

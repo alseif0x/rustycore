@@ -5,6 +5,7 @@
 
 use super::*;
 use wow_core::ObjectGuid;
+use wow_data::spell::aura_types;
 
 #[test]
 fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
