@@ -340,6 +340,55 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!(s.unit_flags2.contains(UnitFlags2::FORCE_MOVEMENT));
     assert_eq!(s.melee_haste_pct_bonus, mh_before + 15);
 
+    // Batch 19
+    assert_eq!(
+        (
+            s.healing_taken_pct_pos_max,
+            s.healing_taken_pct_neg_max,
+            s.ranged_attack_power_attacker_bonus,
+            s.melee_attack_power_attacker_bonus,
+            s.normal_movement_speed_max_positive,
+            s.hot_taken_pct_pos_max,
+            s.hot_taken_pct_neg_max,
+            s.minimum_speed_pct_max_positive,
+            s.minimum_speed_rate_max_positive,
+        ),
+        (0, 0, 0, 0, 0, 0, 0, 0, 0),
+    );
+    let mrh_before = s.melee_ranged_haste_pct_bonus;
+    for (aura, bp) in [
+        (aura_types::SPELL_AURA_MOD_HEALING_PCT, 10),
+        (aura_types::SPELL_AURA_MOD_HEALING_PCT, 25),
+        (aura_types::SPELL_AURA_MOD_HEALING_PCT, -15),
+        (aura_types::SPELL_AURA_MOD_HEALING_PCT, -50),
+        (aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, 110),
+        (aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, -30),
+        (aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 90),
+        (aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 40),
+        (aura_types::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED, -10),
+        (aura_types::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED, 7),
+        (aura_types::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED, 5),
+        (aura_types::SPELL_AURA_MOD_HOT_PCT, 20),
+        (aura_types::SPELL_AURA_MOD_HOT_PCT, -35),
+        (aura_types::SPELL_AURA_MOD_HOT_PCT, -10),
+        (aura_types::SPELL_AURA_MOD_MINIMUM_SPEED, 60),
+        (aura_types::SPELL_AURA_MOD_MINIMUM_SPEED, -20),
+        (aura_types::SPELL_AURA_MOD_MINIMUM_SPEED, 85),
+        (aura_types::SPELL_AURA_MOD_MELEE_RANGED_HASTE_2, 12),
+        (aura_types::SPELL_AURA_MOD_MINIMUM_SPEED_RATE, -5),
+        (aura_types::SPELL_AURA_MOD_MINIMUM_SPEED_RATE, 9),
+    ] {
+        s.observe_effect_like_cpp(aura, bp);
+    }
+    assert_eq!((s.healing_taken_pct_pos_max, s.healing_taken_pct_neg_max), (25, -50));
+    assert_eq!(s.ranged_attack_power_attacker_bonus, 80);
+    assert_eq!(s.melee_attack_power_attacker_bonus, 130);
+    assert_eq!(s.normal_movement_speed_max_positive, 7);
+    assert_eq!((s.hot_taken_pct_pos_max, s.hot_taken_pct_neg_max), (20, -35));
+    assert_eq!(s.minimum_speed_pct_max_positive, 85);
+    assert_eq!(s.melee_ranged_haste_pct_bonus, mrh_before + 12);
+    assert_eq!(s.minimum_speed_rate_max_positive, 9);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
