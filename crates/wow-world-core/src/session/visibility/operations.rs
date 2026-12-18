@@ -1,8 +1,52 @@
 use std::sync::Arc;
 
 use crate::session::state::SessionCore;
+use wow_constants::conditions::ConditionSourceType;
 use wow_core::ObjectGuid;
+use wow_data::{AreaTableStore, ConditionEntriesByTypeStore};
 use wow_entities::WorldObject;
+
+/// Evaluate `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`, `Conversation.cpp:182-185`)
+/// against `creator` using `condition_store` or the global `CONDITION_MGR_STORE_LIKE_CPP`.
+/// Boundary: evaluates via `condition_meets_basic_like_cpp` (`WorldObject` target 0 only).
+#[must_use]
+pub fn is_conversation_line_condition_met_like_cpp(
+    condition_store: Option<&ConditionEntriesByTypeStore>,
+    area_table_store: Option<&AreaTableStore>,
+    line_id: u32,
+    creator: &WorldObject,
+) -> bool {
+    let global_store;
+    let store = match condition_store {
+        Some(store) => store,
+        None => {
+            global_store = wow_conditions::condition_mgr_store_like_cpp();
+            match global_store.as_deref() {
+                Some(store) => store,
+                None => return true,
+            }
+        }
+    };
+    let mut source_info = wow_conditions::ConditionSourceInfo::from_targets(Some(creator), None, None);
+    wow_conditions::is_object_meeting_not_grouped_conditions_like_cpp(
+        store,
+        ConditionSourceType::ConversationLine,
+        line_id,
+        &mut source_info,
+        |condition, info| {
+            wow_conditions::condition_meets_basic_like_cpp(
+                condition,
+                info,
+                |area_id, required_area_id| {
+                    area_table_store
+                        .is_some_and(|areas| areas.is_in_area_like_cpp(area_id, required_area_id))
+                },
+            )
+            .value()
+            .unwrap_or(false)
+        },
+    )
+}
 
 impl crate::session::state::SessionCatalogs {
     pub fn object_id_visibility_conditions_met_like_cpp(
