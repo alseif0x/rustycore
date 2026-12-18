@@ -33,6 +33,9 @@ impl StatementDef for WorldStatements {
                 "target_type, target_param1, target_param2, target_param3, target_param4, target_x, target_y, target_z, target_o ",
                 "FROM smart_scripts ORDER BY entryorguid, source_type, id, link",
             ),
+            Self::SEL_CREATURE_SUMMON_GROUPS => {
+                "SELECT summonerId, summonerType, groupId, entry, position_x, position_y, position_z, orientation, summonType, summonTime FROM creature_summon_groups"
+            }
             Self::DEL_GAMEOBJECT => "DELETE FROM gameobject WHERE guid = ?",
             Self::DEL_EVENT_GAMEOBJECT => "DELETE FROM game_event_gameobject WHERE guid = ?",
             Self::SEL_WORLD_SAFE_LOCS => {

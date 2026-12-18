@@ -43,6 +43,7 @@ pub(super) struct StaticDataCoreLikeCpp {
     pub creature_template_sparring_store: Arc<wow_data::CreatureTemplateSparringStoreLikeCpp>,
     pub gameobject_template_lifecycle_store: Arc<wow_data::GameObjectTemplateLifecycleStoreLikeCpp>,
     pub gameobject_override_lifecycle_store: Arc<wow_data::GameObjectOverrideLifecycleStoreLikeCpp>,
+    pub scene_template_store: Arc<wow_data::SceneTemplateStoreLikeCpp>,
     pub script_name_interner: wow_data::ScriptNameInternerLikeCpp,
     pub creature_health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
     pub difficulty_store: Arc<wow_data::DifficultyStore>,
@@ -370,7 +371,7 @@ pub(super) async fn load_like_cpp(
     )
     .await
     .context("Failed to load C++ scene_template rows")?;
-    let _scene_template_store = Arc::new(scene_template_outcome.store);
+    let scene_template_store = Arc::new(scene_template_outcome.store);
     info!(
         "Loaded {} C++ scene templates (C++ log-count bug would report {})",
         scene_template_outcome.report.rows_seen,
@@ -631,6 +632,7 @@ pub(super) async fn load_like_cpp(
         creature_template_sparring_store,
         gameobject_template_lifecycle_store,
         gameobject_override_lifecycle_store,
+        scene_template_store,
         script_name_interner,
         creature_health_rates,
         difficulty_store,

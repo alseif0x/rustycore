@@ -714,6 +714,27 @@ impl SmartScriptRuntime {
                     });
                 }
             }
+            SmartActionType::Follow => out.push(SmartActionOutput::Follow {
+                dist: p[0],
+                angle: p[1],
+                entry: p[2],
+                credit: p[3],
+                credit_type: p[4],
+                target,
+            }),
+            SmartActionType::SummonCreatureGroup => out.push(SmartActionOutput::SummonCreatureGroup {
+                group: p[0] as u8,
+                attack_invoker: p[1] != 0,
+                invoker: ctx.invoker,
+            }),
+            SmartActionType::ScenePlay => out.push(SmartActionOutput::ScenePlay {
+                scene_id: p[0],
+                target,
+            }),
+            SmartActionType::SceneCancel => out.push(SmartActionOutput::SceneCancel {
+                scene_id: p[0],
+                target,
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,

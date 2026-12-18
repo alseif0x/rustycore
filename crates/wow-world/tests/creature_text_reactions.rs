@@ -978,3 +978,6 @@ fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
 
     instance_script_clear_like_cpp(map_id, inst_a);
 }
+
+#[path = "creature_text_reactions/scene_actions.rs"]
+mod scene_actions;

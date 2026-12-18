@@ -54,6 +54,7 @@ pub mod quest_xp;
 pub mod rand_prop_points;
 pub mod reputation;
 pub mod reserved_names;
+pub mod creature_summon_groups;
 pub mod scene_template;
 pub mod script_name;
 pub mod skill;
@@ -401,6 +402,11 @@ pub use quest_item::{
 };
 pub use rand_prop_points::{RandPropPointsEntry, RandPropPointsStore};
 pub use reserved_names::ReservedNameStoreLikeCpp;
+pub use creature_summon_groups::{
+    CreatureSummonGroupRowLikeCpp, CreatureSummonGroupStoreLikeCpp,
+    SUMMONER_TYPE_CREATURE_LIKE_CPP, SUMMONER_TYPE_GAMEOBJECT_LIKE_CPP,
+    SUMMONER_TYPE_MAP_LIKE_CPP, TEMPSUMMON_MANUAL_DESPAWN_LIKE_CPP, TempSummonDataLikeCpp,
+};
 pub use scene_template::{
     SceneTemplateLikeCpp, SceneTemplateLoadOutcomeLikeCpp, SceneTemplateLoadReportLikeCpp,
     SceneTemplateRowLikeCpp, SceneTemplateStoreLikeCpp,

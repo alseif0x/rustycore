@@ -70,6 +70,9 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub phase_group_store: Option<Arc<wow_data::PhaseGroupStore>>,
     pub waypoint_paths: Option<Arc<std::collections::BTreeMap<u32, wow_movement::WaypointPath>>>,
     pub summon_templates: Option<CreatureSummonTemplateCatalogsLikeCpp>,
+    pub summon_groups: Option<Arc<wow_data::CreatureSummonGroupStoreLikeCpp>>,
+    pub scene_templates: Option<Arc<wow_data::SceneTemplateStoreLikeCpp>>,
+    pub scene_script_packages: Option<Arc<wow_data::Db2IdStore>>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -95,6 +98,9 @@ impl Default for CreatureTextCatalogsLikeCpp {
             phase_group_store: None,
             waypoint_paths: None,
             summon_templates: None,
+            summon_groups: None,
+            scene_templates: None,
+            scene_script_packages: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -131,6 +137,9 @@ impl CreatureTextCatalogsLikeCpp {
             phase_group_store: None,
             waypoint_paths: None,
             summon_templates: None,
+            summon_groups: None,
+            scene_templates: None,
+            scene_script_packages: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -218,6 +227,26 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_post_lifecycle_hook_like_cpp(mut self, hook: PostLifecycleTalksHookLikeCpp) -> Self {
         self.post_lifecycle_hook = Some(hook);
+        self
+    }
+
+    #[must_use]
+    pub fn with_summon_groups_like_cpp(
+        mut self,
+        summon_groups: Arc<wow_data::CreatureSummonGroupStoreLikeCpp>,
+    ) -> Self {
+        self.summon_groups = Some(summon_groups);
+        self
+    }
+
+    #[must_use]
+    pub fn with_scene_stores_like_cpp(
+        mut self,
+        scene_templates: Arc<wow_data::SceneTemplateStoreLikeCpp>,
+        scene_script_packages: Arc<wow_data::Db2IdStore>,
+    ) -> Self {
+        self.scene_templates = Some(scene_templates);
+        self.scene_script_packages = Some(scene_script_packages);
         self
     }
 
