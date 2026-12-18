@@ -918,3 +918,7 @@ impl PlayerStatsStore {
 #[cfg(test)]
 #[path = "stats_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stats_tests_2.rs"]
+mod tests_2;
