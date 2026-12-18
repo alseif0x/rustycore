@@ -35,9 +35,15 @@ const AURA_EXTENDED_UNIT_FLAGS_MASK: UnitFlags = UnitFlags::DISARMED
 const AURA_EXTENDED_UNIT_FLAGS2_MASK: UnitFlags2 = UnitFlags2::FEIGN_DEATH
     .union(UnitFlags2::MIRROR_IMAGE)
     .union(UnitFlags2::DISARM_OFFHAND)
-    .union(UnitFlags2::DISARM_RANGED);
+    .union(UnitFlags2::DISARM_RANGED)
+    .union(UnitFlags2::NO_ACTIONS);
 
 const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD;
+
+/// Sequential `f32` `AddPct` matching C++ `Unit::GetTotalAuraMultiplier` (`Unit.cpp:4845-4870`).
+fn apply_aura_pct_multiplier_like_cpp(multiplier: &mut f32, pct: i32) {
+    *multiplier = (*multiplier + *multiplier * (pct as f32 / 100.0_f32)).max(0.0_f32);
+}
 
 /// Aggregated state computed from a unit's active WotLK 3.4.3 aura effects.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -143,6 +149,13 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub ignore_movement_forces: bool,
     pub bonus_armor_flat_bonus: i32,
     pub prevent_durability_loss_from_combat: bool,
+    pub allow_using_gameobjects_while_mounted: bool,
+    pub disable_inertia: bool,
+    pub ignore_spell_creature_type_requirements: bool,
+    pub allow_mount_in_combat: bool,
+    pub ranged_damage_taken_multiplier: f32,
+    pub shield_block_value_multiplier: f32,
+    pub fall_damage_multiplier: f32,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -251,6 +264,13 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             ignore_movement_forces: false,
             bonus_armor_flat_bonus: 0,
             prevent_durability_loss_from_combat: false,
+            allow_using_gameobjects_while_mounted: false,
+            disable_inertia: false,
+            ignore_spell_creature_type_requirements: false,
+            allow_mount_in_combat: false,
+            ranged_damage_taken_multiplier: 1.0,
+            shield_block_value_multiplier: 1.0,
+            fall_damage_multiplier: 1.0,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -599,6 +619,31 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT => {
                 self.prevent_durability_loss_from_combat = true;
+            }
+            // Batch 15 (P2.82): MiscValue-free active C++ 3.4.3 flag/bool and exact multiplicative auras.
+            aura_types::SPELL_AURA_MOD_NO_ACTIONS => self.unit_flags2 |= UnitFlags2::NO_ACTIONS,
+            aura_types::SPELL_AURA_ALLOW_USING_GAMEOBJECTS_WHILE_MOUNTED => {
+                self.allow_using_gameobjects_while_mounted = true;
+            }
+            aura_types::SPELL_AURA_DISABLE_INERTIA => self.disable_inertia = true,
+            aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS => {
+                self.ignore_spell_creature_type_requirements = true;
+            }
+            aura_types::SPELL_AURA_ALLOW_MOUNT_IN_COMBAT => self.allow_mount_in_combat = true,
+            aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.ranged_damage_taken_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT => {
+                apply_aura_pct_multiplier_like_cpp(
+                    &mut self.shield_block_value_multiplier,
+                    base_points,
+                );
+            }
+            aura_types::SPELL_AURA_MODIFY_FALL_DAMAGE_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.fall_damage_multiplier, base_points);
             }
             _ => {}
         }

@@ -247,6 +247,28 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.bonus_armor_flat_bonus, 120);
     assert!(s.prevent_durability_loss_from_combat);
 
+    // Batch 15
+    assert!((s.ranged_damage_taken_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.shield_block_value_multiplier - 1.0_f32).abs() < 1e-6);
+    assert!((s.fall_damage_multiplier - 1.0_f32).abs() < 1e-6);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_NO_ACTIONS, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_ALLOW_USING_GAMEOBJECTS_WHILE_MOUNTED, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_DISABLE_INERTIA, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_ALLOW_MOUNT_IN_COMBAT, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, -20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 30);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MODIFY_FALL_DAMAGE_PCT, -150);
+    assert!(s.unit_flags2.contains(UnitFlags2::NO_ACTIONS));
+    assert!(s.allow_using_gameobjects_while_mounted);
+    assert!(s.disable_inertia);
+    assert!(s.ignore_spell_creature_type_requirements);
+    assert!(s.allow_mount_in_combat);
+    assert!((s.ranged_damage_taken_multiplier - 0.88_f32).abs() < 1e-5);
+    assert!((s.shield_block_value_multiplier - 1.30_f32).abs() < 1e-5);
+    assert_eq!(s.fall_damage_multiplier, 0.0_f32);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

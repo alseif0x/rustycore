@@ -204,14 +204,27 @@ pub fn quest_xp_reward_like_cpp<H: QuestSessionHostLikeCpp>(
     } else {
         0
     };
-    crate::QuestRewardCx::calculate_quest_xp_reward_like_cpp(
+    let base_xp = crate::QuestRewardCx::calculate_quest_xp_reward_like_cpp(
         state,
         xp_store,
         player_level,
         quest.reward_xp_difficulty,
         quest_level,
         quest.reward_xp_multiplier,
-    )
+    );
+    if base_xp == 0 {
+        return 0;
+    }
+    hub.core
+        .with_owned_player_like_cpp(|player| {
+            wow_world_core::session::PlayerStatAuraView::apply_quest_xp_auras_like_cpp(
+                player,
+                hub.catalogs.player_stat_aura_catalogs(),
+                base_xp,
+            )
+        })
+        .flatten()
+        .unwrap_or(base_xp)
 }
 
 pub fn quest_money_reward_like_cpp<H: QuestSessionHostLikeCpp>(

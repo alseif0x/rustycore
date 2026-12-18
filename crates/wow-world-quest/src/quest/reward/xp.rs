@@ -225,14 +225,16 @@ impl QuestRewardCx<'_> {
         } else {
             0
         };
-        Self::calculate_quest_xp_reward_like_cpp(
+        let base_xp = Self::calculate_quest_xp_reward_like_cpp(
             self.quest_state,
             self.quest_xp_store,
             player_level_for_xp,
             quest.reward_xp_difficulty,
             quest_level,
             quest.reward_xp_multiplier,
-        )
+        );
+        self.player
+            .apply_quest_xp_auras_like_cpp(self.catalogs, base_xp)
     }
 
     pub fn quest_xp_reward_allowed_like_cpp(

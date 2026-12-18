@@ -146,6 +146,42 @@ impl<'a> PlayerStatAuraView<'a> {
         )
     }
 
+    /// Apply every active `SPELL_AURA_MOD_XP_QUEST_PCT` (`291`) effect to `base_xp`
+    /// using sequential `AddPct` truncation in C++ `m_modAuras` iteration order
+    /// (`Player::GetQuestXPReward`, `Player.cpp:14550-14552`, `Util.h:72-87`, without
+    /// spell-group same-effect deduplication). Returns `Some(base_xp)` immediately when
+    /// no quest-XP aura is registered and canonical aura authority is complete.
+    pub fn apply_quest_xp_auras_like_cpp(
+        player: &wow_entities::Player,
+        catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+        base_xp: u32,
+    ) -> Option<u32> {
+        use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_QUEST_PCT;
+        let state = &player.unit().subsystems().auras;
+        if !state.persisted_player_aura_authority_complete_like_cpp()
+            || state.spell_hit_aura_authority_tombstoned_like_cpp()
+        {
+            return None;
+        }
+        let registered = state
+            .applied_aura_types
+            .get(&SPELL_AURA_MOD_XP_QUEST_PCT)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if registered.is_empty() || base_xp == 0 {
+            return Some(base_xp);
+        }
+        let (amounts, _) =
+            PlayerStatAuraView::new(state.runtime_applications_like_cpp(), catalogs?)?
+                .registered_amounts(SPELL_AURA_MOD_XP_QUEST_PCT, None, registered, false)?;
+        let mut xp = base_xp;
+        for amount in amounts {
+            let delta = (xp as f32 * (amount as f32) / 100.0_f32) as i64;
+            xp = (i64::from(xp) + delta).clamp(0, i64::from(u32::MAX)) as u32;
+        }
+        Some(xp)
+    }
+
     pub fn new(
         auras: &'a HashMap<u8, AuraApplicationLikeCpp>,
         catalogs: PlayerStatAuraCatalogs<'a>,
@@ -215,8 +251,12 @@ impl<'a> PlayerStatAuraView<'a> {
         misc_value: Option<i32>,
         applied_effects_in_registration_order: &[AppliedAuraRef],
     ) -> Option<(i32, bool)> {
-        let (amounts, any_present) =
-            self.registered_amounts(aura_type, misc_value, applied_effects_in_registration_order)?;
+        let (amounts, any_present) = self.registered_amounts(
+            aura_type,
+            misc_value,
+            applied_effects_in_registration_order,
+            true,
+        )?;
         let mut total = 0_i32;
         for amount in amounts {
             total = total.checked_add(amount)?;
@@ -230,8 +270,12 @@ impl<'a> PlayerStatAuraView<'a> {
         misc_value: Option<i32>,
         applied_effects_in_registration_order: &[AppliedAuraRef],
     ) -> Option<f32> {
-        let (amounts, _) =
-            self.registered_amounts(aura_type, misc_value, applied_effects_in_registration_order)?;
+        let (amounts, _) = self.registered_amounts(
+            aura_type,
+            misc_value,
+            applied_effects_in_registration_order,
+            true,
+        )?;
         let mut multiplier = 1.0_f32;
         for amount in amounts {
             multiplier += multiplier * (amount as f32 / 100.0_f32);
@@ -244,6 +288,7 @@ impl<'a> PlayerStatAuraView<'a> {
         aura_type: i32,
         misc_value: Option<i32>,
         applied_effects_in_registration_order: &[AppliedAuraRef],
+        dedup_same_effect: bool,
     ) -> Option<(Vec<i32>, bool)> {
         let mut expected = HashSet::new();
         for (&slot, aura) in self.auras {
@@ -306,6 +351,10 @@ impl<'a> PlayerStatAuraView<'a> {
                 .find(|represented| u32::from(represented.effect_index) == effect_index)
                 .map(|represented| represented.amount)?;
 
+            if !dedup_same_effect {
+                amounts.push(amount);
+                continue;
+            }
             let chain_store = self.catalogs.spell_chain_store?;
             let stack_rules = self.catalogs.spell_group_stack_rule_store?;
             let groups = self
