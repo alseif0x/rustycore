@@ -23,10 +23,20 @@
 //! `INSTANCE_SCRIPT_REGISTRY` at the same time, and never holds any lock across `.await` or
 //! packet delivery.
 //!
-//! **Recorded boundaries:** `SummonCreature`, `TriggerGameEvent`, and `EnterPhase` actions,
-//! `SpellStart`/`SpellGo` wire broadcast and aura application inside
-//! `execute_smart_pending_casts_like_cpp`, and one-shot spell kills on unengaged bosses remain
-//! outside this wrapper.
+//! **Recorded boundaries:**
+//! - `SummonCreature` reuses [`summon_temporary_creature_like_cpp`] (hardcoded `1000` HP, no
+//!   `CreatureTemplate` lookup, no `UpdateObject` create packet, no evade-despawn tracking).
+//! - One-shot kills on unengaged bosses (both spell kills via `died_guids_like_cpp` and melee
+//!   kills via `killed_creature`) engage-and-die in one non-nested pass while the creature stays
+//!   on `Map`, without enqueueing engage-only casts/summons for the already-dead boss.
+//! - `TriggerGameEvent` (e.g. Patchwerk `10286`) is C++ `GameEvents::Trigger`
+//!   (`ZoneScript::ProcessEvent` / `ScriptMgr::OnEventTrigger` / timed criteria, `GameEventSender.cpp:28-72`),
+//!   not `GameEventMgr::StartEvent` (`wow-game-events`); no canonical `ProcessEvent` sink exists yet.
+//! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
+//! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
+//!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
+//!   GCD flags in `CreatureAggroConfigLikeCpp`, and `RecipientRule::NearbyVisibleDurableSpellCast`
+//!   visibility/full-log routing are not carried by `PostLifecycleTalksHookLikeCpp`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -41,7 +51,7 @@ use wow_world_creature::{
     CreatureTextSpeakerLikeCpp, MapPlayerCombatCallback, NativePlayerDeathFailure,
     PostLifecycleTalksHookLikeCpp, SharedCreatureExecutionLeaseLikeCpp,
     SmartScriptPendingCastLikeCpp, creature_ai_talk_like_cpp,
-    execute_smart_pending_casts_like_cpp,
+    execute_smart_pending_casts_like_cpp, summon_temporary_creature_like_cpp,
 };
 use wow_world_instances::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp, BossEncounterActionLikeCpp,
@@ -261,10 +271,43 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
                         invoker_guid,
                     });
                 }
-                BossEncounterActionLikeCpp::SummonCreature { .. }
-                | BossEncounterActionLikeCpp::TriggerGameEvent { .. }
-                | BossEncounterActionLikeCpp::EnterPhase { .. }
-                | BossEncounterActionLikeCpp::SetInstanceBossState { .. } => {}
+                BossEncounterActionLikeCpp::SummonCreature { entry, count } => {
+                    if entry == 0 || count == 0 {
+                        continue;
+                    }
+                    for _ in 0..count {
+                        let _ = summon_temporary_creature_like_cpp(
+                            &mut map_guard,
+                            map_id,
+                            instance_id,
+                            guid,
+                            entry,
+                            None,
+                            0,
+                            true,
+                            None,
+                        );
+                    }
+                }
+                BossEncounterActionLikeCpp::TriggerGameEvent { event_id } => {
+                    tracing::debug!(
+                        map_id,
+                        instance_id,
+                        %guid,
+                        event_id,
+                        "boss encounter TriggerGameEvent deferred (requires GameEvents::Trigger / ZoneScript::ProcessEvent)"
+                    );
+                }
+                BossEncounterActionLikeCpp::EnterPhase { phase } => {
+                    tracing::trace!(
+                        map_id,
+                        instance_id,
+                        %guid,
+                        phase,
+                        "boss encounter EnterPhase transition applied on state machine"
+                    );
+                }
+                BossEncounterActionLikeCpp::SetInstanceBossState { .. } => {}
             }
         }
         if !pending_casts.is_empty() {
@@ -351,7 +394,7 @@ fn drive_boss_encounter_events_like_cpp(
 
     // 1. Snapshot active keys before locking `MapManager` (no nested mutexes).
     let active_before: HashSet<ActiveBossEncounterKeyLikeCpp> =
-        if diff_ms > 0 && !admitted_creatures.is_empty() {
+        if !dead_set.is_empty() || (diff_ms > 0 && !admitted_creatures.is_empty()) {
             registry
                 .lock()
                 .ok()
@@ -363,8 +406,10 @@ fn drive_boss_encounter_events_like_cpp(
 
     // 2. Snapshot creature entries/difficulties/HP% under a single short `MapManager` lock.
     let mut engage_snaps: Vec<(u16, u32, ObjectGuid, u32, RaidDifficultyLikeCpp)> = Vec::new();
+    let mut one_shot_dead_snaps: HashMap<ActiveBossEncounterKeyLikeCpp, (u32, RaidDifficultyLikeCpp)> =
+        HashMap::new();
     let mut tick_snaps: Vec<(u16, u32, ObjectGuid, u8)> = Vec::new();
-    if (!engages.is_empty() || !active_before.is_empty())
+    if (!engages.is_empty() || !active_before.is_empty() || !dead_set.is_empty())
         && let Ok(map_guard) = manager.lock()
     {
         let mut seen_engages: HashSet<ActiveBossEncounterKeyLikeCpp> = HashSet::new();
@@ -400,6 +445,23 @@ fn drive_boss_encounter_events_like_cpp(
                     ((u128::from(data.health) * 100) / u128::from(data.max_health)).min(100) as u8
                 };
                 tick_snaps.push((map_id, instance_id, guid, hp_pct));
+            }
+        }
+        for &(map_id, instance_id, guid) in &dead_set {
+            let key = (map_id, instance_id, guid);
+            if active_before.contains(&key) {
+                continue;
+            }
+            if let Some(entry) = map_guard.find_map(u32::from(map_id), instance_id)
+                && let Some(creature) = entry.map().get_typed_creature(guid)
+            {
+                one_shot_dead_snaps.insert(
+                    key,
+                    (
+                        creature.entry(),
+                        raid_difficulty_from_map_like_cpp(entry.difficulty()),
+                    ),
+                );
             }
         }
     }
@@ -452,7 +514,22 @@ fn drive_boss_encounter_events_like_cpp(
         }
     }
     for (map_id, instance_id, guid) in dead_set {
-        if let Some(res) = die_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid) {
+        let mut death_res = die_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid);
+        if death_res.is_none()
+            && let Some(&(npc_entry, difficulty)) =
+                one_shot_dead_snaps.get(&(map_id, instance_id, guid))
+        {
+            let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
+            if engage_active_boss_encounter_like_cpp(
+                registry, map_id, instance_id, guid, npc_entry, difficulty,
+            )
+            .is_some()
+            {
+                // Intentionally skip enqueueing engage-only casts/summons for an already-dead boss.
+                death_res = die_active_boss_encounter_like_cpp(registry, map_id, instance_id, guid);
+            }
+        }
+        if let Some(res) = death_res {
             summary.died += 1;
             for persist_map_id in res.maps_to_persist {
                 summary.maps_to_persist.push((persist_map_id, instance_id));
@@ -523,6 +600,7 @@ mod tests {
         loken.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
         loken.unit_mut().set_max_health(1_000);
         loken.unit_mut().set_health(500);
+        loken.set_faction(14);
         loken.unit_mut().set_attacking(Some(target_guid));
 
         let mut target = Creature::new(false);
@@ -621,6 +699,92 @@ mod tests {
         .await;
         assert_eq!(saved, 1);
         assert_eq!(port.0.load(Ordering::SeqCst), 1);
+
+        instance_script_clear_like_cpp(map_id, instance_id);
+    }
+
+    #[test]
+    fn boss_encounter_dispatch_summons_adds_and_completes_oneshot_unengaged_boss_kills() {
+        let map_id = INSTANCE_MAP_HALLS_OF_LIGHTNING_LIKE_CPP;
+        let instance_id = 60_279;
+        let loken_guid = ObjectGuid::create_creature_like_cpp(1, map_id, NPC_LOKEN_LIKE_CPP, 10);
+        let trash_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 1001, 11);
+        let victim_guid = ObjectGuid::create_player(1, 500);
+        instance_script_clear_like_cpp(map_id, instance_id);
+
+        let mut raw_manager = MapManager::new(300_000, 10);
+        let mut loken = Creature::new(false);
+        loken.unit_mut().world_mut().object_mut().create(loken_guid);
+        loken.unit_mut().world_mut().object_mut().set_entry(NPC_LOKEN_LIKE_CPP);
+        loken.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+        loken.set_faction(14);
+        loken.unit_mut().set_attacking(Some(victim_guid));
+
+        let mut trash = Creature::new(false);
+        trash.unit_mut().world_mut().object_mut().create(trash_guid);
+        trash.unit_mut().world_mut().object_mut().set_entry(1001);
+        trash.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+
+        let map_entry = raw_manager.create_world_map(u32::from(map_id), instance_id);
+        map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec")).expect("add");
+        map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(trash).expect("rec")).expect("add");
+        let manager: SharedCanonicalMapManager = Arc::new(Mutex::new(raw_manager));
+
+        // 1. SummonCreature spawns `count` adds inheriting faction and attacking boss victim;
+        //    TriggerGameEvent & EnterPhase consume cleanly without spawning or delivering.
+        let catalogs = CreatureTextCatalogsLikeCpp::default();
+        let (deliveries, casts) = collect_boss_encounter_action_deliveries_like_cpp(
+            &catalogs,
+            &manager,
+            &Vec::new,
+            None,
+            vec![
+                (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::SummonCreature { entry: 99_901, count: 2 }),
+                (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_286 }),
+                (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::EnterPhase { phase: 2 }),
+            ],
+        );
+        assert!(deliveries.is_empty());
+        assert_eq!(casts, 0);
+        {
+            let guard = manager.lock().unwrap();
+            let map = guard.find_map(u32::from(map_id), instance_id).unwrap().map();
+            let nearby = map.nearby_cell_guids_like_cpp(0.0, 0.0, 10.0);
+            let adds: Vec<_> = nearby
+                .grid
+                .creatures
+                .iter()
+                .filter_map(|&g| map.get_typed_creature(g))
+                .filter(|c| c.entry() == 99_901)
+                .collect();
+            assert_eq!(adds.len(), 2);
+            for add in adds {
+                assert_eq!(add.faction(), 14);
+                assert_eq!(add.unit().attacking(), Some(victim_guid));
+            }
+        }
+
+        // 2. One-shot kill on unengaged non-boss leaves registry empty and persists nothing.
+        let registry = Mutex::new(ActiveBossEncounterRegistryLikeCpp::new());
+        let trash_key = (map_id, instance_id, trash_guid);
+        let s_trash = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[trash_key], &[], 0, false);
+        assert_eq!(s_trash.died, 0);
+        assert!(s_trash.maps_to_persist.is_empty());
+        assert!(registry.lock().unwrap().is_empty());
+
+        // 3. One-shot kill on unengaged boss engages-and-dies in one pass, persists once, and clears registry.
+        let boss_key = (map_id, instance_id, loken_guid);
+        let s_one_shot = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[boss_key], &[], 0, false);
+        assert_eq!(s_one_shot.died, 1);
+        assert_eq!(s_one_shot.maps_to_persist, vec![(map_id, instance_id)]);
+        assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 1 << 3);
+        assert!(registry.lock().unwrap().is_empty());
+
+        // 4. Duplicate one-shot death on already-Done boss does not emit duplicate persistence.
+        let s_again = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[boss_key], &[], 0, false);
+        assert_eq!(s_again.died, 1);
+        assert!(s_again.maps_to_persist.is_empty());
+        assert!(registry.lock().unwrap().is_empty());
 
         instance_script_clear_like_cpp(map_id, instance_id);
     }
