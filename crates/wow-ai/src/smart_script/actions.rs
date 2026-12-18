@@ -329,6 +329,35 @@ pub enum SmartActionOutput {
     SetUninteractible {
         uninteractible: bool,
     },
+    SetIngamePhaseId {
+        phase_id: u32,
+        apply: bool,
+        target: SmartTargetSpec,
+    },
+    PlayMovie {
+        movie_id: u32,
+        target: SmartTargetSpec,
+    },
+    EnableTempGObj {
+        duration: u32,
+        target: SmartTargetSpec,
+    },
+    SetMovementSpeed {
+        move_type: u32,
+        speed: f32,
+        target: SmartTargetSpec,
+    },
+    PlaySpellVisualKit {
+        kit_id: i32,
+        kit_type: i32,
+        duration: u32,
+        target: SmartTargetSpec,
+    },
+    OverrideWeather {
+        zone_id: u32,
+        weather_id: u32,
+        intensity: f32,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],
@@ -843,6 +872,44 @@ impl SmartScriptRuntime {
                     uninteractible: p[0] != 0,
                 })
             }
+            // C++ SmartScript.cpp:1098 checks `apply == 1` strictly (not `!= 0`).
+            SmartActionType::SetIngamePhaseId => out.push(SmartActionOutput::SetIngamePhaseId {
+                phase_id: p[0],
+                apply: p[1] == 1,
+                target,
+            }),
+            SmartActionType::PlayMovie => out.push(SmartActionOutput::PlayMovie {
+                movie_id: p[0],
+                target,
+            }),
+            SmartActionType::EnableTempGObj => out.push(SmartActionOutput::EnableTempGObj {
+                duration: p[0],
+                target,
+            }),
+            SmartActionType::SetMovementSpeed => {
+                // C++ SmartScript.cpp:2329: integer + fraction / 10^(floor(log10(max(1, fraction))) + 1).
+                let frac = p[2] as f32;
+                let digits = (p[2].max(1) as f32).log10().floor() + 1.0;
+                let speed = p[1] as f32 + frac / 10_f32.powf(digits);
+                out.push(SmartActionOutput::SetMovementSpeed {
+                    move_type: p[0],
+                    speed,
+                    target,
+                });
+            }
+            SmartActionType::PlaySpellVisualKit => {
+                out.push(SmartActionOutput::PlaySpellVisualKit {
+                    kit_id: p[0] as i32,
+                    kit_type: p[1] as i32,
+                    duration: p[2],
+                    target,
+                })
+            }
+            SmartActionType::OverrideWeather => out.push(SmartActionOutput::OverrideWeather {
+                zone_id: p[0],
+                weather_id: p[1],
+                intensity: p[2] as f32,
+            }),
             _ => out.push(SmartActionOutput::UnhandledAction {
                 action_type: holder.action_type,
                 params: p,
