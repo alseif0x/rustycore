@@ -120,7 +120,9 @@ mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
 mod smart_script_go_and_world_actions;
+mod smart_script_pending_casts;
 mod smart_script_runtime;
+mod smart_script_summon;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
@@ -142,10 +144,10 @@ pub use smart_script_go_and_world_actions::{
     SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
     SmartScriptPendingTeleportLikeCpp,
 };
-pub use smart_script_world_actions::{
+pub use smart_script_pending_casts::{
     SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
-    summon_temporary_creature_like_cpp,
 };
+pub use smart_script_summon::summon_temporary_creature_like_cpp;
 pub use smart_script_waypoints_and_gossip::{
     SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP, SmartGossipDispatchOutcomeLikeCpp,
     SmartWaypointNodeLikeCpp, SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp,
