@@ -11,17 +11,45 @@ pub struct AchievementProgress {
 
 impl AchievementProgress {
     fn write_through_elapsed(&self, pkt: &mut WorldPacket) {
+        self.write_through_elapsed_with_flags(pkt, 0, 0);
+    }
+
+    fn write_through_elapsed_with_flags(
+        &self,
+        pkt: &mut WorldPacket,
+        flags: u32,
+        elapsed_secs: i64,
+    ) {
         pkt.write_uint32(self.id);
         pkt.write_uint64(self.quantity);
         pkt.write_packed_guid(&self.player);
         pkt.write_uint32(0); // Unused_10_1_5
-        pkt.write_uint32(0); // Untimed criterion flags
+        pkt.write_uint32(flags);
         pkt.write_uint32(self.packed_date);
-        pkt.write_int64(0); // Duration<Seconds, int64>
+        pkt.write_int64(elapsed_secs); // Duration<Seconds, int64>
     }
 }
 
 pub struct CriteriaUpdate(pub AchievementProgress);
+
+impl CriteriaUpdate {
+    /// Serialize `SMSG_CRITERIA_UPDATE` with explicit timed-criterion `flags` and
+    /// `elapsed_secs` (`AchievementMgr.cpp:561-599`: `flags = 1` when `timedCompleted`
+    /// is true on `StartCriteria`, `elapsed_secs = 0`, `CreationTime = 0`).
+    #[must_use]
+    pub fn to_timed_bytes_like_cpp(
+        progress: AchievementProgress,
+        flags: u32,
+        elapsed_secs: i64,
+    ) -> Vec<u8> {
+        let mut pkt = WorldPacket::new_server(ServerOpcodes::CriteriaUpdate);
+        progress.write_through_elapsed_with_flags(&mut pkt, flags, elapsed_secs);
+        pkt.write_int64(0);
+        pkt.write_bit(false);
+        pkt.flush_bits();
+        pkt.into_data()
+    }
+}
 
 impl ServerPacket for CriteriaUpdate {
     const OPCODE: ServerOpcodes = ServerOpcodes::CriteriaUpdate;
@@ -31,6 +59,21 @@ impl ServerPacket for CriteriaUpdate {
         pkt.write_int64(0); // CriteriaUpdate::CreationTime is Timestamp<int64>.
         pkt.write_bit(false);
         pkt.flush_bits();
+    }
+}
+
+/// C++ `WorldPackets::Achievement::CriteriaDeleted` (`SMSG_CRITERIA_DELETED`, `0x26e7`,
+/// `AchievementPackets.cpp:115-120`, `CONNECTION_TYPE_INSTANCE`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CriteriaDeleted {
+    pub criteria_id: u32,
+}
+
+impl ServerPacket for CriteriaDeleted {
+    const OPCODE: ServerOpcodes = ServerOpcodes::CriteriaDeleted;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.criteria_id);
     }
 }
 
@@ -427,5 +470,31 @@ mod tests {
             ServerOpcodes::GuildAchievementMembers as u16
         );
         assert!(members.len() > crit_del.len() + 4);
+    }
+
+    #[test]
+    fn criteria_deleted_and_timed_criteria_update_match_cpp_54261() {
+        let del = CriteriaDeleted { criteria_id: 7_264 }.to_bytes();
+        assert_eq!(del.len(), 6);
+        assert_eq!(
+            u16::from_le_bytes([del[0], del[1]]),
+            ServerOpcodes::CriteriaDeleted as u16
+        );
+        assert_eq!(u32::from_le_bytes([del[2], del[3], del[4], del[5]]), 7_264);
+
+        let progress = AchievementProgress {
+            id: 7_264,
+            quantity: 0,
+            player: ObjectGuid::EMPTY, // 2-byte packed GUID
+            packed_date: 0x0102_0304,
+        };
+        let untimed = CriteriaUpdate(progress).to_bytes();
+        let timed = CriteriaUpdate::to_timed_bytes_like_cpp(progress, 1, 15);
+        assert_eq!(timed.len(), untimed.len());
+        assert_eq!(CriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0), untimed);
+        // Layout: 2B opcode + 4B id + 8B qty + 2B empty guid + 4B unused = offset 20 -> 4B flags, 4B date, 8B elapsed.
+        assert_eq!(u32::from_le_bytes(timed[20..24].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(timed[24..28].try_into().unwrap()), 0x0102_0304);
+        assert_eq!(i64::from_le_bytes(timed[28..36].try_into().unwrap()), 15);
     }
 }

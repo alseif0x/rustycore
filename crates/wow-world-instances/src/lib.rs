@@ -396,13 +396,15 @@ pub use instance_script::{
     EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
     InstanceDoorRuleLikeCpp, InstanceGameEventTriggerOutcomeLikeCpp, InstanceScriptStateLikeCpp,
     SetBossStateOutcomeLikeCpp, instance_script_apply_smart_inst_data_like_cpp,
+    instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
     instance_script_award_encounter_achievements_on_map_like_cpp, instance_script_clear_like_cpp,
     instance_script_completed_encounters_mask_like_cpp,
     instance_script_ensure_registered_like_cpp,
     instance_script_player_timed_criteria_remaining_ms_like_cpp,
     instance_script_register_door_on_map_like_cpp, instance_script_register_like_cpp,
     instance_script_set_boss_state_like_cpp, instance_script_set_boss_state_on_map_like_cpp,
-    instance_script_set_data_like_cpp, instance_script_trigger_game_event_like_cpp,
+    instance_script_set_data_like_cpp, instance_script_tick_all_timed_criteria_like_cpp,
+    instance_script_trigger_game_event_like_cpp,
     instance_script_triggered_events_like_cpp,
 };
 pub use instance_script_persistence::{

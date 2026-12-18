@@ -165,11 +165,29 @@ fn criteria_tree_evaluates_all_operators_faction_gates_meta_cascade_and_timers()
 
     // Timed criteria start / tick / expire.
     let mut timer = TimedCriteriaTrackerLikeCpp::default();
+    assert!(timer.is_empty());
     assert_eq!(timer.start_event_like_cpp(&cat, 5, 1107, 0), vec![101]);
+    assert!(!timer.is_empty());
     assert_eq!(timer.remaining_ms(101), Some(60_000));
     assert!(timer.tick_like_cpp(30_000).is_empty());
     assert_eq!(timer.tick_like_cpp(30_000), vec![101]);
     assert_eq!(timer.remaining_ms(101), None);
+    assert!(timer.is_empty());
+
+    // CriteriaHandler.cpp:895: untimed criteria (`start_timer_secs == 0`) are not started.
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 104,
+        criteria_type: CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+        asset: 1107,
+        start_event: 5,
+        start_asset: 1107,
+        start_timer_secs: 0,
+        fail_event: 0,
+        fail_asset: 0,
+        reset_on_start: true,
+    });
+    assert_eq!(timer.start_event_like_cpp(&cat, 5, 1107, 0), vec![101]);
+    assert_eq!(timer.remaining_ms(104), None);
 }
 
 #[test]

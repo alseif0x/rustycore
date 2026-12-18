@@ -151,3 +151,62 @@ fn encounter_completion_awards_criteria_tree_achievements_to_map_players() {
     assert_eq!(awarded[0].0, p_guid);
     assert_eq!(awarded[0].1.achievements_earned, vec![4530]);
 }
+
+#[test]
+fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
+    use wow_world_core::session::CriteriaEntryLikeCpp;
+
+    let mut catalog = CriteriaTreeCatalogLikeCpp::new();
+    catalog.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 8101,
+        criteria_type: CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+        asset: 1118,
+        start_event: CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
+        start_asset: 20_001,
+        start_timer_secs: 10,
+        fail_event: CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP,
+        fail_asset: 20_002,
+        reset_on_start: true,
+    });
+    let mut script = InstanceScriptStateLikeCpp::new_like_cpp(533, 9876, [b'N', b'X'], 2);
+    script.add_door_rule_like_cpp(InstanceDoorRuleLikeCpp {
+        go_entry: 181_126,
+        boss_id: 0,
+        behavior: EncounterDoorBehaviorLikeCpp::OpenWhenDone,
+    });
+    let door_guid = ObjectGuid::create_gameobject_like_cpp(1, 0, 181_126, 44);
+    let _ = script.register_door_guid_like_cpp(181_126, door_guid);
+    let p1 = ObjectGuid::create_player(1, 701);
+    let p2 = ObjectGuid::create_player(1, 702);
+
+    let start = script.trigger_game_event_like_cpp(20_001, None, &[p1, p2], Some(&catalog));
+    assert_eq!(start.started_criteria_count, 2);
+    assert_eq!(start.started_criteria, vec![(p1, 8101), (p2, 8101)]);
+
+    let fail = script.trigger_game_event_like_cpp(20_002, Some(p1), &[], Some(&catalog));
+    assert_eq!(fail.failed_criteria, vec![(p1, 8101)]);
+    assert!(!script.player_timed_criteria.contains_key(&p1));
+
+    assert!(script.tick_timed_criteria_like_cpp(4_000).is_empty());
+    assert_eq!(script.tick_timed_criteria_like_cpp(6_000), vec![(p2, 8101)]);
+    assert!(script.player_timed_criteria.is_empty());
+
+    // Re-start for global registry tick + door-guid smart inst data helper.
+    let _ = script.trigger_game_event_like_cpp(20_001, Some(p1), &[], Some(&catalog));
+    instance_script_register_like_cpp(script);
+    assert_eq!(
+        instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 3, 99, false),
+        Some(Vec::new())
+    );
+    assert_eq!(
+        instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 3, true),
+        Some(vec![(door_guid, true)])
+    );
+    let expired = instance_script_tick_all_timed_criteria_like_cpp(10_000);
+    assert!(expired.contains(&(p1, 8101)));
+    assert_eq!(
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(533, 9876, p1, 8101),
+        None
+    );
+    instance_script_clear_like_cpp(533, 9876);
+}

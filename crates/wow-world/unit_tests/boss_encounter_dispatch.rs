@@ -386,12 +386,108 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
             target_guid: Some(loken_guid),
         });
     let hook = boss_encounter_post_lifecycle_hook_like_cpp();
-    let _ = hook(&catalogs, &manager, &Vec::new, None, 0, Some(&smart));
+    let scans = std::sync::atomic::AtomicUsize::new(0);
+    let counting_snapshot = || {
+        scans.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Vec::new()
+    };
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 0, Some(&smart));
+    assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
         instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
         Some(180_000)
     );
     assert!(instance_script_triggered_events_like_cpp(map_id, instance_id).contains(&(10_286, Some(other_player))));
+
+    // 5. Quiet tick with no expiration does not scan recipients; expiration tick clears and scans once.
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 1_000, None);
+    assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        Some(179_000)
+    );
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 179_000, None);
+    assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        None
+    );
+
+    // 6. SmartAI `instance_data_events` (`SetInstData`, skipping `guid.is_some()`) and `pending_casts` drain cleanly.
+    let caster_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 99_910, 501);
+    let victim_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 99_911, 502);
+    {
+        let mut g = manager.lock().unwrap();
+        let m = g.find_map_mut(u32::from(map_id), instance_id).unwrap().map_mut();
+        for (cg, entry, hp) in [(caster_guid, 99_910, 500), (victim_guid, 99_911, 300)] {
+            let mut c = wow_entities::Creature::new(false);
+            c.unit_mut().world_mut().object_mut().create(cg);
+            c.unit_mut().world_mut().object_mut().set_entry(entry);
+            c.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+            c.unit_mut().set_max_health(hp);
+            c.unit_mut().set_health(hp);
+            m.add_map_object_record_to_map_like_cpp(wow_entities::MapObjectRecord::new_creature(c).unwrap()).unwrap();
+        }
+    }
+    let mut spells = wow_data::SpellStore::new();
+    spells.insert(
+        77_001,
+        wow_data::SpellInfo {
+            spell_id: 77_001,
+            cast_time_ms: 0,
+            cooldown_ms: 0,
+            recovery_time_ms: 0,
+            effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+            effect_base_points: 75,
+            effect_bonus_coefficient: 0.0,
+            aura_type: None,
+            display_flags: 0,
+            requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: vec![wow_data::SpellEffectInfo {
+                effect_index: 0,
+                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+                effect_base_points: 75,
+                ..Default::default()
+            }],
+        },
+    );
+    let catalogs_with_spells = catalogs.with_spell_store_like_cpp(Arc::new(spells));
+    let mut smart2 = wow_world_creature::SmartScriptTickSummaryLikeCpp::default();
+    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id,
+        instance_id,
+        field: 1,
+        data: 3,
+        is_boss_state: true,
+        guid: None,
+    });
+    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
+        map_id,
+        instance_id,
+        field: 2,
+        data: 3,
+        is_boss_state: true,
+        guid: Some(loken_guid),
+    });
+    smart2.pending_casts.push(SmartScriptPendingCastLikeCpp {
+        map_id,
+        instance_id,
+        caster_guid,
+        spell_id: 77_001,
+        cast_flags: 0,
+        self_cast: false,
+        invoker_cast: true,
+        invoker_guid: Some(victim_guid),
+    });
+    let _ = hook(&catalogs_with_spells, &manager, &counting_snapshot, None, 0, Some(&smart2));
+    assert_eq!(
+        manager.lock().unwrap().find_map(u32::from(map_id), instance_id).unwrap().map().get_typed_creature(victim_guid).unwrap().unit().data().health,
+        225
+    );
+    let mask = wow_world_instances::instance_script_completed_encounters_mask_like_cpp(map_id, instance_id);
+    assert_ne!(mask & (1 << 1), 0);
+    assert_eq!(mask & (1 << 2), 0);
 
     instance_script_clear_like_cpp(map_id, instance_id);
 }

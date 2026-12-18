@@ -26,10 +26,12 @@ pub const CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP: u8 = 14;
 const MAX_RECORDED_INSTANCE_GAME_EVENTS_LIKE_CPP: usize = 1_024;
 
 /// Summary of `InstanceScript::TriggerGameEvent` timed-criteria transitions.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct InstanceGameEventTriggerOutcomeLikeCpp {
     pub failed_criteria_count: usize,
     pub started_criteria_count: usize,
+    pub failed_criteria: Vec<(ObjectGuid, u32)>,
+    pub started_criteria: Vec<(ObjectGuid, u32)>,
 }
 
 /// C++ `EncounterState` (`InstanceScript.h:68-76`).
@@ -211,17 +213,23 @@ impl InstanceScriptStateLikeCpp {
         }
         let mut apply_to_player = |player_guid: ObjectGuid| {
             let tracker = self.player_timed_criteria.entry(player_guid).or_default();
-            outcome.failed_criteria_count += tracker
-                .fail_event_like_cpp(catalog, CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP, event_id)
-                .len();
-            outcome.started_criteria_count += tracker
-                .start_event_like_cpp(
-                    catalog,
-                    CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
-                    event_id,
-                    0,
-                )
-                .len();
+            for cid in tracker.fail_event_like_cpp(
+                catalog,
+                CRITERIA_FAIL_EVENT_SEND_EVENT_LIKE_CPP,
+                event_id,
+            ) {
+                outcome.failed_criteria_count += 1;
+                outcome.failed_criteria.push((player_guid, cid));
+            }
+            for cid in tracker.start_event_like_cpp(
+                catalog,
+                CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
+                event_id,
+                0,
+            ) {
+                outcome.started_criteria_count += 1;
+                outcome.started_criteria.push((player_guid, cid));
+            }
         };
         match source {
             None => {
@@ -234,7 +242,24 @@ impl InstanceScriptStateLikeCpp {
             Some(player_guid) if player_guid.is_player() => apply_to_player(player_guid),
             Some(_) => {}
         }
+        self.player_timed_criteria.retain(|_, tracker| !tracker.is_empty());
         outcome
+    }
+
+    /// Advance all active player timed criteria by `diff_ms` and prune empty trackers.
+    /// Returns expired `(player_guid, criteria_id)` pairs (`CriteriaHandler::UpdateTimedCriteria`).
+    pub fn tick_timed_criteria_like_cpp(&mut self, diff_ms: u32) -> Vec<(ObjectGuid, u32)> {
+        if diff_ms == 0 || self.player_timed_criteria.is_empty() {
+            return Vec::new();
+        }
+        let mut expired = Vec::new();
+        self.player_timed_criteria.retain(|&player_guid, tracker| {
+            for cid in tracker.tick_like_cpp(diff_ms) {
+                expired.push((player_guid, cid));
+            }
+            !tracker.is_empty()
+        });
+        expired
     }
 
     /// C++ `InstanceScript::AddDoor` (`InstanceScript.cpp:176-205`): tracks a live spawned
@@ -661,6 +686,57 @@ pub fn instance_script_set_data_like_cpp(
 /// the registered `InstanceScript`. Returns `Some(door_states)` when a script
 /// was registered and handled (`door_states` non-empty on boss transitions with
 /// door rules), or `None` when no script is registered or boss state is invalid.
+/// Apply one `SMART_ACTION_SET_INST_DATA` event and resolve affected door GUIDs under
+/// a single short `INSTANCE_SCRIPT_REGISTRY` lock (caller must NOT hold `MapManager`).
+#[must_use]
+pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    field: u32,
+    data: u32,
+    is_boss_state: bool,
+) -> Option<Vec<(ObjectGuid, bool)>> {
+    let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+    let script = reg.get_mut(&(map_id, instance_id))?;
+    if is_boss_state {
+        let state = EncounterStateLikeCpp::from_u32(data)?;
+        let outcome = script.set_boss_state_like_cpp(field, state);
+        let mut updates = Vec::new();
+        for &(go_entry, is_open) in &outcome.door_states {
+            if let Some(guids) = script.door_guids.get(&go_entry) {
+                for &g in guids {
+                    updates.push((g, is_open));
+                }
+            }
+        }
+        Some(updates)
+    } else {
+        script.set_data_like_cpp(field, data);
+        Some(Vec::new())
+    }
+}
+
+/// Advance timed criteria across every registered `InstanceScript` by `diff_ms` under
+/// one short lock (caller must NOT hold `MapManager`).
+#[must_use]
+pub fn instance_script_tick_all_timed_criteria_like_cpp(
+    diff_ms: u32,
+) -> Vec<(ObjectGuid, u32)> {
+    if diff_ms == 0 {
+        return Vec::new();
+    }
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return Vec::new();
+    };
+    let mut expired = Vec::new();
+    for script in reg.values_mut() {
+        if !script.player_timed_criteria.is_empty() {
+            expired.extend(script.tick_timed_criteria_like_cpp(diff_ms));
+        }
+    }
+    expired
+}
+
 pub fn instance_script_apply_smart_inst_data_like_cpp(
     map_id: u16,
     instance_id: u32,

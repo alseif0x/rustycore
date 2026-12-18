@@ -587,12 +587,14 @@ impl TimedCriteriaTrackerLikeCpp {
             let Some(entry) = catalog.criteria(cid) else {
                 continue;
             };
-            let limit_ms = if entry.start_timer_secs > 0 {
-                entry.start_timer_secs.saturating_mul(1_000)
-            } else {
-                u32::MAX
+            // C++ `CriteriaHandler::StartCriteria` (`CriteriaHandler.cpp:895`): skip untimed (`StartTimer == 0`).
+            if entry.start_timer_secs == 0 {
+                continue;
             }
-            .saturating_sub(time_lost_ms);
+            let limit_ms = entry
+                .start_timer_secs
+                .saturating_mul(1_000)
+                .saturating_sub(time_lost_ms);
             if self.active_ms.contains_key(&cid) && !entry.reset_on_start {
                 continue;
             }
@@ -636,6 +638,11 @@ impl TimedCriteriaTrackerLikeCpp {
     #[must_use]
     pub fn remaining_ms(&self, criteria_id: u32) -> Option<u32> {
         self.active_ms.get(&criteria_id).copied()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.active_ms.is_empty()
     }
 }
 
