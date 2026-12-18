@@ -5,8 +5,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use super::driver::drive_boss_encounter_events_like_cpp;
 use super::*;
 use wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE;
+use wow_world_creature::SmartScriptInstanceDataEventLikeCpp;
 use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_persistence::{
@@ -391,7 +393,8 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         scans.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Vec::new()
     };
-    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 0, Some(&smart));
+    let mut dirty = Vec::new();
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 0, Some(&smart), &mut dirty);
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
         instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
@@ -400,13 +403,13 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     assert!(instance_script_triggered_events_like_cpp(map_id, instance_id).contains(&(10_286, Some(other_player))));
 
     // 5. Quiet tick with no expiration does not scan recipients; expiration tick clears and scans once.
-    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 1_000, None);
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 1_000, None, &mut dirty);
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
         instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
         Some(179_000)
     );
-    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 179_000, None);
+    let _ = hook(&catalogs, &manager, &counting_snapshot, None, 179_000, None, &mut dirty);
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 2);
     assert_eq!(
         instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
@@ -480,7 +483,7 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         invoker_cast: true,
         invoker_guid: Some(victim_guid),
     });
-    let _ = hook(&catalogs_with_spells, &manager, &counting_snapshot, None, 0, Some(&smart2));
+    let _ = hook(&catalogs_with_spells, &manager, &counting_snapshot, None, 0, Some(&smart2), &mut dirty);
     assert_eq!(
         manager.lock().unwrap().find_map(u32::from(map_id), instance_id).unwrap().map().get_typed_creature(victim_guid).unwrap().unit().data().health,
         225

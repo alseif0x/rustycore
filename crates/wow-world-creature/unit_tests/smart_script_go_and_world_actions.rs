@@ -687,3 +687,72 @@ fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_
     ).is_none());
     assert_eq!(state.get(0, 0, other_guid).unwrap().stored_targets(4), &[player_guid]);
 }
+
+#[test]
+fn p2_93_set_inst_data64_resolves_creature_search_targets_and_excludes_self() {
+    use crate::smart_script_world_actions::execute_world_smart_action_like_cpp;
+    use crate::{CreatureSmartScriptRuntimeStateLikeCpp, CreatureTextCatalogsLikeCpp};
+    let mut manager = MapManager::new(300_000, 10);
+    let src = ObjectGuid::create_creature_like_cpp(0, 533, 9300, 1);
+    let near_alive = ObjectGuid::create_creature_like_cpp(0, 533, 9301, 2);
+    let far_alive = ObjectGuid::create_creature_like_cpp(0, 533, 9301, 3);
+    let near_dead = ObjectGuid::create_creature_like_cpp(0, 533, 9301, 4);
+    let by_spawn = ObjectGuid::create_creature_like_cpp(0, 533, 9302, 77);
+    let mk = |guid: ObjectGuid, entry: u32, spawn_id: u64, x: f32, alive: bool| {
+        let mut c = Creature::new(false);
+        c.unit_mut().world_mut().object_mut().create(guid);
+        c.unit_mut().world_mut().object_mut().set_entry(entry);
+        c.unit_mut().world_mut().set_map(533, 12).unwrap();
+        c.unit_mut().world_mut().relocate(Position::new(x, 0.0, 0.0, 0.0));
+        c.set_spawn_id(spawn_id);
+        c.unit_mut().set_max_health(100);
+        c.unit_mut().set_health(if alive { 100 } else { 0 });
+        MapObjectRecord::new_creature(c).unwrap()
+    };
+    {
+        let map = manager.create_world_map(533, 12);
+        for rec in [
+            mk(src, 9300, 1, 0.0, true),
+            mk(near_alive, 9301, 2, 5.0, true),
+            mk(far_alive, 9301, 3, 20.0, true),
+            mk(near_dead, 9301, 4, 2.0, false),
+            mk(by_spawn, 9302, 77, 15.0, true),
+        ] {
+            map.map_mut().add_map_object_record_to_map_like_cpp(rec).unwrap();
+        }
+    }
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    let catalogs = CreatureTextCatalogsLikeCpp::default();
+    let mut deliveries = Vec::new();
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    let spec = |tt, params| SmartTargetSpec {
+        target_type: tt, params, position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None, stored: Vec::new(),
+    };
+    for (field, target) in [
+        (1, spec(SmartTargetType::ClosestCreature, [9301, 0, 0, 0])), // dist 0 -> 100, alive -> near_alive
+        (2, spec(SmartTargetType::ClosestCreature, [9301, 10, 1, 0])), // dead -> near_dead
+        (3, spec(SmartTargetType::CreatureRange, [9301, 10, 25, 1])), // 10..=25 -> far_alive
+        (4, spec(SmartTargetType::CreatureDistance, [0, 6, 1, 0])), // excludes self, nearest <= 6 -> near_dead
+        (5, spec(SmartTargetType::CreatureGuid, [77, 9302, 0, 0])), // spawn_id 77 -> by_spawn
+        (6, spec(SmartTargetType::CreatureGuid, [77, 9999, 0, 0])), // wrong entry -> skipped
+    ] {
+        let _ = execute_world_smart_action_like_cpp(
+            &mut manager, &mut state, 533, 12, src,
+            SmartActionOutput::SetInstData64 { field, target },
+            &catalogs, &[], None, &mut deliveries, &mut summary,
+        );
+    }
+    let recorded: Vec<(u32, Option<ObjectGuid>)> =
+        summary.instance_data_events.iter().map(|e| (e.field, e.guid)).collect();
+    assert_eq!(
+        recorded,
+        vec![
+            (1, Some(near_alive)),
+            (2, Some(near_dead)),
+            (3, Some(far_alive)),
+            (4, Some(near_dead)),
+            (5, Some(by_spawn)),
+        ]
+    );
+}

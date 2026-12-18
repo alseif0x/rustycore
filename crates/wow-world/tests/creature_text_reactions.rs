@@ -716,13 +716,14 @@ fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
             source_guid: Some(p1.guid),
             target_guid: None,
         });
-    let start_deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart));
+    let mut dirty = Vec::new();
+    let start_deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart), &mut dirty);
     assert_eq!(deliver_creature_text_packets_like_cpp(&start_deliv, &registry), 1);
     let pkts = drain_packets(&p1.send_rx);
     assert_eq!(pkts.len(), 1);
     assert_eq!(pkts[0].0, ServerOpcodes::CriteriaUpdate as u16);
 
-    let exp_deliv = hook(&catalogs, &manager, &snapshot, None, 5_000, None);
+    let exp_deliv = hook(&catalogs, &manager, &snapshot, None, 5_000, None, &mut dirty);
     assert_eq!(deliver_creature_text_packets_like_cpp(&exp_deliv, &registry), 1);
     let pkts = drain_packets(&p1.send_rx);
     assert_eq!(pkts.len(), 1);
@@ -878,6 +879,16 @@ fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
             fail_event: 0, fail_asset: 0, reset_on_start: false,
         });
     }
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 9_203, criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent, asset: 40_001,
+        start_event: 0, start_asset: 0, start_timer_secs: 0,
+        fail_event: 0, fail_asset: 0, reset_on_start: false,
+    });
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 9_204, criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent, asset: 0,
+        start_event: 0, start_asset: 0, start_timer_secs: 0,
+        fail_event: 0, fail_asset: 0, reset_on_start: false,
+    });
     cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
         id: 9_301, parent_id: 0, criteria_id: Some(9_201),
         operator: CriteriaTreeOperatorLikeCpp::Complete, amount: 1, flags: 0,
@@ -896,27 +907,74 @@ fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
     smart.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
         map_id, instance_id: inst_a, field: 9, data: 0, is_boss_state: false, guid: Some(p1.guid),
     });
-    let deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart));
-    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 2);
+    let mut dirty = Vec::new();
+    let deliv = hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart), &mut dirty);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 3);
     let pkts = drain_packets(&p1.send_rx);
     assert_eq!(
         pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
-        vec![ServerOpcodes::CriteriaUpdate as u16, ServerOpcodes::AchievementEarned as u16]
+        vec![
+            ServerOpcodes::CriteriaUpdate as u16,
+            ServerOpcodes::AchievementEarned as u16,
+            ServerOpcodes::BossKill as u16,
+        ]
     );
+    assert_eq!(pkts[2].1, 1_118_u32.to_le_bytes());
     assert!(drain_packets(&p_other.send_rx).is_empty());
     assert_eq!(instance_script_get_guid_data_like_cpp(map_id, inst_a, 9), Some(p1.guid));
 
     // Duplicate Done produces no additional packets.
-    assert!(hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart)).is_empty());
+    assert!(hook(&catalogs, &manager, &snapshot, None, 0, Some(&smart), &mut dirty).is_empty());
 
-    // Pending completed encounter queue drains and awards criteria 9_202 to inst_a only.
+    // Pending completed encounter queue drains and awards criteria 9_202 + BossKill to inst_a only.
     push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_a, 1_119);
-    let deliv2 = hook(&catalogs, &manager, &snapshot, None, 0, None);
-    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv2, &registry), 1);
+    let deliv2 = hook(&catalogs, &manager, &snapshot, None, 0, None, &mut dirty);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv2, &registry), 2);
     let pkts2 = drain_packets(&p1.send_rx);
-    assert_eq!(pkts2.len(), 1);
-    assert_eq!(pkts2[0].0, ServerOpcodes::CriteriaUpdate as u16);
+    assert_eq!(
+        pkts2.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
+        vec![ServerOpcodes::CriteriaUpdate as u16, ServerOpcodes::BossKill as u16]
+    );
+    assert_eq!(pkts2[1].1, 1_119_u32.to_le_bytes());
     assert!(drain_packets(&p_other.send_rx).is_empty());
+
+    // BossKill still fires when criteria_tree_catalog is None.
+    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_a, 1_120);
+    let no_cat = CreatureTextCatalogsLikeCpp::default();
+    let deliv3 = hook(&no_cat, &manager, &snapshot, None, 0, None, &mut dirty);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv3, &registry), 1);
+    let pkts3 = drain_packets(&p1.send_rx);
+    assert_eq!(pkts3[0], (ServerOpcodes::BossKill as u16, 1_120_u32.to_le_bytes().to_vec()));
+
+    // PlayerTriggerGameEvent (73) matches exact non-zero event_id (not wildcard 9_204).
+    let mut ev_smart = SmartScriptTickSummaryLikeCpp::default();
+    ev_smart.triggered_game_events.push(wow_world_creature::SmartScriptTriggeredGameEventLikeCpp {
+        map_id, instance_id: inst_a, event_id: 40_001, source_guid: Some(p1.guid), target_guid: None,
+    });
+    let deliv4 = hook(&catalogs, &manager, &snapshot, None, 0, Some(&ev_smart), &mut dirty);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv4, &registry), 1);
+    let pkts4 = drain_packets(&p1.send_rx);
+    assert_eq!(pkts4[0].0, ServerOpcodes::CriteriaUpdate as u16);
+    assert_eq!(&pkts4[0].1[..4], &9_203_u32.to_le_bytes());
+
+    // Boss summon marks (map_id, inst_a) dirty for coalesced visibility refresh.
+    let boss_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 16_028, 9300);
+    {
+        let mut g = manager.lock().unwrap();
+        let mut b = Creature::new(false);
+        b.unit_mut().world_mut().object_mut().create(boss_guid);
+        b.unit_mut().world_mut().set_map(u32::from(map_id), inst_a).unwrap();
+        b.unit_mut().set_max_health(100);
+        b.unit_mut().set_health(100);
+        g.find_map_mut(u32::from(map_id), inst_a).unwrap().map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(b).unwrap()).unwrap();
+    }
+    wow_world_instances::push_pending_boss_encounter_actions_like_cpp(
+        map_id, inst_a, boss_guid,
+        vec![wow_world_instances::BossEncounterActionLikeCpp::SummonCreature { entry: 93_999, count: 1 }],
+    );
+    let _ = hook(&catalogs, &manager, &snapshot, None, 0, None, &mut dirty);
+    assert_eq!(dirty, vec![(map_id, inst_a)]);
 
     instance_script_clear_like_cpp(map_id, inst_a);
 }

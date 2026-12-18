@@ -637,17 +637,17 @@ pub fn instance_script_set_boss_state_on_map_like_cpp(
     Some((outcome, updated))
 }
 
-/// Evaluate `CriteriaTypeLikeCpp::DefeatDungeonEncounter` (`165`) on each live
-/// player in `player_guids` present on `map` after a boss encounter completes
-/// (`InstanceScript::UpdateEncounterState`).
-pub fn instance_script_award_encounter_achievements_on_map_like_cpp(
+/// Evaluate `criteria_type` (`asset != 0`, accumulate by `1`) on each live player
+/// in `player_guids` present on `map`.
+pub fn instance_script_award_criteria_on_map_like_cpp(
     map: &mut Map,
     player_guids: &[ObjectGuid],
     catalog: &CriteriaTreeCatalogLikeCpp,
-    dungeon_encounter_id: u32,
+    criteria_type: CriteriaTypeLikeCpp,
+    asset: u32,
     now_secs: u64,
 ) -> Vec<(ObjectGuid, AchievementCriteriaUpdateOutcomeLikeCpp)> {
-    if dungeon_encounter_id == 0 {
+    if asset == 0 {
         return Vec::new();
     }
     let mut awarded = Vec::new();
@@ -666,8 +666,8 @@ pub fn instance_script_award_encounter_achievements_on_map_like_cpp(
         );
         let outcome = catalog.evaluate_event_on_player_like_cpp(
             player,
-            CriteriaTypeLikeCpp::DefeatDungeonEncounter,
-            dungeon_encounter_id,
+            criteria_type,
+            asset,
             1,
             CriteriaProgressModeLikeCpp::Accumulate,
             is_alliance,
@@ -678,6 +678,26 @@ pub fn instance_script_award_encounter_achievements_on_map_like_cpp(
         }
     }
     awarded
+}
+
+/// Evaluate `CriteriaTypeLikeCpp::DefeatDungeonEncounter` (`165`) on each live
+/// player in `player_guids` present on `map` after a boss encounter completes
+/// (`InstanceScript::UpdateEncounterState`).
+pub fn instance_script_award_encounter_achievements_on_map_like_cpp(
+    map: &mut Map,
+    player_guids: &[ObjectGuid],
+    catalog: &CriteriaTreeCatalogLikeCpp,
+    dungeon_encounter_id: u32,
+    now_secs: u64,
+) -> Vec<(ObjectGuid, AchievementCriteriaUpdateOutcomeLikeCpp)> {
+    instance_script_award_criteria_on_map_like_cpp(
+        map,
+        player_guids,
+        catalog,
+        CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+        dungeon_encounter_id,
+        now_secs,
+    )
 }
 
 pub fn instance_script_set_data_like_cpp(
