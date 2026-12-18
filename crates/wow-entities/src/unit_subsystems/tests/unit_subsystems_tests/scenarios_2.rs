@@ -197,7 +197,12 @@ fn motion_generator_ids_slots_and_priorities_match_cpp_motion_master_shape() {
     let default_generator = motion.default_generator;
     assert!(default_generator.has_flag(MOVEMENTGENERATOR_FLAG_TIMED_PAUSED));
     assert!(!default_generator.has_flag(MOVEMENTGENERATOR_FLAG_PAUSED));
-    assert_eq!(default_generator.duration_ms, Some(750));
+    assert_eq!(default_generator.pause_remaining_ms, Some(750));
+    assert_eq!(default_generator.duration_ms, None);
+    assert!(
+        !motion.paused,
+        "pausing the non-current Default slot does not pause the active Follow slot"
+    );
     assert!(
         !motion.stopped,
         "C++ PauseMovement only StopMoving()s when the paused slot is current"
@@ -771,4 +776,49 @@ fn assistance_movement_generators_match_cpp_constructor_and_finalize_shape() {
         }
     );
     assert!(distract_finalized.has_flag(MOVEMENTGENERATOR_FLAG_FINALIZED));
+}
+
+#[test]
+fn pause_current_movement_preserves_duration_and_auto_resumes_in_update() {
+    let mut motion = MotionSubsystem::default();
+    motion.add_to_world();
+    let mut rotate =
+        MovementGeneratorRef::new(MovementGeneratorKind::Rotate, MovementSlot::Active);
+    rotate.duration_ms = Some(5_000);
+    motion.add_generator(rotate);
+
+    let ctx = |diff_ms| MotionMasterUpdateContext {
+        diff_ms,
+        can_move: true,
+        owner_exists: true,
+        owner_is_standing: true,
+        spline_finalized: true,
+        spline_cyclic: false,
+        current_orientation: 0.0,
+    };
+
+    assert!(motion.pause_current_movement_like_cpp(500, MovementSlot::Active, false));
+    assert!(motion.is_current_movement_paused_like_cpp());
+    assert!(motion.paused);
+    assert_eq!(motion.current_movement_generator().duration_ms, Some(5_000));
+    assert_eq!(motion.current_movement_generator().pause_remaining_ms, Some(500));
+
+    let _ = motion.update_motion_master_like_cpp(ctx(300));
+    assert!(motion.is_current_movement_paused_like_cpp());
+    assert_eq!(motion.current_movement_generator().pause_remaining_ms, Some(200));
+    assert_eq!(motion.current_movement_generator().duration_ms, Some(5_000));
+
+    let _ = motion.update_motion_master_like_cpp(ctx(250));
+    assert!(!motion.is_current_movement_paused_like_cpp());
+    assert!(!motion.paused);
+    assert_eq!(motion.current_movement_generator().pause_remaining_ms, None);
+    // 200ms consumed by the remaining pause; only the 50ms remainder advances Rotate duration.
+    assert_eq!(motion.current_movement_generator().duration_ms, Some(4_950));
+
+    assert!(motion.pause_current_movement_like_cpp(0, MovementSlot::Active, true));
+    let _ = motion.update_motion_master_like_cpp(ctx(10_000));
+    assert!(motion.is_current_movement_paused_like_cpp());
+    motion.resume_movement();
+    assert!(!motion.is_current_movement_paused_like_cpp());
+    assert!(!motion.paused);
 }

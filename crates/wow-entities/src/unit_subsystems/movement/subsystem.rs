@@ -172,17 +172,27 @@ impl MotionSubsystem {
                 .initialize_for_motion_master_update_like_cpp(context);
         }
 
+        let advance_or_update = |generator: &mut MovementGeneratorRef| -> bool {
+            let mut update_ctx = context;
+            if generator.has_flag(MOVEMENTGENERATOR_FLAG_TIMED_PAUSED) {
+                let remaining = generator.pause_remaining_ms.unwrap_or(0);
+                if remaining > context.diff_ms {
+                    generator.pause_remaining_ms = Some(remaining - context.diff_ms);
+                    return true;
+                }
+                generator.flags &= !MOVEMENTGENERATOR_FLAG_TIMED_PAUSED;
+                generator.pause_remaining_ms = None;
+                update_ctx.diff_ms = context.diff_ms - remaining;
+            } else if generator.has_flag(MOVEMENTGENERATOR_FLAG_PAUSED) {
+                return true;
+            }
+            initialize_or_reset_for_motion_master_update_like_cpp(generator, update_ctx);
+            generator.update_for_motion_master_like_cpp(update_ctx)
+        };
         let keep_running = if self.active_generators.is_empty() {
-            initialize_or_reset_for_motion_master_update_like_cpp(
-                &mut self.default_generator,
-                context,
-            );
-            self.default_generator
-                .update_for_motion_master_like_cpp(context)
+            advance_or_update(&mut self.default_generator)
         } else {
-            let top = &mut self.active_generators[0];
-            initialize_or_reset_for_motion_master_update_like_cpp(top, context);
-            top.update_for_motion_master_like_cpp(context)
+            advance_or_update(&mut self.active_generators[0])
         };
 
         let popped = if !keep_running && !self.active_generators.is_empty() {
@@ -191,6 +201,7 @@ impl MotionSubsystem {
             None
         };
         self.current_generator = self.current_movement_generator().kind;
+        self.paused = self.is_current_movement_paused_like_cpp();
 
         self.flags &= !MOTIONMASTER_FLAG_UPDATE;
         let resolved_delayed_actions = self.resolve_delayed_action_payloads_like_cpp();
@@ -736,6 +747,13 @@ impl MotionSubsystem {
         self.paused = true;
     }
 
+    #[must_use]
+    pub fn is_current_movement_paused_like_cpp(&self) -> bool {
+        let current = self.current_movement_generator();
+        current.has_flag(MOVEMENTGENERATOR_FLAG_PAUSED)
+            || current.has_flag(MOVEMENTGENERATOR_FLAG_TIMED_PAUSED)
+    }
+
     pub fn pause_current_movement_like_cpp(
         &mut self,
         timer_ms: u32,
@@ -749,14 +767,14 @@ impl MotionSubsystem {
         if timer_ms > 0 {
             generator.flags |= MOVEMENTGENERATOR_FLAG_TIMED_PAUSED;
             generator.flags &= !MOVEMENTGENERATOR_FLAG_PAUSED;
-            generator.duration_ms = Some(timer_ms);
-            generator.elapsed_ms = 0;
+            generator.pause_remaining_ms = Some(timer_ms);
         } else {
             generator.flags |= MOVEMENTGENERATOR_FLAG_PAUSED;
             generator.flags &= !MOVEMENTGENERATOR_FLAG_TIMED_PAUSED;
+            generator.pause_remaining_ms = None;
         }
 
-        self.paused = true;
+        self.paused = self.is_current_movement_paused_like_cpp();
         if forced && self.current_slot() == slot {
             self.stop_moving();
         }
@@ -765,6 +783,12 @@ impl MotionSubsystem {
 
     pub fn resume_movement(&mut self) {
         self.paused = false;
+        let slot = self.current_slot();
+        if let Some(generator) = self.movement_generator_for_slot_mut(slot) {
+            generator.flags &=
+                !(MOVEMENTGENERATOR_FLAG_PAUSED | MOVEMENTGENERATOR_FLAG_TIMED_PAUSED);
+            generator.pause_remaining_ms = None;
+        }
     }
 
     pub fn stop_moving(&mut self) {

@@ -227,9 +227,16 @@ impl Creature {
         self.sync_runtime_motion_master_like_cpp();
         self.tick_runtime_represented_motion_like_cpp(diff_ms);
         self.sync_runtime_motion_master_like_cpp();
-        self.runtime_like_cpp_mut()
-            .runtime_motion_master
-            .update(diff_ms);
+        if !self
+            .unit()
+            .subsystems()
+            .motion
+            .is_current_movement_paused_like_cpp()
+        {
+            self.runtime_like_cpp_mut()
+                .runtime_motion_master
+                .update(diff_ms);
+        }
         self.runtime_like_cpp_mut()
             .record_runtime_motion_master_tick_like_cpp();
         self.runtime_like_cpp().runtime_motion_master.current_kind()
