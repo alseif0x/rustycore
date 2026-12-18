@@ -248,6 +248,43 @@ where
     }
 }
 
+fn player_has_spell_for_cooldown_like_cpp(
+    runtime: &wow_entities::PlayerSpellRuntimeState,
+    spell_id: i32,
+) -> bool {
+    if let Some(row) = runtime.rows_like_cpp().get(&spell_id) {
+        row.state != wow_entities::PlayerSpellLoadState::Removed && !row.disabled
+    } else if runtime.rows_complete_like_cpp() {
+        false
+    } else {
+        runtime.known_spells_like_cpp().contains(&spell_id)
+    }
+}
+
+fn send_modified_spell_cooldown_if_needed_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    caster: ObjectGuid,
+    mutation: ServerNormalCooldownMutationLikeCpp,
+) {
+    if let ServerNormalCooldownMutationLikeCpp::StartCooldown {
+        spell_id,
+        cooldown_ms,
+        needs_cooldown_packet: true,
+        ..
+    } = mutation
+    {
+        host.send_packet(&wow_packet::packets::spell::SpellCooldownPkt {
+            caster,
+            flags: 0, // `SPELL_COOLDOWN_FLAG_NONE` (`SpellHistory.cpp:521`)
+            cooldowns: vec![wow_packet::packets::spell::SpellCooldownEntry {
+                spell_id: spell_id as i32,
+                cooldown_ms,
+                mod_rate: 1.0,
+            }],
+        });
+    }
+}
+
 pub fn server_normal_cooldown_facts_like_cpp<'a, H>(
     host: &'a H,
     spell: &'a wow_data::SpellInfo,
@@ -258,6 +295,7 @@ where
 {
     let hub = host.hub_ref();
     let spell_store = hub.catalogs.spell_store()?;
+    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
     let cast_item_is_potion = match metadata.cast_item_entry {
         Some(item_id) => {
             let item = hub.catalogs.items.store.as_ref()?.get(item_id)?;
@@ -265,14 +303,36 @@ where
         }
         None => Some(false),
     };
+    let (flat_cooldown_mod_ms, owner_has_spell) = hub
+        .core
+        .with_owned_player_like_cpp(|player| {
+            let owner_has_spell =
+                player_has_spell_for_cooldown_like_cpp(player.spell_runtime_like_cpp(), spell.spell_id);
+            let auras = &player.unit().subsystems().auras;
+            let flat_cooldown_mod_ms = if owner_has_spell
+                && !auras.spell_hit_aura_authority_tombstoned_like_cpp()
+            {
+                wow_world_spell::player_flat_cooldown_mod_ms_like_cpp(
+                    auras.runtime_applications_like_cpp(),
+                    spell_store,
+                    difficulties,
+                )
+            } else {
+                0
+            };
+            (flat_cooldown_mod_ms, owner_has_spell)
+        })
+        .unwrap_or((0, false));
     Some(ServerNormalCooldownFactsLikeCpp {
         spell,
         metadata,
         spell_store: Some(spell_store),
-        difficulties: hub.catalogs.difficulty_store().map(AsRef::as_ref),
+        difficulties,
         item_effect_store: hub.catalogs.items.effect_store.as_deref(),
         spell_categories: hub.catalogs.spell_catalogs.spell_category_store.as_deref(),
         cast_item_is_potion,
+        flat_cooldown_mod_ms,
+        owner_has_spell,
     })
 }
 
@@ -297,17 +357,22 @@ where
         ServerNormalCooldownMutationLikeCpp::ConsumeCharge { .. }
     );
     let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
-    let applied = host.core().with_owned_player_mut_like_cpp(|player| {
+    let (ok, applied_caster) = host.core().with_owned_player_mut_like_cpp(|player| {
+        let caster = player.guid();
         let history = &mut player.unit_mut().subsystems_mut().spells.history;
         if (requires_cooldowns && !history.cooldowns_loaded)
             || (requires_charges && !history.charges_loaded)
         {
-            return false;
+            return (false, None);
         }
-        wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(history, plan, now_ms)
-            || !requires_cooldowns
+        let applied =
+            wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(history, plan, now_ms);
+        (applied || !requires_cooldowns, applied.then_some(caster))
     })?;
-    applied.then_some(())
+    if let Some(caster) = applied_caster {
+        send_modified_spell_cooldown_if_needed_like_cpp(host, caster, plan.mutation);
+    }
+    ok.then_some(())
 }
 
 pub fn server_normal_pre_go_like_cpp<H>(
@@ -618,17 +683,20 @@ where
     {
         let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
         let applied = host.core().with_owned_player_mut_like_cpp(|player| {
-            wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(
+            let caster = player.guid();
+            let applied = wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(
                 &mut player.unit_mut().subsystems_mut().spells.history,
                 cooldown_plan,
                 now_ms,
-            )
+            );
+            (applied, caster)
         });
-        if applied != Some(true) {
+        let Some((true, caster)) = applied else {
             return Err(ServerNormalPreGoFailureLikeCpp::Unavailable(
                 "native SpellHistory cooldown mutation failed before GO",
             ));
-        }
+        };
+        send_modified_spell_cooldown_if_needed_like_cpp(host, caster, cooldown_plan.mutation);
     }
     if std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() && spell_info.spell_id == 8690 {
         if let Some((cooldown, cooldowns_loaded)) =

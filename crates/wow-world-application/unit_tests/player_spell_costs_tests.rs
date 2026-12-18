@@ -113,3 +113,38 @@ fn item_removal_uses_first_on_looted_record_and_source_legacy_gate() {
         .is_err()
     );
 }
+
+#[test]
+fn player_has_spell_for_cooldown_matches_cpp_has_spell() {
+    use std::collections::BTreeMap;
+    use wow_entities::{PlayerKnownSpellRecord, PlayerSpellLoadState, PlayerSpellRuntimeState};
+
+    let row = |spell_id: i32, state: PlayerSpellLoadState, disabled: bool| PlayerKnownSpellRecord {
+        spell_id,
+        state,
+        active: true,
+        disabled,
+        favorite: false,
+        dependent: false,
+    };
+
+    let mut runtime = PlayerSpellRuntimeState::default();
+    runtime.replace_known_spells_and_rows_like_cpp(vec![100, 101], BTreeMap::new());
+    // Incomplete rows fall back to `known_spells`.
+    assert!(player_has_spell_for_cooldown_like_cpp(&runtime, 100));
+    assert!(!player_has_spell_for_cooldown_like_cpp(&runtime, 999));
+
+    let mut rows = BTreeMap::new();
+    rows.insert(10, row(10, PlayerSpellLoadState::Unchanged, false));
+    rows.insert(11, row(11, PlayerSpellLoadState::Temporary, false));
+    rows.insert(12, row(12, PlayerSpellLoadState::Unchanged, true));
+    rows.insert(13, row(13, PlayerSpellLoadState::Removed, false));
+    runtime.replace_rows_like_cpp(rows, true);
+
+    assert!(player_has_spell_for_cooldown_like_cpp(&runtime, 10));
+    assert!(player_has_spell_for_cooldown_like_cpp(&runtime, 11));
+    assert!(!player_has_spell_for_cooldown_like_cpp(&runtime, 12));
+    assert!(!player_has_spell_for_cooldown_like_cpp(&runtime, 13));
+    // Authoritative complete rows ignore stale `known_spells` entries.
+    assert!(!player_has_spell_for_cooldown_like_cpp(&runtime, 100));
+}

@@ -542,6 +542,41 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.flight_speed_pct_bonus =
                     self.flight_speed_pct_bonus.saturating_add(base_points);
             }
+            // Batch 21 (P2.100): remaining MiscValue-free speed auras (`Unit.cpp:8313-8432`).
+            aura_types::SPELL_AURA_MOD_INCREASE_SPEED => {
+                self.increase_speed_max_positive_pct =
+                    self.increase_speed_max_positive_pct.max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED => {
+                self.increase_mounted_speed_max_positive_pct =
+                    self.increase_mounted_speed_max_positive_pct.max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_DECREASE_SPEED => {
+                self.decrease_speed_max_negative_pct =
+                    self.decrease_speed_max_negative_pct.min(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_SWIM_SPEED => {
+                self.increase_swim_speed_max_positive_pct =
+                    self.increase_swim_speed_max_positive_pct.max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPEED_NOT_STACK => {
+                self.speed_not_stack_max_positive_pct =
+                    self.speed_not_stack_max_positive_pct.max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK => {
+                self.mounted_speed_not_stack_max_positive_pct = self
+                    .mounted_speed_not_stack_max_positive_pct
+                    .max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED => {
+                self.increase_mounted_flight_speed_max_positive_pct = self
+                    .increase_mounted_flight_speed_max_positive_pct
+                    .max(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK => {
+                self.flight_speed_not_stack_max_positive_pct =
+                    self.flight_speed_not_stack_max_positive_pct.max(base_points);
+            }
             _ => {}
         }
     }

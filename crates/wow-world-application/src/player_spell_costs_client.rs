@@ -228,16 +228,23 @@ where
         ServerNormalCooldownMutationLikeCpp::ConsumeCharge { .. }
     );
     let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
-    host.core()
-        .with_owned_player_mut_like_cpp(|player| {
-            let history = &mut player.unit_mut().subsystems_mut().spells.history;
-            if !history.cooldowns_loaded || (requires_charges && !history.charges_loaded) {
-                return false;
-            }
-            if matches!(plan.mutation, ServerNormalCooldownMutationLikeCpp::None) {
-                return true;
-            }
-            wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(history, plan, now_ms)
-        })
-        .unwrap_or(false)
+    let Some((ok, applied_caster)) = host.core().with_owned_player_mut_like_cpp(|player| {
+        let caster = player.guid();
+        let history = &mut player.unit_mut().subsystems_mut().spells.history;
+        if !history.cooldowns_loaded || (requires_charges && !history.charges_loaded) {
+            return (false, None);
+        }
+        if matches!(plan.mutation, ServerNormalCooldownMutationLikeCpp::None) {
+            return (true, None);
+        }
+        let applied =
+            wow_world_spell::apply_server_normal_cooldown_plan_like_cpp(history, plan, now_ms);
+        (applied, applied.then_some(caster))
+    }) else {
+        return false;
+    };
+    if let Some(caster) = applied_caster {
+        send_modified_spell_cooldown_if_needed_like_cpp(host, caster, plan.mutation);
+    }
+    ok
 }

@@ -63,6 +63,12 @@ pub struct ServerNormalCooldownFactsLikeCpp<'a> {
     /// `None` is unavailable item-template classification when a physical item
     /// is present; it is not evidence that the item is not a potion.
     pub cast_item_is_potion: Option<bool>,
+    /// Total active `SPELL_AURA_MOD_COOLDOWN` (`196`, ms) modifier from
+    /// `Unit::GetTotalAuraModifier` (`SpellHistory.cpp:463`).
+    pub flat_cooldown_mod_ms: i32,
+    /// Whether the player owner currently knows `spell` (`Player::HasSpell`,
+    /// `SpellHistory.cpp:467`); gates `SPELL_AURA_MOD_COOLDOWN`.
+    pub owner_has_spell: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +85,9 @@ pub enum ServerNormalCooldownMutationLikeCpp {
         cooldown_ms: u32,
         category_id: u32,
         category_cooldown_ms: u32,
+        /// `SpellHistory.cpp:469, 515`: emit `SMSG_SPELL_COOLDOWN` after adding
+        /// the cooldown when `SPELL_AURA_MOD_COOLDOWN` adjusted an own spell.
+        needs_cooldown_packet: bool,
     },
 }
 
@@ -215,6 +224,16 @@ pub fn server_normal_cooldown_plan_like_cpp(
         });
     }
 
+    let mut needs_cooldown_packet = false;
+    if facts.flat_cooldown_mod_ms != 0 && facts.owner_has_spell {
+        // `SpellHistory::StartCooldown` (`SpellHistory.cpp:463-472`):
+        // `SPELL_AURA_MOD_COOLDOWN` applies only to own spells and does not
+        // affect `category_cooldown_ms`.
+        needs_cooldown_packet = true;
+        let adjusted = i64::from(cooldown_ms).saturating_add(i64::from(facts.flat_cooldown_mod_ms));
+        cooldown_ms = u32::try_from(adjusted.max(0)).unwrap_or(u32::MAX);
+    }
+
     // C++ `Spell::prepare` sends item/normal cooldowns with Attr12. All other
     // normal casts call HandleCooldowns after TakePower/TakeReagents and before
     // GO; the caller uses this marker only to avoid starting it twice.
@@ -231,6 +250,7 @@ pub fn server_normal_cooldown_plan_like_cpp(
             cooldown_ms,
             category_id,
             category_cooldown_ms,
+            needs_cooldown_packet,
         },
         starts_at_cast_start,
     })
@@ -254,6 +274,7 @@ pub fn apply_server_normal_cooldown_plan_like_cpp(
             cooldown_ms,
             category_id,
             category_cooldown_ms,
+            needs_cooldown_packet: _,
         } => {
             if spell_id == 8690 && std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() {
                 tracing::info!(

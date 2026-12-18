@@ -105,3 +105,49 @@ pub(crate) fn adjust_spell_power_costs_for_player_auras_like_cpp(
         cost.amount = amount.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
     }
 }
+
+/// Sum active `SPELL_AURA_MOD_COOLDOWN` (`196`, ms) effects matching C++ 3.4.3
+/// `Unit::GetTotalAuraModifier(SPELL_AURA_MOD_COOLDOWN)` (`SpellHistory.cpp:463`).
+///
+/// Uses each effect's `represented_effect_amounts` override when present,
+/// falling back to `SpellEffectInfo::effect_base_points`, and skips effects
+/// cleared in `aura.effect_mask`.
+#[must_use]
+pub fn player_flat_cooldown_mod_ms_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+) -> i32 {
+    if auras.is_empty() {
+        return 0;
+    }
+    let mut total: i32 = 0;
+    for aura in auras.values() {
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_types::SPELL_AURA_MOD_COOLDOWN {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            total = total.saturating_add(amount);
+        }
+    }
+    total
+}

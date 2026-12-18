@@ -87,7 +87,7 @@ pub use aura_session::{
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
     WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp,
-    selected_aura_max_charges,
+    player_flat_cooldown_mod_ms_like_cpp, selected_aura_max_charges,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{flush_pending_selected_aura_updates, tick_auras};
