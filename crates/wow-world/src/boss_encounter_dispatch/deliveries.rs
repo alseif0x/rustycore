@@ -8,18 +8,23 @@
 
 use wow_core::ObjectGuid;
 use wow_packet::ServerPacket;
+use wow_packet::packets::instance::BossKill;
 use wow_packet::packets::misc::{
     AchievementEarned, AchievementProgress, CriteriaDeleted, CriteriaUpdate, EarnedAchievement,
 };
-use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
+use wow_world_core::session::{
+    AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+    SharedCanonicalMapManager,
+};
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
 use wow_world_instances::{
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
+    instance_script_award_criteria_on_map_like_cpp,
     instance_script_award_encounter_achievements_on_map_like_cpp,
     instance_script_register_for_map_like_cpp, instance_script_set_guid_data_like_cpp,
     instance_script_trigger_game_event_like_cpp,
@@ -31,6 +36,7 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
     events: &[SmartScriptTriggeredGameEventLikeCpp],
     timed_failed: &mut Vec<(ObjectGuid, u32)>,
     timed_started: &mut Vec<(ObjectGuid, u32)>,
+    player_game_events: &mut Vec<(u16, u32, u32, Vec<ObjectGuid>)>,
 ) {
     if events.is_empty() {
         return;
@@ -38,7 +44,7 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
     let catalog = catalogs.criteria_tree_catalog.as_deref();
     let prepared: Vec<(u16, u32, u32, Option<ObjectGuid>, Vec<ObjectGuid>)> = events
         .iter()
-        .filter(|ev| ev.event_id != 0 && ev.instance_id != 0)
+        .filter(|ev| ev.event_id != 0 && (ev.instance_id != 0 || ev.source_guid.is_some_and(|g| g.is_player())))
         .map(|ev| {
             let players = if ev.source_guid.is_none() {
                 manager
@@ -61,17 +67,30 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
         })
         .collect();
     for (map_id, instance_id, event_id, source_guid, players) in prepared {
-        let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
-        if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
-            map_id,
-            instance_id,
-            event_id,
-            source_guid,
-            &players,
-            catalog,
-        ) {
-            timed_failed.extend(outcome.failed_criteria);
-            timed_started.extend(outcome.started_criteria);
+        if instance_id != 0 {
+            let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
+            if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
+                map_id,
+                instance_id,
+                event_id,
+                source_guid,
+                &players,
+                catalog,
+            ) {
+                timed_failed.extend(outcome.failed_criteria);
+                timed_started.extend(outcome.started_criteria);
+            }
+        }
+        // C++ `GameEventSender.cpp:47-63`: `PlayerTriggerGameEvent` fires unconditionally for
+        // player sources (or every instance player when `source_guid == None`), outside `INSTANCE_SCRIPT_REGISTRY`.
+        let criteria_players = match source_guid {
+            Some(g) if g.is_player() => vec![g],
+            Some(_) => Vec::new(),
+            None if instance_id != 0 => players,
+            None => Vec::new(),
+        };
+        if !criteria_players.is_empty() {
+            player_game_events.push((map_id, instance_id, event_id, criteria_players));
         }
     }
 }
@@ -155,6 +174,64 @@ pub(super) fn award_completed_encounters_like_cpp(
         ));
     }
     awarded
+}
+
+/// Evaluate `CriteriaTypeLikeCpp::PlayerTriggerGameEvent` (`73`) under one short `MapManager`
+/// lock (strictly after releasing `INSTANCE_SCRIPT_REGISTRY`).
+pub(super) fn award_player_triggered_game_events_like_cpp(
+    manager: &SharedCanonicalMapManager,
+    events: &[(u16, u32, u32, Vec<ObjectGuid>)],
+    catalog: &CriteriaTreeCatalogLikeCpp,
+    now_secs: u64,
+) -> Vec<(ObjectGuid, AchievementCriteriaUpdateOutcomeLikeCpp)> {
+    let Ok(mut map_guard) = manager.lock() else {
+        return Vec::new();
+    };
+    let mut awarded = Vec::new();
+    for (map_id, instance_id, event_id, players) in events {
+        if *event_id == 0 || players.is_empty() {
+            continue;
+        }
+        let Some(map_entry) = map_guard.find_map_mut(u32::from(*map_id), *instance_id) else {
+            continue;
+        };
+        awarded.extend(instance_script_award_criteria_on_map_like_cpp(
+            map_entry.map_mut(),
+            players,
+            catalog,
+            CriteriaTypeLikeCpp::PlayerTriggerGameEvent,
+            *event_id,
+            now_secs,
+        ));
+    }
+    awarded
+}
+
+/// Encode `SMSG_BOSS_KILL` (`0x2951`, `InstanceScript.cpp:855-861`, `CONNECTION_TYPE_INSTANCE`)
+/// for every online in-world player on `(map_id, instance_id)` regardless of achievement awards.
+pub(super) fn push_boss_kill_deliveries_like_cpp(
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    completed: &[(u16, u32, u32)],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    for &(map_id, instance_id, dungeon_encounter_id) in completed {
+        if instance_id == 0 || dungeon_encounter_id == 0 {
+            continue;
+        }
+        let bytes = BossKill {
+            dungeon_encounter_id,
+        }
+        .to_bytes();
+        for r in recipients {
+            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration,
+                    packet_bytes: bytes.clone(),
+                });
+            }
+        }
+    }
 }
 
 pub(super) fn push_encounter_achievement_deliveries_like_cpp(

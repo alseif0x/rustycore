@@ -84,8 +84,9 @@ use wow_world_instances::{
 };
 
 use self::deliveries::{
-    award_completed_encounters_like_cpp, drain_smart_instance_data_events_like_cpp,
-    drain_smart_triggered_game_events_like_cpp, push_encounter_achievement_deliveries_like_cpp,
+    award_completed_encounters_like_cpp, award_player_triggered_game_events_like_cpp,
+    drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
+    push_boss_kill_deliveries_like_cpp, push_encounter_achievement_deliveries_like_cpp,
     push_timed_criteria_deliveries_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
@@ -133,12 +134,19 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
 #[must_use]
 pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLikeCpp {
     Arc::new(
-        |catalogs, manager, snapshot_recipients, creature_names, admitted_diff_ms, smart_summary| {
+        |catalogs,
+         manager,
+         snapshot_recipients,
+         creature_names,
+         admitted_diff_ms,
+         smart_summary,
+         dirty_maps| {
             let cached_recipients: OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
                 OnceCell::new();
             let get_recipients = || cached_recipients.get_or_init(snapshot_recipients).clone();
             let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
+            let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
 
             let pending = drain_pending_boss_encounter_actions_like_cpp();
@@ -154,6 +162,8 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     pending,
                     &mut timed_failed,
                     &mut timed_started,
+                    &mut player_game_events,
+                    dirty_maps,
                 );
                 deliveries
             };
@@ -164,6 +174,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     &summary.triggered_game_events,
                     &mut timed_failed,
                     &mut timed_started,
+                    &mut player_game_events,
                 );
                 let (door_updates, smart_completed) =
                     drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
@@ -199,13 +210,27 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     admitted_diff_ms,
                 ));
             }
-            if !completed_encounters.is_empty()
+            // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:441-442`):
+            // 1. Timed FailCriteria / StartCriteria
+            // 2. PlayerTriggerGameEvent (73)
+            // 3. DefeatDungeonEncounter (165)
+            // 4. SMSG_BOSS_KILL (0x2951), even when criteria_tree_catalog is None or awarded is empty.
+            if !timed_failed.is_empty() || !timed_started.is_empty() {
+                let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                push_timed_criteria_deliveries_like_cpp(
+                    recipients,
+                    &timed_failed,
+                    &timed_started,
+                    &mut deliveries,
+                );
+            }
+            if !player_game_events.is_empty()
                 && let Some(catalog) = catalogs.criteria_tree_catalog.as_deref()
             {
                 let now_secs = unix_now().max(0) as u64;
-                let awarded = award_completed_encounters_like_cpp(
+                let awarded = award_player_triggered_game_events_like_cpp(
                     manager,
-                    &completed_encounters,
+                    &player_game_events,
                     catalog,
                     now_secs,
                 );
@@ -220,14 +245,28 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp() -> PostLifecycleTalksHookLi
                     );
                 }
             }
-            if !timed_failed.is_empty() || !timed_started.is_empty() {
+            if !completed_encounters.is_empty() {
+                if let Some(catalog) = catalogs.criteria_tree_catalog.as_deref() {
+                    let now_secs = unix_now().max(0) as u64;
+                    let awarded = award_completed_encounters_like_cpp(
+                        manager,
+                        &completed_encounters,
+                        catalog,
+                        now_secs,
+                    );
+                    if !awarded.is_empty() {
+                        let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                        push_encounter_achievement_deliveries_like_cpp(
+                            recipients,
+                            &awarded,
+                            catalogs.virtual_realm,
+                            now_secs,
+                            &mut deliveries,
+                        );
+                    }
+                }
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
-                push_timed_criteria_deliveries_like_cpp(
-                    recipients,
-                    &timed_failed,
-                    &timed_started,
-                    &mut deliveries,
-                );
+                push_boss_kill_deliveries_like_cpp(recipients, &completed_encounters, &mut deliveries);
             }
             deliveries
         },
@@ -245,6 +284,8 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
 ) -> (Vec<CreatureTextDeliveryLikeCpp>, usize) {
     let mut failed = Vec::new();
     let mut started = Vec::new();
+    let mut player_events = Vec::new();
+    let mut dirty_maps = Vec::new();
     collect_boss_encounter_action_deliveries_with_timed_like_cpp(
         catalogs,
         manager,
@@ -254,6 +295,8 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
         pending,
         &mut failed,
         &mut started,
+        &mut player_events,
+        &mut dirty_maps,
     )
 }
 
@@ -267,6 +310,8 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
     pending: Vec<PendingBossEncounterActionLikeCpp>,
     timed_failed: &mut Vec<(ObjectGuid, u32)>,
     timed_started: &mut Vec<(ObjectGuid, u32)>,
+    player_game_events: &mut Vec<(u16, u32, u32, Vec<ObjectGuid>)>,
+    dirty_maps: &mut Vec<(u16, u32)>,
 ) -> (Vec<CreatureTextDeliveryLikeCpp>, usize) {
     let want_talks = !catalogs.texts.is_empty()
         && pending
@@ -449,6 +494,9 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
 
     // Register tracked summons and dispatch instance game events strictly outside `MapManager` lock.
     for (map_id, instance_id, boss_guid, summon_guid) in spawned_summons {
+        if !dirty_maps.contains(&(map_id, instance_id)) {
+            dirty_maps.push((map_id, instance_id));
+        }
         let _ = register_active_boss_encounter_summon_like_cpp(
             registry,
             map_id,
@@ -470,6 +518,9 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
         ) {
             timed_failed.extend(outcome.failed_criteria);
             timed_started.extend(outcome.started_criteria);
+        }
+        if !players.is_empty() {
+            player_game_events.push((map_id, instance_id, event_id, players));
         }
     }
 

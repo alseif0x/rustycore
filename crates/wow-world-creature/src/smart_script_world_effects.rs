@@ -9,8 +9,8 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use wow_ai::{SmartActionOutput, SmartTargetSpec, SmartTargetType};
-use wow_core::{ObjectGuid, Position};
+use wow_ai::{SmartActionOutput, SmartTargetSpec};
+use wow_core::ObjectGuid;
 use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp, PhaseGroupStore, PhaseStore};
 use wow_entities::{
     BASE_MOVE_SPEED, CreatureAiState, MovementGeneratorType, MovementSlot, VisibleItemValues,
@@ -25,7 +25,7 @@ use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_actions::broadcast_creature_packet_to_nearby_recipients;
 use crate::smart_script_go_and_world_actions::{
-    resolve_gameobject_targets_like_cpp, resolve_unit_targets_like_cpp,
+    resolve_unit_targets_like_cpp, resolve_world_object_targets_like_cpp,
 };
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
@@ -511,30 +511,6 @@ pub(crate) fn apply_smart_load_equipment_like_cpp(
 /// C++ `SmartScriptMgr.h:1612, 1617`.
 const SMARTCAST_INTERRUPT_PREVIOUS_LIKE_CPP: u32 = 0x01;
 const SMARTCAST_AURA_NOT_PRESENT_LIKE_CPP: u32 = 0x20;
-
-fn resolve_world_object_targets_like_cpp(
-    map: &wow_map::Map,
-    source_guid: ObjectGuid,
-    map_id: u16,
-    instance_id: u32,
-    target: &SmartTargetSpec,
-    recipients: &[PlayerCreatureTextRecipientLikeCpp],
-) -> Vec<ObjectGuid> {
-    if matches!(
-        target.target_type,
-        SmartTargetType::ClosestGameObject
-            | SmartTargetType::GameObjectGuid
-            | SmartTargetType::GameObjectRange
-            | SmartTargetType::GameObjectDistance
-    ) {
-        let source_pos = map
-            .get_typed_creature(source_guid)
-            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-        resolve_gameobject_targets_like_cpp(map, source_pos, target)
-    } else {
-        resolve_unit_targets_like_cpp(source_guid, map_id, instance_id, target, recipients)
-    }
-}
 
 fn push_player_phase_shift_change_like_cpp(
     player_guid: ObjectGuid,

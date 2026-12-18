@@ -230,6 +230,122 @@ fn remove_player_item_count_like_cpp(
     removed_total
 }
 
+/// Resolve creature-search SmartAI targets (`SmartScript.cpp:2691-2879`,
+/// `SmartScriptMgr.h:1340-1402`). Excludes `source_guid` for range/distance/closest.
+/// Uses deterministic distance-then-GUID truncation when `maxSize > 0` instead of `RandomResize`.
+pub(crate) fn resolve_creature_targets_like_cpp(
+    map: &wow_map::Map,
+    source_guid: ObjectGuid,
+    source_pos: Position,
+    target: &SmartTargetSpec,
+) -> Vec<ObjectGuid> {
+    let mut out = Vec::new();
+    match target.target_type {
+        SmartTargetType::CreatureGuid => {
+            let spawn_id = u64::from(target.params[0]);
+            let entry_filter = target.params[1];
+            if spawn_id != 0 {
+                for g in map.creature_spawn_id_store_guids_like_cpp(spawn_id) {
+                    if let Some(c) = map.get_typed_creature(g)
+                        && (entry_filter == 0 || c.entry() == entry_filter)
+                        && !out.contains(&g)
+                    {
+                        out.push(g);
+                    }
+                }
+            }
+        }
+        SmartTargetType::CreatureRange
+        | SmartTargetType::CreatureDistance
+        | SmartTargetType::ClosestCreature => {
+            let entry_filter = target.params[0];
+            let (min_dist, max_dist, max_size, live_filter) = match target.target_type {
+                SmartTargetType::CreatureRange => (
+                    target.params[1] as f32,
+                    target.params[2] as f32,
+                    target.params[3] as usize,
+                    None,
+                ),
+                SmartTargetType::CreatureDistance => {
+                    (0.0, target.params[1] as f32, target.params[2] as usize, None)
+                }
+                _ => {
+                    let dist = if target.params[1] != 0 { target.params[1] } else { 100 };
+                    (0.0, dist as f32, 1, Some(target.params[2] == 0))
+                }
+            };
+            let min_sq = min_dist * min_dist;
+            let max_sq = max_dist * max_dist;
+            let nearby = map.nearby_cell_guids_like_cpp(source_pos.x, source_pos.y, max_dist.max(1.0));
+            let mut candidates: Vec<(f32, ObjectGuid)> = Vec::new();
+            for cg in nearby.grid.creatures {
+                if cg == source_guid {
+                    continue;
+                }
+                let Some(c) = map.get_typed_creature(cg) else {
+                    continue;
+                };
+                if entry_filter != 0 && c.entry() != entry_filter {
+                    continue;
+                }
+                if let Some(want_alive) = live_filter
+                    && c.is_alive() != want_alive
+                {
+                    continue;
+                }
+                let dist_sq = source_pos.distance_sq(&c.position());
+                if dist_sq >= min_sq && dist_sq <= max_sq {
+                    candidates.push((dist_sq, cg));
+                }
+            }
+            candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.counter().cmp(&b.1.counter())));
+            if max_size > 0 && candidates.len() > max_size {
+                candidates.truncate(max_size);
+            }
+            for (_, cg) in candidates {
+                out.push(cg);
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Consolidated SmartAI `WorldObject` target resolver covering GameObject-search,
+/// creature-search, `Self_`, `ActionInvoker`, `Stored`, and player selectors.
+pub(crate) fn resolve_world_object_targets_like_cpp(
+    map: &wow_map::Map,
+    source_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    target: &SmartTargetSpec,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+) -> Vec<ObjectGuid> {
+    let source_pos = || {
+        map.get_typed_creature(source_guid)
+            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position())
+    };
+    if matches!(
+        target.target_type,
+        SmartTargetType::ClosestGameObject
+            | SmartTargetType::GameObjectGuid
+            | SmartTargetType::GameObjectRange
+            | SmartTargetType::GameObjectDistance
+    ) {
+        resolve_gameobject_targets_like_cpp(map, source_pos(), target)
+    } else if matches!(
+        target.target_type,
+        SmartTargetType::ClosestCreature
+            | SmartTargetType::CreatureGuid
+            | SmartTargetType::CreatureRange
+            | SmartTargetType::CreatureDistance
+    ) {
+        resolve_creature_targets_like_cpp(map, source_guid, source_pos(), target)
+    } else {
+        resolve_unit_targets_like_cpp(source_guid, map_id, instance_id, target, recipients)
+    }
+}
+
 pub(crate) fn resolve_unit_targets_like_cpp(
     source_guid: ObjectGuid,
     map_id: u16,
@@ -487,29 +603,20 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             None
         }
         SmartActionOutput::SetInstData64 { field, target } => {
-            let first = if matches!(
-                target.target_type,
-                SmartTargetType::ClosestGameObject
-                    | SmartTargetType::GameObjectGuid
-                    | SmartTargetType::GameObjectRange
-                    | SmartTargetType::GameObjectDistance
-            ) {
-                map_guard
-                    .find_map(u32::from(map_id), instance_id)
-                    .and_then(|map_entry| {
-                        let source_pos = map_entry
-                            .map()
-                            .get_typed_creature(guid)
-                            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-                        resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target)
-                            .into_iter()
-                            .next()
-                    })
-            } else {
-                resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
+            let first = map_guard
+                .find_map(u32::from(map_id), instance_id)
+                .and_then(|map_entry| {
+                    resolve_world_object_targets_like_cpp(
+                        map_entry.map(),
+                        guid,
+                        map_id,
+                        instance_id,
+                        &target,
+                        recipients,
+                    )
                     .into_iter()
                     .next()
-            };
+                });
             if let Some(target_guid) = first {
                 summary
                     .instance_data_events

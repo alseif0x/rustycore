@@ -73,6 +73,7 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
             Option<&HashMap<u32, String>>,
             u32,
             Option<&crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp>,
+            &mut Vec<(u16, u32)>,
         ) -> Vec<CreatureTextDeliveryLikeCpp>
         + Send
         + Sync,
@@ -938,7 +939,14 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         (count, None)
     };
     if let Some(hook) = catalogs.post_lifecycle_hook.as_ref() {
-        let snapshot_recipients = || registry.creature_text_recipients(&group_for_player);
+        let cached: std::cell::OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
+            std::cell::OnceCell::new();
+        let snapshot_recipients = || {
+            cached
+                .get_or_init(|| registry.creature_text_recipients(&group_for_player))
+                .clone()
+        };
+        let mut dirty_maps = Vec::new();
         let extra = hook(
             catalogs,
             manager,
@@ -946,7 +954,22 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             creature_names,
             phases.admitted_diff_ms,
             smart_summary.as_ref(),
+            &mut dirty_maps,
         );
+        if !dirty_maps.is_empty() {
+            let recipients = cached.get_or_init(|| registry.creature_text_recipients(&group_for_player));
+            for &(map_id, instance_id) in &dirty_maps {
+                for r in recipients {
+                    if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                        let _ = registry.request_current_visibility_refresh(
+                            r.registration,
+                            map_id,
+                            instance_id,
+                        );
+                    }
+                }
+            }
+        }
         if !extra.is_empty() {
             return delivered + deliver_creature_text_packets_like_cpp(&extra, registry);
         }
