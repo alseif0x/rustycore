@@ -111,6 +111,8 @@ mod creature_phase_store;
 mod creature_spell_actions;
 mod creature_spell_tick;
 mod creature_spell_validation;
+mod creature_text_catalogs;
+mod creature_text_lifecycle;
 mod creature_text_runtime;
 mod creature_threat;
 mod creature_tick;
@@ -119,6 +121,7 @@ mod pet_ai_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
+mod smart_script_follow_and_scenes;
 mod smart_script_go_and_world_actions;
 mod smart_script_pending_casts;
 mod smart_script_runtime;
@@ -126,14 +129,18 @@ mod smart_script_summon;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
-pub use creature_text_runtime::{
-    CreatureLifecycleTalkEventLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,
-    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
-    CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
-    PostLifecycleTalksHookLikeCpp, SmartSpawnGroupHookLikeCpp, creature_ai_talk_like_cpp,
-    deliver_admitted_creature_lifecycle_talks_like_cpp,
+pub use creature_text_catalogs::{
+    CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,
+    PostLifecycleTalksHookLikeCpp, SmartSpawnGroupHookLikeCpp,
+};
+pub use creature_text_lifecycle::{
+    CreatureLifecycleTalkEventLikeCpp, deliver_admitted_creature_lifecycle_talks_like_cpp,
     deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
-    send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
+    trigger_creature_smart_talk_like_cpp,
+};
+pub use creature_text_runtime::{
+    CreatureTextDeliveryLikeCpp, CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp,
+    CreatureTextSpeakerLikeCpp, creature_ai_talk_like_cpp, send_creature_chat_like_cpp,
 };
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,

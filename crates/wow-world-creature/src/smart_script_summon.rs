@@ -15,7 +15,7 @@ use wow_map::MapManager;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::CreatureSummonTemplateCatalogsLikeCpp;
+use crate::creature_text_catalogs::CreatureSummonTemplateCatalogsLikeCpp;
 use crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp;
 use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
 

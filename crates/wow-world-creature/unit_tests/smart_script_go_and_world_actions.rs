@@ -504,7 +504,7 @@ fn p2_77_six_actions_mutate_temp_go_speed_phase_weather_and_emit_safe_packets() 
 fn p2_79_smart_actions_cover_inst_data64_regen_respawn_light_cinematic_and_send_target() {
     use wow_ai::{SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType};
     use wow_map::RespawnInfoLikeCpp;
-    use crate::creature_text_runtime::CreatureTextCatalogsLikeCpp;
+    use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
     use crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp;
     use crate::smart_script_world_actions::execute_world_smart_action_like_cpp;
 

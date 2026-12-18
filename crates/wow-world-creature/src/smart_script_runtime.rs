@@ -27,15 +27,18 @@ use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_core::session::directory::{PlayerCreatureTextRecipientLikeCpp, PlayerRegistry};
 
 use crate::AdmittedCreatureCombatPhasesOutcomeLikeCpp;
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_lifecycle::deliver_creature_text_packets_like_cpp;
 use crate::creature_text_runtime::{
-    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp, CreatureTextSpeakerLikeCpp,
-    creature_ai_talk_like_cpp, deliver_creature_text_packets_like_cpp,
+    CreatureTextDeliveryLikeCpp, CreatureTextSpeakerLikeCpp, creature_ai_talk_like_cpp,
 };
 
 /// Canonical per-creature `SmartScriptRuntime` instances keyed by `(map_id, instance_id, guid)`.
 #[derive(Debug, Default)]
 pub struct CreatureSmartScriptRuntimeStateLikeCpp {
     runtimes: HashMap<(u16, u32, ObjectGuid), SmartScriptRuntime>,
+    follows: HashMap<(u16, u32, ObjectGuid), crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp>,
+    player_scenes: HashMap<ObjectGuid, crate::smart_script_follow_and_scenes::SmartPlayerSceneStateLikeCpp>,
 }
 
 impl CreatureSmartScriptRuntimeStateLikeCpp {
@@ -65,6 +68,59 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
 
     pub fn remove(&mut self, map_id: u16, instance_id: u32, guid: ObjectGuid) {
         self.runtimes.remove(&(map_id, instance_id, guid));
+        self.follows.remove(&(map_id, instance_id, guid));
+    }
+
+    pub(crate) fn follow(
+        &self,
+        map_id: u16,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> Option<&crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp> {
+        self.follows.get(&(map_id, instance_id, guid))
+    }
+
+    pub(crate) fn follow_mut(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> Option<&mut crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp> {
+        self.follows.get_mut(&(map_id, instance_id, guid))
+    }
+
+    pub(crate) fn insert_follow(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        guid: ObjectGuid,
+        follow: crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp,
+    ) {
+        self.follows.insert((map_id, instance_id, guid), follow);
+    }
+
+    pub(crate) fn remove_follow(
+        &mut self,
+        map_id: u16,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> Option<crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp> {
+        self.follows.remove(&(map_id, instance_id, guid))
+    }
+
+    pub(crate) fn follow_keys(&self) -> Vec<(u16, u32, ObjectGuid)> {
+        self.follows.keys().copied().collect()
+    }
+
+    pub(crate) fn follows_is_empty(&self) -> bool {
+        self.follows.is_empty()
+    }
+
+    pub(crate) fn player_scenes_mut(
+        &mut self,
+        player_guid: ObjectGuid,
+    ) -> &mut crate::smart_script_follow_and_scenes::SmartPlayerSceneStateLikeCpp {
+        self.player_scenes.entry(player_guid).or_default()
     }
 
     fn seed_for(guid: ObjectGuid, entry: u32, spawn_id: u64) -> u64 {
@@ -495,6 +551,10 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                             );
                         }
                     }
+                    if let Some(follow) = state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid) {
+                        follow.reset_for_evade_like_cpp();
+                        creature.unit_mut().subsystems_mut().motion.move_follow(follow.target_guid, None);
+                    }
                 });
         }
 
@@ -628,6 +688,10 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                             );
                         }
                     }
+                    if let Some(follow) = state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid) {
+                        follow.reset_for_evade_like_cpp();
+                        creature.unit_mut().subsystems_mut().motion.move_follow(follow.target_guid, None);
+                    }
                 });
         }
 
@@ -685,6 +749,32 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 &mut deliveries,
                 &mut summary,
             );
+        }
+        // 7b. Per-tick `SmartAI::UpdateFollow` (`SmartAI.cpp:290-291, 958-974`).
+        if diff_ms > 0 && !state.follows_is_empty() {
+            crate::smart_script_follow_and_scenes::update_smart_follows_like_cpp(
+                &mut map_guard,
+                &mut state,
+                &dead_keys,
+                diff_ms,
+                catalogs,
+                &recipients,
+                creature_names,
+                &mut deliveries,
+                &mut summary,
+            );
+            if !summary.deferred_actions.is_empty() {
+                crate::smart_script_actions::execute_map_smart_actions_like_cpp(
+                    &mut map_guard,
+                    &mut state,
+                    &phases.admitted_creatures,
+                    catalogs,
+                    &recipients,
+                    creature_names,
+                    &mut deliveries,
+                    &mut summary,
+                );
+            }
         }
         // 8. Drain spawn-group actions strictly after dropping `smart_runtime_state` lock.
         drop(state);

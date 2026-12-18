@@ -47,7 +47,8 @@ const fn smart_power_type_like_cpp(raw: u32) -> Option<PowerType> {
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptTickSummaryLikeCpp,
     apply_smart_action_to_creature, build_event_context,

@@ -448,6 +448,27 @@ pub enum SmartActionOutput {
         group_id: u32,
         spawn_flags: u32,
     },
+    Follow {
+        dist: u32,
+        angle: u32,
+        entry: u32,
+        credit: u32,
+        credit_type: u32,
+        target: SmartTargetSpec,
+    },
+    SummonCreatureGroup {
+        group: u8,
+        attack_invoker: bool,
+        invoker: Option<ObjectGuid>,
+    },
+    ScenePlay {
+        scene_id: u32,
+        target: SmartTargetSpec,
+    },
+    SceneCancel {
+        scene_id: u32,
+        target: SmartTargetSpec,
+    },
     UnhandledAction {
         action_type: u8,
         params: [u32; 7],

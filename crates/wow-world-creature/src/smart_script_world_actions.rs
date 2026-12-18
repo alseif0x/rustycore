@@ -30,7 +30,8 @@ use wow_packet::packets::quest::{
 };
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
-use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptSpawnGroupActionLikeCpp,
     SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,
@@ -679,6 +680,80 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                         spawn_flags,
                     });
             }
+            None
+        }
+        SmartActionOutput::Follow {
+            dist,
+            angle,
+            entry,
+            credit,
+            credit_type,
+            target,
+        } => {
+            crate::smart_script_follow_and_scenes::apply_smart_follow_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                guid,
+                dist,
+                angle,
+                entry,
+                credit,
+                credit_type,
+                &target,
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::SummonCreatureGroup {
+            group,
+            attack_invoker,
+            invoker,
+        } => {
+            crate::smart_script_follow_and_scenes::apply_smart_summon_creature_group_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                group,
+                attack_invoker,
+                invoker,
+                catalogs,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::ScenePlay { scene_id, target } => {
+            crate::smart_script_follow_and_scenes::apply_smart_scene_play_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                guid,
+                scene_id,
+                &target,
+                catalogs,
+                recipients,
+                deliveries,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::SceneCancel { scene_id, target } => {
+            crate::smart_script_follow_and_scenes::apply_smart_scene_cancel_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                guid,
+                scene_id,
+                &target,
+                recipients,
+                deliveries,
+                summary,
+            );
             None
         }
         SmartActionOutput::CrossCast {

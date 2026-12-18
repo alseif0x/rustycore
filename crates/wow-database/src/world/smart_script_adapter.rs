@@ -135,6 +135,43 @@ pub async fn load_smart_script_rows_like_cpp(
     })
 }
 
+/// Decoded 10-column row from `world.creature_summon_groups` (`ObjectMgr::LoadTempSummons`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CreatureSummonGroupDbRowLikeCpp {
+    pub summoner_id: u32,
+    pub summoner_type: u8,
+    pub group_id: u8,
+    pub entry: u32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub position_z: f32,
+    pub orientation: f32,
+    pub summon_type: u8,
+    pub summon_time_ms: u32,
+}
+
+/// Execute `WorldStatements::SEL_CREATURE_SUMMON_GROUPS` (`ObjectMgr.cpp:2057`).
+pub async fn load_creature_summon_group_rows_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<Vec<CreatureSummonGroupDbRowLikeCpp>> {
+    let stmt = world_db.prepare(WorldStatements::SEL_CREATURE_SUMMON_GROUPS);
+    let result = world_db.query(&stmt).await?;
+    collect_rows_like_cpp(result, "creature_summon_groups", |row| {
+        Ok(CreatureSummonGroupDbRowLikeCpp {
+            summoner_id: row.get_like_cpp(0, "creature_summon_groups.summonerId")?,
+            summoner_type: row.get_like_cpp(1, "creature_summon_groups.summonerType")?,
+            group_id: row.get_like_cpp(2, "creature_summon_groups.groupId")?,
+            entry: row.get_like_cpp(3, "creature_summon_groups.entry")?,
+            position_x: row.get_like_cpp(4, "creature_summon_groups.position_x")?,
+            position_y: row.get_like_cpp(5, "creature_summon_groups.position_y")?,
+            position_z: row.get_like_cpp(6, "creature_summon_groups.position_z")?,
+            orientation: row.get_like_cpp(7, "creature_summon_groups.orientation")?,
+            summon_type: row.get_like_cpp(8, "creature_summon_groups.summonType")?,
+            summon_time_ms: row.get_like_cpp(9, "creature_summon_groups.summonTime")?,
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,6 +192,31 @@ mod tests {
         assert_eq!(cols[15], "action_type");
         assert_eq!(cols[23], "target_type");
         assert_eq!(cols[31], "target_o");
+    }
+
+    #[test]
+    fn sel_creature_summon_groups_projects_all_10_cpp_columns() {
+        let sql = WorldStatements::SEL_CREATURE_SUMMON_GROUPS.sql();
+        let body = sql
+            .strip_prefix("SELECT ")
+            .and_then(|rest| rest.split(" FROM ").next())
+            .expect("SELECT ... FROM");
+        let cols: Vec<&str> = body.split(',').map(str::trim).collect();
+        assert_eq!(
+            cols,
+            vec![
+                "summonerId",
+                "summonerType",
+                "groupId",
+                "entry",
+                "position_x",
+                "position_y",
+                "position_z",
+                "orientation",
+                "summonType",
+                "summonTime",
+            ]
+        );
     }
 
     #[test]

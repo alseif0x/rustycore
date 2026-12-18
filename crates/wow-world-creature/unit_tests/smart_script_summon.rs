@@ -30,7 +30,7 @@ use crate::admitted_creature_execution::{
     AdmittedCreatureCombatPhasesOutcomeLikeCpp, CreatureExecutionAdmissionLikeCpp,
     CreatureExecutionOwnerLikeCpp,
 };
-use crate::creature_text_runtime::CreatureTextCatalogsLikeCpp;
+use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
 use crate::smart_script_runtime::{
     SmartScriptTickSummaryLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
 };

@@ -470,3 +470,25 @@ fn p2_92_update_template_and_spawn_group_actions_including_delay() {
     assert!(matches!(delayed[0], SmartActionOutput::DespawnSpawnGroup { group_id: 77, spawn_flags: 0x04 }));
     assert!(rt.on_update(1_000, &ctx, Some(&store)).is_empty());
 }
+
+#[test]
+fn p2_95_follow_summon_group_and_scene_actions_emit_expected_outputs() {
+    let mut flw = row(505, SmartScriptType::Creature, 0, SmartEventType::AiInit, SmartActionType::Follow);
+    flw.action_params = [3, 90, 4444, 5555, 1, 0, 0];
+    let mut grp = row(505, SmartScriptType::Creature, 1, SmartEventType::AiInit, SmartActionType::SummonCreatureGroup);
+    grp.action_params = [258, 1, 0, 0, 0, 0, 0]; // u8 cast -> 2
+    let mut play = row(505, SmartScriptType::Creature, 2, SmartEventType::AiInit, SmartActionType::ScenePlay);
+    play.action_params = [777, 0, 0, 0, 0, 0, 0];
+    let mut cancel = row(505, SmartScriptType::Creature, 3, SmartEventType::AiInit, SmartActionType::SceneCancel);
+    cancel.action_params = [777, 0, 0, 0, 0, 0, 0];
+    let store = SmartScriptStore::from_rows(vec![flw, grp, play, cancel]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(505, SmartScriptType::Creature), 1);
+    let inv = ObjectGuid::new(0x0800, 9);
+    let ctx = SmartEventContext { invoker: Some(inv), ..SmartEventContext::default() };
+    let emitted = rt.process_events_for(SmartEventType::AiInit, &ctx, Some(&store));
+    assert_eq!(emitted.len(), 4);
+    assert!(matches!(emitted[0], SmartActionOutput::Follow { dist: 3, angle: 90, entry: 4444, credit: 5555, credit_type: 1, .. }));
+    assert!(matches!(emitted[1], SmartActionOutput::SummonCreatureGroup { group: 2, attack_invoker: true, invoker: Some(g) } if g == inv));
+    assert!(matches!(emitted[2], SmartActionOutput::ScenePlay { scene_id: 777, .. }));
+    assert!(matches!(emitted[3], SmartActionOutput::SceneCancel { scene_id: 777, .. }));
+}
