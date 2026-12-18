@@ -62,6 +62,20 @@ use wow_world_core::session::directory::{
 };
 
 /// Immutable creature-text and SmartAI catalogs shared across ticks.
+/// Optional post-lifecycle delivery hook invoked after SmartAI / legacy lifecycle talks.
+/// Receives a lazy recipient snapshot callback (so callers with no pending talks avoid scanning
+/// `PlayerRegistry`) and returns pre-serialized packets for lock-free delivery.
+pub type PostLifecycleTalksHookLikeCpp = Arc<
+    dyn Fn(
+            &CreatureTextCatalogsLikeCpp,
+            &SharedCanonicalMapManager,
+            &dyn Fn() -> Vec<PlayerCreatureTextRecipientLikeCpp>,
+            Option<&HashMap<u32, String>>,
+        ) -> Vec<CreatureTextDeliveryLikeCpp>
+        + Send
+        + Sync,
+>;
+
 #[derive(Clone)]
 pub struct CreatureTextCatalogsLikeCpp {
     pub texts: Arc<CreatureTextStoreLikeCpp>,
@@ -70,6 +84,8 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub smart_runtime_state:
         Arc<std::sync::Mutex<crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp>>,
     pub broadcast_texts: Option<Arc<BroadcastTextStore>>,
+    pub spell_store: Option<Arc<wow_data::SpellStore>>,
+    pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
     pub listen_range_yell: f32,
     pub listen_range_textemote: f32,
@@ -86,6 +102,8 @@ impl Default for CreatureTextCatalogsLikeCpp {
                 crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
             )),
             broadcast_texts: None,
+            spell_store: None,
+            post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
             listen_range_yell: DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP,
             listen_range_textemote: DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP,
@@ -113,6 +131,8 @@ impl CreatureTextCatalogsLikeCpp {
                 crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
             )),
             broadcast_texts,
+            spell_store: None,
+            post_lifecycle_hook: None,
             listen_range_say,
             listen_range_yell,
             listen_range_textemote,
@@ -129,6 +149,18 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_texts_like_cpp(mut self, texts: Arc<CreatureTextStoreLikeCpp>) -> Self {
         self.texts = texts;
+        self
+    }
+
+    #[must_use]
+    pub fn with_spell_store_like_cpp(mut self, spell_store: Arc<wow_data::SpellStore>) -> Self {
+        self.spell_store = Some(spell_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_post_lifecycle_hook_like_cpp(mut self, hook: PostLifecycleTalksHookLikeCpp) -> Self {
+        self.post_lifecycle_hook = Some(hook);
         self
     }
 }
@@ -730,7 +762,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
-    if !catalogs.smart_scripts.is_empty() {
+    let delivered = if !catalogs.smart_scripts.is_empty() {
         let smart_summary = crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
             phases,
             catalogs,
@@ -739,65 +771,73 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             &group_for_player,
             creature_names,
         );
-        return smart_summary.packets_delivered;
-    }
-    if catalogs.texts.is_empty() || catalogs.smart_talks.is_empty() {
-        return 0;
-    }
-    let mut events = Vec::new();
-    for &(map_id, instance_id, creature_guid) in &phases.lifecycle.spawned_guids_like_cpp {
-        events.push(CreatureLifecycleTalkEventLikeCpp {
-            map_id,
-            instance_id,
-            creature_guid,
-            trigger: SmartTalkTriggerKindLikeCpp::Spawn,
-            invoker_guid: None,
-        });
-    }
-    for cmd in &phases.aggro_committed_starts {
-        events.push(CreatureLifecycleTalkEventLikeCpp {
-            map_id: cmd.map_id,
-            instance_id: cmd.instance_id,
-            creature_guid: cmd.attacker_guid,
-            trigger: SmartTalkTriggerKindLikeCpp::Aggro,
-            invoker_guid: Some(cmd.victim_guid),
-        });
-    }
-    for cmd in &phases.aggro_committed_stops {
-        events.push(CreatureLifecycleTalkEventLikeCpp {
-            map_id: cmd.map_id,
-            instance_id: cmd.instance_id,
-            creature_guid: cmd.attacker_guid,
-            trigger: SmartTalkTriggerKindLikeCpp::Evade,
-            invoker_guid: Some(cmd.victim_guid),
-        });
-    }
-    for cmd in &phases.player_melee.commands {
-        if let Some(kill) = &cmd.killed_creature {
+        smart_summary.packets_delivered
+    } else if catalogs.texts.is_empty() || catalogs.smart_talks.is_empty() {
+        0
+    } else {
+        let mut events = Vec::new();
+        for &(map_id, instance_id, creature_guid) in &phases.lifecycle.spawned_guids_like_cpp {
+            events.push(CreatureLifecycleTalkEventLikeCpp {
+                map_id,
+                instance_id,
+                creature_guid,
+                trigger: SmartTalkTriggerKindLikeCpp::Spawn,
+                invoker_guid: None,
+            });
+        }
+        for cmd in &phases.aggro_committed_starts {
             events.push(CreatureLifecycleTalkEventLikeCpp {
                 map_id: cmd.map_id,
                 instance_id: cmd.instance_id,
-                creature_guid: kill.creature_guid,
-                trigger: SmartTalkTriggerKindLikeCpp::Death,
-                invoker_guid: Some(cmd.attacker_guid),
+                creature_guid: cmd.attacker_guid,
+                trigger: SmartTalkTriggerKindLikeCpp::Aggro,
+                invoker_guid: Some(cmd.victim_guid),
             });
         }
+        for cmd in &phases.aggro_committed_stops {
+            events.push(CreatureLifecycleTalkEventLikeCpp {
+                map_id: cmd.map_id,
+                instance_id: cmd.instance_id,
+                creature_guid: cmd.attacker_guid,
+                trigger: SmartTalkTriggerKindLikeCpp::Evade,
+                invoker_guid: Some(cmd.victim_guid),
+            });
+        }
+        for cmd in &phases.player_melee.commands {
+            if let Some(kill) = &cmd.killed_creature {
+                events.push(CreatureLifecycleTalkEventLikeCpp {
+                    map_id: cmd.map_id,
+                    instance_id: cmd.instance_id,
+                    creature_guid: kill.creature_guid,
+                    trigger: SmartTalkTriggerKindLikeCpp::Death,
+                    invoker_guid: Some(cmd.attacker_guid),
+                });
+            }
+        }
+        for &(map_id, instance_id, creature_guid) in &phases.lifecycle.died_guids_like_cpp {
+            events.push(CreatureLifecycleTalkEventLikeCpp {
+                map_id,
+                instance_id,
+                creature_guid,
+                trigger: SmartTalkTriggerKindLikeCpp::Death,
+                invoker_guid: None,
+            });
+        }
+        dispatch_canonical_creature_lifecycle_talks_like_cpp(
+            &events,
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            creature_names,
+        )
+    };
+    if let Some(hook) = catalogs.post_lifecycle_hook.as_ref() {
+        let snapshot_recipients = || registry.creature_text_recipients(&group_for_player);
+        let extra = hook(catalogs, manager, &snapshot_recipients, creature_names);
+        if !extra.is_empty() {
+            return delivered + deliver_creature_text_packets_like_cpp(&extra, registry);
+        }
     }
-    for &(map_id, instance_id, creature_guid) in &phases.lifecycle.died_guids_like_cpp {
-        events.push(CreatureLifecycleTalkEventLikeCpp {
-            map_id,
-            instance_id,
-            creature_guid,
-            trigger: SmartTalkTriggerKindLikeCpp::Death,
-            invoker_guid: None,
-        });
-    }
-    dispatch_canonical_creature_lifecycle_talks_like_cpp(
-        &events,
-        catalogs,
-        manager,
-        registry,
-        group_for_player,
-        creature_names,
-    )
+    delivered
 }

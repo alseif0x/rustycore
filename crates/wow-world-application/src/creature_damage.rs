@@ -410,7 +410,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 kill_info,
                 creature.unit().values_update(),
                 threat_value,
-                newly_engaged,
+                newly_engaged.then(|| creature.entry()),
                 pre_hit_health,
                 final_damage,
                 absorbed_amount,
@@ -422,7 +422,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         kill_info,
         mut values_update,
         threat_value,
-        newly_engaged,
+        newly_engaged_entry,
         pre_hit_health,
         final_damage,
         absorbed_amount,
@@ -542,8 +542,28 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             threat_value,
         );
     }
-    if newly_engaged {
+    if let Some(target_entry) = newly_engaged_entry {
         host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);
+        let (boss_map_id, boss_instance_id) = host.core().current_runtime_map_key_like_cpp();
+        let _ = wow_world_instances::instance_script_register_for_map_like_cpp(
+            boss_map_id,
+            boss_instance_id,
+        );
+        if let Some(res) = wow_world_instances::engage_active_boss_encounter_like_cpp(
+            wow_world_instances::global_active_boss_encounter_registry_like_cpp(),
+            boss_map_id,
+            boss_instance_id,
+            target_guid,
+            target_entry,
+            wow_world_instances::raid_difficulty_from_map_like_cpp(difficulty),
+        ) {
+            wow_world_instances::push_pending_boss_encounter_actions_like_cpp(
+                boss_map_id,
+                boss_instance_id,
+                target_guid,
+                res.remaining_actions,
+            );
+        }
     }
 
     // Process creature death outside the mutable borrow

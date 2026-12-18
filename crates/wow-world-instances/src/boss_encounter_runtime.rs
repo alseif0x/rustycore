@@ -11,9 +11,10 @@
 //! map lock (no nested mutexes with `INSTANCE_SCRIPT_REGISTRY`), and persists newly completed
 //! (`Done`) boss encounters strictly outside any lock across `.await`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{LazyLock, Mutex};
 
+use wow_constants::Difficulty;
 use wow_core::ObjectGuid;
 use wow_persistence::{InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePortLikeCpp};
 
@@ -21,11 +22,68 @@ use crate::boss_encounter_factory::{
     BossStateTransitionSummaryLikeCpp, WotlkAnyBossEncounterLikeCpp,
     apply_boss_encounter_state_actions_like_cpp,
 };
-use crate::boss_encounters::RaidDifficultyLikeCpp;
+use crate::boss_encounters::{BossEncounterActionLikeCpp, RaidDifficultyLikeCpp};
 use crate::instance_script_persistence::persist_instance_script_state_like_cpp;
 
 /// Canonical lookup key for one live engaged boss encounter instance.
 pub type ActiveBossEncounterKeyLikeCpp = (u16, u32, ObjectGuid);
+
+/// One queued non-instance-state boss encounter action waiting for post-tick delivery.
+pub type PendingBossEncounterActionLikeCpp = (u16, u32, ObjectGuid, BossEncounterActionLikeCpp);
+
+const MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP: usize = 1024;
+
+static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<Mutex<VecDeque<PendingBossEncounterActionLikeCpp>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
+
+/// Convert a map's raw `Difficulty` (`u8`) into the closest [`RaidDifficultyLikeCpp`] bucket.
+#[must_use]
+pub const fn raid_difficulty_from_map_like_cpp(difficulty: u8) -> RaidDifficultyLikeCpp {
+    if difficulty == Difficulty::Heroic as u8 || difficulty == Difficulty::Raid10HC as u8 {
+        RaidDifficultyLikeCpp::Heroic10
+    } else if difficulty == Difficulty::Raid25N as u8 || difficulty == Difficulty::NormalRaid as u8 {
+        RaidDifficultyLikeCpp::Normal25
+    } else if difficulty == Difficulty::Raid25HC as u8 || difficulty == Difficulty::HeroicRaid as u8
+    {
+        RaidDifficultyLikeCpp::Heroic25
+    } else {
+        RaidDifficultyLikeCpp::Normal10
+    }
+}
+
+/// Queue non-`SetInstanceBossState` boss encounter actions for post-tick delivery (capped so
+/// headless map tests without a delivery consumer cannot grow unboundedly).
+pub fn push_pending_boss_encounter_actions_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    creature_guid: ObjectGuid,
+    actions: Vec<BossEncounterActionLikeCpp>,
+) {
+    if actions.is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = PENDING_BOSS_ENCOUNTER_ACTIONS.lock() {
+        for action in actions {
+            if matches!(action, BossEncounterActionLikeCpp::SetInstanceBossState { .. }) {
+                continue;
+            }
+            if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
+                let _ = guard.pop_front();
+            }
+            guard.push_back((map_id, instance_id, creature_guid, action));
+        }
+    }
+}
+
+/// Drain every queued boss encounter action in FIFO order for lock-free post-tick delivery.
+#[must_use]
+pub fn drain_pending_boss_encounter_actions_like_cpp() -> Vec<PendingBossEncounterActionLikeCpp> {
+    PENDING_BOSS_ENCOUNTER_ACTIONS
+        .lock()
+        .ok()
+        .map(|mut guard| guard.drain(..).collect())
+        .unwrap_or_default()
+}
 
 /// Shared registry owning active [`WotlkAnyBossEncounterLikeCpp`] state machines.
 #[derive(Debug, Default)]
@@ -74,8 +132,10 @@ impl ActiveBossEncounterRegistryLikeCpp {
     }
 }
 
-/// Engage (construct and register) the boss script for `npc_entry`, release the registry lock,
-/// and apply its initial `SetInstanceBossState` (`InProgress`) actions.
+/// Engage (construct and register) the boss script for `npc_entry` if not already active,
+/// release the registry lock, and apply its initial `SetInstanceBossState` (`InProgress`) actions.
+/// Returns `None` if `npc_entry` has no boss script or if the creature is already actively engaged
+/// (so a spell pull followed by a next-tick `aggro_committed_starts` does not reset timers).
 #[must_use]
 pub fn engage_active_boss_encounter_like_cpp(
     registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
@@ -85,13 +145,17 @@ pub fn engage_active_boss_encounter_like_cpp(
     npc_entry: u32,
     difficulty: RaidDifficultyLikeCpp,
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
+    let key = (map_id, instance_id, creature_guid);
     let mut enc = WotlkAnyBossEncounterLikeCpp::for_npc_entry_like_cpp(npc_entry, difficulty)?;
-    let actions = enc.on_engage_like_cpp();
-    if let Ok(mut guard) = registry.lock() {
-        guard.active.insert((map_id, instance_id, creature_guid), enc);
-    } else {
-        return None;
-    }
+    let actions = {
+        let mut guard = registry.lock().ok()?;
+        if guard.active.contains_key(&key) {
+            return None;
+        }
+        let actions = enc.on_engage_like_cpp();
+        guard.active.insert(key, enc);
+        actions
+    };
     Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
 }
 
@@ -213,6 +277,13 @@ mod tests {
         .unwrap();
         assert!(s_eng.maps_to_persist.is_empty());
         assert_eq!(reg.lock().unwrap().len(), 1);
+        // Duplicate engage while already active is a no-op (preserves timers across spell-pull + aggro tick).
+        assert!(
+            engage_active_boss_encounter_like_cpp(
+                &reg, map_id, instance_id, guid, NPC_HERALD_VOLAZJ_LIKE_CPP, RaidDifficultyLikeCpp::Heroic10,
+            )
+            .is_none()
+        );
         let s_tick = tick_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid, 1_000, 65).unwrap();
         assert!(!s_tick.remaining_actions.is_empty());
         assert!(evade_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid).is_some());
