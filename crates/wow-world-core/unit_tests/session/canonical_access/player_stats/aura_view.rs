@@ -319,6 +319,68 @@ fn kill_xp_multiplier_stacks_multiplicatively_and_dedups_same_effect_group() {
 }
 
 #[test]
+fn kill_xp_creature_type_multiplier_matches_exact_misc_value_like_cpp() {
+    use wow_data::spell::aura_types::SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE;
+    const BEAST: i32 = 1;
+    const DRAGONKIN: i32 = 2;
+    const UNDEAD: i32 = 6;
+    let caster = ObjectGuid::create_player(1, 997);
+    let mut player = wow_entities::Player::new(Some(1), false);
+    player.set_player_aura_authority_complete_like_cpp(true);
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, None, BEAST),
+        Some(1.0)
+    );
+
+    let mut spells = keyed_spell_store(&[301, 302, 303]);
+    for (slot, spell_id, amount, misc) in [
+        (1, 301, 15, BEAST),
+        (2, 302, 20, BEAST),
+        (3, 303, 50, UNDEAD),
+    ] {
+        let mut definition = spell(spell_id);
+        definition.effects[0].effect_aura = SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE;
+        definition.effects[0].effect_misc_value_1 = misc;
+        spells.insert(spell_id, definition);
+        player.insert_player_visible_aura_like_cpp(aura(slot, spell_id, caster, Some(amount)));
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(spell_id as u32, caster, slot, 1),
+                SPELL_AURA_MOD_XP_FROM_CREATURE_TYPE,
+                amount,
+                misc,
+            );
+    }
+    let races = ChrRacesStore::from_entries([]);
+    let groups = SpellGroupStoreLikeCpp::default();
+    let chains = SpellChainStoreLikeCpp::default();
+    let stack_rules = SpellGroupStackRuleStoreLikeCpp::default();
+    let catalogs = rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules);
+
+    // Beast stacks 1.15 * 1.20 = 1.38; Undead is 1.50; Dragonkin is unaffected (1.0, exact match, not bitmask).
+    let beast = PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), BEAST).unwrap();
+    assert!((beast - 1.38_f32).abs() < 1e-5, "unexpected beast mult {beast}");
+    let undead = PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), UNDEAD).unwrap();
+    assert!((undead - 1.50_f32).abs() < 1e-5, "unexpected undead mult {undead}");
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), DRAGONKIN),
+        Some(1.0)
+    );
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, None, BEAST),
+        None
+    );
+    player.set_player_aura_authority_complete_like_cpp(false);
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), BEAST),
+        None
+    );
+}
+
+#[test]
 fn fake_inebriation_uses_first_rank_groups_and_native_registration_tie_order() {
     let spells = keyed_spell_store(&[101, 102]);
     let groups = SpellGroupStoreLikeCpp::from_rows_like_cpp(

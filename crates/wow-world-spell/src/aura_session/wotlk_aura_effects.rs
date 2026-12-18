@@ -17,16 +17,11 @@
 //! - `SPELL_AURA_CLONE_CASTER` (`247`, `HandleAuraCloneCaster`, `SpellAuraEffects.cpp:2160-2183`)
 //! - `SPELL_AURA_MOD_SCALE` (`61`) & `SPELL_AURA_MOD_SCALE_2` (`239`, `HandleAuraModScale`, `SpellAuraEffects.cpp:2152-2158`)
 
-use std::collections::HashMap;
-
 use wow_constants::{
-    PowerType, ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags,
-    movement::MovementFlag,
+    ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags, movement::MovementFlag,
 };
 use wow_core::ObjectGuid;
 use wow_data::spell::aura_types;
-use wow_data::{DifficultyStore, SpellPowerCostLikeCpp, SpellStore};
-use wow_entities::AuraApplicationLikeCpp;
 use wow_packet::packets::movement::MoveSetFlag;
 use wow_world_core::session::HubRef;
 
@@ -142,6 +137,12 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub block_crit_pct_bonus: i32,
     pub ignore_hit_direction: bool,
     pub vendor_items_price_pct_mod: i32,
+    pub untrackable: bool,
+    pub remove_barber_shop_cost: bool,
+    pub can_turn_while_falling: bool,
+    pub ignore_movement_forces: bool,
+    pub bonus_armor_flat_bonus: i32,
+    pub prevent_durability_loss_from_combat: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -244,6 +245,12 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             block_crit_pct_bonus: 0,
             ignore_hit_direction: false,
             vendor_items_price_pct_mod: 0,
+            untrackable: false,
+            remove_barber_shop_cost: false,
+            can_turn_while_falling: false,
+            ignore_movement_forces: false,
+            bonus_armor_flat_bonus: 0,
+            prevent_durability_loss_from_combat: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
@@ -528,8 +535,11 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_MANA_REGEN_PCT => {
                 self.mana_regen_pct_bonus = self.mana_regen_pct_bonus.saturating_add(base_points);
             }
-            // Batch 12 (P2.74): MiscValue-free active C++ 3.4.3 auras.
-            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH => {
+            // Batch 12 (P2.74) + Batch 14 (P2.80): `34`, `230`, and `250` all share
+            // `AuraEffect::HandleAuraModIncreaseHealth` (`SpellAuraEffects.cpp:3875-3890`).
+            aura_types::SPELL_AURA_MOD_INCREASE_HEALTH
+            | aura_types::SPELL_AURA_MOD_MAX_HEALTH
+            | aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2 => {
                 self.max_health_flat_bonus = self.max_health_flat_bonus.saturating_add(base_points);
             }
             aura_types::SPELL_AURA_MOD_DETECT_RANGE => {
@@ -577,6 +587,18 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_MOD_VENDOR_ITEMS_PRICES => {
                 self.vendor_items_price_pct_mod = self.vendor_items_price_pct_mod.saturating_add(base_points);
+            }
+            // Batch 14 (P2.80): MiscValue-free active C++ 3.4.3 bool & flat-additive auras
+            // (`230` & `250` are merged above into `HandleAuraModIncreaseHealth`).
+            aura_types::SPELL_AURA_UNTRACKABLE => self.untrackable = true,
+            aura_types::SPELL_AURA_REMOVE_BARBER_SHOP_COST => self.remove_barber_shop_cost = true,
+            aura_types::SPELL_AURA_CAN_TURN_WHILE_FALLING => self.can_turn_while_falling = true,
+            aura_types::SPELL_AURA_IGNORE_MOVEMENT_FORCES => self.ignore_movement_forces = true,
+            aura_types::SPELL_AURA_MOD_BONUS_ARMOR => {
+                self.bonus_armor_flat_bonus = self.bonus_armor_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT => {
+                self.prevent_durability_loss_from_combat = true;
             }
             _ => {}
         }
@@ -637,7 +659,7 @@ impl WotlkAuraEffectSummaryLikeCpp {
     }
 
     /// Apply unfiltered flat then percentage power-cost modifiers, clamped `>= 0`.
-    /// Live cast power checks/debits use [`adjust_spell_power_costs_for_player_auras_like_cpp`],
+    /// Live cast power checks/debits use [`super::adjust_spell_power_costs_for_player_auras_like_cpp`],
     /// which filters by school mask and power-type bitmask per `SpellInfo.cpp:4094-4122`.
     #[must_use]
     pub fn effective_power_cost_like_cpp(&self, base_cost: i32) -> i32 {
@@ -669,98 +691,7 @@ impl WotlkAuraEffectSummaryLikeCpp {
     }
 }
 
-/// Adjust computed [`SpellPowerCostLikeCpp`] entries by active `SPELL_AURA_MOD_POWER_COST_SCHOOL`
-/// (`73`, flat) and `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`, sequential `CalculatePct`)
-/// effects matching C++ 3.4.3 `SpellInfo::CalcPowerCost` (`SpellInfo.cpp:4094-4122, 4166-4168`).
-///
-/// Skips `PowerType::Health`, requires both `(misc1 & school_mask) != 0` and
-/// `(misc2 & (1 << power_type)) != 0`, sorts matching effects by `(slot, effect_index)` for
-/// deterministic sequential rounding, and clamps to `0` if the sign flips from the initial cost.
-pub(crate) fn adjust_spell_power_costs_for_player_auras_like_cpp(
-    auras: &HashMap<u8, AuraApplicationLikeCpp>,
-    store: &SpellStore,
-    difficulties: Option<&DifficultyStore>,
-    school_mask: i32,
-    costs: &mut [SpellPowerCostLikeCpp],
-) {
-    if auras.is_empty() || costs.is_empty() || school_mask == 0 {
-        return;
-    }
-    let mut flat_mods: Vec<(u8, u32, i32, i32)> = Vec::new();
-    let mut pct_mods: Vec<(u8, u32, i32, i32)> = Vec::new();
-    for (&slot, aura) in auras {
-        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
-            store,
-            aura.spell_id,
-            aura.difficulty_id,
-            difficulties,
-        ) else {
-            continue;
-        };
-        for eff in effects {
-            if eff.effect_aura != aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL
-                && eff.effect_aura != aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT
-            {
-                continue;
-            }
-            if 1u32
-                .checked_shl(eff.effect_index)
-                .is_none_or(|bit| aura.effect_mask & bit == 0)
-            {
-                continue;
-            }
-            if eff.effect_misc_value_1 & school_mask == 0 {
-                continue;
-            }
-            let amount = aura
-                .represented_effect_amounts
-                .iter()
-                .find(|r| u32::from(r.effect_index) == eff.effect_index)
-                .map_or(eff.effect_base_points, |r| r.amount);
-            let entry = (slot, eff.effect_index, eff.effect_misc_value_2, amount);
-            if eff.effect_aura == aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL {
-                flat_mods.push(entry);
-            } else {
-                pct_mods.push(entry);
-            }
-        }
-    }
-    if flat_mods.is_empty() && pct_mods.is_empty() {
-        return;
-    }
-    flat_mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
-    pct_mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
-
-    for cost in costs.iter_mut() {
-        if cost.power_type == PowerType::Health as i8 {
-            continue;
-        }
-        let Ok(pt_u32) = u32::try_from(cost.power_type) else {
-            continue;
-        };
-        let Some(power_bit) = 1_i32.checked_shl(pt_u32) else {
-            continue;
-        };
-        let initially_negative = cost.amount < 0;
-        let mut amount = i64::from(cost.amount);
-        for &(_, _, power_mask, delta) in &flat_mods {
-            if power_mask & power_bit != 0 {
-                amount = amount.saturating_add(i64::from(delta));
-            }
-        }
-        for &(_, _, power_mask, pct) in &pct_mods {
-            if power_mask & power_bit != 0 {
-                amount = amount.saturating_add((amount.saturating_mul(i64::from(pct))) / 100);
-            }
-        }
-        if initially_negative != (amount < 0) {
-            amount = 0;
-        }
-        cost.amount = amount.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
-    }
-}
-
-fn resolve_spell_effects_for_wotlk_aura<'a>(
+pub(super) fn resolve_spell_effects_for_wotlk_aura<'a>(
     store: &'a wow_data::SpellStore,
     spell_id: i32,
     difficulty_id: u8,

@@ -305,16 +305,24 @@ pub async fn process_pending_creature_kills_with_generator_like_cpp<H: WorldEnti
     });
     rewards.dedup_by_key(|reward| reward.creature_guid);
     for reward in rewards {
-        let can_give_experience = host
+        let (can_give_experience, meta_creature_type) = host
             .core()
             .read_world_creature_like_cpp(reward.creature_guid, |creature| {
-                creature.can_give_experience_like_cpp()
+                (
+                    creature.can_give_experience_like_cpp(),
+                    creature.lifecycle_metadata().creature_type,
+                )
             })
-            .unwrap_or(false);
+            .unwrap_or((false, 0));
         let xp = can_give_experience
             .then(|| {
                 let (s, h) = host.split_world_entities_ref();
-                s.creature_kill_xp(h, reward.creature_level)
+                let creature_type = crate::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
+                    h,
+                    reward.creature_entry,
+                    meta_creature_type,
+                );
+                s.creature_kill_xp(h, reward.creature_level, creature_type)
             })
             .unwrap_or(0);
         if xp > 0 {
