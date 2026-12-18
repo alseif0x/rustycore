@@ -8,12 +8,16 @@
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
+use wow_ai::SmartTargetSpec;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_world_core::session::connection_identity::unix_now;
+use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
 use crate::creature_text_runtime::CreatureSummonTemplateCatalogsLikeCpp;
+use crate::smart_script_go_and_world_actions::resolve_unit_targets_like_cpp;
+use crate::smart_script_runtime::SmartScriptTickSummaryLikeCpp;
 
 /// Non-colliding counter range for runtime SmartAI temporary summons.
 static SMART_SUMMON_COUNTER: AtomicI64 = AtomicI64::new(0x4000_0000);
@@ -48,6 +52,110 @@ impl wow_data::CreatureModelSelectionRandomLikeCpp for DeterministicSummonRandom
     }
 }
 
+#[derive(Clone, Copy)]
+enum TemplateApplyModeLikeCpp {
+    Summon { summoner_faction: u32 },
+    UpdateEntry { update_level: bool },
+}
+
+fn apply_creature_template_like_cpp(
+    creature: &mut Creature,
+    entry: u32,
+    difficulty_id: u8,
+    seed: u64,
+    mode: TemplateApplyModeLikeCpp,
+    catalogs: &CreatureSummonTemplateCatalogsLikeCpp,
+) -> bool {
+    let Some(template) = catalogs.template_store.get(entry) else {
+        return false;
+    };
+    let mut rng = DeterministicSummonRandomLikeCpp(seed);
+    let difficulty = catalogs.difficulty_store.get_like_cpp(template.entry, difficulty_id);
+    let level = match mode {
+        TemplateApplyModeLikeCpp::Summon { .. }
+        | TemplateApplyModeLikeCpp::UpdateEntry { update_level: true } => {
+            if difficulty.min_level >= difficulty.max_level {
+                difficulty.min_level
+            } else {
+                let span = u64::from(difficulty.max_level - difficulty.min_level) + 1;
+                difficulty.min_level + (rng.next_u64() % span) as u8
+            }
+        }
+        TemplateApplyModeLikeCpp::UpdateEntry { update_level: false } => creature.level(),
+    };
+    match mode {
+        TemplateApplyModeLikeCpp::Summon { summoner_faction } => {
+            let faction = if template.faction != 0 { template.faction } else { summoner_faction };
+            if faction != 0 {
+                creature.set_faction(faction);
+            }
+            creature.unit_mut().set_level(level);
+        }
+        TemplateApplyModeLikeCpp::UpdateEntry { update_level } => {
+            creature.unit_mut().world_mut().object_mut().set_entry(entry);
+            creature.set_faction(template.faction);
+            creature.set_npc_flags_runtime_like_cpp(template.npc_flags as u32);
+            creature.set_npc_flags2_runtime_like_cpp((template.npc_flags >> 32) as u32);
+            if update_level {
+                creature.unit_mut().set_level(level);
+            }
+        }
+    }
+    creature.unit_mut().set_class(template.unit_class);
+    if template.scale > 0.0 {
+        creature.unit_mut().world_mut().object_mut().set_scale(template.scale);
+    }
+    let base_stats = catalogs.base_stats_store.get_like_cpp(level, template.unit_class);
+    let health_rate = catalogs.health_rates.modifier_for_classification_like_cpp(template.classification);
+    let scaled_hp = u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
+    match mode {
+        TemplateApplyModeLikeCpp::Summon { .. } => {
+            let final_hp = if scaled_hp > 0 { scaled_hp } else { 1000 };
+            creature.unit_mut().set_max_health(final_hp);
+            creature.unit_mut().set_health(final_hp);
+        }
+        TemplateApplyModeLikeCpp::UpdateEntry { .. } => {
+            // Keep existing max HP when test/runtime fixtures omit base-stats rows (`scaled_hp == 0`).
+            let final_hp = if scaled_hp > 0 { scaled_hp } else { creature.max_health() };
+            let prev_hp = creature.current_health();
+            creature.unit_mut().set_max_health(final_hp);
+            if prev_hp > 0 {
+                creature.unit_mut().set_health(prev_hp.min(final_hp));
+            }
+        }
+    }
+    if let Some(model) = template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng) {
+        let dims = catalogs.model_info_store.get(model.creature_display_id).map(|m| {
+            wow_entities::CreatureModelDimensions {
+                bounding_radius: m.bounding_radius,
+                combat_reach: m.combat_reach,
+            }
+        });
+        creature.set_display_id(model.creature_display_id, true, dims);
+    }
+    use wow_constants::creature::CreatureFlagsExtra;
+    use wow_constants::unit::{
+        UNIT_FLAGS_ALLOWED_LIKE_CPP, UNIT_FLAGS2_ALLOWED_LIKE_CPP, UNIT_FLAGS3_ALLOWED_LIKE_CPP,
+        UnitFlags, UnitFlags2, UnitFlags3,
+    };
+    let mut f1 = UnitFlags::from_bits_truncate(template.unit_flags & UNIT_FLAGS_ALLOWED_LIKE_CPP);
+    if matches!(mode, TemplateApplyModeLikeCpp::UpdateEntry { .. }) {
+        f1.remove(UnitFlags::IN_COMBAT);
+        if creature.is_in_combat() {
+            f1.insert(UnitFlags::IN_COMBAT);
+        }
+        creature.unit_mut().set_can_dual_wield_like_cpp(
+            CreatureFlagsExtra::from_bits_truncate(template.flags_extra)
+                .contains(CreatureFlagsExtra::USE_OFFHAND_ATTACK),
+        );
+    }
+    creature.unit_mut().set_unit_flags_like_cpp(f1);
+    creature.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
+    creature.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
+    creature.set_regenerate_health(template.regen_health);
+    true
+}
+
 fn apply_creature_summon_template_like_cpp(
     summon: &mut Creature,
     entry: u32,
@@ -56,50 +164,71 @@ fn apply_creature_summon_template_like_cpp(
     seed: u64,
     catalogs: &CreatureSummonTemplateCatalogsLikeCpp,
 ) -> bool {
-    let Some(template) = catalogs.template_store.get(entry) else {
-        return false;
+    apply_creature_template_like_cpp(
+        summon,
+        entry,
+        difficulty_id,
+        seed,
+        TemplateApplyModeLikeCpp::Summon { summoner_faction },
+        catalogs,
+    )
+}
+
+/// C++ `SMART_ACTION_UPDATE_TEMPLATE` (`36`, `SmartScript.cpp:1025-1031`, `Creature.cpp:577-686`).
+/// Applies template entry/faction/npc_flags/level (optional)/max HP (preserving `prev_hp > 0`
+/// clamped to new max HP)/display/scale/allowed unit flags (preserving `IN_COMBAT`)/dual-wield/
+/// `regen_health` without mutating `ObjectGuid`. No-op if `entry == 0` or template is absent.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_smart_update_template_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    guid: ObjectGuid,
+    entry: u32,
+    update_level: bool,
+    target: &SmartTargetSpec,
+    summon_templates: Option<&CreatureSummonTemplateCatalogsLikeCpp>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(cats) = summon_templates else {
+        return;
     };
-    let mut rng = DeterministicSummonRandomLikeCpp(seed);
-    let faction = if template.faction != 0 { template.faction } else { summoner_faction };
-    if faction != 0 {
-        summon.set_faction(faction);
+    if entry == 0 || cats.template_store.get(entry).is_none() {
+        return;
     }
-    let difficulty = catalogs.difficulty_store.get_like_cpp(template.entry, difficulty_id);
-    let level = if difficulty.min_level >= difficulty.max_level {
-        difficulty.min_level
-    } else {
-        let span = u64::from(difficulty.max_level - difficulty.min_level) + 1;
-        difficulty.min_level + (rng.next_u64() % span) as u8
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
     };
-    summon.unit_mut().set_level(level);
-    summon.unit_mut().set_class(template.unit_class);
-    if template.scale > 0.0 {
-        summon.unit_mut().world_mut().object_mut().set_scale(template.scale);
+    let difficulty_id = map_entry.difficulty();
+    let mut mutated = false;
+    for target_guid in resolve_unit_targets_like_cpp(guid, map_id, instance_id, target, recipients)
+    {
+        if !target_guid.is_creature() {
+            continue;
+        }
+        let seed = (target_guid.counter() as u64) ^ (u64::from(entry) << 32) ^ (u64::from(map_id) << 48);
+        if map_entry
+            .map_mut()
+            .with_creature_mut_like_cpp(target_guid, |c| {
+                apply_creature_template_like_cpp(
+                    c,
+                    entry,
+                    difficulty_id,
+                    seed,
+                    TemplateApplyModeLikeCpp::UpdateEntry { update_level },
+                    cats,
+                )
+            })
+            .unwrap_or(false)
+        {
+            mutated = true;
+        }
     }
-    let base_stats = catalogs.base_stats_store.get_like_cpp(level, template.unit_class);
-    let health_rate = catalogs.health_rates.modifier_for_classification_like_cpp(template.classification);
-    let scaled_hp = u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
-    let final_hp = if scaled_hp > 0 { scaled_hp } else { 1000 };
-    summon.unit_mut().set_max_health(final_hp);
-    summon.unit_mut().set_health(final_hp);
-    if let Some(model) = template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng) {
-        let dims = catalogs.model_info_store.get(model.creature_display_id).map(|m| {
-            wow_entities::CreatureModelDimensions {
-                bounding_radius: m.bounding_radius,
-                combat_reach: m.combat_reach,
-            }
-        });
-        summon.set_display_id(model.creature_display_id, true, dims);
+    if mutated {
+        summary.state_mutations += 1;
+        summary.mark_visibility_dirty_like_cpp(map_id, instance_id);
     }
-    use wow_constants::unit::{
-        UNIT_FLAGS_ALLOWED_LIKE_CPP, UNIT_FLAGS2_ALLOWED_LIKE_CPP, UNIT_FLAGS3_ALLOWED_LIKE_CPP,
-        UnitFlags, UnitFlags2, UnitFlags3,
-    };
-    summon.unit_mut().set_unit_flags_like_cpp(UnitFlags::from_bits_truncate(template.unit_flags & UNIT_FLAGS_ALLOWED_LIKE_CPP));
-    summon.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
-    summon.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
-    summon.set_regenerate_health(template.regen_health);
-    true
 }
 
 /// Spawn a temporary creature on the canonical `Map` owned by `summoner_guid`.
@@ -184,3 +313,7 @@ pub fn summon_temporary_creature_like_cpp(
         .ok()?;
     Some(summon_guid)
 }
+
+#[cfg(test)]
+#[path = "../unit_tests/smart_script_summon.rs"]
+mod tests;

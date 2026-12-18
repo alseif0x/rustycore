@@ -130,15 +130,15 @@ pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
-    PostLifecycleTalksHookLikeCpp, creature_ai_talk_like_cpp,
+    PostLifecycleTalksHookLikeCpp, SmartSpawnGroupHookLikeCpp, creature_ai_talk_like_cpp,
     deliver_admitted_creature_lifecycle_talks_like_cpp,
     deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
     send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
 };
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
-    SmartScriptTickSummaryLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
-    run_admitted_creature_smart_scripts_like_cpp,
+    SmartScriptSpawnGroupActionLikeCpp, SmartScriptTickSummaryLikeCpp,
+    SmartScriptTriggeredGameEventLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
 };
 pub use smart_script_go_and_world_actions::{
     SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,

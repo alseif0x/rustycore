@@ -120,6 +120,17 @@ pub struct SmartScriptTriggeredGameEventLikeCpp {
     pub target_guid: Option<ObjectGuid>,
 }
 
+/// Deferred `SMART_ACTION_SPAWN_SPAWNGROUP` (`131`) / `DESPAWN_SPAWNGROUP` (`132`) request
+/// drained after dropping `smart_runtime_state` (preserving `MapManager -> CanonicalSpawnMetadata` order).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmartScriptSpawnGroupActionLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub group_id: u32,
+    pub spawn: bool,
+    pub spawn_flags: u32,
+}
+
 /// Summary of SmartAI events and actions executed for one admitted creature tick.
 #[derive(Debug, Clone, Default)]
 pub struct SmartScriptTickSummaryLikeCpp {
@@ -136,7 +147,19 @@ pub struct SmartScriptTickSummaryLikeCpp {
         Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingTeleportLikeCpp>,
     pub pending_player_actions:
         Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingPlayerActionLikeCpp>,
+    pub pending_spawn_group_actions: Vec<SmartScriptSpawnGroupActionLikeCpp>,
+    /// Deduplicated `(map_id, instance_id)` maps needing coalesced visibility refresh outside locks.
+    pub visibility_dirty_maps: Vec<(u16, u32)>,
     pub deferred_actions: Vec<(u16, u32, ObjectGuid, SmartActionOutput)>,
+}
+
+impl SmartScriptTickSummaryLikeCpp {
+    pub(crate) fn mark_visibility_dirty_like_cpp(&mut self, map_id: u16, instance_id: u32) {
+        let key = (map_id, instance_id);
+        if !self.visibility_dirty_maps.contains(&key) {
+            self.visibility_dirty_maps.push(key);
+        }
+    }
 }
 
 fn to_entity_react_state(state: SmartReactState) -> ReactState {
@@ -663,9 +686,35 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 &mut summary,
             );
         }
+        // 8. Drain spawn-group actions strictly after dropping `smart_runtime_state` lock.
+        drop(state);
+        if !summary.pending_spawn_group_actions.is_empty()
+            && let Some(hook) = catalogs.spawn_group_hook.as_deref()
+        {
+            for req in &summary.pending_spawn_group_actions.clone() {
+                if let Some(map_entry) =
+                    map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
+                    && hook(map_entry.map_mut(), req.group_id, req.spawn, req.spawn_flags)
+                {
+                    summary.state_mutations += 1;
+                    summary.mark_visibility_dirty_like_cpp(req.map_id, req.instance_id);
+                }
+            }
+        }
     }
 
     summary.packets_delivered = deliver_creature_text_packets_like_cpp(&deliveries, registry);
+    for &(map_id, instance_id) in &summary.visibility_dirty_maps {
+        for r in &recipients {
+            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                let _ = registry.request_current_visibility_refresh(
+                    r.registration,
+                    map_id,
+                    instance_id,
+                );
+            }
+        }
+    }
     summary
 }
 

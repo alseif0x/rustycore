@@ -32,8 +32,8 @@ use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
 use crate::creature_text_runtime::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
 use crate::smart_script_runtime::{
-    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptTickSummaryLikeCpp,
-    apply_smart_action_to_creature, build_event_context,
+    CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptSpawnGroupActionLikeCpp,
+    SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,
 };
 
 /// C++ `QUEST_STATUS_COMPLETE` (`QuestDef.h`).
@@ -138,6 +138,7 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 return None;
             };
             summary.state_mutations += 1;
+            summary.mark_visibility_dirty_like_cpp(map_id, instance_id);
 
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
@@ -625,6 +626,59 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 recipients,
                 summary,
             );
+            None
+        }
+        SmartActionOutput::UpdateTemplate {
+            entry,
+            update_level,
+            target,
+        } => {
+            crate::smart_script_summon::apply_smart_update_template_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                entry,
+                update_level,
+                &target,
+                catalogs.summon_templates.as_ref(),
+                recipients,
+                summary,
+            );
+            None
+        }
+        SmartActionOutput::SpawnSpawnGroup {
+            group_id,
+            spawn_flags,
+        } => {
+            if group_id != 0 {
+                summary
+                    .pending_spawn_group_actions
+                    .push(SmartScriptSpawnGroupActionLikeCpp {
+                        map_id,
+                        instance_id,
+                        group_id,
+                        spawn: true,
+                        spawn_flags,
+                    });
+            }
+            None
+        }
+        SmartActionOutput::DespawnSpawnGroup {
+            group_id,
+            spawn_flags,
+        } => {
+            if group_id != 0 {
+                summary
+                    .pending_spawn_group_actions
+                    .push(SmartScriptSpawnGroupActionLikeCpp {
+                        map_id,
+                        instance_id,
+                        group_id,
+                        spawn: false,
+                        spawn_flags,
+                    });
+            }
             None
         }
         SmartActionOutput::CrossCast {
