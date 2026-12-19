@@ -9,6 +9,7 @@ mod item_effects;
 mod mount_control;
 mod movement_speeds;
 mod no_reagent;
+mod play_scene;
 mod publication;
 mod shapeshift;
 mod sickness;
@@ -60,6 +61,8 @@ pub struct AuraRemovalCxLikeCpp<'a> {
     creature_template_store: Option<&'a wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
     creature_model_info_store: Option<&'a wow_data::CreatureModelInfoStoreLikeCpp>,
     map_store: Option<&'a wow_data::map::MapStore>,
+    scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
+    scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
     item_mod_catalogs: wow_world_inventory::ItemModsCatalogsViewLikeCpp<'a>,
     loot: &'a wow_world_loot::LootState,
     consumer_test: bool,

@@ -1,38 +1,38 @@
 use std::sync::Arc;
 
-use crate::session::state::SessionCore;
+use crate::session::state::{SessionCore, hub_support};
+use wow_conditions::{
+    ConditionAuraEffectSnapshot, ConditionPlayerProgressionSnapshot, ConditionPlayerQuestSnapshot,
+    ConditionPlayerSnapshot, ConditionQuestStatusSnapshot, ConditionSourceInfo,
+    ConditionUnitSnapshot,
+};
 use wow_constants::conditions::ConditionSourceType;
 use wow_core::ObjectGuid;
-use wow_data::{AreaTableStore, ConditionEntriesByTypeStore};
-use wow_entities::WorldObject;
+use wow_data::{AreaTableStore, ConditionEntriesByTypeStore, ConditionId};
+use wow_entities::{Player, WorldObject};
 
-/// Evaluate `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`, `Conversation.cpp:182-185`)
-/// against `creator` using `condition_store` or the global `CONDITION_MGR_STORE_LIKE_CPP`.
-/// Boundary: evaluates via `condition_meets_basic_like_cpp` (`WorldObject` target 0 only).
-#[must_use]
-pub fn is_conversation_line_condition_met_like_cpp(
-    condition_store: Option<&ConditionEntriesByTypeStore>,
+fn resolve_condition_store<'a>(
+    condition_store: Option<&'a ConditionEntriesByTypeStore>,
+    global_slot: &'a mut Option<Arc<ConditionEntriesByTypeStore>>,
+) -> Option<&'a ConditionEntriesByTypeStore> {
+    if let Some(store) = condition_store {
+        return Some(store);
+    }
+    *global_slot = wow_conditions::condition_mgr_store_like_cpp();
+    global_slot.as_deref()
+}
+
+fn evaluate_conversation_line_conditions_like_cpp<'a>(
+    store: &'a ConditionEntriesByTypeStore,
     area_table_store: Option<&AreaTableStore>,
     line_id: u32,
-    creator: &WorldObject,
+    source_info: &mut ConditionSourceInfo<'a>,
 ) -> bool {
-    let global_store;
-    let store = match condition_store {
-        Some(store) => store,
-        None => {
-            global_store = wow_conditions::condition_mgr_store_like_cpp();
-            match global_store.as_deref() {
-                Some(store) => store,
-                None => return true,
-            }
-        }
-    };
-    let mut source_info = wow_conditions::ConditionSourceInfo::from_targets(Some(creator), None, None);
     wow_conditions::is_object_meeting_not_grouped_conditions_like_cpp(
         store,
         ConditionSourceType::ConversationLine,
         line_id,
-        &mut source_info,
+        source_info,
         |condition, info| {
             wow_conditions::condition_meets_basic_like_cpp(
                 condition,
@@ -46,6 +46,147 @@ pub fn is_conversation_line_condition_met_like_cpp(
             .unwrap_or(false)
         },
     )
+}
+
+/// Evaluate `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`, `Conversation.cpp:182-185`)
+/// against `creator` using `condition_store` or the global `CONDITION_MGR_STORE_LIKE_CPP`.
+/// Boundary: evaluates via `condition_meets_basic_like_cpp` (`WorldObject` target 0 only).
+#[must_use]
+pub fn is_conversation_line_condition_met_like_cpp(
+    condition_store: Option<&ConditionEntriesByTypeStore>,
+    area_table_store: Option<&AreaTableStore>,
+    line_id: u32,
+    creator: &WorldObject,
+) -> bool {
+    let mut global_store = None;
+    let Some(store) = resolve_condition_store(condition_store, &mut global_store) else {
+        return true;
+    };
+    let mut source_info = ConditionSourceInfo::from_targets(Some(creator), None, None);
+    evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
+}
+
+/// Evaluate `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`, `Conversation.cpp:182-185`)
+/// against a canonical `Player` with target-0 `Unit`, `UnitAura`, `Player`, quest, and
+/// progression snapshots (fast-pathing to `true` without allocating when no rows exist for
+/// `line_id`).
+///
+/// Recorded boundaries: omits `player_condition_store`, inventory items/equipped gems, skills,
+/// reputations, quest objective counters, battle pets, active scene IDs, `in_water`,
+/// `unit_state`, `drunken_state`, `can_be_game_master`, and `pet_type`. Completed achievements
+/// are read directly from `gameplay_state().achievements` without filtering `completed_at`
+/// because Rust stores completed records with `completed_at: None`.
+#[must_use]
+pub fn is_conversation_line_condition_met_for_player_like_cpp(
+    condition_store: Option<&ConditionEntriesByTypeStore>,
+    area_table_store: Option<&AreaTableStore>,
+    line_id: u32,
+    creator: &Player,
+) -> bool {
+    let mut global_store = None;
+    let Some(store) = resolve_condition_store(condition_store, &mut global_store) else {
+        return true;
+    };
+    if store
+        .conditions_for_like_cpp(
+            ConditionSourceType::ConversationLine,
+            ConditionId::new(0, line_id as i32, 0),
+        )
+        .is_none()
+    {
+        return true;
+    }
+
+    let unit = creator.unit();
+    let udata = unit.data();
+    let gs = creator.gameplay_state();
+
+    let mut auras = Vec::new();
+    let mut push_aura_mask = |spell_id: u32, effect_mask: u32| {
+        if spell_id == 0 {
+            return;
+        }
+        let mut mask = effect_mask;
+        while mask != 0 {
+            let bit = mask.trailing_zeros();
+            auras.push(ConditionAuraEffectSnapshot {
+                spell_id,
+                effect_index: bit,
+            });
+            mask &= mask - 1;
+        }
+    };
+    for aura in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+        if let Ok(spell_id) = u32::try_from(aura.spell_id) {
+            push_aura_mask(spell_id, aura.effect_mask);
+        }
+    }
+    for aura in &unit.subsystems().auras.applied_auras {
+        push_aura_mask(aura.spell_id, aura.effect_mask);
+    }
+
+    let statuses: Vec<ConditionQuestStatusSnapshot> = gs
+        .quests
+        .statuses_like_cpp()
+        .iter()
+        .map(|(&quest_id, rec)| ConditionQuestStatusSnapshot {
+            quest_id,
+            status: rec.status,
+        })
+        .collect();
+    let rewarded: Vec<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
+    let daily: Vec<u32> = gs.quests.daily_quest_ids_like_cpp().iter().copied().collect();
+    let spells: Vec<u32> = creator
+        .spell_runtime_like_cpp()
+        .known_spells_like_cpp()
+        .iter()
+        .filter_map(|&id| u32::try_from(id).ok())
+        .collect();
+    let achievements: Vec<u32> = gs.achievements.iter().map(|a| a.achievement_id).collect();
+    let titles: Vec<u32> = gs.known_title_ids.iter().copied().collect();
+
+    let mut source_info = ConditionSourceInfo::from_targets(Some(unit.world()), None, None);
+    source_info.unit_targets[0] = Some(ConditionUnitSnapshot {
+        level: u32::from(creator.level_like_cpp()),
+        health: udata.health,
+        max_health: udata.max_health,
+        class_mask: hub_support::player_class_mask(udata.class_id),
+        race: udata.race,
+        creature_type: None,
+        is_alive: unit.is_alive(),
+        is_charmed: unit.subsystems().control.is_charmed(),
+        in_water: false,
+        unit_state: 0,
+        stand_state: unit.stand_state_like_cpp() as u32,
+    });
+    source_info.unit_aura_targets[0] = Some(&auras);
+    source_info.player_targets[0] = Some(ConditionPlayerSnapshot {
+        team: hub_support::player_team_for_race_cpp(udata.race) as u32,
+        native_gender: u32::from(creator.data().native_sex),
+        drunken_state: 0,
+        can_be_game_master: false,
+        is_game_master: creator.is_game_master_like_cpp(),
+        pet_type: None,
+        is_in_flight: creator.taxi_state_like_cpp().is_in_flight_like_cpp(),
+    });
+    source_info.player_quest_targets[0] = Some(ConditionPlayerQuestSnapshot {
+        statuses: &statuses,
+        objective_progress: &[],
+        rewarded_quest_ids: &rewarded,
+        daily_quest_ids: &daily,
+    });
+    source_info.player_progression_targets[0] = Some(ConditionPlayerProgressionSnapshot {
+        items: &[],
+        equipped_item_or_gem_ids: &[],
+        skills: &[],
+        spell_ids: &spells,
+        achievement_ids: &achievements,
+        reputations: &[],
+        title_ids: &titles,
+        battle_pet_counts: &[],
+        active_scene_ids: &[],
+    });
+    evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
 }
 
 impl crate::session::state::SessionCatalogs {

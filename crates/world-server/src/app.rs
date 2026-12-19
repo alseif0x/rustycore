@@ -1208,7 +1208,7 @@ async fn run_inner(
             script_name_interner: Arc::clone(&items.script_name_interner),
         },
         world: SessionWorldCatalogCapabilitiesLikeCpp {
-            area_table_store: Arc::clone(&core.area_table_store),
+            area_table_store: Arc::clone(&core.area_table_store), scene_template_store: Arc::clone(&core.scene_template_store), scene_script_package_store: Arc::clone(&items.scene_script_package_store),
             fishing_base_skill_store: Arc::clone(&core.fishing_base_skill_store),
             chr_specialization_store: Arc::clone(&core.chr_specialization_store),
             map_store: Arc::clone(&core.map_store),

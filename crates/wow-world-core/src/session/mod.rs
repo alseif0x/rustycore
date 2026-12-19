@@ -96,7 +96,10 @@ pub use movement::{PlayerRegistryControlBindingLikeCpp, PlayerRegistrySyncAccess
 mod condition_objects;
 mod player_presentation;
 mod visibility;
-pub use visibility::is_conversation_line_condition_met_like_cpp;
+pub use visibility::{
+    is_conversation_line_condition_met_for_player_like_cpp,
+    is_conversation_line_condition_met_like_cpp,
+};
 pub use player_presentation::{LIQUID_MAP_IN_WATER_LIKE_CPP, LIQUID_MAP_UNDER_WATER_LIKE_CPP};
 mod pet_dismissal;
 mod pet_loading;

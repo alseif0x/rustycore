@@ -80,3 +80,14 @@ pub use periodic_maintenance::{
     StartupSocialHydrationSummaryLikeCpp, build_periodic_quest_reset_hook_like_cpp,
     hydrate_startup_social_state_like_cpp,
 };
+
+/// Install immutable scene catalogs (`scene_template` and `SceneScriptPackage.db2`)
+/// used by `AuraEffect::HandlePlayScene` (`SPELL_AURA_PLAY_SCENE = 430`).
+pub fn install_scene_stores_like_cpp(
+    session: &mut WorldSession,
+    templates: std::sync::Arc<wow_data::SceneTemplateStoreLikeCpp>,
+    packages: std::sync::Arc<wow_data::Db2IdStore>,
+) {
+    session.catalogs.scene_template_store = Some(templates);
+    session.catalogs.scene_script_package_store = Some(packages);
+}
