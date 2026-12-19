@@ -26,6 +26,9 @@ pub struct PlayerDirectoryIdentityLikeCpp {
     pub active_expansion: u8,
     pub cannot_earn_achievements: bool,
     pub timezone_offset_minutes: i32,
+    /// C++ `WorldSession::HasPermission(RBAC_PERM_COMMAND_GM)` (`security > 0`), used by
+    /// `CONDITION_GAMEMASTER` (`ConditionMgr.cpp:632-640`).
+    pub can_be_game_master: bool,
 }
 
 impl PlayerDirectoryIdentityLikeCpp {
@@ -70,6 +73,7 @@ impl PlayerDirectoryIdentityLikeCpp {
             player_handle,
             cannot_earn_achievements: false,
             timezone_offset_minutes: 0,
+            can_be_game_master: false,
             account_id,
             battlenet_account_id,
             recruiter_id,

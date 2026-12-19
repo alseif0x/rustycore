@@ -8,7 +8,7 @@
 //! daily LFG / daily quest reset scheduler (`World::DailyReset`,
 //! `Player::DailyReset`, L27 / #48).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use wow_core::ObjectGuid;
 use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
@@ -139,6 +139,28 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
     max_player_level: u8,
     now_unix_secs: i64,
 ) -> LfgRewardCompletionSummaryLikeCpp {
+    reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
+        map, lfg_store, quest_store, money_store, xp_store,
+        random_dungeon_id, actual_dungeon_id, participants, None, max_player_level, now_unix_secs,
+    )
+}
+
+/// Per-player `GetSelectedDungeons` variant (`LFGMgr.cpp:1499-1513`): rewards only participants
+/// whose own selected dungeon is `LFG_TYPE_RANDOM` or `seasonal`, while clearing cooldown on all.
+#[allow(clippy::too_many_arguments)]
+pub fn reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
+    map: &mut Map,
+    lfg_store: &LfgDungeonStoreLikeCpp,
+    quest_store: &QuestStore,
+    money_store: Option<&QuestMoneyRewardStore>,
+    xp_store: Option<&QuestXpStore>,
+    random_dungeon_id: u32,
+    actual_dungeon_id: u32,
+    participants: &[(ObjectGuid, u8)],
+    participant_selected: Option<&HashMap<ObjectGuid, u32>>,
+    max_player_level: u8,
+    now_unix_secs: i64,
+) -> LfgRewardCompletionSummaryLikeCpp {
     let mut summary = LfgRewardCompletionSummaryLikeCpp {
         random_dungeon_id,
         actual_dungeon_id,
@@ -146,27 +168,12 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
         heroic_stranger_credits: Vec::new(),
         cleared_cooldown_aura_slots: Vec::new(),
     };
-
-    let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else {
-        return summary;
-    };
-    if actual_dungeon.map != map.map_id() {
-        return summary;
-    }
-    let Some(random_dungeon) = lfg_store.get(random_dungeon_id) else {
-        return summary;
-    };
-    if random_dungeon.type_id != LFG_TYPE_RANDOM_LIKE_CPP && !random_dungeon.seasonal {
-        return summary;
-    }
-    let queued_slot = random_dungeon.entry_like_cpp();
+    let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else { return summary; };
+    if actual_dungeon.map != map.map_id() { return summary; }
     let actual_slot = actual_dungeon.entry_like_cpp();
-    let is_heroic = random_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP;
 
     for &(player_guid, party_size_at_join) in participants {
-        let Some(player) = map.get_typed_player_mut(player_guid) else {
-            continue;
-        };
+        let Some(player) = map.get_typed_player_mut(player_guid) else { continue; };
 
         let auras = &mut player.unit_mut().subsystems_mut().auras;
         let removed_applied = !auras
@@ -185,6 +192,11 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
         if !cleared_slots.is_empty() {
             summary.cleared_cooldown_aura_slots.push((player_guid, cleared_slots));
         }
+        let sel_id = participant_selected.and_then(|m| m.get(&player_guid).copied()).unwrap_or(random_dungeon_id);
+        let Some(random_dungeon) = lfg_store.get(sel_id) else { continue; };
+        if random_dungeon.type_id != LFG_TYPE_RANDOM_LIKE_CPP && !random_dungeon.seasonal { continue; }
+        let queued_slot = random_dungeon.entry_like_cpp();
+        let is_heroic = random_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP;
         let strangers_count = if is_heroic {
             if party_size_at_join == 0 {
                 4

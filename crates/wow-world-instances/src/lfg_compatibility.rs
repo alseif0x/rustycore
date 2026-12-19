@@ -9,14 +9,141 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use wow_constants::{Team, TypeId};
 use wow_core::ObjectGuid;
+use wow_data::{
+    AccessRequirementStoreLikeCpp, DISABLE_TYPE_LFG_MAP, DISABLE_TYPE_MAP, DisableMgrLikeCpp,
+    DisableWorldObjectRefLikeCpp, LfgDungeonStoreLikeCpp, MapStore,
+};
 
-/// C++ `LfgLockStatusType` (`LFG.h:97-110`).
+/// C++ `LfgLockStatusType` (`LFG.h:96-112`).
 pub const LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP: u32 = 1;
 pub const LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP: u32 = 2;
 pub const LFG_LOCKSTATUS_TOO_HIGH_LEVEL_LIKE_CPP: u32 = 3;
+pub const LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP: u32 = 4;
 pub const LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP: u32 = 6;
+pub const LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP: u32 = 1022;
+pub const LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP: u32 = 1025;
 pub const LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP: u32 = 1031;
+pub const LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP: u32 = 1034;
+
+/// Per-member snapshot evaluated by C++ `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:1726-1799`).
+#[derive(Debug, Clone)]
+pub struct LfgMemberLockSnapshotLikeCpp {
+    pub guid: ObjectGuid,
+    pub name: String,
+    pub expansion: u8,
+    pub level: u8,
+    pub team: Team,
+    pub map_id: u16,
+    pub area_id: u32,
+    pub in_battleground_or_arena: bool,
+    pub has_deserter_aura: bool,
+    pub has_cooldown_aura: bool,
+    pub has_freeze_aura: bool,
+    pub avg_item_level: f32,
+    pub achievements: HashSet<u32>,
+    pub rewarded_quests: HashSet<u32>,
+    pub item_ids: HashSet<u32>,
+}
+
+/// Evaluate all 9 C++ `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:1748-1795`) gates for one local or
+/// remote party member across `candidate_ids`.
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn evaluate_member_locked_dungeons_like_cpp<FSeason, FLock>(
+    member: &LfgMemberLockSnapshotLikeCpp,
+    candidate_ids: &[u32],
+    lfg_dungeons: &LfgDungeonStoreLikeCpp,
+    map_store: Option<&MapStore>,
+    disable_mgr: Option<&DisableMgrLikeCpp>,
+    access_requirements: Option<&AccessRequirementStoreLikeCpp>,
+    mut is_season_active: FSeason,
+    mut has_active_instance_lock: FLock,
+) -> Vec<(u32, LfgLockInfoLikeCpp)>
+where
+    FSeason: FnMut(u32) -> bool,
+    FLock: FnMut(ObjectGuid, u32) -> bool,
+{
+    let mut out = Vec::new();
+    for &cid in candidate_ids {
+        let Some(d) = lfg_dungeons.get(cid) else {
+            continue;
+        };
+        let disable_ref = DisableWorldObjectRefLikeCpp {
+            type_id: TypeId::Player,
+            map_id: u32::from(member.map_id),
+            area_id: member.area_id,
+            is_pet: false,
+            is_battle_arena: false,
+            is_battleground: member.in_battleground_or_arena,
+            player_map_difficulty: Some(d.difficulty),
+        };
+        let lock_status = if d.expansion > member.expansion {
+            Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP)
+        } else if disable_mgr.is_some_and(|dm| {
+            dm.is_disabled_for_like_cpp(DISABLE_TYPE_MAP, d.map, Some(disable_ref), 0, map_store)
+        }) {
+            Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
+        } else if disable_mgr.is_some_and(|dm| {
+            dm.is_disabled_for_like_cpp(DISABLE_TYPE_LFG_MAP, d.map, Some(disable_ref), 0, map_store)
+        }) {
+            Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
+        } else if has_active_instance_lock(member.guid, cid) {
+            Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
+        } else if d.min_level > member.level {
+            Some(LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP)
+        } else if d.max_level < member.level {
+            Some(LFG_LOCKSTATUS_TOO_HIGH_LEVEL_LIKE_CPP)
+        } else if d.seasonal && !is_season_active(cid) {
+            Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
+        } else if d.required_item_level > 0 && f32::from(d.required_item_level) > member.avg_item_level
+        {
+            Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP)
+        } else if let Some(ar) = access_requirements.and_then(|s| s.get(d.map, d.difficulty)) {
+            if ar.completed_achievement != 0
+                && !member.achievements.contains(&ar.completed_achievement)
+            {
+                Some(LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP)
+            } else if member.team == Team::Alliance
+                && ar.quest_done_a != 0
+                && !member.rewarded_quests.contains(&ar.quest_done_a)
+            {
+                Some(LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP)
+            } else if member.team == Team::Horde
+                && ar.quest_done_h != 0
+                && !member.rewarded_quests.contains(&ar.quest_done_h)
+            {
+                Some(LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP)
+            } else if ar.item != 0 {
+                if !member.item_ids.contains(&ar.item)
+                    && (ar.item2 == 0 || !member.item_ids.contains(&ar.item2))
+                {
+                    Some(LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP)
+                } else {
+                    None
+                }
+            } else if ar.item2 != 0 && !member.item_ids.contains(&ar.item2) {
+                Some(LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(lock_status) = lock_status {
+            out.push((
+                cid,
+                LfgLockInfoLikeCpp {
+                    lock_status,
+                    required_item_level: d.required_item_level,
+                    current_item_level: member.avg_item_level as i32,
+                },
+            ));
+        }
+    }
+    out
+}
 
 /// C++ `lfg::LfgLockInfoData` (`LFG.h:143-155`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -36,6 +36,17 @@ pub(super) fn base_reputation_like_cpp(
         .unwrap_or(0)
 }
 
+/// Public C++ `ReputationMgr::GetBaseReputation(FactionEntry const*)` (`ReputationMgr.cpp:127-134`)
+/// used to resolve default standings for factions not yet materialized on `Player`.
+#[must_use]
+pub fn faction_base_reputation_like_cpp(
+    faction_entry: &FactionEntry,
+    player_race: u8,
+    player_class: u8,
+) -> i32 {
+    base_reputation_like_cpp(faction_entry, player_race, player_class)
+}
+
 pub(super) fn base_rank_like_cpp(
     faction_entry: &FactionEntry,
     player_race: u8,

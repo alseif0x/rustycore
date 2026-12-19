@@ -6,16 +6,21 @@ use crate::session::player_presentation::{
 };
 use crate::session::state::{SessionCore, hub_support};
 use wow_conditions::{
-    ConditionAuraEffectSnapshot, ConditionItemCountSnapshot, ConditionPlayerProgressionSnapshot,
-    ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot, ConditionQuestObjectiveProgressSnapshot,
-    ConditionQuestStatusSnapshot, ConditionReputationSnapshot, ConditionSkillSnapshot,
-    ConditionSourceInfo, ConditionUnitSnapshot,
+    ConditionAuraEffectSnapshot, ConditionBattlePetCountSnapshot, ConditionItemCountSnapshot,
+    ConditionPlayerProgressionSnapshot, ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot,
+    ConditionQuestObjectiveProgressSnapshot, ConditionQuestStatusSnapshot,
+    ConditionReputationSnapshot, ConditionSkillSnapshot, ConditionSourceInfo, ConditionUnitSnapshot,
 };
-use wow_constants::conditions::ConditionSourceType;
+use wow_constants::conditions::{ConditionSourceType, ConditionType};
 use wow_core::ObjectGuid;
+use wow_data::progression_rewards::FactionStore;
 use wow_data::quest::QuestStore;
 use wow_data::reputation::reputation_rank_from_standing_like_cpp;
-use wow_data::{AreaTableStore, ConditionEntriesByTypeStore, ConditionId};
+use wow_data::{
+    AreaTableStore, ConditionEntriesByTypeStore, ConditionId, PlayerConditionAuraLikeCpp,
+    PlayerConditionContextLikeCpp, PlayerConditionCountLikeCpp, PlayerConditionReputationLikeCpp,
+    PlayerConditionSkillLikeCpp, PlayerConditionStore,
+};
 use wow_entities::{
     EQUIPMENT_SLOT_END, ItemSearchCallbackResult, ItemSearchLocation, Player, WorldObject,
 };
@@ -75,16 +80,29 @@ pub fn is_conversation_line_condition_met_like_cpp(
     evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
 }
 
+/// Extra non-`Player` authorities supplied to
+/// [`is_conversation_line_condition_met_for_player_with_extras_like_cpp`] (`Conversation.cpp:182-185`,
+/// `ConditionMgr.cpp:318-326, 632-663`, `ReputationMgr.cpp:127-134, 183-205`).
+#[derive(Clone, Copy, Default)]
+pub struct ConversationLineConditionExtrasLikeCpp<'a> {
+    /// C++ `WorldSession::HasPermission(RBAC_PERM_COMMAND_GM)` (`security > 0`).
+    pub can_be_game_master: bool,
+    /// Account active expansion (`WorldSession::GetExpansion`).
+    pub active_expansion: u8,
+    /// Server configured expansion (`CONFIG_EXPANSION`).
+    pub server_expansion: u8,
+    /// Non-removed `(species_id, count)` battle pet snapshot from `BattlePetAccountRegistry`.
+    pub battle_pet_counts: &'a [(u32, u32)],
+    /// `Faction.db2` store used to fill base standings for factions not yet materialized on `Player`.
+    pub faction_store: Option<&'a FactionStore>,
+    /// `PlayerCondition.db2` store used lazily when a line has `ConditionType::PlayerCondition`.
+    pub player_condition_store: Option<&'a PlayerConditionStore>,
+}
+
 /// Evaluate `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`, `Conversation.cpp:182-185`)
 /// against a canonical `Player` with target-0 `Unit`, `UnitAura`, `Player`, quest, and
 /// progression snapshots (fast-pathing to `true` without allocating when no rows exist for
 /// `line_id`).
-///
-/// Recorded boundaries: omits `player_condition_store` / `PlayerConditionContextLikeCpp`
-/// (42 fields), battle pets, `can_be_game_master`, and default uninitialized faction standings
-/// (no `FactionStore` on `Player`). `objective_progress` requires `quest_store: Some(...)`.
-/// Completed achievements are read directly from `gameplay_state().achievements` without
-/// filtering `completed_at` because Rust stores completed records with `completed_at: None`.
 #[must_use]
 pub fn is_conversation_line_condition_met_for_player_like_cpp(
     condition_store: Option<&ConditionEntriesByTypeStore>,
@@ -94,19 +112,44 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
     creator: &Player,
     pet_type: Option<u32>,
 ) -> bool {
+    is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+        condition_store,
+        area_table_store,
+        quest_store,
+        line_id,
+        creator,
+        pet_type,
+        ConversationLineConditionExtrasLikeCpp::default(),
+    )
+}
+
+/// Full C++ `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`) evaluator supporting uninitialized
+/// `Faction.db2` base standings, `can_be_game_master`, `battle_pet_counts`, and lazy
+/// `PlayerCondition.db2` (`ConditionType::PlayerCondition`) context evaluation.
+#[must_use]
+pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
+    condition_store: Option<&ConditionEntriesByTypeStore>,
+    area_table_store: Option<&AreaTableStore>,
+    quest_store: Option<&QuestStore>,
+    line_id: u32,
+    creator: &Player,
+    pet_type: Option<u32>,
+    extras: ConversationLineConditionExtrasLikeCpp<'_>,
+) -> bool {
     let mut global_store = None;
     let Some(store) = resolve_condition_store(condition_store, &mut global_store) else {
         return true;
     };
-    if store
-        .conditions_for_like_cpp(
-            ConditionSourceType::ConversationLine,
-            ConditionId::new(0, line_id as i32, 0),
-        )
-        .is_none()
-    {
+    let Some(conditions) = store.conditions_for_like_cpp(
+        ConditionSourceType::ConversationLine,
+        ConditionId::new(0, line_id as i32, 0),
+    ) else {
         return true;
-    }
+    };
+    let needs_player_condition = extras.player_condition_store.is_some()
+        && conditions
+            .iter()
+            .any(|c| c.condition_type == ConditionType::PlayerCondition);
 
     let unit = creator.unit();
     let udata = unit.data();
@@ -244,9 +287,50 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
     for (faction_id, forced_rank) in rep_state.forced_reactions_like_cpp() {
         rep_map.insert(faction_id, forced_rank as u32);
     }
+    // C++ `ReputationMgr::GetRank(FactionEntry const*)` (`ReputationMgr.cpp:183-205`): fall back
+    // to `Faction.db2` base reputation for factions referenced by conditions but not yet stored
+    // on `Player::reputation`.
+    if let Some(faction_store) = extras.faction_store {
+        let mut candidate_factions: BTreeSet<u32> = BTreeSet::new();
+        for cond in conditions.iter() {
+            if cond.condition_type == ConditionType::ReputationRank && cond.condition_value1 != 0 {
+                candidate_factions.insert(cond.condition_value1);
+            }
+            if cond.condition_type == ConditionType::PlayerCondition
+                && let Some(pc) = extras
+                    .player_condition_store
+                    .and_then(|pcs| pcs.get(cond.condition_value1))
+            {
+                for &fid in &pc.min_faction_id {
+                    if fid != 0 {
+                        candidate_factions.insert(fid);
+                    }
+                }
+                if pc.max_faction_id != 0 {
+                    candidate_factions.insert(u32::from(pc.max_faction_id));
+                }
+            }
+        }
+        for fid in candidate_factions {
+            if rep_map.contains_key(&fid) {
+                continue;
+            }
+            if let Some(entry) = faction_store.get(fid) {
+                let base_standing =
+                    wow_progression::faction_base_reputation_like_cpp(entry, udata.race, udata.class_id);
+                let base_rank = reputation_rank_from_standing_like_cpp(base_standing);
+                rep_map.insert(fid, base_rank as u32);
+            }
+        }
+    }
     let reputations: Vec<ConditionReputationSnapshot> = rep_map
-        .into_iter()
-        .map(|(faction_id, rank)| ConditionReputationSnapshot { faction_id, rank })
+        .iter()
+        .map(|(&faction_id, &rank)| ConditionReputationSnapshot { faction_id, rank })
+        .collect();
+    let battle_pet_counts: Vec<ConditionBattlePetCountSnapshot> = extras
+        .battle_pet_counts
+        .iter()
+        .map(|&(species_id, count)| ConditionBattlePetCountSnapshot { species_id, count })
         .collect();
     let in_water =
         gs.liquid_status & (LIQUID_MAP_IN_WATER_LIKE_CPP | LIQUID_MAP_UNDER_WATER_LIKE_CPP) != 0;
@@ -272,7 +356,7 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         drunken_state: u32::from(Player::drunken_state_by_value_like_cpp(
             creator.inebriation_like_cpp(),
         )),
-        can_be_game_master: false,
+        can_be_game_master: extras.can_be_game_master,
         is_game_master: creator.is_game_master_like_cpp(),
         pet_type,
         is_in_flight: creator.taxi_state_like_cpp().is_in_flight_like_cpp(),
@@ -291,9 +375,120 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         achievement_ids: &achievements,
         reputations: &reputations,
         title_ids: &titles,
-        battle_pet_counts: &[],
+        battle_pet_counts: &battle_pet_counts,
         active_scene_ids: &active_scene_ids,
     });
+    if needs_player_condition
+        && let Some(pc_store) = extras.player_condition_store
+    {
+        let pc_skills: Vec<PlayerConditionSkillLikeCpp> = skills
+            .iter()
+            .filter_map(|s| {
+                Some(PlayerConditionSkillLikeCpp {
+                    id: u16::try_from(s.skill_id).ok()?,
+                    value: u16::try_from(s.base_value).ok()?,
+                })
+            })
+            .collect();
+        let pc_reps: Vec<PlayerConditionReputationLikeCpp> = rep_map
+            .iter()
+            .map(|(&faction_id, &rank)| PlayerConditionReputationLikeCpp {
+                faction_id,
+                rank: rank.min(u32::from(u8::MAX)) as u8,
+            })
+            .collect();
+        let mut pc_current_quests = Vec::new();
+        let mut pc_complete_quests = Vec::new();
+        for s in &statuses {
+            if s.status == 1 {
+                pc_complete_quests.push(s.quest_id);
+            } else if s.status == 3 {
+                pc_current_quests.push(s.quest_id);
+            }
+        }
+        let pc_items: Vec<PlayerConditionCountLikeCpp> = items
+            .iter()
+            .map(|i| PlayerConditionCountLikeCpp {
+                id: i.item_id,
+                count: i.count.saturating_add(i.bank_count),
+            })
+            .collect();
+        let pc_currencies: Vec<PlayerConditionCountLikeCpp> = gs
+            .currencies
+            .iter()
+            .map(|(&id, row)| PlayerConditionCountLikeCpp {
+                id,
+                count: row.quantity,
+            })
+            .collect();
+        let mut pc_auras = Vec::new();
+        for aura in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+            if let Ok(spell_id) = u32::try_from(aura.spell_id) {
+                pc_auras.push(PlayerConditionAuraLikeCpp {
+                    spell_id,
+                    stacks: aura.stack_count,
+                });
+            }
+        }
+        let pc_achievements: Vec<u16> = achievements
+            .iter()
+            .filter_map(|&id| u16::try_from(id).ok())
+            .collect();
+        let mut pc_parent_areas = Vec::new();
+        let area_id = gs.world_local.area_id_like_cpp();
+        if let Some(areas) = area_table_store {
+            let mut cur = area_id;
+            for _ in 0..16 {
+                let Some(parent) = areas
+                    .get(cur)
+                    .map(|e| u32::from(e.parent_area_id))
+                    .filter(|&p| p != 0)
+                else {
+                    break;
+                };
+                pc_parent_areas.push(parent);
+                cur = parent;
+            }
+        }
+        let primary_power = <wow_constants::PowerType as num_traits::FromPrimitive>::from_u8(
+            udata.display_power,
+        )
+        .unwrap_or(wow_constants::PowerType::Mana);
+        let pc_ctx = PlayerConditionContextLikeCpp {
+            race: udata.race,
+            class_mask: hub_support::player_class_mask(udata.class_id),
+            gender: udata.sex,
+            native_gender: creator.data().native_sex,
+            power_type: udata.display_power as i8,
+            power: unit.get_power(primary_power),
+            max_power: unit.get_max_power(primary_power),
+            skills: &pc_skills,
+            reputations: &pc_reps,
+            completed_quests: &rewarded,
+            current_quests: &pc_current_quests,
+            complete_quests: &pc_complete_quests,
+            spells: &spells,
+            items: &pc_items,
+            currencies: &pc_currencies,
+            auras: &pc_auras,
+            achievements: &pc_achievements,
+            area_id,
+            parent_area_ids: &pc_parent_areas,
+            expansion: extras.active_expansion as i8,
+            server_expansion: extras.server_expansion as i8,
+            is_game_master: creator.is_game_master_like_cpp(),
+            phase_satisfied: true,
+            ..PlayerConditionContextLikeCpp::default()
+        };
+        source_info.set_player_condition_store(pc_store);
+        source_info.set_player_condition_context(0, pc_ctx);
+        return evaluate_conversation_line_conditions_like_cpp(
+            store,
+            area_table_store,
+            line_id,
+            &mut source_info,
+        );
+    }
     evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
 }
 

@@ -351,10 +351,36 @@ pub struct PlayerCreatureTextRecipientLikeCpp {
     pub position: Position,
     pub team: wow_constants::Team,
     pub is_game_master: bool,
+    pub can_be_game_master: bool,
+    pub active_expansion: u8,
     pub is_in_world: bool,
     pub group_guid: Option<ObjectGuid>,
     /// C++ `Player::IsAdvancedCombatLoggingEnabled` (`CombatLogPacketsCommon.cpp:42-59`).
     pub advanced_combat_logging: bool,
+}
+
+/// Owned connected-player snapshot used by C++ `LFGMgr::JoinLfg` and `LFGMgr::GetLockedDungeons`
+/// (`LFGMgr.cpp:453-477, 1726-1799`) for both local and remote party members without nesting locks.
+#[derive(Clone, Debug)]
+pub struct PlayerLfgDirectorySnapshotLikeCpp {
+    pub guid: ObjectGuid,
+    pub name: String,
+    pub active_expansion: u8,
+    pub level: u8,
+    pub team: wow_constants::Team,
+    pub map_id: u16,
+    pub area_id: u32,
+    pub is_alive: bool,
+    pub in_battleground_or_arena: bool,
+    pub has_deserter_aura: bool,
+    pub has_cooldown_aura: bool,
+    pub has_freeze_aura: bool,
+    /// C++ `Player::GetAverageItemLevel` (`Player.cpp:27909-27927`, 15 equipment slots excluding
+    /// body/shirt, offhand, ranged, and tabard).
+    pub avg_item_level: f32,
+    pub achievements: HashSet<u32>,
+    pub rewarded_quests: HashSet<u32>,
+    pub item_ids: HashSet<u32>,
 }
 
 /// Owned online identity used by chat/social lookup. Delivery must use the
@@ -539,6 +565,7 @@ mod mail;
 mod name_query;
 #[path = "directory/recipient_queries.rs"]
 mod recipient_queries;
+pub use recipient_queries::player_lfg_canonical_facts_like_cpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 #[path = "directory/test_fixtures.rs"]
 mod test_fixtures;

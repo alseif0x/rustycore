@@ -71,7 +71,7 @@ impl WorldSession {
         identity.native_sex = native_gender;
         identity.declined_names = declined_names;
         identity.cannot_earn_achievements = self.core.account_state.cannot_earn_achievements;
-        identity.timezone_offset_minutes = self.core.account_state.timezone_offset_minutes;
+        identity.timezone_offset_minutes = self.core.account_state.timezone_offset_minutes; identity.can_be_game_master = self.core.security > 0;
         reg.register_or_replace(
             guid,
             PlayerSessionRegistrationLikeCpp {

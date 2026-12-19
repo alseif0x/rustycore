@@ -472,6 +472,23 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         }
     }
 
+    /// Snapshot LFG party members from `PlayerRegistry` (strictly non-nesting:
+    /// `DashMap` copy -> drop -> `MapManager` read). Returns `None` when no
+    /// `PlayerRegistry` is bound on the session.
+    pub fn lfg_member_directory_snapshots_like_cpp(
+        &self,
+        guids: &[ObjectGuid],
+        item_stats_store: Option<&wow_data::ItemStatsStore>,
+        map_store: Option<&wow_data::MapStore>,
+    ) -> Option<Vec<(ObjectGuid, Option<crate::session::directory::PlayerLfgDirectorySnapshotLikeCpp>)>>
+    {
+        Some(self.core.player_registry()?.lfg_member_directory_snapshots_like_cpp(
+            guids,
+            item_stats_store,
+            map_store,
+        ))
+    }
+
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn owner_handle_absent_like_cpp(&self) -> bool {
         self.core.player_handle_like_cpp.is_none()
