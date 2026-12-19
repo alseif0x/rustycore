@@ -10,6 +10,109 @@ use super::*;
 #[path = "recipient_queries/visibility_and_world.rs"]
 mod visibility_and_world;
 
+/// Read canonical LFG eligibility facts (`Player::GetAverageItemLevel`, auras `71041`/`71328`/
+/// `9454`, achievements, rewarded quests, and bag/equipped item IDs) from one locked `Player`.
+#[allow(clippy::type_complexity)]
+pub fn player_lfg_canonical_facts_like_cpp(
+    player: &wow_entities::Player,
+    item_stats_store: Option<&wow_data::ItemStatsStore>,
+) -> (
+    u8,
+    bool,
+    u32,
+    bool,
+    bool,
+    bool,
+    f32,
+    HashSet<u32>,
+    HashSet<u32>,
+    HashSet<u32>,
+) {
+    use wow_entities::{
+        EQUIPMENT_SLOT_BODY, EQUIPMENT_SLOT_END, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
+        EQUIPMENT_SLOT_TABARD, ItemSearchLocation,
+    };
+    const LFG_DESERTER_SPELL: i32 = 71_041;
+    const LFG_COOLDOWN_SPELL: i32 = 71_328;
+    const GM_FREEZE_SPELL: i32 = 9_454;
+
+    let level = player.level_like_cpp();
+    let is_alive = player.unit().is_alive();
+    let gs = player.gameplay_state();
+    let area_id = gs.world_local.area_id_like_cpp();
+    let auras = &player.unit().subsystems().auras;
+    let has_aura = |spell_id: i32| -> bool {
+        auras
+            .runtime_applications_like_cpp()
+            .values()
+            .any(|a| a.spell_id == spell_id)
+            || auras
+                .applied_auras
+                .iter()
+                .any(|a| a.spell_id == spell_id as u32)
+    };
+    let has_deserter = has_aura(LFG_DESERTER_SPELL);
+    let has_cooldown = has_aura(LFG_COOLDOWN_SPELL);
+    let has_freeze = has_aura(GM_FREEZE_SPELL);
+
+    let inv = player.inventory_runtime_like_cpp();
+    // C++ `Player::GetAverageItemLevel` (`Player.cpp:27909-27927`): 15 slots (0..19 excluding
+    // BODY=3, OFFHAND=16, RANGED=17, TABARD=18).
+    let avg_item_level = if let Some(stats) = item_stats_store {
+        let mut sum = 0.0_f32;
+        let mut count = 0_u32;
+        for slot in 0..EQUIPMENT_SLOT_END {
+            if matches!(
+                slot,
+                EQUIPMENT_SLOT_BODY
+                    | EQUIPMENT_SLOT_OFFHAND
+                    | EQUIPMENT_SLOT_RANGED
+                    | EQUIPMENT_SLOT_TABARD
+            ) {
+                continue;
+            }
+            if let Some(rec) = inv.inventory_items().get(&slot)
+                && let Some(entry) = stats.random_property_template(rec.entry_id)
+            {
+                sum += f32::from(entry.item_level);
+            }
+            count += 1;
+        }
+        if count > 0 { sum / (count as f32) } else { 0.0 }
+    } else {
+        0.0
+    };
+
+    let achievements: HashSet<u32> = gs.achievements.iter().map(|a| a.achievement_id).collect();
+    let rewarded_quests: HashSet<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
+    let mut item_ids: HashSet<u32> = HashSet::new();
+    if let Some(counts) = player.item_counts_for_location_like_cpp(ItemSearchLocation::DEFAULT) {
+        for (id, qty) in counts {
+            if qty > 0 {
+                item_ids.insert(id);
+            }
+        }
+    }
+    for rec in inv.inventory_items().values() {
+        if rec.entry_id != 0 {
+            item_ids.insert(rec.entry_id);
+        }
+    }
+
+    (
+        level,
+        is_alive,
+        area_id,
+        has_deserter,
+        has_cooldown,
+        has_freeze,
+        avg_item_level,
+        achievements,
+        rewarded_quests,
+        item_ids,
+    )
+}
+
 impl PlayerRegistry {
     /// Return this registration's locale only while its generation still owns
     /// the expected canonical Player incarnation.
@@ -161,6 +264,8 @@ impl PlayerRegistry {
                     name,
                     locale,
                     race,
+                    can_be_game_master,
+                    active_expansion,
                     advanced_combat_logging,
                 ) = {
                     let entry = self.entries.get(&guid)?;
@@ -179,6 +284,8 @@ impl PlayerRegistry {
                         entry.identity.player_name.clone(),
                         entry.identity.locale.clone(),
                         entry.identity.race,
+                        entry.identity.can_be_game_master,
+                        entry.identity.active_expansion,
                         entry
                             .advanced_combat_logging_enabled_like_cpp
                             .load(Ordering::Relaxed),
@@ -209,10 +316,105 @@ impl PlayerRegistry {
                     position: placement.position,
                     team: crate::session::player_team_for_race_cpp(race),
                     is_game_master,
+                    can_be_game_master,
+                    active_expansion,
                     is_in_world: placement.is_in_world,
                     group_guid,
                     advanced_combat_logging,
                 })
+            })
+            .collect()
+    }
+
+    /// Snapshot one connected player's LFG eligibility & lock-evaluation facts (`LFGMgr.cpp:453-477,
+    /// 1726-1799`). Strictly non-nesting: copies and drops the `DashMap` guard before briefly
+    /// locking `MapManager` via `canonical_at`.
+    #[must_use]
+    pub fn lfg_member_directory_snapshot_like_cpp(
+        &self,
+        guid: ObjectGuid,
+        item_stats_store: Option<&wow_data::ItemStatsStore>,
+        map_store: Option<&wow_data::MapStore>,
+    ) -> Option<PlayerLfgDirectorySnapshotLikeCpp> {
+        let (placement, name, active_expansion, race) = {
+            let entry = self.entries.get(&guid)?;
+            if !entry.placement.is_in_world {
+                return None;
+            }
+            (
+                entry.placement,
+                entry.identity.player_name.clone(),
+                entry.identity.active_expansion,
+                entry.identity.race,
+            )
+        };
+        let in_bg_or_arena_map = map_store
+            .and_then(|s| s.get(u32::from(placement.map_id)))
+            .is_some_and(|m| m.is_battleground() || m.instance_type == wow_data::map::MAP_ARENA);
+        let canonical =
+            self.canonical_at(guid, placement.map_id, placement.instance_id, |player| {
+                player_lfg_canonical_facts_like_cpp(player, item_stats_store)
+            });
+        let (
+            level,
+            is_alive,
+            area_id,
+            has_deserter_aura,
+            has_cooldown_aura,
+            has_freeze_aura,
+            avg_item_level,
+            achievements,
+            rewarded_quests,
+            item_ids,
+        ) = canonical.unwrap_or_else(|| {
+            (
+                placement.level,
+                placement.is_alive,
+                0,
+                false,
+                false,
+                false,
+                0.0,
+                HashSet::new(),
+                HashSet::new(),
+                HashSet::new(),
+            )
+        });
+        Some(PlayerLfgDirectorySnapshotLikeCpp {
+            guid,
+            name,
+            active_expansion,
+            level,
+            team: crate::session::player_team_for_race_cpp(race),
+            map_id: placement.map_id,
+            area_id,
+            is_alive,
+            in_battleground_or_arena: in_bg_or_arena_map,
+            has_deserter_aura,
+            has_cooldown_aura,
+            has_freeze_aura,
+            avg_item_level,
+            achievements,
+            rewarded_quests,
+            item_ids,
+        })
+    }
+
+    /// Snapshot every requested LFG party member in one non-nesting directory pass.
+    #[must_use]
+    pub fn lfg_member_directory_snapshots_like_cpp(
+        &self,
+        guids: &[ObjectGuid],
+        item_stats_store: Option<&wow_data::ItemStatsStore>,
+        map_store: Option<&wow_data::MapStore>,
+    ) -> Vec<(ObjectGuid, Option<PlayerLfgDirectorySnapshotLikeCpp>)> {
+        guids
+            .iter()
+            .map(|&guid| {
+                (
+                    guid,
+                    self.lfg_member_directory_snapshot_like_cpp(guid, item_stats_store, map_store),
+                )
             })
             .collect()
     }

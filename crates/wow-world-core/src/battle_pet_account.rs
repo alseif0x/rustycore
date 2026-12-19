@@ -618,6 +618,26 @@ impl BattlePetAccountRegistryLikeCpp {
         }
         true
     }
+
+    /// Non-blocking snapshot of `(species_id, count)` pairs for `bnet_account_id` / `owner_guid`.
+    /// Clones the account owner `Arc` and drops the `DashMap` shard guard BEFORE locking `owner.state`.
+    #[must_use]
+    pub fn battle_pet_counts_snapshot_like_cpp(
+        &self,
+        bnet_account_id: u32,
+        owner_guid: Option<ObjectGuid>,
+    ) -> Vec<(u32, u32)> {
+        if bnet_account_id == 0 {
+            return Vec::new();
+        }
+        let owner = self
+            .accounts
+            .get(&bnet_account_id)
+            .and_then(|entry| entry.value().get().cloned());
+        owner
+            .map(|owner| owner.species_counts_snapshot_like_cpp(owner_guid))
+            .unwrap_or_default()
+    }
 }
 
 #[cfg(test)]

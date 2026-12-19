@@ -488,6 +488,7 @@ pub use lfg_rewards::{
     persist_due_periodic_quest_resets_like_cpp, reset_player_daily_lfg_and_quests_like_cpp,
     reset_player_monthly_quests_like_cpp, reset_player_weekly_quests_like_cpp,
     reward_lfg_dungeon_done_on_map_like_cpp,
+    reward_lfg_dungeon_done_with_selected_on_map_like_cpp,
 };
 pub use outdoor_pvp::{
     HpTowerLikeCpp, NaWyvernRoostLikeCpp, OPVP_HP_BUFF_ZONES_LIKE_CPP,

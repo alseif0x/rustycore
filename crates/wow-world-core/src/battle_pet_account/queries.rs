@@ -111,6 +111,30 @@ impl BattlePetAccountOwnerLikeCpp {
             .unwrap_or(0)
     }
 
+    /// Snapshot non-removed `(species_id, count)` totals visible to `owner_guid`
+    /// (`CONDITION_BATTLE_PET_COUNT`, `ConditionMgr.cpp:655-663`).
+    #[must_use]
+    pub fn species_counts_snapshot_like_cpp(&self, owner_guid: Option<ObjectGuid>) -> Vec<(u32, u32)> {
+        let mut counts = std::collections::BTreeMap::<u32, u32>::new();
+        let state = self
+            .state
+            .lock()
+            .expect("battle-pet account state poisoned");
+        for pet in state.pets.values() {
+            if pet.save_info == RepresentedBattlePetSaveInfoLikeCpp::Removed {
+                continue;
+            }
+            if pet
+                .owner_info
+                .is_some_and(|owner| Some(owner.guid) != owner_guid)
+            {
+                continue;
+            }
+            *counts.entry(pet.species).or_insert(0) += 1;
+        }
+        counts.into_iter().collect()
+    }
+
     pub fn has_max_pet_count_like_cpp(&self, species: u32, owner_guid: Option<ObjectGuid>) -> bool {
         let Some(entry) = self.species_store.get(species) else {
             return false;

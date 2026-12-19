@@ -176,6 +176,24 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
             .and_then(|p| p.gameplay_state().pet_guid)
             .and_then(|pet_guid| map_entry.map().get_typed_pet(pet_guid))
             .map(|pet| pet.pet_type() as u32);
+        let creator_recipient = recipients.iter().find(|r| r.guid == target_guid);
+        let battle_pet_counts: Vec<(u32, u32)> = creator_recipient
+            .filter(|r| r.battlenet_account_id != 0)
+            .and_then(|r| {
+                catalogs
+                    .battle_pet_account_registry
+                    .as_deref()
+                    .map(|reg| reg.battle_pet_counts_snapshot_like_cpp(r.battlenet_account_id, Some(target_guid)))
+            })
+            .unwrap_or_default();
+        let line_extras = wow_world_core::session::ConversationLineConditionExtrasLikeCpp {
+            can_be_game_master: creator_recipient.is_some_and(|r| r.can_be_game_master),
+            active_expansion: creator_recipient.map_or(catalogs.server_expansion, |r| r.active_expansion),
+            server_expansion: catalogs.server_expansion,
+            battle_pet_counts: &battle_pet_counts,
+            faction_store: catalogs.faction_store.as_deref(),
+            player_condition_store: catalogs.player_condition_store.as_deref(),
+        };
         let mut last_end = [0i32; TOTAL_LOCALES_LIKE_CPP];
         let mut lines = Vec::with_capacity(tpl.lines.len());
         for line in &tpl.lines {
@@ -184,13 +202,14 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
             };
             // C++ `Conversation::Create` (`Conversation.cpp:182-185`).
             if !creator_player.is_some_and(|p| {
-                wow_world_core::session::is_conversation_line_condition_met_for_player_like_cpp(
+                wow_world_core::session::is_conversation_line_condition_met_for_player_with_extras_like_cpp(
                     catalogs.condition_store.as_deref(),
                     catalogs.area_table_store.as_deref(),
                     catalogs.quest_store.as_deref(),
                     line.id,
                     p,
                     creator_pet_type,
+                    line_extras,
                 )
             }) {
                 continue;

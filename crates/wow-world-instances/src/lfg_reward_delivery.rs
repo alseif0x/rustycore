@@ -25,6 +25,7 @@ use crate::lfg_rewards::{
     LfgRewardCompletionSummaryLikeCpp, PeriodicQuestResetScheduleLikeCpp,
     PeriodicQuestResetTickOutcomeLikeCpp, apply_periodic_resets_on_map_if_due_like_cpp,
     persist_due_periodic_quest_resets_like_cpp, reward_lfg_dungeon_done_on_map_like_cpp,
+    reward_lfg_dungeon_done_with_selected_on_map_like_cpp,
 };
 
 /// Execute `LFGMgr::RewardDungeonDoneFor` against participants on `map` AND deliver
@@ -138,9 +139,11 @@ where
         };
     };
 
-    // `reward_lfg_dungeon_done_on_map_like_cpp` removes `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`)
-    // per `LFGMgr.cpp:1528` and records `cooldown_aura_removed` on each payout.
-    let (summary, packets_delivered) = deliver_lfg_dungeon_rewards_on_map_like_cpp(
+    // `reward_lfg_dungeon_done_with_selected_on_map_like_cpp` removes `71328` and checks each
+    // participant's own `selected_dungeons` (`LFGMgr.cpp:1499-1528`).
+    let selected_map = (!claimed.participant_selected_dungeons.is_empty())
+        .then_some(&claimed.participant_selected_dungeons);
+    let summary = reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
         map,
         lfg_store,
         quest_store,
@@ -149,10 +152,17 @@ where
         claimed.random_dungeon_id,
         claimed.actual_dungeon_id,
         &claimed.participants,
+        selected_map,
         max_player_level,
         now_unix_secs,
-        send_packet,
     );
+    let mut packets_delivered = 0usize;
+    let mut send_packet = send_packet;
+    for payout in &summary.payouts {
+        if send_packet(payout.player_guid, payout.packet.to_bytes()) {
+            packets_delivered += 1;
+        }
+    }
     let cooldown_auras_removed = summary
         .payouts
         .iter()

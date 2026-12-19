@@ -86,6 +86,11 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub scene_script_packages: Option<Arc<wow_data::Db2IdStore>>,
     pub conversations: Option<Arc<wow_data::ConversationDataStoreLikeCpp>>,
     pub condition_store: Option<Arc<wow_data::ConditionEntriesByTypeStore>>,
+    pub player_condition_store: Option<Arc<wow_data::PlayerConditionStore>>,
+    pub faction_store: Option<Arc<wow_data::progression_rewards::FactionStore>>,
+    pub battle_pet_account_registry:
+        Option<Arc<wow_world_core::battle_pet_account::BattlePetAccountRegistryLikeCpp>>,
+    pub server_expansion: u8,
     pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
     pub quest_store: Option<Arc<wow_data::quest::QuestStore>>,
     pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
@@ -126,6 +131,10 @@ impl Default for CreatureTextCatalogsLikeCpp {
             scene_script_packages: None,
             conversations: None,
             condition_store: None,
+            player_condition_store: None,
+            faction_store: None,
+            battle_pet_account_registry: None,
+            server_expansion: 2,
             area_table_store: None,
             quest_store: None,
             taxi_network_catalog: None,
@@ -177,6 +186,10 @@ impl CreatureTextCatalogsLikeCpp {
             scene_script_packages: None,
             conversations: None,
             condition_store: None,
+            player_condition_store: None,
+            faction_store: None,
+            battle_pet_account_registry: None,
+            server_expansion: 2,
             area_table_store: None,
             quest_store: None,
             taxi_network_catalog: None,
@@ -311,6 +324,23 @@ impl CreatureTextCatalogsLikeCpp {
         condition_store: Arc<wow_data::ConditionEntriesByTypeStore>,
     ) -> Self {
         self.condition_store = Some(condition_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_conversation_condition_catalogs_like_cpp(
+        mut self,
+        player_condition_store: Arc<wow_data::PlayerConditionStore>,
+        faction_store: Arc<wow_data::progression_rewards::FactionStore>,
+        battle_pet_account_registry: Option<
+            Arc<wow_world_core::battle_pet_account::BattlePetAccountRegistryLikeCpp>,
+        >,
+        server_expansion: u8,
+    ) -> Self {
+        self.player_condition_store = Some(player_condition_store);
+        self.faction_store = Some(faction_store);
+        self.battle_pet_account_registry = battle_pet_account_registry;
+        self.server_expansion = server_expansion;
         self
     }
 

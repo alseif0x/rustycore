@@ -21,20 +21,22 @@ use wow_packet::{ClientPacket, WorldPacket};
 
 use crate::dungeon_finding_handlers::DungeonFindingHandlerCxLikeCpp;
 use crate::lfg_compatibility::{
-    LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP, LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP,
-    LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP, LFG_LOCKSTATUS_TOO_HIGH_LEVEL_LIKE_CPP,
-    LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP, LfgLockInfoLikeCpp, get_compatible_dungeons_like_cpp,
+    LfgMemberLockSnapshotLikeCpp, evaluate_member_locked_dungeons_like_cpp,
+    get_compatible_dungeons_like_cpp,
 };
 use crate::lfg_manager::{
-    GLOBAL_LFG_MANAGER, LFG_JOIN_NO_SLOTS_LIKE_CPP, LFG_JOIN_OK_LIKE_CPP,
-    LFG_PROPOSAL_SUCCESS_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
-    LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
-    LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
-    LFG_TELEPORTERROR_DEAD_LIKE_CPP, LFG_TELEPORTERROR_FALLING_LIKE_CPP,
-    LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP, LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP,
-    LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
-    LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
-    LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
+    GLOBAL_LFG_MANAGER, LFG_JOIN_CANT_USE_DUNGEONS_LIKE_CPP, LFG_JOIN_DESERTER_PARTY_LIKE_CPP,
+    LFG_JOIN_DESERTER_PLAYER_LIKE_CPP, LFG_JOIN_MEMBERS_NOT_PRESENT_LIKE_CPP,
+    LFG_JOIN_NO_SLOTS_LIKE_CPP, LFG_JOIN_OK_LIKE_CPP, LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP,
+    LFG_JOIN_RANDOM_COOLDOWN_PLAYER_LIKE_CPP, LFG_PROPOSAL_SUCCESS_LIKE_CPP,
+    LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP, LFG_ROLE_LEADER_LIKE_CPP,
+    LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
+    LFG_ROLECHECK_INITIALITING_LIKE_CPP, LFG_TELEPORTERROR_DEAD_LIKE_CPP,
+    LFG_TELEPORTERROR_FALLING_LIKE_CPP, LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP,
+    LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP, LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP,
+    LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP,
+    LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP, LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp,
+    LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
 use crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP;
 
@@ -110,16 +112,192 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             (None, Vec::new())
         };
         // C++ `LFGHandler.cpp:47`: strip `(type << 24)` tag byte before inserting into queue.
-        let mut masked_slots: Vec<u32> = req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect();
+        let selected_dungeons: Vec<u32> = req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect();
+        let mut queue_slots = selected_dungeons.clone();
         let now = now_unix_secs();
-        // C++ `LFGMgr::JoinLfg` (`LFGMgr.cpp:519-525`): expand random queue and filter locks
-        // before acquiring `GLOBAL_LFG_MANAGER`. Remote party members' session-only expansion,
-        // level, average ilvl, disables, and RBAC remain deferred; active `InstanceLock`s are
-        // checked for all members without touching `PlayerRegistry`.
+        let is_party_join = group_guid.is_some() && group_members.len() > 1;
+        let players: Vec<ObjectGuid> = if group_members.is_empty() {
+            vec![player_guid]
+        } else {
+            group_members.clone()
+        };
+        let hub = self.hub.shared();
+        let map_store = hub.catalogs.map_store().map(std::sync::Arc::as_ref);
+        let map_diff_store = hub.catalogs.map_difficulty_store();
+        let item_stats_store = hub.catalogs.items.stats_store.as_deref();
+        let disable_mgr = hub.catalogs.disable_mgr.as_deref();
+        let access_requirements = hub.catalogs.access_requirement_store.as_deref();
+        let group_owner = hub.core.player_group_owner_access_like_cpp();
+        let dir_snapshots =
+            group_owner.lfg_member_directory_snapshots_like_cpp(&players, item_stats_store, map_store);
+        let has_registry = dir_snapshots.is_some();
+        let mut dir_map: std::collections::HashMap<
+            ObjectGuid,
+            Option<wow_world_core::session::directory::PlayerLfgDirectorySnapshotLikeCpp>,
+        > = dir_snapshots.unwrap_or_default().into_iter().collect();
+        let mut member_snapshots: std::collections::HashMap<ObjectGuid, LfgMemberLockSnapshotLikeCpp> =
+            std::collections::HashMap::with_capacity(players.len());
+        let mut missing_member = false;
+        for &guid in &players {
+            let dir_snap = dir_map.remove(&guid).flatten();
+            if let Some(s) = dir_snap {
+                member_snapshots.insert(
+                    guid,
+                    LfgMemberLockSnapshotLikeCpp {
+                        guid: s.guid,
+                        name: s.name,
+                        expansion: s.active_expansion,
+                        level: s.level,
+                        team: s.team,
+                        map_id: s.map_id,
+                        area_id: s.area_id,
+                        in_battleground_or_arena: s.in_battleground_or_arena,
+                        has_deserter_aura: s.has_deserter_aura,
+                        has_cooldown_aura: s.has_cooldown_aura,
+                        has_freeze_aura: s.has_freeze_aura,
+                        avg_item_level: s.avg_item_level,
+                        achievements: s.achievements,
+                        rewarded_quests: s.rewarded_quests,
+                        item_ids: s.item_ids,
+                    },
+                );
+            } else if guid == player_guid {
+                let local_map = hub.core.player_map_id_like_cpp();
+                let local_inst = hub
+                    .core
+                    .current_canonical_player_map_key_like_cpp()
+                    .map_or(0, |k| k.instance_id);
+                let in_bg_or_arena = map_store
+                    .and_then(|s| s.get(u32::from(local_map)))
+                    .is_some_and(|m| m.is_battleground() || m.instance_type == wow_data::map::MAP_ARENA);
+                let canonical = hub
+                    .core
+                    .canonical_map_manager
+                    .as_ref()
+                    .and_then(|mgr| mgr.lock().ok())
+                    .and_then(|guard| {
+                        guard
+                            .find_map(u32::from(local_map), local_inst)?
+                            .map()
+                            .get_typed_player(player_guid)
+                            .map(|p| {
+                                wow_world_core::session::directory::player_lfg_canonical_facts_like_cpp(
+                                    p,
+                                    item_stats_store,
+                                )
+                            })
+                    });
+                let (
+                    level,
+                    _,
+                    area_id,
+                    has_deserter_aura,
+                    has_cooldown_aura,
+                    has_freeze_aura,
+                    avg_item_level,
+                    achievements,
+                    rewarded_quests,
+                    item_ids,
+                ) = canonical.unwrap_or_else(|| {
+                    (
+                        hub.player_level_like_cpp(),
+                        true,
+                        0,
+                        false,
+                        false,
+                        false,
+                        0.0,
+                        std::collections::HashSet::new(),
+                        std::collections::HashSet::new(),
+                        std::collections::HashSet::new(),
+                    )
+                });
+                member_snapshots.insert(
+                    guid,
+                    LfgMemberLockSnapshotLikeCpp {
+                        guid,
+                        name: hub.player_name_like_cpp().unwrap_or_default(),
+                        expansion: hub.core.expansion,
+                        level,
+                        team: wow_world_core::session::player_team_for_race_cpp(
+                            hub.player_race_like_cpp(),
+                        ),
+                        map_id: local_map,
+                        area_id,
+                        in_battleground_or_arena: in_bg_or_arena,
+                        has_deserter_aura,
+                        has_cooldown_aura,
+                        has_freeze_aura,
+                        avg_item_level,
+                        achievements,
+                        rewarded_quests,
+                        item_ids,
+                    },
+                );
+            } else if has_registry {
+                missing_member = true;
+            }
+        }
+
+        // C++ `LFGMgr::JoinLfg` party/solo pre-checks (`LFGMgr.cpp:453-477`): strictly before locks.
+        let mut precheck_error: Option<(u8, Vec<String>)> = None;
+        for &guid in &players {
+            if let Some(m) = member_snapshots.get(&guid) {
+                if m.has_deserter_aura {
+                    precheck_error = Some((
+                        if is_party_join {
+                            LFG_JOIN_DESERTER_PARTY_LIKE_CPP
+                        } else {
+                            LFG_JOIN_DESERTER_PLAYER_LIKE_CPP
+                        },
+                        Vec::new(),
+                    ));
+                    break;
+                } else if m.has_cooldown_aura {
+                    precheck_error = Some((
+                        if is_party_join {
+                            LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP
+                        } else {
+                            LFG_JOIN_RANDOM_COOLDOWN_PLAYER_LIKE_CPP
+                        },
+                        Vec::new(),
+                    ));
+                    break;
+                } else if m.in_battleground_or_arena {
+                    precheck_error = Some((LFG_JOIN_CANT_USE_DUNGEONS_LIKE_CPP, Vec::new()));
+                    break;
+                } else if m.has_freeze_aura {
+                    precheck_error = Some((LFG_JOIN_NO_SLOTS_LIKE_CPP, vec![m.name.clone()]));
+                    break;
+                }
+            }
+        }
+        if precheck_error.is_none() && missing_member {
+            precheck_error = Some((LFG_JOIN_MEMBERS_NOT_PRESENT_LIKE_CPP, Vec::new()));
+        }
+        if let Some((result, black_list_names)) = precheck_error {
+            self.publication_like_cpp().send_packet_realm(&LfgJoinResult {
+                ticket: LfgRideTicket {
+                    requester_guid: player_guid,
+                    id: 0,
+                    ride_type: 1,
+                    time: now,
+                    unknown925: false,
+                },
+                result,
+                result_detail: 0,
+                black_list: Vec::new(),
+                black_list_names,
+            });
+            return;
+        }
+
+        // C++ `LFGMgr::JoinLfg` (`LFGMgr.cpp:519-526`): expand random queue and evaluate all 9
+        // `GetLockedDungeons` gates for every local & remote party member before `GLOBAL_LFG_MANAGER`.
         if let Some(lfg_dungeons) = self.lfg_dungeons
-            && !masked_slots.is_empty()
+            && !selected_dungeons.is_empty()
         {
-            let first_random = masked_slots
+            let first_random = selected_dungeons
                 .first()
                 .copied()
                 .and_then(|id| lfg_dungeons.get(id))
@@ -127,21 +305,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 .map(|d| d.id);
             let mut candidates: std::collections::BTreeSet<u32> = match first_random {
                 Some(rid) => lfg_dungeons.dungeons_by_random_like_cpp(rid).into_iter().collect(),
-                None => masked_slots.iter().copied().collect(),
+                None => selected_dungeons.iter().copied().collect(),
             };
             let candidate_ids: Vec<u32> = candidates.iter().copied().collect();
-            let players: Vec<ObjectGuid> = if group_members.is_empty() {
-                vec![player_guid]
-            } else {
-                group_members.clone()
-            };
-            let hub = self.hub.shared();
-            let req_level = hub.player_level_like_cpp();
-            let req_expansion = hub.core.expansion;
-            let req_name = hub.player_name_like_cpp().unwrap_or_default();
             let now_u64 = u64::try_from(now).unwrap_or(0);
-            let map_store = hub.catalogs.map_store();
-            let map_diff_store = hub.catalogs.map_difficulty_store();
             let lock_mgr_guard = hub.core.instance_lock_mgr.as_ref().and_then(|m| m.read().ok());
             let active_lock_id = |guid: ObjectGuid, dungeon_id: u32| -> Option<u32> {
                 let d = lfg_dungeons.get(dungeon_id)?;
@@ -170,42 +337,43 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 &players,
                 false,
                 |guid| {
-                    let mut out = Vec::new();
-                    for &cid in &candidate_ids {
-                        let Some(d) = lfg_dungeons.get(cid) else {
-                            continue;
-                        };
-                        let status = if guid == player_guid && d.expansion > req_expansion {
-                            Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP)
-                        } else if active_lock_id(guid, cid).is_some() {
-                            Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
-                        } else if guid == player_guid && d.min_level > req_level {
-                            Some(LFG_LOCKSTATUS_TOO_LOW_LEVEL_LIKE_CPP)
-                        } else if guid == player_guid && d.max_level < req_level {
-                            Some(LFG_LOCKSTATUS_TOO_HIGH_LEVEL_LIKE_CPP)
-                        } else if guid == player_guid
-                            && d.seasonal
-                            && !hub.core.lfg_season_is_active_like_cpp(cid)
-                        {
-                            Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
-                        } else {
-                            None
-                        };
-                        if let Some(lock_status) = status {
-                            out.push((
-                                cid,
-                                LfgLockInfoLikeCpp {
-                                    lock_status,
-                                    required_item_level: d.required_item_level,
-                                    current_item_level: 0,
-                                },
-                            ));
+                    if let Some(member) = member_snapshots.get(&guid) {
+                        evaluate_member_locked_dungeons_like_cpp(
+                            member,
+                            &candidate_ids,
+                            lfg_dungeons,
+                            map_store,
+                            disable_mgr,
+                            access_requirements,
+                            |cid| hub.core.lfg_season_is_active_like_cpp(cid),
+                            |g, cid| active_lock_id(g, cid).is_some(),
+                        )
+                    } else {
+                        let mut out = Vec::new();
+                        for &cid in &candidate_ids {
+                            if active_lock_id(guid, cid).is_some() {
+                                out.push((
+                                    cid,
+                                    crate::lfg_compatibility::LfgLockInfoLikeCpp {
+                                        lock_status: crate::lfg_compatibility::LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP,
+                                        required_item_level: lfg_dungeons
+                                            .get(cid)
+                                            .map_or(0, |d| d.required_item_level),
+                                        current_item_level: 0,
+                                    },
+                                ));
+                            }
                         }
+                        out
                     }
-                    out
                 },
                 active_lock_id,
-                |guid| if guid == player_guid { req_name.clone() } else { String::new() },
+                |guid| {
+                    member_snapshots
+                        .get(&guid)
+                        .map(|m| m.name.clone())
+                        .unwrap_or_default()
+                },
             );
             drop(lock_mgr_guard);
             if candidates.is_empty() {
@@ -240,20 +408,20 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 });
                 return;
             }
-            if first_random.is_none() {
-                masked_slots.retain(|id| candidates.contains(id));
-            }
+            queue_slots = candidates.into_iter().collect();
         }
         let outcome = {
             let mut mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
-            mgr.join_lfg(
+            mgr.join_lfg_with_selected_dungeons_like_cpp(
                 player_guid,
                 group_guid,
                 &group_members,
                 req.roles,
-                masked_slots,
+                queue_slots,
+                selected_dungeons,
+                false,
                 now,
             )
         };
@@ -413,13 +581,12 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                         let difficulty_id = actual_dungeon
                             .map_or(0, |d| u32::from(d.difficulty));
                         // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): players whose
-                        // first selected dungeon is `LFG_TYPE_RANDOM` receive `71328`.
+                        // `GetSelectedRandomDungeon` is non-zero receive `71328`.
                         let random_cooldown_players: Vec<ObjectGuid> = players
                             .iter()
                             .filter_map(|&(g, _, _)| {
-                                let first_slot = mgr.get_player_state(g)?.slots.first().copied()?;
-                                let d = lfg_dungeons.get(first_slot & 0x00FF_FFFF)?;
-                                (d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP).then_some(g)
+                                mgr.get_selected_random_dungeon_like_cpp(g, lfg_dungeons)
+                                    .map(|_| g)
                             })
                             .collect();
                         (
@@ -787,7 +954,11 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 ticket: st.ticket,
                 sub_type: LFG_QUEUE_DUNGEON_LIKE_CPP,
                 reason,
-                slots: st.slots,
+                slots: if st.selected_dungeons.is_empty() {
+                    st.slots
+                } else {
+                    st.selected_dungeons
+                },
                 requested_roles: st.roles,
                 suspended_players: Vec::new(),
                 queue_map_id: 0,
