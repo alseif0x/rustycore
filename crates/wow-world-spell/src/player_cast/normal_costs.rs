@@ -69,6 +69,9 @@ pub struct ServerNormalCooldownFactsLikeCpp<'a> {
     /// Whether the player owner currently knows `spell` (`Player::HasSpell`,
     /// `SpellHistory.cpp:467`); gates `SPELL_AURA_MOD_COOLDOWN`.
     pub owner_has_spell: bool,
+    /// Total active `SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN` (`341`, ms) modifier
+    /// for the resolved `category_id` (`SpellHistory.cpp:478`).
+    pub category_cooldown_mod_ms: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +115,34 @@ const SPELL_ATTR12_START_COOLDOWN_ON_CAST_START_LIKE_CPP: u32 = 0x0080_0000;
 const SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT_LIKE_CPP: i32 = 0x04;
 const SPELL_ATTR1_IS_CHANNELLED_LIKE_CPP: u32 = 0x0000_0004;
 const SPELL_ATTR1_IS_SELF_CHANNELLED_LIKE_CPP: u32 = 0x0000_0040;
+
+/// Resolve the effective cooldown `category_id` after applying any physical cast-item
+/// `ItemEffect` cooldown override (`SpellHistory::GetCooldownDurations`).
+#[must_use]
+pub fn resolved_spell_cooldown_category_id_like_cpp(
+    spell_id: i32,
+    metadata: SpellCastMetadata,
+    spell_store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+    item_effect_store: Option<&ItemEffectStore>,
+) -> Option<u32> {
+    let actual_difficulty_id = metadata.actual_spell_difficulty_id_like_cpp?;
+    let mut category_id = spell_store
+        .category_id_at_difficulty(spell_id as u32, actual_difficulty_id, difficulties)
+        .ok()?;
+    if let Some(item_id) = metadata.cast_item_entry
+        && metadata.cast_item_guid.is_some()
+        && let Some(item_effects) = item_effect_store
+        && let Some(effect) = item_effects
+            .item_effects_for_item_id_like_cpp(item_id)
+            .into_iter()
+            .find(|effect| effect.spell_id == spell_id)
+        && (effect.cooldown_msec >= 0 || effect.category_cooldown_msec >= 0)
+    {
+        category_id = u32::from(effect.spell_category_id);
+    }
+    Some(category_id)
+}
 
 pub fn server_normal_cooldown_plan_like_cpp(
     facts: ServerNormalCooldownFactsLikeCpp<'_>,
@@ -224,15 +255,31 @@ pub fn server_normal_cooldown_plan_like_cpp(
         });
     }
 
+    let mut cooldown_i64 = i64::from(cooldown_ms);
+    let mut category_cooldown_i64 = i64::from(category_cooldown_ms);
     let mut needs_cooldown_packet = false;
     if facts.flat_cooldown_mod_ms != 0 && facts.owner_has_spell {
         // `SpellHistory::StartCooldown` (`SpellHistory.cpp:463-472`):
         // `SPELL_AURA_MOD_COOLDOWN` applies only to own spells and does not
         // affect `category_cooldown_ms`.
         needs_cooldown_packet = true;
-        let adjusted = i64::from(cooldown_ms).saturating_add(i64::from(facts.flat_cooldown_mod_ms));
-        cooldown_ms = u32::try_from(adjusted.max(0)).unwrap_or(u32::MAX);
+        cooldown_i64 = cooldown_i64.saturating_add(i64::from(facts.flat_cooldown_mod_ms));
     }
+    if category_id != 0 && facts.category_cooldown_mod_ms != 0 {
+        // `SpellHistory::StartCooldown` (`SpellHistory.cpp:474-486`):
+        // `SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN` applies before clamping to 0,
+        // modifying whichever of `cooldown` / `categoryCooldown` is strictly positive,
+        // without setting `needsCooldownPacket` or requiring `Player::HasSpell`.
+        let delta = i64::from(facts.category_cooldown_mod_ms);
+        if cooldown_i64 > 0 {
+            cooldown_i64 = cooldown_i64.saturating_add(delta);
+        }
+        if category_cooldown_i64 > 0 {
+            category_cooldown_i64 = category_cooldown_i64.saturating_add(delta);
+        }
+    }
+    cooldown_ms = u32::try_from(cooldown_i64.max(0)).unwrap_or(u32::MAX);
+    category_cooldown_ms = u32::try_from(category_cooldown_i64.max(0)).unwrap_or(u32::MAX);
 
     // C++ `Spell::prepare` sends item/normal cooldowns with Attr12. All other
     // normal casts call HandleCooldowns after TakePower/TakeReagents and before

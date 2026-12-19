@@ -48,6 +48,7 @@ fn cast_item_cooldown_uses_first_matching_record_not_lowest_charge_slot() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
+        category_cooldown_mod_ms: 0,
     })
     .expect("complete actual key and item effect catalog resolve cooldown");
 
@@ -84,6 +85,7 @@ fn native_cooldown_is_mutated_before_the_effect_and_flags_remain_independent() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
+        category_cooldown_mod_ms: 0,
     };
     let plan = server_normal_cooldown_plan_like_cpp(facts.clone()).unwrap();
     assert!(matches!(
@@ -176,6 +178,7 @@ fn native_cooldown_charge_and_start_cast_flags_select_distinct_phases() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
+        category_cooldown_mod_ms: 0,
     };
     let plan = server_normal_cooldown_plan_like_cpp(facts.clone()).unwrap();
     assert!(plan.starts_at_cast_start);
@@ -280,6 +283,7 @@ fn source_event_and_passive_cooldowns_do_not_start_on_normal_cast() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
+        category_cooldown_mod_ms: 0,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(event_facts)
@@ -305,6 +309,7 @@ fn source_event_and_passive_cooldowns_do_not_start_on_normal_cast() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
+        category_cooldown_mod_ms: 0,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(passive_facts)
@@ -331,6 +336,7 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: -1_500,
         owner_has_spell: true,
+        category_cooldown_mod_ms: 0,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(base_facts.clone())
@@ -400,6 +406,7 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: -4_000,
         owner_has_spell: true,
+        category_cooldown_mod_ms: 0,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(zeroed)
@@ -424,6 +431,7 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         cast_item_is_potion: Some(false),
         flat_cooldown_mod_ms: 1_500,
         owner_has_spell: true,
+        category_cooldown_mod_ms: 0,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(added).unwrap().mutation,
@@ -435,5 +443,130 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
             category_cooldown_ms: 0,
             needs_cooldown_packet: true,
         }
+    );
+}
+
+#[test]
+fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_packet() {
+    let spell = spell();
+    let (store, categories) = complete_difficulty_zero_store([0; 15], 8, 0, 4_000, 10_000, 1_500);
+    let base = ServerNormalCooldownFactsLikeCpp {
+        spell: &spell,
+        metadata: SpellCastMetadata {
+            actual_spell_difficulty_id_like_cpp: Some(0),
+            ..Default::default()
+        },
+        spell_store: Some(&store),
+        difficulties: None,
+        item_effect_store: None,
+        spell_categories: Some(&categories),
+        cast_item_is_potion: Some(false),
+        flat_cooldown_mod_ms: 0,
+        owner_has_spell: false, // applies even when unowned, no cooldown packet
+        category_cooldown_mod_ms: -1_500,
+    };
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(base.clone()).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::StartCooldown {
+            spell_id: 133,
+            item_id: 0,
+            cooldown_ms: 2_500,
+            category_id: 8,
+            category_cooldown_ms: 8_500,
+            needs_cooldown_packet: false,
+        }
+    );
+
+    // Signed ordering (`SpellHistory.cpp:463-501`): if `196` pushes self cooldown to `-1000`,
+    // positive `341` (`+2000`) does NOT resurrect self cooldown, only adjusts `category_cooldown`.
+    let signed_order = ServerNormalCooldownFactsLikeCpp {
+        flat_cooldown_mod_ms: -5_000,
+        owner_has_spell: true,
+        category_cooldown_mod_ms: 2_000,
+        ..base.clone()
+    };
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(signed_order).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::StartCooldown {
+            spell_id: 133,
+            item_id: 0,
+            cooldown_ms: 0,
+            category_id: 8,
+            category_cooldown_ms: 12_000,
+            needs_cooldown_packet: true,
+        }
+    );
+
+    // Zero-duration component stays 0; clamping both to 0 returns None.
+    let (only_cat_store, only_cat_categories) =
+        complete_difficulty_zero_store([0; 15], 8, 0, 0, 3_000, 0);
+    let only_cat = ServerNormalCooldownFactsLikeCpp {
+        spell_store: Some(&only_cat_store),
+        spell_categories: Some(&only_cat_categories),
+        category_cooldown_mod_ms: 2_000,
+        ..base.clone()
+    };
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(only_cat.clone()).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::StartCooldown {
+            spell_id: 133,
+            item_id: 0,
+            cooldown_ms: 0,
+            category_id: 8,
+            category_cooldown_ms: 5_000,
+            needs_cooldown_packet: false,
+        }
+    );
+    let zeroed_cat = ServerNormalCooldownFactsLikeCpp {
+        category_cooldown_mod_ms: -3_000,
+        ..only_cat
+    };
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(zeroed_cat).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::None
+    );
+
+    // `category_id == 0` ignores `category_cooldown_mod_ms`.
+    let (no_cat_store, no_cat_categories) =
+        complete_difficulty_zero_store([0; 15], 0, 0, 4_000, 0, 0);
+    let no_cat = ServerNormalCooldownFactsLikeCpp {
+        spell_store: Some(&no_cat_store),
+        spell_categories: Some(&no_cat_categories),
+        category_cooldown_mod_ms: -2_000,
+        ..base
+    };
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(no_cat).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::StartCooldown {
+            spell_id: 133,
+            item_id: 0,
+            cooldown_ms: 4_000,
+            category_id: 0,
+            category_cooldown_ms: 0,
+            needs_cooldown_packet: false,
+        }
+    );
+
+    // `resolved_spell_cooldown_category_id_like_cpp` follows physical item override.
+    let item_guid = wow_core::ObjectGuid::create_item(1, 99);
+    let effects = ItemEffectStore::from_entries([ItemEffectEntry {
+        id: 1, legacy_slot_index: 0, trigger_type: 0, charges: 0,
+        cooldown_msec: 5_000, category_cooldown_msec: -1, spell_category_id: 19,
+        spell_id: 133, chr_specialization_id: 0, parent_item_id: 700,
+    }]);
+    assert_eq!(
+        resolved_spell_cooldown_category_id_like_cpp(
+            133,
+            SpellCastMetadata {
+                actual_spell_difficulty_id_like_cpp: Some(0),
+                cast_item_entry: Some(700),
+                cast_item_guid: Some(item_guid),
+                ..Default::default()
+            },
+            &store,
+            None,
+            Some(&effects),
+        ),
+        Some(19)
     );
 }

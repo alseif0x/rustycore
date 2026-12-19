@@ -577,6 +577,27 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.flight_speed_not_stack_max_positive_pct =
                     self.flight_speed_not_stack_max_positive_pct.max(base_points);
             }
+            // Batch 22 (P2.103): active MiscValue-free vehicle-flight, flight/ghost, and CC state auras.
+            // `Unit.cpp:8334` uses max-positive for player-controlled vehicles; `Unit.cpp:8351` sums for non-mounted flight.
+            aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED => {
+                self.vehicle_flight_speed_max_positive_pct =
+                    self.vehicle_flight_speed_max_positive_pct.max(base_points);
+                self.vehicle_flight_speed_pct_bonus =
+                    self.vehicle_flight_speed_pct_bonus.saturating_add(base_points);
+            }
+            // `SpellMgr.cpp:754`, `SpellInfo.cpp:2183`: presence checks.
+            aura_types::SPELL_AURA_FLY => self.can_fly = true,
+            aura_types::SPELL_AURA_GHOST => self.is_ghost_aura = true,
+            // `SpellAuraEffects.cpp:2367-2435`, `Unit.cpp:10825-10835`: summary booleans
+            // (live `UNIT_FLAG_{PACIFIED,SILENCED}` remain owned by the CC/aura subsystem).
+            aura_types::SPELL_AURA_MOD_PACIFY => self.pacified = true,
+            aura_types::SPELL_AURA_MOD_SILENCE => self.silenced = true,
+            aura_types::SPELL_AURA_MOD_PACIFY_SILENCE => {
+                self.pacified = true;
+                self.silenced = true;
+            }
+            aura_types::SPELL_AURA_MOD_CONFUSE => self.confused = true,
+            aura_types::SPELL_AURA_MOD_FEAR => self.feared = true,
             _ => {}
         }
     }
