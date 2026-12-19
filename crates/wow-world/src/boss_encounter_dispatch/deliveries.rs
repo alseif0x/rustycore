@@ -28,7 +28,7 @@ use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
     CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, SharedCanonicalMapManager,
-    apply_at_end_of_encounter_to_player_like_cpp,
+    apply_at_end_of_encounter_to_player_like_cpp, global_guild_achievement_registry_like_cpp,
 };
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
@@ -48,7 +48,9 @@ use wow_world_instances::{
     try_reward_global_lfg_on_encounter_done_like_cpp,
 };
 
-use super::achievements::push_encounter_achievement_deliveries_like_cpp;
+use super::achievements::{
+    push_encounter_achievement_deliveries_like_cpp, push_guild_criteria_event_deliveries_like_cpp,
+};
 
 /// Optional encounter-lock authority used by `DefeatDungeonEncounterWhileElegibleForLoot` (`97`,
 /// `InstanceScript.cpp:435-439`, `Player.cpp:20725-20736`).
@@ -317,6 +319,17 @@ pub(super) fn process_completed_encounters_like_cpp(
                     deliveries,
                 );
             }
+            push_guild_criteria_event_deliveries_like_cpp(
+                catalog,
+                config.guild_registry.as_deref(),
+                global_guild_achievement_registry_like_cpp(),
+                recipients,
+                &players,
+                CriteriaTypeLikeCpp::DefeatDungeonEncounter,
+                enc_id,
+                now_secs,
+                deliveries,
+            );
         }
 
         push_boss_kill_deliveries_like_cpp(recipients, &[(map_id, instance_id, enc_id)], deliveries);

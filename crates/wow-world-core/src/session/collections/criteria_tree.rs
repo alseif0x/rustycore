@@ -120,6 +120,7 @@ pub struct CriteriaTreeCatalogLikeCpp {
     criteria_by_start_event: HashMap<(u8, u32), Vec<u32>>,
     criteria_by_fail_event: HashMap<(u8, u32), Vec<u32>>,
     achievement_flags: HashMap<u32, i32>,
+    achievement_points: HashMap<u32, u32>,
     criteria_flags_cu: HashMap<u32, u8>,
 }
 
@@ -146,6 +147,9 @@ impl CriteriaTreeCatalogLikeCpp {
         for ach in achievements.entries() {
             if ach.flags != 0 {
                 catalog.achievement_flags.insert(ach.id, ach.flags);
+            }
+            if ach.points > 0 {
+                catalog.achievement_points.insert(ach.id, ach.points as u32);
             }
             if ach.criteria_tree == 0 || (ach.flags & ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP) != 0 {
                 continue;
@@ -263,6 +267,11 @@ impl CriteriaTreeCatalogLikeCpp {
         self.achievement_flags.insert(achievement_id, flags);
     }
 
+    /// Record `Achievement.db2` points (`AchievementEntry::Points`) for an achievement ID.
+    pub fn insert_achievement_points_like_cpp(&mut self, achievement_id: u32, points: u32) {
+        self.achievement_points.insert(achievement_id, points);
+    }
+
     /// Explicitly override cached `CriteriaFlagsCu` (`CriteriaHandler.h:47-51`) for one criterion.
     pub fn set_criteria_flags_cu_like_cpp(&mut self, criteria_id: u32, flags_cu: u8) {
         self.criteria_flags_cu.insert(criteria_id, flags_cu);
@@ -332,6 +341,30 @@ impl CriteriaTreeCatalogLikeCpp {
     #[must_use]
     pub fn achievement_flags_like_cpp(&self, achievement_id: u32) -> i32 {
         self.achievement_flags.get(&achievement_id).copied().unwrap_or(0)
+    }
+
+    /// `Achievement.db2` points (`0` when absent).
+    #[must_use]
+    pub fn achievement_points_like_cpp(&self, achievement_id: u32) -> u32 {
+        self.achievement_points.get(&achievement_id).copied().unwrap_or(0)
+    }
+
+    #[must_use]
+    pub(super) fn criteria_ids_for_type_asset_like_cpp(
+        &self,
+        criteria_type: CriteriaTypeLikeCpp,
+        asset: u32,
+    ) -> &[u32] {
+        self.criteria_by_type_asset
+            .get(&(criteria_type as u16, asset))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    #[must_use]
+    pub(super) fn tree_ids_for_criteria_like_cpp(&self, criteria_id: u32) -> &[u32] {
+        self.trees_by_criteria
+            .get(&criteria_id)
+            .map_or(&[], Vec::as_slice)
     }
 
     #[must_use]
@@ -574,6 +607,15 @@ impl CriteriaTreeCatalogLikeCpp {
 
             let mut candidate_roots: Vec<u32> = Vec::new();
             for criteria_id in matched_ids {
+                // C++ `CriteriaMgr::LoadCriteriaList` (`CriteriaHandler.cpp:4170-4174`):
+                // guild-only criteria live exclusively in `_guildCriteriasByType`, never in
+                // `PlayerAchievementMgr::_criteriasByType`.
+                if self.criteria_flags_cu_like_cpp(criteria_id)
+                    & (CRITERIA_FLAG_CU_PLAYER_LIKE_CPP | CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP)
+                    == 0
+                {
+                    continue;
+                }
                 // Verify faction gate on at least one tree referencing this criteria.
                 let trees = self
                     .trees_by_criteria
@@ -629,6 +671,11 @@ impl CriteriaTreeCatalogLikeCpp {
                 let Some(ach_id) = self.nodes.get(&root_id).and_then(|n| n.achievement_id) else {
                     continue;
                 };
+                if self.achievement_flags_like_cpp(ach_id) & ACHIEVEMENT_FLAG_GUILD_INTERNAL_LIKE_CPP
+                    != 0
+                {
+                    continue;
+                }
                 if visited_awards.contains(&ach_id)
                     || player
                         .gameplay_state()

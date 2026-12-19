@@ -153,7 +153,8 @@ pub use smart_script_go_and_world_actions::{
     SmartScriptPendingTeleportLikeCpp,
 };
 pub use smart_script_pending_casts::{
-    SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
+    SmartScriptExecutedCastLikeCpp, append_executed_smart_cast_deliveries_like_cpp,
+    execute_smart_pending_casts_like_cpp,
 };
 pub use smart_script_summon::summon_temporary_creature_like_cpp;
 pub use smart_script_waypoints_and_gossip::{
