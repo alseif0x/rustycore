@@ -632,6 +632,45 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
         (15, 7, 25, true, -15, 5, true)
     );
 
+    // Batch 28 (P2.121): force-reaction, amore detect, power-display override, learn-spell,
+    // force-weather, zone-PvP override, and trigger-spell-on-expire active C++ handlers.
+    assert_eq!(
+        (
+            s.forces_reaction,
+            s.detects_amore,
+            s.overrides_power_display,
+            s.learns_spell_on_apply,
+            s.forces_weather,
+            s.overrides_zone_pvp_type,
+            s.triggers_spell_on_expire,
+        ),
+        (false, false, false, false, false, false, false)
+    );
+    for aura_type in [
+        aura_types::SPELL_AURA_FORCE_REACTION,
+        aura_types::SPELL_AURA_DETECT_AMORE,
+        aura_types::SPELL_AURA_MOD_POWER_DISPLAY,
+        aura_types::SPELL_AURA_LEARN_SPELL,
+        aura_types::SPELL_AURA_FORCE_WEATHER,
+        aura_types::SPELL_AURA_MOD_OVERRIDE_POWER_DISPLAY,
+        aura_types::SPELL_AURA_MOD_OVERRIDE_ZONE_PVP_TYPE,
+        aura_types::SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE,
+    ] {
+        s.observe_effect_like_cpp(aura_type, 0);
+    }
+    assert_eq!(
+        (
+            s.forces_reaction,
+            s.detects_amore,
+            s.overrides_power_display,
+            s.learns_spell_on_apply,
+            s.forces_weather,
+            s.overrides_zone_pvp_type,
+            s.triggers_spell_on_expire,
+        ),
+        (true, true, true, true, true, true, true)
+    );
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

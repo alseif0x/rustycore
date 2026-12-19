@@ -258,6 +258,10 @@ impl CharacterStatsApplicationCxLikeCpp<'_> {
         shield_block_value = shield_block_value
             .saturating_add(gear.shield_block_base_mod)
             .saturating_add(i32::try_from(gear.shield_block_value).unwrap_or(i32::MAX));
+        let shield_block_pct_mult = self.player.shield_block_value_pct_multiplier_like_cpp();
+        if (shield_block_pct_mult - 1.0).abs() > f32::EPSILON {
+            shield_block_value = ((shield_block_value as f32) * shield_block_pct_mult).max(0.0) as i32;
+        }
         // C++ `Player::UpdateManaRegen` stores MP5 bonuses as per-second
         // values in both normal and interrupted flat regen fields.
         let represented_mana_regen_per_second = gear.mana_regen_bonus as f32 / 5.0;

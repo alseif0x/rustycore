@@ -21,6 +21,7 @@ mod catalogs;
 mod computation;
 mod facts;
 mod inventory_scaling;
+mod skill_bonuses;
 
 pub use application::{PlayerStatApplicationCause, apply_player_stat_computation};
 pub use aura_view::{PlayerStatAuraCatalogs, PlayerStatAuraView};
@@ -369,6 +370,20 @@ impl HubRef<'_> {
         Some(project(view))
     }
 
+    /// C++ `AuraEffect::HandleAuraModSkill` (`30`/`98`/`400`) + `Player::ModifySkillBonus`:
+    /// returns `(perm_bonuses, temp_bonuses)` propagated to child skill lines when available.
+    #[must_use]
+    pub fn resolved_player_skill_aura_bonuses_like_cpp(
+        &self,
+    ) -> (HashMap<u16, i16>, HashMap<u16, i16>) {
+        self.with_aura_view(|view| {
+            view.skill_aura_bonuses_like_cpp(
+                self.catalogs.skill_line_store().map(std::sync::Arc::as_ref),
+            )
+        })
+        .unwrap_or_default()
+    }
+
     fn resolved_represented_total_stat_multipliers_with_misc_like_cpp(
         &self,
         uses_misc_value_b: bool,
@@ -683,6 +698,28 @@ impl PlayerStatsAccessLikeCpp<'_> {
         let _ = self.core.mutate_canonical_player_like_cpp(|player| {
             player.replace_effective_combat_stats_like_cpp(stats);
         });
+    }
+
+    /// C++ `GetTotalAuraMultiplier(SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT)` (`150`,
+    /// `SpellAuraEffects.cpp:4570-4586`), returning `1.0` when unavailable.
+    #[must_use]
+    pub fn shield_block_value_pct_multiplier_like_cpp(&self) -> f32 {
+        let Some(catalogs) = self.catalogs.player_stat_aura_catalogs() else {
+            return 1.0;
+        };
+        self.core
+            .with_owned_player_like_cpp(|player| {
+                PlayerStatAuraView::new(
+                    player.unit().subsystems().auras.runtime_applications_like_cpp(),
+                    catalogs,
+                )
+                .map_or(1.0, |view| {
+                    view.total_aura_multiplier(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT,
+                    )
+                })
+            })
+            .unwrap_or(1.0)
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
