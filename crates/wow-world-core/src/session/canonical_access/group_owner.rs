@@ -40,6 +40,26 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         authoritative_current_group_members_like_cpp(registry, group_guid, player_guid)
     }
 
+    /// Create or convert the canonical `GroupRegistry` entry for an accepted
+    /// LFG proposal (`LFGMgr::MakeNewGroup`, `LFGMgr.cpp:945-1036`).
+    /// Callers must drop `GLOBAL_LFG_MANAGER` before invoking this method.
+    pub fn make_or_update_lfg_group_like_cpp(
+        &self,
+        group_guid: u64,
+        ordered_members: &[(ObjectGuid, u8)],
+        dungeon_difficulty_id: u32,
+        actual_dungeon_id: u32,
+    ) -> Option<u64> {
+        self.core
+            .group_registry()?
+            .make_or_update_lfg_group_like_cpp(
+                group_guid,
+                ordered_members,
+                dungeon_difficulty_id,
+                actual_dungeon_id,
+            )
+    }
+
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn owner_handle_absent_like_cpp(&self) -> bool {
         self.core.player_handle_like_cpp.is_none()

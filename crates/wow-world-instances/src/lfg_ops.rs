@@ -27,13 +27,40 @@ use crate::lfg_compatibility::{
 };
 use crate::lfg_manager::{
     GLOBAL_LFG_MANAGER, LFG_JOIN_NO_SLOTS_LIKE_CPP, LFG_JOIN_OK_LIKE_CPP,
-    LFG_PROPOSAL_SUCCESS_LIKE_CPP,
-    LFG_ROLECHECK_ABORTED_LIKE_CPP,
+    LFG_PROPOSAL_SUCCESS_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
+    LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
     LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
     LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
     LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
     LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
+
+fn order_lfg_proposal_members_like_cpp(
+    players: &[(ObjectGuid, u8, Option<bool>)],
+) -> Vec<(ObjectGuid, u8)> {
+    let mut ordered = Vec::with_capacity(players.len());
+    let mut tanks = Vec::new();
+    let mut healers = Vec::new();
+    let mut dps = Vec::new();
+    let mut other = Vec::new();
+    for &(guid, roles, _) in players {
+        if roles & LFG_ROLE_LEADER_LIKE_CPP != 0 {
+            ordered.push((guid, roles));
+        } else {
+            match roles & !LFG_ROLE_LEADER_LIKE_CPP {
+                LFG_ROLE_TANK_LIKE_CPP => tanks.push((guid, roles)),
+                LFG_ROLE_HEALER_LIKE_CPP => healers.push((guid, roles)),
+                LFG_ROLE_DAMAGE_LIKE_CPP => dps.push((guid, roles)),
+                _ => other.push((guid, roles)),
+            }
+        }
+    }
+    ordered.extend(tanks);
+    ordered.extend(healers);
+    ordered.extend(dps);
+    ordered.extend(other);
+    ordered
+}
 
 fn now_unix_secs() -> i64 {
     std::time::SystemTime::now()
@@ -356,12 +383,12 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let outcome = {
+        let (outcome, started_run) = {
             let mut mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
             let outcome = mgr.update_proposal(req.proposal_id, player_guid, req.accepted);
-            if let LfgProposalOutcomeLikeCpp::Updated {
+            let started_run = if let LfgProposalOutcomeLikeCpp::Updated {
                 slot,
                 state,
                 ref players,
@@ -370,9 +397,21 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 && state == LFG_PROPOSAL_SUCCESS_LIKE_CPP
                 && let Some(lfg_dungeons) = self.lfg_dungeons
             {
-                let _ = mgr.start_run_for_accepted_proposal_like_cpp(slot, players, lfg_dungeons);
-            }
-            outcome
+                mgr.start_run_for_accepted_proposal_like_cpp(slot, players, lfg_dungeons).map(
+                    |run_group_guid| {
+                        let actual_dungeon_id = mgr
+                            .active_dungeon_run_like_cpp(run_group_guid)
+                            .map_or(slot & 0x00FF_FFFF, |run| run.actual_dungeon_id);
+                        let difficulty_id = lfg_dungeons
+                            .get(actual_dungeon_id)
+                            .map_or(0, |d| u32::from(d.difficulty));
+                        (run_group_guid, actual_dungeon_id, difficulty_id)
+                    },
+                )
+            } else {
+                None
+            };
+            (outcome, started_run)
         };
         if let LfgProposalOutcomeLikeCpp::Updated {
             proposal_id,
@@ -381,6 +420,20 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             players,
         } = outcome
         {
+            if let Some((run_group_guid, actual_dungeon_id, difficulty_id)) = started_run {
+                let ordered = order_lfg_proposal_members_like_cpp(&players);
+                let _ = self
+                    .hub
+                    .shared()
+                    .core
+                    .player_group_owner_access_like_cpp()
+                    .make_or_update_lfg_group_like_cpp(
+                        run_group_guid.counter() as u64,
+                        &ordered,
+                        difficulty_id,
+                        actual_dungeon_id,
+                    );
+            }
             self.publication_like_cpp()
                 .send_packet_realm(&LfgProposalUpdate {
                     ticket: req.ticket,

@@ -8,3 +8,4 @@
 pub mod channel;
 pub mod group;
 pub mod guild;
+pub mod lfg_group;

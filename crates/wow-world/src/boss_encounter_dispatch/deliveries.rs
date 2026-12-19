@@ -249,6 +249,7 @@ pub(super) fn process_completed_encounters_like_cpp(
         };
 
         if let Some(catalog) = catalog
+            && catalog.criteria_count() > 0
             && !players.is_empty()
         {
             // Read `instance_lock_mgr` strictly outside `MapManager`; fail-closed (`Some(false)` only).
@@ -325,9 +326,10 @@ pub(super) fn process_completed_encounters_like_cpp(
         if let Some(lfg_ctx) = config.lfg.as_ref()
             && !players.is_empty()
         {
-            // Prefer canonical `GroupRegistry` LFG group; fall back to `LfgQueueManagerLikeCpp`'s
-            // active run until full `LFGMgr::MakeNewGroup` registers `GROUP_FLAG_LFG_LIKE_CPP`
-            // groups in `GroupRegistry`. Executed strictly outside `MapManager` lock.
+            // Prefer canonical `GroupRegistry` LFG group (populated by `handle_df_proposal_response`
+            // / `LFGMgr::MakeNewGroup`); keep `LfgQueueManagerLikeCpp` active-run fallback for
+            // callers/tests that seed runs directly without `GroupRegistry`. Executed strictly
+            // outside `MapManager` lock.
             let lfg_group_guid = players
                 .iter()
                 .find_map(|&pg| lfg_group_for_player(pg))

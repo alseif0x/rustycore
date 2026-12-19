@@ -60,7 +60,8 @@
 //!   `admitted_diff_ms > 0` (`SMSG_INSTANCE_ENCOUNTER_GAIN_COMBAT_RESURRECTION_CHARGE` `0x27BC`,
 //!   non-nesting locks). Per-receiver timezone offsets (UTC `0`),
 //!   `SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT` cast-time `CheckTarget`, and
-//!   `LFGMgr::MakeNewGroup` `GroupRegistry` creation remain deferred.
+//!   `LFGMgr::MakeNewGroup` DB/cooldown/`PlayerGroupState`/teleport/`SendUpdate` fanout remain
+//!   deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
