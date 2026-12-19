@@ -90,7 +90,7 @@ pub use summon_and_world_effects::{
     lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
     take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
 };
-mod wotlk_effects;
+pub(crate) mod wotlk_effects;
 mod wotlk_effects_batch2;
 mod wotlk_effects_batch3;
 pub use wotlk_effects_batch3::{

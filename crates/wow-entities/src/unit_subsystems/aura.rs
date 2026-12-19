@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 mod application_order;
 mod duration;
+mod healing_mods;
 mod periodic;
 mod proc_state;
 

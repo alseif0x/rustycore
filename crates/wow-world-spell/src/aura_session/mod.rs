@@ -47,7 +47,12 @@ mod wotlk_aura_effects;
 mod wotlk_aura_observe;
 mod wotlk_aura_sync;
 pub use wotlk_aura_effects::WotlkAuraEffectSummaryLikeCpp;
-pub(crate) use power_cost_auras::adjust_spell_power_costs_for_player_auras_like_cpp;
+pub(crate) use power_cost_auras::{
+    adjust_spell_power_costs_for_player_auras_like_cpp,
+    compute_player_healing_taken_multiplier_like_cpp,
+};
+#[cfg(test)]
+pub(crate) use power_cost_auras::player_healing_taken_from_caster_multiplier_like_cpp;
 pub use power_cost_auras::{
     player_flat_cooldown_mod_ms_like_cpp, player_spell_category_cooldown_mod_ms_like_cpp,
 };

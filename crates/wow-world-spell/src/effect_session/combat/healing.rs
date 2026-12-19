@@ -31,7 +31,12 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
 ) -> Result<(), &'static str> {
     let player_guid = host.player_guid().ok_or("No player GUID")?;
     let heal_amount = if spell_id.is_some() {
-        represented_spell_healing_bonus_taken_like_cpp(host, target_guid, heal_amount)
+        represented_spell_healing_bonus_taken_like_cpp(
+            host,
+            target_guid,
+            Some(healer_guid),
+            heal_amount,
+        )
     } else {
         heal_amount
     };

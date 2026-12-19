@@ -165,16 +165,71 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             }
         }
         aura_types::SPELL_AURA_PERIODIC_HEAL | aura_types::SPELL_AURA_OBS_MOD_HEALTH => {
-            let raw_heal = u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count);
-            if raw_heal == 0 {
+            let is_obs_pct = tick.aura_type == aura_types::SPELL_AURA_OBS_MOD_HEALTH;
+            let base_heal: u64 = if is_obs_pct {
+                // C++ `AuraEffect::HandlePeriodicHealAurasTick` (`SpellAuraEffects.cpp:1025-1026`):
+                // `SPELL_AURA_OBS_MOD_HEALTH` computes `target->CountPctFromMaxHealth(damage)`.
+                let pct = tick.base_amount.max(0);
+                let max_hp = if tick.target_is_player {
+                    host.core().canonical_player_snapshot_like_cpp(|player| {
+                        if player.unit().is_alive() {
+                            player.unit().data().max_health
+                        } else {
+                            0
+                        }
+                    })
+                } else {
+                    host.core()
+                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                            if creature.unit().is_alive() {
+                                creature.unit().data().max_health
+                            } else {
+                                0
+                            }
+                        })
+                }
+                .unwrap_or(0);
+                u64::from(
+                    crate::execution_session::wotlk_effects::count_pct_from_max_health_like_cpp(
+                        max_hp, pct,
+                    ),
+                )
+            } else {
+                u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count)
+            };
+            if base_heal == 0 {
                 return;
             }
+            // C++ `AuraEffect::HandlePeriodicHealAurasTick` (`SpellAuraEffects.cpp:1030`):
+            // `damage = target->SpellHealingBonusTaken(caster, GetSpellInfo(), damage, DOT)`.
+            let taken_mult = if tick.target_is_player {
+                crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
+                    host.hub_ref(),
+                    true,
+                    Some(tick.caster_guid),
+                )
+            } else {
+                host.core()
+                    .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                        creature
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .healing_taken_multiplier_for_type_like_cpp(
+                                true,
+                                Some(tick.caster_guid),
+                            )
+                    })
+                    .unwrap_or(1.0)
+            };
+            let modified_heal = ((base_heal.min(u32::MAX as u64) as f32) * taken_mult)
+                .clamp(0.0, u32::MAX as f32) as u32;
             let (post_absorb_u32, absorbed_u32) = apply_periodic_heal_absorb_like_cpp(
                 host,
                 tick.target_guid,
                 tick.target_is_player,
                 tick.school_mask.max(1) as u32,
-                raw_heal.min(u32::MAX as u64) as u32,
+                modified_heal,
             );
             let heal = u64::from(post_absorb_u32);
             if tick.target_is_player {
@@ -204,7 +259,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         effects: vec![SpellPeriodicAuraLogEffect {
                             effect: tick.aura_type,
                             amount,
-                            original_damage: raw_heal.min(i32::MAX as u64) as i32,
+                            original_damage: modified_heal.min(i32::MAX as u32) as i32,
                             over_heal_or_kill: overheal,
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
@@ -213,15 +268,18 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
-                    dispatch_periodic_proc_like_cpp(
-                        host,
-                        tick,
-                        false,
-                        amount.max(0) as u32,
-                        item_guid_generator,
-                        creature_spawn_catalogs,
-                    )
-                    .await;
+                    // C++ `SpellAuraEffects.cpp:1051-1052`: %-based OBS_MOD_HEALTH does not proc auras.
+                    if !is_obs_pct {
+                        dispatch_periodic_proc_like_cpp(
+                            host,
+                            tick,
+                            false,
+                            amount.max(0) as u32,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                        )
+                        .await;
+                    }
                 }
             } else {
                 let outcome = host
@@ -253,7 +311,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         effects: vec![SpellPeriodicAuraLogEffect {
                             effect: tick.aura_type,
                             amount,
-                            original_damage: raw_heal.min(i32::MAX as u64) as i32,
+                            original_damage: modified_heal.min(i32::MAX as u32) as i32,
                             over_heal_or_kill: overheal,
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
@@ -262,15 +320,17 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
-                    dispatch_periodic_proc_like_cpp(
-                        host,
-                        tick,
-                        false,
-                        amount.max(0) as u32,
-                        item_guid_generator,
-                        creature_spawn_catalogs,
-                    )
-                    .await;
+                    if !is_obs_pct {
+                        dispatch_periodic_proc_like_cpp(
+                            host,
+                            tick,
+                            false,
+                            amount.max(0) as u32,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                        )
+                        .await;
+                    }
                 }
             }
         }

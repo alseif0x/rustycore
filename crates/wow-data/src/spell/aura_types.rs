@@ -539,3 +539,21 @@ pub const SPELL_AURA_MOD_TOTAL_THREAT: i32 = 103;
 pub const SPELL_AURA_AOE_CHARM: i32 = 177;
 /// C++ `AuraType::SPELL_AURA_MOD_POSSESS_PET` (`SpellAuraDefines.h:473`).
 pub const SPELL_AURA_MOD_POSSESS_PET: i32 = 378;
+/// C++ `AuraType::SPELL_AURA_BIND_SIGHT` (`SpellAuraDefines.h:96`).
+pub const SPELL_AURA_BIND_SIGHT: i32 = 1;
+/// C++ `AuraType::SPELL_AURA_STORE_TELEPORT_RETURN_POINT` (`SpellAuraDefines.h:166`).
+pub const SPELL_AURA_STORE_TELEPORT_RETURN_POINT: i32 = 71;
+/// C++ `AuraType::SPELL_AURA_EMPATHY` (`SpellAuraDefines.h:216`).
+pub const SPELL_AURA_EMPATHY: i32 = 121;
+/// C++ `AuraType::SPELL_AURA_COMPREHEND_LANGUAGE` (`SpellAuraDefines.h:339`).
+pub const SPELL_AURA_COMPREHEND_LANGUAGE: i32 = 244;
+/// C++ `AuraType::SPELL_AURA_NO_REAGENT_USE` (`SpellAuraDefines.h:351`).
+pub const SPELL_AURA_NO_REAGENT_USE: i32 = 256;
+/// C++ `AuraType::SPELL_AURA_OVERRIDE_PET_SPECS` (`SpellAuraDefines.h:546`).
+pub const SPELL_AURA_OVERRIDE_PET_SPECS: i32 = 451;
+/// C++ `AuraType::SPELL_AURA_COSMETIC_MOUNTED` (`SpellAuraDefines.h:582`).
+pub const SPELL_AURA_COSMETIC_MOUNTED: i32 = 487;
+/// C++ `AuraType::SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE` (`SpellAuraDefines.h:584`).
+pub const SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE: i32 = 489;
+/// C++ `AuraType::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER` (`SpellAuraDefines.h:599`).
+pub const SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER: i32 = 504;

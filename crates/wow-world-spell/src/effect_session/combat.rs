@@ -570,15 +570,16 @@ fn represented_spell_base_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>
     Some(benefit)
 }
 
-/// C++ `Unit::SpellHealingBonusTaken` (`Unit.cpp:7231-7239`): the most
-/// positive and most negative active `SPELL_AURA_MOD_HEALING_PCT` (118)
-/// amounts, each applied with `AddPct`, to healing the unit receives.
+/// C++ `Unit::SpellHealingBonusTaken` (`Unit.cpp:7229-7280`): combines
+/// `SPELL_AURA_MOD_HEALING_PCT` (118, most-negative + most-positive `AddPct`),
+/// `SPELL_AURA_MOD_HEALING_RECEIVED` (283), and caster-filtered
+/// `SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER` (504) for direct heals (`is_dot = false`).
 ///
-/// Boundary: only the session player's auras are represented, so creature
-/// targets keep the raw amount; the Nourish druid case is not modelled.
+/// Boundary: the Nourish druid case is not modelled.
 fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &H,
     target_guid: ObjectGuid,
+    caster_guid: Option<ObjectGuid>,
     heal_amount: u32,
 ) -> u32 {
     if Some(target_guid) != host.player_guid() {
@@ -590,7 +591,7 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
                         .unit()
                         .subsystems()
                         .auras
-                        .healing_taken_multiplier_like_cpp()
+                        .healing_taken_multiplier_for_type_like_cpp(false, caster_guid)
                 })
             && (mult - 1.0).abs() > 1e-5
         {
@@ -599,37 +600,12 @@ fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
         }
         return heal_amount;
     }
-    let amounts = host
-        .hub_ref()
-        .resolved_aura_effects_by_spell_aura_type_like_cpp(
-            wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_PCT,
-        )
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(_, amount)| amount);
-    let mut taken_total_mod = 1.0_f32;
-    let mut min_negative = 0i32;
-    let mut max_positive = 0i32;
-    for amount in amounts {
-        min_negative = min_negative.min(amount);
-        max_positive = max_positive.max(amount);
-    }
-    if min_negative != 0 {
-        taken_total_mod *= 1.0 + min_negative as f32 / 100.0;
-    }
-    if max_positive != 0 {
-        taken_total_mod *= 1.0 + max_positive as f32 / 100.0;
-    }
-    for (_, amount) in host
-        .hub_ref()
-        .resolved_aura_effects_by_spell_aura_type_like_cpp(
-            wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_RECEIVED,
-        )
-        .unwrap_or_default()
-    {
-        taken_total_mod *= 1.0 + amount as f32 / 100.0;
-    }
-    let taken = heal_amount as f32 * taken_total_mod.max(0.0);
+    let taken_total_mod = crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
+        host.hub_ref(),
+        false,
+        caster_guid,
+    );
+    let taken = heal_amount as f32 * taken_total_mod;
     taken.clamp(0.0, u32::MAX as f32) as u32
 }
 
