@@ -340,3 +340,78 @@ pub fn update_player_collision_height_like_cpp<H: AuraHostLikeCpp>(host: &mut H)
     let (presentation, mut control) = hub.aura_removal_mount_accesses_like_cpp();
     control.update_player_collision_height_like_cpp(&presentation, world_test);
 }
+
+/// Execute C++ `Player::ProcessDelayedOperations` (`Player.cpp:1508-1537`) bits
+/// `DELAYED_BG_MOUNT_RESTORE` (`0x08`) and `DELAYED_BG_TAXI_RESTORE` (`0x10`) after
+/// a far worldport or near teleport completes.
+///
+/// Clears the scheduled bits and takes `bg_entry_point.{mount_spell, taxi_path}`
+/// under one brief `MapManager` lock, then restores the mount aura and/or restarts
+/// the taxi flight strictly outside the lock. Returns `(mount_restored, taxi_restored)`.
+pub fn process_delayed_bg_restore_operations_like_cpp<H: AuraHostLikeCpp>(
+    host: &mut H,
+) -> (bool, bool) {
+    let Some(player_guid) = host.core().player_guid() else {
+        return (false, false);
+    };
+    let mask = wow_entities::DELAYED_BG_MOUNT_RESTORE_LIKE_CPP
+        | wow_entities::DELAYED_BG_TAXI_RESTORE_LIKE_CPP;
+    let Some((mount_spell, taxi_path)) = host.core().with_owned_player_mut_like_cpp(|player| {
+        let is_alive = player.unit().is_alive();
+        let gs = player.gameplay_state_mut();
+        let pending = gs.delayed_operations & mask;
+        if pending == 0 {
+            return (0u32, [0u32; 2]);
+        }
+        gs.delayed_operations &= !mask;
+        let Some(ep) = gs.bg_entry_point.as_mut() else {
+            return (0u32, [0u32; 2]);
+        };
+        let mount_spell =
+            if (pending & wow_entities::DELAYED_BG_MOUNT_RESTORE_LIKE_CPP) != 0 && is_alive {
+                std::mem::take(&mut ep.mount_spell)
+            } else {
+                0
+            };
+        let taxi_path =
+            if (pending & wow_entities::DELAYED_BG_TAXI_RESTORE_LIKE_CPP) != 0 && is_alive {
+                std::mem::take(&mut ep.taxi_path)
+            } else {
+                [0, 0]
+            };
+        (mount_spell, taxi_path)
+    }) else {
+        return (false, false);
+    };
+
+    let mut mount_restored = false;
+    if mount_spell != 0
+        && let Some(mount_effect) = host
+            .hub_ref()
+            .catalogs
+            .spell_store()
+            .and_then(|s| s.get(mount_spell as i32))
+            .and_then(|info| {
+                info.effects()
+                    .iter()
+                    .find(|e| e.effect_aura == wow_data::spell::aura_types::SPELL_AURA_MOUNTED)
+                    .cloned()
+            })
+    {
+        mount_restored =
+            apply_represented_mounted_aura_like_cpp(host, mount_spell as i32, player_guid, &mount_effect)
+                .is_ok();
+    }
+
+    let mut taxi_restored = false;
+    if taxi_path[0] != 0 && taxi_path[1] != 0 {
+        let mut hub = host.hub_mut();
+        taxi_restored = wow_world_entities::continue_taxi_flight_like_cpp(
+            &mut hub,
+            taxi_path[0],
+            taxi_path[1],
+        );
+    }
+
+    (mount_restored, taxi_restored)
+}

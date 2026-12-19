@@ -195,6 +195,7 @@ pub use boss_encounter_runtime::{
     evade_active_boss_encounter_like_cpp, global_active_boss_encounter_registry_like_cpp,
     push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounter_like_cpp,
+    push_pending_completed_dungeon_encounters_like_cpp,
     push_pending_ended_dungeon_encounter_like_cpp,
     push_pending_started_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
     tick_active_boss_encounter_like_cpp,

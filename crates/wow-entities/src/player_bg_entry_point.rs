@@ -11,6 +11,11 @@ use wow_core::Position;
 
 use crate::{Player, RepresentedAuraEffectLikeCpp};
 
+/// C++ `PlayerDelayedOperations` (`Player.h:883-892`) bits used on battleground / LFG return.
+pub const DELAYED_BG_MOUNT_RESTORE_LIKE_CPP: u32 = 0x08;
+pub const DELAYED_BG_TAXI_RESTORE_LIKE_CPP: u32 = 0x10;
+pub const DELAYED_BG_GROUP_RESTORE_LIKE_CPP: u32 = 0x20;
+
 /// C++ `BGData::joinPos`, `taxiPath`, and `mountSpell` (`Player.h:831-843`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayerBattlegroundEntryPointLikeCpp {

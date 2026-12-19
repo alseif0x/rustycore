@@ -157,7 +157,7 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
     events: &[SmartScriptInstanceDataEventLikeCpp],
 ) -> (
     Vec<(u16, u32, ObjectGuid, bool)>,
-    Vec<(u16, u32, u32)>,
+    Vec<(u16, u32, [u32; 4])>,
     Vec<(u16, u32)>,
     Vec<(u16, u32)>,
 ) {
@@ -191,8 +191,8 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
             for (go_guid, is_open) in doors {
                 door_updates.push((ev.map_id, ev.instance_id, go_guid, is_open));
             }
-            if let Some(enc_id) = completed_enc.filter(|&id| id != 0) {
-                completed.push((ev.map_id, ev.instance_id, enc_id));
+            if completed_enc.iter().any(|&id| id != 0) {
+                completed.push((ev.map_id, ev.instance_id, completed_enc));
             }
             if is_ended {
                 ended.push((ev.map_id, ev.instance_id));
@@ -215,10 +215,28 @@ pub(super) fn drain_smart_instance_data_events_like_cpp(
 ///
 /// Lock discipline: never nests `MapManager` with `instance_lock_mgr` or `group_registry`, and
 /// buffers all packets until every lock is released.
+fn select_primary_dungeon_encounter_id_like_cpp(
+    enc_ids: [u32; 4],
+    difficulty_id: u32,
+    store: Option<&DungeonEncounterStore>,
+) -> u32 {
+    if let Some(store) = store
+        && let Some(matched) = enc_ids.iter().copied().find(|&id| {
+            id != 0
+                && store
+                    .get(id)
+                    .is_some_and(|e| e.difficulty_id == 0 || e.difficulty_id == difficulty_id as i32)
+        })
+    {
+        return matched;
+    }
+    enc_ids.iter().copied().find(|&id| id != 0).unwrap_or(0)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn process_completed_encounters_like_cpp(
     manager: &SharedCanonicalMapManager,
-    completed: &[(u16, u32, u32)],
+    completed: &[(u16, u32, [u32; 4])],
     catalog: Option<&CriteriaTreeCatalogLikeCpp>,
     broadcast_texts: Option<&BroadcastTextStore>,
     broadcast_text_locales: Option<&BroadcastTextLocaleStoreLikeCpp>,
@@ -230,8 +248,13 @@ pub(super) fn process_completed_encounters_like_cpp(
     now_secs: u64,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
-    for &(map_id, instance_id, enc_id) in completed {
-        if instance_id == 0 || enc_id == 0 {
+    let enc_store = config
+        .encounter_lock
+        .as_ref()
+        .map(|lock| lock.dungeon_encounter_store.as_ref());
+    for &(map_id, instance_id, enc_ids) in completed {
+        let fallback_enc_id = enc_ids.iter().copied().find(|&id| id != 0).unwrap_or(0);
+        if instance_id == 0 || fallback_enc_id == 0 {
             continue;
         }
         let snapshot = manager.lock().ok().and_then(|map_guard| {
@@ -245,9 +268,16 @@ pub(super) fn process_completed_encounters_like_cpp(
             Some((map_entry.difficulty(), players))
         });
         let Some((difficulty_id, players)) = snapshot else {
-            push_boss_kill_deliveries_like_cpp(recipients, &[(map_id, instance_id, enc_id)], deliveries);
+            push_boss_kill_deliveries_like_cpp(
+                recipients,
+                &[(map_id, instance_id, fallback_enc_id)],
+                deliveries,
+            );
             continue;
         };
+        let enc_id =
+            select_primary_dungeon_encounter_id_like_cpp(enc_ids, u32::from(difficulty_id), enc_store);
+        let lfg_enc_ids: Vec<u32> = enc_ids.into_iter().filter(|&id| id != 0).collect();
 
         if let Some(catalog) = catalog
             && catalog.criteria_count() > 0
@@ -365,7 +395,7 @@ pub(super) fn process_completed_encounters_like_cpp(
                                 lfg_ctx.quest_money_reward_store.as_deref(),
                                 lfg_ctx.quest_xp_store.as_deref(),
                                 group_guid,
-                                &[enc_id],
+                                &lfg_enc_ids,
                                 lfg_ctx.max_player_level,
                                 now_i64,
                                 &mut buffer_send,
@@ -379,7 +409,7 @@ pub(super) fn process_completed_encounters_like_cpp(
                             lfg_ctx.quest_money_reward_store.as_deref(),
                             lfg_ctx.quest_xp_store.as_deref(),
                             group_guid,
-                            &[enc_id],
+                            &lfg_enc_ids,
                             lfg_ctx.max_player_level,
                             now_i64,
                             &mut buffer_send,

@@ -217,6 +217,7 @@ async fn finish_worldport_native_one_pass<H: WorldportHostLikeCpp>(
     } else if wow_world_entities::player_resurrection_continuation_pending(host) {
         return false;
     }
+    let _ = wow_world_spell::process_delayed_bg_restore_operations_like_cpp(host);
     true
 }
 

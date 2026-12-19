@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use wow_core::{ObjectGuid, Position};
-use wow_data::SpellStore;
-use wow_data::spell::spell_effect_types;
+use wow_data::spell::{resolve_spell_visual_rows, spell_effect_types};
+use wow_data::{DifficultyStore, SpellStore, SpellXSpellVisualStore};
 use wow_entities::PhaseShift;
 use wow_map::MapManager;
 use wow_packet::ServerPacket;
@@ -44,6 +44,7 @@ pub struct SmartScriptExecutedCastLikeCpp {
     pub caster_phase: PhaseShift,
     pub cast_time_ms: u32,
     pub visibility_range: f32,
+    pub map_difficulty_id: u8,
 }
 
 /// Execute queued `SmartScriptPendingCastLikeCpp` spells against canonical map
@@ -63,6 +64,7 @@ pub fn execute_smart_pending_casts_like_cpp(
         else {
             continue;
         };
+        let map_difficulty_id = map_entry.difficulty() as u8;
         let Some((caster_alive, current_victim, caster_position, caster_phase, visibility_range)) =
             map_entry
                 .map()
@@ -170,9 +172,33 @@ pub fn execute_smart_pending_casts_like_cpp(
             caster_phase,
             cast_time_ms,
             visibility_range,
+            map_difficulty_id,
         });
     }
     executed
+}
+
+fn resolve_creature_spell_x_spell_visual_id_like_cpp(
+    spell_id: u32,
+    map_difficulty_id: u8,
+    visual_store: Option<&SpellXSpellVisualStore>,
+    difficulty_store: Option<&DifficultyStore>,
+) -> u32 {
+    let Some(store) = visual_store else {
+        return 0;
+    };
+    let Ok(rows) = resolve_spell_visual_rows(store, spell_id, map_difficulty_id, difficulty_store)
+    else {
+        return 0;
+    };
+    rows.into_iter()
+        .find(|row| {
+            row.caster_player_condition_id == 0
+                && row.caster_unit_condition_id == 0
+                && row.viewer_player_condition_id == 0
+                && row.viewer_unit_condition_id == 0
+        })
+        .map_or(0, |row| row.id)
 }
 
 /// Encode `SMSG_SPELL_START` (`0x2C39`) and `SMSG_SPELL_GO` (`0x2C3A`, `CONNECTION_TYPE_INSTANCE`)
@@ -185,6 +211,8 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
     executed: &[SmartScriptExecutedCastLikeCpp],
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     recipient_phases: &HashMap<ObjectGuid, PhaseShift>,
+    spell_x_spell_visual_store: Option<&SpellXSpellVisualStore>,
+    difficulty_store: Option<&DifficultyStore>,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
     if executed.is_empty() || recipients.is_empty() {
@@ -222,8 +250,14 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
             cast.spell_id as i32,
             counter,
         );
+        let spell_visual_id = resolve_creature_spell_x_spell_visual_id_like_cpp(
+            cast.spell_id,
+            cast.map_difficulty_id,
+            spell_x_spell_visual_store,
+            difficulty_store,
+        );
         let visual = SpellCastVisual {
-            spell_visual_id: 0,
+            spell_visual_id,
             script_visual_id: 0,
         };
         let target = SpellTargetData {

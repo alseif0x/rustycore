@@ -244,7 +244,16 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                 current_map_id: unit.world().map_id(),
             };
             let return_location = resolve_battleground_entry_point_for_return_like_cpp(player);
-            if !teleport_out
+            if teleport_out
+                && gates.current_map_id == dungeon_map_id
+                && return_location.is_some()
+            {
+                // C++ `Player::TeleportToBGEntryPoint` (`Player.cpp:1483-1492`):
+                // schedule delayed mount and taxi restore before starting teleport.
+                player.gameplay_state_mut().delayed_operations |=
+                    wow_entities::DELAYED_BG_MOUNT_RESTORE_LIKE_CPP
+                        | wow_entities::DELAYED_BG_TAXI_RESTORE_LIKE_CPP;
+            } else if !teleport_out
                 && gates.is_alive
                 && !gates.is_falling_or_jumping
                 && !gates.in_vehicle
@@ -282,6 +291,16 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                 member_pos_in_dungeon,
             }
         })
+    }
+
+    /// Clear `DELAYED_BG_MOUNT_RESTORE | DELAYED_BG_TAXI_RESTORE` if a scheduled
+    /// `TeleportToBGEntryPoint` teleport failed before initiating transfer.
+    pub fn clear_delayed_bg_restore_operations_like_cpp(&self) {
+        let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+            player.gameplay_state_mut().delayed_operations &=
+                !(wow_entities::DELAYED_BG_MOUNT_RESTORE_LIKE_CPP
+                    | wow_entities::DELAYED_BG_TAXI_RESTORE_LIKE_CPP);
+        });
     }
 
     /// Snapshot canonical `Player` gates for C++ `LFGMgr::TeleportPlayer`
