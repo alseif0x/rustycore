@@ -10,8 +10,12 @@ use crate::session::mailbox::{
 };
 use crate::session::state::SessionCore;
 use wow_constants::movement::MovementFlag;
-use wow_core::ObjectGuid;
-use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, PlayerGroupState};
+use wow_constants::UnitFlags;
+use wow_core::{ObjectGuid, Position};
+use wow_entities::{
+    AppliedAuraRef, AuraApplicationLikeCpp, PlayerBattlegroundEntryPointLikeCpp, PlayerGroupState,
+    capture_battleground_entry_point_like_cpp, resolve_battleground_entry_point_for_return_like_cpp,
+};
 use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::ServerPacket;
 use wow_social::group::GroupRegistry;
@@ -39,6 +43,15 @@ pub struct LfgTeleportPlayerGateSnapshotLikeCpp {
     pub is_charmed: bool,
     pub has_gm_freeze_aura: bool,
     pub current_map_id: u32,
+}
+
+/// Combined gate, return-point, and fellow-member destination preparation
+/// returned by [`PlayerGroupOwnerAccessLikeCpp::prepare_lfg_teleport_like_cpp`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LfgTeleportPrepLikeCpp {
+    pub gates: LfgTeleportPlayerGateSnapshotLikeCpp,
+    pub return_location: Option<PlayerBattlegroundEntryPointLikeCpp>,
+    pub member_pos_in_dungeon: Option<Position>,
 }
 
 fn apply_lfg_cooldown_aura_on_player_like_cpp(
@@ -163,14 +176,112 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
     }
 
     /// Look up the player's current LFG group dungeon entry (`dungeon->Entry()`)
-    /// from canonical `GroupRegistry` (`LFGMgr::TeleportPlayer`, `LFGMgr.cpp:1366-1370`).
+    /// and member list from canonical `GroupRegistry` (`LFGMgr::TeleportPlayer`,
+    /// `LFGMgr.cpp:1366-1370, 1408-1420`).
     pub fn lfg_group_dungeon_entry_for_player_like_cpp(
         &self,
         player_guid: ObjectGuid,
-    ) -> Option<u32> {
+    ) -> Option<(u32, Vec<ObjectGuid>)> {
         self.core
             .group_registry()?
             .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
+    }
+
+    /// Single brief `MapManager` pass for C++ `LFGMgr::TeleportPlayer`
+    /// (`LFGMgr.cpp:1373-1433`): reads canonical gates and return point, locates
+    /// any fellow LFG group member already on `dungeon_map_id` when `!from_opcode`,
+    /// and when entering a dungeon (gates clear & `current_map_id != dungeon_map_id`)
+    /// captures `SetBattlegroundEntryPoint` (if `!IsDungeon()`) and calls
+    /// `FinishTaxiFlight` before releasing the `MapManager` lock.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prepare_lfg_teleport_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+        dungeon_map_id: u32,
+        members: &[ObjectGuid],
+        teleport_out: bool,
+        from_opcode: bool,
+        map_store: Option<&wow_data::MapStore>,
+    ) -> Option<LfgTeleportPrepLikeCpp> {
+        let handle = self.core.player_handle_like_cpp?;
+        let manager = self.core.canonical_map_manager.as_ref()?;
+        let mut guard = manager.lock().ok()?;
+        let mut member_pos_in_dungeon: Option<Position> = None;
+        if !teleport_out && !from_opcode && !members.is_empty() {
+            guard.do_for_all_maps(|managed| {
+                if member_pos_in_dungeon.is_some() || managed.map().map_id() != dungeon_map_id {
+                    return;
+                }
+                for &m_guid in members {
+                    if m_guid == player_guid {
+                        continue;
+                    }
+                    if let Some(member) = managed.map().get_typed_player(m_guid) {
+                        member_pos_in_dungeon = Some(member.unit().world().position());
+                        break;
+                    }
+                }
+            });
+        }
+        guard.with_player_mut_like_cpp(handle, |player| {
+            let unit = player.unit();
+            let sub = unit.subsystems();
+            let has_gm_freeze_aura = sub.auras.has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
+                || sub
+                    .auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .any(|app| app.spell_id == GM_FREEZE_SPELL_ID_LIKE_CPP as i32);
+            let gates = LfgTeleportPlayerGateSnapshotLikeCpp {
+                is_alive: unit.is_alive(),
+                is_falling_or_jumping: unit
+                    .movement_flags_like_cpp()
+                    .contains(MovementFlag::FALLING)
+                    || unit.has_unit_state(UNIT_STATE_JUMPING_LIKE_CPP),
+                in_vehicle: sub.vehicle.vehicle_guid.is_some(),
+                is_charmed: sub.control.charmed_guid.is_some(),
+                has_gm_freeze_aura,
+                current_map_id: unit.world().map_id(),
+            };
+            let return_location = resolve_battleground_entry_point_for_return_like_cpp(player);
+            if !teleport_out
+                && gates.is_alive
+                && !gates.is_falling_or_jumping
+                && !gates.in_vehicle
+                && !gates.is_charmed
+                && !gates.has_gm_freeze_aura
+                && gates.current_map_id != dungeon_map_id
+            {
+                let (current_is_dungeon, current_is_bg_or_arena) = map_store
+                    .and_then(|s| s.get(gates.current_map_id).copied())
+                    .map_or((false, false), |entry| {
+                        (entry.is_dungeon(), entry.is_battleground_or_arena())
+                    });
+                // C++ `LFGMgr.cpp:1423-1424`: preserve original open-world return
+                // point when chaining directly from one dungeon into another.
+                if !current_is_dungeon
+                    && let Some(entry_point) = capture_battleground_entry_point_like_cpp(
+                        player,
+                        current_is_dungeon,
+                        current_is_bg_or_arena,
+                    )
+                {
+                    player.gameplay_state_mut().bg_entry_point = Some(entry_point);
+                }
+                // C++ `LFGMgr.cpp:1426`: `player->FinishTaxiFlight()`.
+                if player.gameplay_state().taxi.is_in_flight_like_cpp()
+                    || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
+                {
+                    let taxi_flags = (UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI).bits();
+                    player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
+                }
+            }
+            LfgTeleportPrepLikeCpp {
+                gates,
+                return_location,
+                member_pos_in_dungeon,
+            }
+        })
     }
 
     /// Snapshot canonical `Player` gates for C++ `LFGMgr::TeleportPlayer`
@@ -333,6 +444,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         party_type: GROUP_TYPE_NORMAL_LIKE_CPP,
                         subgroup,
                         refresh_visible_gameobjects_or_spellclicks: false,
+                        lfg_teleport_on_join: true,
                     }),
                 );
             } else {

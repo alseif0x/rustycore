@@ -314,6 +314,10 @@ impl AreaTriggerStore {
     pub fn get_trigger(&self, trigger_id: u32) -> Option<&AreaTriggerData> {
         self.triggers_by_id.get(&trigger_id)
     }
+    /// C++ `ObjectMgr::GetMapEntranceTrigger` (`ObjectMgr.cpp:7310-7322`).
+    pub fn map_entrance_trigger_like_cpp(&self, map_id: u32) -> Option<&AreaTriggerTeleport> {
+        self.triggers_by_id.values().filter_map(|d| d.teleport.as_ref()).filter(|t| t.target_map == map_id).min_by_key(|t| t.id)
+    }
 
     pub fn contains_trigger_like_cpp(&self, trigger_id: u32) -> bool {
         self.triggers_by_id.contains_key(&trigger_id)

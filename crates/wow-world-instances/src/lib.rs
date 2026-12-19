@@ -49,6 +49,7 @@ pub mod lfg_manager;
 mod lfg_ops;
 mod lfg_reward_delivery;
 mod lfg_rewards;
+mod lfg_teleport;
 mod map_key;
 mod map_resolution;
 mod operations;
@@ -344,6 +345,10 @@ pub use difficulty::SessionDifficultyKindLikeCpp;
 pub use dungeon_finding_handlers::{
     DungeonFindingHandlerCxLikeCpp, DungeonFindingHandlerHostLikeCpp,
     register_dungeon_finding_handlers_like_cpp,
+};
+pub use lfg_teleport::{
+    LfgTeleportCatalogsLikeCpp, execute_lfg_teleport_on_host_like_cpp,
+    handle_apply_group_join_with_lfg_teleport_like_cpp, handle_df_teleport_on_host_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use fixtures::InstanceTestFixtureLikeCpp;

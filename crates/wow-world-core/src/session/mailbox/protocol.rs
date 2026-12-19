@@ -366,6 +366,10 @@ pub struct ApplyGroupJoinLikeCppCommand {
     pub party_type: u8,
     pub subgroup: u8,
     pub refresh_visible_gameobjects_or_spellclicks: bool,
+    /// When set by `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1030-1032`), the receiver
+    /// executes `LFGMgr::TeleportPlayer(player, false, false)` immediately after
+    /// applying the group join state.
+    pub lfg_teleport_on_join: bool,
 }
 
 /// Payload for [`SessionCommand::ApplyGroupDifficultyLikeCpp`].

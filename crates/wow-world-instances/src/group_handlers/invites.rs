@@ -523,6 +523,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                             party_type: GROUP_TYPE_NORMAL_LIKE_CPP,
                             subgroup: 0,
                             refresh_visible_gameobjects_or_spellclicks: false,
+                            lfg_teleport_on_join: false,
                         }),
                     );
                 } else {

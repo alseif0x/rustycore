@@ -959,9 +959,9 @@ async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
         p.unit_mut().subsystems_mut().auras.remove_applied(freeze);
     });
 
-    // 7. Teleporting out while NOT on dungeon map -> NO_RETURN_LOCATION (6).
+    // 7. Teleporting out while NOT on dungeon map -> silent no-op per C++ `LFGMgr.cpp:1373-1381`.
     host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(true)).await;
-    assert_eq!(recv_denied(&realm_rx), Some(6));
+    assert_eq!(recv_denied(&realm_rx), None);
 
     // 8. Clean state teleporting IN -> no denial emitted.
     host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;

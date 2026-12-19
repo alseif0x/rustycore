@@ -372,7 +372,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     }
 
     /// `CMSG_DF_PROPOSAL_RESPONSE` (`0x3609`, `LFGHandler.cpp:69-74`).
-    pub async fn handle_df_proposal_response(&mut self, mut pkt: WorldPacket) {
+    /// Returns `true` when `MakeNewGroup` formed/updated an LFG group containing
+    /// the local player so the thunk can immediately invoke `LFGMgr::TeleportPlayer`.
+    pub async fn handle_df_proposal_response(&mut self, mut pkt: WorldPacket) -> bool {
         let req = match DfProposalResponse::read(&mut pkt) {
             Ok(req) => req,
             Err(error) => {
@@ -380,11 +382,11 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                     account = self.hub.shared().core.account_id,
                     "DfProposalResponse parse failed: {error}"
                 );
-                return;
+                return false;
             }
         };
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
-            return;
+            return false;
         };
         let (outcome, started_run) = {
             let mut mgr = GLOBAL_LFG_MANAGER
@@ -433,6 +435,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             };
             (outcome, started_run)
         };
+        let mut should_teleport_local = false;
         if let LfgProposalOutcomeLikeCpp::Updated {
             proposal_id,
             slot,
@@ -459,6 +462,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                     )
                 };
                 if let Some(made) = made {
+                    should_teleport_local = made.group.members.contains(&player_guid);
                     // C++ `Group::Create` / `ConvertToLFG` / `RemoveMember` + `LFGMgr::_SaveToDB`
                     // (`LFGMgr.cpp:98-116, 993-1027`): execute outside all registry/map locks.
                     if let Some(port) = self.group_persistence.as_ref() {
@@ -560,6 +564,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                         .collect(),
                 });
         }
+        should_teleport_local
     }
 
     /// `CMSG_DF_SET_ROLES` (`0x3617`, `LFGHandler.cpp:76-90`).
@@ -662,7 +667,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         };
         let core = self.hub.shared().core;
         let group_owner = core.player_group_owner_access_like_cpp();
-        let lfg_dungeon_entry = group_owner.lfg_group_dungeon_entry_for_player_like_cpp(player_guid);
+        let lfg_dungeon_entry = group_owner
+            .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
+            .map(|(entry, _)| entry);
         let in_lfg_dungeon = {
             let mgr = GLOBAL_LFG_MANAGER
                 .lock()
@@ -681,12 +688,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             Some(LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP)
         } else if let Some(gates) = group_owner.lfg_teleport_player_gate_snapshot_like_cpp() {
             if req.teleport_out {
-                // C++ `LFGMgr.cpp:1375-1380`: teleporting out requires being on the dungeon map.
-                if dungeon_map_id.is_some_and(|dmap| gates.current_map_id != dmap) {
-                    Some(LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP)
-                } else {
-                    None
-                }
+                // C++ `LFGMgr.cpp:1373-1381`: silent return on exit when not on dungeon map.
+                None
             } else if !gates.is_alive {
                 Some(LFG_TELEPORTERROR_DEAD_LIKE_CPP)
             } else if gates.is_falling_or_jumping {

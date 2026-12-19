@@ -23765,6 +23765,13 @@
             "source_class": "production"
           },
           {
+            "name": "lfg_teleport_on_join",
+            "type": "bool",
+            "visibility": "pub",
+            "cfg": [],
+            "source_class": "production"
+          },
+          {
             "name": "party_type",
             "type": "u8",
             "visibility": "pub",

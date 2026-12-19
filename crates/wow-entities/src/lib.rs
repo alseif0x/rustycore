@@ -21,6 +21,7 @@ mod object_accessor;
 mod pet;
 mod player;
 mod player_gameplay_state;
+mod player_bg_entry_point;
 mod player_scene;
 #[cfg(test)]
 #[path = "../unit_tests/player_interaction_data_tests.rs"]
@@ -338,6 +339,10 @@ pub use player::{
     represented_avg_total_item_level_maybe_replace_slot_like_cpp,
     represented_item_bonus_action_updates_stats_like_cpp,
     represented_total_avg_equipment_slot_candidates_like_cpp,
+};
+pub use player_bg_entry_point::{
+    PlayerBattlegroundEntryPointLikeCpp, capture_battleground_entry_point_like_cpp,
+    resolve_battleground_entry_point_for_return_like_cpp,
 };
 pub use player_scene::{
     DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp, PlayerSceneStateLikeCpp,
