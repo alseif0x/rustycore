@@ -30,6 +30,8 @@ use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 pub struct DungeonFindingHandlerCxLikeCpp<'a> {
     pub(crate) hub: HubMut<'a>,
     pub(crate) lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
+    pub(crate) lfg_dungeons_arc: Option<Arc<wow_data::LfgDungeonStoreLikeCpp>>,
+    pub(crate) area_triggers_arc: Option<Arc<wow_data::AreaTriggerStore>>,
     pub(crate) group_persistence: Option<Arc<dyn RepresentedGroupPersistencePortLikeCpp>>,
 }
 
@@ -38,6 +40,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         Self {
             hub,
             lfg_dungeons: None,
+            lfg_dungeons_arc: None,
+            area_triggers_arc: None,
             group_persistence: None,
         }
     }
@@ -49,6 +53,26 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     ) -> Self {
         self.lfg_dungeons = lfg_dungeons;
         self
+    }
+
+    #[must_use]
+    pub fn with_teleport_catalogs(
+        mut self,
+        lfg_dungeons: Option<Arc<wow_data::LfgDungeonStoreLikeCpp>>,
+        area_triggers: Option<Arc<wow_data::AreaTriggerStore>>,
+    ) -> Self {
+        self.lfg_dungeons_arc = lfg_dungeons;
+        self.area_triggers_arc = area_triggers;
+        self
+    }
+
+    pub(crate) fn into_teleport_catalogs(
+        self,
+    ) -> (
+        Option<Arc<wow_data::LfgDungeonStoreLikeCpp>>,
+        Option<Arc<wow_data::AreaTriggerStore>>,
+    ) {
+        (self.lfg_dungeons_arc, self.area_triggers_arc)
     }
 
     #[must_use]
@@ -97,7 +121,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
 }
 
 /// Builds a dungeon-finder handler context from a host's hub.
-pub trait DungeonFindingHandlerHostLikeCpp<C> {
+pub trait DungeonFindingHandlerHostLikeCpp<C>: wow_world_entities::PlayerTeleportHostLikeCpp {
     fn dungeon_finding_handler_cx_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
@@ -233,10 +257,22 @@ fn handle_df_proposal_response_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> 
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .dungeon_finding_handler_cx_like_cpp(catalogs)
-            .handle_df_proposal_response(pkt)
+        let (should_teleport_local, lfg_dungeons, area_triggers) = {
+            let mut cx = session.dungeon_finding_handler_cx_like_cpp(catalogs);
+            let should = cx.handle_df_proposal_response(pkt).await;
+            let (dungeons, triggers) = cx.into_teleport_catalogs();
+            (should, dungeons, triggers)
+        };
+        if should_teleport_local {
+            let _ = crate::lfg_teleport::execute_lfg_teleport_on_host_like_cpp(
+                session,
+                lfg_dungeons.as_deref(),
+                area_triggers.as_deref(),
+                false,
+                false,
+            )
             .await;
+        }
     })
 }
 
@@ -272,10 +308,16 @@ fn handle_df_teleport_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
+        let (lfg_dungeons, area_triggers) = session
             .dungeon_finding_handler_cx_like_cpp(catalogs)
-            .handle_df_teleport(pkt)
-            .await;
+            .into_teleport_catalogs();
+        crate::lfg_teleport::handle_df_teleport_on_host_like_cpp(
+            session,
+            lfg_dungeons.as_deref(),
+            area_triggers.as_deref(),
+            pkt,
+        )
+        .await;
     })
 }
 

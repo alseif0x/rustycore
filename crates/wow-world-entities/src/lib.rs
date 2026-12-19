@@ -275,7 +275,7 @@ pub use teleport_session::{
     pending_teleport_save_destination_like_cpp,
     process_represented_delayed_resurrection_after_teleport_like_cpp,
     process_represented_delayed_teleport_after_update_like_cpp, teleport_to_with_options,
-    teleport_to_with_options_and_resurrection,
+    teleport_to_with_options_and_resurrection, teleport_to_with_options_checked,
 };
 pub use travel_handlers::{
     TravelHandlerCxLikeCpp, TravelHandlerHostLikeCpp, register_travel_handlers_like_cpp,

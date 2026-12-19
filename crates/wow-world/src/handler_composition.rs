@@ -198,3 +198,13 @@ pub fn compose_packet_handlers_like_cpp()
     >(&mut builder)?;
     Ok(Arc::new(builder.build()))
 }
+
+impl wow_world_instances::LfgTeleportCatalogsLikeCpp for SessionHandlerCatalogsLikeCpp {
+    fn lfg_dungeons_like_cpp(&self) -> Option<&wow_data::LfgDungeonStoreLikeCpp> {
+        Some(self.lfg_dungeons.as_ref())
+    }
+
+    fn area_trigger_teleports_like_cpp(&self) -> Option<&wow_data::AreaTriggerStore> {
+        Some(self.area_triggers.destinations.as_ref())
+    }
+}

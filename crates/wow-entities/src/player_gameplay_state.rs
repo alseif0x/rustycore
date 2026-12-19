@@ -103,6 +103,8 @@ pub struct PlayerGameplayState {
     pub trade_session_logging_out: bool,
     pub persistent_capabilities: PlayerPersistentCapabilityStateLikeCpp,
     pub battleground: PlayerBattlegroundState,
+    /// C++ `Player::m_bgData.{joinPos,taxiPath,mountSpell}` (`Player.cpp:22863-22904`).
+    pub bg_entry_point: Option<crate::PlayerBattlegroundEntryPointLikeCpp>,
     /// C++ `Player::_usePvpItemLevels`.
     pub using_pvp_item_levels: bool,
     pub movement_control: PlayerMovementControlStateLikeCpp,

@@ -63,6 +63,23 @@ impl LfgDungeonDataLikeCpp {
     pub fn entry_like_cpp(&self) -> u32 {
         self.id + (u32::from(self.type_id) << 24)
     }
+
+    /// Resolve the dungeon entrance `(map_id, Position)` matching C++
+    /// `LFGMgr::LoadLFGDungeons` (`LFGMgr.cpp:216-269`): uses `lfg_dungeon_template`
+    /// `(x, y, z, o)` when non-zero, falling back to `ObjectMgr::GetMapEntranceTrigger`
+    /// (`AreaTriggerStore::map_entrance_trigger_like_cpp`) for `(0, 0, 0)`.
+    #[must_use]
+    pub fn resolve_start_location_like_cpp(
+        &self,
+        area_triggers: Option<&crate::AreaTriggerStore>,
+    ) -> Option<(u32, wow_core::Position)> {
+        if self.x != 0.0 || self.y != 0.0 || self.z != 0.0 {
+            return Some((self.map, wow_core::Position::new(self.x, self.y, self.z, self.o)));
+        }
+        area_triggers
+            .and_then(|store| store.map_entrance_trigger_like_cpp(self.map))
+            .map(|t| (t.target_map, t.target_position))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

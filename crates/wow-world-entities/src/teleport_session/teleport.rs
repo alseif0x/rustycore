@@ -48,12 +48,29 @@ pub async fn teleport_to_with_options<H: PlayerTeleportHostLikeCpp>(
     if options & TELE_REVIVE_AT_TELEPORT_LIKE_CPP != 0
         && host.hub_ref().resolved_player_is_alive_like_cpp() == Some(false)
     {
+        return;
+    }
+    let _ = teleport_to_inner(host, new_map, new_pos, options, None).await;
+}
+
+/// Execute C++ `Player::TeleportTo` (`Player.cpp:1239-1481`), returning `true`
+/// when a near, delayed, or far worldport transfer was accepted/initiated and
+/// `false` if rejected by any gate or state update failure (`LFGMgr.cpp:1428`).
+pub async fn teleport_to_with_options_checked<H: PlayerTeleportHostLikeCpp>(
+    host: &mut H,
+    new_map: u32,
+    new_pos: wow_core::Position,
+    options: TeleportToOptionsLikeCpp,
+) -> bool {
+    if options & TELE_REVIVE_AT_TELEPORT_LIKE_CPP != 0
+        && host.hub_ref().resolved_player_is_alive_like_cpp() == Some(false)
+    {
         // The ordinary teleport capability has no resurrection catalogs.
         // Preserve its fail-closed behavior without imposing corpse operations
         // on callers that issue an ordinary area-trigger or recovery teleport.
-        return;
+        return false;
     }
-    teleport_to_inner(host, new_map, new_pos, options, None).await;
+    teleport_to_inner(host, new_map, new_pos, options, None).await
 }
 
 pub async fn teleport_to_with_options_and_resurrection<H>(
@@ -65,7 +82,7 @@ pub async fn teleport_to_with_options_and_resurrection<H>(
 ) where
     H: PlayerTeleportHostLikeCpp,
 {
-    teleport_to_inner(host, new_map, new_pos, options, Some(catalogs)).await;
+    let _ = teleport_to_inner(host, new_map, new_pos, options, Some(catalogs)).await;
 }
 
 async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
@@ -74,13 +91,13 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
     new_pos: wow_core::Position,
     mut options: TeleportToOptionsLikeCpp,
     resurrection_catalogs: Option<crate::ResurrectionOperationCatalogs<'_>>,
-) {
+) -> bool {
     if host
         .hub_ref()
         .player_teleport_state_snapshot_like_cpp()
         .is_some_and(|state| state.recovery == wow_entities::PlayerTransferRecovery::Terminal)
     {
-        return;
+        return false;
     }
     // C++ Player.cpp:1239 validates the catalog map and all four coordinates
     // before movement, combat, pet, ownership or teleport state is changed.
@@ -98,7 +115,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             new_map,
             host.core().account_id
         );
-        return;
+        return false;
     }
 
     if host.is_map_disabled_for_player_like_cpp(new_map) {
@@ -109,7 +126,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
         );
         host.hub_ref()
             .send_transfer_aborted_like_cpp(new_map, TRANSFER_ABORT_MAP_NOT_ALLOWED_LIKE_CPP);
-        return;
+        return false;
     }
 
     if let Some(target_map) = host
@@ -127,7 +144,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             map_id = new_map,
             "Teleport silently blocked by C++ battleground assignment gate"
         );
-        return;
+        return false;
     }
 
     if let Some(target_map) = host
@@ -152,7 +169,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             target_map.expansion_like_cpp(),
             0,
         );
-        return;
+        return false;
     }
 
     let Some(current_pos) = host.hub_ref().player_position_like_cpp() else {
@@ -160,7 +177,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             "Cannot teleport account {}: no current position",
             host.core().account_id
         );
-        return;
+        return false;
     };
 
     exit_represented_vehicle_for_teleport_like_cpp(host);
@@ -180,7 +197,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             1,
             0,
         );
-        return;
+        return false;
     }
 
     // Approved recovery exception: a detached Player needs AddPlayerToMap,
@@ -192,9 +209,9 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             .hub_mut()
             .set_represented_far_teleport_pending_like_cpp(false)
         {
-            return;
+            return false;
         }
-        initiate_same_map_near_teleport_like_cpp(
+        return initiate_same_map_near_teleport_like_cpp(
             host,
             new_map,
             new_pos,
@@ -202,7 +219,6 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             resurrection_catalogs,
         )
         .await;
-        return;
     }
 
     if let Some((transfer_abort, arg, map_difficulty_x_condition_id)) =
@@ -214,7 +230,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             arg,
             map_difficulty_x_condition_id,
         );
-        return;
+        return false;
     }
 
     options = host
@@ -230,7 +246,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
             .player_teleport_state_snapshot_like_cpp()
             .map(|state| state.can_delay)
         else {
-            return;
+            return false;
         };
         if !host
             .hub_mut()
@@ -245,10 +261,10 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
                 }
             })
         {
-            return;
+            return false;
         }
         if can_delay {
-            return;
+            return true;
         }
 
         host.hub_mut().set_selection_guid_like_cpp(None);
@@ -329,7 +345,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
 
     // 2. Store pending destination — completed in handle_world_port_response
     if !host.set_pending_teleport_like_cpp(Some((new_map, new_pos))) {
-        return;
+        return false;
     }
     *host.active_area_trigger_mut_like_cpp() = None;
 
@@ -338,7 +354,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
         .hub_mut()
         .set_represented_far_teleport_pending_like_cpp(true)
     {
-        return;
+        return false;
     }
     host.core_mut().state = SessionState::Transfer;
 
@@ -357,10 +373,10 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
         {
             host.core_mut()
                 .kick("TransferPending writer fence failed; retain native destination");
-            return;
+            return false;
         }
         let Some(suspend_seq) = host.hub_ref().movement_counter_like_cpp() else {
-            return;
+            return false;
         };
         host.send_packet(&SuspendToken {
             sequence_index: suspend_seq,
@@ -381,6 +397,7 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
         new_pos.y,
         new_pos.z
     );
+    true
 }
 fn exit_represented_vehicle_for_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
     host: &mut H,
@@ -409,13 +426,13 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
     destination: wow_core::Position,
     options: TeleportToOptionsLikeCpp,
     resurrection_catalogs: Option<crate::ResurrectionOperationCatalogs<'_>>,
-) {
+) -> bool {
     let Some(can_delay) = host
         .hub_ref()
         .player_teleport_state_snapshot_like_cpp()
         .map(|state| state.can_delay)
     else {
-        return;
+        return false;
     };
     if !host
         .hub_mut()
@@ -423,7 +440,7 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
             state.has_delayed = can_delay;
         })
     {
-        return;
+        return false;
     }
     if can_delay {
         let map_id_u16 = u16::try_from(map_id).unwrap_or(host.core().player_map_id_like_cpp());
@@ -435,7 +452,7 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
                 state.near_destination_zone_area = None;
                 state.delayed = Some((map_id, destination, options));
             });
-        return;
+        return true;
     }
 
     host.hub_mut()
@@ -448,13 +465,13 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
         && options & TELE_REVIVE_AT_TELEPORT_LIKE_CPP != 0
     {
         let Some(catalogs) = resurrection_catalogs else {
-            return;
+            return false;
         };
         if !host
             .revive_for_teleport(catalogs, map_id, destination)
             .await
         {
-            return;
+            return false;
         }
     }
 
@@ -472,7 +489,7 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
             state.near_destination_zone_area = None;
         })
     {
-        return;
+        return false;
     }
     if let Some(current_pos) = host.hub_ref().player_position_like_cpp() {
         host.hub_mut()
@@ -481,7 +498,7 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
 
     if !host.player_logout_like_cpp() {
         let Some(sequence_index) = host.hub_mut().next_movement_counter_like_cpp() else {
-            return;
+            return false;
         };
         if let Some(mover_guid) = host.player_guid() {
             host.hub_ref()
@@ -507,6 +524,7 @@ async fn initiate_same_map_near_teleport_like_cpp<H: PlayerTeleportHostLikeCpp>(
         ),
         "Player same-map near teleport initiated; awaiting MoveTeleportAck"
     );
+    true
 }
 pub async fn process_represented_delayed_teleport_after_update_like_cpp<
     H: PlayerTeleportHostLikeCpp,
@@ -550,7 +568,7 @@ pub async fn process_represented_delayed_teleport_after_update_like_cpp<
         .current_canonical_player_map_key_like_cpp()
         .is_some_and(|key| key.map_id == map_id)
     {
-        initiate_same_map_near_teleport_like_cpp(
+        let _ = initiate_same_map_near_teleport_like_cpp(
             host,
             map_id,
             destination,

@@ -151,18 +151,18 @@ fn apply_lfg_members_and_settings_like_cpp(
 
 impl crate::group::GroupRegistry {
     /// Look up the player's current LFG group dungeon entry (`dungeon->Entry()`)
-    /// for C++ `LFGMgr::TeleportPlayer` (`LFGMgr.cpp:1366-1370`).
+    /// and member list for C++ `LFGMgr::TeleportPlayer` (`LFGMgr.cpp:1366-1370, 1408-1420`).
     #[must_use]
     pub fn lfg_group_dungeon_entry_for_player_like_cpp(
         &self,
         player_guid: ObjectGuid,
-    ) -> Option<u32> {
+    ) -> Option<(u32, Vec<ObjectGuid>)> {
         let membership = self.member_group_state_like_cpp(player_guid)?;
         let group = self.get(&membership.group_guid)?;
         if !group.is_lfg_group_like_cpp() {
             return None;
         }
-        group.lfg_db_state.map(|state| state.dungeon_id)
+        group.lfg_db_state.map(|state| (state.dungeon_id, group.members))
     }
 
     /// C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:945-1036`, `GroupRegistry` slice).

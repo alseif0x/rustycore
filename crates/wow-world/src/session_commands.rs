@@ -213,7 +213,7 @@ impl WorldSession {
                 wow_world_instances::handle_apply_group_removal_command_like_cpp(self, command);
             }
             SessionCommand::ApplyGroupJoinLikeCpp(command) => {
-                wow_world_instances::handle_apply_group_join_command_like_cpp(self, command);
+                wow_world_instances::handle_apply_group_join_with_lfg_teleport_like_cpp(self, command, catalogs).await;
             }
             SessionCommand::ApplyGroupDifficultyLikeCpp(command) => {
                 wow_world_instances::handle_apply_group_difficulty_command_like_cpp(self, command);
