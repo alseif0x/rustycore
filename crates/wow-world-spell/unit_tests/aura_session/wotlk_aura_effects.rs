@@ -492,6 +492,39 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     stun_grav.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY, 0);
     assert!(stun_grav.stunned && stun_grav.disable_gravity_aura && !stun_grav.rooted);
 
+    // Batch 24 (P2.109): possess, stalked, threat, combat-speed, and AP/SP override auras.
+    assert!(!s.possessed && !s.possessed_pet && !s.aoe_charmed && !s.stalked);
+    assert_eq!(
+        (
+            s.total_threat_mod,
+            s.combat_speed_pct_mod,
+            s.override_spell_power_by_ap_pct,
+            s.override_attack_power_by_sp_pct,
+        ),
+        (0, 0, 0, 0)
+    );
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POSSESS, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_POSSESS_PET, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STALKED, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_TOTAL_THREAT, 1_500);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_TOTAL_THREAT, -300);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SPEED_SLOW_ALL, -20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_OVERRIDE_SPELL_POWER_BY_AP_PCT, 30);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_OVERRIDE_ATTACK_POWER_BY_SP_PCT, 45);
+    assert!(s.possessed && s.possessed_pet && s.stalked && !s.aoe_charmed);
+    assert_eq!(
+        (
+            s.total_threat_mod,
+            s.combat_speed_pct_mod,
+            s.override_spell_power_by_ap_pct,
+            s.override_attack_power_by_sp_pct,
+        ),
+        (1_200, -20, 30, 45)
+    );
+    let mut aoe_charm = WotlkAuraEffectSummaryLikeCpp::default();
+    aoe_charm.observe_effect_like_cpp(aura_types::SPELL_AURA_AOE_CHARM, 0);
+    assert!(aoe_charm.charmed && aoe_charm.aoe_charmed && !aoe_charm.possessed);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

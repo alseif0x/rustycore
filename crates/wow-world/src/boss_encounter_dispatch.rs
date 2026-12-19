@@ -58,8 +58,7 @@
 //!   nearby same-`PhaseShift` `CHAT_MSG_ACHIEVEMENT` (`0x2E`, realm, including earner), then
 //!   `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance). Combat-resurrection recharge timers tick when
 //!   `admitted_diff_ms > 0` (`SMSG_INSTANCE_ENCOUNTER_GAIN_COMBAT_RESURRECTION_CHARGE` `0x27BC`,
-//!   non-nesting locks). Per-receiver timezone offsets (UTC `0`),
-//!   `SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT` cast-time `CheckTarget`, and
+//!   non-nesting locks). Per-receiver timezone offsets (UTC `0`) and
 //!   `LFGMgr::MakeNewGroup` DB/cooldown/`PlayerGroupState`/teleport/`SendUpdate` fanout remain
 //!   deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.

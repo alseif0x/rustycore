@@ -47,6 +47,31 @@ pub fn instance_script_try_use_combat_resurrection_like_cpp(
     CombatResurrectionUseOutcomeLikeCpp::Consumed
 }
 
+/// Non-nesting read-only exhaustion check for `SpellInfo::CheckTarget`
+/// (`SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT`, `SpellInfo.cpp:2320-2325`):
+/// returns `true` iff `(map_id, instance_id)` has an `InProgress` encounter and `0` charges.
+#[must_use]
+pub fn instance_script_is_combat_resurrection_exhausted_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+) -> bool {
+    if instance_id == 0 {
+        return false;
+    }
+    let Ok(reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return false;
+    };
+    reg.get(&(map_id, instance_id)).is_some_and(|script| {
+        script.is_encounter_in_progress_like_cpp() && script.combat_resurrections.charges() == 0
+    })
+}
+
+pub(crate) fn ensure_combat_resurrection_probe_registered_like_cpp() {
+    wow_world_core::combat_res_probe::register_combat_resurrection_exhausted_probe_like_cpp(
+        instance_script_is_combat_resurrection_exhausted_like_cpp,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,6 +125,16 @@ mod tests {
             instance_script_try_use_combat_resurrection_like_cpp(map_id, instance_id),
             CombatResurrectionUseOutcomeLikeCpp::NoCharges
         );
+        assert!(instance_script_is_combat_resurrection_exhausted_like_cpp(map_id, instance_id));
+        assert!(wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+            map_id,
+            instance_id
+        ));
+        assert!(!instance_script_is_combat_resurrection_exhausted_like_cpp(map_id, 0));
         instance_script_clear_like_cpp(map_id, instance_id);
+        assert!(!wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+            map_id,
+            instance_id
+        ));
     }
 }

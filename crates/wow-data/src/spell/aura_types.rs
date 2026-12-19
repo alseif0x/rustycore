@@ -529,3 +529,13 @@ pub const SPELL_AURA_MOD_FIXATE: i32 = 128;
 pub const SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY: i32 = 297;
 /// C++ `AuraType::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY` (`SpellAuraDefines.h:393`).
 pub const SPELL_AURA_MOD_STUN_DISABLE_GRAVITY: i32 = 298;
+/// C++ `AuraType::SPELL_AURA_MOD_POSSESS` (`SpellAuraDefines.h:97`).
+pub const SPELL_AURA_MOD_POSSESS: i32 = 2;
+/// C++ `AuraType::SPELL_AURA_MOD_STALKED` (`SpellAuraDefines.h:163`).
+pub const SPELL_AURA_MOD_STALKED: i32 = 68;
+/// C++ `AuraType::SPELL_AURA_MOD_TOTAL_THREAT` (`SpellAuraDefines.h:198`).
+pub const SPELL_AURA_MOD_TOTAL_THREAT: i32 = 103;
+/// C++ `AuraType::SPELL_AURA_AOE_CHARM` (`SpellAuraDefines.h:272`).
+pub const SPELL_AURA_AOE_CHARM: i32 = 177;
+/// C++ `AuraType::SPELL_AURA_MOD_POSSESS_PET` (`SpellAuraDefines.h:473`).
+pub const SPELL_AURA_MOD_POSSESS_PET: i32 = 378;

@@ -5,6 +5,7 @@ pub mod auction_expiry;
 pub mod battle_pet_account;
 pub mod canonical_player_access;
 pub mod catalogs;
+pub mod combat_res_probe;
 pub mod corpse_load;
 pub mod creature_movement;
 pub mod creature_projection;
