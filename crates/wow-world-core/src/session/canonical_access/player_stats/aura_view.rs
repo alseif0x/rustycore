@@ -913,6 +913,56 @@ impl<'a> PlayerStatAuraView<'a> {
         }
         effective
     }
+
+    /// C++ `UNIT_MOD_STAT_START + stat`, `BASE_PCT_EXCLUDE_CREATE` (`Unit.cpp:341, 5078-5080, 9085`,
+    /// `SpellAuraEffects.cpp:3743-3768`): starts at `100.0`, adds each active
+    /// `SPELL_AURA_MOD_STAT_BONUS_PCT` (`467`) effect where `misc == -1 || misc == stat`
+    /// (skipping invalid `misc < -1 || misc > 4`), and clamps at `-100.0`.
+    #[must_use]
+    pub fn stat_bonus_pct_like_cpp(&self) -> [f32; 5] {
+        let mut pct = [100.0_f32; 5];
+        for (misc, amount) in
+            self.effects_by_aura_type(wow_data::spell::aura_types::SPELL_AURA_MOD_STAT_BONUS_PCT)
+        {
+            if !(-1..=4).contains(&misc) {
+                continue;
+            }
+            for (stat, slot) in pct.iter_mut().enumerate() {
+                if misc == -1 || misc == stat as i32 {
+                    *slot += amount as f32;
+                }
+            }
+        }
+        for slot in &mut pct {
+            *slot = slot.max(-100.0_f32);
+        }
+        pct
+    }
+
+    /// C++ `SPELL_AURA_MOD_STAT` (`29`) positive and negative flat stat sums into `TOTAL_VALUE`
+    /// (`Unit.cpp:5082-5094, 9088`, `SpellAuraEffects.cpp:3698-3712`), matching `misc < 0 || misc == stat`.
+    #[must_use]
+    pub fn stat_flat_aura_pos_neg_like_cpp(&self) -> ([i32; 5], [i32; 5]) {
+        let mut pos = [0_i32; 5];
+        let mut neg = [0_i32; 5];
+        for (misc, amount) in
+            self.effects_by_aura_type(wow_data::spell::aura_types::SPELL_AURA_MOD_STAT)
+        {
+            if amount == 0 {
+                continue;
+            }
+            for stat in 0..5 {
+                if misc < 0 || misc == stat as i32 {
+                    if amount > 0 {
+                        pos[stat] = pos[stat].saturating_add(amount);
+                    } else {
+                        neg[stat] = neg[stat].saturating_add(amount);
+                    }
+                }
+            }
+        }
+        (pos, neg)
+    }
 }
 
 #[cfg(test)]

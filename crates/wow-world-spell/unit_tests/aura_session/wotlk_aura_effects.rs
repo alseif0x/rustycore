@@ -598,6 +598,40 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     );
     assert!((s.rating_pct_multiplier - 0.60_f32).abs() < 1e-5);
 
+    // Batch 27 (P2.118): skill, stat-bonus-pct, armor-pct-from-stat, mana-cost-pct, and mount restrictions/capabilities.
+    assert_eq!(
+        (
+            s.skill_flat_bonus,
+            s.skill_talent_flat_bonus,
+            s.armor_pct_from_stat_bonus,
+            s.has_mount_restrictions,
+            s.mana_cost_pct_mod,
+            s.stat_bonus_pct_mod,
+            s.has_required_mount_capability_flags,
+        ),
+        (0, 0, 0, false, 0, 0, false)
+    );
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SKILL, 5);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SKILL_2, 10);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SKILL_TALENT, 7);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ARMOR_PCT_FROM_STAT, 25);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOUNT_RESTRICTIONS, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MANA_COST_PCT, -15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STAT_BONUS_PCT, 5);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS, 0);
+    assert_eq!(
+        (
+            s.skill_flat_bonus,
+            s.skill_talent_flat_bonus,
+            s.armor_pct_from_stat_bonus,
+            s.has_mount_restrictions,
+            s.mana_cost_pct_mod,
+            s.stat_bonus_pct_mod,
+            s.has_required_mount_capability_flags,
+        ),
+        (15, 7, 25, true, -15, 5, true)
+    );
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

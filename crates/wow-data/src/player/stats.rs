@@ -123,6 +123,13 @@ pub struct PlayerStatSystemInputLikeCpp {
     /// C++ `Unit::UpdateStatBuffMod` factor for the client-visible positive
     /// and negative flat-stat buff fields.
     pub stat_buff_total_multipliers: [f32; 5],
+    /// C++ UnitMods `BASE_PCT_EXCLUDE_CREATE` (`Unit.cpp:341, 5078-5080, 9085`) from
+    /// `SPELL_AURA_MOD_STAT_BONUS_PCT` (`467`): starts at `100.0` and scales `gear_stats` only.
+    pub stat_bonus_pct: [f32; 5],
+    /// C++ positive `SPELL_AURA_MOD_STAT` (`29`) flat aura sums per stat (`TOTAL_VALUE`).
+    pub stat_aura_pos: [i32; 5],
+    /// C++ negative `SPELL_AURA_MOD_STAT` (`29`) flat aura sums per stat (`TOTAL_VALUE`).
+    pub stat_aura_neg: [i32; 5],
     pub gear_stats: [i32; 5],
     pub gear_health: i32,
     pub gear_mana: i32,
@@ -468,18 +475,44 @@ pub fn calculate_player_stat_system_like_cpp(
 ) -> PlayerStatSystemProjectionLikeCpp {
     let base_stats = input.base.primary_stats_like_cpp().map(i32::from);
     let stats = std::array::from_fn(|index| {
-        let value = base_stats[index] as f32 + input.gear_stats[index] as f32;
+        // C++ `Unit::GetTotalStatValue` (`Unit.cpp:9080-9092`):
+        // ((CalculatePct(BASE_VALUE, max(BASE_PCT_EXCLUDE_CREATE, -100)) + GetCreateStat) * BASE_PCT + TOTAL_VALUE) * TOTAL_PCT
+        let pct = input.stat_bonus_pct[index].max(-100.0);
+        let scaled_gear = if pct == 100.0 {
+            input.gear_stats[index] as f32
+        } else {
+            input.gear_stats[index] as f32 * pct / 100.0
+        };
+        let flat_aura =
+            input.stat_aura_pos[index].saturating_add(input.stat_aura_neg[index]) as f32;
+        let value = ((scaled_gear + base_stats[index] as f32) * input.stat_base_multipliers[index]
+            + flat_aura)
+            * input.stat_total_multipliers[index].max(0.0);
         // C++ `Player::UpdateStats` truncates `GetTotalStatValue()` to int32.
-        (value * input.stat_base_multipliers[index] * input.stat_total_multipliers[index].max(0.0))
-            as i32
+        value as i32
     });
     let stat_pos_buff = std::array::from_fn(|index| {
-        (input.gear_stats[index].max(0) as f32
+        // C++ `Unit::UpdateStatBuffMod` (`Unit.cpp:5063-5114`).
+        let pct = input.stat_bonus_pct[index].max(-100.0);
+        let base_pos = if pct == 100.0 {
+            input.gear_stats[index].max(0) as f32
+        } else {
+            input.gear_stats[index].max(0) as f32 * pct / 100.0
+        };
+        let mod_pos = base_pos + input.stat_aura_pos[index] as f32;
+        (mod_pos
             * input.stat_base_multipliers[index]
             * input.stat_buff_total_multipliers[index].max(0.0)) as i32
     });
     let stat_neg_buff = std::array::from_fn(|index| {
-        (input.gear_stats[index].min(0) as f32
+        let pct = input.stat_bonus_pct[index].max(-100.0);
+        let base_neg = if pct == 100.0 {
+            input.gear_stats[index].min(0) as f32
+        } else {
+            input.gear_stats[index].min(0) as f32 * pct / 100.0
+        };
+        let mod_neg = base_neg + input.stat_aura_neg[index] as f32;
+        (mod_neg
             * input.stat_base_multipliers[index]
             * input.stat_buff_total_multipliers[index].max(0.0)) as i32
     });

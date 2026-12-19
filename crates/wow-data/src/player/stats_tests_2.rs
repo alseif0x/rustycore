@@ -24,6 +24,9 @@ fn stat_system_applies_total_stat_percentage_before_dependent_stats_like_cpp() {
         stat_base_multipliers: [1.0; 5],
         stat_total_multipliers: [1.03; 5],
         stat_buff_total_multipliers: [1.03; 5],
+        stat_bonus_pct: [100.0; 5],
+        stat_aura_pos: [0; 5],
+        stat_aura_neg: [0; 5],
         gear_stats: [0; 5],
         gear_health: 0,
         gear_mana: 0,
@@ -85,6 +88,9 @@ fn stat_system_scales_base_stats_and_positive_negative_buffs_like_cpp() {
         stat_base_multipliers: [0.5, 0.5, 1.0, 1.0, 0.5],
         stat_total_multipliers: [1.03, 1.03, 1.03, 1.03, 1.5],
         stat_buff_total_multipliers: [1.03; 5],
+        stat_bonus_pct: [100.0; 5],
+        stat_aura_pos: [0; 5],
+        stat_aura_neg: [0; 5],
         gear_stats: [100, -100, 90, 0, 0],
         gear_health: 0,
         gear_mana: 0,
@@ -158,6 +164,9 @@ fn stat_system_overrides_attack_power_by_spell_power_like_cpp() {
         stat_base_multipliers: [1.0; 5],
         stat_total_multipliers: [1.0; 5],
         stat_buff_total_multipliers: [1.0; 5],
+        stat_bonus_pct: [100.0; 5],
+        stat_aura_pos: [0; 5],
+        stat_aura_neg: [0; 5],
         gear_stats: [0; 5],
         gear_health: 0,
         gear_mana: 0,
@@ -238,6 +247,9 @@ fn weapon_damage_ranges_apply_flat_before_the_total_pct_like_cpp() {
         stat_base_multipliers: [1.0; 5],
         stat_total_multipliers: [1.0; 5],
         stat_buff_total_multipliers: [1.0; 5],
+        stat_bonus_pct: [100.0; 5],
+        stat_aura_pos: [0; 5],
+        stat_aura_neg: [0; 5],
         gear_stats: [0; 5],
         gear_health: 0,
         gear_mana: 0,
@@ -358,6 +370,9 @@ fn stat_system_publishes_spell_damage_and_healing_bonuses_like_cpp() {
         stat_base_multipliers: [1.0; 5],
         stat_total_multipliers: [1.0; 5],
         stat_buff_total_multipliers: [1.0; 5],
+        stat_bonus_pct: [100.0; 5],
+        stat_aura_pos: [0; 5],
+        stat_aura_neg: [0; 5],
         gear_stats: [0; 5],
         gear_health: 0,
         gear_mana: 0,
@@ -498,7 +513,7 @@ fn base_health_and_mana_pct_scale_base_value_only() {
     let mk = |hb, mb| calculate_player_stat_system_like_cpp(PlayerStatSystemInputLikeCpp {
         base, class: 5, level: 80, attack_power_per_strength: 0, attack_power_per_agility: 0,
         ranged_attack_power_per_agility: 0, stat_base_multipliers: [1.0; 5], stat_total_multipliers: [1.0; 5],
-        stat_buff_total_multipliers: [1.0; 5], gear_stats: [0, 0, 5, 3, 0], gear_health: 100, gear_mana: 50,
+        stat_buff_total_multipliers: [1.0; 5], stat_bonus_pct: [100.0; 5], stat_aura_pos: [0; 5], stat_aura_neg: [0; 5], gear_stats: [0, 0, 5, 3, 0], gear_health: 100, gear_mana: 50,
         health_base_pct: hb, health_flat_aura: 0, health_total_pct: 1.0, mana_base_pct: mb, mana_flat_aura: 0, mana_total_pct: 1.0, gear_armor: 0, armor_base_pct: 1.0, armor_flat_aura: 0,
         armor_of_stat_percent: [0; 5], armor_total_pct: 1.0, armor_bonus_pct: 1.0, spell_dodge_pct: 0.0,
         spell_parry_pct: 0.0, spell_block_pct: 0.0, crit_mainhand_aura_pct: 0.0, crit_offhand_aura_pct: 0.0,
@@ -521,7 +536,7 @@ fn health_total_pct_scales_base_plus_stamina_after_base_pct() {
     let mk = |hb, ht| calculate_player_stat_system_like_cpp(PlayerStatSystemInputLikeCpp {
         base, class: 5, level: 80, attack_power_per_strength: 0, attack_power_per_agility: 0,
         ranged_attack_power_per_agility: 0, stat_base_multipliers: [1.0; 5], stat_total_multipliers: [1.0; 5],
-        stat_buff_total_multipliers: [1.0; 5], gear_stats: [0, 0, 5, 0, 0], gear_health: 100, gear_mana: 0,
+        stat_buff_total_multipliers: [1.0; 5], stat_bonus_pct: [100.0; 5], stat_aura_pos: [0; 5], stat_aura_neg: [0; 5], gear_stats: [0, 0, 5, 0, 0], gear_health: 100, gear_mana: 0,
         health_base_pct: hb, health_flat_aura: 0, health_total_pct: ht, mana_base_pct: 1.0, mana_flat_aura: 0, mana_total_pct: 1.0, gear_armor: 0, armor_base_pct: 1.0,
         armor_flat_aura: 0, armor_of_stat_percent: [0; 5], armor_total_pct: 1.0, armor_bonus_pct: 1.0,
         spell_dodge_pct: 0.0, spell_parry_pct: 0.0, spell_block_pct: 0.0, crit_mainhand_aura_pct: 0.0,
@@ -543,7 +558,7 @@ fn health_flat_aura_adds_total_value_before_total_pct() {
     let mk = |hb, flat, ht| calculate_player_stat_system_like_cpp(PlayerStatSystemInputLikeCpp {
         base, class: 5, level: 80, attack_power_per_strength: 0, attack_power_per_agility: 0,
         ranged_attack_power_per_agility: 0, stat_base_multipliers: [1.0; 5], stat_total_multipliers: [1.0; 5],
-        stat_buff_total_multipliers: [1.0; 5], gear_stats: [0, 0, 5, 0, 0], gear_health: 100, gear_mana: 0,
+        stat_buff_total_multipliers: [1.0; 5], stat_bonus_pct: [100.0; 5], stat_aura_pos: [0; 5], stat_aura_neg: [0; 5], gear_stats: [0, 0, 5, 0, 0], gear_health: 100, gear_mana: 0,
         health_base_pct: hb, health_flat_aura: flat, health_total_pct: ht, mana_base_pct: 1.0, mana_flat_aura: 0, mana_total_pct: 1.0, gear_armor: 0,
         armor_base_pct: 1.0, armor_flat_aura: 0, armor_of_stat_percent: [0; 5], armor_total_pct: 1.0,
         armor_bonus_pct: 1.0, spell_dodge_pct: 0.0, spell_parry_pct: 0.0, spell_block_pct: 0.0,
@@ -567,7 +582,7 @@ fn mana_flat_and_total_pct_auras_apply_in_cpp_order() {
     let mk = |mb, flat, mt| calculate_player_stat_system_like_cpp(PlayerStatSystemInputLikeCpp {
         base, class: 5, level: 80, attack_power_per_strength: 0, attack_power_per_agility: 0,
         ranged_attack_power_per_agility: 0, stat_base_multipliers: [1.0; 5], stat_total_multipliers: [1.0; 5],
-        stat_buff_total_multipliers: [1.0; 5], gear_stats: [0, 0, 0, 3, 0], gear_health: 0, gear_mana: 45,
+        stat_buff_total_multipliers: [1.0; 5], stat_bonus_pct: [100.0; 5], stat_aura_pos: [0; 5], stat_aura_neg: [0; 5], gear_stats: [0, 0, 0, 3, 0], gear_health: 0, gear_mana: 45,
         health_base_pct: 1.0, health_flat_aura: 0, health_total_pct: 1.0,
         mana_base_pct: mb, mana_flat_aura: flat, mana_total_pct: mt, gear_armor: 0,
         armor_base_pct: 1.0, armor_flat_aura: 0, armor_of_stat_percent: [0; 5], armor_total_pct: 1.0,
@@ -586,4 +601,75 @@ fn mana_flat_and_total_pct_auras_apply_in_cpp_order() {
     assert_eq!(mk(1.0, -1_000, 1.0).max_mana, 0);
     assert_eq!(mk(1.0, 100, -0.5).max_mana, 0);
     assert_eq!(mk(1.1, 100, 1.05).base_mana, 155);
+}
+
+#[test]
+fn stat_bonus_pct_scales_gear_only_and_flat_mod_stat_applies_after_base_pct() {
+    let base = PlayerLevelStats {
+        strength: 20,
+        agility: 10,
+        stamina: 30,
+        intellect: 40,
+        spirit: 10,
+        base_mana: 100,
+    };
+    let proj = calculate_player_stat_system_like_cpp(PlayerStatSystemInputLikeCpp {
+        base,
+        class: 1,
+        level: 80,
+        attack_power_per_strength: 2,
+        attack_power_per_agility: 0,
+        ranged_attack_power_per_agility: 0,
+        stat_base_multipliers: [1.2, 1.0, 1.0, 1.0, 1.0],
+        stat_total_multipliers: [1.1, 1.0, 1.0, 1.0, 1.0],
+        stat_buff_total_multipliers: [1.1, 1.0, 1.0, 1.0, 1.0],
+        stat_bonus_pct: [150.0, 100.0, 110.0, 100.0, -200.0],
+        stat_aura_pos: [30, 0, 10, 0, 0],
+        stat_aura_neg: [-5, 0, 0, 0, 0],
+        gear_stats: [100, 0, 50, 0, 20],
+        gear_health: 0,
+        gear_mana: 0,
+        health_base_pct: 1.0,
+        health_flat_aura: 0,
+        health_total_pct: 1.0,
+        mana_base_pct: 1.0,
+        mana_flat_aura: 0,
+        mana_total_pct: 1.0,
+        gear_armor: 0,
+        armor_base_pct: 1.0,
+        armor_flat_aura: 0,
+        armor_of_stat_percent: [0; 5],
+        armor_total_pct: 1.0,
+        armor_bonus_pct: 1.0,
+        spell_dodge_pct: 0.0,
+        spell_parry_pct: 0.0,
+        spell_block_pct: 0.0,
+        crit_mainhand_aura_pct: 0.0,
+        crit_offhand_aura_pct: 0.0,
+        crit_ranged_aura_pct: 0.0,
+        spell_crit_aura_pct: 0.0,
+        gear_attack_power: 0,
+        gear_ranged_attack_power: 0,
+        attack_power_flat_aura: 0,
+        attack_power_total_pct: 1.0,
+        ranged_attack_power_flat_aura: 0,
+        ranged_attack_power_total_pct: 1.0,
+        attack_power_override_by_spell_power_pct: None,
+        spell_bonus: PlayerSpellBonusInputLikeCpp::default(),
+        rating_bonuses: [0.0; 32],
+        can_parry: false,
+        can_block: false,
+    });
+    // Strength (0): scaled_gear = 100 * 150 / 100 = 150; + create(20) = 170;
+    // * BASE_PCT(1.2) = 204; + flat_aura(30 - 5 = 25) = 229; * TOTAL_PCT(1.1) = 251.9 -> 251.
+    assert_eq!(proj.stats[0], 251);
+    // UpdateStatBuffMod: mod_pos = (150 + 30) * 1.2 * 1.1 = 237.6 -> 237;
+    // mod_neg = (0 - 5) * 1.2 * 1.1 = -6.6 -> -6.
+    assert_eq!(proj.stat_pos_buff[0], 237);
+    assert_eq!(proj.stat_neg_buff[0], -6);
+    // Stamina (2): 50 * 110 / 100 = 55 + create(30) + aura(10) = 95 -> health_bonus = 20 + 75*10 = 770.
+    assert_eq!(proj.stats[2], 95);
+    assert_eq!(proj.max_health, 770);
+    // Spirit (4): -200% clamps at -100% -> 20 * -100 / 100 = -20 + create(10) = -10.
+    assert_eq!(proj.stats[4], -10);
 }

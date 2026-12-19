@@ -108,6 +108,7 @@ mod tests {
     use wow_data::spell::aura_types::{
         SPELL_AURA_MOD_BASE_RESISTANCE_PCT, SPELL_AURA_MOD_BONUS_ARMOR,
         SPELL_AURA_MOD_BONUS_ARMOR_PCT, SPELL_AURA_MOD_RATING, SPELL_AURA_MOD_RATING_PCT,
+        SPELL_AURA_MOD_STAT, SPELL_AURA_MOD_STAT_BONUS_PCT,
     };
     use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
     use wow_data::{
@@ -178,12 +179,21 @@ mod tests {
         spells.insert(703, mk_spell(703, SPELL_AURA_MOD_BONUS_ARMOR, 0, 200));
         spells.insert(704, mk_spell(704, SPELL_AURA_MOD_BASE_RESISTANCE_PCT, 1, 50));
         spells.insert(705, mk_spell(705, SPELL_AURA_MOD_BONUS_ARMOR_PCT, 0, 10));
+        // +20% MOD_STAT_BONUS_PCT on Strength (misc=0), invalid misc=9 ignored, +25 MOD_STAT on Strength, -5 MOD_STAT all (-1).
+        spells.insert(706, mk_spell(706, SPELL_AURA_MOD_STAT_BONUS_PCT, 0, 20));
+        spells.insert(707, mk_spell(707, SPELL_AURA_MOD_STAT_BONUS_PCT, 9, 500));
+        spells.insert(708, mk_spell(708, SPELL_AURA_MOD_STAT, 0, 25));
+        spells.insert(709, mk_spell(709, SPELL_AURA_MOD_STAT, -1, -5));
 
         player.insert_player_visible_aura_like_cpp(mk_aura(0, 701, 50));
         player.insert_player_visible_aura_like_cpp(mk_aura(1, 702, 20));
         player.insert_player_visible_aura_like_cpp(mk_aura(2, 703, 200));
         player.insert_player_visible_aura_like_cpp(mk_aura(3, 704, 50));
         player.insert_player_visible_aura_like_cpp(mk_aura(4, 705, 10));
+        player.insert_player_visible_aura_like_cpp(mk_aura(5, 706, 20));
+        player.insert_player_visible_aura_like_cpp(mk_aura(6, 707, 500));
+        player.insert_player_visible_aura_like_cpp(mk_aura(7, 708, 25));
+        player.insert_player_visible_aura_like_cpp(mk_aura(8, 709, -5));
 
         let stats_store = PlayerStatsStore::from_entries([(
             (1, 1, 1),
@@ -247,19 +257,24 @@ mod tests {
             StatsLimitsLikeCpp::default(),
         );
         let mut gear = RepresentedPlayerGearStatsLikeCpp::default();
+        gear.stats[0] = 50; // Strength: 50 * 120% = 60 + create(100) + aura(25 - 5) = 180; pos_buff = 85, neg_buff = -5
         gear.combat_ratings[5] = 100; // (100 + 50) * 1.2 = 180 rating -> 18.0% hit + 7.5% base = 25.5%
-        gear.armor = 100; // BASE_VALUE = 100 + 200 = 300; * 1.5 = 450; + agi(50)*2 = 550; * 1.1 = 605.
+        gear.armor = 100; // BASE_VALUE = 100 + 200 = 300; * 1.5 = 450; + agi(50 - 5 = 45)*2 = 540; * 1.1 = 594.
         let req = PlayerStatComputationRequest::new(None, Some(&gear));
         let computed = plan_player_stats(&facts, &catalogs, &req).expect("computed stats");
 
+        assert_eq!(computed.projection.stats[0], 180);
+        assert_eq!(computed.projection.stat_pos_buff[0], 85);
+        assert_eq!(computed.projection.stat_neg_buff[0], -5);
+        assert_eq!(computed.projection.stats[1], 45);
         assert_eq!(computed.effective.combat_ratings[5], 180);
         assert!(
             (computed.effective.melee_hit_chance_pct - 25.5_f32).abs() < 1e-4,
             "got {}",
             computed.effective.melee_hit_chance_pct
         );
-        // If MOD_BONUS_ARMOR were added after BASE_PCT, armor would be (100*1.5 + 100 + 200)*1.1 = 495 instead of 605.
-        assert_eq!(computed.projection.armor, 605);
-        assert_eq!(computed.effective.armor, 605);
+        // BASE_VALUE = (100 + 200) * 1.5 = 450; + agi(45)*2 = 540; * 1.1 = 594.
+        assert_eq!(computed.projection.armor, 594);
+        assert_eq!(computed.effective.armor, 594);
     }
 }
