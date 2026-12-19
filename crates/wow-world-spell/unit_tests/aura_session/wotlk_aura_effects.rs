@@ -449,6 +449,28 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.increase_mounted_flight_speed_max_positive_pct, 280);
     assert_eq!(s.flight_speed_not_stack_max_positive_pct, 20);
 
+    // Batch 22 (P2.103): vehicle flight speed, fly/ghost, and CC state booleans.
+    for (aura, bp) in [
+        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, 150),
+        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, 310),
+        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, -10),
+        (aura_types::SPELL_AURA_FLY, 0),
+        (aura_types::SPELL_AURA_GHOST, 0),
+        (aura_types::SPELL_AURA_MOD_PACIFY_SILENCE, 0),
+        (aura_types::SPELL_AURA_MOD_CONFUSE, 0),
+        (aura_types::SPELL_AURA_MOD_FEAR, 0),
+    ] {
+        s.observe_effect_like_cpp(aura, bp);
+    }
+    assert_eq!(s.vehicle_flight_speed_max_positive_pct, 310);
+    assert_eq!(s.vehicle_flight_speed_pct_bonus, 450);
+    assert!(s.can_fly && s.is_ghost_aura && s.pacified && s.silenced && s.confused && s.feared);
+    let mut single_pacify = WotlkAuraEffectSummaryLikeCpp::default();
+    single_pacify.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_PACIFY, 0);
+    assert!(single_pacify.pacified && !single_pacify.silenced);
+    single_pacify.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SILENCE, 0);
+    assert!(single_pacify.silenced);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
@@ -615,4 +637,29 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         super::super::player_flat_cooldown_mod_ms_like_cpp(&auras, &store, None),
         -1_250
     );
+
+    // `player_spell_category_cooldown_mod_ms_like_cpp` filters by `category_id` (`MiscValue`).
+    store.insert(
+        99_007,
+        make_spell(
+            99_007,
+            vec![
+                make_eff(0, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 8, 0, -1_000),
+                make_eff(1, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 9, 0, -5_000),
+            ],
+        ),
+    );
+    store.insert(
+        99_008,
+        make_spell(
+            99_008,
+            vec![make_eff(0, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 8, 0, 250)],
+        ),
+    );
+    auras.insert(6, make_aura(6, 99_007, 0b11, vec![(0, -1_500)]));
+    auras.insert(7, make_aura(7, 99_008, 0b01, vec![]));
+    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 0), 0);
+    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 8), -1_250);
+    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 9), -5_000);
+    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 10), 0);
 }

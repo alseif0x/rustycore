@@ -303,15 +303,23 @@ where
         }
         None => Some(false),
     };
-    let (flat_cooldown_mod_ms, owner_has_spell) = hub
+    let item_effect_store = hub.catalogs.items.effect_store.as_deref();
+    let effective_category_id = wow_world_spell::resolved_spell_cooldown_category_id_like_cpp(
+        spell.spell_id,
+        metadata,
+        spell_store,
+        difficulties,
+        item_effect_store,
+    )
+    .unwrap_or(0);
+    let (flat_cooldown_mod_ms, owner_has_spell, category_cooldown_mod_ms) = hub
         .core
         .with_owned_player_like_cpp(|player| {
             let owner_has_spell =
                 player_has_spell_for_cooldown_like_cpp(player.spell_runtime_like_cpp(), spell.spell_id);
             let auras = &player.unit().subsystems().auras;
-            let flat_cooldown_mod_ms = if owner_has_spell
-                && !auras.spell_hit_aura_authority_tombstoned_like_cpp()
-            {
+            let usable_auras = !auras.spell_hit_aura_authority_tombstoned_like_cpp();
+            let flat_cooldown_mod_ms = if owner_has_spell && usable_auras {
                 wow_world_spell::player_flat_cooldown_mod_ms_like_cpp(
                     auras.runtime_applications_like_cpp(),
                     spell_store,
@@ -320,19 +328,30 @@ where
             } else {
                 0
             };
-            (flat_cooldown_mod_ms, owner_has_spell)
+            let category_cooldown_mod_ms = if effective_category_id != 0 && usable_auras {
+                wow_world_spell::player_spell_category_cooldown_mod_ms_like_cpp(
+                    auras.runtime_applications_like_cpp(),
+                    spell_store,
+                    difficulties,
+                    effective_category_id,
+                )
+            } else {
+                0
+            };
+            (flat_cooldown_mod_ms, owner_has_spell, category_cooldown_mod_ms)
         })
-        .unwrap_or((0, false));
+        .unwrap_or((0, false, 0));
     Some(ServerNormalCooldownFactsLikeCpp {
         spell,
         metadata,
         spell_store: Some(spell_store),
         difficulties,
-        item_effect_store: hub.catalogs.items.effect_store.as_deref(),
+        item_effect_store,
         spell_categories: hub.catalogs.spell_catalogs.spell_category_store.as_deref(),
         cast_item_is_potion,
         flat_cooldown_mod_ms,
         owner_has_spell,
+        category_cooldown_mod_ms,
     })
 }
 

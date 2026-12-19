@@ -87,7 +87,8 @@ pub use aura_session::{
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
     WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp,
-    player_flat_cooldown_mod_ms_like_cpp, selected_aura_max_charges,
+    player_flat_cooldown_mod_ms_like_cpp, player_spell_category_cooldown_mod_ms_like_cpp,
+    selected_aura_max_charges,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{flush_pending_selected_aura_updates, tick_auras};
@@ -183,7 +184,8 @@ pub use player_cast::{
     ServerNormalCastItemUsePlanResultLikeCpp, ServerNormalCooldownFactsLikeCpp,
     ServerNormalCooldownMutationLikeCpp, ServerNormalCooldownPlanLikeCpp,
     ServerNormalCostResultLikeCpp, add_server_normal_global_cooldown_like_cpp,
-    apply_server_normal_cooldown_plan_like_cpp, server_normal_cast_item_use_plan_like_cpp,
+    apply_server_normal_cooldown_plan_like_cpp, resolved_spell_cooldown_category_id_like_cpp,
+    server_normal_cast_item_use_plan_like_cpp,
     server_normal_cooldown_plan_like_cpp, server_normal_cooldown_ready_like_cpp,
     server_normal_cost_plan_like_cpp, server_normal_cost_result_like_cpp,
     server_normal_global_cooldown_state_like_cpp,

@@ -106,17 +106,12 @@ pub(crate) fn adjust_spell_power_costs_for_player_auras_like_cpp(
     }
 }
 
-/// Sum active `SPELL_AURA_MOD_COOLDOWN` (`196`, ms) effects matching C++ 3.4.3
-/// `Unit::GetTotalAuraModifier(SPELL_AURA_MOD_COOLDOWN)` (`SpellHistory.cpp:463`).
-///
-/// Uses each effect's `represented_effect_amounts` override when present,
-/// falling back to `SpellEffectInfo::effect_base_points`, and skips effects
-/// cleared in `aura.effect_mask`.
-#[must_use]
-pub fn player_flat_cooldown_mod_ms_like_cpp(
+fn sum_cooldown_aura_effects_like_cpp(
     auras: &HashMap<u8, AuraApplicationLikeCpp>,
     store: &SpellStore,
     difficulties: Option<&DifficultyStore>,
+    aura_type: i32,
+    required_misc_value: Option<u32>,
 ) -> i32 {
     if auras.is_empty() {
         return 0;
@@ -132,7 +127,7 @@ pub fn player_flat_cooldown_mod_ms_like_cpp(
             continue;
         };
         for eff in effects {
-            if eff.effect_aura != aura_types::SPELL_AURA_MOD_COOLDOWN {
+            if eff.effect_aura != aura_type {
                 continue;
             }
             if 1u32
@@ -140,6 +135,12 @@ pub fn player_flat_cooldown_mod_ms_like_cpp(
                 .is_none_or(|bit| aura.effect_mask & bit == 0)
             {
                 continue;
+            }
+            if let Some(expected_misc) = required_misc_value {
+                let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                if misc != expected_misc {
+                    continue;
+                }
             }
             let amount = aura
                 .represented_effect_amounts
@@ -150,4 +151,47 @@ pub fn player_flat_cooldown_mod_ms_like_cpp(
         }
     }
     total
+}
+
+/// Sum active `SPELL_AURA_MOD_COOLDOWN` (`196`, ms) effects matching C++ 3.4.3
+/// `Unit::GetTotalAuraModifier(SPELL_AURA_MOD_COOLDOWN)` (`SpellHistory.cpp:463`).
+///
+/// Uses each effect's `represented_effect_amounts` override when present,
+/// falling back to `SpellEffectInfo::effect_base_points`, and skips effects
+/// cleared in `aura.effect_mask`.
+#[must_use]
+pub fn player_flat_cooldown_mod_ms_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+) -> i32 {
+    sum_cooldown_aura_effects_like_cpp(
+        auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_MOD_COOLDOWN,
+        None,
+    )
+}
+
+/// Sum active `SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN` (`341`, ms) effects whose misc value
+/// equals `category_id`, matching `Unit::GetTotalAuraModifierByMiscValue` (`SpellHistory.cpp:478`).
+/// Returns `0` when `category_id == 0`.
+#[must_use]
+pub fn player_spell_category_cooldown_mod_ms_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+    category_id: u32,
+) -> i32 {
+    if category_id == 0 {
+        return 0;
+    }
+    sum_cooldown_aura_effects_like_cpp(
+        auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN,
+        Some(category_id),
+    )
 }
