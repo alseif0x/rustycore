@@ -1,15 +1,21 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::session::player_presentation::{
+    LIQUID_MAP_IN_WATER_LIKE_CPP, LIQUID_MAP_UNDER_WATER_LIKE_CPP,
+};
 use crate::session::state::{SessionCore, hub_support};
 use wow_conditions::{
-    ConditionAuraEffectSnapshot, ConditionPlayerProgressionSnapshot, ConditionPlayerQuestSnapshot,
-    ConditionPlayerSnapshot, ConditionQuestStatusSnapshot, ConditionSourceInfo,
+    ConditionAuraEffectSnapshot, ConditionItemCountSnapshot, ConditionPlayerProgressionSnapshot,
+    ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot, ConditionQuestStatusSnapshot,
+    ConditionReputationSnapshot, ConditionSkillSnapshot, ConditionSourceInfo,
     ConditionUnitSnapshot,
 };
 use wow_constants::conditions::ConditionSourceType;
 use wow_core::ObjectGuid;
+use wow_data::reputation::reputation_rank_from_standing_like_cpp;
 use wow_data::{AreaTableStore, ConditionEntriesByTypeStore, ConditionId};
-use wow_entities::{Player, WorldObject};
+use wow_entities::{ItemSearchLocation, Player, WorldObject};
 
 fn resolve_condition_store<'a>(
     condition_store: Option<&'a ConditionEntriesByTypeStore>,
@@ -71,11 +77,11 @@ pub fn is_conversation_line_condition_met_like_cpp(
 /// progression snapshots (fast-pathing to `true` without allocating when no rows exist for
 /// `line_id`).
 ///
-/// Recorded boundaries: omits `player_condition_store`, inventory items/equipped gems, skills,
-/// reputations, quest objective counters, battle pets, active scene IDs, `in_water`,
-/// `unit_state`, `drunken_state`, `can_be_game_master`, and `pet_type`. Completed achievements
-/// are read directly from `gameplay_state().achievements` without filtering `completed_at`
-/// because Rust stores completed records with `completed_at: None`.
+/// Recorded boundaries: omits `player_condition_store` / `PlayerConditionContextLikeCpp`
+/// (42 fields), equipped-item/gem-only IDs, quest objective counters, battle pets,
+/// `can_be_game_master`, `pet_type`, and default uninitialized faction standings (no `FactionStore`
+/// on `Player`). Completed achievements are read directly from `gameplay_state().achievements`
+/// without filtering `completed_at` because Rust stores completed records with `completed_at: None`.
 #[must_use]
 pub fn is_conversation_line_condition_met_for_player_like_cpp(
     condition_store: Option<&ConditionEntriesByTypeStore>,
@@ -144,6 +150,54 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         .collect();
     let achievements: Vec<u32> = gs.achievements.iter().map(|a| a.achievement_id).collect();
     let titles: Vec<u32> = gs.known_title_ids.iter().copied().collect();
+    let active_scene_ids: Vec<u32> = gs.scenes.active_scene_ids_like_cpp().collect();
+    let skills: Vec<ConditionSkillSnapshot> = creator
+        .skill_records_like_cpp()
+        .iter()
+        .map(|s| ConditionSkillSnapshot {
+            skill_id: s.skill_line_id,
+            base_value: u32::from(s.current_value),
+        })
+        .collect();
+    let mut item_map: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+    if let Some(bag_counts) = creator.item_counts_for_location_like_cpp(ItemSearchLocation::DEFAULT)
+    {
+        for (item_id, count) in bag_counts {
+            item_map.entry(item_id).or_default().0 = count;
+        }
+    }
+    if let Some(bank_counts) = creator.item_counts_for_location_like_cpp(
+        ItemSearchLocation::BANK | ItemSearchLocation::REAGENT_BANK,
+    ) {
+        for (item_id, bank_count) in bank_counts {
+            item_map.entry(item_id).or_default().1 = bank_count;
+        }
+    }
+    let items: Vec<ConditionItemCountSnapshot> = item_map
+        .into_iter()
+        .map(|(item_id, (count, bank_count))| ConditionItemCountSnapshot {
+            item_id,
+            count,
+            bank_count,
+        })
+        .collect();
+    let rep_state = creator.reputation_like_cpp();
+    let mut rep_map: BTreeMap<u32, u32> = BTreeMap::new();
+    for faction in rep_state.factions_like_cpp() {
+        let rank = rep_state
+            .forced_reaction_like_cpp(faction.faction_id)
+            .unwrap_or_else(|| reputation_rank_from_standing_like_cpp(faction.standing));
+        rep_map.insert(faction.faction_id, rank as u32);
+    }
+    for (faction_id, forced_rank) in rep_state.forced_reactions_like_cpp() {
+        rep_map.insert(faction_id, forced_rank as u32);
+    }
+    let reputations: Vec<ConditionReputationSnapshot> = rep_map
+        .into_iter()
+        .map(|(faction_id, rank)| ConditionReputationSnapshot { faction_id, rank })
+        .collect();
+    let in_water =
+        gs.liquid_status & (LIQUID_MAP_IN_WATER_LIKE_CPP | LIQUID_MAP_UNDER_WATER_LIKE_CPP) != 0;
 
     let mut source_info = ConditionSourceInfo::from_targets(Some(unit.world()), None, None);
     source_info.unit_targets[0] = Some(ConditionUnitSnapshot {
@@ -155,15 +209,17 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         creature_type: None,
         is_alive: unit.is_alive(),
         is_charmed: unit.subsystems().control.is_charmed(),
-        in_water: false,
-        unit_state: 0,
+        in_water,
+        unit_state: unit.unit_state(),
         stand_state: unit.stand_state_like_cpp() as u32,
     });
     source_info.unit_aura_targets[0] = Some(&auras);
     source_info.player_targets[0] = Some(ConditionPlayerSnapshot {
         team: hub_support::player_team_for_race_cpp(udata.race) as u32,
         native_gender: u32::from(creator.data().native_sex),
-        drunken_state: 0,
+        drunken_state: u32::from(Player::drunken_state_by_value_like_cpp(
+            creator.inebriation_like_cpp(),
+        )),
         can_be_game_master: false,
         is_game_master: creator.is_game_master_like_cpp(),
         pet_type: None,
@@ -176,15 +232,15 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         daily_quest_ids: &daily,
     });
     source_info.player_progression_targets[0] = Some(ConditionPlayerProgressionSnapshot {
-        items: &[],
+        items: &items,
         equipped_item_or_gem_ids: &[],
-        skills: &[],
+        skills: &skills,
         spell_ids: &spells,
         achievement_ids: &achievements,
-        reputations: &[],
+        reputations: &reputations,
         title_ids: &titles,
         battle_pet_counts: &[],
-        active_scene_ids: &[],
+        active_scene_ids: &active_scene_ids,
     });
     evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
 }

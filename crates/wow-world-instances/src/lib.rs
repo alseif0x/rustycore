@@ -41,6 +41,7 @@ mod instance;
 mod instance_blueprints;
 mod instance_blueprints_more;
 mod instance_script;
+mod instance_script_combat_res;
 mod instance_script_persistence;
 mod instance_session;
 pub mod lfg_compatibility;
@@ -421,6 +422,9 @@ pub use instance_script::{
     instance_script_tick_all_timed_criteria_like_cpp,
     instance_script_trigger_game_event_like_cpp,
     instance_script_triggered_events_like_cpp,
+};
+pub use instance_script_combat_res::{
+    CombatResurrectionUseOutcomeLikeCpp, instance_script_try_use_combat_resurrection_like_cpp,
 };
 pub use instance_script_persistence::{
     build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,

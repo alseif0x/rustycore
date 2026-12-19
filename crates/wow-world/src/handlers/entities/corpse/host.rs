@@ -11,11 +11,66 @@
 //! the resurrection request, the teleport/transfer path and every publication
 //! stay in those operations.
 
+use wow_core::ObjectGuid;
 use wow_handler::HandlerFuture;
-use wow_packet::WorldPacket;
+use wow_packet::packets::instance::InstanceEncounterInCombatResurrection;
+use wow_packet::{ServerPacket, WorldPacket};
 use wow_world_entities::CorpseHandlerHostLikeCpp;
+use wow_world_instances::{
+    CombatResurrectionUseOutcomeLikeCpp, instance_script_try_use_combat_resurrection_like_cpp,
+};
 
 use crate::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
+
+/// C++ `WorldSession::HandleResurrectResponse` (`MiscHandler.cpp:461-473`):
+/// when `resurrecter` is a player currently on the same map instance and an encounter is
+/// `InProgress`, reject if no combat-resurrection charges remain (leaving `_resurrectionData`
+/// intact), otherwise decrement one charge and broadcast
+/// `SMSG_INSTANCE_ENCOUNTER_IN_COMBAT_RESURRECTION` (`0x27BB`) to the whole instance.
+/// Non-nesting lock order: `MapManager` is dropped before `INSTANCE_SCRIPT_REGISTRY`.
+fn try_consume_combat_resurrection_for_resurrecter_like_cpp(
+    session: &WorldSession,
+    resurrecter: ObjectGuid,
+) -> bool {
+    if !resurrecter.is_player() {
+        return true;
+    }
+    let Some(key) = session.core.current_canonical_player_map_key_like_cpp() else {
+        return true;
+    };
+    let (Ok(map_id), instance_id) = (u16::try_from(key.map_id), key.instance_id) else {
+        return true;
+    };
+    if instance_id == 0 {
+        return true;
+    }
+    let same_instance_resurrecter = session
+        .core
+        .canonical_map_manager
+        .as_ref()
+        .and_then(|mgr| mgr.lock().ok())
+        .is_some_and(|guard| {
+            guard
+                .find_map(key.map_id, instance_id)
+                .and_then(|entry| entry.map().get_typed_player(resurrecter))
+                .is_some()
+        });
+    if !same_instance_resurrecter {
+        return true;
+    }
+    match instance_script_try_use_combat_resurrection_like_cpp(map_id, instance_id) {
+        CombatResurrectionUseOutcomeLikeCpp::NotApplicable => true,
+        CombatResurrectionUseOutcomeLikeCpp::NoCharges => false,
+        CombatResurrectionUseOutcomeLikeCpp::Consumed => {
+            let bytes = InstanceEncounterInCombatResurrection.to_bytes();
+            session
+                .core
+                .packet_publication_access_like_cpp()
+                .broadcast_packet_to_map_instance_like_cpp(map_id, instance_id, &bytes);
+            true
+        }
+    }
+}
 
 impl CorpseHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
     fn handle_resurrect_response_with_catalogs_like_cpp<'a>(
@@ -24,10 +79,11 @@ impl CorpseHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
         pkt: WorldPacket,
     ) -> HandlerFuture<'a, ()> {
         Box::pin(async move {
-            wow_world_entities::handle_resurrect_response(
+            wow_world_entities::handle_resurrect_response_with_combat_res_gate_like_cpp(
                 self,
                 resurrection_operation_catalogs(catalogs),
                 pkt,
+                try_consume_combat_resurrection_for_resurrecter_like_cpp,
             )
             .await
         })

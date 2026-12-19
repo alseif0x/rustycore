@@ -559,22 +559,34 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
     }
 
     /// Allocate a standalone scene instance on the owned canonical `Player` for
-    /// `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`), returning
-    /// `(scene_instance_id, [x, y, z, orientation])` after dropping the `MapManager` guard.
+    /// `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:66-67`),
+    /// returning `(scene_instance_id, [x, y, z, orientation], transport_guid)` after dropping the
+    /// `MapManager` guard. Vehicles are skipped for `transport_guid` per C++ `SceneMgr.cpp:66`.
     pub fn allocate_scene_for_aura_like_cpp(
         &self,
         scene_id: u32,
         playback_flags: u32,
-    ) -> Option<(u32, [f32; 4])> {
+    ) -> Option<(u32, [f32; 4], wow_core::ObjectGuid)> {
         self.core.with_owned_player_mut_like_cpp(|player| {
             let pos = player.unit().world().position();
-            let scene_instance_id = player
-                .gameplay_state_mut()
-                .scenes
-                .allocate_like_cpp(scene_id, playback_flags);
+            let on_vehicle_unit = player.unit().subsystems().vehicle.vehicle_guid.is_some();
+            let gs = player.gameplay_state_mut();
+            let on_vehicle = on_vehicle_unit
+                || gs.vehicle_seat_flags.is_some()
+                || gs.vehicle_seat_id.is_some()
+                || gs.transport.as_ref().is_some_and(|t| t.vehicle_id.is_some());
+            let transport_guid = if on_vehicle {
+                wow_core::ObjectGuid::EMPTY
+            } else {
+                gs.transport
+                    .as_ref()
+                    .map_or(wow_core::ObjectGuid::EMPTY, |t| t.guid)
+            };
+            let scene_instance_id = gs.scenes.allocate_like_cpp(scene_id, playback_flags);
             (
                 scene_instance_id,
                 [pos.x, pos.y, pos.z, pos.orientation],
+                transport_guid,
             )
         })
     }

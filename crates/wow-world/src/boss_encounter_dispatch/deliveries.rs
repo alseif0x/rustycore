@@ -13,6 +13,7 @@ use wow_core::ObjectGuid;
 use wow_data::progression_rewards::QuestMoneyRewardStore;
 use wow_data::quest::QuestStore;
 use wow_data::quest_xp::QuestXpStore;
+use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
 use wow_data::{
     BroadcastTextStore, DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp,
     MapDifficultyStore, MapStore, SpellStore,
@@ -25,6 +26,7 @@ use wow_packet::packets::instance::{
 };
 use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::packets::spell::ClearCooldowns;
+use wow_packet::packets::world_services::CancelScene;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
@@ -462,6 +464,7 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
     manager: &SharedCanonicalMapManager,
     ended_encounters: &[(u16, u32)],
     spell_store: Option<&SpellStore>,
+    difficulty_store: Option<&DifficultyStore>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
@@ -475,6 +478,7 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 continue;
             };
+            let map_difficulty = map_entry.difficulty();
             let players: Vec<ObjectGuid> = map_entry
                 .map()
                 .typed_combat_unit_guids_like_cpp()
@@ -498,9 +502,11 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
                     .collect();
                 visible_slots.sort_unstable();
                 let mut cleared_slots = Vec::new();
+                let mut removed_auras: Vec<(i32, u8, u32)> = Vec::new();
                 for slot in visible_slots {
-                    if player.remove_player_visible_aura_like_cpp(slot).is_some() {
+                    if let Some(aura) = player.remove_player_visible_aura_like_cpp(slot) {
                         cleared_slots.push(slot);
+                        removed_auras.push((aura.spell_id, aura.difficulty_id, aura.effect_mask));
                     }
                 }
                 let applied_refs: Vec<_> = player
@@ -513,7 +519,11 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
                     .map(|(&aref, _)| aref)
                     .collect();
                 for aref in applied_refs {
-                    let _ = player.unit_mut().subsystems_mut().auras.remove_applied(aref);
+                    if player.unit_mut().subsystems_mut().auras.remove_applied(aref)
+                        && let Ok(spell_id) = i32::try_from(aref.spell_id)
+                    {
+                        removed_auras.push((spell_id, map_difficulty, aref.effect_mask));
+                    }
                 }
                 if !cleared_slots.is_empty() {
                     buffered.push((
@@ -533,6 +543,43 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
                     ));
                 }
                 if let Some(store) = spell_store {
+                    // C++ `AuraEffect::HandlePlayScene` removal (`SpellAuraEffects.cpp:6121-6122`):
+                    // cancel scenes owned by removed `SPELL_AURA_PLAY_SCENE` auras after `AuraUpdate`.
+                    let mut cancelled_scene_ids = Vec::new();
+                    for (spell_id, diff_id, effect_mask) in removed_auras {
+                        let Some(effects) = store
+                            .effects_for_difficulty_like_cpp(spell_id, diff_id, difficulty_store)
+                            .filter(|e| !e.is_empty())
+                            .or_else(|| store.get(spell_id).map(|i| i.effects.as_slice()))
+                        else {
+                            continue;
+                        };
+                        for eff in effects {
+                            if eff.effect_aura == SPELL_AURA_PLAY_SCENE
+                                && 1u32
+                                    .checked_shl(eff.effect_index)
+                                    .is_some_and(|bit| effect_mask & bit != 0)
+                                && let Ok(scene_id) = u32::try_from(eff.effect_misc_value_1)
+                                && scene_id > 0
+                                && !cancelled_scene_ids.contains(&scene_id)
+                            {
+                                cancelled_scene_ids.push(scene_id);
+                                for scene_instance_id in player
+                                    .gameplay_state_mut()
+                                    .scenes
+                                    .cancel_by_scene_id_like_cpp(scene_id)
+                                {
+                                    buffered.push((
+                                        pg,
+                                        CancelScene {
+                                            scene_instance_id: scene_instance_id as i32,
+                                        }
+                                        .to_bytes(),
+                                    ));
+                                }
+                            }
+                        }
+                    }
                     let mut cd_ids: Vec<u32> = player
                         .unit()
                         .subsystems()

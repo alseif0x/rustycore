@@ -19,7 +19,7 @@ use wow_data::{
     SmartTalkTriggerKindLikeCpp, SoundKitPlayTypeLikeCpp,
 };
 use wow_entities::{Creature, MapObjectRecord, Player};
-use wow_map::MapManager;
+use wow_map::{MapManager, PlayerHandle};
 use wow_packet::WorldPacket;
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::directory::{
@@ -35,6 +35,8 @@ use wow_world_creature::{
 
 struct TestPlayerEndpoint {
     guid: ObjectGuid,
+    #[allow(dead_code)]
+    handle: PlayerHandle,
     send_rx: flume::Receiver<Vec<u8>>,
     #[allow(dead_code)]
     realm_send_rx: flume::Receiver<Vec<u8>>,
@@ -131,7 +133,7 @@ fn register_player_in_instance(
         },
         Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
     );
-    TestPlayerEndpoint { guid, send_rx, realm_send_rx }
+    TestPlayerEndpoint { guid, handle, send_rx, realm_send_rx }
 }
 
 fn drain_packets(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {

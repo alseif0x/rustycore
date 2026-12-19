@@ -527,7 +527,78 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16));
     assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::CancelScene as u16));
 
-    // 6. Not logged in skips PlayScene & scene allocation (delayed queue deferred).
+    // 6. Non-vehicle transport GUID is forwarded; vehicle flag suppresses it (`SceneMgr.cpp:66-67`).
+    let boat_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 176_231, 9);
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.gameplay_state_mut().transport = Some(wow_entities::PlayerTransportState {
+                guid: boat_guid,
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                orientation: 0.0,
+                seat: 0,
+                time: 0,
+                prev_time: None,
+                vehicle_id: None,
+            });
+        })
+        .unwrap();
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
+    let pkts = drain_packets(&send_rx);
+    let play_boat = pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlayScene as u16).unwrap();
+    let mut rb = WorldPacket::from_bytes(&play_boat.1);
+    let _ = (rb.read_int32(), rb.read_uint32(), rb.read_uint32(), rb.read_int32());
+    assert_eq!(rb.read_packed_guid().unwrap(), boat_guid);
+    let slot_boat = manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            p.unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .iter()
+                .find(|(_, a)| a.spell_id == 105_001)
+                .map(|(&s, _)| s)
+                .unwrap()
+        })
+        .unwrap();
+    with_cx!(cx => cx.remove_aura_like_cpp(slot_boat).unwrap());
+    let _ = drain_packets(&send_rx);
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| {
+            p.gameplay_state_mut().transport.as_mut().unwrap().vehicle_id = Some(444);
+        })
+        .unwrap();
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
+    let pkts = drain_packets(&send_rx);
+    let play_veh = pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlayScene as u16).unwrap();
+    let mut rv = WorldPacket::from_bytes(&play_veh.1);
+    let _ = (rv.read_int32(), rv.read_uint32(), rv.read_uint32(), rv.read_int32());
+    assert_eq!(rv.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+    let slot_veh = manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            p.unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .iter()
+                .find(|(_, a)| a.spell_id == 105_001)
+                .map(|(&s, _)| s)
+                .unwrap()
+        })
+        .unwrap();
+    with_cx!(cx => cx.remove_aura_like_cpp(slot_veh).unwrap());
+    let _ = drain_packets(&send_rx);
+
+    // 7. Not logged in skips PlayScene & scene allocation (delayed queue deferred).
     core.state = SessionState::Authed;
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
