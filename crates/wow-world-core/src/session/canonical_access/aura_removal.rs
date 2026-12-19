@@ -592,6 +592,46 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             })
             .unwrap_or_default()
     }
+
+    /// Apply or remove `(spell_category_id, aura_amount)` entries in the owned canonical `Player`'s
+    /// `category_cooldown_mods` (`Player::{Add,Remove}SpellCategoryCooldownMod`,
+    /// `Player.cpp:28597-28645`). Stores negated `mod_cooldown = -amount`, never erases on add,
+    /// and shift-removes on remove when `mod_cooldown + amount == 0` (`UpdateField.h:186-200`).
+    /// Returns `(player_guid, map_id, full_snapshot)` only when mutated, after dropping `MapManager`.
+    pub fn apply_category_cooldown_mods_like_cpp(
+        &self,
+        deltas: &[(i32, i32)],
+        apply: bool,
+    ) -> Option<(wow_core::ObjectGuid, u16, Vec<(i32, i32)>)> {
+        if deltas.is_empty() {
+            return None;
+        }
+        let snapshot = self.core.with_owned_player_mut_like_cpp(|player| {
+            let mods = &mut player.gameplay_state_mut().category_cooldown_mods;
+            let mut changed = false;
+            for &(spell_category_id, amount) in deltas {
+                let idx = mods.iter().position(|(id, _)| *id == spell_category_id);
+                if apply {
+                    match idx {
+                        Some(i) => mods[i].1 = mods[i].1.wrapping_sub(amount),
+                        None => mods.push((spell_category_id, amount.wrapping_neg())),
+                    }
+                    changed = true;
+                } else if let Some(i) = idx {
+                    let next = mods[i].1.wrapping_add(amount);
+                    if next == 0 {
+                        mods.remove(i);
+                    } else {
+                        mods[i].1 = next;
+                    }
+                    changed = true;
+                }
+            }
+            changed.then(|| mods.clone())
+        })??;
+        let guid = self.core.player_guid()?;
+        Some((guid, self.core.current_map_id, snapshot))
+    }
 }
 
 impl SessionCore {

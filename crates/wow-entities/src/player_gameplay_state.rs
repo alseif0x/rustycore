@@ -132,6 +132,9 @@ pub struct PlayerGameplayState {
     pub currencies_loaded_like_cpp: bool,
     pub spell_cooldowns: Vec<PlayerSpellCooldownRecord>,
     pub spell_charges: Vec<PlayerSpellChargeRecord>,
+    /// C++ `UF::ActivePlayerData::CategoryCooldownMods` (`Player.cpp:28597-28645`):
+    /// ordered `(spell_category_id, mod_cooldown)` pairs where `mod_cooldown` stores `-amount`.
+    pub category_cooldown_mods: Vec<(i32, i32)>,
     pub rest: PlayerRestState,
     /// C++ `CollectionMgr` state associated with this Player lifetime in the
     /// current single-character Session model. The account-wide persistence

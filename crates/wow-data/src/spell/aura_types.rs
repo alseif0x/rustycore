@@ -521,3 +521,11 @@ pub const SPELL_AURA_MOD_MAX_POWER: i32 = 418;
 pub const SPELL_AURA_PLAY_SCENE: i32 = 430;
 /// C++ `AuraType::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN` (`SpellAuraDefines.h:436`).
 pub const SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN: i32 = 341;
+/// C++ `AuraType::SPELL_AURA_MOD_CHARM` (`SpellAuraDefines.h:101`).
+pub const SPELL_AURA_MOD_CHARM: i32 = 6;
+/// C++ `AuraType::SPELL_AURA_MOD_FIXATE` (`SpellAuraDefines.h:223`).
+pub const SPELL_AURA_MOD_FIXATE: i32 = 128;
+/// C++ `AuraType::SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY` (`SpellAuraDefines.h:392`).
+pub const SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY: i32 = 297;
+/// C++ `AuraType::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY` (`SpellAuraDefines.h:393`).
+pub const SPELL_AURA_MOD_STUN_DISABLE_GRAVITY: i32 = 298;

@@ -598,6 +598,23 @@ impl WotlkAuraEffectSummaryLikeCpp {
             }
             aura_types::SPELL_AURA_MOD_CONFUSE => self.confused = true,
             aura_types::SPELL_AURA_MOD_FEAR => self.feared = true,
+            // Batch 23 (P2.106): remaining active MiscValue-free CC and threat-control auras
+            // (live `UNIT_STATE_*`, gravity, and threat lists remain owned by their subsystems).
+            aura_types::SPELL_AURA_MOD_CHARM => self.charmed = true,
+            aura_types::SPELL_AURA_MOD_TAUNT => self.taunted = true,
+            aura_types::SPELL_AURA_MOD_FIXATE => self.fixated = true,
+            aura_types::SPELL_AURA_MOD_STUN => self.stunned = true,
+            aura_types::SPELL_AURA_MOD_ROOT | aura_types::SPELL_AURA_MOD_ROOT_2 => {
+                self.rooted = true;
+            }
+            aura_types::SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY => {
+                self.rooted = true;
+                self.disable_gravity_aura = true;
+            }
+            aura_types::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY => {
+                self.stunned = true;
+                self.disable_gravity_aura = true;
+            }
             _ => {}
         }
     }

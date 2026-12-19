@@ -534,3 +534,294 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
     assert_eq!(active_scenes(&manager), 0);
 }
+
+#[test]
+fn p2_106_category_cooldown_mods_sync_negated_values_and_shift_remove() {
+    use wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN;
+    use wow_data::spell_db2::{
+        SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry,
+        SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
+        SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
+        SpellPowerStore, SpellShapeshiftStore,
+    };
+    use wow_data::{
+        DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, SpellEffectInfo, SpellInfo,
+    };
+    use wow_entities::TYPEID_ACTIVE_PLAYER;
+    use wow_map::MapKey;
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::update::{
+        ActivePlayerDataValuesUpdate, CategoryCooldownModValuesUpdate, PlayerDataValuesDeltaUpdate,
+        UpdateObject,
+    };
+    use wow_session::SessionConnection;
+    use wow_world_application::player_aura_application_cx_like_cpp;
+    use wow_world_core::session::state::SessionFixtures;
+    use wow_world_core::session::{
+        HubMut, SessionCatalogs, SessionCore, SessionState, SessionWorldConfig,
+    };
+    use wow_world_inventory::InventoryState;
+    use wow_world_loot::LootState;
+    use wow_world_quest::SessionQuestState;
+    use wow_world_spell::SessionSpellState;
+
+    let specs = [(106_001_i32, 8_i32, -1_500_i32), (106_002, 9, -500), (106_003, 8, 1_500)];
+    let mut spell_store = wow_world_test_support::spell_catalog::canonical_spell_store(
+        specs.iter().map(|&(id, _, _)| (id as u32, 0u8)),
+    );
+    let (mut categories, mut misc, mut db2_effects) = (Vec::new(), Vec::new(), Vec::new());
+    for (idx, (spell_id, cat_id, bp)) in specs.into_iter().enumerate() {
+        let row_id = (idx + 1) as u32;
+        spell_store.insert(
+            spell_id,
+            SpellInfo {
+                spell_id,
+                cast_time_ms: 0,
+                cooldown_ms: 0,
+                recovery_time_ms: 0,
+                effect_type: 6,
+                effect_base_points: bp,
+                effect_bonus_coefficient: 0.0,
+                aura_type: Some(SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN),
+                display_flags: 0,
+                requires_spell_focus: 0,
+                power_costs: Vec::new(),
+                effects: vec![SpellEffectInfo {
+                    effect_index: 0,
+                    effect: 6,
+                    effect_aura: SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN,
+                    effect_misc_value_1: cat_id,
+                    effect_base_points: bp,
+                    ..Default::default()
+                }],
+            },
+        );
+        categories.push(SpellCategoriesEntry {
+            id: row_id,
+            spell_id: spell_id as u32,
+            difficulty_id: 0,
+            category: 0,
+            defense_type: 0,
+            dispel_type: 0,
+            mechanic: 0,
+            prevention_type: 0,
+            start_recovery_category: 0,
+            charge_category: 0,
+        });
+        misc.push(SpellMiscEntry {
+            id: row_id,
+            spell_id: spell_id as u32,
+            difficulty_id: 0,
+            attributes: [0; 15],
+            casting_time_index: 0,
+            duration_index: 0,
+            range_index: 1,
+            school_mask: 1,
+            ..Default::default()
+        });
+        db2_effects.push(SpellEffectDb2Entry {
+            id: row_id,
+            spell_id: spell_id as u32,
+            difficulty_id: 0,
+            effect_index: 0,
+            effect: 6,
+            effect_aura: SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN as i16,
+            effect_amplitude: 0.0,
+            effect_attributes: 0,
+            effect_aura_period: 0,
+            effect_bonus_coefficient: 0.0,
+            effect_chain_amplitude: 0.0,
+            effect_chain_targets: 0,
+            effect_item_type: 0,
+            effect_mechanic: 0,
+            effect_points_per_resource: 0.0,
+            effect_pos_facing: 0.0,
+            effect_real_points_per_level: 0.0,
+            effect_trigger_spell: 0,
+            bonus_coefficient_from_ap: 0.0,
+            pvp_multiplier: 1.0,
+            coefficient: 0.0,
+            variance: 0.0,
+            resource_coefficient: 0.0,
+            group_size_base_points_coefficient: 0.0,
+            effect_base_points: bp,
+            effect_die_sides: 0,
+            effect_misc_value: [cat_id, 0],
+            effect_radius_index: [0; 2],
+            effect_spell_class_mask: [0; 4],
+            implicit_target: [1, 0],
+        });
+    }
+    let spell_store = Arc::new(spell_store.hydrate_effective_core_db2_like_cpp(
+        EffectiveCoreSpellDb2StoresLikeCpp::new(
+            SpellCategoriesStore::from_entries(categories),
+            SpellMiscStore::from_entries(misc),
+            SpellEffectDb2Store::from_entries(db2_effects),
+            SpellShapeshiftStore::from_entries([]),
+            SpellInterruptsStore::from_entries([]),
+            SpellCastTimesStore::from_entries([]),
+            SpellCooldownsStore::from_entries([]),
+            SpellCastingRequirementsStore::from_entries([]),
+            SpellPowerStore::from_entries([]),
+            SpellPowerDifficultyStore::from_entries([]),
+        ),
+    ));
+
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let guid = ObjectGuid::create_player(1, 10_601);
+    let handle = {
+        let mut mgr = manager.lock().unwrap();
+        mgr.create_world_map(0, 0);
+        let mut player = Box::new(Player::new(Some(1), false));
+        player.unit_mut().world_mut().object_mut().create(guid);
+        let h = mgr.install_detached_player_like_cpp(player).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO).unwrap();
+        h
+    };
+    let (_input, packet_rx) = flume::bounded(8);
+    let (send_tx, send_rx) = flume::unbounded();
+    let (command_tx, command_rx) = flume::bounded(8);
+    let mut core = SessionCore::new_for_world_session_like_cpp(
+        1,
+        "CatCdAura".into(),
+        0,
+        2,
+        2,
+        54261,
+        "enUS".into(),
+        command_tx,
+        command_rx,
+        SessionConnection::new(send_tx, packet_rx),
+        Vec::new(),
+    );
+    core.player_guid = Some(guid);
+    core.player_handle_like_cpp = Some(handle);
+    core.current_map_id = 0;
+    core.state = SessionState::LoggedIn;
+    core.canonical_map_manager = Some(Arc::clone(&manager));
+
+    let mut catalogs = SessionCatalogs::default();
+    catalogs.spell_catalogs.spell_store = Some(spell_store);
+    catalogs.difficulty_store = Some(Arc::new(DifficultyStore::from_entries([])));
+    let config = SessionWorldConfig::default();
+    let mut fixtures = SessionFixtures::default();
+    let mut spell_state = SessionSpellState::new_like_cpp();
+    let mut inventory = InventoryState::new_like_cpp();
+    let loot = LootState::new_like_cpp();
+    let quest_state = SessionQuestState::new();
+
+    let current_mods = || {
+        manager
+            .lock()
+            .unwrap()
+            .with_player_like_cpp(handle, |p| p.gameplay_state().category_cooldown_mods.clone())
+            .unwrap()
+    };
+    let slot_of = |sid: i32| {
+        manager
+            .lock()
+            .unwrap()
+            .with_player_like_cpp(handle, |p| {
+                p.unit()
+                    .subsystems()
+                    .auras
+                    .runtime_applications_like_cpp()
+                    .iter()
+                    .find(|(_, a)| a.spell_id == sid)
+                    .map(|(&s, _)| s)
+                    .unwrap()
+            })
+            .unwrap()
+    };
+    let expected_payload = |entries: &[(i32, i32)]| {
+        let mut active = ActivePlayerDataValuesUpdate::default();
+        active.active_player_data_mask[0] = (1 << 0) | (1 << 18);
+        active.category_cooldown_mods = entries
+            .iter()
+            .map(|&(spell_category_id, mod_cooldown)| CategoryCooldownModValuesUpdate {
+                spell_category_id,
+                mod_cooldown,
+            })
+            .collect();
+        UpdateObject::full_player_values_update(
+            guid,
+            0,
+            PlayerDataValuesDeltaUpdate {
+                changed_object_type_mask: 1 << TYPEID_ACTIVE_PLAYER,
+                active_player_data: Some(active),
+                ..Default::default()
+            },
+        )
+        .to_bytes()[2..]
+            .to_vec()
+    };
+    macro_rules! with_cx {
+        ($cx:ident => $body:expr) => {{
+            let hub = HubMut {
+                core: &mut core,
+                catalogs: &catalogs,
+                config: &config,
+                fixtures: &mut fixtures,
+            };
+            let mut $cx = player_aura_application_cx_like_cpp(
+                hub,
+                &mut spell_state,
+                &mut inventory,
+                &loot,
+                &quest_state,
+                false,
+            );
+            $body
+        }};
+    }
+
+    // 1. Apply -1500 ms -> stores negated +1500 and emits UpdateObject after AuraUpdate.
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_001, guid, 10_000, 1, 1).unwrap());
+    assert_eq!(current_mods(), vec![(8, 1_500)]);
+    let pkts = drain_packets(&send_rx);
+    assert_eq!(
+        pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
+        vec![ServerOpcodes::AuraUpdate as u16, ServerOpcodes::UpdateObject as u16]
+    );
+    assert_eq!(pkts[1].1, expected_payload(&[(8, 1_500)]));
+
+    // 2. Refresh is a no-op (`AURA_EFFECT_HANDLE_REAL` only).
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_001, guid, 10_000, 1, 1).unwrap());
+    assert_eq!(current_mods(), vec![(8, 1_500)]);
+    assert!(!drain_packets(&send_rx).iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+
+    // 3. Apply cat 9 (-500) and cat 8 (+1500): add does NOT erase 0 (`Player.cpp:28618`).
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_002, guid, 10_000, 1, 1).unwrap());
+    let _ = drain_packets(&send_rx);
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_003, guid, 10_000, 1, 1).unwrap());
+    assert_eq!(current_mods(), vec![(8, 0), (9, 500)]);
+    let pkts = drain_packets(&send_rx);
+    assert_eq!(pkts.last().unwrap().1, expected_payload(&[(8, 0), (9, 500)]));
+
+    // 4. Remove cat 8 (+1500) -> 0 + 1500 = 1500; remove cat 8 (-1500) -> shift-removes index 0 leaving [(9, 500)].
+    let s3 = slot_of(106_003);
+    with_cx!(cx => cx.remove_aura_like_cpp(s3).unwrap());
+    assert_eq!(current_mods(), vec![(8, 1_500), (9, 500)]);
+    let _ = drain_packets(&send_rx);
+
+    let s1 = slot_of(106_001);
+    with_cx!(cx => cx.remove_aura_like_cpp(s1).unwrap());
+    assert_eq!(current_mods(), vec![(9, 500)]);
+    let pkts = drain_packets(&send_rx);
+    let aura_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16).unwrap();
+    let upd_pos = pkts.iter().position(|(op, _)| *op == ServerOpcodes::UpdateObject as u16).unwrap();
+    assert!(aura_pos < upd_pos);
+    assert_eq!(pkts[upd_pos].1, expected_payload(&[(9, 500)]));
+
+    // 5. Remove final aura -> empty dynamic field payload.
+    let s2 = slot_of(106_002);
+    with_cx!(cx => cx.remove_aura_like_cpp(s2).unwrap());
+    assert!(current_mods().is_empty());
+    assert_eq!(drain_packets(&send_rx).last().unwrap().1, expected_payload(&[]));
+
+    // 6. Not logged in still mutates canonical state without emitting UpdateObject.
+    core.state = SessionState::Authed;
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(106_001, guid, 10_000, 1, 1).unwrap());
+    assert_eq!(current_mods(), vec![(8, 1_500)]);
+    assert!(!drain_packets(&send_rx).iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+}

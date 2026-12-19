@@ -471,6 +471,27 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     single_pacify.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_SILENCE, 0);
     assert!(single_pacify.silenced);
 
+    // Batch 23 (P2.106): CC and threat-control state booleans.
+    for aura in [
+        aura_types::SPELL_AURA_MOD_CHARM,
+        aura_types::SPELL_AURA_MOD_TAUNT,
+        aura_types::SPELL_AURA_MOD_FIXATE,
+        aura_types::SPELL_AURA_MOD_STUN,
+        aura_types::SPELL_AURA_MOD_ROOT,
+    ] {
+        s.observe_effect_like_cpp(aura, 0);
+    }
+    assert!(s.charmed && s.taunted && s.fixated && s.stunned && s.rooted && !s.disable_gravity_aura);
+    let mut root2 = WotlkAuraEffectSummaryLikeCpp::default();
+    root2.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ROOT_2, 0);
+    assert!(root2.rooted && !root2.disable_gravity_aura);
+    let mut root_grav = WotlkAuraEffectSummaryLikeCpp::default();
+    root_grav.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY, 0);
+    assert!(root_grav.rooted && root_grav.disable_gravity_aura && !root_grav.stunned);
+    let mut stun_grav = WotlkAuraEffectSummaryLikeCpp::default();
+    stun_grav.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY, 0);
+    assert!(stun_grav.stunned && stun_grav.disable_gravity_aura && !stun_grav.rooted);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
