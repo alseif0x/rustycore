@@ -80,6 +80,8 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
     pub quest_store: Option<Arc<wow_data::quest::QuestStore>>,
     pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
+    pub spell_x_spell_visual_store: Option<Arc<wow_data::SpellXSpellVisualStore>>,
+    pub difficulty_store: Option<Arc<wow_data::DifficultyStore>>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -114,6 +116,8 @@ impl Default for CreatureTextCatalogsLikeCpp {
             area_table_store: None,
             quest_store: None,
             taxi_network_catalog: None,
+            spell_x_spell_visual_store: None,
+            difficulty_store: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -159,6 +163,8 @@ impl CreatureTextCatalogsLikeCpp {
             area_table_store: None,
             quest_store: None,
             taxi_network_catalog: None,
+            spell_x_spell_visual_store: None,
+            difficulty_store: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -308,6 +314,17 @@ impl CreatureTextCatalogsLikeCpp {
         taxi_network_catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>,
     ) -> Self {
         self.taxi_network_catalog = Some(taxi_network_catalog);
+        self
+    }
+
+    #[must_use]
+    pub fn with_spell_visual_stores_like_cpp(
+        mut self,
+        spell_x_spell_visual_store: Arc<wow_data::SpellXSpellVisualStore>,
+        difficulty_store: Arc<wow_data::DifficultyStore>,
+    ) -> Self {
+        self.spell_x_spell_visual_store = Some(spell_x_spell_visual_store);
+        self.difficulty_store = Some(difficulty_store);
         self
     }
 

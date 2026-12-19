@@ -57,15 +57,22 @@ pub(crate) fn create_remaining_wotlk_instance_script_like_cpp(
             &[(0, 2030), (1, 2027), (2, 2029), (3, 2028)],
             &[(192_173, 2, Done), (192_174, 3, Done)],
         )),
-        // The Oculus (578) — instance_oculus.cpp
-        INSTANCE_MAP_THE_OCULUS_LIKE_CPP => Some(build_from_table_like_cpp(
-            map_id,
-            instance_id,
-            b"OC",
-            4,
-            &[(0, 528), (1, 530), (2, 532), (3, 534)],
-            &[(193_995, 0, Done)],
-        )),
+        // The Oculus (578) — instance_oculus.cpp (`DungeonEncounterData` multi-difficulty IDs)
+        INSTANCE_MAP_THE_OCULUS_LIKE_CPP => {
+            let mut script = build_from_table_like_cpp(
+                map_id,
+                instance_id,
+                b"OC",
+                4,
+                &[],
+                &[(193_995, 0, Done)],
+            );
+            script.bind_dungeon_encounters_like_cpp(0, [528, 529, 2016, 0]);
+            script.bind_dungeon_encounters_like_cpp(1, [530, 531, 2015, 0]);
+            script.bind_dungeon_encounters_like_cpp(2, [532, 533, 2014, 0]);
+            script.bind_dungeon_encounters_like_cpp(3, [534, 535, 2013, 0]);
+            Some(script)
+        }
         // The Culling of Stratholme (595) — instance_culling_of_stratholme.cpp
         INSTANCE_MAP_CULLING_OF_STRATHOLME_LIKE_CPP => Some(build_from_table_like_cpp(
             map_id,

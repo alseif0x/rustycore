@@ -431,12 +431,46 @@ fn build_flight_segments_like_cpp(
     Some((segments, total_cost, first_cost))
 }
 
+fn taxi_path_nodes_from_entries_like_cpp(raw: &[wow_data::TaxiPathNodeEntry]) -> Vec<TaxiPathNode> {
+    raw.iter()
+        .map(|pn| TaxiPathNode {
+            id: pn.id,
+            path_id: pn.path_id,
+            node_index: pn.node_index,
+            continent_id: pn.continent_id,
+            position: Position::new(pn.loc.x, pn.loc.y, pn.loc.z, 0.0),
+            flags: pn.flags as u32,
+            delay_ms: pn.delay.saturating_mul(1000),
+            arrival_event_id: pn.arrival_event_id,
+            departure_event_id: pn.departure_event_id,
+        })
+        .collect()
+}
+
 fn launch_flight_spline_from_segments_like_cpp(
     hub: &mut HubMut<'_>,
     route_nodes: &[u32],
     segments: &[TaxiPathSegment],
     mount_display_id: u32,
     discount: f32,
+) -> bool {
+    launch_flight_spline_from_segments_with_start_like_cpp(
+        hub,
+        route_nodes,
+        segments,
+        mount_display_id,
+        discount,
+        0,
+    )
+}
+
+fn launch_flight_spline_from_segments_with_start_like_cpp(
+    hub: &mut HubMut<'_>,
+    route_nodes: &[u32],
+    segments: &[TaxiPathSegment],
+    mount_display_id: u32,
+    discount: f32,
+    start_node: u32,
 ) -> bool {
     let Some(player_guid) = hub.shared().core.player_guid() else {
         return false;
@@ -447,7 +481,7 @@ fn launch_flight_spline_from_segments_like_cpp(
     let map_id = hub.shared().core.player_map_id_like_cpp();
 
     let mut generator = FlightPathMovementGenerator::new();
-    generator.load_path_from_segments_like_cpp(segments, discount, 0);
+    generator.load_path_from_segments_like_cpp(segments, discount, start_node);
     let FlightMovementAction::Launch { launch, .. } = generator.initialize_like_cpp(player_pos)
     else {
         return false;
@@ -760,20 +794,7 @@ pub fn activate_taxi_path_on_player_like_cpp(
     if raw_nodes.len() < 2 {
         return None;
     }
-    let nodes: Vec<TaxiPathNode> = raw_nodes
-        .iter()
-        .map(|node| TaxiPathNode {
-            id: node.id,
-            path_id: node.path_id,
-            node_index: node.node_index,
-            continent_id: node.continent_id,
-            position: Position::new(node.loc.x, node.loc.y, node.loc.z, 0.0),
-            flags: node.flags as u32,
-            delay_ms: node.delay.saturating_mul(1000),
-            arrival_event_id: node.arrival_event_id,
-            departure_event_id: node.departure_event_id,
-        })
-        .collect();
+    let nodes = taxi_path_nodes_from_entries_like_cpp(raw_nodes);
     let segments = [TaxiPathSegment::new(taxi_path_id, 0, nodes)];
     let player_pos = player.unit().world().position();
     let player_guid = player.guid();
@@ -881,4 +902,81 @@ pub fn activate_taxi_path_on_player_like_cpp(
     .to_bytes();
 
     Some((values_bytes, monster_move_bytes))
+}
+
+/// C++ `Player::ContinueTaxiFlight` (`Player.cpp:22026-22074`): restarts an interrupted
+/// taxi segment from the first same-map node `i >= 1` where
+/// `dist_sq(player, node[i]) + dist_sq(player, node[i-1]) < dist_sq(node[i-1], node[i])`.
+pub fn continue_taxi_flight_like_cpp(
+    hub: &mut HubMut<'_>,
+    source_node: u32,
+    dest_node: u32,
+) -> bool {
+    if source_node == 0 || dest_node == 0 {
+        return false;
+    }
+    let Some(catalog) = hub.shared().catalogs.taxi_network_catalog.clone() else {
+        return false;
+    };
+    let Some((path_id, cost)) = catalog.get_taxi_path_like_cpp(source_node, dest_node) else {
+        return false;
+    };
+    let raw_nodes = catalog.path_nodes_like_cpp(path_id);
+    if raw_nodes.len() < 2 {
+        return false;
+    }
+    let Some(player_pos) = hub.shared().player_position_like_cpp() else {
+        return false;
+    };
+    let map_id = hub.shared().core.player_map_id_like_cpp();
+    let dist_sq = |a: Position, b: wow_data::Db2Position3| {
+        let (dx, dy, dz) = (a.x - b.x, a.y - b.y, a.z - b.z);
+        dx * dx + dy * dy + dz * dz
+    };
+    let mut start_node = 0u32;
+    let mut dist_next = dist_sq(player_pos, raw_nodes[0].loc);
+    for i in 1..raw_nodes.len() {
+        let (node, prev) = (&raw_nodes[i], &raw_nodes[i - 1]);
+        if node.continent_id != map_id {
+            continue;
+        }
+        let dist_prev = dist_next;
+        dist_next = dist_sq(player_pos, node.loc);
+        let (dx, dy, dz) = (
+            node.loc.x - prev.loc.x,
+            node.loc.y - prev.loc.y,
+            node.loc.z - prev.loc.z,
+        );
+        if dist_next + dist_prev < (dx * dx + dy * dy + dz * dz) {
+            start_node = i as u32;
+            break;
+        }
+    }
+    let is_alliance = player_is_alliance_like_cpp(hub.shared());
+    let player_class = hub
+        .shared()
+        .core
+        .with_owned_player_like_cpp(|p| p.unit().data().class_id)
+        .unwrap_or(0);
+    let mount_display_id = resolve_taxi_mount_display_id_like_cpp(
+        hub.shared(),
+        &catalog,
+        source_node,
+        is_alliance,
+        player_class,
+        0,
+    );
+    let segments = [TaxiPathSegment::new(
+        path_id,
+        cost,
+        taxi_path_nodes_from_entries_like_cpp(raw_nodes),
+    )];
+    launch_flight_spline_from_segments_with_start_like_cpp(
+        hub,
+        &[source_node, dest_node],
+        &segments,
+        mount_display_id,
+        1.0,
+        start_node,
+    )
 }

@@ -111,8 +111,8 @@ pub async fn handle_df_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>(
 ///    `TeleportTo` fails.
 ///
 /// Bounded notes: fatigue mirror timer (`EXHAUSTION = 4`) is not yet modeled on
-/// `Player`; return-point mount/taxi delayed restore flags (`DELAYED_BG_*`) are
-/// stored in `bg_entry_point` for future post-worldport restore wiring.
+/// `Player`; return-point mount/taxi delayed restore flags (`DELAYED_BG_MOUNT_RESTORE`,
+/// `DELAYED_BG_TAXI_RESTORE`) are scheduled on exit and executed on worldport/near-teleport completion.
 pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>(
     host: &mut H,
     lfg_dungeons: Option<&LfgDungeonStoreLikeCpp>,
@@ -166,13 +166,19 @@ pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>
         if prep.gates.current_map_id == dungeon.map
             && let Some(ret) = prep.return_location
         {
-            return teleport_to_with_options_checked(
+            let ok = teleport_to_with_options_checked(
                 host,
                 ret.map_id,
                 ret.position,
                 TELE_TO_NONE_LIKE_CPP,
             )
             .await;
+            if !ok {
+                host.core()
+                    .player_group_owner_access_like_cpp()
+                    .clear_delayed_bg_restore_operations_like_cpp();
+            }
+            return ok;
         }
         return false;
     }

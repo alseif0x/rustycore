@@ -111,6 +111,8 @@ pub struct PlayerGameplayState {
     pub damage_control: PlayerDamageControlStateLikeCpp,
     pub resurrection: PlayerResurrectionStateLikeCpp,
     pub teleport: PlayerTeleportStateLikeCpp,
+    /// C++ `Player::m_DelayedOperations` bitmask (`Player.h:883-892`).
+    pub delayed_operations: u32,
     /// C++ `Player::m_homebind` / `m_homebindAreaId`.
     pub homebind: Option<PlayerHomebindLikeCpp>,
     /// C++ `Player::m_cinematic`, `m_movie` and the active `CinematicMgr`

@@ -193,7 +193,7 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
 
     // Re-start for global registry tick + door-guid smart inst data helper.
     let _ = script.trigger_game_event_like_cpp(20_001, Some(p1), &[], Some(&catalog));
-    script.bosses[1].dungeon_encounter_id = Some(1118);
+    script.bind_dungeon_encounter_like_cpp(1, 1118);
     let save_before = script.serialize_save_data_like_cpp();
     script.set_guid_data_like_cpp(7, p1);
     assert_eq!(script.get_guid_data_like_cpp(7), Some(p1));
@@ -201,29 +201,29 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
     instance_script_register_like_cpp(script);
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 3, 99, false),
-        Some((Vec::new(), None, false, false))
+        Some((Vec::new(), [0; 4], false, false))
     );
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 1, true),
-        Some((vec![(door_guid, false)], None, false, true))
+        Some((vec![(door_guid, false)], [0; 4], false, true))
     );
     assert!(instance_script_initialize_combat_resurrections_like_cpp(533, 9876, 1, 540_000));
     let cres = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
     assert_eq!((cres.charges(), cres.timer_ms(), cres.timer_started()), (1, 540_000, true));
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 3, true),
-        Some((vec![(door_guid, true)], None, true, false))
+        Some((vec![(door_guid, true)], [0; 4], true, false))
     );
     let cres_after = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
     assert_eq!((cres_after.charges(), cres_after.timer_ms(), cres_after.timer_started()), (0, 0, false));
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), Some(1118), true, false))
+        Some((Vec::new(), [1118, 0, 0, 0], true, false))
     );
-    // Duplicate Done returns None for completed_dungeon_encounter (transitioned == false).
+    // Duplicate Done returns zero encounter array (transitioned == false).
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
-        Some((Vec::new(), None, false, false))
+        Some((Vec::new(), [0; 4], false, false))
     );
     assert!(instance_script_set_guid_data_like_cpp(533, 9876, 9, p2));
     assert_eq!(instance_script_get_guid_data_like_cpp(533, 9876, 9), Some(p2));

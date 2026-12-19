@@ -341,8 +341,9 @@ pub use player::{
     represented_total_avg_equipment_slot_candidates_like_cpp,
 };
 pub use player_bg_entry_point::{
-    PlayerBattlegroundEntryPointLikeCpp, capture_battleground_entry_point_like_cpp,
-    resolve_battleground_entry_point_for_return_like_cpp,
+    DELAYED_BG_GROUP_RESTORE_LIKE_CPP, DELAYED_BG_MOUNT_RESTORE_LIKE_CPP,
+    DELAYED_BG_TAXI_RESTORE_LIKE_CPP, PlayerBattlegroundEntryPointLikeCpp,
+    capture_battleground_entry_point_like_cpp, resolve_battleground_entry_point_for_return_like_cpp,
 };
 pub use player_scene::{
     ActivePlayerSceneLikeCpp, DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp,

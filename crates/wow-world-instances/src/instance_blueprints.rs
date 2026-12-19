@@ -110,15 +110,22 @@ pub fn create_wotlk_instance_script_like_cpp(
             &[(0, 2026), (1, 2024), (2, 2025)],
             &[(186_756, 2, Done), (186_694, 2, Done)],
         )),
-        // The Nexus (576) — instance_nexus.cpp / nexus.h
-        INSTANCE_MAP_THE_NEXUS_LIKE_CPP => Some(build_from_table_like_cpp(
-            map_id,
-            instance_id,
-            b"NEX",
-            5,
-            &[(0, 519), (1, 520), (2, 522), (3, 524), (4, 526)],
-            &[],
-        )),
+        // The Nexus (576) — instance_nexus.cpp / nexus.h (`DungeonEncounterData` multi-difficulty IDs)
+        INSTANCE_MAP_THE_NEXUS_LIKE_CPP => {
+            let mut script = build_from_table_like_cpp(
+                map_id,
+                instance_id,
+                b"NEX",
+                5,
+                &[(0, 519)],
+                &[],
+            );
+            script.bind_dungeon_encounters_like_cpp(1, [520, 521, 2010, 0]);
+            script.bind_dungeon_encounters_like_cpp(2, [522, 523, 2009, 0]);
+            script.bind_dungeon_encounters_like_cpp(3, [524, 525, 2012, 0]);
+            script.bind_dungeon_encounters_like_cpp(4, [526, 527, 2011, 0]);
+            Some(script)
+        }
         // Naxxramas (533) — instance_naxxramas.cpp / naxxramas.h
         INSTANCE_MAP_NAXXRAMAS_LIKE_CPP => Some(build_from_table_like_cpp(
             map_id,

@@ -37,7 +37,7 @@ const MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP: usize = 1024;
 static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<Mutex<VecDeque<PendingBossEncounterActionLikeCpp>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
-static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, u32)>>> =
+static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, [u32; 4])>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
 static PENDING_ENDED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32)>>> =
@@ -103,20 +103,34 @@ pub fn push_pending_completed_dungeon_encounter_like_cpp(
     instance_id: u32,
     dungeon_encounter_id: u32,
 ) {
-    if instance_id == 0 || dungeon_encounter_id == 0 {
+    push_pending_completed_dungeon_encounters_like_cpp(
+        map_id,
+        instance_id,
+        [dungeon_encounter_id, 0, 0, 0],
+    );
+}
+
+/// Queue a newly completed `(map_id, instance_id, dungeon_encounter_ids)` (`BossInfo::DungeonEncounters[4]`)
+/// so downstream criteria, `SMSG_BOSS_KILL`, and LFG `OnDungeonEncounterDone` can resolve all difficulty IDs.
+pub fn push_pending_completed_dungeon_encounters_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    dungeon_encounter_ids: [u32; 4],
+) {
+    if instance_id == 0 || !dungeon_encounter_ids.iter().any(|&id| id != 0) {
         return;
     }
     if let Ok(mut guard) = PENDING_COMPLETED_DUNGEON_ENCOUNTERS.lock() {
         if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
             let _ = guard.pop_front();
         }
-        guard.push_back((map_id, instance_id, dungeon_encounter_id));
+        guard.push_back((map_id, instance_id, dungeon_encounter_ids));
     }
 }
 
-/// Drain every queued completed dungeon encounter in FIFO order.
+/// Drain every queued completed dungeon encounter `(map_id, instance_id, [u32; 4])` in FIFO order.
 #[must_use]
-pub fn drain_pending_completed_dungeon_encounters_like_cpp() -> Vec<(u16, u32, u32)> {
+pub fn drain_pending_completed_dungeon_encounters_like_cpp() -> Vec<(u16, u32, [u32; 4])> {
     PENDING_COMPLETED_DUNGEON_ENCOUNTERS
         .lock()
         .ok()
@@ -448,7 +462,10 @@ mod tests {
         push_pending_completed_dungeon_encounter_like_cpp(map_id, instance_id, 1119);
         assert_eq!(
             drain_pending_completed_dungeon_encounters_like_cpp(),
-            vec![(map_id, instance_id, 1118), (map_id, instance_id, 1119)]
+            vec![
+                (map_id, instance_id, [1118, 0, 0, 0]),
+                (map_id, instance_id, [1119, 0, 0, 0]),
+            ]
         );
         assert!(drain_pending_completed_dungeon_encounters_like_cpp().is_empty());
 

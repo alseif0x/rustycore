@@ -117,6 +117,7 @@ impl MovementHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession 
                             .kick("near-teleport resurrection continuation did not complete");
                     }
                 }
+                let _ = wow_world_spell::process_delayed_bg_restore_operations_like_cpp(self);
             }
         })
     }

@@ -291,6 +291,8 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                         &executed_casts,
                         recipients,
                         &recipient_phases,
+                        catalogs.spell_x_spell_visual_store.as_deref(),
+                        catalogs.difficulty_store.as_deref(),
                         &mut deliveries,
                     );
                 }

@@ -105,20 +105,13 @@ pub struct InstanceDoorRuleLikeCpp {
     pub behavior: EncounterDoorBehaviorLikeCpp,
 }
 
-/// Per-boss runtime entry inside `InstanceScriptStateLikeCpp`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Per-boss runtime entry inside `InstanceScriptStateLikeCpp` (`BossInfo`, `InstanceScript.h:89-94`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct InstanceBossInfoLikeCpp {
     pub state: EncounterStateLikeCpp,
     pub dungeon_encounter_id: Option<u32>,
-}
-
-impl Default for InstanceBossInfoLikeCpp {
-    fn default() -> Self {
-        Self {
-            state: EncounterStateLikeCpp::NotStarted,
-            dungeon_encounter_id: None,
-        }
-    }
+    /// Up to 4 difficulty-scoped `DungeonEncounter.ID` values (`BossInfo::DungeonEncounters[4]`).
+    pub dungeon_encounter_ids: [u32; 4],
 }
 
 /// Outcome returned by [`InstanceScriptStateLikeCpp::set_boss_state_like_cpp`].
@@ -127,6 +120,7 @@ pub struct SetBossStateOutcomeLikeCpp {
     pub transitioned: bool,
     pub new_state: EncounterStateLikeCpp,
     pub dungeon_encounter_completed: Option<u32>,
+    pub dungeon_encounters_completed: [u32; 4],
     /// Door GameObject entries affected by this boss with their new open state (`true = GO_STATE_ACTIVE`, `false = GO_STATE_READY`).
     pub door_states: Vec<(u32, bool)>,
 }
@@ -318,8 +312,13 @@ impl InstanceScriptStateLikeCpp {
     }
 
     pub fn bind_dungeon_encounter_like_cpp(&mut self, boss_id: u32, dungeon_encounter_id: u32) {
+        self.bind_dungeon_encounters_like_cpp(boss_id, [dungeon_encounter_id, 0, 0, 0]);
+    }
+
+    pub fn bind_dungeon_encounters_like_cpp(&mut self, boss_id: u32, ids: [u32; 4]) {
         if let Some(boss) = self.bosses.get_mut(boss_id as usize) {
-            boss.dungeon_encounter_id = Some(dungeon_encounter_id);
+            boss.dungeon_encounter_ids = ids;
+            boss.dungeon_encounter_id = ids.iter().copied().find(|&id| id != 0);
         }
     }
 
@@ -395,6 +394,7 @@ impl InstanceScriptStateLikeCpp {
                 transitioned: false,
                 new_state: EncounterStateLikeCpp::NotStarted,
                 dungeon_encounter_completed: None,
+                dungeon_encounters_completed: [0; 4],
                 door_states: Vec::new(),
             };
         };
@@ -406,6 +406,7 @@ impl InstanceScriptStateLikeCpp {
                 transitioned: false,
                 new_state,
                 dungeon_encounter_completed: None,
+                dungeon_encounters_completed: [0; 4],
                 door_states: Vec::new(),
             };
         }
@@ -417,27 +418,35 @@ impl InstanceScriptStateLikeCpp {
                 transitioned: false,
                 new_state: current,
                 dungeon_encounter_completed: None,
+                dungeon_encounters_completed: [0; 4],
                 door_states: Vec::new(),
             };
         }
 
-        let dungeon_encounter_completed = match new_state {
+        let (dungeon_encounter_completed, dungeon_encounters_completed) = match new_state {
             EncounterStateLikeCpp::InProgress => {
                 self.combat_res_charges = 1;
                 self.combat_resurrections.initialize_like_cpp(1, 0);
-                None
+                (None, [0; 4])
             }
             EncounterStateLikeCpp::Fail => {
                 self.combat_res_charges = 0;
                 self.combat_resurrections.reset_like_cpp();
-                None
+                (None, [0; 4])
             }
             EncounterStateLikeCpp::Done => {
                 self.combat_res_charges = 0;
                 self.combat_resurrections.reset_like_cpp();
-                boss.dungeon_encounter_id
+                let ids = if boss.dungeon_encounter_ids.iter().any(|&id| id != 0) {
+                    boss.dungeon_encounter_ids
+                } else if let Some(id) = boss.dungeon_encounter_id {
+                    [id, 0, 0, 0]
+                } else {
+                    [0; 4]
+                };
+                (boss.dungeon_encounter_id, ids)
             }
-            _ => None,
+            _ => (None, [0; 4]),
         };
         boss.state = new_state;
 
@@ -456,6 +465,7 @@ impl InstanceScriptStateLikeCpp {
             transitioned: true,
             new_state,
             dungeon_encounter_completed,
+            dungeon_encounters_completed,
             door_states,
         }
     }
@@ -762,7 +772,7 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
     field: u32,
     data: u32,
     is_boss_state: bool,
-) -> Option<(Vec<(ObjectGuid, bool)>, Option<u32>, bool, bool)> {
+) -> Option<(Vec<(ObjectGuid, bool)>, [u32; 4], bool, bool)> {
     let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
     let script = reg.get_mut(&(map_id, instance_id))?;
     if is_boss_state {
@@ -776,17 +786,14 @@ pub fn instance_script_apply_smart_inst_data_with_door_guids_like_cpp(
                 }
             }
         }
-        let completed = outcome
-            .transitioned
-            .then_some(outcome.dungeon_encounter_completed)
-            .flatten();
+        let completed = if outcome.transitioned { outcome.dungeon_encounters_completed } else { [0; 4] };
         let ended = outcome.transitioned
             && matches!(state, EncounterStateLikeCpp::Fail | EncounterStateLikeCpp::Done);
         let started = outcome.transitioned && state == EncounterStateLikeCpp::InProgress;
         Some((updates, completed, ended, started))
     } else {
         script.set_data_like_cpp(field, data);
-        Some((Vec::new(), None, false, false))
+        Some((Vec::new(), [0; 4], false, false))
     }
 }
 

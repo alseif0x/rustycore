@@ -75,7 +75,7 @@ pub use aura_session::{
     trigger_auras_proc_on_event_with_clock_and_roller_like_cpp,
     trigger_creature_melee_taken_proc_like_cpp, trigger_melee_proc_on_player_session_like_cpp,
     trigger_player_jump_proc_like_cpp, trigger_player_melee_swings_proc_like_cpp,
-    update_player_collision_height_like_cpp,
+    process_delayed_bg_restore_operations_like_cpp, update_player_collision_height_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{
