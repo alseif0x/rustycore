@@ -408,30 +408,34 @@ impl crate::session::HubRef<'_> {
     /// 256 complex update-field slots, so serialize their complete coherent
     /// image instead of leaving the client on its pre-purchase ranks.
     pub fn send_complete_player_skill_values_update_like_cpp(&self) {
+        let (perm_bonuses, temp_bonuses) = self.resolved_player_skill_aura_bonuses_like_cpp();
         #[cfg(any(test, feature = "test-fixtures"))]
-        self.core
-            .send_complete_player_skill_values_update_with_inputs_like_cpp(
-                self.catalogs.skill_store(),
-                self.catalogs.skill_line_store(),
-                self.catalogs.skill_tiers_store(),
-                (
-                    &self
-                        .fixtures
-                        .progression
-                        .player_skill_test_fixture_like_cpp
-                        .player_skill_records_like_cpp,
-                    &self.fixtures.identity.player_race,
-                    &self.fixtures.identity.player_class,
-                    &self.fixtures.identity.player_level,
-                ),
-            );
+        let publication = publication::SkillValuesPublicationCxLikeCpp::new(
+            self.core,
+            self.catalogs.skill_store(),
+            self.catalogs.skill_line_store(),
+            self.catalogs.skill_tiers_store(),
+            (
+                &self
+                    .fixtures
+                    .progression
+                    .player_skill_test_fixture_like_cpp
+                    .player_skill_records_like_cpp,
+                &self.fixtures.identity.player_race,
+                &self.fixtures.identity.player_class,
+                &self.fixtures.identity.player_level,
+            ),
+        );
         #[cfg(not(any(test, feature = "test-fixtures")))]
-        self.core
-            .send_complete_player_skill_values_update_with_inputs_like_cpp(
-                self.catalogs.skill_store(),
-                self.catalogs.skill_line_store(),
-                self.catalogs.skill_tiers_store(),
-            );
+        let publication = publication::SkillValuesPublicationCxLikeCpp::new(
+            self.core,
+            self.catalogs.skill_store(),
+            self.catalogs.skill_line_store(),
+            self.catalogs.skill_tiers_store(),
+        );
+        publication
+            .with_skill_aura_bonuses_like_cpp(&perm_bonuses, &temp_bonuses)
+            .send_like_cpp();
     }
 
     pub fn resolved_player_skill_max_value_like_cpp(&self, skill_id: u16) -> Option<u16> {

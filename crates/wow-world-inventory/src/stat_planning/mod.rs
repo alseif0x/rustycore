@@ -108,7 +108,7 @@ mod tests {
     use wow_data::spell::aura_types::{
         SPELL_AURA_MOD_BASE_RESISTANCE_PCT, SPELL_AURA_MOD_BONUS_ARMOR,
         SPELL_AURA_MOD_BONUS_ARMOR_PCT, SPELL_AURA_MOD_RATING, SPELL_AURA_MOD_RATING_PCT,
-        SPELL_AURA_MOD_STAT, SPELL_AURA_MOD_STAT_BONUS_PCT,
+        SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, SPELL_AURA_MOD_STAT, SPELL_AURA_MOD_STAT_BONUS_PCT,
     };
     use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
     use wow_data::{
@@ -184,6 +184,9 @@ mod tests {
         spells.insert(707, mk_spell(707, SPELL_AURA_MOD_STAT_BONUS_PCT, 9, 500));
         spells.insert(708, mk_spell(708, SPELL_AURA_MOD_STAT, 0, 25));
         spells.insert(709, mk_spell(709, SPELL_AURA_MOD_STAT, -1, -5));
+        // +30% and +10% multiplicative SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT (150) -> 1.43x.
+        spells.insert(710, mk_spell(710, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 30));
+        spells.insert(711, mk_spell(711, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 10));
 
         player.insert_player_visible_aura_like_cpp(mk_aura(0, 701, 50));
         player.insert_player_visible_aura_like_cpp(mk_aura(1, 702, 20));
@@ -194,6 +197,8 @@ mod tests {
         player.insert_player_visible_aura_like_cpp(mk_aura(6, 707, 500));
         player.insert_player_visible_aura_like_cpp(mk_aura(7, 708, 25));
         player.insert_player_visible_aura_like_cpp(mk_aura(8, 709, -5));
+        player.insert_player_visible_aura_like_cpp(mk_aura(9, 710, 30));
+        player.insert_player_visible_aura_like_cpp(mk_aura(10, 711, 10));
 
         let stats_store = PlayerStatsStore::from_entries([(
             (1, 1, 1),
@@ -260,6 +265,8 @@ mod tests {
         gear.stats[0] = 50; // Strength: 50 * 120% = 60 + create(100) + aura(25 - 5) = 180; pos_buff = 85, neg_buff = -5
         gear.combat_ratings[5] = 100; // (100 + 50) * 1.2 = 180 rating -> 18.0% hit + 7.5% base = 25.5%
         gear.armor = 100; // BASE_VALUE = 100 + 200 = 300; * 1.5 = 450; + agi(50 - 5 = 45)*2 = 540; * 1.1 = 594.
+        gear.shield_block_value = 200;
+        gear.shield_block_base_mod = 50; // (200 + 50) * 1.3 * 1.1 = 357.5 -> 357.
         let req = PlayerStatComputationRequest::new(None, Some(&gear));
         let computed = plan_player_stats(&facts, &catalogs, &req).expect("computed stats");
 
@@ -276,5 +283,6 @@ mod tests {
         // BASE_VALUE = (100 + 200) * 1.5 = 450; + agi(45)*2 = 540; * 1.1 = 594.
         assert_eq!(computed.projection.armor, 594);
         assert_eq!(computed.effective.armor, 594);
+        assert_eq!(computed.effective.shield_block, 357);
     }
 }

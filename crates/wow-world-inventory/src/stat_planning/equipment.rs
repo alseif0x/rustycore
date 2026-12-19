@@ -254,6 +254,18 @@ pub(super) fn effective_stats(
     let mana_regen_combat =
         mana_regen_mp5 + mana_regen_from_spirit * aura.mana_regen_interrupt_modifier();
 
+    let shield_block_base = i32::try_from(gear.shield_block_value)
+        .unwrap_or(i32::MAX)
+        .saturating_add(gear.shield_block_base_mod);
+    let shield_block_pct_mult = aura.total_aura_multiplier(
+        wow_data::spell::aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT,
+    );
+    let shield_block = if (shield_block_pct_mult - 1.0).abs() > f32::EPSILON {
+        ((shield_block_base as f32) * shield_block_pct_mult).max(0.0) as i32
+    } else {
+        shield_block_base
+    };
+
     PlayerEffectiveCombatStatsLikeCpp {
         stats: projection.stats,
         stat_pos_buff: projection.stat_pos_buff,
@@ -299,9 +311,7 @@ pub(super) fn effective_stats(
         offhand_expertise,
         ranged_expertise: 0.0,
         combat_rating_expertise: 0.0,
-        shield_block: i32::try_from(gear.shield_block_value)
-            .unwrap_or(i32::MAX)
-            .saturating_add(gear.shield_block_base_mod),
+        shield_block,
         block_pct: projection.block_pct,
         dodge_pct: projection.dodge_pct,
         dodge_from_attr: projection.dodge_from_attr,

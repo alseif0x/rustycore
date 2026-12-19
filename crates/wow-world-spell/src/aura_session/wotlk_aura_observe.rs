@@ -702,6 +702,23 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS => {
                 self.has_required_mount_capability_flags = true;
             }
+            // Batch 28 (P2.121): active C++ force-reaction, amore detect, power-display
+            // override, spell-learning, force-weather, zone-PvP override, and expire-trigger
+            // auras (`SpellAuraEffects.cpp:210, 241, 250, 266, 402, 473, 502, 566`).
+            aura_types::SPELL_AURA_FORCE_REACTION => self.forces_reaction = true,
+            aura_types::SPELL_AURA_DETECT_AMORE => self.detects_amore = true,
+            aura_types::SPELL_AURA_MOD_POWER_DISPLAY
+            | aura_types::SPELL_AURA_MOD_OVERRIDE_POWER_DISPLAY => {
+                self.overrides_power_display = true;
+            }
+            aura_types::SPELL_AURA_LEARN_SPELL => self.learns_spell_on_apply = true,
+            aura_types::SPELL_AURA_FORCE_WEATHER => self.forces_weather = true,
+            aura_types::SPELL_AURA_MOD_OVERRIDE_ZONE_PVP_TYPE => {
+                self.overrides_zone_pvp_type = true;
+            }
+            aura_types::SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE => {
+                self.triggers_spell_on_expire = true;
+            }
             _ => {}
         }
     }

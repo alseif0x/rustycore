@@ -309,6 +309,25 @@ impl SkillLineStore {
             .unwrap_or(0)
     }
 
+    /// C++ `DB2Manager::GetSkillLinesForParentSkill` (`Player.cpp:5582-5584`):
+    /// returns every effective child `SkillLine.ID` whose `ParentSkillLineID == parent_skill_id`,
+    /// sorted ascending for deterministic traversal.
+    #[must_use]
+    pub fn child_skill_line_ids_like_cpp(&self, parent_skill_id: u32) -> Vec<u32> {
+        if parent_skill_id == 0 {
+            return Vec::new();
+        }
+        let mut children: Vec<u32> = self
+            .acquisition_fields_by_effective_record_like_cpp
+            .iter()
+            .filter_map(|(&child_id, fields)| {
+                (fields.parent_skill_line_id == parent_skill_id).then_some(child_id)
+            })
+            .collect();
+        children.sort_unstable();
+        children
+    }
+
     /// Classifies an effective `SkillLine` using C++
     /// `IsPrimaryProfessionSkill`.
     ///

@@ -1,10 +1,8 @@
 // Copyright (c) 2026 alseif0x
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-use std::sync::Arc;
-
-#[cfg(any(test, feature = "test-fixtures"))]
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::session::RepresentedPlayerSkillLikeCpp;
@@ -19,6 +17,7 @@ pub(super) struct SkillValuesPublicationCxLikeCpp<'a> {
     skill_store: Option<&'a Arc<SkillStore>>,
     skill_lines: Option<&'a Arc<SkillLineStore>>,
     skill_tiers: Option<&'a Arc<SkillTiersStoreLikeCpp>>,
+    skill_aura_bonuses: Option<(&'a HashMap<u16, i16>, &'a HashMap<u16, i16>)>,
     #[cfg(any(test, feature = "test-fixtures"))]
     fixture_skill_records: &'a HashMap<u16, RepresentedPlayerSkillLikeCpp>,
     #[cfg(any(test, feature = "test-fixtures"))]
@@ -49,6 +48,7 @@ impl<'a> SkillValuesPublicationCxLikeCpp<'a> {
             skill_store,
             skill_lines,
             skill_tiers,
+            skill_aura_bonuses: None,
             #[cfg(any(test, feature = "test-fixtures"))]
             fixture_skill_records,
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -58,6 +58,15 @@ impl<'a> SkillValuesPublicationCxLikeCpp<'a> {
             #[cfg(any(test, feature = "test-fixtures"))]
             fixture_level,
         }
+    }
+
+    pub(super) fn with_skill_aura_bonuses_like_cpp(
+        mut self,
+        perm_bonuses: &'a HashMap<u16, i16>,
+        temp_bonuses: &'a HashMap<u16, i16>,
+    ) -> Self {
+        self.skill_aura_bonuses = Some((perm_bonuses, temp_bonuses));
+        self
     }
 
     pub(super) fn send_like_cpp(&self) {
@@ -141,8 +150,20 @@ impl<'a> SkillValuesPublicationCxLikeCpp<'a> {
                 skill.skill_rank[index] = entry.rank;
                 skill.skill_starting_rank[index] = entry.starting_rank;
                 skill.skill_max_rank[index] = entry.max_rank;
-                skill.skill_temp_bonus[index] = entry.temp_bonus;
-                skill.skill_perm_bonus[index] = entry.perm_bonus;
+                let (aura_perm, aura_temp) = if entry.rank > 0 {
+                    self.skill_aura_bonuses.map_or((0, 0), |(perm, temp)| {
+                        (
+                            perm.get(&entry.skill_id).copied().unwrap_or(0),
+                            temp.get(&entry.skill_id).copied().unwrap_or(0),
+                        )
+                    })
+                } else {
+                    (0, 0)
+                };
+                skill.skill_temp_bonus[index] = entry.temp_bonus.saturating_add(aura_temp);
+                skill.skill_perm_bonus[index] = i32::from(entry.perm_bonus)
+                    .saturating_add(i32::from(aura_perm))
+                    .clamp(0, i32::from(u16::MAX)) as u16;
             }
         }
 
