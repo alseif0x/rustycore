@@ -615,6 +615,29 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.stunned = true;
                 self.disable_gravity_aura = true;
             }
+            // Batch 24 (P2.109): active MiscValue-free possess, stalked, threat, combat-speed,
+            // and AP/SP override auras (`SpellAuraEffects.cpp:2500, 2839, 3010, 3032, 3090, 3770, 3783, 4330`).
+            aura_types::SPELL_AURA_MOD_POSSESS => self.possessed = true,
+            aura_types::SPELL_AURA_MOD_POSSESS_PET => self.possessed_pet = true,
+            aura_types::SPELL_AURA_AOE_CHARM => {
+                self.charmed = true;
+                self.aoe_charmed = true;
+            }
+            aura_types::SPELL_AURA_MOD_STALKED => self.stalked = true,
+            aura_types::SPELL_AURA_MOD_TOTAL_THREAT => {
+                self.total_threat_mod = self.total_threat_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SPEED_SLOW_ALL => {
+                self.combat_speed_pct_mod = self.combat_speed_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_OVERRIDE_SPELL_POWER_BY_AP_PCT => {
+                self.override_spell_power_by_ap_pct =
+                    self.override_spell_power_by_ap_pct.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_OVERRIDE_ATTACK_POWER_BY_SP_PCT => {
+                self.override_attack_power_by_sp_pct =
+                    self.override_attack_power_by_sp_pct.saturating_add(base_points);
+            }
             _ => {}
         }
     }

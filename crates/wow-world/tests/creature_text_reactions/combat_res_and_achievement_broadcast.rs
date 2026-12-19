@@ -659,3 +659,163 @@ fn p2_107_at_end_of_encounter_cancels_play_scene_auras_after_aura_update() {
         0
     );
 }
+
+#[test]
+fn p2_109_cast_prerequisites_rejects_combat_res_spell_when_charges_exhausted() {
+    use wow_constants::{DeathState, SpellCastResult};
+    use wow_data::spell::attributes::SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT;
+    use wow_data::spell::spell_effect_types::SPELL_EFFECT_RESURRECT;
+    use wow_data::{
+        EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCategoriesStore,
+        SpellCastingRequirementsStore, SpellCooldownsStore, SpellEffectDb2Store, SpellEffectInfo,
+        SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
+        SpellPowerStore, SpellShapeshiftStore, SpellStore,
+    };
+    use wow_entities::SpellCastMetadata;
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::spell::{CastFailed, SpellCastVisual};
+    use wow_world::session::WorldSession;
+    use wow_world::session::registry::build_dispatch_table;
+    use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
+    use wow_world_instances::{
+        EncounterStateLikeCpp, InstanceScriptStateLikeCpp, instance_script_clear_like_cpp,
+        instance_script_register_like_cpp,
+    };
+    use wow_world_spell::check_client_cast_prerequisites_like_cpp;
+
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (map_id, inst_id) = (533_u16, 109_100_u32);
+    instance_script_clear_like_cpp(map_id, inst_id);
+
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = Arc::new(PlayerRegistry::new());
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let healer = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_901), "Druid", "enUS", 1,
+        map_id, inst_id, Position::ZERO, 0, 0, false,
+    );
+    let dead = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_902), "DeadTank", "enUS", 1,
+        map_id, inst_id, Position::new(5.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    manager.lock().unwrap().with_player_mut_like_cpp(dead.handle, |p| {
+        p.unit_mut().set_death_state(DeathState::Dead);
+        p.unit_mut().set_health(0);
+    }).unwrap();
+
+    let (combat_res_id, normal_res_id) = (20_484_i32, 50_769_i32);
+    let mut attrs_limit = [0_i32; 15];
+    attrs_limit[8] = SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT as i32;
+    let misc_store = SpellMiscStore::from_entries([
+        SpellMiscEntry {
+            id: 1, attributes: attrs_limit, difficulty_id: 0, casting_time_index: 0,
+            duration_index: 0, range_index: 0, school_mask: 8, speed: 0.0, launch_delay: 0.0,
+            min_duration: 0.0, spell_icon_file_data_id: 0, active_icon_file_data_id: 0,
+            content_tuning_id: 0, show_future_spell_player_condition_id: 0,
+            spell_id: combat_res_id as u32,
+        },
+        SpellMiscEntry {
+            id: 2, attributes: [0; 15], difficulty_id: 0, casting_time_index: 0,
+            duration_index: 0, range_index: 0, school_mask: 8, speed: 0.0, launch_delay: 0.0,
+            min_duration: 0.0, spell_icon_file_data_id: 0, active_icon_file_data_id: 0,
+            content_tuning_id: 0, show_future_spell_player_condition_id: 0,
+            spell_id: normal_res_id as u32,
+        },
+    ]);
+    let spell_store = SpellStore::new().hydrate_effective_core_db2_like_cpp(
+        EffectiveCoreSpellDb2StoresLikeCpp::new(
+            SpellCategoriesStore::from_entries([]),
+            misc_store,
+            SpellEffectDb2Store::from_entries([]),
+            SpellShapeshiftStore::from_entries([]),
+            SpellInterruptsStore::from_entries([]),
+            SpellCastTimesStore::from_entries([]),
+            SpellCooldownsStore::from_entries([]),
+            SpellCastingRequirementsStore::from_entries([]),
+            SpellPowerStore::from_entries([]),
+            SpellPowerDifficultyStore::from_entries([]),
+        ),
+    );
+    let mk_spell = |spell_id: i32| SpellInfo {
+        spell_id, cast_time_ms: 2_000, cooldown_ms: 0, recovery_time_ms: 0,
+        effect_type: SPELL_EFFECT_RESURRECT, effect_base_points: 0, effect_bonus_coefficient: 0.0,
+        aura_type: None, display_flags: 0, requires_spell_focus: 0, power_costs: Vec::new(),
+        effects: vec![SpellEffectInfo {
+            effect_index: 0, effect: SPELL_EFFECT_RESURRECT, ..Default::default()
+        }],
+    };
+    let combat_res = mk_spell(combat_res_id);
+    let normal_res = mk_spell(normal_res_id);
+
+    let (_ptx, prx) = flume::bounded(8);
+    let (stx, srx) = flume::unbounded();
+    let mut session = WorldSession::new(
+        1, "Druid".into(), 0, 2, 2, 54261, vec![], "enUS".into(), prx, stx, build_dispatch_table(),
+    );
+    session.set_canonical_map_manager(Arc::clone(&manager));
+    session.set_player_registry(Arc::clone(&registry));
+    {
+        let core = SessionHubHostLikeCpp::core_mut(&mut session);
+        core.player_guid = Some(healer.guid);
+        core.player_handle_like_cpp = Some(healer.handle);
+        core.current_map_id = map_id;
+    }
+    wow_world_quest::QuestItemStorageHostLikeCpp::catalogs_mut(&mut session)
+        .spell_catalogs
+        .spell_store = Some(Arc::new(spell_store));
+    session.set_state(SessionState::LoggedIn);
+
+    let cast_id = ObjectGuid::create_client(HighGuid::Cast, 1, 0, 1);
+    let visual = SpellCastVisual::default();
+    let meta = SpellCastMetadata { from_client: true, ..SpellCastMetadata::default() };
+
+    // 1. Encounter InProgress with 0 charges -> rejected with TargetCannotBeResurrected (232).
+    let mut script = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_id, [b'N', b'X'], 1);
+    script.bosses[0].state = EncounterStateLikeCpp::InProgress;
+    script.combat_resurrections.initialize_like_cpp(0, 540_000);
+    instance_script_register_like_cpp(script);
+    assert!(!check_client_cast_prerequisites_like_cpp(
+        &mut session, &combat_res, cast_id, &visual, dead.guid, None, 2_000, true, meta,
+    ));
+    let pkts = drain_packets(&srx);
+    assert_eq!(pkts.len(), 1);
+    assert_eq!(pkts[0].0, ServerOpcodes::CastFailed as u16);
+    assert_eq!(
+        pkts[0].1,
+        CastFailed {
+            cast_id,
+            spell_id: combat_res_id,
+            visual: visual.clone(),
+            reason: SpellCastResult::TargetCannotBeResurrected as i32,
+            fail_arg1: 0,
+            fail_arg2: 0,
+        }
+        .to_bytes()[2..]
+    );
+    // Spell without SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT is unaffected.
+    assert!(check_client_cast_prerequisites_like_cpp(
+        &mut session, &normal_res, cast_id, &visual, dead.guid, None, 2_000, true, meta,
+    ));
+    assert!(drain_packets(&srx).is_empty());
+
+    // 2. Grant 1 charge -> combat-res cast is admitted.
+    let mut script1 = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_id, [b'N', b'X'], 1);
+    script1.bosses[0].state = EncounterStateLikeCpp::InProgress;
+    script1.combat_resurrections.initialize_like_cpp(1, 540_000);
+    instance_script_register_like_cpp(script1);
+    assert!(check_client_cast_prerequisites_like_cpp(
+        &mut session, &combat_res, cast_id, &visual, dead.guid, None, 2_000, true, meta,
+    ));
+    assert!(drain_packets(&srx).is_empty());
+
+    // 3. 0 charges when encounter is NOT InProgress -> combat-res cast is admitted.
+    let mut script_idle = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_id, [b'N', b'X'], 1);
+    script_idle.combat_resurrections.initialize_like_cpp(0, 540_000);
+    instance_script_register_like_cpp(script_idle);
+    assert!(check_client_cast_prerequisites_like_cpp(
+        &mut session, &combat_res, cast_id, &visual, dead.guid, None, 2_000, true, meta,
+    ));
+    assert!(drain_packets(&srx).is_empty());
+
+    instance_script_clear_like_cpp(map_id, inst_id);
+}

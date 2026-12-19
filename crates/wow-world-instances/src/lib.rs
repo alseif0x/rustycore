@@ -424,7 +424,8 @@ pub use instance_script::{
     instance_script_triggered_events_like_cpp,
 };
 pub use instance_script_combat_res::{
-    CombatResurrectionUseOutcomeLikeCpp, instance_script_try_use_combat_resurrection_like_cpp,
+    CombatResurrectionUseOutcomeLikeCpp, instance_script_is_combat_resurrection_exhausted_like_cpp,
+    instance_script_try_use_combat_resurrection_like_cpp,
 };
 pub use instance_script_persistence::{
     build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,

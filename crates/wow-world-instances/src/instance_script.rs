@@ -551,6 +551,7 @@ pub(crate) static INSTANCE_SCRIPT_REGISTRY: LazyLock<
 > = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn instance_script_register_like_cpp(state: InstanceScriptStateLikeCpp) {
+    crate::instance_script_combat_res::ensure_combat_resurrection_probe_registered_like_cpp();
     if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
         reg.insert((state.map_id, state.instance_id), state);
     }
@@ -558,6 +559,7 @@ pub fn instance_script_register_like_cpp(state: InstanceScriptStateLikeCpp) {
 
 /// Insert `state` only if `(map_id, instance_id)` is not already registered, preserving live boss progress.
 pub fn instance_script_ensure_registered_like_cpp(state: InstanceScriptStateLikeCpp) -> bool {
+    crate::instance_script_combat_res::ensure_combat_resurrection_probe_registered_like_cpp();
     if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
         use std::collections::hash_map::Entry;
         if let Entry::Vacant(slot) = reg.entry((state.map_id, state.instance_id)) {

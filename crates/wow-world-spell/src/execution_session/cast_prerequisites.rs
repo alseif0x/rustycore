@@ -401,6 +401,26 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
         return false;
     }
 
+    // 3b. Combat-resurrection cast-time gate (`SpellInfo::CheckTarget`, `SpellInfo.cpp:2320-2325`).
+    // Checked strictly outside `MapManager` to keep `MapManager` and `INSTANCE_SCRIPT_REGISTRY` non-nested.
+    if attributes[8] & attributes::SPELL_ATTR8_ENFORCE_IN_COMBAT_RESSURECTION_LIMIT != 0
+        && let Some(key) = host.core().current_canonical_player_map_key_like_cpp()
+        && let Ok(map_id) = u16::try_from(key.map_id)
+        && wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+            map_id,
+            key.instance_id,
+        )
+    {
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::TargetCannotBeResurrected,
+        );
+        return false;
+    }
+
     if strict
         && metadata.from_client
         && !host.check_client_reagents_like_cpp(spell_info, cast_id, visual, metadata)
