@@ -11,22 +11,25 @@
 //! inherent operations on `crate::group::GroupRegistry` without introducing a
 //! separate registry import.
 //!
-//! Recorded boundaries: `CHAR_UPD_GROUP_TYPE` / `_SaveToDB`, dungeon teleport,
-//! and client-visible `SMSG_AURA_UPDATE` for `LFG_SPELL_DUNGEON_COOLDOWN` remain
-//! deferred.
+//! Recorded boundaries: full `TeleportTo` / `TeleportToBGEntryPoint` worldport
+//! execution (requires `PlayerGameplayState` return-point storage and remote
+//! `SessionCommand` teleport delivery) remains deferred; `handle_df_teleport`
+//! enforces C++ `LFGMgr::TeleportPlayer` validation gates.
 
 use std::collections::BTreeSet;
 
 use wow_core::ObjectGuid;
 
 use crate::group::{
-    GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_FLAG_LFG_LIKE_CPP, GroupInfo, GroupLfgDbStateLikeCpp,
-    GroupMemberRemovalKindLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP, LFG_STATE_DUNGEON_LIKE_CPP,
+    GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_FLAG_LFG_LIKE_CPP, GroupDifficultyKindLikeCpp,
+    GroupInfo, GroupLfgDbStateLikeCpp, GroupMemberRemovalKindLikeCpp,
+    GroupPersistenceIntentLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP, LFG_STATE_DUNGEON_LIKE_CPP,
     LOOT_METHOD_PERSONAL_LIKE_CPP,
 };
 
 /// Result of [`crate::group::GroupRegistry::make_or_update_lfg_group_like_cpp`],
-/// carrying the updated LFG group snapshot plus any prior-group membership
+/// carrying the updated LFG group snapshot, ordered group DB persistence intents,
+/// atomic `lfg_data` save tuple (`_SaveToDB`), and prior-group membership
 /// transitions that require session/client fanout outside `GroupRegistry` locks.
 #[derive(Debug, Clone)]
 pub struct LfgGroupMakeOutcomeLikeCpp {
@@ -36,6 +39,12 @@ pub struct LfgGroupMakeOutcomeLikeCpp {
     pub disbanded_previous_outsiders: Vec<(ObjectGuid, u64, u8)>,
     /// Prior groups that survived member departure and need a `PartyUpdate`.
     pub surviving_previous_groups: Vec<GroupInfo>,
+    /// Ordered `groups`/`group_member`/`lfg_data` persistence intents emitted
+    /// by prior-group departures plus LFG group creation/conversion/member adds.
+    pub persistence: Vec<GroupPersistenceIntentLikeCpp>,
+    /// C++ `LFGMgr::_SaveToDB` (`LFGMgr.cpp:98-116`) atomic transaction payload:
+    /// `(db_store_id, dungeon_entry, lfg_state)` (`CHAR_DEL_LFG_DATA` + `CHAR_INS_LFG_DATA`).
+    pub lfg_db_save: Option<(u32, u32, u8)>,
 }
 
 /// C++ `GROUP_FLAG_LFG_RESTRICTED` (`Group.h:98`, `Script_HasLFGRestrictions()`).
@@ -61,8 +70,14 @@ fn apply_lfg_members_and_settings_like_cpp(
     group: &mut GroupInfo,
     ordered_members: &[(ObjectGuid, u8)],
     dungeon_difficulty_id: u32,
-    actual_dungeon_id: u32,
+    actual_dungeon_entry: u32,
+    is_new_group: bool,
+    persistence: &mut Vec<GroupPersistenceIntentLikeCpp>,
 ) {
+    let was_lfg = group.is_lfg_group_like_cpp();
+    let prev_difficulty = group.dungeon_difficulty_id;
+    let prev_members: BTreeSet<ObjectGuid> = group.members.iter().copied().collect();
+
     convert_to_lfg_like_cpp(group);
     for &(member_guid, roles) in ordered_members {
         let _ = group.add_member(member_guid);
@@ -71,15 +86,85 @@ fn apply_lfg_members_and_settings_like_cpp(
     if dungeon_difficulty_id != 0 {
         let _ = group.set_dungeon_difficulty_id_like_cpp(dungeon_difficulty_id);
     }
-    if actual_dungeon_id != 0 {
+    if actual_dungeon_entry != 0 {
         group.lfg_db_state = Some(GroupLfgDbStateLikeCpp {
-            dungeon_id: actual_dungeon_id,
+            dungeon_id: actual_dungeon_entry,
             state: Some(LFG_STATE_DUNGEON_LIKE_CPP),
         });
+    }
+
+    if is_new_group {
+        // C++ `Group::Create` (`Group.cpp:159-182`) + `Group::AddMember` (`Group.cpp:463-474`).
+        persistence.push(GroupPersistenceIntentLikeCpp::InsertGroup {
+            db_store_id: group.db_store_id,
+            leader_guid: group.leader_guid,
+            loot_method: group.loot_method,
+            looter_guid: group.looter_guid,
+            loot_threshold: group.loot_threshold,
+            group_flags: group.group_flags,
+            dungeon_difficulty_id: group.dungeon_difficulty_id,
+            raid_difficulty_id: group.raid_difficulty_id,
+            legacy_raid_difficulty_id: group.legacy_raid_difficulty_id,
+            master_looter_guid: group.master_looter_guid,
+        });
+        for &(member_guid, _) in ordered_members {
+            if let Some(slot) = group.member_slot_like_cpp(member_guid) {
+                persistence.push(GroupPersistenceIntentLikeCpp::InsertMember {
+                    db_store_id: group.db_store_id,
+                    member_guid,
+                    member_flags: slot.flags,
+                    subgroup: slot.subgroup,
+                    roles: slot.roles,
+                });
+            }
+        }
+    } else {
+        // C++ `Group::ConvertToLFG` (`Group.cpp:277` `CHAR_UPD_GROUP_TYPE`).
+        if !was_lfg {
+            persistence.push(GroupPersistenceIntentLikeCpp::UpdateGroupType {
+                db_store_id: group.db_store_id,
+                group_flags: group.group_flags,
+            });
+        }
+        for &(member_guid, _) in ordered_members {
+            if !prev_members.contains(&member_guid)
+                && let Some(slot) = group.member_slot_like_cpp(member_guid)
+            {
+                persistence.push(GroupPersistenceIntentLikeCpp::InsertMember {
+                    db_store_id: group.db_store_id,
+                    member_guid,
+                    member_flags: slot.flags,
+                    subgroup: slot.subgroup,
+                    roles: slot.roles,
+                });
+            }
+        }
+        if dungeon_difficulty_id != 0 && group.dungeon_difficulty_id != prev_difficulty {
+            persistence.push(GroupPersistenceIntentLikeCpp::UpdateDifficulty {
+                db_store_id: group.db_store_id,
+                kind: GroupDifficultyKindLikeCpp::Dungeon,
+                difficulty_id: group.dungeon_difficulty_id,
+            });
+        }
     }
 }
 
 impl crate::group::GroupRegistry {
+    /// Look up the player's current LFG group dungeon entry (`dungeon->Entry()`)
+    /// for C++ `LFGMgr::TeleportPlayer` (`LFGMgr.cpp:1366-1370`).
+    #[must_use]
+    pub fn lfg_group_dungeon_entry_for_player_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+    ) -> Option<u32> {
+        let membership = self.member_group_state_like_cpp(player_guid)?;
+        let group = self.get(&membership.group_guid)?;
+        if !group.is_lfg_group_like_cpp() {
+            return None;
+        }
+        group.lfg_db_state.map(|state| state.dungeon_id)
+    }
+
     /// C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:945-1036`, `GroupRegistry` slice).
     ///
     /// Expects `ordered_members` already sorted per C++ (`leader`, `tank`,
@@ -96,7 +181,7 @@ impl crate::group::GroupRegistry {
         group_guid: u64,
         ordered_members: &[(ObjectGuid, u8)],
         dungeon_difficulty_id: u32,
-        actual_dungeon_id: u32,
+        actual_dungeon_entry: u32,
     ) -> Option<LfgGroupMakeOutcomeLikeCpp> {
         let &(first_member, _) = ordered_members.first()?;
         if group_guid == 0 {
@@ -104,6 +189,7 @@ impl crate::group::GroupRegistry {
         }
         let mut disbanded_previous_outsiders: Vec<(ObjectGuid, u64, u8)> = Vec::new();
         let mut candidate_surviving_groups: BTreeSet<u64> = BTreeSet::new();
+        let mut persistence: Vec<GroupPersistenceIntentLikeCpp> = Vec::new();
         for &(member_guid, _) in ordered_members {
             let Some(previous) = self.member_group_state_like_cpp(member_guid) else {
                 continue;
@@ -126,6 +212,7 @@ impl crate::group::GroupRegistry {
                 GroupMemberRemovalKindLikeCpp::Leave,
                 &remaining,
             ) {
+                persistence.extend(transition.persistence);
                 if transition.facts.disbanded {
                     candidate_surviving_groups.remove(&previous.group_guid);
                     let category = transition.group.group_category_like_cpp();
@@ -156,7 +243,9 @@ impl crate::group::GroupRegistry {
                 existing.value_mut(),
                 ordered_members,
                 dungeon_difficulty_id,
-                actual_dungeon_id,
+                actual_dungeon_entry,
+                false,
+                &mut persistence,
             );
             existing.value().clone()
         } else {
@@ -166,16 +255,25 @@ impl crate::group::GroupRegistry {
                 &mut group,
                 ordered_members,
                 dungeon_difficulty_id,
-                actual_dungeon_id,
+                actual_dungeon_entry,
+                true,
+                &mut persistence,
             );
             let snapshot = group.clone();
             let _ = self.register_group_like_cpp(group_guid, group);
             snapshot
         };
+        let lfg_db_save = (actual_dungeon_entry != 0 && group.db_store_id != 0).then_some((
+            group.db_store_id,
+            actual_dungeon_entry,
+            LFG_STATE_DUNGEON_LIKE_CPP,
+        ));
         Some(LfgGroupMakeOutcomeLikeCpp {
             group,
             disbanded_previous_outsiders,
             surviving_previous_groups,
+            persistence,
+            lfg_db_save,
         })
     }
 }
@@ -201,6 +299,26 @@ mod tests {
         assert_eq!(outcome.group.group_guid, id);
         assert!(outcome.disbanded_previous_outsiders.is_empty());
         assert!(outcome.surviving_previous_groups.is_empty());
+        assert_eq!(
+            outcome.lfg_db_save,
+            Some((outcome.group.db_store_id, 205, LFG_STATE_DUNGEON_LIKE_CPP))
+        );
+        assert_eq!(outcome.persistence.len(), 4);
+        assert!(matches!(
+            outcome.persistence[0],
+            GroupPersistenceIntentLikeCpp::InsertGroup { db_store_id, dungeon_difficulty_id: 2, .. }
+                if db_store_id == outcome.group.db_store_id
+        ));
+        assert!(matches!(
+            outcome.persistence[1],
+            GroupPersistenceIntentLikeCpp::InsertMember { member_guid, roles: 0x03, .. }
+                if member_guid == p1
+        ));
+        assert!(matches!(
+            outcome.persistence[3],
+            GroupPersistenceIntentLikeCpp::InsertMember { member_guid, roles: 0x08, .. }
+                if member_guid == p3
+        ));
         let grp = registry.get(&id).unwrap();
         assert_eq!(grp.group_guid, id);
         assert_eq!(grp.leader_guid, p1);
@@ -270,6 +388,36 @@ mod tests {
             )
             .unwrap();
         assert_eq!(outcome.group.group_guid, premade_id);
+        assert_eq!(
+            outcome.lfg_db_save,
+            Some((outcome.group.db_store_id, 202, LFG_STATE_DUNGEON_LIKE_CPP))
+        );
+        assert!(outcome.persistence.iter().any(|p| matches!(
+            p,
+            GroupPersistenceIntentLikeCpp::DeleteGroup { .. }
+        )));
+        assert!(outcome.persistence.iter().any(|p| matches!(
+            p,
+            GroupPersistenceIntentLikeCpp::UpdateLeader { leader_guid, .. } if *leader_guid == outsider_b
+        )));
+        assert!(outcome.persistence.iter().any(|p| matches!(
+            p,
+            GroupPersistenceIntentLikeCpp::UpdateGroupType { db_store_id, .. }
+                if *db_store_id == outcome.group.db_store_id
+        )));
+        let inserted_for_premade: Vec<ObjectGuid> = outcome
+            .persistence
+            .iter()
+            .filter_map(|p| match *p {
+                GroupPersistenceIntentLikeCpp::InsertMember {
+                    db_store_id,
+                    member_guid,
+                    ..
+                } if db_store_id == outcome.group.db_store_id => Some(member_guid),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(inserted_for_premade, vec![p3, p4]);
         assert_eq!(
             outcome.disbanded_previous_outsiders,
             vec![(outsider_a, old_duo_id, GROUP_CATEGORY_HOME_LIKE_CPP)]

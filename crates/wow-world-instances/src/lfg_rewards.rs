@@ -65,6 +65,9 @@ pub struct LfgRewardCompletionSummaryLikeCpp {
     /// `(player_guid, strangers_count)` recorded for every Heroic random/seasonal participant on the
     /// map with `strangers_count > 0`, even when no quest reward row exists (`LFGMgr.cpp:1539-1548`).
     pub heroic_stranger_credits: Vec<(ObjectGuid, u8)>,
+    /// Visible aura slots cleared for `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) per player,
+    /// for emitting clearing `SMSG_AURA_UPDATE` packets strictly outside `MapManager` lock.
+    pub cleared_cooldown_aura_slots: Vec<(ObjectGuid, Vec<u8>)>,
 }
 
 /// Outcome of resetting one player's daily quests and daily LFG random completions (`Player::DailyReset`).
@@ -141,6 +144,7 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
         actual_dungeon_id,
         payouts: Vec::new(),
         heroic_stranger_credits: Vec::new(),
+        cleared_cooldown_aura_slots: Vec::new(),
     };
 
     let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else {
@@ -164,16 +168,23 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
             continue;
         };
 
-        let cooldown_aura_removed = !player
-            .unit_mut()
-            .subsystems_mut()
-            .auras
-            .remove_auras_due_to_spell_like_cpp(
-                LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
-                ObjectGuid::EMPTY,
-                0,
-            )
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        let removed_applied = !auras
+            .remove_auras_due_to_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP, ObjectGuid::EMPTY, 0)
             .is_empty();
+        let mut cleared_slots: Vec<u8> = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .filter_map(|(&slot, app)| (app.spell_id == LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP as i32).then_some(slot))
+            .collect();
+        cleared_slots.sort_unstable();
+        for &slot in &cleared_slots {
+            let _ = auras.remove_runtime_application_like_cpp(slot);
+        }
+        let cooldown_aura_removed = removed_applied || !cleared_slots.is_empty();
+        if !cleared_slots.is_empty() {
+            summary.cleared_cooldown_aura_slots.push((player_guid, cleared_slots));
+        }
         let strangers_count = if is_heroic {
             if party_size_at_join == 0 {
                 4

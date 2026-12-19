@@ -88,7 +88,8 @@ impl InstancesTestHost {
     }
 
     pub(crate) fn dungeon_finding_cx(&mut self) -> DungeonFindingHandlerCxLikeCpp<'_> {
-        DungeonFindingHandlerCxLikeCpp::new(self.hub_mut())
+        let persistence = self.lifecycle.represented_group_persistence_port_like_cpp();
+        DungeonFindingHandlerCxLikeCpp::new(self.hub_mut()).with_group_persistence(persistence)
     }
 
     pub(crate) fn battleground_cx(&mut self) -> BattlegroundHandlerCxLikeCpp<'_> {

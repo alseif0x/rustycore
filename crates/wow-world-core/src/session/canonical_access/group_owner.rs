@@ -3,17 +3,111 @@
 
 //! Canonical Player group membership queries for difficulty and visibility.
 
+use std::time::Instant;
+
 use crate::session::mailbox::{
     ApplyGroupJoinLikeCppCommand, ApplyGroupRemovalLikeCppCommand, SessionCommand,
 };
 use crate::session::state::SessionCore;
+use wow_constants::movement::MovementFlag;
 use wow_core::ObjectGuid;
-use wow_entities::{AppliedAuraRef, PlayerGroupState};
+use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, PlayerGroupState};
+use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
+use wow_packet::ServerPacket;
 use wow_social::group::GroupRegistry;
 use wow_social::group::{
     GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_TYPE_NONE_LIKE_CPP, GROUP_TYPE_NORMAL_LIKE_CPP,
 };
 use wow_social::lfg_group::LfgGroupMakeOutcomeLikeCpp;
+
+/// C++ `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) default duration (`15` minutes in ms).
+const LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP: i32 = 900_000;
+/// C++ 3.4.3 `AFLAG_DURATION (0x0004) | AFLAG_NEGATIVE (0x0010)` (`SpellAuraDefines.h:36-38`).
+const LFG_DUNGEON_COOLDOWN_AURA_FLAGS_LIKE_CPP: u16 = 0x0014;
+/// C++ `UNIT_STATE_JUMPING` (`Unit.h:267`).
+const UNIT_STATE_JUMPING_LIKE_CPP: u32 = 0x0004_0000;
+/// C++ GM Freeze aura (`LFGMgr.cpp:1428`).
+const GM_FREEZE_SPELL_ID_LIKE_CPP: u32 = 9454;
+
+/// Snapshot of canonical `Player` gates checked by C++ `LFGMgr::TeleportPlayer`
+/// (`LFGMgr.cpp:1365-1436`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LfgTeleportPlayerGateSnapshotLikeCpp {
+    pub is_alive: bool,
+    pub is_falling_or_jumping: bool,
+    pub in_vehicle: bool,
+    pub is_charmed: bool,
+    pub has_gm_freeze_aura: bool,
+    pub current_map_id: u32,
+}
+
+fn apply_lfg_cooldown_aura_on_player_like_cpp(
+    player: &mut wow_entities::Player,
+    player_guid: ObjectGuid,
+    spell_id: u32,
+) -> Option<Vec<u8>> {
+    let cast_level = u16::try_from(player.level_like_cpp()).unwrap_or(80);
+    let auras = &mut player.unit_mut().subsystems_mut().auras;
+    if auras.has_aura_spell_like_cpp(spell_id)
+        || auras
+            .runtime_applications_like_cpp()
+            .values()
+            .any(|app| app.spell_id == spell_id as i32)
+    {
+        return None;
+    }
+    let slot = (0u8..=254u8)
+        .find(|s| !auras.runtime_applications_like_cpp().contains_key(s))
+        .unwrap_or(0);
+    auras.add_applied(AppliedAuraRef {
+        spell_id,
+        caster_guid: player_guid,
+        slot,
+        effect_mask: 0x01,
+    });
+    auras.insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
+        spell_id: spell_id as i32,
+        difficulty_id: 0,
+        caster_guid: player_guid,
+        slot,
+        duration_total: LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
+        duration_remaining: LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
+        stack_count: 1,
+        aura_flags: u32::from(LFG_DUNGEON_COOLDOWN_AURA_FLAGS_LIKE_CPP),
+        effect_mask: 0x01,
+        aura_interrupt_flags: 0,
+        aura_interrupt_flags2: 0,
+        represented_effect: None,
+        represented_amount: 0,
+        represented_effect_amounts: Vec::new(),
+        represented_misc_value: None,
+        represented_multiplier: 1.0,
+        applied_at: Instant::now(),
+    });
+    Some(
+        AuraUpdate {
+            unit_guid: player_guid,
+            update_all: false,
+            auras: vec![AuraInfoLikeCpp {
+                slot,
+                aura_data: Some(AuraDataInfoLikeCpp {
+                    cast_id: ObjectGuid::EMPTY,
+                    spell_id: spell_id as i32,
+                    spell_visual_id: 0,
+                    flags: LFG_DUNGEON_COOLDOWN_AURA_FLAGS_LIKE_CPP,
+                    active_flags: 0x01,
+                    caster_guid: player_guid,
+                    cast_level,
+                    applications: 1,
+                    duration_ms: Some(LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP),
+                    remaining_ms: Some(LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP),
+                    points: Vec::new(),
+                }),
+            }],
+        }
+        .to_bytes(),
+    )
+}
 
 pub struct PlayerGroupOwnerAccessLikeCpp<'a> {
     core: &'a SessionCore,
@@ -68,11 +162,51 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
             )
     }
 
+    /// Look up the player's current LFG group dungeon entry (`dungeon->Entry()`)
+    /// from canonical `GroupRegistry` (`LFGMgr::TeleportPlayer`, `LFGMgr.cpp:1366-1370`).
+    pub fn lfg_group_dungeon_entry_for_player_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+    ) -> Option<u32> {
+        self.core
+            .group_registry()?
+            .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
+    }
+
+    /// Snapshot canonical `Player` gates for C++ `LFGMgr::TeleportPlayer`
+    /// (`LFGMgr.cpp:1365-1436`) under a single brief `MapManager` lock.
+    pub fn lfg_teleport_player_gate_snapshot_like_cpp(
+        &self,
+    ) -> Option<LfgTeleportPlayerGateSnapshotLikeCpp> {
+        self.core.with_owned_player_like_cpp(|player| {
+            let unit = player.unit();
+            let sub = unit.subsystems();
+            let has_gm_freeze_aura = sub.auras.has_aura_spell_like_cpp(GM_FREEZE_SPELL_ID_LIKE_CPP)
+                || sub
+                    .auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .any(|app| app.spell_id == GM_FREEZE_SPELL_ID_LIKE_CPP as i32);
+            LfgTeleportPlayerGateSnapshotLikeCpp {
+                is_alive: unit.is_alive(),
+                is_falling_or_jumping: unit
+                    .movement_flags_like_cpp()
+                    .contains(MovementFlag::FALLING)
+                    || unit.has_unit_state(UNIT_STATE_JUMPING_LIKE_CPP),
+                in_vehicle: sub.vehicle.vehicle_guid.is_some(),
+                is_charmed: sub.control.charmed_guid.is_some(),
+                has_gm_freeze_aura,
+                current_map_id: unit.world().map_id(),
+            }
+        })
+    }
+
     /// Synchronize local & remote `PlayerGroupState`, apply `LFG_SPELL_DUNGEON_COOLDOWN`
-    /// (`71328`) as an `AppliedAuraRef` on online random-queue members, and deliver
+    /// (`71328`) as both an `AppliedAuraRef` and a visible `AuraApplicationLikeCpp`
+    /// with `SMSG_AURA_UPDATE` delivery on online random-queue members, and deliver
     /// `ApplyGroupRemovalLikeCpp` / `ApplyGroupJoinLikeCpp` session commands (`#743`)
     /// strictly outside `GLOBAL_LFG_MANAGER` and with non-nesting locks
-    /// (`PlayerRegistry` snapshot -> `MapManager` -> `PlayerRegistry` command delivery).
+    /// (`PlayerRegistry` snapshot -> `MapManager` -> packet & command delivery).
     pub fn sync_lfg_group_and_apply_cooldown_like_cpp(
         &self,
         outcome: &LfgGroupMakeOutcomeLikeCpp,
@@ -90,7 +224,8 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         }
 
         // Single brief `MapManager` pass: update local player's `PlayerGroupState` and
-        // apply `LFG_SPELL_DUNGEON_COOLDOWN` (`AppliedAuraRef`, matching `lfg_rewards.rs` clear).
+        // apply visible `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`), collecting `AuraUpdate` bytes
+        // for emission strictly after the `MapManager` lock drops.
         let local_group_state = local_player_guid.and_then(|pg| {
             let slot = outcome.group.member_slot_like_cpp(pg)?;
             Some(PlayerGroupState {
@@ -103,6 +238,8 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         let local_needs_cooldown = lfg_cooldown_spell_id != 0
             && local_player_guid.is_some_and(|pg| random_cooldown_players.contains(&pg));
         let mut local_group_synced = false;
+        let mut local_cooldown_packet: Option<Vec<u8>> = None;
+        let mut remote_cooldown_packets: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
         if let Some(manager) = self.core.canonical_map_manager.as_ref()
             && let Ok(mut guard) = manager.lock()
         {
@@ -116,15 +253,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         if local_needs_cooldown
                             && let Some(pg) = local_player_guid
                         {
-                            let auras = &mut player.unit_mut().subsystems_mut().auras;
-                            if !auras.has_aura_spell_like_cpp(lfg_cooldown_spell_id) {
-                                auras.add_applied(AppliedAuraRef {
-                                    spell_id: lfg_cooldown_spell_id,
-                                    caster_guid: pg,
-                                    slot: 0,
-                                    effect_mask: 0x01,
-                                });
-                            }
+                            local_cooldown_packet = apply_lfg_cooldown_aura_on_player_like_cpp(
+                                player,
+                                pg,
+                                lfg_cooldown_spell_id,
+                            );
                             local_cooldown_applied = true;
                         }
                     })
@@ -137,21 +270,25 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                     }
                     if let Some(map_entry) = guard.find_map_mut(u32::from(map_id), instance_id)
                         && let Some(player) = map_entry.map_mut().get_typed_player_mut(guid)
+                        && let Some(bytes) = apply_lfg_cooldown_aura_on_player_like_cpp(
+                            player,
+                            guid,
+                            lfg_cooldown_spell_id,
+                        )
                     {
-                        let auras = &mut player.unit_mut().subsystems_mut().auras;
-                        if !auras.has_aura_spell_like_cpp(lfg_cooldown_spell_id) {
-                            auras.add_applied(AppliedAuraRef {
-                                spell_id: lfg_cooldown_spell_id,
-                                caster_guid: guid,
-                                slot: 0,
-                                effect_mask: 0x01,
-                            });
+                        if Some(guid) == local_player_guid {
+                            local_cooldown_packet = Some(bytes);
+                        } else {
+                            remote_cooldown_packets.push((guid, bytes));
                         }
                     }
                 }
             }
         }
 
+        if let Some(bytes) = local_cooldown_packet {
+            self.core.send_raw_packet(&bytes);
+        }
         if local_group_synced {
             self.core
                 .sync_player_registry_party_member_party_type_like_cpp();
@@ -159,6 +296,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         let Some(registry) = self.core.player_registry() else {
             return;
         };
+        for (guid, bytes) in remote_cooldown_packets {
+            if let Some(addr) = registry.control_address(guid) {
+                let _ = registry.try_send_current_packet(addr.registration(), bytes);
+            }
+        }
         for &(outsider_guid, old_group_guid, old_category) in &outcome.disbanded_previous_outsiders
         {
             if let Some(addr) = registry.control_address(outsider_guid) {

@@ -409,7 +409,7 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
     assert_eq!(
         grp.lfg_db_state,
         Some(GroupLfgDbStateLikeCpp {
-            dungeon_id: actual_id,
+            dungeon_id: store.get(actual_id).unwrap().entry_like_cpp(),
             state: Some(LFG_STATE_DUNGEON_LIKE_CPP),
         })
     );
@@ -541,7 +541,7 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
                 .unwrap();
             mgr.adopt_active_player_like_cpp(guid).unwrap()
         };
-        let (send_tx, _send_rx) = flume::unbounded();
+        let (send_tx, send_rx) = flume::unbounded();
         let (realm_tx, _realm_rx) = flume::unbounded();
         let (cmd_tx, cmd_rx) = flume::unbounded();
         player_registry.register_or_replace(
@@ -582,16 +582,16 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
             },
             Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
         );
-        (handle, cmd_rx)
+        (handle, cmd_rx, send_rx)
     };
-    let (dps1_h, dps1_cmds) = reg_player(dps1, "Dps1");
-    let (_heal_h, _heal_cmds) = reg_player(healer, "Healer");
-    let (_dps2_h, _dps2_cmds) = reg_player(dps2, "Dps2");
+    let (dps1_h, dps1_cmds, dps1_send_rx) = reg_player(dps1, "Dps1");
+    let (_heal_h, _heal_cmds, _) = reg_player(healer, "Healer");
+    let (_dps2_h, _dps2_cmds, _) = reg_player(dps2, "Dps2");
     // Leave `tank` unregistered in `PlayerRegistry` to verify `#743` reconciliation mark.
-    let (dps3_h, dps3_cmds) = reg_player(dps3, "Dps3");
-    let (_out_h, outsider_cmds) = reg_player(outsider, "Outsider");
-    let (_ka_h, keeper_a_cmds) = reg_player(keeper_a, "KeeperA");
-    let (_kb_h, keeper_b_cmds) = reg_player(keeper_b, "KeeperB");
+    let (dps3_h, dps3_cmds, _) = reg_player(dps3, "Dps3");
+    let (_out_h, outsider_cmds, _) = reg_player(outsider, "Outsider");
+    let (_ka_h, keeper_a_cmds, _) = reg_player(keeper_a, "KeeperA");
+    let (_kb_h, keeper_b_cmds, _) = reg_player(keeper_b, "KeeperB");
 
     let group_registry = Arc::new(GroupRegistry::new());
     let mut old_duo = GroupInfo::new(dps1);
@@ -643,7 +643,33 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
         pkt.reset_read();
         pkt
     };
-    let (mut host, _inst_rx, _realm_rx) = InstancesTestHost::new_with_realm_send();
+    struct RecordingGroupPersistencePort {
+        requests: Arc<Mutex<Vec<wow_persistence::RepresentedGroupPersistenceRequestLikeCpp>>>,
+    }
+    impl wow_persistence::RepresentedGroupPersistencePortLikeCpp for RecordingGroupPersistencePort {
+        fn persist_group_commands_like_cpp(
+            &self,
+            request: wow_persistence::RepresentedGroupPersistenceRequestLikeCpp,
+        ) -> wow_persistence::PersistenceFutureLikeCpp<
+            '_,
+            wow_persistence::RepresentedGroupPersistenceOutcomeLikeCpp,
+        > {
+            let count = request.commands.len();
+            self.requests.lock().unwrap().push(request);
+            Box::pin(async move {
+                wow_persistence::RepresentedGroupPersistenceOutcomeLikeCpp::Applied {
+                    command_count: count,
+                }
+            })
+        }
+    }
+    let recorded_persistence = Arc::new(Mutex::new(Vec::new()));
+    let (mut host, inst_rx, _realm_rx) = InstancesTestHost::new_with_realm_send();
+    host.lifecycle.set_represented_group_persistence_port_like_cpp(Arc::new(
+        RecordingGroupPersistencePort {
+            requests: Arc::clone(&recorded_persistence),
+        },
+    ));
     host.core.canonical_map_manager = Some(Arc::clone(&manager));
     host.core.player_registry = Some(Arc::clone(&player_registry));
     host.core.directory.group_registry = Some(Arc::clone(&group_registry));
@@ -674,23 +700,61 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
         mgr.with_player_like_cpp(dps3_h, |p| {
             let g = p.gameplay_state().group.as_ref().expect("local PlayerGroupState synced");
             assert_eq!(g.group_guid, run_group_guid);
+            let auras = &p.unit().subsystems().auras;
+            assert!(auras.has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP));
             assert!(
-                p.unit()
-                    .subsystems()
-                    .auras
-                    .has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP)
+                auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .any(|a| a.spell_id == LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP as i32)
             );
         })
         .unwrap();
         mgr.with_player_like_cpp(dps1_h, |p| {
+            let auras = &p.unit().subsystems().auras;
+            assert!(auras.has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP));
             assert!(
-                p.unit()
-                    .subsystems()
-                    .auras
-                    .has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP)
+                auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .any(|a| a.spell_id == LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP as i32)
             );
         })
         .unwrap();
+    }
+    // Both local responder (`inst_rx`) and remote member (`dps1_send_rx`) receive visible `AuraUpdate`.
+    let local_pkts: Vec<u16> = inst_rx
+        .try_iter()
+        .map(|raw| u16::from_le_bytes([raw[0], raw[1]]))
+        .collect();
+    assert!(local_pkts.contains(&(ServerOpcodes::AuraUpdate as u16)));
+    let remote_pkts: Vec<u16> = dps1_send_rx
+        .try_iter()
+        .map(|raw| u16::from_le_bytes([raw[0], raw[1]]))
+        .collect();
+    assert!(remote_pkts.contains(&(ServerOpcodes::AuraUpdate as u16)));
+    // Persistence: Sequential prior-group + new LFG group/members, followed by Atomic `_SaveToDB`.
+    {
+        use wow_persistence::{
+            RepresentedGroupPersistenceCommandLikeCpp as Cmd,
+            RepresentedGroupPersistenceModeLikeCpp as Mode,
+        };
+        let reqs = recorded_persistence.lock().unwrap();
+        assert_eq!(reqs.len(), 2);
+        assert_eq!(reqs[0].mode, Mode::Sequential);
+        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::DeleteGroup { .. })));
+        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::UpdateLeader { .. })));
+        assert!(reqs[0].commands.iter().any(|c| matches!(c, Cmd::InsertGroup { .. })));
+        assert_eq!(
+            reqs[0].commands.iter().filter(|c| matches!(c, Cmd::InsertMember { .. })).count(),
+            5
+        );
+        assert_eq!(reqs[1].mode, Mode::Atomic);
+        assert!(matches!(
+            reqs[1].commands.as_slice(),
+            [Cmd::DeleteLfgData { db_store_id: d1 }, Cmd::InsertLfgData { db_store_id: d2, dungeon, state: 5 }]
+                if d1 == d2 && *dungeon == store.get(actual_id).unwrap().entry_like_cpp()
+        ));
     }
     // 2. Disbanded duo's outsider receives `ApplyGroupRemovalLikeCpp` (`send_group_destroyed: true`).
     let out_cmds: Vec<_> = outsider_cmds.try_iter().collect();
@@ -730,4 +794,176 @@ async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_update
     for guid in [dps1, healer, dps2, tank, dps3] {
         let _ = mgr.leave_lfg(guid);
     }
+}
+
+#[tokio::test]
+async fn p2_113_handle_df_teleport_enforces_cpp_teleport_error_gates() {
+    use std::sync::{Arc, Mutex};
+    use wow_constants::movement::MovementFlag;
+    use wow_constants::ServerOpcodes;
+    use wow_core::{ObjectGuid, Position};
+    use wow_data::{LfgDungeonStoreLikeCpp, LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry, MapDifficultyStore};
+    use wow_entities::{AppliedAuraRef, Player};
+    use wow_map::{MapKey, MapManager};
+    use wow_packet::WorldPacket;
+    use wow_social::group::GroupRegistry;
+
+    let dungeon_map_id: u32 = 574;
+    let db2 = LfgDungeonsStore::from_entries([LfgDungeonsEntry {
+        id: 242,
+        name: "Utgarde Keep".into(),
+        description: String::new(),
+        min_level: 70,
+        max_level: 80,
+        type_id: 1,
+        subtype: 0,
+        faction: 0,
+        icon_texture_file_id: 0,
+        rewards_bg_texture_file_id: 0,
+        popup_bg_texture_file_id: 0,
+        expansion_level: 2,
+        map_id: dungeon_map_id as i16,
+        difficulty_id: 1,
+        min_gear: 0.0,
+        group_id: 1,
+        order_index: 0,
+        required_player_condition_id: 0,
+        target_level: 80,
+        target_level_min: 70,
+        target_level_max: 80,
+        random_id: 0,
+        scenario_id: 0,
+        final_encounter_id: 0,
+        count_tank: 1,
+        count_healer: 1,
+        count_damage: 3,
+        min_count_tank: 1,
+        min_count_healer: 1,
+        min_count_damage: 3,
+        bonus_reputation_amount: 0,
+        mentor_item_level: 0,
+        mentor_char_level: 0,
+        flags: [0; 2],
+    }]);
+    let map_diff = MapDifficultyStore::from_entries([MapDifficultyEntry {
+        id: 1,
+        message: String::new(),
+        map_id: dungeon_map_id,
+        difficulty_id: 1,
+        lock_id: 0,
+        reset_interval: 0,
+        max_players: 5,
+        flags: 0,
+    }]);
+    let store = LfgDungeonStoreLikeCpp::from_sources_like_cpp(
+        &db2,
+        &map_diff,
+        [],
+        [],
+        &wow_data::quest::QuestStore::default(),
+    )
+    .store;
+
+    let pguid = ObjectGuid::create_player(1, 91_301);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let handle = {
+        let mut mgr = manager.lock().unwrap();
+        mgr.create_world_map(0, 0);
+        let mut p = Box::new(Player::new(Some(1), false));
+        p.unit_mut().world_mut().object_mut().create(pguid);
+        p.unit_mut().set_max_health(100);
+        p.unit_mut().set_health(100);
+        let h = mgr.install_detached_player_like_cpp(p).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::ZERO).unwrap();
+        h
+    };
+    let group_registry = Arc::new(GroupRegistry::new());
+    let (mut host, _inst_rx, realm_rx) = InstancesTestHost::new_with_realm_send();
+    host.core.canonical_map_manager = Some(Arc::clone(&manager));
+    host.core.player_guid = Some(pguid);
+    host.core.player_handle_like_cpp = Some(handle);
+    host.core.directory.group_registry = Some(Arc::clone(&group_registry));
+
+    let mk_tp = |out: bool| {
+        let mut pkt = WorldPacket::new_empty();
+        pkt.write_bit(out);
+        pkt.flush_bits();
+        pkt.reset_read();
+        pkt
+    };
+    let recv_denied = |rx: &flume::Receiver<Vec<u8>>| -> Option<u32> {
+        let raw = rx.try_recv().ok()?;
+        assert_eq!(u16::from_le_bytes([raw[0], raw[1]]), ServerOpcodes::LfgTeleportDenied as u16);
+        let mut p = WorldPacket::from_bytes(&raw[2..]);
+        Some(p.read_bits(4).unwrap())
+    };
+
+    // 1. Not in LFG group -> NO_RETURN_LOCATION (6).
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(6));
+
+    // Register player in an LFG group for dungeon 242 (map 574).
+    let entry = store.get(242).unwrap().entry_like_cpp();
+    let _ = group_registry.make_or_update_lfg_group_like_cpp(91_399, &[(pguid, 0x08)], 1, entry);
+
+    // 2. Dead -> DEAD (1).
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| p.unit_mut().set_death_state(wow_constants::DeathState::Dead));
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(1));
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |p| p.unit_mut().set_death_state(wow_constants::DeathState::Alive));
+
+    // 3. Falling -> FALLING (2).
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().set_movement_flags_like_cpp(MovementFlag::FALLING);
+    });
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(2));
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().set_movement_flags_like_cpp(MovementFlag::empty());
+    });
+
+    // 4. Vehicle -> ON_TRANSPORT (3).
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().vehicle.enter_vehicle(ObjectGuid::create_creature_like_cpp(1, 0, 1, 1), Some(0));
+    });
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(3));
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().vehicle.exit_vehicle();
+    });
+
+    // 5. Charmed -> IMMUNE_TO_SUMMONS (8).
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().control.charmed_guid = Some(ObjectGuid::create_player(1, 999));
+    });
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(8));
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().control.charmed_guid = None;
+    });
+
+    // 6. GM Freeze aura (9454) -> NO_RETURN_LOCATION (6).
+    let freeze = AppliedAuraRef::new(9454, pguid, 0, 1);
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().auras.add_applied(freeze);
+    });
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(6));
+    manager.lock().unwrap().with_player_mut_like_cpp(handle, |p| {
+        p.unit_mut().subsystems_mut().auras.remove_applied(freeze);
+    });
+
+    // 7. Teleporting out while NOT on dungeon map -> NO_RETURN_LOCATION (6).
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(true)).await;
+    assert_eq!(recv_denied(&realm_rx), Some(6));
+
+    // 8. Clean state teleporting IN -> no denial emitted.
+    host.dungeon_finding_cx().with_lfg_dungeons(Some(&store)).handle_df_teleport(mk_tp(false)).await;
+    assert_eq!(recv_denied(&realm_rx), None);
 }

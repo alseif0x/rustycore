@@ -36,6 +36,11 @@ pub enum RepresentedGroupPersistenceCommandLikeCpp {
     DeleteLfgData {
         db_store_id: u32,
     },
+    InsertLfgData {
+        db_store_id: u32,
+        dungeon: u32,
+        state: u8,
+    },
     DeleteMember {
         member_guid: u64,
     },

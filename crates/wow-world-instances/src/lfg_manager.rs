@@ -43,7 +43,17 @@ pub const LFG_PROPOSAL_INITIATING_LIKE_CPP: i8 = 0;
 pub const LFG_PROPOSAL_FAILED_LIKE_CPP: i8 = 1;
 pub const LFG_PROPOSAL_SUCCESS_LIKE_CPP: i8 = 2;
 
-pub const LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP: u32 = 4;
+/// C++ `LfgTeleportResult` (`LFGMgr.h:97-108`).
+pub const LFG_TELEPORTERROR_NONE_LIKE_CPP: u32 = 0;
+pub const LFG_TELEPORTERROR_DEAD_LIKE_CPP: u32 = 1;
+pub const LFG_TELEPORTERROR_FALLING_LIKE_CPP: u32 = 2;
+pub const LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP: u32 = 3;
+pub const LFG_TELEPORTERROR_EXHAUSTION_LIKE_CPP: u32 = 4;
+pub const LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP: u32 = 6;
+pub const LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP: u32 = 8;
+/// Back-compat alias for `LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP` (`6`).
+pub const LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP: u32 =
+    LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LfgStateLikeCpp {
@@ -695,18 +705,6 @@ impl LfgQueueManagerLikeCpp {
 
 pub(crate) static GLOBAL_LFG_MANAGER: LazyLock<Mutex<LfgQueueManagerLikeCpp>> =
     LazyLock::new(|| Mutex::new(LfgQueueManagerLikeCpp::default()));
-
-/// Temporary bridge used until `LFGMgr::MakeNewGroup` registers `GROUP_FLAG_LFG_LIKE_CPP` groups
-/// in `GroupRegistry`: resolve an active unrewarded LFG run `group_guid` from `GLOBAL_LFG_MANAGER`.
-#[must_use]
-pub fn active_global_lfg_run_group_for_player_like_cpp(
-    player_guid: ObjectGuid,
-) -> Option<ObjectGuid> {
-    GLOBAL_LFG_MANAGER
-        .lock()
-        .ok()
-        .and_then(|mgr| mgr.active_run_group_guid_for_player_like_cpp(player_guid))
-}
 
 #[cfg(test)]
 mod tests {
