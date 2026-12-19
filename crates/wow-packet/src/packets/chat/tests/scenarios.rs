@@ -529,6 +529,7 @@ fn chat_pkt_writes_display_time_spell_id_before_bitpacked_chat_flags_like_cpp() 
 fn chat_pkt_to_bytes_with_achievement_sets_guild_and_achievement_id() {
     let sender = ObjectGuid::create_player(1, 7);
     let guild = ObjectGuid::create_guild(wow_core::guid::HighGuid::Guild, 1, 99);
+    let account = ObjectGuid::create_global(wow_core::guid::HighGuid::WowAccount, 0, 1234);
     let pkt = ChatPkt {
         msg_type: ChatMsg::GuildAchievement,
         language: 0,
@@ -541,14 +542,14 @@ fn chat_pkt_to_bytes_with_achievement_sets_guild_and_achievement_id() {
         text: "earned %s".to_string(),
         virtual_realm: 42,
     };
-    let bytes = pkt.to_bytes_with_achievement_like_cpp(578, guild);
+    let bytes = pkt.to_bytes_with_achievement_like_cpp(578, guild, account);
     assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), ServerOpcodes::Chat as u16);
     let mut r = WorldPacket::from_bytes(&bytes[2..]);
     assert_eq!(r.read_uint8().unwrap(), ChatMsg::GuildAchievement as u8);
     assert_eq!(r.read_uint32().unwrap(), 0);
     assert_eq!(r.read_packed_guid().unwrap(), sender);
     assert_eq!(r.read_packed_guid().unwrap(), guild);
-    assert_eq!(r.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+    assert_eq!(r.read_packed_guid().unwrap(), account);
     assert_eq!(r.read_packed_guid().unwrap(), sender);
     assert_eq!(r.read_uint32().unwrap(), 42);
     assert_eq!(r.read_uint32().unwrap(), 42);

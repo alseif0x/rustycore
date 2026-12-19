@@ -81,4 +81,15 @@ impl PlayerRegistry {
         self.pending_group_state_reconciliation_like_cpp
             .contains_key(&guid)
     }
+
+    /// Snapshot `(map_id, instance_id)` for an in-world registered player
+    /// without retaining any `DashMap` entry guard across `MapManager` locks.
+    #[must_use]
+    pub fn map_key_for_player_like_cpp(&self, guid: ObjectGuid) -> Option<(u16, u32)> {
+        let entry = self.entries.get(&guid)?;
+        entry
+            .placement
+            .is_in_world
+            .then_some((entry.placement.map_id, entry.placement.instance_id))
+    }
 }

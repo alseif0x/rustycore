@@ -34,6 +34,7 @@ use crate::lfg_manager::{
     LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
     LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
+use crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP;
 
 fn order_lfg_proposal_members_like_cpp(
     players: &[(ObjectGuid, u8, Option<bool>)],
@@ -405,7 +406,22 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                         let difficulty_id = lfg_dungeons
                             .get(actual_dungeon_id)
                             .map_or(0, |d| u32::from(d.difficulty));
-                        (run_group_guid, actual_dungeon_id, difficulty_id)
+                        // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): players whose
+                        // first selected dungeon is `LFG_TYPE_RANDOM` receive `71328`.
+                        let random_cooldown_players: Vec<ObjectGuid> = players
+                            .iter()
+                            .filter_map(|&(g, _, _)| {
+                                let first_slot = mgr.get_player_state(g)?.slots.first().copied()?;
+                                let d = lfg_dungeons.get(first_slot & 0x00FF_FFFF)?;
+                                (d.type_id == wow_data::LFG_TYPE_RANDOM_LIKE_CPP).then_some(g)
+                            })
+                            .collect();
+                        (
+                            run_group_guid,
+                            actual_dungeon_id,
+                            difficulty_id,
+                            random_cooldown_players,
+                        )
                     },
                 )
             } else {
@@ -420,19 +436,41 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             players,
         } = outcome
         {
-            if let Some((run_group_guid, actual_dungeon_id, difficulty_id)) = started_run {
+            if let Some((
+                run_group_guid,
+                actual_dungeon_id,
+                difficulty_id,
+                random_cooldown_players,
+            )) = started_run
+            {
                 let ordered = order_lfg_proposal_members_like_cpp(&players);
-                let _ = self
-                    .hub
-                    .shared()
-                    .core
-                    .player_group_owner_access_like_cpp()
-                    .make_or_update_lfg_group_like_cpp(
-                        run_group_guid.counter() as u64,
-                        &ordered,
-                        difficulty_id,
-                        actual_dungeon_id,
+                let core = self.hub.shared().core;
+                let group_owner = core.player_group_owner_access_like_cpp();
+                if let Some(made) = group_owner.make_or_update_lfg_group_like_cpp(
+                    run_group_guid.counter() as u64,
+                    &ordered,
+                    difficulty_id,
+                    actual_dungeon_id,
+                ) {
+                    group_owner.sync_lfg_group_and_apply_cooldown_like_cpp(
+                        &made,
+                        &random_cooldown_players,
+                        LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
                     );
+                    if let Some(registry) = core.player_registry() {
+                        let vra = core.virtual_realm_address();
+                        for surviving in &made.surviving_previous_groups {
+                            wow_world_social::group_fanout::send_party_update(
+                                surviving, registry, vra,
+                            );
+                        }
+                        wow_world_social::group_fanout::send_party_update(
+                            &made.group,
+                            registry,
+                            vra,
+                        );
+                    }
+                }
             }
             self.publication_like_cpp()
                 .send_packet_realm(&LfgProposalUpdate {
