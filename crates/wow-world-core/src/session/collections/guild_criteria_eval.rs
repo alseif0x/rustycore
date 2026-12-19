@@ -59,6 +59,7 @@ pub fn evaluate_event_on_guild_like_cpp(
         let exact_nonzero_asset = matches!(
             ctype,
             CriteriaTypeLikeCpp::PlayerTriggerGameEvent
+                | CriteriaTypeLikeCpp::AnyoneTriggerGameEventScenario
                 | CriteriaTypeLikeCpp::DefeatDungeonEncounter
                 | CriteriaTypeLikeCpp::DefeatDungeonEncounterWhileEligibleForLoot
         );

@@ -455,4 +455,8 @@ pub enum WorldStatements {
     SEL_AREATRIGGER_CREATE_PROPERTIES_ORBIT,
     /// C++ `AreaTriggerDataStore::LoadAreaTriggerTemplates` template rows.
     SEL_AREATRIGGER_TEMPLATES,
+    /// C++ `ObjectMgr::LoadScripts(SCRIPTS_EVENT)` rows from `event_scripts`.
+    SEL_EVENT_SCRIPTS,
+    /// C++ `ObjectMgr::LoadEventScripts` rows from `event_script_names`.
+    SEL_EVENT_SCRIPT_NAMES,
 }

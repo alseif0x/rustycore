@@ -161,6 +161,7 @@ impl PlayerRegistry {
                     name,
                     locale,
                     race,
+                    advanced_combat_logging,
                 ) = {
                     let entry = self.entries.get(&guid)?;
                     if !entry.placement.is_in_world {
@@ -178,6 +179,9 @@ impl PlayerRegistry {
                         entry.identity.player_name.clone(),
                         entry.identity.locale.clone(),
                         entry.identity.race,
+                        entry
+                            .advanced_combat_logging_enabled_like_cpp
+                            .load(Ordering::Relaxed),
                     )
                 };
                 let (zone_id, area_id, is_game_master) = self
@@ -207,6 +211,7 @@ impl PlayerRegistry {
                     is_game_master,
                     is_in_world: placement.is_in_world,
                     group_guid,
+                    advanced_combat_logging,
                 })
             })
             .collect()

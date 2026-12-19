@@ -91,6 +91,8 @@ pub enum CriteriaTypeLikeCpp {
     MostMoneyOwned = 86,
     TotalReveredFactions = 87,
     TotalHonoredFactions = 88,
+    /// C++ `CriteriaType::AnyoneTriggerGameEventScenario` (`DBCEnums.h:554`, `GameEventSender.cpp:66`).
+    AnyoneTriggerGameEventScenario = 92,
     DefeatDungeonEncounterWhileEligibleForLoot = 97,
     /// C++ `CriteriaType::CompletedLFGDungeonWithStrangers` (`DBCEnums.h:584`, `LFGMgr.cpp:1544`).
     CompletedLFGDungeonWithStrangers = 119,
@@ -138,6 +140,7 @@ impl CriteriaTypeLikeCpp {
             86 => Some(Self::MostMoneyOwned),
             87 => Some(Self::TotalReveredFactions),
             88 => Some(Self::TotalHonoredFactions),
+            92 => Some(Self::AnyoneTriggerGameEventScenario),
             97 => Some(Self::DefeatDungeonEncounterWhileEligibleForLoot),
             119 => Some(Self::CompletedLFGDungeonWithStrangers),
             165 => Some(Self::DefeatDungeonEncounter),

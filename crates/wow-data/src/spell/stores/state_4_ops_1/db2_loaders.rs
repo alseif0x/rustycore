@@ -356,6 +356,17 @@ impl SpellStore {
             .map(|misc| misc.duration_index)
     }
 
+    /// C++ `SpellMisc.SchoolMask` resolved via difficulty fallback.
+    pub fn school_mask_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<u8> {
+        self.hit_misc_for_difficulty_like_cpp(spell_id, requested_difficulty_id, difficulty_store)
+            .map(|misc| misc.school_mask)
+    }
+
     fn hit_misc_for_difficulty_like_cpp(
         &self,
         spell_id: i32,

@@ -515,6 +515,27 @@ impl ServerPacket for SpellHealLog {
     const OPCODE: ServerOpcodes = ServerOpcodes::SpellHealLog;
 
     fn write(&self, pkt: &mut WorldPacket) {
+        self.write_with_log_data(pkt, None);
+    }
+}
+
+impl SpellHealLog {
+    /// C++ `WorldPackets::CombatLog::SpellHealLog::Write` (`CombatLogPackets.cpp:157-190`)
+    /// full-log packet sent to viewers with advanced combat logging enabled (`Unit.cpp:6553-6554`).
+    pub fn to_full_log_bytes_like_cpp(
+        &self,
+        log_data: &super::spell::SpellCastLogData,
+    ) -> Vec<u8> {
+        let mut pkt = WorldPacket::new_server(Self::OPCODE);
+        self.write_with_log_data(&mut pkt, Some(log_data));
+        pkt.into_data()
+    }
+
+    fn write_with_log_data(
+        &self,
+        pkt: &mut WorldPacket,
+        log_data: Option<&super::spell::SpellCastLogData>,
+    ) {
         pkt.write_packed_guid(&self.target);
         pkt.write_packed_guid(&self.caster);
         pkt.write_int32(self.spell_id);
@@ -527,9 +548,12 @@ impl ServerPacket for SpellHealLog {
         pkt.write_bit(self.crit);
         pkt.write_bit(false); // `CritRollMade.has_value()`
         pkt.write_bit(false); // `CritRollNeeded.has_value()`
-        pkt.write_bit(false); // `CombatLogServerPacket::WriteLogDataBit`
+        pkt.write_bit(log_data.is_some()); // `CombatLogServerPacket::WriteLogDataBit`
         pkt.write_bit(false); // `ContentTuning.has_value()`
         pkt.flush_bits();
+        if let Some(log_data) = log_data {
+            log_data.write(pkt);
+        }
     }
 }
 

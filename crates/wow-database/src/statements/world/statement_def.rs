@@ -931,6 +931,8 @@ impl StatementDef for WorldStatements {
             Self::SEL_QUEST_ENDERS => "SELECT id, quest FROM creature_questender",
             Self::SEL_GAMEOBJECT_QUEST_STARTERS => "SELECT id, quest FROM gameobject_queststarter",
             Self::SEL_GAMEOBJECT_QUEST_ENDERS => "SELECT id, quest FROM gameobject_questender",
+            Self::SEL_EVENT_SCRIPTS => "SELECT id, delay, command, datalong, datalong2, dataint, x, y, z, o FROM event_scripts",
+            Self::SEL_EVENT_SCRIPT_NAMES => "SELECT Id, ScriptName FROM event_script_names",
         }
     }
 }

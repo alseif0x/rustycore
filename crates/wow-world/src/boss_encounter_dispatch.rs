@@ -39,10 +39,11 @@
 //!   (`InstanceScript.cpp:130-145`) + `GameEvents::TriggerForPlayer` (`GameEventSender.cpp:54-67`,
 //!   `FailCriteria(14)` then `StartCriteria(13)` on `InstanceScriptStateLikeCpp::player_timed_criteria`
 //!   using `catalogs.criteria_tree_catalog` wired from `world-server`), not `GameEventMgr::StartEvent`
-//!   (`wow-game-events`). `sEventScripts`, `ScriptMgr::OnEventTrigger`, and
-//!   `AnyoneTriggerGameEventScenario` (`92`) remain deferred; `CriteriaType::PlayerTriggerGameEvent`
-//!   (`73`) and timed ticking/expiry publication (`CriteriaUpdate`/`CriteriaDeleted`) run inside the
-//!   post-lifecycle hook.
+//!   (`wow-game-events`). `ScriptMgr::OnEventTrigger` (via `catalogs.event_trigger_hook`),
+//!   `sEventScripts` (immediate `delay == 0` and delayed `delay > 0` scheduled ticks),
+//!   `CriteriaType::PlayerTriggerGameEvent` (`73`), Scenario-map
+//!   `CriteriaType::AnyoneTriggerGameEventScenario` (`92`), and timed ticking/expiry publication
+//!   (`CriteriaUpdate`/`CriteriaDeleted`) all run inside the post-lifecycle hook.
 //! - Newly started/ended/completed boss transitions run in C++ `InstanceScript::SetBossState`
 //!   order (`InstanceScript.cpp:405-452`): `InProgress` initializes `CombatResurrectionTracker`
 //!   and emits `SMSG_INSTANCE_ENCOUNTER_START` (`0x27B6`); `Fail`/`Done` reset combat resurrections
@@ -62,11 +63,11 @@
 //!   `LFGMgr::MakeNewGroup` DB persistence / dungeon teleport / client-visible cooldown aura
 //!   updates remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
-//! - Boss `CastSpell` and SmartAI `pending_casts` execute damage/heal effects under `MapManager`
-//!   and emit `SMSG_SPELL_START` (`0x2C39`) + `SMSG_SPELL_GO` (`0x2C3A`, `CONNECTION_TYPE_INSTANCE`)
-//!   strictly outside all locks to online in-world same-phase players within 2D `visibility_range`.
-//!   `SpellXSpellVisual` IDs, `SpellCastLogData` full-log routing, and aura application inside
-//!   `execute_smart_pending_casts_like_cpp` remain deferred.
+//! - Boss `CastSpell` and SmartAI `pending_casts` execute damage, heal, and `APPLY_AURA` (`6`)
+//!   effects under `MapManager` and emit `SMSG_SPELL_START` (`0x2C39`), `SMSG_SPELL_GO` (`0x2C3A`,
+//!   basic vs `SpellCastLogData` full log per viewer), `SMSG_SPELL_NON_MELEE_DAMAGE_LOG`,
+//!   `SMSG_SPELL_HEAL_LOG`, and `SMSG_AURA_UPDATE` (`CONNECTION_TYPE_INSTANCE`) strictly outside
+//!   all locks to online in-world same-phase players within 2D `visibility_range`.
 //! - Guild-flagged `PlayerTriggerGameEvent` (`73`) and `DefeatDungeonEncounter` (`165`) criteria
 //!   skip `Player::achievement_criteria` and evaluate once per distinct guild against
 //!   `global_guild_achievement_registry_like_cpp()`, emitting `SMSG_GUILD_CRITERIA_UPDATE`
@@ -78,6 +79,7 @@
 mod achievements;
 mod deliveries;
 mod driver;
+mod event_scripts;
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
@@ -114,6 +116,11 @@ use wow_world_instances::{
 pub use self::deliveries::{
     BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp,
     BossEncounterPostLifecycleConfigLikeCpp,
+};
+pub use self::event_scripts::clear_scheduled_event_scripts_for_tests_like_cpp;
+use self::event_scripts::{
+    TriggeredGameEventDispatchLikeCpp, dispatch_triggered_game_events_extras_like_cpp,
+    tick_scheduled_event_scripts_like_cpp,
 };
 use self::achievements::{
     push_encounter_achievement_deliveries_like_cpp, push_guild_criteria_event_deliveries_like_cpp,
@@ -187,6 +194,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
+            let mut event_dispatches: Vec<TriggeredGameEventDispatchLikeCpp> = Vec::new();
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
             let mut ended_encounters = drain_pending_ended_dungeon_encounters_like_cpp();
             let mut started_encounters = drain_pending_started_dungeon_encounters_like_cpp();
@@ -206,6 +214,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &mut timed_failed,
                     &mut timed_started,
                     &mut player_game_events,
+                    &mut event_dispatches,
                     dirty_maps,
                 );
                 executed_casts.extend(casts);
@@ -219,6 +228,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &mut timed_failed,
                     &mut timed_started,
                     &mut player_game_events,
+                    &mut event_dispatches,
                 );
                 let (door_updates, smart_completed, smart_ended, smart_started) =
                     drain_smart_instance_data_events_like_cpp(&summary.instance_data_events);
@@ -247,6 +257,8 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                             &mut map_guard,
                             &summary.pending_casts,
                             catalogs.spell_store.as_deref(),
+                            catalogs.spell_duration_store.as_deref(),
+                            catalogs.difficulty_store.as_deref(),
                         ));
                     }
                 }
@@ -260,6 +272,46 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                         &mut deliveries,
                     );
                 }
+            }
+            if !event_dispatches.is_empty() {
+                let now_secs = unix_now().max(0) as u64;
+                let scenario_awarded = dispatch_triggered_game_events_extras_like_cpp(
+                    catalogs,
+                    manager,
+                    &event_dispatches,
+                    &|| cached_recipients.get_or_init(snapshot_recipients),
+                    &mut executed_casts,
+                    dirty_maps,
+                    &mut deliveries,
+                    now_secs,
+                );
+                if !scenario_awarded.is_empty() {
+                    let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                    push_encounter_achievement_deliveries_like_cpp(
+                        manager,
+                        catalogs.criteria_tree_catalog.as_deref(),
+                        catalogs.broadcast_texts.as_deref(),
+                        catalogs.broadcast_text_locales.as_deref(),
+                        config.guild_registry.as_deref(),
+                        recipients,
+                        &scenario_awarded,
+                        catalogs.virtual_realm,
+                        catalogs.listen_range_say,
+                        now_secs,
+                        &mut deliveries,
+                    );
+                }
+            }
+            if admitted_diff_ms > 0 {
+                tick_scheduled_event_scripts_like_cpp(
+                    catalogs,
+                    manager,
+                    admitted_diff_ms,
+                    &|| cached_recipients.get_or_init(snapshot_recipients),
+                    &mut executed_casts,
+                    dirty_maps,
+                    &mut deliveries,
+                );
             }
             if !executed_casts.is_empty() {
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
@@ -436,6 +488,7 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
     let mut failed = Vec::new();
     let mut started = Vec::new();
     let mut player_events = Vec::new();
+    let mut event_dispatches = Vec::new();
     let mut dirty_maps = Vec::new();
     let (deliveries, casts) = collect_boss_encounter_action_deliveries_with_timed_like_cpp(
         catalogs,
@@ -447,6 +500,7 @@ fn collect_boss_encounter_action_deliveries_like_cpp(
         &mut failed,
         &mut started,
         &mut player_events,
+        &mut event_dispatches,
         &mut dirty_maps,
     );
     (deliveries, casts.len())
@@ -463,6 +517,7 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
     timed_failed: &mut Vec<(ObjectGuid, u32)>,
     timed_started: &mut Vec<(ObjectGuid, u32)>,
     player_game_events: &mut Vec<(u16, u32, u32, Vec<ObjectGuid>)>,
+    event_dispatches: &mut Vec<TriggeredGameEventDispatchLikeCpp>,
     dirty_maps: &mut Vec<(u16, u32)>,
 ) -> (Vec<CreatureTextDeliveryLikeCpp>, Vec<SmartScriptExecutedCastLikeCpp>) {
     let want_talks = !catalogs.texts.is_empty()
@@ -478,7 +533,7 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
     let mut deliveries = Vec::new();
     let mut pending_casts = Vec::new();
     let mut spawned_summons: Vec<(u16, u32, ObjectGuid, ObjectGuid)> = Vec::new();
-    let mut triggered_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
+    let mut triggered_events: Vec<(u16, u32, ObjectGuid, u32, Vec<ObjectGuid>)> = Vec::new();
     let mut cast_seq = 0usize;
     let mut executed_casts = Vec::new();
 
@@ -620,7 +675,7 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                                 .collect()
                         })
                         .unwrap_or_default();
-                    triggered_events.push((map_id, instance_id, event_id, players));
+                    triggered_events.push((map_id, instance_id, guid, event_id, players));
                 }
                 BossEncounterActionLikeCpp::EnterPhase { phase } => {
                     tracing::trace!(
@@ -639,6 +694,8 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                 &mut map_guard,
                 &pending_casts,
                 catalogs.spell_store.as_deref(),
+                catalogs.spell_duration_store.as_deref(),
+                catalogs.difficulty_store.as_deref(),
             );
         }
     }
@@ -657,7 +714,7 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
         );
     }
     let catalog = catalogs.criteria_tree_catalog.as_deref();
-    for (map_id, instance_id, event_id, players) in triggered_events {
+    for (map_id, instance_id, boss_guid, event_id, players) in triggered_events {
         let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
         if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
             map_id,
@@ -670,6 +727,14 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
             timed_failed.extend(outcome.failed_criteria);
             timed_started.extend(outcome.started_criteria);
         }
+        event_dispatches.push(TriggeredGameEventDispatchLikeCpp {
+            map_id,
+            instance_id,
+            event_id,
+            source_guid: Some(boss_guid),
+            target_guid: None,
+            players: players.clone(),
+        });
         if !players.is_empty() {
             player_game_events.push((map_id, instance_id, event_id, players));
         }
