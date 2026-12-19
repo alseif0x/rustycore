@@ -3,6 +3,7 @@ mod criteria_loader;
 mod criteria_tree;
 mod guild_achievement_registry;
 mod guild_achievements;
+mod guild_criteria_eval;
 mod loot_achievements;
 mod operations;
 mod wotlk_achievement_rules;
@@ -37,6 +38,9 @@ pub use guild_achievement_registry::{
     GuildAchievementFlushSummaryLikeCpp, GuildAchievementRegistryLikeCpp,
     collect_criteria_ids_for_achievement_like_cpp,
     global_guild_achievement_registry_like_cpp,
+};
+pub use guild_criteria_eval::{
+    GuildCriteriaEvaluationOutcomeLikeCpp, evaluate_event_on_guild_like_cpp,
 };
 pub use guild_achievements::{
     ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP, ACHIEVEMENT_FLAG_GUILD_LIKE_CPP,

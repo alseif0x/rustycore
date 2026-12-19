@@ -17,7 +17,8 @@ use wow_packet::ServerPacket;
 use wow_packet::packets::chat::{ChatMsg as WireChatMsg, ChatPkt};
 use wow_packet::packets::misc::{
     AccountCriteriaUpdate, AchievementEarned, AchievementProgress, BroadcastAchievement,
-    CriteriaDeleted, CriteriaUpdate, EarnedAchievement,
+    CriteriaDeleted, CriteriaUpdate, EarnedAchievement, GuildAchievementEarned,
+    GuildCriteriaProgress, GuildCriteriaUpdate,
 };
 use wow_social::guild::GuildRegistry;
 use wow_world_core::session::connection_identity::unix_now;
@@ -26,7 +27,8 @@ use wow_world_core::session::{
     ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP,
     ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
     CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP, CRITERIA_FLAG_CU_PLAYER_LIKE_CPP,
-    CriteriaTreeCatalogLikeCpp, SharedCanonicalMapManager,
+    CriteriaProgressModeLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp,
+    GuildAchievementRegistryLikeCpp, SharedCanonicalMapManager, evaluate_event_on_guild_like_cpp,
 };
 use wow_world_creature::CreatureTextDeliveryLikeCpp;
 
@@ -456,6 +458,192 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
                     ),
                     realm: false,
                 });
+            }
+        }
+    }
+}
+
+/// Evaluate guild-flagged criteria once per distinct guild among `players` and emit live
+/// `SMSG_GUILD_CRITERIA_UPDATE` (`0x29C4`, `realm: true`, tracking guild members only),
+/// `SMSG_BROADCAST_ACHIEVEMENT` (`0x2BBC`, `realm: true`, `guild_achievement: true` on realm-firsts),
+/// and `SMSG_GUILD_ACHIEVEMENT_EARNED` (`0x29C5`, `realm: true`, online guild members), matching
+/// C++ `GuildAchievementMgr::SendCriteriaUpdate` + `SendAchievementEarned`
+/// (`AchievementMgr.cpp:965-1015`, `Opcodes.cpp:1522`).
+///
+/// Lock discipline: snapshots `GuildRegistry` first, then mutates `GuildAchievementRegistryLikeCpp`
+/// after releasing `GuildRegistry`, and builds all wire packets after releasing every lock.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_guild_criteria_event_deliveries_like_cpp(
+    catalog: &CriteriaTreeCatalogLikeCpp,
+    guild_registry: Option<&GuildRegistry>,
+    guild_achievement_registry: &GuildAchievementRegistryLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    players: &[ObjectGuid],
+    criteria_type: CriteriaTypeLikeCpp,
+    asset: u32,
+    now_secs: u64,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let Some(guild_registry) = guild_registry else {
+        return;
+    };
+    if players.is_empty() || catalog.criteria_count() == 0 {
+        return;
+    }
+
+    struct GuildEventGroup {
+        guild_id: u64,
+        guild_name: String,
+        realm_id: u16,
+        online_members: Vec<ObjectGuid>,
+        actor_guid: ObjectGuid,
+        eligible_lows: Vec<u64>,
+        is_alliance: bool,
+    }
+
+    let mut group_index: HashMap<u64, usize> = HashMap::new();
+    let mut groups: Vec<GuildEventGroup> = Vec::new();
+    for &pg in players {
+        let Some(guild) = guild_registry.get_by_player(&pg) else {
+            continue;
+        };
+        let low = u64::try_from(pg.counter()).unwrap_or(0);
+        if let Some(&idx) = group_index.get(&guild.id) {
+            if low != 0 && !groups[idx].eligible_lows.contains(&low) {
+                groups[idx].eligible_lows.push(low);
+            }
+            continue;
+        }
+        let is_alliance = recipients
+            .iter()
+            .find(|r| r.guid == pg)
+            .is_some_and(|r| r.team == wow_constants::Team::Alliance);
+        let idx = groups.len();
+        group_index.insert(guild.id, idx);
+        groups.push(GuildEventGroup {
+            guild_id: guild.id,
+            guild_name: guild.name.clone(),
+            realm_id: pg.realm_id(),
+            online_members: guild.online_member_guids(),
+            actor_guid: pg,
+            eligible_lows: if low != 0 { vec![low] } else { Vec::new() },
+            is_alliance,
+        });
+    }
+
+    let now_i64 = now_secs.min(i64::MAX as u64) as i64;
+    for group in groups {
+        let Some(outcome) = guild_achievement_registry.with_guild_state_mut_like_cpp(
+            group.guild_id,
+            group.realm_id,
+            |state| {
+                evaluate_event_on_guild_like_cpp(
+                    catalog,
+                    state,
+                    criteria_type,
+                    asset,
+                    1,
+                    CriteriaProgressModeLikeCpp::Accumulate,
+                    group.actor_guid,
+                    &group.eligible_lows,
+                    group.is_alliance,
+                    now_secs,
+                )
+            },
+        ) else {
+            continue;
+        };
+        if outcome.criteria_updated.is_empty() && outcome.achievements_earned.is_empty() {
+            continue;
+        }
+
+        let guild_guid =
+            ObjectGuid::create_guild(HighGuid::Guild, group.realm_id, group.guild_id as i64);
+        for &(criteria_id, quantity, completed_guid_low) in &outcome.criteria_updated {
+            let tracking = guild_achievement_registry
+                .guild_members_tracking_criteria_like_cpp(criteria_id, &group.online_members);
+            if tracking.is_empty() {
+                continue;
+            }
+            let player_guid = if completed_guid_low == 0 {
+                ObjectGuid::EMPTY
+            } else {
+                ObjectGuid::create_player(group.realm_id, completed_guid_low as i64)
+            };
+            for r in recipients {
+                if r.is_in_world && tracking.binary_search(&r.guid).is_ok() {
+                    let packet_bytes = GuildCriteriaUpdate {
+                        progress: vec![GuildCriteriaProgress {
+                            criteria_id: criteria_id as i32,
+                            date_created: 0,
+                            date_started: 0,
+                            packed_date_updated: wow_core::time::pack_session_wow_time(
+                                now_i64,
+                                r.timezone_offset_minutes,
+                            ),
+                            quantity,
+                            player_guid,
+                            unused_10_1_5: 0,
+                            flags: 0,
+                        }],
+                    }
+                    .to_bytes();
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: r.guid,
+                        registration: r.registration,
+                        packet_bytes,
+                        realm: true,
+                    });
+                }
+            }
+        }
+
+        if outcome.achievements_earned.is_empty() {
+            continue;
+        }
+        let online_set: HashSet<ObjectGuid> = group.online_members.iter().copied().collect();
+        for &achievement_id in &outcome.achievements_earned {
+            let flags = catalog.achievement_flags_like_cpp(achievement_id);
+            if flags
+                & (ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP
+                    | ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP)
+                != 0
+            {
+                let broadcast_bytes = BroadcastAchievement {
+                    name: group.guild_name.clone(),
+                    player_guid: guild_guid,
+                    achievement_id,
+                    guild_achievement: true,
+                }
+                .to_bytes();
+                for r in recipients {
+                    if r.is_in_world {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: r.guid,
+                            registration: r.registration,
+                            packet_bytes: broadcast_bytes.clone(),
+                            realm: true,
+                        });
+                    }
+                }
+            }
+            for r in recipients {
+                if r.is_in_world && online_set.contains(&r.guid) {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: r.guid,
+                        registration: r.registration,
+                        packet_bytes: GuildAchievementEarned {
+                            guild_guid,
+                            achievement_id,
+                            packed_time_earned: wow_core::time::pack_session_wow_time(
+                                now_i64,
+                                r.timezone_offset_minutes,
+                            ),
+                        }
+                        .to_bytes(),
+                        realm: true,
+                    });
+                }
             }
         }
     }

@@ -181,6 +181,30 @@ impl GuildAchievementRegistryLikeCpp {
         members
     }
 
+    /// Guild-scoped `Guild::GetMembersTrackingCriteria` (`Guild.cpp`, `AchievementMgr.cpp:967`):
+    /// intersects tracked members with `guild_members` so updates never leak across guilds.
+    #[must_use]
+    pub fn guild_members_tracking_criteria_like_cpp(
+        &self,
+        criteria_id: u32,
+        guild_members: &[ObjectGuid],
+    ) -> Vec<ObjectGuid> {
+        if guild_members.is_empty() {
+            return Vec::new();
+        }
+        let Ok(guard) = self.tracked_by_member.read() else {
+            return Vec::new();
+        };
+        let mut tracking: Vec<ObjectGuid> = guild_members
+            .iter()
+            .copied()
+            .filter(|guid| guard.get(guid).is_some_and(|set| set.contains(&criteria_id)))
+            .collect();
+        tracking.sort_unstable();
+        tracking.dedup();
+        tracking
+    }
+
     /// Drop a member's tracked criteria set (on guild leave / kick / logout).
     pub fn clear_member_tracking_like_cpp(&self, member_guid: ObjectGuid) {
         if let Ok(mut tracked) = self.tracked_by_member.write() {
