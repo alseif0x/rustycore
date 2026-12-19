@@ -525,6 +525,41 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     aoe_charm.observe_effect_like_cpp(aura_types::SPELL_AURA_AOE_CHARM, 0);
     assert!(aoe_charm.charmed && aoe_charm.aoe_charmed && !aoe_charm.possessed);
 
+    // Batch 25 (P2.112): active MiscValue-free sight, teleport return, empathy,
+    // language, reagent, pet-spec, and cosmetic mount auras.
+    assert!(
+        !s.bind_sight
+            && !s.store_teleport_return_point
+            && !s.empathy
+            && !s.comprehend_language
+            && !s.no_reagent_use
+            && !s.override_pet_specs
+            && !s.cosmetic_mounted
+            && !s.alternative_default_language
+    );
+    assert!(!s.unit_flags2.contains(UnitFlags2::COMPREHEND_LANG));
+    assert!(!s.unit_flags3.contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE));
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_BIND_SIGHT, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_STORE_TELEPORT_RETURN_POINT, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_EMPATHY, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_COMPREHEND_LANGUAGE, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_NO_REAGENT_USE, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_OVERRIDE_PET_SPECS, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_COSMETIC_MOUNTED, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE, 0);
+    assert!(
+        s.bind_sight
+            && s.store_teleport_return_point
+            && s.empathy
+            && s.comprehend_language
+            && s.no_reagent_use
+            && s.override_pet_specs
+            && s.cosmetic_mounted
+            && s.alternative_default_language
+    );
+    assert!(s.unit_flags2.contains(UnitFlags2::COMPREHEND_LANG));
+    assert!(s.unit_flags3.contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE));
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);
@@ -716,4 +751,38 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
     assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 8), -1_250);
     assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 9), -5_000);
     assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 10), 0);
+
+    // `player_healing_taken_from_caster_multiplier_like_cpp` (`504`) filters by caster GUID
+    // and respects `effect_mask` and `represented_effect_amounts`.
+    let caster_a = wow_core::ObjectGuid::create_player(1, 701);
+    let caster_b = wow_core::ObjectGuid::create_player(1, 702);
+    store.insert(
+        99_009,
+        make_spell(
+            99_009,
+            vec![
+                make_eff(0, aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER, 0, 0, 20),
+                make_eff(1, aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER, 0, 0, 50),
+            ],
+        ),
+    );
+    let mut from_a = make_aura(8, 99_009, 0b01, vec![(0, 30)]);
+    from_a.caster_guid = caster_a;
+    let mut from_b = make_aura(9, 99_009, 0b11, vec![]);
+    from_b.caster_guid = caster_b;
+    auras.insert(8, from_a);
+    auras.insert(9, from_b);
+    let mult_a =
+        super::super::player_healing_taken_from_caster_multiplier_like_cpp(&auras, &store, None, caster_a);
+    assert!((mult_a - 1.30_f32).abs() < 1e-5, "got {mult_a}");
+    let mult_b =
+        super::super::player_healing_taken_from_caster_multiplier_like_cpp(&auras, &store, None, caster_b);
+    assert!((mult_b - 1.80_f32).abs() < 1e-5, "got {mult_b}");
+    let mult_none = super::super::player_healing_taken_from_caster_multiplier_like_cpp(
+        &auras,
+        &store,
+        None,
+        wow_core::ObjectGuid::EMPTY,
+    );
+    assert!((mult_none - 1.0_f32).abs() < 1e-5);
 }

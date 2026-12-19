@@ -27,9 +27,11 @@ const AURA_EXTENDED_UNIT_FLAGS2_MASK: UnitFlags2 = UnitFlags2::FEIGN_DEATH
     .union(UnitFlags2::DISARM_OFFHAND)
     .union(UnitFlags2::DISARM_RANGED)
     .union(UnitFlags2::NO_ACTIONS)
-    .union(UnitFlags2::FORCE_MOVEMENT);
+    .union(UnitFlags2::FORCE_MOVEMENT)
+    .union(UnitFlags2::COMPREHEND_LANG);
 
-const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD;
+const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD
+    .union(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE);
 
 
 /// Synchronize extended WotLK 3.4.3 aura effects (`WaterWalk`, `FeatherFall`,

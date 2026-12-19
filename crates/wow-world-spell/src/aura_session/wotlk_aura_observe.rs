@@ -638,6 +638,26 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.override_attack_power_by_sp_pct =
                     self.override_attack_power_by_sp_pct.saturating_add(base_points);
             }
+            // Batch 25 (P2.112): active MiscValue-free sight, teleport return, empathy,
+            // language, reagent, pet-spec, and cosmetic mount auras
+            // (`SpellAuraEffects.cpp:2491, 2599, 5297, 5421, 6341, 6358, 6812, 6951`).
+            aura_types::SPELL_AURA_BIND_SIGHT => self.bind_sight = true,
+            aura_types::SPELL_AURA_STORE_TELEPORT_RETURN_POINT => {
+                self.store_teleport_return_point = true;
+            }
+            aura_types::SPELL_AURA_EMPATHY => self.empathy = true,
+            aura_types::SPELL_AURA_COMPREHEND_LANGUAGE => {
+                self.comprehend_language = true;
+                self.unit_flags2.insert(UnitFlags2::COMPREHEND_LANG);
+            }
+            aura_types::SPELL_AURA_NO_REAGENT_USE => self.no_reagent_use = true,
+            aura_types::SPELL_AURA_OVERRIDE_PET_SPECS => self.override_pet_specs = true,
+            aura_types::SPELL_AURA_COSMETIC_MOUNTED => self.cosmetic_mounted = true,
+            aura_types::SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE => {
+                self.alternative_default_language = true;
+                self.unit_flags3
+                    .insert(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE);
+            }
             _ => {}
         }
     }
