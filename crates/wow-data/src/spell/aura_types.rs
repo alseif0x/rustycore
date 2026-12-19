@@ -575,3 +575,19 @@ pub const SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING: i32 = 198;
 pub const SPELL_AURA_MOD_FACTION: i32 = 243;
 /// C++ `AuraType::SPELL_AURA_MOD_RATING_PCT` (`SpellAuraDefines.h:500`).
 pub const SPELL_AURA_MOD_RATING_PCT: i32 = 405;
+/// C++ `AuraType::SPELL_AURA_MOD_SKILL` (`SpellAuraDefines.h:125`).
+pub const SPELL_AURA_MOD_SKILL: i32 = 30;
+/// C++ `AuraType::SPELL_AURA_MOD_SKILL_TALENT` (`SpellAuraDefines.h:193`).
+pub const SPELL_AURA_MOD_SKILL_TALENT: i32 = 98;
+/// C++ `AuraType::SPELL_AURA_MOD_ARMOR_PCT_FROM_STAT` (`SpellAuraDefines.h:363`).
+pub const SPELL_AURA_MOD_ARMOR_PCT_FROM_STAT: i32 = 268;
+/// C++ `AuraType::SPELL_AURA_MOUNT_RESTRICTIONS` (`SpellAuraDefines.h:431`).
+pub const SPELL_AURA_MOUNT_RESTRICTIONS: i32 = 336;
+/// C++ `AuraType::SPELL_AURA_MOD_SKILL_2` (`SpellAuraDefines.h:495`).
+pub const SPELL_AURA_MOD_SKILL_2: i32 = 400;
+/// C++ `AuraType::SPELL_AURA_MOD_MANA_COST_PCT` (`SpellAuraDefines.h:518`).
+pub const SPELL_AURA_MOD_MANA_COST_PCT: i32 = 423;
+/// C++ `AuraType::SPELL_AURA_MOD_STAT_BONUS_PCT` (`SpellAuraDefines.h:562`).
+pub const SPELL_AURA_MOD_STAT_BONUS_PCT: i32 = 467;
+/// C++ `AuraType::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS` (`SpellAuraDefines.h:636`).
+pub const SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS: i32 = 541;

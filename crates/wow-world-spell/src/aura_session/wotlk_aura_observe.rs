@@ -678,6 +678,30 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_MOD_RATING_PCT => {
                 apply_aura_pct_multiplier_like_cpp(&mut self.rating_pct_multiplier, base_points);
             }
+            // Batch 27 (P2.118): active C++ skill, stat-bonus-pct, armor-pct-from-stat,
+            // mana-cost-pct, and mount-restriction / capability auras
+            // (`SpellAuraEffects.cpp:2544, 3714, 3743, 4021, 5690, 7252`).
+            aura_types::SPELL_AURA_MOD_SKILL | aura_types::SPELL_AURA_MOD_SKILL_2 => {
+                self.skill_flat_bonus = self.skill_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_SKILL_TALENT => {
+                self.skill_talent_flat_bonus =
+                    self.skill_talent_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_ARMOR_PCT_FROM_STAT => {
+                self.armor_pct_from_stat_bonus =
+                    self.armor_pct_from_stat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOUNT_RESTRICTIONS => self.has_mount_restrictions = true,
+            aura_types::SPELL_AURA_MOD_MANA_COST_PCT => {
+                self.mana_cost_pct_mod = self.mana_cost_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_STAT_BONUS_PCT => {
+                self.stat_bonus_pct_mod = self.stat_bonus_pct_mod.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS => {
+                self.has_required_mount_capability_flags = true;
+            }
             _ => {}
         }
     }

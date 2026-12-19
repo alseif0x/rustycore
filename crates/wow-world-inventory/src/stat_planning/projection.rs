@@ -31,6 +31,7 @@ pub(super) fn project(
             * catalogs.combat_rating_multiplier(level, index as u32)
     });
     let aura = facts.aura_view();
+    let (stat_aura_pos, stat_aura_neg) = aura.stat_flat_aura_pos_neg_like_cpp();
     let spell_bonus =
         spell_bonus::represented_spell_bonus(facts, catalogs, gear, damage_pct_operation);
 
@@ -44,6 +45,9 @@ pub(super) fn project(
         stat_base_multipliers: aura.stat_base_multipliers(),
         stat_total_multipliers: aura.total_stat_multipliers(),
         stat_buff_total_multipliers: aura.total_stat_buff_multipliers(),
+        stat_bonus_pct: aura.stat_bonus_pct_like_cpp(),
+        stat_aura_pos,
+        stat_aura_neg,
         gear_stats: gear.stats,
         gear_health: gear.health,
         gear_mana: gear.mana,
