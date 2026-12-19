@@ -17,6 +17,7 @@ mod stat_application;
 mod threat;
 pub use item_effects::plan_item_set_aura_refresh_with_access_like_cpp;
 mod apply;
+mod category_cooldown;
 mod context;
 mod feign_death;
 mod ghost_wisp;
