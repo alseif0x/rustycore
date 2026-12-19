@@ -30,7 +30,9 @@ use crate::lfg_manager::{
     LFG_PROPOSAL_SUCCESS_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
     LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
     LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
-    LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
+    LFG_TELEPORTERROR_DEAD_LIKE_CPP, LFG_TELEPORTERROR_FALLING_LIKE_CPP,
+    LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP, LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP,
+    LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
     LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
     LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
@@ -403,8 +405,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                         let actual_dungeon_id = mgr
                             .active_dungeon_run_like_cpp(run_group_guid)
                             .map_or(slot & 0x00FF_FFFF, |run| run.actual_dungeon_id);
-                        let difficulty_id = lfg_dungeons
-                            .get(actual_dungeon_id)
+                        let actual_dungeon = lfg_dungeons.get(actual_dungeon_id);
+                        let actual_dungeon_entry = actual_dungeon
+                            .map_or(actual_dungeon_id, |d| d.entry_like_cpp());
+                        let difficulty_id = actual_dungeon
                             .map_or(0, |d| u32::from(d.difficulty));
                         // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): players whose
                         // first selected dungeon is `LFG_TYPE_RANDOM` receive `71328`.
@@ -418,7 +422,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                             .collect();
                         (
                             run_group_guid,
-                            actual_dungeon_id,
+                            actual_dungeon_entry,
                             difficulty_id,
                             random_cooldown_players,
                         )
@@ -438,20 +442,78 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         {
             if let Some((
                 run_group_guid,
-                actual_dungeon_id,
+                actual_dungeon_entry,
                 difficulty_id,
                 random_cooldown_players,
             )) = started_run
             {
                 let ordered = order_lfg_proposal_members_like_cpp(&players);
-                let core = self.hub.shared().core;
-                let group_owner = core.player_group_owner_access_like_cpp();
-                if let Some(made) = group_owner.make_or_update_lfg_group_like_cpp(
-                    run_group_guid.counter() as u64,
-                    &ordered,
-                    difficulty_id,
-                    actual_dungeon_id,
-                ) {
+                let made = {
+                    let core = self.hub.shared().core;
+                    let group_owner = core.player_group_owner_access_like_cpp();
+                    group_owner.make_or_update_lfg_group_like_cpp(
+                        run_group_guid.counter() as u64,
+                        &ordered,
+                        difficulty_id,
+                        actual_dungeon_entry,
+                    )
+                };
+                if let Some(made) = made {
+                    // C++ `Group::Create` / `ConvertToLFG` / `RemoveMember` + `LFGMgr::_SaveToDB`
+                    // (`LFGMgr.cpp:98-116, 993-1027`): execute outside all registry/map locks.
+                    if let Some(port) = self.group_persistence.as_ref() {
+                        if !made.persistence.is_empty() {
+                            let req = wow_persistence::RepresentedGroupPersistenceRequestLikeCpp {
+                                commands: made
+                                    .persistence
+                                    .iter()
+                                    .copied()
+                                    .map(wow_world_lifecycle::group_persistence_command_like_cpp)
+                                    .collect(),
+                                mode: wow_persistence::RepresentedGroupPersistenceModeLikeCpp::Sequential,
+                            };
+                            let outcome = port.persist_group_commands_like_cpp(req).await;
+                            if !matches!(
+                                outcome,
+                                wow_persistence::RepresentedGroupPersistenceOutcomeLikeCpp::Applied { .. }
+                            ) {
+                                warn!(
+                                    group_guid = made.group.group_guid,
+                                    ?outcome,
+                                    "failed to persist LFG MakeNewGroup group/member commands"
+                                );
+                            }
+                        }
+                        if let Some((db_store_id, dungeon, state)) = made.lfg_db_save {
+                            let req = wow_persistence::RepresentedGroupPersistenceRequestLikeCpp {
+                                commands: vec![
+                                    wow_persistence::RepresentedGroupPersistenceCommandLikeCpp::DeleteLfgData {
+                                        db_store_id,
+                                    },
+                                    wow_persistence::RepresentedGroupPersistenceCommandLikeCpp::InsertLfgData {
+                                        db_store_id,
+                                        dungeon,
+                                        state,
+                                    },
+                                ],
+                                mode: wow_persistence::RepresentedGroupPersistenceModeLikeCpp::Atomic,
+                            };
+                            let outcome = port.persist_group_commands_like_cpp(req).await;
+                            if !matches!(
+                                outcome,
+                                wow_persistence::RepresentedGroupPersistenceOutcomeLikeCpp::Applied { .. }
+                            ) {
+                                warn!(
+                                    group_guid = made.group.group_guid,
+                                    db_store_id,
+                                    ?outcome,
+                                    "failed to persist LFG _SaveToDB lfg_data transaction"
+                                );
+                            }
+                        }
+                    }
+                    let core = self.hub.shared().core;
+                    let group_owner = core.player_group_owner_access_like_cpp();
                     group_owner.sync_lfg_group_and_apply_cooldown_like_cpp(
                         &made,
                         &random_cooldown_players,
@@ -578,7 +640,12 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let _ = mgr.update_boot(player_guid, req.vote);
     }
 
-    /// `CMSG_DF_TELEPORT` (`0x3619`, `LFGHandler.cpp:100-105`).
+    /// `CMSG_DF_TELEPORT` (`0x3619`, `LFGHandler.cpp:100-105`, `LFGMgr::TeleportPlayer` `LFGMgr.cpp:1357-1440`).
+    ///
+    /// Enforces C++ LFG group/dungeon lookup and canonical `Player` gates (`DEAD`, `FALLING`,
+    /// `ON_TRANSPORT`, `IMMUNE_TO_SUMMONS`, `NO_RETURN_LOCATION`). Worldport execution and
+    /// `SetBattlegroundEntryPoint` / `TeleportToBGEntryPoint` return-point transfer remain
+    /// deferred to the dedicated LFG teleport wave.
     pub async fn handle_df_teleport(&mut self, mut pkt: WorldPacket) {
         let req = match DfTeleport::read(&mut pkt) {
             Ok(req) => req,
@@ -593,19 +660,54 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
+        let core = self.hub.shared().core;
+        let group_owner = core.player_group_owner_access_like_cpp();
+        let lfg_dungeon_entry = group_owner.lfg_group_dungeon_entry_for_player_like_cpp(player_guid);
         let in_lfg_dungeon = {
             let mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
-            mgr.get_player_state(player_guid)
-                .is_some_and(|s| s.state == LfgStateLikeCpp::Dungeon)
+            mgr.get_player_state(player_guid).is_some_and(|s| {
+                matches!(
+                    s.state,
+                    LfgStateLikeCpp::Dungeon | LfgStateLikeCpp::FinishedDungeon
+                )
+            })
         };
-        if !in_lfg_dungeon {
-            let _ = req.teleport_out;
+        let dungeon_map_id = lfg_dungeon_entry
+            .and_then(|entry| self.lfg_dungeons?.get(entry & 0x00FF_FFFF))
+            .map(|d| d.map);
+        let deny_reason = if lfg_dungeon_entry.is_none() && !in_lfg_dungeon {
+            Some(LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP)
+        } else if let Some(gates) = group_owner.lfg_teleport_player_gate_snapshot_like_cpp() {
+            if req.teleport_out {
+                // C++ `LFGMgr.cpp:1375-1380`: teleporting out requires being on the dungeon map.
+                if dungeon_map_id.is_some_and(|dmap| gates.current_map_id != dmap) {
+                    Some(LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP)
+                } else {
+                    None
+                }
+            } else if !gates.is_alive {
+                Some(LFG_TELEPORTERROR_DEAD_LIKE_CPP)
+            } else if gates.is_falling_or_jumping {
+                Some(LFG_TELEPORTERROR_FALLING_LIKE_CPP)
+            } else if gates.in_vehicle {
+                Some(LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP)
+            } else if gates.is_charmed {
+                Some(LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP)
+            } else if gates.has_gm_freeze_aura
+                || dungeon_map_id.is_some_and(|dmap| gates.current_map_id == dmap)
+            {
+                Some(LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(reason) = deny_reason {
             self.publication_like_cpp()
-                .send_packet_realm(&LfgTeleportDenied {
-                    reason: LFG_TELEPORTERROR_INVALID_LOCATION_LIKE_CPP,
-                });
+                .send_packet_realm(&LfgTeleportDenied { reason });
         }
     }
 

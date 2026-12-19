@@ -80,6 +80,17 @@ fn represented_group_statement_like_cpp(
             statement.set_u32(0, db_store_id);
             statement
         }
+        RepresentedGroupPersistenceCommandLikeCpp::InsertLfgData {
+            db_store_id,
+            dungeon,
+            state,
+        } => {
+            let mut statement = PreparedStatement::for_statement(CharStatements::INS_LFG_DATA);
+            statement.set_u32(0, db_store_id);
+            statement.set_u32(1, dungeon);
+            statement.set_u8(2, state);
+            statement
+        }
         RepresentedGroupPersistenceCommandLikeCpp::DeleteMember { member_guid } => {
             let mut statement = PreparedStatement::for_statement(CharStatements::DEL_GROUP_MEMBER);
             statement.set_u64(0, member_guid);
@@ -510,6 +521,26 @@ mod tests {
         assert_eq!(
             represented_group_target_icon_from_db_like_cpp(&(0u8..20).collect::<Vec<_>>()),
             std::array::from_fn(|index| index as u8)
+        );
+    }
+
+    #[test]
+    fn lfg_data_insert_binds_cpp_statement_and_params() {
+        let statement = represented_group_statement_like_cpp(
+            RepresentedGroupPersistenceCommandLikeCpp::InsertLfgData {
+                db_store_id: 42,
+                dungeon: (1 << 24) | 205,
+                state: 5,
+            },
+        );
+        assert_eq!(statement.sql(), CharStatements::INS_LFG_DATA.sql());
+        assert_eq!(
+            statement.params(),
+            &[
+                SqlParam::U32(42),
+                SqlParam::U32((1 << 24) | 205),
+                SqlParam::U8(5),
+            ]
         );
     }
 }

@@ -36,9 +36,7 @@ use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
-use wow_world_instances::lfg_manager::{
-    LfgQueueManagerLikeCpp, active_global_lfg_run_group_for_player_like_cpp,
-};
+use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
 use wow_world_instances::{
     instance_script_advance_combat_resurrections_like_cpp,
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
@@ -326,28 +324,12 @@ pub(super) fn process_completed_encounters_like_cpp(
         if let Some(lfg_ctx) = config.lfg.as_ref()
             && !players.is_empty()
         {
-            // Prefer canonical `GroupRegistry` LFG group (populated by `handle_df_proposal_response`
-            // / `LFGMgr::MakeNewGroup`); keep `LfgQueueManagerLikeCpp` active-run fallback for
-            // callers/tests that seed runs directly without `GroupRegistry`. Executed strictly
-            // outside `MapManager` lock.
-            let lfg_group_guid = players
-                .iter()
-                .find_map(|&pg| lfg_group_for_player(pg))
-                .or_else(|| {
-                    if let Some(override_mgr) = lfg_ctx.lfg_manager_override.as_ref() {
-                        override_mgr.lock().ok().and_then(|mgr| {
-                            players
-                                .iter()
-                                .find_map(|&pg| mgr.active_run_group_guid_for_player_like_cpp(pg))
-                        })
-                    } else {
-                        players
-                            .iter()
-                            .find_map(|&pg| active_global_lfg_run_group_for_player_like_cpp(pg))
-                    }
-                });
+            // Canonical `GroupRegistry` LFG group lookup (populated by `handle_df_proposal_response`
+            // / `LFGMgr::MakeNewGroup`). Executed strictly outside `MapManager` lock.
+            let lfg_group_guid = players.iter().find_map(|&pg| lfg_group_for_player(pg));
             if let Some(group_guid) = lfg_group_guid {
                 let mut queued_realm: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+                let mut cleared_cooldown_auras: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
                 let mut buffer_send = |pg: ObjectGuid, bytes: Vec<u8>| {
                     queued_realm.push((pg, bytes));
                     true
@@ -388,39 +370,65 @@ pub(super) fn process_completed_encounters_like_cpp(
                             &mut buffer_send,
                         ))
                     };
-                    if let Some(catalog) = catalog
-                        && let Some(summary) = outcome.and_then(|o| o.summary)
-                    {
-                        for (pg, strangers) in summary.heroic_stranger_credits {
-                            if strangers == 0 {
-                                continue;
-                            }
-                            let Some(player) = map_entry.map_mut().get_typed_player_mut(pg) else {
-                                continue;
-                            };
-                            let race = player.unit().data().race;
-                            let is_alliance = matches!(
-                                race,
-                                x if x == wow_constants::Race::Human as u8
-                                    || x == wow_constants::Race::Dwarf as u8
-                                    || x == wow_constants::Race::NightElf as u8
-                                    || x == wow_constants::Race::Gnome as u8
-                                    || x == wow_constants::Race::Draenei as u8
-                            );
-                            let res = catalog.evaluate_event_on_player_like_cpp(
-                                player,
-                                CriteriaTypeLikeCpp::CompletedLFGDungeonWithStrangers,
-                                0,
-                                u64::from(strangers),
-                                CriteriaProgressModeLikeCpp::Accumulate,
-                                is_alliance,
-                                now_secs,
-                            );
-                            if !res.criteria_updated.is_empty() || !res.achievements_earned.is_empty()
-                            {
-                                stranger_awarded.push((pg, res));
+                    if let Some(summary) = outcome.and_then(|o| o.summary) {
+                        for (pg, slots) in summary.cleared_cooldown_aura_slots {
+                            cleared_cooldown_auras.push((
+                                pg,
+                                AuraUpdate {
+                                    unit_guid: pg,
+                                    update_all: false,
+                                    auras: slots
+                                        .into_iter()
+                                        .map(|slot| AuraInfoLikeCpp { slot, aura_data: None })
+                                        .collect(),
+                                }
+                                .to_bytes(),
+                            ));
+                        }
+                        if let Some(catalog) = catalog {
+                            for (pg, strangers) in summary.heroic_stranger_credits {
+                                if strangers == 0 {
+                                    continue;
+                                }
+                                let Some(player) = map_entry.map_mut().get_typed_player_mut(pg)
+                                else {
+                                    continue;
+                                };
+                                let race = player.unit().data().race;
+                                let is_alliance = matches!(
+                                    race,
+                                    x if x == wow_constants::Race::Human as u8
+                                        || x == wow_constants::Race::Dwarf as u8
+                                        || x == wow_constants::Race::NightElf as u8
+                                        || x == wow_constants::Race::Gnome as u8
+                                        || x == wow_constants::Race::Draenei as u8
+                                );
+                                let res = catalog.evaluate_event_on_player_like_cpp(
+                                    player,
+                                    CriteriaTypeLikeCpp::CompletedLFGDungeonWithStrangers,
+                                    0,
+                                    u64::from(strangers),
+                                    CriteriaProgressModeLikeCpp::Accumulate,
+                                    is_alliance,
+                                    now_secs,
+                                );
+                                if !res.criteria_updated.is_empty()
+                                    || !res.achievements_earned.is_empty()
+                                {
+                                    stranger_awarded.push((pg, res));
+                                }
                             }
                         }
+                    }
+                }
+                for (pg, packet_bytes) in cleared_cooldown_auras {
+                    if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: pg,
+                            registration: r.registration,
+                            packet_bytes,
+                            realm: false,
+                        });
                     }
                 }
                 if !stranger_awarded.is_empty() {

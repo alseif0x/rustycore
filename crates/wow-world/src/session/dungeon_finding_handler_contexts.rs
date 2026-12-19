@@ -21,7 +21,7 @@ impl DungeonFindingHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSe
         &'a mut self,
         _catalogs: &'a SessionHandlerCatalogsLikeCpp,
     ) -> DungeonFindingHandlerCxLikeCpp<'a> {
-        DungeonFindingHandlerCxLikeCpp::new(crate::session::hub_mut(self)).with_lfg_dungeons(Some(_catalogs.lfg_dungeons.as_ref()))
+        let group_persistence = self.lifecycle.represented_group_persistence_port_like_cpp(); DungeonFindingHandlerCxLikeCpp::new(crate::session::hub_mut(self)).with_lfg_dungeons(Some(_catalogs.lfg_dungeons.as_ref())).with_group_persistence(group_persistence)
     }
 
     fn handle_df_get_system_info_with_catalog_like_cpp<'a>(

@@ -638,6 +638,7 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
         p.insert_player_visible_aura_like_cpp(mk_aura(0, 50_001, 0x0000_0200)); // EndOfEncounter
         p.insert_player_visible_aura_like_cpp(mk_aura(1, 50_002, 0x0100_0000)); // EndOfDungeonEncounter
         p.insert_player_visible_aura_like_cpp(mk_aura(2, 50_003, 0));           // stays
+        p.insert_player_visible_aura_like_cpp(mk_aura(4, 71_328, 0));           // LFG_SPELL_DUNGEON_COOLDOWN
         let aref = AppliedAuraRef { spell_id: 50_004, caster_guid: p_solo.guid, slot: 3, effect_mask: 1 };
         p.unit_mut().subsystems_mut().auras.add_applied(aref);
         p.unit_mut().subsystems_mut().auras.aura_interrupt_flags.insert(aref, (0, 0x0000_0200));
@@ -673,11 +674,20 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
         LfgDungeonStoreLikeCpp::from_sources_like_cpp(&db2, &map_diff, [], [], &QuestStore::default()).store,
     );
     let mut lfg_mgr = LfgQueueManagerLikeCpp::default();
-    let _ = lfg_mgr.start_run_for_accepted_proposal_like_cpp(
-        (6 << 24) | 262,
-        &[(p_solo.guid, 0x08, Some(true))],
-        &lfg_store,
-    ).unwrap();
+    let run_group_guid = lfg_mgr
+        .start_run_for_accepted_proposal_like_cpp(
+            (6 << 24) | 262,
+            &[(p_solo.guid, 0x08, Some(true))],
+            &lfg_store,
+        )
+        .unwrap();
+    let group_registry = wow_social::group::GroupRegistry::new();
+    let _ = group_registry.make_or_update_lfg_group_like_cpp(
+        run_group_guid.counter() as u64,
+        &[(p_solo.guid, 0x08)],
+        2,
+        lfg_store.get(242).unwrap().entry_like_cpp(),
+    );
     let config = BossEncounterPostLifecycleConfigLikeCpp {
         encounter_lock: None,
         lfg: Some(BossEncounterLfgContextLikeCpp {
@@ -694,26 +704,43 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)))
         .with_spell_store_like_cpp(Arc::new(spell_store));
     let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_id, enc_id);
-    push_pending_ended_dungeon_encounter_like_cpp(map_id, inst_id);
     let hook = boss_encounter_post_lifecycle_hook_like_cpp(config);
     let mut dirty = Vec::new();
     let snapshot = || registry.creature_text_recipients(|_| None);
-    // `lfg_group_for_player` returns `None` -> exercises active-run fallback without GroupRegistry LFG flag.
-    let deliveries = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, None, &mut dirty);
+
+    // 1. P2.113: Without a canonical `GroupRegistry` LFG group (`lfg_group_for_player` -> `None`),
+    //    no LFG reward or stranger credit fires (temporary P2.99 active-run fallback removed).
+    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_id, enc_id);
+    let no_lfg = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, None, &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&no_lfg, &registry);
+    let pkts_no_lfg = drain_packets(&p_solo.send_rx);
+    assert_eq!(pkts_no_lfg.len(), 1);
+    assert_eq!(pkts_no_lfg[0].0, ServerOpcodes::BossKill as u16);
+
+    // 2. With canonical `GroupRegistry` LFG group lookup: clears visible `71328` aura + awards
+    //    `CompletedLFGDungeonWithStrangers` (quantity = 4) + runs `AtEndOfEncounter`.
+    push_pending_completed_dungeon_encounter_like_cpp(map_id, inst_id, enc_id);
+    push_pending_ended_dungeon_encounter_like_cpp(map_id, inst_id);
+    let lfg_lookup = |pg: ObjectGuid| {
+        let m = group_registry.member_group_state_like_cpp(pg)?;
+        let grp = group_registry.get(&m.group_guid)?;
+        grp.is_lfg_group_like_cpp().then_some(ObjectGuid::create_group(grp.group_guid))
+    };
+    let deliveries = hook(&catalogs, &manager, &snapshot, &lfg_lookup, None, 0, None, &mut dirty);
     let _ = deliver_creature_text_packets_like_cpp(&deliveries, &registry);
 
     let pkts = drain_packets(&p_solo.send_rx);
     assert_eq!(pkts[0].0, ServerOpcodes::InstanceEncounterEnd as u16);
     assert!(pkts[0].1.is_empty());
     assert_eq!(pkts[1].0, ServerOpcodes::BossKill as u16);
-    assert_eq!(pkts[2].0, ServerOpcodes::CriteriaUpdate as u16);
-    let mut cr = WorldPacket::from_bytes(&pkts[2].1);
+    assert_eq!(pkts[2].0, ServerOpcodes::AuraUpdate as u16); // clears LFG cooldown 71328 (slot 4)
+    assert_eq!(pkts[3].0, ServerOpcodes::CriteriaUpdate as u16);
+    let mut cr = WorldPacket::from_bytes(&pkts[3].1);
     assert_eq!(cr.read_uint32().unwrap(), 99_119);
     assert_eq!(cr.read_uint64().unwrap(), 4); // solo => 4 strangers
-    assert_eq!(pkts[3].0, ServerOpcodes::AuraUpdate as u16);
-    assert_eq!(pkts[4].0, ServerOpcodes::ClearCooldowns as u16);
-    let mut cc = WorldPacket::from_bytes(&pkts[4].1);
+    assert_eq!(pkts[4].0, ServerOpcodes::AuraUpdate as u16);
+    assert_eq!(pkts[5].0, ServerOpcodes::ClearCooldowns as u16);
+    let mut cc = WorldPacket::from_bytes(&pkts[5].1);
     assert_eq!(cc.read_uint32().unwrap(), 1);
     assert_eq!(cc.read_int32().unwrap(), 2825);
     assert!(!cc.read_bit().unwrap());

@@ -13,6 +13,8 @@
 //! shell while it needs the LFG dungeon catalog and the shell reward
 //! projection, and the host lends that operation.
 
+use std::sync::Arc;
+
 use tracing::warn;
 use wow_constants::ClientOpcodes;
 use wow_handler::{
@@ -21,12 +23,14 @@ use wow_handler::{
 };
 use wow_packet::packets::misc::{DfGetJoinStatus, LfgListBlacklist};
 use wow_packet::{ClientPacket, WorldPacket};
+use wow_persistence::RepresentedGroupPersistencePortLikeCpp;
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
 /// Borrowed inputs of one dungeon-finder handler invocation.
 pub struct DungeonFindingHandlerCxLikeCpp<'a> {
     pub(crate) hub: HubMut<'a>,
     pub(crate) lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
+    pub(crate) group_persistence: Option<Arc<dyn RepresentedGroupPersistencePortLikeCpp>>,
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
@@ -34,6 +38,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         Self {
             hub,
             lfg_dungeons: None,
+            group_persistence: None,
         }
     }
 
@@ -43,6 +48,15 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
     ) -> Self {
         self.lfg_dungeons = lfg_dungeons;
+        self
+    }
+
+    #[must_use]
+    pub fn with_group_persistence(
+        mut self,
+        group_persistence: Option<Arc<dyn RepresentedGroupPersistencePortLikeCpp>>,
+    ) -> Self {
+        self.group_persistence = group_persistence;
         self
     }
 
