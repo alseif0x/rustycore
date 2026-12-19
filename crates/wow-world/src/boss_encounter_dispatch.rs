@@ -63,6 +63,7 @@
 //!   visibility/full-log routing are not carried by `PostLifecycleTalksHookLikeCpp`).
 
 
+mod achievements;
 mod deliveries;
 mod driver;
 
@@ -99,12 +100,14 @@ pub use self::deliveries::{
     BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp,
     BossEncounterPostLifecycleConfigLikeCpp,
 };
+use self::achievements::{
+    push_encounter_achievement_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
+};
 use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
     drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
     process_completed_encounters_like_cpp, process_started_encounters_like_cpp,
-    push_encounter_achievement_deliveries_like_cpp,
-    push_instance_encounter_end_deliveries_like_cpp, push_timed_criteria_deliveries_like_cpp,
+    push_instance_encounter_end_deliveries_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
 
