@@ -152,7 +152,7 @@ impl PlayerRegistry {
         guids
             .into_iter()
             .filter_map(|guid| {
-                let (registration, placement, name, locale, race) = {
+                let (registration, placement, account_id, timezone_offset_minutes, name, locale, race) = {
                     let entry = self.entries.get(&guid)?;
                     if !entry.placement.is_in_world {
                         return None;
@@ -163,6 +163,8 @@ impl PlayerRegistry {
                             generation: entry.generation,
                         },
                         entry.placement,
+                        entry.identity.account_id,
+                        entry.identity.timezone_offset_minutes,
                         entry.identity.player_name.clone(),
                         entry.identity.locale.clone(),
                         entry.identity.race,
@@ -181,6 +183,8 @@ impl PlayerRegistry {
                 Some(PlayerCreatureTextRecipientLikeCpp {
                     registration,
                     guid,
+                    account_id,
+                    timezone_offset_minutes,
                     name,
                     locale,
                     map_id: placement.map_id,

@@ -428,3 +428,306 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
         let _ = mgr.leave_lfg(guid);
     }
 }
+
+#[tokio::test]
+async fn p2_110_df_proposal_response_syncs_group_state_cooldown_and_party_updates() {
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+    use wow_data::quest::QuestStore;
+    use wow_data::{
+        LFG_TYPE_HEROIC_LIKE_CPP, LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp,
+        LfgDungeonsEntry, LfgDungeonsStore,
+    };
+    use wow_entities::{MapObjectRecord, Player};
+    use wow_map::MapManager;
+    use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
+    use wow_world_core::session::directory::{
+        PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
+        PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
+    };
+    use wow_world_core::session::mailbox::{
+        DurableCreatureRuntimeCommandsLikeCpp, SessionCommand,
+    };
+
+    use crate::lfg_manager::{
+        GLOBAL_LFG_MANAGER, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
+        LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LfgJoinOutcomeLikeCpp,
+    };
+    use crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP;
+
+    let (actual_id, random_id) = (11_001_u32, 11_002_u32);
+    let mk = |id: u32, type_id: u8, group_id: u8, map_id: i16| LfgDungeonsEntry {
+        id,
+        name: format!("P2110_{id}"),
+        description: String::new(),
+        min_level: 80,
+        max_level: 80,
+        type_id,
+        subtype: 0,
+        faction: 0,
+        icon_texture_file_id: 0,
+        rewards_bg_texture_file_id: 0,
+        popup_bg_texture_file_id: 0,
+        expansion_level: 2,
+        map_id,
+        difficulty_id: 2,
+        min_gear: 0.0,
+        group_id,
+        order_index: 0,
+        required_player_condition_id: 0,
+        target_level: 80,
+        target_level_min: 80,
+        target_level_max: 80,
+        random_id: 0,
+        scenario_id: 0,
+        final_encounter_id: 2026,
+        count_tank: 1,
+        count_healer: 1,
+        count_damage: 3,
+        min_count_tank: 1,
+        min_count_healer: 1,
+        min_count_damage: 3,
+        bonus_reputation_amount: 0,
+        mentor_item_level: 0,
+        mentor_char_level: 0,
+        flags: [0; 2],
+    };
+    let db2 = LfgDungeonsStore::from_entries([
+        mk(actual_id, LFG_TYPE_HEROIC_LIKE_CPP, 110, 574),
+        mk(random_id, LFG_TYPE_RANDOM_LIKE_CPP, 110, -1),
+    ]);
+    let map_diff = MapDifficultyStore::from_entries([MapDifficultyEntry {
+        id: 110,
+        message: String::new(),
+        map_id: 574,
+        difficulty_id: 2,
+        lock_id: 0,
+        reset_interval: 1,
+        max_players: 5,
+        flags: 0,
+    }]);
+    let store = LfgDungeonStoreLikeCpp::from_sources_like_cpp(
+        &db2,
+        &map_diff,
+        [],
+        [],
+        &QuestStore::default(),
+    )
+    .store;
+
+    let (dps1, healer, dps2, tank, dps3, outsider, keeper_a, keeper_b) = (
+        ObjectGuid::create_player(1, 110_001),
+        ObjectGuid::create_player(1, 110_002),
+        ObjectGuid::create_player(1, 110_003),
+        ObjectGuid::create_player(1, 110_004),
+        ObjectGuid::create_player(1, 110_005),
+        ObjectGuid::create_player(1, 110_006),
+        ObjectGuid::create_player(1, 110_007),
+        ObjectGuid::create_player(1, 110_008),
+    );
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let player_registry = Arc::new(PlayerRegistry::new());
+    player_registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let reg_player = |guid: ObjectGuid, name: &str| {
+        let handle = {
+            let mut mgr = manager.lock().unwrap();
+            let map = mgr.create_world_map(0, 0);
+            let mut p = Player::new(Some(1), false);
+            p.unit_mut().world_mut().object_mut().create(guid);
+            p.unit_mut().world_mut().set_map(0, 0).unwrap();
+            p.unit_mut().world_mut().set_active(true);
+            map.map_mut()
+                .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(p).unwrap())
+                .unwrap();
+            mgr.adopt_active_player_like_cpp(guid).unwrap()
+        };
+        let (send_tx, _send_rx) = flume::unbounded();
+        let (realm_tx, _realm_rx) = flume::unbounded();
+        let (cmd_tx, cmd_rx) = flume::unbounded();
+        player_registry.register_or_replace(
+            guid,
+            PlayerSessionRegistrationLikeCpp {
+                identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+                    name,
+                    guid.counter() as u32,
+                    0,
+                    0,
+                    1,
+                    1,
+                    0,
+                    2,
+                    "enUS",
+                    Some(handle),
+                ),
+                placement: PlayerDirectoryPlacementLikeCpp {
+                    map_id: 0,
+                    instance_id: 0,
+                    position: Position::ZERO,
+                    is_in_world: true,
+                    level: 80,
+                    is_alive: true,
+                },
+                active_loot_rolls: Vec::new(),
+                send_tx,
+                realm_send_tx: realm_tx,
+                command_tx: cmd_tx,
+                session_phase_tx: detached_session_phase_rail_like_cpp(),
+                durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
+                    DurableCreatureRuntimeCommandsLikeCpp::default(),
+                )),
+                client_visible_guids_like_cpp: Default::default(),
+                client_visible_transports_like_cpp: Default::default(),
+                advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
+                visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
+            },
+            Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
+        );
+        (handle, cmd_rx)
+    };
+    let (dps1_h, dps1_cmds) = reg_player(dps1, "Dps1");
+    let (_heal_h, _heal_cmds) = reg_player(healer, "Healer");
+    let (_dps2_h, _dps2_cmds) = reg_player(dps2, "Dps2");
+    // Leave `tank` unregistered in `PlayerRegistry` to verify `#743` reconciliation mark.
+    let (dps3_h, dps3_cmds) = reg_player(dps3, "Dps3");
+    let (_out_h, outsider_cmds) = reg_player(outsider, "Outsider");
+    let (_ka_h, keeper_a_cmds) = reg_player(keeper_a, "KeeperA");
+    let (_kb_h, keeper_b_cmds) = reg_player(keeper_b, "KeeperB");
+
+    let group_registry = Arc::new(GroupRegistry::new());
+    let mut old_duo = GroupInfo::new(dps1);
+    old_duo.add_member(outsider);
+    let old_duo_id = old_duo.group_guid;
+    group_registry.register_group_like_cpp(old_duo_id, old_duo);
+
+    let mut old_trio = GroupInfo::new(dps2);
+    old_trio.add_member(keeper_a);
+    old_trio.add_member(keeper_b);
+    let old_trio_id = old_trio.group_guid;
+    group_registry.register_group_like_cpp(old_trio_id, old_trio);
+
+    let proposal_id = {
+        let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = mgr.join_lfg(dps1, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 100);
+        let _ = mgr.join_lfg(
+            healer,
+            None,
+            &[],
+            LFG_ROLE_HEALER_LIKE_CPP | LFG_ROLE_LEADER_LIKE_CPP,
+            vec![random_id],
+            101,
+        );
+        let _ = mgr.join_lfg(dps2, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 102);
+        let _ = mgr.join_lfg(tank, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![random_id], 103);
+        let last = mgr.join_lfg(dps3, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![random_id], 104);
+        match last {
+            LfgJoinOutcomeLikeCpp::Queued {
+                matched_proposal_id: Some(id),
+                ..
+            } => id,
+            other => panic!("expected matched proposal, got {other:?}"),
+        }
+    };
+
+    let mk_response = |requester: ObjectGuid| {
+        let mut pkt = WorldPacket::new_empty();
+        pkt.write_packed_guid(&requester);
+        pkt.write_uint32(1);
+        pkt.write_uint32(2);
+        pkt.write_int64(100);
+        pkt.write_bit(false);
+        pkt.flush_bits();
+        pkt.write_uint64(0);
+        pkt.write_uint32(proposal_id);
+        pkt.write_bit(true);
+        pkt.flush_bits();
+        pkt.reset_read();
+        pkt
+    };
+    let (mut host, _inst_rx, _realm_rx) = InstancesTestHost::new_with_realm_send();
+    host.core.canonical_map_manager = Some(Arc::clone(&manager));
+    host.core.player_registry = Some(Arc::clone(&player_registry));
+    host.core.directory.group_registry = Some(Arc::clone(&group_registry));
+    for &(guid, handle) in &[
+        (dps1, Some(dps1_h)),
+        (healer, None),
+        (dps2, None),
+        (tank, None),
+        (dps3, Some(dps3_h)),
+    ] {
+        host.core.player_guid = Some(guid);
+        host.core.player_handle_like_cpp = handle;
+        host.dungeon_finding_cx()
+            .with_lfg_dungeons(Some(&store))
+            .handle_df_proposal_response(mk_response(guid))
+            .await;
+    }
+
+    let run_group_guid = {
+        let mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
+        mgr.active_run_group_guid_for_player_like_cpp(dps3).unwrap()
+    };
+    let lfg_group_id = run_group_guid.counter() as u64;
+    // 1. Local responder's canonical `PlayerGroupState` & `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`)
+    //    plus remote online member's cooldown aura are immediately applied.
+    {
+        let mgr = manager.lock().unwrap();
+        mgr.with_player_like_cpp(dps3_h, |p| {
+            let g = p.gameplay_state().group.as_ref().expect("local PlayerGroupState synced");
+            assert_eq!(g.group_guid, run_group_guid);
+            assert!(
+                p.unit()
+                    .subsystems()
+                    .auras
+                    .has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP)
+            );
+        })
+        .unwrap();
+        mgr.with_player_like_cpp(dps1_h, |p| {
+            assert!(
+                p.unit()
+                    .subsystems()
+                    .auras
+                    .has_aura_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP)
+            );
+        })
+        .unwrap();
+    }
+    // 2. Disbanded duo's outsider receives `ApplyGroupRemovalLikeCpp` (`send_group_destroyed: true`).
+    let out_cmds: Vec<_> = outsider_cmds.try_iter().collect();
+    assert!(matches!(
+        out_cmds.as_slice(),
+        [SessionCommand::ApplyGroupRemovalLikeCpp(cmd)]
+            if cmd.group_guid == old_duo_id && cmd.send_group_destroyed
+    ));
+    // 3. Surviving trio members receive `SendPartyUpdateLikeCpp` for `old_trio_id`.
+    for rx in [&keeper_a_cmds, &keeper_b_cmds] {
+        let cmds: Vec<_> = rx.try_iter().collect();
+        assert!(matches!(
+            cmds.as_slice(),
+            [SessionCommand::SendPartyUpdateLikeCpp(cmd)] if cmd.party_update.party_guid == old_trio_id
+        ));
+    }
+    // 4. Remote LFG member receives `ApplyGroupJoinLikeCpp` strictly before `SendPartyUpdateLikeCpp`.
+    let dps1_vec: Vec<_> = dps1_cmds.try_iter().collect();
+    assert!(matches!(
+        dps1_vec.as_slice(),
+        [
+            SessionCommand::ApplyGroupJoinLikeCpp(join),
+            SessionCommand::SendPartyUpdateLikeCpp(upd),
+        ] if join.group_guid == lfg_group_id && upd.party_update.party_guid == lfg_group_id
+    ));
+    // 5. Local responder receives `SendPartyUpdateLikeCpp` without redundant `ApplyGroupJoinLikeCpp`.
+    let dps3_vec: Vec<_> = dps3_cmds.try_iter().collect();
+    assert!(matches!(
+        dps3_vec.as_slice(),
+        [SessionCommand::SendPartyUpdateLikeCpp(upd)] if upd.party_update.party_guid == lfg_group_id
+    ));
+    // 6. Unregistered member (`tank`) is marked for `#743` reconciliation.
+    assert!(player_registry.group_state_reconciliation_pending_like_cpp(tank));
+
+    let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = mgr.claim_dungeon_run_reward_like_cpp(run_group_guid);
+    for guid in [dps1, healer, dps2, tank, dps3] {
+        let _ = mgr.leave_lfg(guid);
+    }
+}

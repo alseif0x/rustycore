@@ -11,9 +11,11 @@
 //! inherent operations on `crate::group::GroupRegistry` without introducing a
 //! separate registry import.
 //!
-//! Recorded boundaries: `CHAR_UPD_GROUP_TYPE` / `_SaveToDB`,
-//! `LFG_SPELL_DUNGEON_COOLDOWN` cast, per-player `PlayerGroupState` sync,
-//! dungeon teleport, and `Group::SendUpdate` fanout remain deferred.
+//! Recorded boundaries: `CHAR_UPD_GROUP_TYPE` / `_SaveToDB`, dungeon teleport,
+//! and client-visible `SMSG_AURA_UPDATE` for `LFG_SPELL_DUNGEON_COOLDOWN` remain
+//! deferred.
+
+use std::collections::BTreeSet;
 
 use wow_core::ObjectGuid;
 
@@ -22,6 +24,19 @@ use crate::group::{
     GroupMemberRemovalKindLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP, LFG_STATE_DUNGEON_LIKE_CPP,
     LOOT_METHOD_PERSONAL_LIKE_CPP,
 };
+
+/// Result of [`crate::group::GroupRegistry::make_or_update_lfg_group_like_cpp`],
+/// carrying the updated LFG group snapshot plus any prior-group membership
+/// transitions that require session/client fanout outside `GroupRegistry` locks.
+#[derive(Debug, Clone)]
+pub struct LfgGroupMakeOutcomeLikeCpp {
+    pub group: GroupInfo,
+    /// Outsiders left behind when a member's departure disbanded their prior
+    /// group: `(outsider_guid, previous_group_guid, previous_group_category)`.
+    pub disbanded_previous_outsiders: Vec<(ObjectGuid, u64, u8)>,
+    /// Prior groups that survived member departure and need a `PartyUpdate`.
+    pub surviving_previous_groups: Vec<GroupInfo>,
+}
 
 /// C++ `GROUP_FLAG_LFG_RESTRICTED` (`Group.h:98`, `Script_HasLFGRestrictions()`).
 pub const GROUP_FLAG_LFG_RESTRICTED_LIKE_CPP: u16 = 0x004;
@@ -82,11 +97,13 @@ impl crate::group::GroupRegistry {
         ordered_members: &[(ObjectGuid, u8)],
         dungeon_difficulty_id: u32,
         actual_dungeon_id: u32,
-    ) -> Option<u64> {
+    ) -> Option<LfgGroupMakeOutcomeLikeCpp> {
         let &(first_member, _) = ordered_members.first()?;
         if group_guid == 0 {
             return None;
         }
+        let mut disbanded_previous_outsiders: Vec<(ObjectGuid, u64, u8)> = Vec::new();
+        let mut candidate_surviving_groups: BTreeSet<u64> = BTreeSet::new();
         for &(member_guid, _) in ordered_members {
             let Some(previous) = self.member_group_state_like_cpp(member_guid) else {
                 continue;
@@ -103,32 +120,63 @@ impl crate::group::GroupRegistry {
                         .collect()
                 })
                 .unwrap_or_default();
-            let _ = self.remove_member_like_cpp(
+            if let Ok(transition) = self.remove_member_like_cpp(
                 previous.group_guid,
                 member_guid,
                 GroupMemberRemovalKindLikeCpp::Leave,
                 &remaining,
-            );
+            ) {
+                if transition.facts.disbanded {
+                    candidate_surviving_groups.remove(&previous.group_guid);
+                    let category = transition.group.group_category_like_cpp();
+                    for outsider in transition.facts.remaining_members {
+                        if !ordered_members.iter().any(|&(g, _)| g == outsider)
+                            && !disbanded_previous_outsiders
+                                .iter()
+                                .any(|&(g, prev, _)| g == outsider && prev == previous.group_guid)
+                        {
+                            disbanded_previous_outsiders.push((
+                                outsider,
+                                previous.group_guid,
+                                category,
+                            ));
+                        }
+                    }
+                } else {
+                    candidate_surviving_groups.insert(previous.group_guid);
+                }
+            }
         }
-        if let Some(mut existing) = self.groups.get_mut(&group_guid) {
+        let surviving_previous_groups: Vec<GroupInfo> = candidate_surviving_groups
+            .into_iter()
+            .filter_map(|id| self.get(&id))
+            .collect();
+        let group = if let Some(mut existing) = self.groups.get_mut(&group_guid) {
             apply_lfg_members_and_settings_like_cpp(
                 existing.value_mut(),
                 ordered_members,
                 dungeon_difficulty_id,
                 actual_dungeon_id,
             );
-            return Some(group_guid);
-        }
-        let mut group = GroupInfo::new(first_member);
-        group.group_guid = group_guid;
-        apply_lfg_members_and_settings_like_cpp(
-            &mut group,
-            ordered_members,
-            dungeon_difficulty_id,
-            actual_dungeon_id,
-        );
-        let _ = self.register_group_like_cpp(group_guid, group);
-        Some(group_guid)
+            existing.value().clone()
+        } else {
+            let mut group = GroupInfo::new(first_member);
+            group.group_guid = group_guid;
+            apply_lfg_members_and_settings_like_cpp(
+                &mut group,
+                ordered_members,
+                dungeon_difficulty_id,
+                actual_dungeon_id,
+            );
+            let snapshot = group.clone();
+            let _ = self.register_group_like_cpp(group_guid, group);
+            snapshot
+        };
+        Some(LfgGroupMakeOutcomeLikeCpp {
+            group,
+            disbanded_previous_outsiders,
+            surviving_previous_groups,
+        })
     }
 }
 
@@ -147,15 +195,12 @@ mod tests {
         );
         let run_guid = ObjectGuid::create_group(0x4000_0005);
         let id = run_guid.counter() as u64;
-        assert_eq!(
-            registry.make_or_update_lfg_group_like_cpp(
-                id,
-                &[(p1, 0x03), (p2, 0x04), (p3, 0x08)],
-                2,
-                205,
-            ),
-            Some(id)
-        );
+        let outcome = registry
+            .make_or_update_lfg_group_like_cpp(id, &[(p1, 0x03), (p2, 0x04), (p3, 0x08)], 2, 205)
+            .unwrap();
+        assert_eq!(outcome.group.group_guid, id);
+        assert!(outcome.disbanded_previous_outsiders.is_empty());
+        assert!(outcome.surviving_previous_groups.is_empty());
         let grp = registry.get(&id).unwrap();
         assert_eq!(grp.group_guid, id);
         assert_eq!(grp.leader_guid, p1);
@@ -179,8 +224,8 @@ mod tests {
                 state: Some(LFG_STATE_DUNGEON_LIKE_CPP),
             })
         );
-        assert_eq!(registry.make_or_update_lfg_group_like_cpp(0, &[(p1, 0x02)], 1, 202), None);
-        assert_eq!(registry.make_or_update_lfg_group_like_cpp(id, &[], 1, 202), None);
+        assert!(registry.make_or_update_lfg_group_like_cpp(0, &[(p1, 0x02)], 1, 202).is_none());
+        assert!(registry.make_or_update_lfg_group_like_cpp(id, &[], 1, 202).is_none());
     }
 
     #[test]
@@ -216,15 +261,22 @@ mod tests {
         let old_trio_id = old_trio.group_guid;
         registry.register_group_like_cpp(old_trio_id, old_trio);
 
-        assert_eq!(
-            registry.make_or_update_lfg_group_like_cpp(
+        let outcome = registry
+            .make_or_update_lfg_group_like_cpp(
                 premade_id,
                 &[(p2, 0x02), (p1, 0x04), (p3, 0x08), (p4, 0x08)],
                 1,
                 202,
-            ),
-            Some(premade_id)
+            )
+            .unwrap();
+        assert_eq!(outcome.group.group_guid, premade_id);
+        assert_eq!(
+            outcome.disbanded_previous_outsiders,
+            vec![(outsider_a, old_duo_id, GROUP_CATEGORY_HOME_LIKE_CPP)]
         );
+        assert_eq!(outcome.surviving_previous_groups.len(), 1);
+        assert_eq!(outcome.surviving_previous_groups[0].group_guid, old_trio_id);
+        assert_eq!(outcome.surviving_previous_groups[0].leader_guid, outsider_b);
         let grp = registry.get(&premade_id).unwrap();
         assert_eq!(grp.leader_guid, p1);
         assert_eq!(grp.members, vec![p1, p2, p3, p4]);
@@ -242,7 +294,9 @@ mod tests {
         registry.register_group_like_cpp(premade_id, exhausted);
         let p5 = ObjectGuid::create_player(1, 9108);
         assert_eq!(
-            registry.make_or_update_lfg_group_like_cpp(premade_id, &[(p5, 0x08)], 1, 202),
+            registry
+                .make_or_update_lfg_group_like_cpp(premade_id, &[(p5, 0x08)], 1, 202)
+                .map(|o| o.group.group_guid),
             Some(premade_id)
         );
         let updated = registry.get(&premade_id).unwrap();

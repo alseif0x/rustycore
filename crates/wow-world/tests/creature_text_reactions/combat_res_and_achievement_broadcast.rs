@@ -10,13 +10,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::encounter_and_phase_hooks::PENDING_ENCOUNTER_QUEUE_TEST_LOCK;
 use super::*;
 
-fn decode_achievement_chat(payload: &[u8]) -> (u8, u32, ObjectGuid, ObjectGuid, i32, String) {
+fn decode_achievement_chat(
+    payload: &[u8],
+) -> (u8, u32, ObjectGuid, ObjectGuid, ObjectGuid, i32, String) {
     let mut pkt = WorldPacket::from_bytes(payload);
     let msg_type = pkt.read_uint8().unwrap();
     let language = pkt.read_uint32().unwrap();
     let sender_guid = pkt.read_packed_guid().unwrap();
     let sender_guild_guid = pkt.read_packed_guid().unwrap();
-    let _acct = pkt.read_packed_guid().unwrap();
+    let sender_account_guid = pkt.read_packed_guid().unwrap();
     let _target = pkt.read_packed_guid().unwrap();
     let _target_vrealm = pkt.read_uint32().unwrap();
     let _sender_vrealm = pkt.read_uint32().unwrap();
@@ -39,7 +41,7 @@ fn decode_achievement_chat(payload: &[u8]) -> (u8, u32, ObjectGuid, ObjectGuid, 
     let _prefix = pkt.read_string(prefix_len).unwrap();
     let _channel = pkt.read_string(channel_len).unwrap();
     let text = pkt.read_string(text_len).unwrap();
-    (msg_type, language, sender_guid, sender_guild_guid, achievement_id, text)
+    (msg_type, language, sender_guid, sender_guild_guid, sender_account_guid, achievement_id, text)
 }
 
 #[test]
@@ -373,9 +375,19 @@ fn p2_104_achievement_broadcast_guild_local_and_realm_first_with_gender_text() {
     let earner_realm = drain_packets(&earner.realm_send_rx);
     assert_eq!(earner_realm.len(), 1); // earner does NOT get GuildAchievement
     assert_eq!(earner_realm[0].0, ServerOpcodes::Chat as u16);
+    let expected_account_guid =
+        ObjectGuid::create_global(HighGuid::WowAccount, 0, i64::from(earner.guid.counter() as u32));
     assert_eq!(
         decode_achievement_chat(&earner_realm[0].1),
-        (0x2E, 0, earner.guid, expected_guild_guid, 104_501, "%s has earned the achievement $a! (f)".into())
+        (
+            0x2E,
+            0,
+            earner.guid,
+            expected_guild_guid,
+            expected_account_guid,
+            104_501,
+            "%s has earned the achievement $a! (f)".into()
+        )
     );
     let near_realm = drain_packets(&near.realm_send_rx);
     assert_eq!(near_realm.len(), 1);
@@ -384,7 +396,15 @@ fn p2_104_achievement_broadcast_guild_local_and_realm_first_with_gender_text() {
     assert_eq!(gm_realm.len(), 1);
     assert_eq!(
         decode_achievement_chat(&gm_realm[0].1),
-        (0x2F, 0, earner.guid, expected_guild_guid, 104_501, "%s has earned the achievement $a! (f)".into())
+        (
+            0x2F,
+            0,
+            earner.guid,
+            expected_guild_guid,
+            expected_account_guid,
+            104_501,
+            "%s has earned the achievement $a! (f)".into()
+        )
     );
     assert!(drain_packets(&far.realm_send_rx).is_empty());
     assert!(drain_packets(&phased.realm_send_rx).is_empty());
@@ -818,4 +838,134 @@ fn p2_109_cast_prerequisites_rejects_combat_res_spell_when_charges_exhausted() {
     assert!(drain_packets(&srx).is_empty());
 
     instance_script_clear_like_cpp(map_id, inst_id);
+}
+
+#[test]
+fn p2_110_achievement_broadcast_3d_vs_2d_gender_none_account_guid_and_timezones() {
+    use wow_world::session::{
+        BossEncounterPostLifecycleConfigLikeCpp, SmartScriptTickSummaryLikeCpp,
+        boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
+        CriteriaTreeOperatorLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_creature::SmartScriptTriggeredGameEventLikeCpp;
+
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (map_id, inst_id) = (533_u16, 110_200_u32);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+
+    let reg_tz = |id: i64, name: &str, pos: Position, tz_minutes: i32| {
+        let ep = register_player_in_instance(
+            &manager, &registry, ObjectGuid::create_player(1, id), name, "enUS", 1,
+            map_id, inst_id, pos, 0, 0, false,
+        );
+        if tz_minutes != 0 {
+            let (send_tx, send_rx) = flume::unbounded();
+            let (realm_tx, realm_send_rx) = flume::unbounded();
+            let (cmd_tx, _cmd_rx) = flume::unbounded();
+            let mut identity = PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+                name, id as u32, 0, 0, 1, 1, 0, 2, "enUS", Some(ep.handle),
+            );
+            identity.timezone_offset_minutes = tz_minutes;
+            registry.register_or_replace(
+                ep.guid,
+                PlayerSessionRegistrationLikeCpp {
+                    identity,
+                    placement: PlayerDirectoryPlacementLikeCpp {
+                        map_id, instance_id: inst_id, position: pos,
+                        is_in_world: true, level: 80, is_alive: true,
+                    },
+                    active_loot_rolls: Vec::new(),
+                    send_tx, realm_send_tx: realm_tx, command_tx: cmd_tx,
+                    session_phase_tx: detached_session_phase_rail_like_cpp(),
+                    durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
+                        DurableCreatureRuntimeCommandsLikeCpp::default(),
+                    )),
+                    client_visible_guids_like_cpp: Default::default(),
+                    client_visible_transports_like_cpp: Default::default(),
+                    advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
+                    visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
+                },
+                Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
+            );
+            return TestPlayerEndpoint { guid: ep.guid, handle: ep.handle, send_rx, realm_send_rx };
+        }
+        ep
+    };
+
+    // listen_range_say = 25.0, default combat_reach = 1.5 each (3D chat threshold = 28.0).
+    let earner = reg_tz(11_011, "Earner", Position::ZERO, -180);
+    // Z=35: 2D=0 <= 25 (AchievementEarned), 3D=35 > 28 (NO CHAT_MSG_ACHIEVEMENT).
+    let high_z = reg_tz(11_012, "HighZ", Position::new(0.0, 0.0, 35.0, 0.0), 120);
+    // X=26: 2D=26 > 25 (NO AchievementEarned), 3D=26 <= 28 (CHAT_MSG_ACHIEVEMENT via combat_reach).
+    let edge_reach = reg_tz(11_013, "EdgeReach", Position::new(26.0, 0.0, 0.0, 0.0), 0);
+
+    // Gender::None (2) must pick male/default `text` (`DB2Manager::GetBroadcastTextValue`), not `text1`.
+    {
+        let mut g = manager.lock().unwrap();
+        g.with_player_mut_like_cpp(earner.handle, |p| {
+            p.set_native_gender(wow_constants::Gender::None);
+            p.unit_mut().set_combat_reach(1.5);
+        }).unwrap();
+        g.with_player_mut_like_cpp(high_z.handle, |p| p.unit_mut().set_combat_reach(1.5)).unwrap();
+        g.with_player_mut_like_cpp(edge_reach.handle, |p| p.unit_mut().set_combat_reach(1.5)).unwrap();
+    }
+
+    let bct = Arc::new(BroadcastTextStore::from_entries([BroadcastTextEntry {
+        id: 29_245, text: "male-default".into(), text1: "female-only".into(),
+        language_id: 0, condition_id: 0, emotes_id: 0, flags: 0, chat_bubble_duration_ms: 0,
+        voice_over_priority_id: 0, sound_kit_id: [0, 0], emote_id: [0; 3], emote_delay: [0; 3],
+    }]));
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 110_301, criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent, asset: 110_201,
+        start_event: 0, start_asset: 0, start_timer_secs: 0,
+        fail_event: 0, fail_asset: 0, reset_on_start: false,
+    });
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 110_401, parent_id: 0, amount: 1,
+        operator: CriteriaTreeOperatorLikeCpp::Complete, criteria_id: Some(110_301),
+        flags: 0, achievement_id: Some(110_501),
+    });
+    cat.insert_achievement_flags_like_cpp(110_501, 0);
+
+    let mut catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
+    catalogs.broadcast_texts = Some(bct);
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp::default());
+    let mut smart = SmartScriptTickSummaryLikeCpp::default();
+    smart.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
+        map_id, instance_id: inst_id, event_id: 110_201, source_guid: Some(earner.guid), target_guid: None,
+    });
+    let mut dirty = Vec::new();
+    let deliv = hook(&catalogs, &manager, &|| registry.creature_text_recipients(|_| None), &|_| None, None, 0, Some(&smart), &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&deliv, &registry);
+
+    let earner_chat = drain_packets(&earner.realm_send_rx);
+    assert_eq!(earner_chat.len(), 1);
+    let (_, _, _, _, acct, aid, text) = decode_achievement_chat(&earner_chat[0].1);
+    assert_eq!((acct, aid, text.as_str()), (ObjectGuid::create_global(HighGuid::WowAccount, 0, 11_011), 110_501, "male-default"));
+    assert!(drain_packets(&high_z.realm_send_rx).is_empty());
+    let high_z_inst = drain_packets(&high_z.send_rx);
+    assert_eq!(high_z_inst.len(), 1);
+    assert_eq!(high_z_inst[0].0, ServerOpcodes::AchievementEarned as u16);
+    assert_eq!(drain_packets(&edge_reach.realm_send_rx).len(), 1);
+    assert!(drain_packets(&edge_reach.send_rx).is_empty());
+
+    let read_earned_date = |payload: &[u8]| -> u32 {
+        let mut r = WorldPacket::from_bytes(payload);
+        let (_s, _e, _id) = (
+            r.read_packed_guid().unwrap(),
+            r.read_packed_guid().unwrap(),
+            r.read_uint32().unwrap(),
+        );
+        r.read_uint32().unwrap()
+    };
+    let earner_earned = drain_packets(&earner.send_rx)
+        .into_iter().find(|(op, _)| *op == ServerOpcodes::AchievementEarned as u16).unwrap();
+    assert_ne!(read_earned_date(&earner_earned.1), read_earned_date(&high_z_inst[0].1));
 }

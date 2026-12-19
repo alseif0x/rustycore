@@ -37,13 +37,15 @@ const BROADCAST_TEXT_ACHIEVEMENT_EARNED_LIKE_CPP: u32 = 29_245;
 ///    - Guild chat (`CHAT_MSG_GUILD_ACHIEVEMENT` `0x2F`, `realm: true`, excludes earner).
 ///    - If `REALM_FIRST_KILL | REALM_FIRST_REACH`: global `SMSG_BROADCAST_ACHIEVEMENT` (`0x2BBC`,
 ///      `realm: true`, includes earner); else nearby same-phase `CHAT_MSG_ACHIEVEMENT` (`0x2E`,
-///      `realm: true`, includes earner) within 2D `listen_range_say`.
+///      `realm: true`, includes earner) within 3D `IsWithinDist` (`listen_range_say` + both
+///      `combat_reach` radii, `AchievementMgr.cpp:639`, `Object.cpp:1062-1082`).
 /// 4. `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance): earner-only for `TRACKING_FLAG`, else
-///    nearby same-phase within 2D `listen_range_say`.
+///    nearby same-phase within 2D `listen_range_say` (`MessageDistDeliverer`, `req3dDist = false`,
+///    `AchievementMgr.cpp:659`, `GridNotifiersImpl.h:46`), with per-receiver `timezone_offset_minutes`.
 ///
 /// Recorded boundaries: skips mid-transfer sessions with `!is_in_world`, uses single server-locale
-/// `BroadcastTextStore` (`ChatTextBuilder.cpp:29-60`), omits `sender_account_guid`, checks 2D
-/// distance, and uses UTC offset `0` (no per-receiver timezone offset on recipients).
+/// `BroadcastTextStore` (`ChatTextBuilder.cpp:29-60`), and delivers `SMSG_ACHIEVEMENT_EARNED` to
+/// the earner as well as nearby witnesses.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn push_encounter_achievement_deliveries_like_cpp(
     manager: &SharedCanonicalMapManager,
@@ -60,7 +62,6 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
     now_secs: u64,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
-    let packed_date = wow_core::time::pack_session_wow_time(now_secs as i64, 0);
     let max_dist_sq = listen_range_say.max(0.0) * listen_range_say.max(0.0);
     let needs_map_snapshot = awarded.iter().any(|(_, outcome)| {
         outcome.achievements_earned.iter().any(|&id| {
@@ -71,6 +72,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
     });
     let mut phase_shifts: HashMap<ObjectGuid, wow_entities::PhaseShift> = HashMap::new();
     let mut native_sexes: HashMap<ObjectGuid, u8> = HashMap::new();
+    let mut combat_reaches: HashMap<ObjectGuid, f32> = HashMap::new();
     if needs_map_snapshot {
         let map_keys: HashSet<(u16, u32)> = awarded
             .iter()
@@ -94,6 +96,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     {
                         phase_shifts.insert(r.guid, player.unit().world().phase_shift().clone());
                         native_sexes.insert(r.guid, player.data().native_sex);
+                        combat_reaches.insert(r.guid, player.unit().data().combat_reach);
                     }
                 }
             }
@@ -102,10 +105,12 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
 
     let bct_entry = broadcast_texts.and_then(|s| s.get(BROADCAST_TEXT_ACHIEVEMENT_EARNED_LIKE_CPP));
     let bct_language = bct_entry.map_or(0, |e| e.language_id.max(0) as u32);
+    // C++ `DB2Manager::GetBroadcastTextValue`: `GENDER_FEMALE (1)` selects `text1`, else `text`.
     let bct_text_for = |gender: u8| -> String {
         match bct_entry {
-            Some(e) if (gender == 1 || gender == 2) && !e.text1.is_empty() => e.text1.clone(),
-            Some(e) => e.text.clone(),
+            Some(e) if gender == 1 && !e.text1.is_empty() => e.text1.clone(),
+            Some(e) if !e.text.is_empty() => e.text.clone(),
+            Some(e) => e.text1.clone(),
             None => String::new(),
         }
     };
@@ -115,6 +120,13 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
         else {
             continue;
         };
+        let earner_packed_date =
+            wow_core::time::pack_session_wow_time(now_secs as i64, earner.timezone_offset_minutes);
+        let sender_account_guid = if earner.account_id != 0 {
+            ObjectGuid::create_global(HighGuid::WowAccount, 0, i64::from(earner.account_id))
+        } else {
+            ObjectGuid::EMPTY
+        };
         for &(criteria_id, quantity) in &outcome.criteria_updated {
             deliveries.push(CreatureTextDeliveryLikeCpp {
                 recipient_guid: *player_guid,
@@ -123,7 +135,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     id: criteria_id,
                     quantity,
                     player: *player_guid,
-                    packed_date,
+                    packed_date: earner_packed_date,
                 })
                 .to_bytes(),
                 realm: false,
@@ -159,18 +171,17 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
             if flags & ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP != 0 {
                 continue;
             }
-            let earned_bytes = AchievementEarned(EarnedAchievement {
-                id: achievement_id,
-                packed_date,
-                owner: *player_guid,
-                realm: virtual_realm,
-            })
-            .to_bytes();
             if flags & ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP != 0 {
                 deliveries.push(CreatureTextDeliveryLikeCpp {
                     recipient_guid: *player_guid,
                     registration: earner.registration,
-                    packet_bytes: earned_bytes,
+                    packet_bytes: AchievementEarned(EarnedAchievement {
+                        id: achievement_id,
+                        packed_date: earner_packed_date,
+                        owner: *player_guid,
+                        realm: virtual_realm,
+                    })
+                    .to_bytes(),
                     realm: false,
                 });
                 continue;
@@ -189,7 +200,11 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     text: text.clone(),
                     virtual_realm,
                 }
-                .to_bytes_with_achievement_like_cpp(achievement_id, sender_guild_guid);
+                .to_bytes_with_achievement_like_cpp(
+                    achievement_id,
+                    sender_guild_guid,
+                    sender_account_guid,
+                );
                 for r in recipients {
                     // C++ `Guild::BroadcastWorker(_localizer, _owner)` (`Guild.h:816-822`) excludes earner.
                     if r.is_in_world && r.guid != *player_guid && online_members.contains(&r.guid) {
@@ -238,7 +253,12 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     text: text.clone(),
                     virtual_realm,
                 }
-                .to_bytes_with_achievement_like_cpp(achievement_id, sender_guild_guid);
+                .to_bytes_with_achievement_like_cpp(
+                    achievement_id,
+                    sender_guild_guid,
+                    sender_account_guid,
+                );
+                let earner_reach = combat_reaches.get(player_guid).copied().unwrap_or(0.0).max(0.0);
                 for r in recipients {
                     if !r.is_in_world
                         || r.map_id != earner.map_id
@@ -246,11 +266,17 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     {
                         continue;
                     }
+                    // C++ `Trinity::PlayerDistWorker` -> `IsWithinDist` (`Object.cpp:1062-1082`):
+                    // 3D Euclidean distance including both units' `combat_reach`.
                     let in_range_and_phase = r.guid == *player_guid
                         || ({
                             let dx = r.position.x - earner.position.x;
                             let dy = r.position.y - earner.position.y;
-                            (dx * dx + dy * dy) <= max_dist_sq
+                            let dz = r.position.z - earner.position.z;
+                            let r_reach =
+                                combat_reaches.get(&r.guid).copied().unwrap_or(0.0).max(0.0);
+                            let combined = listen_range_say.max(0.0) + earner_reach + r_reach;
+                            (dx * dx + dy * dy + dz * dz) <= combined * combined
                                 && earner_phase
                                     .zip(phase_shifts.get(&r.guid))
                                     .is_some_and(|(ep, rp)| rp.can_see(ep))
@@ -271,6 +297,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                 {
                     continue;
                 }
+                // C++ `Trinity::MessageDistDeliverer` (`req3dDist = false`, `GridNotifiersImpl.h:46`): 2D.
                 let in_range_and_phase = if r.guid == *player_guid {
                     true
                 } else {
@@ -285,7 +312,16 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     deliveries.push(CreatureTextDeliveryLikeCpp {
                         recipient_guid: r.guid,
                         registration: r.registration,
-                        packet_bytes: earned_bytes.clone(),
+                        packet_bytes: AchievementEarned(EarnedAchievement {
+                            id: achievement_id,
+                            packed_date: wow_core::time::pack_session_wow_time(
+                                now_secs as i64,
+                                r.timezone_offset_minutes,
+                            ),
+                            owner: *player_guid,
+                            realm: virtual_realm,
+                        })
+                        .to_bytes(),
                         realm: false,
                     });
                 }
@@ -295,8 +331,8 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
 }
 
 /// Encode `SMSG_CRITERIA_DELETED` (`0x26e7`) and `SMSG_CRITERIA_UPDATE` (`0x26e1`, `flags = 1`)
-/// for matching online players (`Opcodes.cpp:1326-1327`, `CONNECTION_TYPE_INSTANCE`).
-/// Boundary: uses UTC offset `0` because `PlayerCreatureTextRecipientLikeCpp` omits timezone offset.
+/// for matching online players (`Opcodes.cpp:1326-1327`, `CONNECTION_TYPE_INSTANCE`), using each
+/// recipient's `timezone_offset_minutes`.
 pub(super) fn push_timed_criteria_deliveries_like_cpp(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     timed_failed: &[(ObjectGuid, u32)],
@@ -316,14 +352,17 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
     if timed_started.is_empty() {
         return;
     }
-    let packed_date = wow_core::time::pack_session_wow_time(unix_now().max(0), 0);
+    let now_unix = unix_now().max(0);
     for &(player_guid, criteria_id) in timed_started {
         if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
             let progress = AchievementProgress {
                 id: criteria_id,
                 quantity: 0,
                 player: player_guid,
-                packed_date,
+                packed_date: wow_core::time::pack_session_wow_time(
+                    now_unix,
+                    r.timezone_offset_minutes,
+                ),
             };
             deliveries.push(CreatureTextDeliveryLikeCpp {
                 recipient_guid: player_guid,
