@@ -769,3 +769,77 @@ fn fake_inebriation_genuine_nonzero_difficulty_key_needs_no_difficulty_zero_payl
 
     assert_eq!(view.fake_inebriation_facts(&[reference]), Some((17, true)));
 }
+
+#[test]
+fn effective_combat_ratings_match_cpp_update_rating() {
+    use wow_data::spell::aura_types::{
+        SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING, SPELL_AURA_MOD_RATING,
+        SPELL_AURA_MOD_RATING_PCT,
+    };
+
+    let make_spell = |spell_id: i32, aura_type: i32, misc1: i32, misc2: i32, bp: i32| {
+        let mut info = keyed_spell_store(&[spell_id]).get(spell_id).unwrap().clone();
+        info.effects = vec![wow_data::SpellEffectInfo {
+            effect_index: 0,
+            effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            effect_aura: aura_type,
+            effect_misc_value_1: misc1,
+            effect_misc_value_2: misc2,
+            effect_base_points: bp,
+            ..Default::default()
+        }];
+        info
+    };
+
+    // CR 5 (Hit Melee) & CR 8 (Crit Melee) & CR 24 (Armor Penetration) & CR 2 (Dodge).
+    let mut spells = SpellStore::new();
+    // +100 flat to Hit Melee (bit 5) and Crit Melee (bit 8).
+    spells.insert(601, make_spell(601, SPELL_AURA_MOD_RATING, (1 << 5) | (1 << 8), 0, 100));
+    // -200 flat to Dodge (bit 2) -> clamps to 0.
+    spells.insert(602, make_spell(602, SPELL_AURA_MOD_RATING, 1 << 2, 0, -200));
+    // 50% of max(base[5], base[8]) added to Armor Penetration (bit 24).
+    spells.insert(
+        603,
+        make_spell(
+            603,
+            SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING,
+            (1 << 5) | (1 << 8),
+            1 << 24,
+            50,
+        ),
+    );
+    // +10% then +20% sequential pct to Armor Penetration (bit 24) and Hit Melee (bit 5).
+    spells.insert(604, make_spell(604, SPELL_AURA_MOD_RATING_PCT, (1 << 5) | (1 << 24), 0, 10));
+    spells.insert(605, make_spell(605, SPELL_AURA_MOD_RATING_PCT, 1 << 24, 0, 20));
+
+    let caster = ObjectGuid::create_player(1, 996);
+    let auras = HashMap::from([
+        (0, aura(0, 601, caster, Some(100))),
+        (1, aura(1, 602, caster, Some(-200))),
+        (2, aura(2, 603, caster, Some(50))),
+        (3, aura(3, 604, caster, Some(10))),
+        (4, aura(4, 605, caster, Some(20))),
+    ]);
+    let races = ChrRacesStore::from_entries([]);
+    let groups = SpellGroupStoreLikeCpp::default();
+    let chains = SpellChainStoreLikeCpp::default();
+    let stack_rules = SpellGroupStackRuleStoreLikeCpp::default();
+    let view = PlayerStatAuraView::new(
+        &auras,
+        rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules),
+    )
+    .expect("valid rating aura view");
+
+    let mut gear = [0_i32; 32];
+    gear[2] = 50; // base becomes 50 - 200 = -150 -> clamped to 0.
+    gear[5] = 40; // base becomes 40 + 100 = 140 -> +10% = 154.
+    gear[8] = 120; // base becomes 120 + 100 = 220 (highest between 140 & 220).
+    gear[24] = 15; // + 50% of 220 (=110) => 125 -> +10% (+12) => 137 -> +20% (+27) => 164.
+    let effective = view.effective_combat_ratings_like_cpp(&gear);
+
+    assert_eq!(effective[2], 0);
+    assert_eq!(effective[5], 154);
+    assert_eq!(effective[8], 220);
+    assert_eq!(effective[24], 164);
+    assert_eq!(effective[0], 0);
+}

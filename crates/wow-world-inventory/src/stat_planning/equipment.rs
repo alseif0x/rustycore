@@ -201,6 +201,7 @@ pub(super) fn effective_stats(
     facts: &PlayerStatFacts<'_>,
     catalogs: &PlayerStatCatalogs<'_>,
     gear: &RepresentedPlayerGearStatsLikeCpp,
+    effective_combat_ratings: &[i32; 32],
     projection: PlayerStatSystemProjectionLikeCpp,
     level: u8,
 ) -> PlayerEffectiveCombatStatsLikeCpp {
@@ -225,8 +226,9 @@ pub(super) fn effective_stats(
         catalogs.shapeshift_combat_round_time(facts.form_id()),
     );
 
-    let rating_expertise =
-        (gear.combat_ratings[23] as f32 * catalogs.combat_rating_multiplier(level, 23)).trunc();
+    let rating_expertise = (effective_combat_ratings[23] as f32
+        * catalogs.combat_rating_multiplier(level, 23))
+    .trunc();
     let mainhand_expertise = (rating_expertise
         + expertise_aura_modifier(facts, catalogs, WeaponAttackType::BaseAttack) as f32)
         .max(0.0);
@@ -235,11 +237,12 @@ pub(super) fn effective_stats(
         .max(0.0);
 
     let armor_penetration_rating = crate::CR_ARMOR_PENETRATION_LIKE_CPP;
-    let armor_penetration_pct = (gear.combat_ratings[usize::from(armor_penetration_rating)] as f32
+    let armor_penetration_pct = (effective_combat_ratings[usize::from(armor_penetration_rating)]
+        as f32
         * catalogs.combat_rating_multiplier(level, u32::from(armor_penetration_rating)))
     .clamp(0.0, 100.0);
     let melee_hit_chance_pct = 7.5
-        + gear.combat_ratings[usize::from(crate::CR_HIT_MELEE_LIKE_CPP)] as f32
+        + effective_combat_ratings[usize::from(crate::CR_HIT_MELEE_LIKE_CPP)] as f32
             * catalogs.combat_rating_multiplier(level, u32::from(crate::CR_HIT_MELEE_LIKE_CPP));
 
     let aura = facts.aura_view();
@@ -272,7 +275,7 @@ pub(super) fn effective_stats(
         weapon_damage,
         min_ranged_damage: weapon_damage[2][0],
         max_ranged_damage: weapon_damage[2][1],
-        combat_ratings: gear.combat_ratings,
+        combat_ratings: *effective_combat_ratings,
         spell_power: gear.spell_power,
         mod_damage_done_pos: projection.mod_damage_done_pos,
         mod_damage_done_neg: projection.mod_damage_done_neg,

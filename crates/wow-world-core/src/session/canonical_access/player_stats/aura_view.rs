@@ -844,6 +844,75 @@ impl<'a> PlayerStatAuraView<'a> {
             .map(|(_, amount)| amount)
             .sum::<i32>() as f32
     }
+
+    /// C++ `Player::ApplyRatingMod` + `Player::UpdateRating` (`Player.cpp:5225-5256`,
+    /// `SpellAuraEffects.cpp:HandleModRating` / `HandleModRatingPct`):
+    /// 1. Add flat `SPELL_AURA_MOD_RATING` (`189`) matching bitmask `1 << cr` to `gear_ratings[cr]`.
+    /// 2. Add `SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING` (`198`) using the max base rating
+    ///    across dependent bits in `misc1` for target bits in `misc2` (`int32(CalculatePct(*max, amt))`).
+    /// 3. Apply `SPELL_AURA_MOD_RATING_PCT` (`405`) sequentially (`amount += int32(CalculatePct(amount, amt))`).
+    /// 4. Clamp negative totals to `0`.
+    #[must_use]
+    pub fn effective_combat_ratings_like_cpp(&self, gear_ratings: &[i32; 32]) -> [i32; 32] {
+        let mut base = *gear_ratings;
+        for (mask, amount) in
+            self.effects_by_aura_type(wow_data::spell::aura_types::SPELL_AURA_MOD_RATING)
+        {
+            let mask_u32 = mask as u32;
+            if mask_u32 == 0 || amount == 0 {
+                continue;
+            }
+            for (cr, slot) in base.iter_mut().enumerate() {
+                if mask_u32 & (1_u32 << cr) != 0 {
+                    *slot = slot.saturating_add(amount);
+                }
+            }
+        }
+        let mut effective = base;
+        for (dep_mask, target_mask, amount) in self.effects_with_misc_values_by_aura_type(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING,
+        ) {
+            let dep_u32 = dep_mask as u32;
+            let target_u32 = target_mask as u32;
+            if dep_u32 == 0 || target_u32 == 0 || amount == 0 {
+                continue;
+            }
+            let mut highest: Option<i32> = None;
+            for (dep, &val) in base.iter().enumerate() {
+                if dep_u32 & (1_u32 << dep) != 0 {
+                    highest = Some(highest.map_or(val, |cur| cur.max(val)));
+                }
+            }
+            if let Some(highest_val) = highest {
+                let bonus = (highest_val as f32 * amount as f32 / 100.0_f32) as i32;
+                for (cr, slot) in effective.iter_mut().enumerate() {
+                    if target_u32 & (1_u32 << cr) != 0 {
+                        *slot = slot.saturating_add(bonus);
+                    }
+                }
+            }
+        }
+        for (mask, amount) in
+            self.effects_by_aura_type(wow_data::spell::aura_types::SPELL_AURA_MOD_RATING_PCT)
+        {
+            let mask_u32 = mask as u32;
+            if mask_u32 == 0 || amount == 0 {
+                continue;
+            }
+            for (cr, slot) in effective.iter_mut().enumerate() {
+                if mask_u32 & (1_u32 << cr) != 0 {
+                    let delta = (*slot as f32 * amount as f32 / 100.0_f32) as i32;
+                    *slot = slot.saturating_add(delta);
+                }
+            }
+        }
+        for slot in &mut effective {
+            if *slot < 0 {
+                *slot = 0;
+            }
+        }
+        effective
+    }
 }
 
 #[cfg(test)]

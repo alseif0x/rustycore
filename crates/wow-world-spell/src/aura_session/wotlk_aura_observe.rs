@@ -658,6 +658,26 @@ impl WotlkAuraEffectSummaryLikeCpp {
                 self.unit_flags3
                     .insert(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE);
             }
+            // Batch 26 (P2.115): active C++ invisibility-detect, effect/state immunity,
+            // creature tracking, stealth-level, combat-rating, and faction-override auras
+            // (`SpellAuraEffects.cpp:2784, 3440, 3452, 3530, 3668, 3696, 5201, 5672`).
+            aura_types::SPELL_AURA_MOD_INVISIBILITY_DETECT => {
+                self.invisibility_detect_bonus =
+                    self.invisibility_detect_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_EFFECT_IMMUNITY => self.has_effect_immunity = true,
+            aura_types::SPELL_AURA_STATE_IMMUNITY => self.has_state_immunity = true,
+            aura_types::SPELL_AURA_TRACK_CREATURES => self.tracks_creatures = true,
+            aura_types::SPELL_AURA_MOD_STEALTH_LEVEL => {
+                self.stealth_level_bonus = self.stealth_level_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_RATING => {
+                self.rating_flat_bonus = self.rating_flat_bonus.saturating_add(base_points);
+            }
+            aura_types::SPELL_AURA_MOD_FACTION => self.overrides_faction = true,
+            aura_types::SPELL_AURA_MOD_RATING_PCT => {
+                apply_aura_pct_multiplier_like_cpp(&mut self.rating_pct_multiplier, base_points);
+            }
             _ => {}
         }
     }
