@@ -150,6 +150,8 @@ fn summon_creature_kill_unit_and_pending_cast_execute_on_canonical_map() {
             invoker_guid: None,
         }],
         Some(&spell_store),
+        None,
+        None,
     );
     assert_eq!(casts.len(), 1);
     assert_eq!(casts[0].heal_applied, 250);

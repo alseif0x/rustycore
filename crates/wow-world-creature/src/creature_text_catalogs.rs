@@ -45,6 +45,15 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
 pub type SmartSpawnGroupHookLikeCpp =
     Arc<dyn Fn(&mut wow_map::Map, u32, bool, u32) -> bool + Send + Sync>;
 
+/// Callback bridging `wow-world` event triggers to `wow_script::event::on_event_trigger_like_cpp`
+/// without adding a `wow-script` dependency to `wow-world`.
+/// Args: `(script_name, event_id, target_guid, source_guid, map_id, instance_id)`.
+pub type EventTriggerScriptHookLikeCpp = Arc<
+    dyn Fn(&str, u32, Option<wow_core::ObjectGuid>, Option<wow_core::ObjectGuid>, u16, u32) -> usize
+        + Send
+        + Sync,
+>;
+
 /// Shared read-only `CreatureTemplate` / stats / model-info catalogs used by
 /// `summon_temporary_creature_like_cpp` (`L15` / `#48`).
 #[derive(Clone)]
@@ -82,6 +91,10 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
     pub spell_x_spell_visual_store: Option<Arc<wow_data::SpellXSpellVisualStore>>,
     pub difficulty_store: Option<Arc<wow_data::DifficultyStore>>,
+    pub spell_duration_store: Option<Arc<wow_data::SpellDurationStore>>,
+    pub map_store: Option<Arc<wow_data::MapStore>>,
+    pub event_scripts: Option<Arc<wow_data::EventScriptStoreLikeCpp>>,
+    pub event_trigger_hook: Option<EventTriggerScriptHookLikeCpp>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -118,6 +131,10 @@ impl Default for CreatureTextCatalogsLikeCpp {
             taxi_network_catalog: None,
             spell_x_spell_visual_store: None,
             difficulty_store: None,
+            spell_duration_store: None,
+            map_store: None,
+            event_scripts: None,
+            event_trigger_hook: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -165,6 +182,10 @@ impl CreatureTextCatalogsLikeCpp {
             taxi_network_catalog: None,
             spell_x_spell_visual_store: None,
             difficulty_store: None,
+            spell_duration_store: None,
+            map_store: None,
+            event_scripts: None,
+            event_trigger_hook: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -340,6 +361,39 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_spawn_group_hook_like_cpp(mut self, hook: SmartSpawnGroupHookLikeCpp) -> Self {
         self.spawn_group_hook = Some(hook);
+        self
+    }
+
+    #[must_use]
+    pub fn with_spell_duration_store_like_cpp(
+        mut self,
+        spell_duration_store: Arc<wow_data::SpellDurationStore>,
+    ) -> Self {
+        self.spell_duration_store = Some(spell_duration_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_map_store_like_cpp(mut self, map_store: Arc<wow_data::MapStore>) -> Self {
+        self.map_store = Some(map_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_event_scripts_like_cpp(
+        mut self,
+        event_scripts: Arc<wow_data::EventScriptStoreLikeCpp>,
+    ) -> Self {
+        self.event_scripts = Some(event_scripts);
+        self
+    }
+
+    #[must_use]
+    pub fn with_event_trigger_hook_like_cpp(
+        mut self,
+        hook: EventTriggerScriptHookLikeCpp,
+    ) -> Self {
+        self.event_trigger_hook = Some(hook);
         self
     }
 }

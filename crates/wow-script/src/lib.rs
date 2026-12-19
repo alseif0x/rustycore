@@ -125,6 +125,73 @@ pub mod lifecycle {
     }
 }
 
+pub mod event {
+    use std::sync::{LazyLock, RwLock};
+
+    use wow_core::ObjectGuid;
+
+    /// C++ `EventScript::OnTrigger(WorldObject* target, WorldObject* source, uint32 eventId)`
+    /// (`ScriptMgr.h`, `GameEventSender.cpp:41`).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct EventTriggerContextLikeCpp<'a> {
+        pub script_name: &'a str,
+        pub event_id: u32,
+        pub target_guid: Option<ObjectGuid>,
+        pub source_guid: Option<ObjectGuid>,
+        pub map_id: u16,
+        pub instance_id: u32,
+    }
+
+    /// Registered `EventScript::OnTrigger` callback (`ScriptRegistry<EventScript>`).
+    /// When `script_name` is non-empty, fires only for matching `event_script_names.ScriptName`;
+    /// when `script_name` is empty, acts as a wildcard listener for all triggered events.
+    #[derive(Clone, Copy)]
+    pub struct EventTriggerHookLikeCpp {
+        pub script_name: &'static str,
+        pub callback: fn(EventTriggerContextLikeCpp<'_>),
+    }
+
+    static EVENT_TRIGGER_HOOKS_LIKE_CPP: LazyLock<RwLock<Vec<EventTriggerHookLikeCpp>>> =
+        LazyLock::new(|| RwLock::new(Vec::new()));
+
+    /// Register one `EventScript::OnTrigger` callback (`ScriptRegistry<EventScript>::AddScript`).
+    /// Deduplicates by `(script_name, callback address)` so repeated init calls stay idempotent.
+    pub fn register_event_trigger_hook_like_cpp(hook: EventTriggerHookLikeCpp) {
+        if let Ok(mut guard) = EVENT_TRIGGER_HOOKS_LIKE_CPP.write()
+            && !guard.iter().any(|existing| {
+                existing.script_name == hook.script_name
+                    && std::ptr::fn_addr_eq(existing.callback, hook.callback)
+            })
+        {
+            guard.push(hook);
+        }
+    }
+
+    /// Dispatch C++ `sScriptMgr->OnEventTrigger(target, source, eventId)`.
+    /// Clones matching callbacks out of the read lock before invoking them so hooks never run
+    /// under `EVENT_TRIGGER_HOOKS_LIKE_CPP`.
+    #[must_use]
+    pub fn on_event_trigger_like_cpp(context: EventTriggerContextLikeCpp<'_>) -> usize {
+        let matching: Vec<fn(EventTriggerContextLikeCpp<'_>)> =
+            match EVENT_TRIGGER_HOOKS_LIKE_CPP.read() {
+                Ok(guard) => guard
+                    .iter()
+                    .filter(|hook| {
+                        hook.script_name.is_empty()
+                            || (!context.script_name.is_empty()
+                                && hook.script_name == context.script_name)
+                    })
+                    .map(|hook| hook.callback)
+                    .collect(),
+                Err(_) => return 0,
+            };
+        for callback in &matching {
+            callback(context);
+        }
+        matching.len()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::lifecycle::{
@@ -230,5 +297,44 @@ mod tests {
 
         assert_eq!(summary.callbacks, 2);
         assert_eq!(amount, 20);
+    }
+
+    static EVENT_TRIGGER_HITS: AtomicUsize = AtomicUsize::new(0);
+
+    fn record_event_trigger_like_cpp(ctx: super::event::EventTriggerContextLikeCpp<'_>) {
+        if ctx.event_id == 10286 {
+            EVENT_TRIGGER_HITS.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn event_trigger_dispatch_matches_registered_script_name_like_cpp() {
+        super::event::register_event_trigger_hook_like_cpp(super::event::EventTriggerHookLikeCpp {
+            script_name: "event_test_p2_122",
+            callback: record_event_trigger_like_cpp,
+        });
+        let before = EVENT_TRIGGER_HITS.load(Ordering::SeqCst);
+        let hits = super::event::on_event_trigger_like_cpp(super::event::EventTriggerContextLikeCpp {
+            script_name: "event_test_p2_122",
+            event_id: 10286,
+            target_guid: None,
+            source_guid: Some(ObjectGuid::create_player(1, 55)),
+            map_id: 533,
+            instance_id: 7,
+        });
+        assert_eq!(hits, 1);
+        assert_eq!(EVENT_TRIGGER_HITS.load(Ordering::SeqCst), before + 1);
+
+        let misses =
+            super::event::on_event_trigger_like_cpp(super::event::EventTriggerContextLikeCpp {
+                script_name: "other_event_script",
+                event_id: 10286,
+                target_guid: None,
+                source_guid: None,
+                map_id: 533,
+                instance_id: 7,
+            });
+        assert_eq!(misses, 0);
+        assert_eq!(EVENT_TRIGGER_HITS.load(Ordering::SeqCst), before + 1);
     }
 }

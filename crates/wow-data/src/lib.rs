@@ -27,6 +27,7 @@ pub mod difficulty;
 pub mod disable_mgr;
 pub mod dungeon_encounter;
 pub mod entities_movement;
+pub mod event_scripts;
 pub mod faction_change;
 pub mod game_tables;
 pub mod game_tele;
@@ -185,6 +186,9 @@ pub use entities_movement::{
     EmotesTextSoundStore, EmotesTextStore, GameObjectArtKitEntry, GameObjectArtKitStore,
     GameObjectDisplayInfoEntry, GameObjectDisplayInfoStore, GameObjectsEntry, GameObjectsStore,
     UnitConditionEntry, UnitConditionStore, UnitPowerBarEntry, UnitPowerBarStore,
+};
+pub use event_scripts::{
+    EventScriptStepLikeCpp, EventScriptStoreLikeCpp, ScriptCommandLikeCpp,
 };
 pub use faction_change::{
     FactionChangeItemTemplateLikeCpp, FactionChangeLoadOutcomeLikeCpp,

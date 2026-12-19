@@ -313,10 +313,12 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
         vec![
             ServerOpcodes::SpellStart as u16,
             ServerOpcodes::SpellGo as u16,
+            ServerOpcodes::SpellNonMeleeDamageLog as u16,
             ServerOpcodes::SpellStart as u16,
             ServerOpcodes::SpellGo as u16,
+            ServerOpcodes::SpellNonMeleeDamageLog as u16,
         ],
-        "expected SpellStart + SpellGo pair for both boss and SmartAI casts"
+        "expected SpellStart + SpellGo + SpellNonMeleeDamageLog for both boss and SmartAI damage casts"
     );
     assert!(drain_opcodes(&p_near.realm_rx).is_empty());
 

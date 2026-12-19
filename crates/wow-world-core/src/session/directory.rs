@@ -353,6 +353,8 @@ pub struct PlayerCreatureTextRecipientLikeCpp {
     pub is_game_master: bool,
     pub is_in_world: bool,
     pub group_guid: Option<ObjectGuid>,
+    /// C++ `Player::IsAdvancedCombatLoggingEnabled` (`CombatLogPacketsCommon.cpp:42-59`).
+    pub advanced_combat_logging: bool,
 }
 
 /// Owned online identity used by chat/social lookup. Delivery must use the

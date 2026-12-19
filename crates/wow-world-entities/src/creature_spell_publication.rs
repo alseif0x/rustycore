@@ -252,6 +252,76 @@ pub(crate) fn combat_log_spell_cast_data_for_unit(
     }
 }
 
+/// Public C++ `SpellCastLogData::Initialize(Unit const*)` snapshot for a canonical `Player`
+/// (`Unit::SendHealSpellLog`, `Unit.cpp:6553`, `CombatLogPacketsCommon.cpp:30-37`).
+#[must_use]
+pub fn unit_combat_log_data_for_player_like_cpp(
+    player: &wow_entities::Player,
+) -> wow_packet::packets::spell::SpellCastLogData {
+    combat_log_spell_cast_data_for_unit(CombatLogUnitSource::Player(player))
+}
+
+/// Public C++ `SpellCastLogData::Initialize(Unit const*)` snapshot for a canonical `Creature`.
+#[must_use]
+pub fn unit_combat_log_data_for_creature_like_cpp(
+    creature: &wow_entities::Creature,
+) -> wow_packet::packets::spell::SpellCastLogData {
+    combat_log_spell_cast_data_for_unit(CombatLogUnitSource::Creature(creature))
+}
+
+/// Unrestricted C++ `SpellCastLogData::Initialize(Unit const*, Spell const*)` snapshot for boss
+/// and SmartAI creature casts across all map difficulties (`Spell.cpp:3843-3869`).
+#[must_use]
+pub fn creature_spell_cast_log_data_unrestricted_like_cpp(
+    caster: &wow_entities::Creature,
+    spell: Option<&wow_data::SpellInfo>,
+) -> wow_packet::packets::spell::SpellCastLogData {
+    use wow_packet::packets::spell::SpellLogPowerData;
+
+    let mut power_data = Vec::new();
+    if let Some(spell) = spell {
+        for power in &spell.power_costs {
+            let power_type = i32::from(power.power_type);
+            if power_data
+                .iter()
+                .any(|known: &SpellLogPowerData| known.power_type == power_type)
+            {
+                continue;
+            }
+            let amount = <PowerType as num_traits::FromPrimitive>::from_i8(power.power_type)
+                .map(|represented_power| caster.unit().get_power(represented_power))
+                .unwrap_or(0);
+            power_data.push(SpellLogPowerData {
+                power_type,
+                amount,
+                cost: power.mana_cost.max(0),
+            });
+        }
+    }
+    let stats = combat_log_unit_stats(CombatLogUnitSource::Creature(caster));
+    let primary_power_type = stats.primary_power as i32;
+    if !power_data
+        .iter()
+        .any(|power| power.power_type == primary_power_type)
+    {
+        power_data.insert(
+            0,
+            SpellLogPowerData {
+                power_type: primary_power_type,
+                amount: stats.current_power,
+                cost: 0,
+            },
+        );
+    }
+    wow_packet::packets::spell::SpellCastLogData {
+        health: stats.health,
+        attack_power: stats.attack_power,
+        spell_power: stats.spell_power,
+        armor: stats.armor,
+        power_data,
+    }
+}
+
 pub fn creature_spell_cast_log_data_like_cpp(
     caster: &wow_entities::Creature,
     spell: &wow_data::SpellInfo,

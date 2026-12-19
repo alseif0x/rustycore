@@ -268,6 +268,67 @@ pub async fn load_conversation_data_rows_like_cpp(
     Ok((lines, actors, templates))
 }
 
+/// Raw row from `event_scripts` (`ObjectMgr::LoadScripts(SCRIPTS_EVENT)`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventScriptDbRowLikeCpp {
+    pub id: u32,
+    pub delay: u32,
+    pub command: u32,
+    pub datalong: u32,
+    pub datalong2: u32,
+    pub dataint: i32,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub o: f32,
+}
+
+/// Raw row from `event_script_names` (`ObjectMgr::LoadEventScripts`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventScriptNameDbRowLikeCpp {
+    pub id: u32,
+    pub script_name: String,
+}
+
+/// Load `event_scripts` and `event_script_names` rows (`ObjectMgr::LoadEventScripts`).
+pub async fn load_event_script_rows_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<(Vec<EventScriptDbRowLikeCpp>, Vec<EventScriptNameDbRowLikeCpp>)> {
+    let scripts_stmt = world_db.prepare(WorldStatements::SEL_EVENT_SCRIPTS);
+    let scripts = collect_rows_like_cpp(
+        world_db.query(&scripts_stmt).await?,
+        "event_scripts",
+        |row| {
+            Ok(EventScriptDbRowLikeCpp {
+                id: row.get_like_cpp(0, "event_scripts.id")?,
+                delay: row.get_like_cpp(1, "event_scripts.delay")?,
+                command: row.get_like_cpp(2, "event_scripts.command")?,
+                datalong: row.get_like_cpp(3, "event_scripts.datalong")?,
+                datalong2: row.get_like_cpp(4, "event_scripts.datalong2")?,
+                dataint: row.get_like_cpp(5, "event_scripts.dataint")?,
+                x: row.get_like_cpp(6, "event_scripts.x")?,
+                y: row.get_like_cpp(7, "event_scripts.y")?,
+                z: row.get_like_cpp(8, "event_scripts.z")?,
+                o: row.get_like_cpp(9, "event_scripts.o")?,
+            })
+        },
+    )?;
+    let names_stmt = world_db.prepare(WorldStatements::SEL_EVENT_SCRIPT_NAMES);
+    let names = collect_rows_like_cpp(
+        world_db.query(&names_stmt).await?,
+        "event_script_names",
+        |row| {
+            Ok(EventScriptNameDbRowLikeCpp {
+                id: row.get_like_cpp(0, "event_script_names.Id")?,
+                script_name: row
+                    .get_string_like_cpp(1, "event_script_names.ScriptName")
+                    .unwrap_or_default(),
+            })
+        },
+    )?;
+    Ok((scripts, names))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,6 +450,25 @@ mod tests {
         assert_eq!(
             cols(WorldStatements::SEL_CONVERSATION_TEMPLATE),
             ["Id", "FirstLineId", "TextureKitId", "Flags", "ScriptName"]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_EVENT_SCRIPTS),
+            [
+                "id",
+                "delay",
+                "command",
+                "datalong",
+                "datalong2",
+                "dataint",
+                "x",
+                "y",
+                "z",
+                "o"
+            ]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_EVENT_SCRIPT_NAMES),
+            ["Id", "ScriptName"]
         );
     }
 }

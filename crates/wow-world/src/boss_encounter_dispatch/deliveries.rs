@@ -93,17 +93,18 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
     timed_failed: &mut Vec<(ObjectGuid, u32)>,
     timed_started: &mut Vec<(ObjectGuid, u32)>,
     player_game_events: &mut Vec<(u16, u32, u32, Vec<ObjectGuid>)>,
+    event_dispatches: &mut Vec<super::event_scripts::TriggeredGameEventDispatchLikeCpp>,
 ) {
     if events.is_empty() {
         return;
     }
     let catalog = catalogs.criteria_tree_catalog.as_deref();
-    let prepared: Vec<(u16, u32, u32, Option<ObjectGuid>, Vec<ObjectGuid>)> = events
-        .iter()
-        .filter(|ev| ev.event_id != 0 && (ev.instance_id != 0 || ev.source_guid.is_some_and(|g| g.is_player())))
-        .map(|ev| {
-            let players = if ev.source_guid.is_none() {
-                manager
+    let prepared: Vec<(u16, u32, u32, Option<ObjectGuid>, Option<ObjectGuid>, Vec<ObjectGuid>)> =
+        events
+            .iter()
+            .filter(|ev| ev.event_id != 0)
+            .map(|ev| {
+                let players = manager
                     .lock()
                     .ok()
                     .and_then(|g| {
@@ -115,14 +116,18 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
                                 .collect()
                         })
                     })
-                    .unwrap_or_default()
-            } else {
-                Vec::new()
-            };
-            (ev.map_id, ev.instance_id, ev.event_id, ev.source_guid, players)
-        })
-        .collect();
-    for (map_id, instance_id, event_id, source_guid, players) in prepared {
+                    .unwrap_or_default();
+                (
+                    ev.map_id,
+                    ev.instance_id,
+                    ev.event_id,
+                    ev.source_guid,
+                    ev.target_guid,
+                    players,
+                )
+            })
+            .collect();
+    for (map_id, instance_id, event_id, source_guid, target_guid, players) in prepared {
         if instance_id != 0 {
             let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
             if let Some(outcome) = instance_script_trigger_game_event_like_cpp(
@@ -137,6 +142,14 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
                 timed_started.extend(outcome.started_criteria);
             }
         }
+        event_dispatches.push(super::event_scripts::TriggeredGameEventDispatchLikeCpp {
+            map_id,
+            instance_id,
+            event_id,
+            source_guid,
+            target_guid,
+            players: players.clone(),
+        });
         // C++ `GameEventSender.cpp:47-63`: `PlayerTriggerGameEvent` fires unconditionally for
         // player sources (or every instance player when `source_guid == None`), outside `INSTANCE_SCRIPT_REGISTRY`.
         let criteria_players = match source_guid {
