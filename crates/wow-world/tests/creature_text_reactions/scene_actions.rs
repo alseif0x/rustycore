@@ -598,12 +598,50 @@ fn p2_105_handle_play_scene_aura_apply_refresh_missing_remove_and_client_complet
     with_cx!(cx => cx.remove_aura_like_cpp(slot_veh).unwrap());
     let _ = drain_packets(&send_rx);
 
-    // 7. Not logged in skips PlayScene & scene allocation (delayed queue deferred).
+    // 7. Not logged in queues `_delayedScenes` (`SceneMgr.cpp:75-76`), offline cancel drops
+    //    both active and delayed without emitting `CancelScene`, and `TriggerDelayedScenes`
+    //    flushes queued `PlayScene` on login/worldport (`Player.cpp:23660`).
     core.state = SessionState::Authed;
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
     let pkts = drain_packets(&send_rx);
     assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
-    assert_eq!(active_scenes(&manager), 0);
+    assert_eq!(active_scenes(&manager), 1);
+    let delayed_count = |mgr: &Arc<Mutex<MapManager>>| {
+        mgr.lock()
+            .unwrap()
+            .with_player_like_cpp(handle, |p| p.gameplay_state().scenes.delayed_count_like_cpp())
+            .unwrap()
+    };
+    assert_eq!(delayed_count(&manager), 1);
+    // Offline removal cancels active + delayed silently (no CancelScene before login).
+    let slot_off = manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            p.unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .iter()
+                .find(|(_, a)| a.spell_id == 105_001)
+                .map(|(&s, _)| s)
+                .unwrap()
+        })
+        .unwrap();
+    with_cx!(cx => cx.remove_aura_like_cpp(slot_off).unwrap());
+    let pkts = drain_packets(&send_rx);
+    assert!(!pkts.iter().any(|(op, _)| *op == ServerOpcodes::CancelScene as u16));
+    assert_eq!((active_scenes(&manager), delayed_count(&manager)), (0, 0));
+    // Re-queue while offline, then flush via `trigger_delayed_scenes_for_core_like_cpp`.
+    with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(105_001, guid, 10_000, 1, 1).unwrap());
+    let _ = drain_packets(&send_rx);
+    assert_eq!((active_scenes(&manager), delayed_count(&manager)), (1, 1));
+    assert_eq!(wow_world_core::session::trigger_delayed_scenes_for_core_like_cpp(&core), 1);
+    assert_eq!(delayed_count(&manager), 0);
+    let flushed = drain_packets(&send_rx);
+    assert_eq!(flushed.len(), 1);
+    assert_eq!(flushed[0].0, ServerOpcodes::PlayScene as u16);
+    assert_eq!(WorldPacket::from_bytes(&flushed[0].1).read_int32().unwrap(), 77);
 }
 
 #[test]

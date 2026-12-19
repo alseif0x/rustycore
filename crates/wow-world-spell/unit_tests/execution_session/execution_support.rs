@@ -122,6 +122,30 @@ fn aura_route_keeps_supported_groups_and_rejects_skipped_generic_player_groups()
             Some(0),
             context(player_guid, player_guid, false),
         ),
+        SpellEffectExecutionRouteLikeCpp::ApplyAura
+    );
+    let mixed_explicit_and_generic = spell_info(
+        vec![
+            effect(
+                effect_types::SPELL_EFFECT_APPLY_AURA,
+                0,
+                wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_SPEED,
+            ),
+            effect(
+                effect_types::SPELL_EFFECT_APPLY_AURA,
+                1,
+                wow_data::spell::aura_types::SPELL_AURA_MOD_STAT,
+            ),
+        ],
+        effect_types::SPELL_EFFECT_APPLY_AURA,
+    );
+    assert_eq!(
+        classify_spell_effect_route_like_cpp(
+            &mixed_explicit_and_generic,
+            effect_types::SPELL_EFFECT_APPLY_AURA,
+            Some(1),
+            context(player_guid, player_guid, false),
+        ),
         SpellEffectExecutionRouteLikeCpp::Unavailable
     );
     assert_eq!(

@@ -22,6 +22,48 @@ pub use pet_control::AuraDismountPetFixtureRefsLikeCpp;
 pub use read_views::{AuraConditionAccessBuilderLikeCpp, AuraNpcAccessBuilderLikeCpp};
 pub use stats::AuraStatsAccessBuilderLikeCpp;
 
+/// Delivery decision returned by [`PlayerAuraRemovalAccessLikeCpp::allocate_scene_for_aura_like_cpp`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AllocatedSceneDeliveryLikeCpp {
+    SendNow {
+        scene_instance_id: u32,
+        location: [f32; 4],
+        transport_guid: wow_core::ObjectGuid,
+    },
+    QueuedDelayed(u32),
+}
+
+/// C++ `SceneMgr::TriggerDelayedScenes` (`SceneMgr.cpp:241-247`, `Player.cpp:23660`):
+/// drain queued `_delayedScenes` from the canonical `Player` under one brief `MapManager`
+/// lock, drop the lock, and send each `SMSG_PLAY_SCENE` on the instance connection.
+pub fn trigger_delayed_scenes_for_core_like_cpp(core: &SessionCore) -> usize {
+    let delayed = core
+        .with_owned_player_mut_like_cpp(|player| {
+            player
+                .gameplay_state_mut()
+                .scenes
+                .take_delayed_scenes_like_cpp()
+        })
+        .unwrap_or_default();
+    if delayed.is_empty() {
+        return 0;
+    }
+    let count = delayed.len();
+    let publication = core.packet_publication_access_like_cpp();
+    for scene in delayed {
+        publication.send_packet(&wow_packet::packets::world_services::PlayScene {
+            scene_id: scene.scene_id as i32,
+            playback_flags: scene.playback_flags,
+            scene_instance_id: scene.scene_instance_id,
+            scene_script_package_id: scene.scene_script_package_id as i32,
+            transport_guid: scene.transport_guid,
+            location: scene.location,
+            encrypted: scene.encrypted,
+        });
+    }
+    count
+}
+
 use crate::session::SessionCore;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::collections::HashMap;
@@ -559,14 +601,18 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
     }
 
     /// Allocate a standalone scene instance on the owned canonical `Player` for
-    /// `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:66-67`),
-    /// returning `(scene_instance_id, [x, y, z, orientation], transport_guid)` after dropping the
-    /// `MapManager` guard. Vehicles are skipped for `transport_guid` per C++ `SceneMgr.cpp:66`.
+    /// `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:66-76`).
+    /// When `is_logged_in_like_cpp()` is true, returns `SendNow` after dropping `MapManager`;
+    /// otherwise pushes a `DelayedPlaySceneLikeCpp` payload onto `PlayerSceneStateLikeCpp`
+    /// (`_delayedScenes`) and returns `QueuedDelayed`. Vehicles are skipped for `transport_guid`.
     pub fn allocate_scene_for_aura_like_cpp(
         &self,
         scene_id: u32,
         playback_flags: u32,
-    ) -> Option<(u32, [f32; 4], wow_core::ObjectGuid)> {
+        scene_package_id: u32,
+        encrypted: bool,
+    ) -> Option<AllocatedSceneDeliveryLikeCpp> {
+        let send_now = self.is_logged_in_like_cpp();
         self.core.with_owned_player_mut_like_cpp(|player| {
             let pos = player.unit().world().position();
             let on_vehicle_unit = player.unit().subsystems().vehicle.vehicle_guid.is_some();
@@ -582,12 +628,27 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                     .as_ref()
                     .map_or(wow_core::ObjectGuid::EMPTY, |t| t.guid)
             };
+            let location = [pos.x, pos.y, pos.z, pos.orientation];
             let scene_instance_id = gs.scenes.allocate_like_cpp(scene_id, playback_flags);
-            (
-                scene_instance_id,
-                [pos.x, pos.y, pos.z, pos.orientation],
-                transport_guid,
-            )
+            if send_now {
+                AllocatedSceneDeliveryLikeCpp::SendNow {
+                    scene_instance_id,
+                    location,
+                    transport_guid,
+                }
+            } else {
+                gs.scenes
+                    .push_delayed_like_cpp(wow_entities::DelayedPlaySceneLikeCpp {
+                        scene_id,
+                        playback_flags,
+                        scene_instance_id,
+                        scene_script_package_id: scene_package_id,
+                        transport_guid,
+                        location,
+                        encrypted,
+                    });
+                AllocatedSceneDeliveryLikeCpp::QueuedDelayed(scene_instance_id)
+            }
         })
     }
 

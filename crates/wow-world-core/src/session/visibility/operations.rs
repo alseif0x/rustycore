@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::session::player_presentation::{
@@ -7,15 +7,18 @@ use crate::session::player_presentation::{
 use crate::session::state::{SessionCore, hub_support};
 use wow_conditions::{
     ConditionAuraEffectSnapshot, ConditionItemCountSnapshot, ConditionPlayerProgressionSnapshot,
-    ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot, ConditionQuestStatusSnapshot,
-    ConditionReputationSnapshot, ConditionSkillSnapshot, ConditionSourceInfo,
-    ConditionUnitSnapshot,
+    ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot, ConditionQuestObjectiveProgressSnapshot,
+    ConditionQuestStatusSnapshot, ConditionReputationSnapshot, ConditionSkillSnapshot,
+    ConditionSourceInfo, ConditionUnitSnapshot,
 };
 use wow_constants::conditions::ConditionSourceType;
 use wow_core::ObjectGuid;
+use wow_data::quest::QuestStore;
 use wow_data::reputation::reputation_rank_from_standing_like_cpp;
 use wow_data::{AreaTableStore, ConditionEntriesByTypeStore, ConditionId};
-use wow_entities::{ItemSearchLocation, Player, WorldObject};
+use wow_entities::{
+    EQUIPMENT_SLOT_END, ItemSearchCallbackResult, ItemSearchLocation, Player, WorldObject,
+};
 
 fn resolve_condition_store<'a>(
     condition_store: Option<&'a ConditionEntriesByTypeStore>,
@@ -78,16 +81,18 @@ pub fn is_conversation_line_condition_met_like_cpp(
 /// `line_id`).
 ///
 /// Recorded boundaries: omits `player_condition_store` / `PlayerConditionContextLikeCpp`
-/// (42 fields), equipped-item/gem-only IDs, quest objective counters, battle pets,
-/// `can_be_game_master`, `pet_type`, and default uninitialized faction standings (no `FactionStore`
-/// on `Player`). Completed achievements are read directly from `gameplay_state().achievements`
-/// without filtering `completed_at` because Rust stores completed records with `completed_at: None`.
+/// (42 fields), battle pets, `can_be_game_master`, and default uninitialized faction standings
+/// (no `FactionStore` on `Player`). `objective_progress` requires `quest_store: Some(...)`.
+/// Completed achievements are read directly from `gameplay_state().achievements` without
+/// filtering `completed_at` because Rust stores completed records with `completed_at: None`.
 #[must_use]
 pub fn is_conversation_line_condition_met_for_player_like_cpp(
     condition_store: Option<&ConditionEntriesByTypeStore>,
     area_table_store: Option<&AreaTableStore>,
+    quest_store: Option<&QuestStore>,
     line_id: u32,
     creator: &Player,
+    pet_type: Option<u32>,
 ) -> bool {
     let mut global_store = None;
     let Some(store) = resolve_condition_store(condition_store, &mut global_store) else {
@@ -142,6 +147,53 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         .collect();
     let rewarded: Vec<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
     let daily: Vec<u32> = gs.quests.daily_quest_ids_like_cpp().iter().copied().collect();
+    let objective_progress: Vec<ConditionQuestObjectiveProgressSnapshot> = quest_store
+        .map(|qstore| {
+            gs.quests
+                .statuses_like_cpp()
+                .iter()
+                .filter_map(|(&quest_id, row)| Some((quest_id, row, qstore.get(quest_id)?)))
+                .flat_map(|(quest_id, row, quest)| {
+                    quest.objectives.iter().filter_map(move |objective| {
+                        let storage_index = usize::try_from(objective.storage_index).ok()?;
+                        Some(ConditionQuestObjectiveProgressSnapshot {
+                            quest_id,
+                            objective_id: objective.id,
+                            counter: row
+                                .objective_counts
+                                .get(storage_index)
+                                .copied()
+                                .unwrap_or(0),
+                        })
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut equipped_set: BTreeSet<u32> = BTreeSet::new();
+    let inv = creator.inventory_runtime_like_cpp();
+    let _ = creator.for_each_item_guid(ItemSearchLocation::EQUIPMENT, |item_guid| {
+        if let Some(item) = inv.item_objects().get(&item_guid) {
+            let entry = item.object().entry();
+            if entry != 0 {
+                equipped_set.insert(entry);
+            }
+            for gem in &item.data().gems {
+                if let Ok(gem_id) = u32::try_from(gem.item_id)
+                    && gem_id > 0
+                {
+                    equipped_set.insert(gem_id);
+                }
+            }
+        }
+        ItemSearchCallbackResult::Continue
+    });
+    for (&slot, record) in inv.inventory_items() {
+        if slot < EQUIPMENT_SLOT_END && record.entry_id != 0 {
+            equipped_set.insert(record.entry_id);
+        }
+    }
+    let equipped_item_or_gem_ids: Vec<u32> = equipped_set.into_iter().collect();
     let spells: Vec<u32> = creator
         .spell_runtime_like_cpp()
         .known_spells_like_cpp()
@@ -222,18 +274,18 @@ pub fn is_conversation_line_condition_met_for_player_like_cpp(
         )),
         can_be_game_master: false,
         is_game_master: creator.is_game_master_like_cpp(),
-        pet_type: None,
+        pet_type,
         is_in_flight: creator.taxi_state_like_cpp().is_in_flight_like_cpp(),
     });
     source_info.player_quest_targets[0] = Some(ConditionPlayerQuestSnapshot {
         statuses: &statuses,
-        objective_progress: &[],
+        objective_progress: &objective_progress,
         rewarded_quest_ids: &rewarded,
         daily_quest_ids: &daily,
     });
     source_info.player_progression_targets[0] = Some(ConditionPlayerProgressionSnapshot {
         items: &items,
-        equipped_item_or_gem_ids: &[],
+        equipped_item_or_gem_ids: &equipped_item_or_gem_ids,
         skills: &skills,
         spell_ids: &spells,
         achievement_ids: &achievements,

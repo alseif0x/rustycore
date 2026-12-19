@@ -67,7 +67,9 @@ pub use canonical_access::{
     QuestObjectiveAccessLikeCpp, QuestRewardPlayerAccessLikeCpp,
     TrainerInteractionRoleAccessLikeCpp, VisibilityRefreshAccessLikeCpp,
     apply_player_stat_computation, looted_corpse_decay_secs_like_cpp,
+    trigger_delayed_scenes_for_core_like_cpp,
 };
+pub use canonical_access::AllocatedSceneDeliveryLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use canonical_access::{CoreXPGainFixtureRefsLikeCpp, PlayerConditionFixtureRefsLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]

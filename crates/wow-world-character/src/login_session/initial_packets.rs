@@ -340,6 +340,9 @@ pub async fn send_initial_packets_after_add_to_map_with_catalogs_like_cpp<
     {
         host.take_deferred_rest_flag_update_dirty_like_cpp();
     }
+    // C++ `Player::SendInitialPacketsAfterAddToMap` (`Player.cpp:23660`):
+    // flush `_delayedScenes` queued before `AddToMap` (shared by login and far worldport).
+    let _ = wow_world_core::session::trigger_delayed_scenes_for_core_like_cpp(host.core());
     if updateobject_trace_enabled {
         info!(guid = ?guid, "RUST_LOGIN after_initial_packets_after_add");
     }

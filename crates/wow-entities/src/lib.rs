@@ -340,7 +340,7 @@ pub use player::{
     represented_total_avg_equipment_slot_candidates_like_cpp,
 };
 pub use player_scene::{
-    PlayerSceneEndOutcomeLikeCpp, PlayerSceneStateLikeCpp,
+    DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp, PlayerSceneStateLikeCpp,
     SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP,
     SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP, SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP,
 };
