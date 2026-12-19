@@ -345,9 +345,10 @@ pub use player_bg_entry_point::{
     resolve_battleground_entry_point_for_return_like_cpp,
 };
 pub use player_scene::{
-    DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp, PlayerSceneStateLikeCpp,
-    SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP,
-    SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP, SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP,
+    ActivePlayerSceneLikeCpp, DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp,
+    PlayerSceneStateLikeCpp, SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP,
+    SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP,
+    SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP, SCENE_FLAG_PLAYER_NON_INTERACTABLE_PHASED_LIKE_CPP,
 };
 pub use player_gameplay_state::{
     PlayerAccountHeirloomDataLikeCpp, PlayerCollectionStateLikeCpp, PlayerCurrency,

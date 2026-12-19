@@ -64,6 +64,7 @@ pub struct AuraRemovalCxLikeCpp<'a> {
     map_store: Option<&'a wow_data::map::MapStore>,
     scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
     scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
+    script_name_interner: Option<&'a wow_data::ScriptNameInternerLikeCpp>,
     item_mod_catalogs: wow_world_inventory::ItemModsCatalogsViewLikeCpp<'a>,
     loot: &'a wow_world_loot::LootState,
     consumer_test: bool,

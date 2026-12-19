@@ -121,9 +121,10 @@ use self::achievements::{
 };
 use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
-    drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
-    process_completed_encounters_like_cpp, process_started_encounters_like_cpp,
-    push_instance_encounter_end_deliveries_like_cpp, tick_combat_resurrections_like_cpp,
+    drain_smart_instance_data_events_like_cpp, drain_smart_pending_player_actions_like_cpp,
+    drain_smart_triggered_game_events_like_cpp, process_completed_encounters_like_cpp,
+    process_started_encounters_like_cpp, push_instance_encounter_end_deliveries_like_cpp,
+    tick_combat_resurrections_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
 
@@ -248,6 +249,16 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                             catalogs.spell_store.as_deref(),
                         ));
                     }
+                }
+                if !summary.pending_player_actions.is_empty() {
+                    let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                    drain_smart_pending_player_actions_like_cpp(
+                        catalogs,
+                        manager,
+                        &summary.pending_player_actions,
+                        recipients,
+                        &mut deliveries,
+                    );
                 }
             }
             if !executed_casts.is_empty() {

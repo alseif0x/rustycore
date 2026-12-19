@@ -34,6 +34,7 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     map_store: Option<&'a wow_data::map::MapStore>,
     scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
     scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
+    script_name_interner: Option<&'a wow_data::ScriptNameInternerLikeCpp>,
     item_mod_catalogs: wow_world_inventory::ItemModsCatalogsViewLikeCpp<'a>,
 }
 
@@ -92,6 +93,7 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             map_store,
             scene_template_store: None,
             scene_script_package_store: None,
+            script_name_interner: None,
             item_mod_catalogs,
         }
     }
@@ -120,9 +122,11 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
         mut self,
         scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
         scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
+        script_name_interner: Option<&'a wow_data::ScriptNameInternerLikeCpp>,
     ) -> Self {
         self.scene_template_store = scene_template_store;
         self.scene_script_package_store = scene_script_package_store;
+        self.script_name_interner = script_name_interner;
         self
     }
 }
@@ -258,6 +262,7 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             map_store: catalogs.map_store,
             scene_template_store: catalogs.scene_template_store,
             scene_script_package_store: catalogs.scene_script_package_store,
+            script_name_interner: catalogs.script_name_interner,
             item_mod_catalogs: catalogs.item_mod_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             shapeshift_form: fixtures.form,
@@ -444,6 +449,7 @@ pub fn player_aura_application_cx_like_cpp<'a>(
     .with_scene_stores_like_cpp(
         catalogs.scene_template_store.as_deref(),
         catalogs.scene_script_package_store.as_deref(),
+        catalogs.script_name_interner.as_deref(),
     );
     AuraRemovalCxLikeCpp::new(
         spell_state,

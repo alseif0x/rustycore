@@ -480,9 +480,13 @@ pub(crate) fn apply_smart_scene_play_like_cpp(
             .map_mut()
             .get_typed_player_mut(target_guid)
             .map(|p| {
-                p.gameplay_state_mut()
-                    .scenes
-                    .allocate_like_cpp(tpl.scene_id, tpl.playback_flags)
+                p.gameplay_state_mut().scenes.allocate_template_like_cpp(
+                    tpl.scene_id,
+                    tpl.playback_flags,
+                    tpl.scene_package_id,
+                    tpl.encrypted,
+                    tpl.script_id.0,
+                )
             })
         else {
             continue;

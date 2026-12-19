@@ -24,6 +24,7 @@ use wow_packet::packets::instance::{
     InstanceEncounterStart,
 };
 use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
+use wow_packet::packets::quest::{QuestGiverQuestDetails, QuestObjectiveSimple};
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
@@ -32,7 +33,8 @@ use wow_world_core::session::{
 };
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
-    SmartScriptInstanceDataEventLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
+    SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
+    SmartScriptTriggeredGameEventLikeCpp,
 };
 use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
 use wow_world_instances::{
@@ -743,6 +745,131 @@ pub(super) fn tick_combat_resurrections_like_cpp<'a>(
                     realm: false,
                 });
             }
+        }
+    }
+}
+
+/// Drain bounded SmartAI player actions (`SmartScriptPendingPlayerActionLikeCpp`) without adding
+/// `SessionCommand` variants (`L7` / `#48`):
+/// - `OfferQuestDialog`: checks active/rewarded quest state on canonical `Player` under one short
+///   `MapManager` lock and emits `SMSG_QUEST_GIVER_QUEST_DETAILS` (`0x2A92`, `realm: false`).
+/// - `ActivateTaxi`: launches `activate_taxi_path_on_player_like_cpp` on canonical `Player` using
+///   `catalogs.taxi_network_catalog` and emits `UpdateObject` VALUES delta + `MonsterMove` outside lock.
+/// - `AddItem`: remains bounded/deferred (requires `ItemStore` + `ObjectGuidGenerator` bag/slot flow).
+pub(super) fn drain_smart_pending_player_actions_like_cpp(
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    manager: &SharedCanonicalMapManager,
+    actions: &[SmartScriptPendingPlayerActionLikeCpp],
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    if actions.is_empty() || recipients.is_empty() {
+        return;
+    }
+    let mut queued: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+    if let Ok(mut map_guard) = manager.lock() {
+        for action in actions {
+            match *action {
+                SmartScriptPendingPlayerActionLikeCpp::OfferQuestDialog {
+                    player_guid,
+                    quest_id,
+                    giver_guid,
+                } => {
+                    let Some(quest) = catalogs.quest_store.as_deref().and_then(|s| s.get(quest_id))
+                    else {
+                        continue;
+                    };
+                    let Some(r) = recipients
+                        .iter()
+                        .find(|r| r.guid == player_guid && r.is_in_world)
+                    else {
+                        continue;
+                    };
+                    let eligible = map_guard
+                        .find_map(u32::from(r.map_id), r.instance_id)
+                        .and_then(|entry| entry.map().get_typed_player(player_guid))
+                        .is_some_and(|player| {
+                            let qs = &player.gameplay_state().quests;
+                            qs.status_like_cpp(quest_id).is_none()
+                                && !qs.rewarded_quest_ids_like_cpp().contains(&quest_id)
+                        });
+                    if !eligible {
+                        continue;
+                    }
+                    let objectives: Vec<QuestObjectiveSimple> = quest
+                        .objectives
+                        .iter()
+                        .map(|obj| QuestObjectiveSimple {
+                            id: obj.id,
+                            object_id: obj.object_id,
+                            amount: obj.amount,
+                            obj_type: obj.obj_type,
+                        })
+                        .collect();
+                    let pkt = QuestGiverQuestDetails {
+                        giver_guid,
+                        giver_creature_id: giver_guid.entry() as i32,
+                        quest_id: quest.id,
+                        quest_flags: [quest.flags, quest.flags_ex, quest.flags_ex2],
+                        suggested_party_members: quest.suggested_group_num,
+                        objectives,
+                        rewards: wow_world_quest::represented_quest_rewards_block_like_cpp(quest),
+                        title: quest.log_title.clone(),
+                        description: quest.quest_description.clone(),
+                        log_description: quest.log_description.clone(),
+                        auto_launched: false,
+                    };
+                    queued.push((player_guid, pkt.to_bytes()));
+                }
+                SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi {
+                    player_guid,
+                    taxi_path_id,
+                } => {
+                    let Some(taxi_catalog) = catalogs.taxi_network_catalog.as_deref() else {
+                        continue;
+                    };
+                    let Some(r) = recipients
+                        .iter()
+                        .find(|r| r.guid == player_guid && r.is_in_world)
+                    else {
+                        continue;
+                    };
+                    let Some(map_entry) =
+                        map_guard.find_map_mut(u32::from(r.map_id), r.instance_id)
+                    else {
+                        continue;
+                    };
+                    let Some(player) = map_entry.map_mut().get_typed_player_mut(player_guid) else {
+                        continue;
+                    };
+                    if let Some((values_bytes, move_bytes)) =
+                        wow_world_entities::activate_taxi_path_on_player_like_cpp(
+                            player,
+                            taxi_path_id,
+                            taxi_catalog,
+                        )
+                    {
+                        if let Some(vb) = values_bytes {
+                            queued.push((player_guid, vb));
+                        }
+                        queued.push((player_guid, move_bytes));
+                    }
+                }
+                SmartScriptPendingPlayerActionLikeCpp::AddItem { .. } => {}
+            }
+        }
+    }
+    for (player_guid, packet_bytes) in queued {
+        if let Some(r) = recipients
+            .iter()
+            .find(|r| r.guid == player_guid && r.is_in_world)
+        {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: player_guid,
+                registration: r.registration,
+                packet_bytes,
+                realm: false,
+            });
         }
     }
 }
