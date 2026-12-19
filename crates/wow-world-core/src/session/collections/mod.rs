@@ -39,7 +39,8 @@ pub use guild_achievement_registry::{
 };
 pub use guild_achievements::{
     ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP, ACHIEVEMENT_FLAG_GUILD_LIKE_CPP,
-    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_SHOW_GUILD_MEMBERS_LIKE_CPP,
+    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP,
+    ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP, ACHIEVEMENT_FLAG_SHOW_GUILD_MEMBERS_LIKE_CPP,
     ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP, GuildAchievementStateLikeCpp,
     GuildCompletedAchievementLikeCpp, GuildCriteriaProgressEntryLikeCpp,
     format_guild_achievement_guids_csv_like_cpp, hydrate_guild_achievements_from_port_like_cpp,

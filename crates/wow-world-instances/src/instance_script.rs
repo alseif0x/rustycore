@@ -840,6 +840,72 @@ pub fn instance_script_tick_all_timed_criteria_like_cpp(
     expired
 }
 
+/// Phase 1 of non-nesting combat-resurrection ticking (`InstanceScript::UpdateCombatResurrection`,
+/// `InstanceScript.cpp:897-906`): decrements every started timer strictly greater than `diff_ms`
+/// and returns `(map_id, instance_id)` entries whose timer is due (`<= diff_ms`) so the caller
+/// can read `player_count` under `MapManager` without nesting locks.
+#[must_use]
+pub fn instance_script_advance_combat_resurrections_like_cpp(diff_ms: u32) -> Vec<(u16, u32)> {
+    if diff_ms == 0 {
+        return Vec::new();
+    }
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return Vec::new();
+    };
+    let mut due = Vec::new();
+    for (&key, script) in reg.iter_mut() {
+        if !script.combat_resurrections.timer_started() {
+            continue;
+        }
+        if script.combat_resurrections.timer_ms() <= diff_ms {
+            due.push(key);
+        } else {
+            let _ = script.combat_resurrections.update_like_cpp(diff_ms, 0);
+        }
+    }
+    due
+}
+
+/// Phase 2 of non-nesting combat-resurrection ticking (`InstanceScript.cpp:900-927`): re-checks
+/// `timer_started && timer_ms <= diff_ms`, applies `CombatResurrectionTracker::update_like_cpp`
+/// (preserving C++ verbatim when `player_count == 0`: `timer_ms = 0`, `timer_started = true`,
+/// wrapping `u8` increment), syncs `combat_res_charges`, and returns `(map_id, instance_id,
+/// in_combat_res_count, combat_res_charge_recovery)`.
+#[must_use]
+pub fn instance_script_grant_due_combat_resurrections_like_cpp(
+    diff_ms: u32,
+    due_with_player_counts: &[(u16, u32, u32)],
+) -> Vec<(u16, u32, u8, u32)> {
+    if diff_ms == 0 || due_with_player_counts.is_empty() {
+        return Vec::new();
+    }
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return Vec::new();
+    };
+    let mut granted = Vec::new();
+    for &(map_id, instance_id, player_count) in due_with_player_counts {
+        let Some(script) = reg.get_mut(&(map_id, instance_id)) else {
+            continue;
+        };
+        if !script.combat_resurrections.timer_started()
+            || script.combat_resurrections.timer_ms() > diff_ms
+        {
+            continue;
+        }
+        if let Some(wow_instances::CombatResurrectionEvent::GainCharge {
+            in_combat_res_count,
+            combat_res_charge_recovery,
+        }) = script
+            .combat_resurrections
+            .update_like_cpp(diff_ms, player_count)
+        {
+            script.combat_res_charges = in_combat_res_count;
+            granted.push((map_id, instance_id, in_combat_res_count, combat_res_charge_recovery));
+        }
+    }
+    granted
+}
+
 pub fn instance_script_apply_smart_inst_data_like_cpp(
     map_id: u16,
     instance_id: u32,

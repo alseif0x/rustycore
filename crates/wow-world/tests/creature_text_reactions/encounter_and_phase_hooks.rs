@@ -7,7 +7,8 @@
 
 use super::*;
 
-static PENDING_ENCOUNTER_QUEUE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static PENDING_ENCOUNTER_QUEUE_TEST_LOCK: std::sync::Mutex<()> =
+    std::sync::Mutex::new(());
 
 #[test]
 fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
@@ -22,6 +23,7 @@ fn timed_criteria_hook_delivers_start_update_and_expired_deleted_packets() {
         CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP, instance_script_clear_like_cpp,
     };
 
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (map_id, instance_id) = (533_u16, 44_444_u32);
     instance_script_clear_like_cpp(map_id, instance_id);
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
@@ -261,7 +263,10 @@ fn defeat_dungeon_encounter_awards_criteria_and_achievement_packets() {
     });
     let mut dirty = Vec::new();
     let deliv = hook(&catalogs, &manager, &snapshot, &|_| None, None, 0, Some(&smart), &mut dirty);
-    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 4);
+    assert_eq!(deliver_creature_text_packets_like_cpp(&deliv, &registry), 5);
+    let realm_pkts = drain_packets(&p1.realm_send_rx);
+    assert_eq!(realm_pkts.len(), 1);
+    assert_eq!(realm_pkts[0].0, ServerOpcodes::Chat as u16);
     let pkts = drain_packets(&p1.send_rx);
     assert_eq!(
         pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
@@ -539,6 +544,7 @@ fn p2_96_encounter_loot_eligibility_wildcard_rejection_and_lfg_realm_reward() {
             max_player_level: 80,
             lfg_manager_override: Some(Arc::clone(&lfg_override)),
         }),
+        guild_registry: None,
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
@@ -682,6 +688,7 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
             max_player_level: 80,
             lfg_manager_override: Some(Arc::new(Mutex::new(lfg_mgr))),
         }),
+        guild_registry: None,
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)))
