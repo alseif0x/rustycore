@@ -341,3 +341,187 @@ fn p2_101_conversation_line_conditions_filter_lines_before_accumulating_duration
     })
     .unwrap();
 }
+
+#[test]
+fn p2_105_conversation_line_conditions_evaluate_player_unit_aura_quest_and_achievement() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::time::Instant;
+    use wow_constants::conditions::{ComparisonType, ConditionSourceType, ConditionType};
+    use wow_constants::quest::QUEST_STATUS_INCOMPLETE_LIKE_CPP;
+    use wow_constants::{Gender, Team};
+    use wow_data::{Condition, ConditionEntriesByTypeStore};
+    use wow_entities::{
+        AppliedAuraRef, AuraApplicationLikeCpp, PlayerAchievementRecord, PlayerQuestStatusRecord,
+    };
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc = spawn_creature(&mut mgr, 9821, 1, Position::new(0.0, 0.0, 0.0, 0.0));
+    let p1 = spawn_player(&mut mgr, 302, Position::new(2.0, 2.0, 0.0, 0.0));
+    {
+        let player = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(p1)
+            .unwrap();
+        player.unit_mut().set_level(80);
+        // Human (1, Alliance) Warrior (1), Female (1).
+        player.set_race_class_gender(1, 1, Gender::Female);
+        player
+            .gameplay_state_mut()
+            .quests
+            .replace_rewarded_quest_ids_like_cpp(BTreeSet::from([5001]));
+        player.gameplay_state_mut().quests.replace_statuses_like_cpp(
+            BTreeMap::from([(
+                5002,
+                PlayerQuestStatusRecord {
+                    quest_id: 5002,
+                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: Vec::new(),
+                    slot: 0,
+                },
+            )]),
+            true,
+        );
+        // Completed achievements are stored with `completed_at: None` — must still match!
+        player
+            .gameplay_state_mut()
+            .achievements
+            .push(PlayerAchievementRecord {
+                achievement_id: 4576,
+                completed_at: None,
+            });
+        // Visible aura with effect index 2 set (`1 << 2 = 4`).
+        player.insert_player_visible_aura_like_cpp(AuraApplicationLikeCpp {
+            spell_id: 60_001,
+            difficulty_id: 0,
+            caster_guid: p1,
+            slot: 0,
+            duration_total: 60_000,
+            duration_remaining: 60_000,
+            stack_count: 1,
+            aura_flags: 1,
+            effect_mask: 1 << 2,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: Vec::new(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: Instant::now(),
+        });
+        // Hidden/applied aura with effect index 1 set (`1 << 1 = 2`).
+        player.unit_mut().subsystems_mut().auras.add_applied(AppliedAuraRef {
+            spell_id: 60_002,
+            caster_guid: p1,
+            slot: 1,
+            effect_mask: 1 << 1,
+        });
+    }
+
+    let line_ids: Vec<u32> = (201..=214).collect();
+    let db2_lines: Vec<_> = line_ids
+        .iter()
+        .enumerate()
+        .map(|(i, &id)| ConversationLineEntryLikeCpp {
+            id,
+            additional_duration_ms: 100,
+            next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
+            ..Default::default()
+        })
+        .collect();
+    let tpl_lines: Vec<_> = line_ids
+        .iter()
+        .map(|&id| ConversationLineTemplateLikeCpp {
+            id,
+            ui_camera_id: 1,
+            actor_idx: 0,
+            flags: 0,
+            chat_type: 0,
+        })
+        .collect();
+    let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
+        db2_lines,
+        tpl_lines,
+        [],
+        [ConversationTemplateRowLikeCpp {
+            id: 21,
+            first_line_id: 201,
+            texture_kit_id: 0,
+            flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
+            script_name: String::new(),
+        }],
+        |_| false,
+        |_| false,
+        |_| true,
+    ));
+
+    let mut conds = ConditionEntriesByTypeStore::default();
+    let mut add = |entry: i32, ty: ConditionType, v1: u32, v2: u32| {
+        conds.add_condition_like_cpp(Condition {
+            source_type: ConditionSourceType::ConversationLine,
+            source_entry: entry,
+            condition_type: ty,
+            condition_value1: v1,
+            condition_value2: v2,
+            ..Condition::default()
+        });
+    };
+    // Passing lines (201..=210, plus 214 unconditional fast-path):
+    add(201, ConditionType::Level, 80, ComparisonType::HighEq as u32);
+    add(202, ConditionType::Race, 1 << 0, 0); // Human
+    add(203, ConditionType::Class, 1 << 0, 0); // Warrior
+    add(204, ConditionType::Team, Team::Alliance as u32, 0);
+    add(205, ConditionType::Gender, Gender::Female as u32, 0);
+    add(206, ConditionType::QuestRewarded, 5001, 0);
+    add(207, ConditionType::QuestTaken, 5002, 0);
+    add(208, ConditionType::Achievement, 4576, 0);
+    add(209, ConditionType::Aura, 60_001, 2); // visible effect_index 2
+    add(210, ConditionType::Aura, 60_002, 1); // applied effect_index 1
+    // Failing lines (211..=213):
+    add(211, ConditionType::Level, 81, ComparisonType::HighEq as u32);
+    add(212, ConditionType::Gender, Gender::Male as u32, 0);
+    add(213, ConditionType::Aura, 60_001, 0); // wrong effect_index
+
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_conversations_like_cpp(store)
+        .with_condition_store_like_cpp(Arc::new(conds));
+    let target = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        params: [0; 4],
+        position: Position::new(0.0, 0.0, 0.0, 0.0),
+        invoker: None,
+        stored: vec![p1],
+    };
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        21,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
+    assert_eq!(summary.state_mutations, 1);
+    let map = mgr.find_map(0, 0).unwrap().map();
+    let conv_guid = *map
+        .nearby_cell_guids_like_cpp(2.0, 2.0, 10.0)
+        .grid
+        .conversations
+        .iter()
+        .next()
+        .unwrap();
+    map.with_conversation_like_cpp(conv_guid, |c| {
+        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
+        assert_eq!(kept, vec![201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 214]);
+        assert_eq!(c.last_line_end_time(0), Some(1_100));
+    })
+    .unwrap();
+}

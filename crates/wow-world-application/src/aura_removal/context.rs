@@ -32,6 +32,8 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     creature_template_store: Option<&'a wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
     creature_model_info_store: Option<&'a wow_data::CreatureModelInfoStoreLikeCpp>,
     map_store: Option<&'a wow_data::map::MapStore>,
+    scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
+    scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
     item_mod_catalogs: wow_world_inventory::ItemModsCatalogsViewLikeCpp<'a>,
 }
 
@@ -88,6 +90,8 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             creature_template_store,
             creature_model_info_store,
             map_store,
+            scene_template_store: None,
+            scene_script_package_store: None,
             item_mod_catalogs,
         }
     }
@@ -109,6 +113,16 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
         self.spell_group_store = spell_group_store;
         self.spell_group_stack_rule_store = spell_group_stack_rule_store;
         self.spell_chain_store = spell_chain_store;
+        self
+    }
+
+    pub fn with_scene_stores_like_cpp(
+        mut self,
+        scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
+        scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
+    ) -> Self {
+        self.scene_template_store = scene_template_store;
+        self.scene_script_package_store = scene_script_package_store;
         self
     }
 }
@@ -242,6 +256,8 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             creature_template_store: catalogs.creature_template_store,
             creature_model_info_store: catalogs.creature_model_info_store,
             map_store: catalogs.map_store,
+            scene_template_store: catalogs.scene_template_store,
+            scene_script_package_store: catalogs.scene_script_package_store,
             item_mod_catalogs: catalogs.item_mod_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             shapeshift_form: fixtures.form,
@@ -424,6 +440,10 @@ pub fn player_aura_application_cx_like_cpp<'a>(
             .spell_group_stack_rule_store
             .as_deref(),
         catalogs.spell_catalogs.spell_chain_store.as_deref(),
+    )
+    .with_scene_stores_like_cpp(
+        catalogs.scene_template_store.as_deref(),
+        catalogs.scene_script_package_store.as_deref(),
     );
     AuraRemovalCxLikeCpp::new(
         spell_state,

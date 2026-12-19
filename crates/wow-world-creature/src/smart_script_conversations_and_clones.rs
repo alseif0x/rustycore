@@ -170,10 +170,7 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
             }
         }
 
-        let creator_world = map_entry
-            .map()
-            .get_typed_player(target_guid)
-            .map(|p| p.unit().world());
+        let creator_player = map_entry.map().get_typed_player(target_guid);
         let mut last_end = [0i32; TOTAL_LOCALES_LIKE_CPP];
         let mut lines = Vec::with_capacity(tpl.lines.len());
         for line in &tpl.lines {
@@ -181,12 +178,12 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
                 continue;
             };
             // C++ `Conversation::Create` (`Conversation.cpp:182-185`).
-            if !creator_world.is_some_and(|w| {
-                wow_world_core::session::is_conversation_line_condition_met_like_cpp(
+            if !creator_player.is_some_and(|p| {
+                wow_world_core::session::is_conversation_line_condition_met_for_player_like_cpp(
                     catalogs.condition_store.as_deref(),
                     catalogs.area_table_store.as_deref(),
                     line.id,
-                    w,
+                    p,
                 )
             }) {
                 continue;

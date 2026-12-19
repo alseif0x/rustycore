@@ -236,9 +236,10 @@ impl AuraRemovalCxLikeCpp<'_> {
             .collect();
 
         // Create or refresh aura
+        let aura_difficulty_id = self.player.aura_difficulty_like_cpp();
         let aura = AuraApplication {
             spell_id,
-            difficulty_id: self.player.aura_difficulty_like_cpp(),
+            difficulty_id: aura_difficulty_id,
             caster_guid,
             slot,
             duration_total,
@@ -359,6 +360,11 @@ impl AuraRemovalCxLikeCpp<'_> {
             self.sync_shapeshift_form_like_cpp(mutation);
         }
         self.display_power_phase_like_cpp(spell_id);
+        // C++ `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`):
+        // runs only on `AURA_EFFECT_HANDLE_REAL` (not refresh) for in-world players.
+        if refreshed_slot_and_stacks.is_none() {
+            self.apply_play_scene_phase_like_cpp(spell_id, aura_difficulty_id, effect_mask);
+        }
 
         Ok(())
     }

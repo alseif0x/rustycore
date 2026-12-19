@@ -22,13 +22,14 @@ use wow_data::trait_tree::TraitDefinitionStore;
 use wow_data::{
     AccessRequirementStoreLikeCpp, AreaTableStore, CinematicSequencesStore,
     CombatRatingsGameTableLikeCpp, ConditionEntriesByTypeStore, ConditionPresenceCatalog,
-    CurrencyTypesStore, DifficultyStore, DisableMgrLikeCpp, DungeonEncounterStore,
+    CurrencyTypesStore, Db2IdStore, DifficultyStore, DisableMgrLikeCpp, DungeonEncounterStore,
     DurabilityCostsStore, DurabilityQualityStore, FishingBaseSkillStoreLikeCpp,
     GameObjectTemplateLifecycleStoreLikeCpp, GemPropertiesStore, GraveyardStore, HeirloomStore,
     LfgDungeonsStore, LockStore, MountCapabilityStore, MountDefinitionStoreLikeCpp, MountStore,
     MountTypeXCapabilityStore, MountXDisplayStore, MovieStore, PhaseGroupStore, PhaseStore,
     PlayerConditionStore, PlayerStatsStore, PvpItemStore, RandPropPointsStore,
-    RegenGameTablesLikeCpp, ScriptNameInternerLikeCpp, ShieldBlockRegularGameTableLikeCpp,
+    RegenGameTablesLikeCpp, SceneTemplateStoreLikeCpp, ScriptNameInternerLikeCpp,
+    ShieldBlockRegularGameTableLikeCpp,
     SkillLineStore, SkillStore, SkillTiersStoreLikeCpp, TalentStore, ToyStore, TrainerStoreLikeCpp,
     TransmogSetItemStore, TrinityStringStoreLikeCpp, VehicleAccessoryStoreLikeCpp,
     VehicleSeatStore, VehicleStore, WorldSafeLocStore,
@@ -269,6 +270,10 @@ pub struct SessionCatalogs {
     pub power_type_store: Option<Arc<PowerTypeStore>>,
     pub cinematic_sequences_store: Option<Arc<CinematicSequencesStore>>,
     pub movie_store: Option<Arc<MovieStore>>,
+    /// C++ `ObjectMgr::_sceneTemplateStore` (`scene_template`) for `SPELL_AURA_PLAY_SCENE`.
+    pub scene_template_store: Option<Arc<SceneTemplateStoreLikeCpp>>,
+    /// C++ `sSceneScriptPackageStore` (`SceneScriptPackage.db2`) for `SPELL_AURA_PLAY_SCENE`.
+    pub scene_script_package_store: Option<Arc<Db2IdStore>>,
     pub script_name_interner: Option<Arc<ScriptNameInternerLikeCpp>>,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub object_mgr_catalogs_like_cpp: Option<Arc<ObjectMgrCatalogsLikeCpp>>,
@@ -410,6 +415,8 @@ impl Default for SessionCatalogs {
             power_type_store: None,
             cinematic_sequences_store: None,
             movie_store: None,
+            scene_template_store: None,
+            scene_script_package_store: None,
             script_name_interner: None,
             #[cfg(any(test, feature = "test-fixtures"))]
             object_mgr_catalogs_like_cpp: None,
