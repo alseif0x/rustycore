@@ -28,9 +28,10 @@ pub use criteria_loader::{
     persist_player_achievements_and_criteria_like_cpp,
 };
 pub use criteria_tree::{
-    CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
-    CriteriaTreeOperatorLikeCpp, TimedCriteriaTrackerLikeCpp, criteria_tree_flags,
-    evaluate_criteria_tree_event_canonical_like_cpp,
+    CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP, CRITERIA_FLAG_CU_GUILD_LIKE_CPP,
+    CRITERIA_FLAG_CU_PLAYER_LIKE_CPP, CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp,
+    CriteriaTreeNodeLikeCpp, CriteriaTreeOperatorLikeCpp, TimedCriteriaTrackerLikeCpp,
+    criteria_tree_flags, evaluate_criteria_tree_event_canonical_like_cpp,
 };
 pub use guild_achievement_registry::{
     GuildAchievementFlushSummaryLikeCpp, GuildAchievementRegistryLikeCpp,

@@ -187,6 +187,25 @@ impl ServerPacket for AllAccountCriteria {
 #[derive(Clone, Copy, Debug)]
 pub struct AccountCriteriaUpdate(pub AchievementProgress);
 
+impl AccountCriteriaUpdate {
+    /// Encode `SMSG_ACCOUNT_CRITERIA_UPDATE` (`0x2868`, `AchievementPackets.cpp:108-113`)
+    /// with explicit C++ `CriteriaProgress::Flags` (`1` while timed active) and `TimeFromStart`
+    /// (`elapsed_secs`) matching `PlayerAchievementMgr::SendCriteriaUpdate` (`AchievementMgr.cpp:561-583`).
+    #[must_use]
+    pub fn to_timed_bytes_like_cpp(
+        progress: AchievementProgress,
+        flags: u32,
+        elapsed_secs: i64,
+    ) -> Vec<u8> {
+        let mut pkt = WorldPacket::new_server(Self::OPCODE);
+        progress.write_through_elapsed_with_flags(&mut pkt, flags, elapsed_secs);
+        pkt.write_int64(0); // TimeFromCreate
+        pkt.write_bit(false); // RafAcceptanceID.has_value()
+        pkt.flush_bits();
+        pkt.into_data()
+    }
+}
+
 impl ServerPacket for AccountCriteriaUpdate {
     const OPCODE: ServerOpcodes = ServerOpcodes::AccountCriteriaUpdate;
 
@@ -520,6 +539,18 @@ mod tests {
         assert_eq!(u32::from_le_bytes(timed[20..24].try_into().unwrap()), 1);
         assert_eq!(u32::from_le_bytes(timed[24..28].try_into().unwrap()), 0x0102_0304);
         assert_eq!(i64::from_le_bytes(timed[28..36].try_into().unwrap()), 15);
+
+        let acct_untimed = AccountCriteriaUpdate(progress).to_bytes();
+        let acct_timed = AccountCriteriaUpdate::to_timed_bytes_like_cpp(progress, 1, 15);
+        assert_eq!(
+            u16::from_le_bytes([acct_timed[0], acct_timed[1]]),
+            ServerOpcodes::AccountCriteriaUpdate as u16
+        );
+        assert_eq!(acct_timed.len(), acct_untimed.len());
+        assert_eq!(AccountCriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0), acct_untimed);
+        assert_eq!(u32::from_le_bytes(acct_timed[20..24].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(acct_timed[24..28].try_into().unwrap()), 0x0102_0304);
+        assert_eq!(i64::from_le_bytes(acct_timed[28..36].try_into().unwrap()), 15);
     }
 
     #[test]

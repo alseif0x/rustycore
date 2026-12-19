@@ -64,6 +64,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub smart_runtime_state:
         Arc<std::sync::Mutex<crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp>>,
     pub broadcast_texts: Option<Arc<BroadcastTextStore>>,
+    pub broadcast_text_locales: Option<Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>>,
     pub spell_store: Option<Arc<wow_data::SpellStore>>,
     pub equipment_store: Option<Arc<wow_data::CreatureEquipmentStoreLikeCpp>>,
     pub criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
@@ -96,6 +97,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
                 crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
             )),
             broadcast_texts: None,
+            broadcast_text_locales: None,
             spell_store: None,
             equipment_store: None,
             criteria_tree_catalog: None,
@@ -139,6 +141,7 @@ impl CreatureTextCatalogsLikeCpp {
                 crate::smart_script_runtime::CreatureSmartScriptRuntimeStateLikeCpp::default(),
             )),
             broadcast_texts,
+            broadcast_text_locales: None,
             spell_store: None,
             equipment_store: None,
             criteria_tree_catalog: None,
@@ -293,6 +296,15 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_quest_store_like_cpp(mut self, quest_store: Arc<wow_data::quest::QuestStore>) -> Self {
         self.quest_store = Some(quest_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_broadcast_text_locales_like_cpp(
+        mut self,
+        broadcast_text_locales: Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>,
+    ) -> Self {
+        self.broadcast_text_locales = Some(broadcast_text_locales);
         self
     }
 

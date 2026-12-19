@@ -162,8 +162,10 @@ pub(super) fn clear_active_player_transport_server_time_override_for_far_telepor
 }
 
 // Moved from the World `session/quest/state.rs` (#1363 slice 12c).
-#[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
 fn request_represented_battleground_leave_like_cpp<H: PlayerTeleportHostLikeCpp>(host: &mut H) {
+    // C++ `Battleground::RemovePlayerAtLeave` (`Battleground.cpp:864-866`):
+    // run `Unit::AtEndOfEncounter(EncounterType::Battleground)` + `LeaveArenaOrBattleground`.
+    wow_world_core::session::apply_battleground_leave_encounter_cleanup_like_cpp(host.hub_ref());
     #[cfg(any(test, feature = "test-fixtures"))]
     if let Some(fixtures) = host.test_fixtures_like_cpp() {
         fixtures

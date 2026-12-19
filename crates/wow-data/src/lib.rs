@@ -18,6 +18,7 @@ pub mod condition_attachments;
 pub mod condition_presence;
 pub mod conditions;
 pub mod creature;
+pub mod broadcast_text_locales;
 pub mod creature_text;
 pub mod currency;
 pub mod db2_hotfix;
@@ -151,6 +152,9 @@ pub use creature::{
 };
 pub use creature::{
     CreatureModelInfoLikeCpp, CreatureModelInfoRowLikeCpp, CreatureModelInfoStoreLikeCpp,
+};
+pub use broadcast_text_locales::{
+    BroadcastTextLocaleStoreLikeCpp, resolve_broadcast_text_value_like_cpp,
 };
 pub use creature_text::{
     CreatureTextEntryLikeCpp, CreatureTextRangeLikeCpp, CreatureTextStoreLikeCpp,

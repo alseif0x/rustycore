@@ -625,3 +625,350 @@ async fn p2_112_periodic_hot_applies_hot_pct_and_caster_mod_and_syncs_language_f
         })
         .unwrap();
 }
+
+#[test]
+fn p2_114_account_criteria_update_timed_and_localized_achievement_broadcasts() {
+    use super::encounter_and_phase_hooks::PENDING_ENCOUNTER_QUEUE_TEST_LOCK;
+    use wow_data::BroadcastTextLocaleStoreLikeCpp;
+    use wow_world::session::{
+        BossEncounterPostLifecycleConfigLikeCpp, SmartScriptTickSummaryLikeCpp,
+        boss_encounter_post_lifecycle_hook_like_cpp,
+    };
+    use wow_world_core::session::{
+        ACHIEVEMENT_FLAG_ACCOUNT_LIKE_CPP, CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP,
+        CRITERIA_FLAG_CU_PLAYER_LIKE_CPP, CriteriaEntryLikeCpp, CriteriaTreeCatalogLikeCpp,
+        CriteriaTreeNodeLikeCpp, CriteriaTreeOperatorLikeCpp, CriteriaTypeLikeCpp,
+    };
+    use wow_world_creature::SmartScriptTriggeredGameEventLikeCpp;
+    use wow_world_instances::{
+        CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP, instance_script_clear_like_cpp,
+    };
+
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (map_id, inst_id) = (574_u16, 114_001_u32);
+    instance_script_clear_like_cpp(map_id, inst_id);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+
+    let reg = |low: i64, name: &str, locale: &str, bnet_id: u32, pos: Position| {
+        let ep = register_player_in_instance(
+            &manager,
+            &registry,
+            ObjectGuid::create_player(1, low),
+            name,
+            locale,
+            1,
+            map_id,
+            inst_id,
+            pos,
+            0,
+            0,
+            false,
+        );
+        let (send_tx, send_rx) = flume::unbounded();
+        let (realm_tx, realm_send_rx) = flume::unbounded();
+        let (cmd_tx, _cmd_rx) = flume::unbounded();
+        registry.register_or_replace(
+            ep.guid,
+            PlayerSessionRegistrationLikeCpp {
+                identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+                    name,
+                    low as u32,
+                    bnet_id,
+                    0,
+                    1,
+                    1,
+                    0,
+                    2,
+                    locale,
+                    Some(ep.handle),
+                ),
+                placement: PlayerDirectoryPlacementLikeCpp {
+                    map_id,
+                    instance_id: inst_id,
+                    position: pos,
+                    is_in_world: true,
+                    level: 80,
+                    is_alive: true,
+                },
+                active_loot_rolls: Vec::new(),
+                send_tx,
+                realm_send_tx: realm_tx,
+                command_tx: cmd_tx,
+                session_phase_tx: detached_session_phase_rail_like_cpp(),
+                durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
+                    DurableCreatureRuntimeCommandsLikeCpp::default(),
+                )),
+                client_visible_guids_like_cpp: Default::default(),
+                client_visible_transports_like_cpp: Default::default(),
+                advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
+                visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
+            },
+            Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
+        );
+        (ep.guid, ep.handle, send_rx, realm_send_rx)
+    };
+
+    let (earner, earner_h, earner_inst, earner_realm) =
+        reg(11_401, "Earner", "enUS", 77_001, Position::ZERO);
+    let (_es_witness, _es_h, _es_inst, es_realm) =
+        reg(11_402, "TestigoES", "esES", 77_002, Position::new(5.0, 0.0, 0.0, 0.0));
+    let (_de_witness, _de_h, _de_inst, de_realm) =
+        reg(11_403, "ZeugeDE", "deDE", 77_003, Position::new(6.0, 0.0, 0.0, 0.0));
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(earner_h, |p| {
+            p.set_native_gender(wow_constants::Gender::Female);
+        })
+        .unwrap();
+
+    // Account-wide achievement (flags = ACHIEVEMENT_FLAG_ACCOUNT) + character achievement sharing criterion 114_302.
+    let mut cat = CriteriaTreeCatalogLikeCpp::new();
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 114_301,
+        criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent,
+        asset: 114_201,
+        start_event: 0,
+        start_asset: 0,
+        start_timer_secs: 0,
+        fail_event: 0,
+        fail_asset: 0,
+        reset_on_start: false,
+    });
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 114_401,
+        parent_id: 0,
+        amount: 1,
+        operator: CriteriaTreeOperatorLikeCpp::Complete,
+        criteria_id: Some(114_301),
+        flags: 0,
+        achievement_id: Some(114_501),
+    });
+    cat.insert_achievement_flags_like_cpp(114_501, ACHIEVEMENT_FLAG_ACCOUNT_LIKE_CPP);
+    assert_eq!(cat.criteria_flags_cu_like_cpp(114_301), CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP);
+
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 114_302,
+        criteria_type: CriteriaTypeLikeCpp::PlayerTriggerGameEvent,
+        asset: 114_201,
+        start_event: 0,
+        start_asset: 0,
+        start_timer_secs: 0,
+        fail_event: 0,
+        fail_asset: 0,
+        reset_on_start: false,
+    });
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 114_402,
+        parent_id: 0,
+        amount: 1,
+        operator: CriteriaTreeOperatorLikeCpp::Complete,
+        criteria_id: Some(114_302),
+        flags: 0,
+        achievement_id: Some(114_502),
+    });
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 114_403,
+        parent_id: 0,
+        amount: 1,
+        operator: CriteriaTreeOperatorLikeCpp::Complete,
+        criteria_id: Some(114_302),
+        flags: 0,
+        achievement_id: Some(114_501),
+    });
+    assert_eq!(
+        cat.criteria_flags_cu_like_cpp(114_302),
+        CRITERIA_FLAG_CU_PLAYER_LIKE_CPP | CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP
+    );
+    // Timed account-wide criterion 114_303 started by SendEvent(114_201) -> AccountCriteriaUpdate(flags=1).
+    cat.insert_criteria_like_cpp(CriteriaEntryLikeCpp {
+        id: 114_303,
+        criteria_type: CriteriaTypeLikeCpp::KillCreature,
+        asset: 999_999,
+        start_event: CRITERIA_START_EVENT_SEND_EVENT_LIKE_CPP,
+        start_asset: 114_201,
+        start_timer_secs: 60,
+        fail_event: 0,
+        fail_asset: 0,
+        reset_on_start: false,
+    });
+    cat.insert_tree_node_like_cpp(CriteriaTreeNodeLikeCpp {
+        id: 114_404,
+        parent_id: 0,
+        amount: 1,
+        operator: CriteriaTreeOperatorLikeCpp::Complete,
+        criteria_id: Some(114_303),
+        flags: 0,
+        achievement_id: Some(114_501),
+    });
+    assert_eq!(cat.criteria_flags_cu_like_cpp(114_303), CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP);
+
+    let bct = Arc::new(BroadcastTextStore::from_entries([BroadcastTextEntry {
+        id: 29_245,
+        text: "male-en".into(),
+        text1: "female-en".into(),
+        language_id: 0,
+        condition_id: 0,
+        emotes_id: 0,
+        flags: 0,
+        chat_bubble_duration_ms: 0,
+        voice_over_priority_id: 0,
+        sound_kit_id: [0, 0],
+        emote_id: [0; 3],
+        emote_delay: [0; 3],
+    }]));
+    let mut bct_locales = BroadcastTextLocaleStoreLikeCpp::new();
+    bct_locales.insert_entry_like_cpp(29_245, "esES", "male-es".into(), "female-es".into());
+    bct_locales.insert_entry_like_cpp(29_245, "deDE", "male-de".into(), String::new());
+
+    let mut catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)))
+        .with_broadcast_text_locales_like_cpp(Arc::new(bct_locales));
+    catalogs.broadcast_texts = Some(bct);
+
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(
+        BossEncounterPostLifecycleConfigLikeCpp::default(),
+    );
+    let mut smart = SmartScriptTickSummaryLikeCpp::default();
+    smart.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
+        map_id,
+        instance_id: inst_id,
+        event_id: 114_201,
+        source_guid: Some(earner),
+        target_guid: None,
+    });
+    let mut dirty = Vec::new();
+    let deliv = hook(
+        &catalogs,
+        &manager,
+        &|| registry.creature_text_recipients(|_| None),
+        &|_| None,
+        None,
+        0,
+        Some(&smart),
+        &mut dirty,
+    );
+    let _ = deliver_creature_text_packets_like_cpp(&deliv, &registry);
+
+    // 1. Account-only 114_301 emits AccountCriteriaUpdate (BNetAccount GUID, flags=0);
+    //    shared 114_302 emits BOTH AccountCriteriaUpdate and CriteriaUpdate;
+    //    timed account-only 114_303 emits AccountCriteriaUpdate(flags=1) only.
+    let inst_pkts = drain_packets(&earner_inst);
+    let mut acct_updates = Vec::new();
+    let mut char_updates = Vec::new();
+    for (op, payload) in &inst_pkts {
+        if *op == ServerOpcodes::AccountCriteriaUpdate as u16 {
+            let mut r = WorldPacket::from_bytes(payload);
+            let id = r.read_uint32().unwrap();
+            let qty = r.read_uint64().unwrap();
+            let pguid = r.read_packed_guid().unwrap();
+            let _unused = r.read_uint32().unwrap();
+            let flags = r.read_uint32().unwrap();
+            acct_updates.push((id, qty, pguid, flags));
+        } else if *op == ServerOpcodes::CriteriaUpdate as u16 {
+            let mut r = WorldPacket::from_bytes(payload);
+            let id = r.read_uint32().unwrap();
+            let qty = r.read_uint64().unwrap();
+            let pguid = r.read_packed_guid().unwrap();
+            char_updates.push((id, qty, pguid));
+        }
+    }
+    let expected_bnet = ObjectGuid::create_global(HighGuid::BNetAccount, 0, 77_001);
+    assert!(acct_updates.contains(&(114_301, 1, expected_bnet, 0)));
+    assert!(acct_updates.contains(&(114_302, 1, expected_bnet, 0)));
+    assert!(acct_updates.contains(&(114_303, 0, expected_bnet, 1)));
+    assert!(!char_updates.iter().any(|&(id, _, _)| id == 114_301 || id == 114_303));
+    assert!(char_updates.contains(&(114_302, 1, earner)));
+
+    // 2. Per-receiver BroadcastText localization (`enUS`, `esES`, and `deDE` fallback to `female-en`).
+    let en_chats = drain_packets(&earner_realm);
+    let es_chats = drain_packets(&es_realm);
+    let de_chats = drain_packets(&de_realm);
+    assert!(!en_chats.is_empty() && !es_chats.is_empty() && !de_chats.is_empty());
+    assert_eq!(decode_chat_pkt_summary(&en_chats[0].1).5, "female-en");
+    assert_eq!(decode_chat_pkt_summary(&es_chats[0].1).5, "female-es");
+    assert_eq!(decode_chat_pkt_summary(&de_chats[0].1).5, "female-en");
+    instance_script_clear_like_cpp(map_id, inst_id);
+}
+
+#[test]
+fn p2_114_battleground_leave_cleanup_keeps_dungeon_only_auras_and_clears_bg_and_encounter_state() {
+    use std::time::Instant;
+    use wow_data::SpellStore;
+    use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, Player};
+    use wow_packet::WorldPacket;
+    use wow_world_core::session::{
+        apply_at_end_of_encounter_to_player_like_cpp,
+    };
+
+    let guid = ObjectGuid::create_player(1, 11_450);
+    let mut player = Player::new(Some(1), false);
+    player.unit_mut().world_mut().object_mut().create(guid);
+
+    let mk = |slot, spell_id, f2| AuraApplicationLikeCpp {
+        spell_id,
+        difficulty_id: 0,
+        caster_guid: guid,
+        slot,
+        duration_total: 60_000,
+        duration_remaining: 60_000,
+        stack_count: 1,
+        aura_flags: 1,
+        effect_mask: 1,
+        aura_interrupt_flags: 0,
+        aura_interrupt_flags2: f2,
+        represented_effect: None,
+        represented_amount: 0,
+        represented_effect_amounts: Vec::new(),
+        represented_misc_value: None,
+        represented_multiplier: 1.0,
+        applied_at: Instant::now(),
+    };
+    player.insert_player_visible_aura_like_cpp(mk(0, 60_001, 0x0000_0200)); // EndOfEncounter -> removed
+    player.insert_player_visible_aura_like_cpp(mk(1, 60_002, 0x0000_2000)); // LeaveArenaOrBattleground -> removed
+    player.insert_player_visible_aura_like_cpp(mk(2, 60_003, 0x0100_0000)); // EndOfDungeonEncounter ONLY -> MUST STAY
+    player.insert_player_visible_aura_like_cpp(mk(3, 60_004, 0));           // normal -> MUST STAY
+    let applied_bg = AppliedAuraRef::new(60_005, guid, 4, 1);
+    player.unit_mut().subsystems_mut().auras.add_applied(applied_bg);
+    player
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .aura_interrupt_flags
+        .insert(applied_bg, (0, 0x0000_2000));
+
+    let mut spell_store = SpellStore::new();
+    let mut attr10 = [0u32; 15];
+    attr10[10] = 0x0000_2000;
+    spell_store.insert_spell_misc_attributes_like_cpp(2825, attr10);
+    spell_store.insert_spell_misc_attributes_like_cpp(133, [0u32; 15]);
+    player.unit_mut().subsystems_mut().spells.history.set_cooldown(2825, 0, 300_000);
+    player.unit_mut().subsystems_mut().spells.history.set_cooldown(133, 0, 10_000);
+
+    // `is_dungeon_encounter = false`, `extra = LeaveArenaOrBattleground (0x2000)` (`Battleground.cpp:864-866`).
+    let pkts = apply_at_end_of_encounter_to_player_like_cpp(
+        &mut player,
+        false,
+        0x0000_2000,
+        0,
+        Some(&spell_store),
+        None,
+    );
+    assert_eq!(pkts.len(), 2);
+    assert_eq!(u16::from_le_bytes([pkts[0][0], pkts[0][1]]), ServerOpcodes::AuraUpdate as u16);
+    assert_eq!(u16::from_le_bytes([pkts[1][0], pkts[1][1]]), ServerOpcodes::ClearCooldowns as u16);
+    let mut cc = WorldPacket::from_bytes(&pkts[1][2..]);
+    assert_eq!(cc.read_uint32().unwrap(), 1);
+    assert_eq!(cc.read_int32().unwrap(), 2825);
+
+    let visible = player.unit().subsystems().auras.runtime_applications_like_cpp();
+    assert!(!visible.contains_key(&0));
+    assert!(!visible.contains_key(&1));
+    assert!(visible.contains_key(&2), "EndOfDungeonEncounter-only aura must NOT be removed on BG leave");
+    assert!(visible.contains_key(&3));
+    assert!(!player.unit().subsystems().auras.has_applied(applied_bg));
+    assert!(!player.unit().subsystems().spells.history.cooldowns.contains_key(&2825));
+    assert!(player.unit().subsystems().spells.history.cooldowns.contains_key(&133));
+}

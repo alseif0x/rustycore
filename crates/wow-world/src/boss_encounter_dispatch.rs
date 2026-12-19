@@ -257,6 +257,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             if !timed_failed.is_empty() || !timed_started.is_empty() {
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
                 push_timed_criteria_deliveries_like_cpp(
+                    catalogs.criteria_tree_catalog.as_deref(),
                     recipients,
                     &timed_failed,
                     &timed_started,
@@ -279,6 +280,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                         manager,
                         Some(catalog),
                         catalogs.broadcast_texts.as_deref(),
+                        catalogs.broadcast_text_locales.as_deref(),
                         config.guild_registry.as_deref(),
                         recipients,
                         &awarded,
@@ -315,6 +317,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &completed_encounters,
                     catalogs.criteria_tree_catalog.as_deref(),
                     catalogs.broadcast_texts.as_deref(),
+                    catalogs.broadcast_text_locales.as_deref(),
                     &config,
                     lfg_group_for_player,
                     recipients,

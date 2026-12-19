@@ -340,6 +340,7 @@ pub struct PlayerCreatureTextRecipientLikeCpp {
     pub registration: PlayerRegistration,
     pub guid: ObjectGuid,
     pub account_id: u32,
+    pub battlenet_account_id: u32,
     pub timezone_offset_minutes: i32,
     pub name: String,
     pub locale: String,
