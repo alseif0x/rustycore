@@ -904,7 +904,8 @@ fn p2_110_achievement_broadcast_3d_vs_2d_gender_none_account_guid_and_timezones(
     // X=26: 2D=26 > 25 (NO AchievementEarned), 3D=26 <= 28 (CHAT_MSG_ACHIEVEMENT via combat_reach).
     let edge_reach = reg_tz(11_013, "EdgeReach", Position::new(26.0, 0.0, 0.0, 0.0), 0);
 
-    // Gender::None (2) must pick male/default `text` (`DB2Manager::GetBroadcastTextValue`), not `text1`.
+    // C++ `DB2Manager::GetBroadcastTextValue` (`DB2Stores.cpp:1814`): `GENDER_NONE` (2) selects
+    // `text1` when default `text1` is non-empty.
     {
         let mut g = manager.lock().unwrap();
         g.with_player_mut_like_cpp(earner.handle, |p| {
@@ -948,7 +949,7 @@ fn p2_110_achievement_broadcast_3d_vs_2d_gender_none_account_guid_and_timezones(
     let earner_chat = drain_packets(&earner.realm_send_rx);
     assert_eq!(earner_chat.len(), 1);
     let (_, _, _, _, acct, aid, text) = decode_achievement_chat(&earner_chat[0].1);
-    assert_eq!((acct, aid, text.as_str()), (ObjectGuid::create_global(HighGuid::WowAccount, 0, 11_011), 110_501, "male-default"));
+    assert_eq!((acct, aid, text.as_str()), (ObjectGuid::create_global(HighGuid::WowAccount, 0, 11_011), 110_501, "female-only"));
     assert!(drain_packets(&high_z.realm_send_rx).is_empty());
     let high_z_inst = drain_packets(&high_z.send_rx);
     assert_eq!(high_z_inst.len(), 1);

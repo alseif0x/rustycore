@@ -66,8 +66,9 @@ pub use canonical_access::{
     PlayerStatComputationRequest, PlayerStatFacts, PlayerStatWeaponFacts, PlayerStatsAccessLikeCpp,
     QuestObjectiveAccessLikeCpp, QuestRewardPlayerAccessLikeCpp,
     TrainerInteractionRoleAccessLikeCpp, VisibilityRefreshAccessLikeCpp,
-    apply_player_stat_computation, looted_corpse_decay_secs_like_cpp,
-    trigger_delayed_scenes_for_core_like_cpp,
+    apply_at_end_of_encounter_to_player_like_cpp,
+    apply_battleground_leave_encounter_cleanup_like_cpp, apply_player_stat_computation,
+    looted_corpse_decay_secs_like_cpp, trigger_delayed_scenes_for_core_like_cpp,
 };
 pub use canonical_access::AllocatedSceneDeliveryLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -269,7 +270,9 @@ pub use collections::{
     ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP, ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP,
     ACHIEVEMENT_FLAG_SHOW_GUILD_MEMBERS_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
     AccountCriteriaEvaluationOutcomeLikeCpp, AchievementCriteriaUpdateOutcomeLikeCpp,
-    AchievementThresholdRuleLikeCpp, CriteriaEntryLikeCpp, CriteriaProgressModeLikeCpp,
+    AchievementThresholdRuleLikeCpp, CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP,
+    CRITERIA_FLAG_CU_GUILD_LIKE_CPP, CRITERIA_FLAG_CU_PLAYER_LIKE_CPP, CriteriaEntryLikeCpp,
+    CriteriaProgressModeLikeCpp,
     CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp, CriteriaTreeOperatorLikeCpp,
     CriteriaTypeLikeCpp, GuildAchievementFlushSummaryLikeCpp, GuildAchievementRegistryLikeCpp,
     GuildAchievementStateLikeCpp,

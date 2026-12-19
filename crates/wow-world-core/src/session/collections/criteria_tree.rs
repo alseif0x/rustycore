@@ -9,11 +9,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use wow_core::pack_session_wow_time;
+use wow_core::guid::HighGuid;
+use wow_core::{ObjectGuid, pack_session_wow_time};
 use wow_data::progression_rewards::{AchievementStore, CriteriaStore, CriteriaTreeStore};
 use wow_entities::{Player, PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
 use wow_packet::packets::misc::{
-    AchievementEarned, AchievementProgress, CriteriaUpdate, EarnedAchievement,
+    AccountCriteriaUpdate, AchievementEarned, AchievementProgress, CriteriaUpdate,
+    EarnedAchievement,
 };
 
 use super::achievements_runtime::{
@@ -41,6 +43,13 @@ const ACHIEVEMENT_FACTION_HORDE_LIKE_CPP: i8 = 0;
 const ACHIEVEMENT_FACTION_ALLIANCE_LIKE_CPP: i8 = 1;
 /// C++ `CriteriaFlags::ResetOnStart` (`DBCEnums.h:454`).
 const CRITERIA_FLAG_RESET_ON_START_LIKE_CPP: i32 = 0x02;
+/// C++ `CriteriaFlagsCu` (`CriteriaHandler.h:47-51`).
+pub const CRITERIA_FLAG_CU_PLAYER_LIKE_CPP: u8 = 0x01;
+pub const CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP: u8 = 0x02;
+pub const CRITERIA_FLAG_CU_GUILD_LIKE_CPP: u8 = 0x04;
+/// C++ `AchievementFlags::ACHIEVEMENT_FLAG_GUILD` / `ACCOUNT` (`DBCEnums.h:98, 101`).
+const ACHIEVEMENT_FLAG_GUILD_INTERNAL_LIKE_CPP: i32 = 0x0000_4000;
+const ACHIEVEMENT_FLAG_ACCOUNT_INTERNAL_LIKE_CPP: i32 = 0x0002_0000;
 
 /// C++ `CriteriaTreeOperator` (`DBCEnums.h:734-744`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +120,7 @@ pub struct CriteriaTreeCatalogLikeCpp {
     criteria_by_start_event: HashMap<(u8, u32), Vec<u32>>,
     criteria_by_fail_event: HashMap<(u8, u32), Vec<u32>>,
     achievement_flags: HashMap<u32, i32>,
+    criteria_flags_cu: HashMap<u32, u8>,
 }
 
 impl CriteriaTreeCatalogLikeCpp {
@@ -197,6 +207,7 @@ impl CriteriaTreeCatalogLikeCpp {
             });
         }
 
+        catalog.recompute_criteria_flags_cu_like_cpp();
         catalog
     }
 
@@ -250,6 +261,71 @@ impl CriteriaTreeCatalogLikeCpp {
     /// Record raw `Achievement.db2` flags (`AchievementEntry::Flags`) for an achievement ID.
     pub fn insert_achievement_flags_like_cpp(&mut self, achievement_id: u32, flags: i32) {
         self.achievement_flags.insert(achievement_id, flags);
+    }
+
+    /// Explicitly override cached `CriteriaFlagsCu` (`CriteriaHandler.h:47-51`) for one criterion.
+    pub fn set_criteria_flags_cu_like_cpp(&mut self, criteria_id: u32, flags_cu: u8) {
+        self.criteria_flags_cu.insert(criteria_id, flags_cu);
+    }
+
+    /// Precompute `CriteriaFlagsCu` for every criterion referenced by any `CriteriaTree`
+    /// (`CriteriaMgr::LoadCriteriaList`, `CriteriaHandler.cpp:4122-4138`).
+    pub fn recompute_criteria_flags_cu_like_cpp(&mut self) {
+        self.criteria_flags_cu.clear();
+        let cids: Vec<u32> = self.trees_by_criteria.keys().copied().collect();
+        for cid in cids {
+            let flags = self.derive_criteria_flags_cu_like_cpp(cid);
+            if flags != 0 {
+                self.criteria_flags_cu.insert(cid, flags);
+            }
+        }
+    }
+
+    fn derive_criteria_flags_cu_like_cpp(&self, criteria_id: u32) -> u8 {
+        let mut flags_cu = 0u8;
+        let Some(tree_ids) = self.trees_by_criteria.get(&criteria_id) else {
+            return 0;
+        };
+        for &tree_id in tree_ids {
+            let mut cursor = tree_id;
+            let mut depth = 0u8;
+            while let Some(node) = self.nodes.get(&cursor) {
+                if let Some(ach_id) = node.achievement_id {
+                    let ach_flags = self.achievement_flags_like_cpp(ach_id);
+                    if ach_flags & ACHIEVEMENT_FLAG_GUILD_INTERNAL_LIKE_CPP != 0 {
+                        flags_cu |= CRITERIA_FLAG_CU_GUILD_LIKE_CPP;
+                    } else if ach_flags & ACHIEVEMENT_FLAG_ACCOUNT_INTERNAL_LIKE_CPP != 0 {
+                        flags_cu |= CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP;
+                    } else {
+                        flags_cu |= CRITERIA_FLAG_CU_PLAYER_LIKE_CPP;
+                    }
+                    break;
+                }
+                if node.parent_id == 0 || depth >= 32 {
+                    break;
+                }
+                cursor = node.parent_id;
+                depth = depth.saturating_add(1);
+            }
+        }
+        flags_cu
+    }
+
+    /// Resolve C++ `CriteriaFlagsCu` (`CriteriaHandler.h:47-51`) for `criteria_id`,
+    /// defaulting to `CRITERIA_FLAG_CU_PLAYER` when no achievement tree owns the criterion.
+    #[must_use]
+    pub fn criteria_flags_cu_like_cpp(&self, criteria_id: u32) -> u8 {
+        if let Some(&cached) = self.criteria_flags_cu.get(&criteria_id)
+            && cached != 0
+        {
+            return cached;
+        }
+        let derived = self.derive_criteria_flags_cu_like_cpp(criteria_id);
+        if derived != 0 {
+            derived
+        } else {
+            CRITERIA_FLAG_CU_PLAYER_LIKE_CPP
+        }
     }
 
     /// Raw `Achievement.db2` flags (`0` when absent).
@@ -704,13 +780,35 @@ pub fn evaluate_criteria_tree_event_canonical_like_cpp(
         })
         .unwrap_or_default();
 
+    let bnet_guid = if core.battlenet_account_id() != 0 {
+        ObjectGuid::create_global(
+            HighGuid::BNetAccount,
+            0,
+            i64::from(core.battlenet_account_id()),
+        )
+    } else {
+        ObjectGuid::EMPTY
+    };
     for &(criteria_id, quantity) in &outcome.criteria_updated {
-        core.send_packet(&CriteriaUpdate(AchievementProgress {
-            id: criteria_id,
-            player: guid,
-            quantity,
-            packed_date,
-        }));
+        let flags_cu = catalog.criteria_flags_cu_like_cpp(criteria_id);
+        // C++ `PlayerAchievementMgr::SendCriteriaUpdate` (`AchievementMgr.cpp:561-599`):
+        // account and player criterion updates are independent branches.
+        if flags_cu & CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP != 0 {
+            core.send_packet(&AccountCriteriaUpdate(AchievementProgress {
+                id: criteria_id,
+                player: bnet_guid,
+                quantity,
+                packed_date,
+            }));
+        }
+        if flags_cu & CRITERIA_FLAG_CU_PLAYER_LIKE_CPP != 0 {
+            core.send_packet(&CriteriaUpdate(AchievementProgress {
+                id: criteria_id,
+                player: guid,
+                quantity,
+                packed_date,
+            }));
+        }
     }
     let realm = core.virtual_realm_address();
     for &achievement_id in &outcome.achievements_earned {

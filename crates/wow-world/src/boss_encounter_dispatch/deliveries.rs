@@ -13,10 +13,9 @@ use wow_core::ObjectGuid;
 use wow_data::progression_rewards::QuestMoneyRewardStore;
 use wow_data::quest::QuestStore;
 use wow_data::quest_xp::QuestXpStore;
-use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
 use wow_data::{
-    BroadcastTextStore, DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp,
-    MapDifficultyStore, MapStore, SpellStore,
+    BroadcastTextLocaleStoreLikeCpp, BroadcastTextStore, DifficultyStore, DungeonEncounterStore,
+    LfgDungeonStoreLikeCpp, MapDifficultyStore, MapStore, SpellStore,
 };
 use wow_instances::{InstanceLockMgr, combat_resurrection_charge_interval_like_cpp};
 use wow_packet::ServerPacket;
@@ -25,12 +24,11 @@ use wow_packet::packets::instance::{
     InstanceEncounterStart,
 };
 use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
-use wow_packet::packets::spell::ClearCooldowns;
-use wow_packet::packets::world_services::CancelScene;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
     CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, SharedCanonicalMapManager,
+    apply_at_end_of_encounter_to_player_like_cpp,
 };
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
@@ -219,6 +217,7 @@ pub(super) fn process_completed_encounters_like_cpp(
     completed: &[(u16, u32, u32)],
     catalog: Option<&CriteriaTreeCatalogLikeCpp>,
     broadcast_texts: Option<&BroadcastTextStore>,
+    broadcast_text_locales: Option<&BroadcastTextLocaleStoreLikeCpp>,
     config: &BossEncounterPostLifecycleConfigLikeCpp,
     lfg_group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
@@ -308,6 +307,7 @@ pub(super) fn process_completed_encounters_like_cpp(
                     manager,
                     Some(catalog),
                     broadcast_texts,
+                    broadcast_text_locales,
                     config.guild_registry.as_deref(),
                     recipients,
                     &awarded,
@@ -436,6 +436,7 @@ pub(super) fn process_completed_encounters_like_cpp(
                         manager,
                         catalog,
                         broadcast_texts,
+                        broadcast_text_locales,
                         config.guild_registry.as_deref(),
                         recipients,
                         &stranger_awarded,
@@ -460,15 +461,10 @@ pub(super) fn process_completed_encounters_like_cpp(
     }
 }
 
-/// C++ `SpellAuraInterruptFlags2::EndOfEncounter | EndOfDungeonEncounter` (`SpellDefines.h:123, 138`).
-const END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP: u32 = 0x0000_0200 | 0x0100_0000;
-/// C++ `SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END` (`SharedDefines.h:814`).
-const SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END_LIKE_CPP: u32 = 0x0000_2000;
-
 /// C++ `Unit::AtEndOfEncounter(EncounterType::DungeonEncounter)` (`Unit.cpp:534-553`,
-/// `InstanceScript.cpp:424, 449`): removes `EndOfEncounter` / `EndOfDungeonEncounter` auras and
-/// resets cooldowns carrying `SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END` for every player on
-/// each ended `(map_id, instance_id)`. Emits `SMSG_AURA_UPDATE` and `SMSG_CLEAR_COOLDOWNS`
+/// `InstanceScript.cpp:424, 449`): delegates per-player cleanup to shared
+/// `apply_at_end_of_encounter_to_player_like_cpp` (`is_dungeon_encounter = true`), emitting
+/// `SMSG_AURA_UPDATE`, `SMSG_CANCEL_SCENE`, and `SMSG_CLEAR_COOLDOWNS`
 /// (`CONNECTION_TYPE_INSTANCE`) strictly after dropping `MapManager`.
 pub(super) fn apply_at_end_of_encounter_like_cpp(
     manager: &SharedCanonicalMapManager,
@@ -499,129 +495,15 @@ pub(super) fn apply_at_end_of_encounter_like_cpp(
                 let Some(player) = map_entry.map_mut().get_typed_player_mut(pg) else {
                     continue;
                 };
-                let mut visible_slots: Vec<u8> = player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .runtime_applications_like_cpp()
-                    .values()
-                    .filter(|a| {
-                        a.aura_interrupt_flags2 & END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP != 0
-                    })
-                    .map(|a| a.slot)
-                    .collect();
-                visible_slots.sort_unstable();
-                let mut cleared_slots = Vec::new();
-                let mut removed_auras: Vec<(i32, u8, u32)> = Vec::new();
-                for slot in visible_slots {
-                    if let Some(aura) = player.remove_player_visible_aura_like_cpp(slot) {
-                        cleared_slots.push(slot);
-                        removed_auras.push((aura.spell_id, aura.difficulty_id, aura.effect_mask));
-                    }
-                }
-                let applied_refs: Vec<_> = player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .aura_interrupt_flags
-                    .iter()
-                    .filter(|&(_, &(_, f2))| f2 & END_OF_DUNGEON_ENCOUNTER_AURA_FLAGS2_LIKE_CPP != 0)
-                    .map(|(&aref, _)| aref)
-                    .collect();
-                for aref in applied_refs {
-                    if player.unit_mut().subsystems_mut().auras.remove_applied(aref)
-                        && let Ok(spell_id) = i32::try_from(aref.spell_id)
-                    {
-                        removed_auras.push((spell_id, map_difficulty, aref.effect_mask));
-                    }
-                }
-                if !cleared_slots.is_empty() {
-                    buffered.push((
-                        pg,
-                        AuraUpdate {
-                            unit_guid: pg,
-                            update_all: false,
-                            auras: cleared_slots
-                                .into_iter()
-                                .map(|slot| AuraInfoLikeCpp {
-                                    slot,
-                                    aura_data: None,
-                                })
-                                .collect(),
-                        }
-                        .to_bytes(),
-                    ));
-                }
-                if let Some(store) = spell_store {
-                    // C++ `AuraEffect::HandlePlayScene` removal (`SpellAuraEffects.cpp:6121-6122`):
-                    // cancel scenes owned by removed `SPELL_AURA_PLAY_SCENE` auras after `AuraUpdate`.
-                    let mut cancelled_scene_ids = Vec::new();
-                    for (spell_id, diff_id, effect_mask) in removed_auras {
-                        let Some(effects) = store
-                            .effects_for_difficulty_like_cpp(spell_id, diff_id, difficulty_store)
-                            .filter(|e| !e.is_empty())
-                            .or_else(|| store.get(spell_id).map(|i| i.effects.as_slice()))
-                        else {
-                            continue;
-                        };
-                        for eff in effects {
-                            if eff.effect_aura == SPELL_AURA_PLAY_SCENE
-                                && 1u32
-                                    .checked_shl(eff.effect_index)
-                                    .is_some_and(|bit| effect_mask & bit != 0)
-                                && let Ok(scene_id) = u32::try_from(eff.effect_misc_value_1)
-                                && scene_id > 0
-                                && !cancelled_scene_ids.contains(&scene_id)
-                            {
-                                cancelled_scene_ids.push(scene_id);
-                                for scene_instance_id in player
-                                    .gameplay_state_mut()
-                                    .scenes
-                                    .cancel_by_scene_id_like_cpp(scene_id)
-                                {
-                                    buffered.push((
-                                        pg,
-                                        CancelScene {
-                                            scene_instance_id: scene_instance_id as i32,
-                                        }
-                                        .to_bytes(),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    let mut cd_ids: Vec<u32> = player
-                        .unit()
-                        .subsystems()
-                        .spells
-                        .history
-                        .cooldowns
-                        .keys()
-                        .copied()
-                        .filter(|&id| {
-                            store.has_attribute10_like_cpp(
-                                id as i32,
-                                SPELL_ATTR10_RESET_COOLDOWN_ON_ENCOUNTER_END_LIKE_CPP,
-                            )
-                        })
-                        .collect();
-                    cd_ids.sort_unstable();
-                    let mut cleared_ids = Vec::new();
-                    for id in cd_ids {
-                        if player.unit_mut().subsystems_mut().spells.history.clear_cooldown(id) {
-                            cleared_ids.push(id as i32);
-                        }
-                    }
-                    if !cleared_ids.is_empty() {
-                        buffered.push((
-                            pg,
-                            ClearCooldowns {
-                                spell_ids: cleared_ids,
-                                is_pet: false,
-                            }
-                            .to_bytes(),
-                        ));
-                    }
+                for bytes in apply_at_end_of_encounter_to_player_like_cpp(
+                    player,
+                    true,
+                    0,
+                    map_difficulty,
+                    spell_store,
+                    difficulty_store,
+                ) {
+                    buffered.push((pg, bytes));
                 }
             }
         }

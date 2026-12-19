@@ -152,7 +152,16 @@ impl PlayerRegistry {
         guids
             .into_iter()
             .filter_map(|guid| {
-                let (registration, placement, account_id, timezone_offset_minutes, name, locale, race) = {
+                let (
+                    registration,
+                    placement,
+                    account_id,
+                    battlenet_account_id,
+                    timezone_offset_minutes,
+                    name,
+                    locale,
+                    race,
+                ) = {
                     let entry = self.entries.get(&guid)?;
                     if !entry.placement.is_in_world {
                         return None;
@@ -164,6 +173,7 @@ impl PlayerRegistry {
                         },
                         entry.placement,
                         entry.identity.account_id,
+                        entry.identity.battlenet_account_id,
                         entry.identity.timezone_offset_minutes,
                         entry.identity.player_name.clone(),
                         entry.identity.locale.clone(),
@@ -184,6 +194,7 @@ impl PlayerRegistry {
                     registration,
                     guid,
                     account_id,
+                    battlenet_account_id,
                     timezone_offset_minutes,
                     name,
                     locale,

@@ -231,30 +231,28 @@ impl CreatureTextStoreLikeCpp {
         candidates.last().copied().map(|entry| (entry, reset_repeats))
     }
 
-    /// C++ `CreatureTextMgr::GetLocalizedChatString` (`CreatureTextMgr.cpp:408-445`).
+    /// C++ `CreatureTextMgr::GetLocalizedChatString` (`CreatureTextMgr.cpp:408-445`),
+    /// resolving per-locale `BroadcastText.db2` strings via `DB2Manager::GetBroadcastTextValue`
+    /// before falling back to `creature_text_locale`.
     #[must_use]
-    pub fn localized_text_like_cpp(
+    pub fn localized_text_with_locales_like_cpp(
         &self,
         entry: &CreatureTextEntryLikeCpp,
         gender: u8,
         locale: &str,
         broadcast_text_store: Option<&BroadcastTextStore>,
+        broadcast_text_locales: Option<&crate::BroadcastTextLocaleStoreLikeCpp>,
     ) -> String {
-        if entry.broadcast_text_id != 0
-            && let Some(bct) =
-                broadcast_text_store.and_then(|store| store.get(entry.broadcast_text_id))
-        {
-            // Gender 1 = Female uses Text1 when non-empty, matching C++
-            // `DB2Manager::GetBroadcastTextValue`.
-            let chosen = if gender == 1 && !bct.text1.is_empty() {
-                &bct.text1
-            } else if !bct.text.is_empty() {
-                &bct.text
-            } else {
-                &bct.text1
-            };
+        if entry.broadcast_text_id != 0 {
+            let chosen = crate::resolve_broadcast_text_value_like_cpp(
+                entry.broadcast_text_id,
+                locale,
+                gender,
+                broadcast_text_store,
+                broadcast_text_locales,
+            );
             if !chosen.is_empty() {
-                return chosen.clone();
+                return chosen;
             }
         }
 
@@ -268,6 +266,18 @@ impl CreatureTextStoreLikeCpp {
         }
 
         entry.text.clone()
+    }
+
+    /// C++ `CreatureTextMgr::GetLocalizedChatString` (`CreatureTextMgr.cpp:408-445`).
+    #[must_use]
+    pub fn localized_text_like_cpp(
+        &self,
+        entry: &CreatureTextEntryLikeCpp,
+        gender: u8,
+        locale: &str,
+        broadcast_text_store: Option<&BroadcastTextStore>,
+    ) -> String {
+        self.localized_text_with_locales_like_cpp(entry, gender, locale, broadcast_text_store, None)
     }
 
     /// Resolve effective `(sound_kit_id, play_type)` matching C++ `CreatureTextMgr.cpp:214-223`.

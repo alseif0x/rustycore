@@ -229,17 +229,26 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             return;
         }
 
+        let in_bg = self
+            .hub
+            .shared()
+            .player_in_represented_battleground_like_cpp();
         if self.hub.shared().resolved_in_combat_like_cpp() != Some(false)
-            && self
-                .hub
-                .shared()
-                .player_in_represented_battleground_like_cpp()
+            && in_bg
             && !self
                 .hub
                 .shared()
                 .represented_battleground_status_is_wait_leave_like_cpp()
         {
             return;
+        }
+
+        // C++ `Battleground::RemovePlayerAtLeave` (`Battleground.cpp:864-866`):
+        // run `Unit::AtEndOfEncounter(EncounterType::Battleground)` + `LeaveArenaOrBattleground`.
+        if in_bg {
+            wow_world_core::session::apply_battleground_leave_encounter_cleanup_like_cpp(
+                self.hub.shared(),
+            );
         }
 
         #[cfg(any(test, feature = "test-fixtures"))]

@@ -16,6 +16,11 @@ pub use aura_removal::{
     PlayerAuraRemovalAccessLikeCpp, SelectedAuraEffectRefresh, SelectedAuraKind,
     SelectedAuraRefresh, selected_aura_refreshes_timers, trigger_delayed_scenes_for_core_like_cpp,
 };
+mod encounter_end;
+pub use encounter_end::{
+    apply_at_end_of_encounter_to_player_like_cpp,
+    apply_battleground_leave_encounter_cleanup_like_cpp,
+};
 mod equipment_sets;
 mod group_difficulty;
 mod group_owner;

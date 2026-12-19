@@ -391,11 +391,12 @@ pub fn send_creature_chat_like_cpp(
             let text = locale_text_cache
                 .entry(locale_key)
                 .or_insert_with(|| {
-                    catalogs.texts.localized_text_like_cpp(
+                    catalogs.texts.localized_text_with_locales_like_cpp(
                         &entry,
                         speaker.gender,
                         locale_key,
                         catalogs.broadcast_texts.as_deref(),
+                        catalogs.broadcast_text_locales.as_deref(),
                     )
                 })
                 .clone();
@@ -419,11 +420,12 @@ pub fn send_creature_chat_like_cpp(
                     let text = locale_text_cache
                         .entry(locale_key)
                         .or_insert_with(|| {
-                            catalogs.texts.localized_text_like_cpp(
+                            catalogs.texts.localized_text_with_locales_like_cpp(
                                 &entry,
                                 speaker.gender,
                                 locale_key,
                                 catalogs.broadcast_texts.as_deref(),
+                                catalogs.broadcast_text_locales.as_deref(),
                             )
                         })
                         .clone();
