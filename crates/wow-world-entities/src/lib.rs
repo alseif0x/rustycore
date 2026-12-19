@@ -117,6 +117,7 @@ pub use contracts::{
 pub use corpse_handlers::{
     CorpseHostLikeCpp, ResurrectionSaveOutcome, handle_reclaim_corpse, handle_repop_request,
     handle_request_cemetery_list_with_catalog_like_cpp, handle_resurrect_response,
+    handle_resurrect_response_with_combat_res_gate_like_cpp,
 };
 pub use corpse_login::restore_player_corpse_after_login;
 pub use module_hooks::CreatureKillHookEventLikeCpp;

@@ -55,6 +55,28 @@ impl PlayerRegistry {
             .collect()
     }
 
+    /// Broadcast raw instance-connection packet bytes to every in-world player currently on
+    /// `(map_id, instance_id)` including the caller, with no visibility-radius cap
+    /// (`Map::SendToPlayers`, `InstanceScript.cpp:933`).
+    pub fn send_packet_to_map_instance_like_cpp(&self, map_id: u16, instance_id: u32, bytes: &[u8]) {
+        let targets: Vec<PlayerRegistration> = self
+            .entries
+            .iter()
+            .filter(|entry| {
+                entry.placement.is_in_world
+                    && entry.placement.map_id == map_id
+                    && entry.placement.instance_id == instance_id
+            })
+            .map(|entry| PlayerRegistration {
+                guid: *entry.key(),
+                generation: entry.generation,
+            })
+            .collect();
+        for registration in targets {
+            let _ = self.try_send_current_packet(registration, bytes.to_vec());
+        }
+    }
+
     /// Queue a command only if the selected incarnation is still current.
     pub fn try_send_current_command(
         &self,

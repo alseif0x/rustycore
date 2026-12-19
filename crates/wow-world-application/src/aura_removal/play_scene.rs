@@ -7,11 +7,9 @@
 //! `SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:36-81, 178-188`).
 //!
 //! Recorded boundaries: `_delayedScenes` queuing while `!is_logged_in_like_cpp()`,
-//! `AtEndOfEncounter` direct `MapManager` aura removal (`boss_encounter_dispatch/deliveries.rs`),
-//! generic multi-effect `SPELL_EFFECT_APPLY_AURA` (`execution_auras.rs`), non-vehicle
-//! `transport_guid`, and `ScriptMgr::OnSceneStart` remain deferred.
+//! generic multi-effect `SPELL_EFFECT_APPLY_AURA` (`execution_auras.rs`), and
+//! `ScriptMgr::OnSceneStart` remain deferred.
 
-use wow_core::ObjectGuid;
 use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
 use wow_packet::packets::world_services::{CancelScene, PlayScene};
 
@@ -68,7 +66,7 @@ impl AuraRemovalCxLikeCpp<'_> {
             if !packages.contains(tpl.scene_package_id) {
                 continue;
             }
-            let Some((scene_instance_id, location)) = self
+            let Some((scene_instance_id, location, transport_guid)) = self
                 .player
                 .allocate_scene_for_aura_like_cpp(tpl.scene_id, tpl.playback_flags)
             else {
@@ -79,7 +77,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 playback_flags: tpl.playback_flags,
                 scene_instance_id,
                 scene_script_package_id: tpl.scene_package_id as i32,
-                transport_guid: ObjectGuid::EMPTY,
+                transport_guid,
                 location,
                 encrypted: tpl.encrypted,
             });

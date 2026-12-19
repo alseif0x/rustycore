@@ -445,3 +445,217 @@ fn p2_104_achievement_broadcast_guild_local_and_realm_first_with_gender_text() {
     assert!(drain_packets(&phased.send_rx).is_empty());
     assert!(drain_packets(&guildmate.send_rx).is_empty());
 }
+
+#[test]
+fn p2_107_resurrect_response_consumes_combat_res_and_broadcasts_or_preserves_request() {
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+    use wow_constants::DeathState;
+    use wow_entities::PlayerResurrectionRequestLikeCpp;
+    use wow_world::session::registry::build_dispatch_table;
+    use wow_world::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
+    use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
+    use wow_world_entities::CorpseHandlerHostLikeCpp;
+    use wow_world_instances::{
+        EncounterStateLikeCpp, InstanceScriptStateLikeCpp, instance_script_clear_like_cpp,
+        instance_script_combat_resurrections_like_cpp, instance_script_register_like_cpp,
+    };
+
+    let (map_id, inst_id, other_inst) = (533_u16, 107_100_u32, 107_101_u32);
+    instance_script_clear_like_cpp(map_id, inst_id);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = Arc::new(PlayerRegistry::new());
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+
+    let victim_guid = ObjectGuid::create_player(1, 10_701);
+    let victim = register_player_in_instance(
+        &manager, &registry, victim_guid, "DeadTank", "enUS", 1, map_id, inst_id,
+        Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let healer = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_702), "Druid", "enUS", 1,
+        map_id, inst_id, Position::new(5.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    // Beyond VISIBILITY_RADIUS (~100yd) to prove whole-instance Map::SendToPlayers delivery.
+    let far_raider = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_703), "FarDps", "enUS", 1,
+        map_id, inst_id, Position::new(1_000.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let other = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_704), "OtherInst", "enUS", 1,
+        map_id, other_inst, Position::new(0.0, 0.0, 0.0, 0.0), 0, 0, false,
+    );
+    let victim_handle = victim.handle;
+    let req = PlayerResurrectionRequestLikeCpp {
+        resurrecter: healer.guid,
+        map_id: u32::from(map_id),
+        position: Position::new(2.0, 0.0, 0.0, 0.0),
+        health: 500,
+        mana: 0,
+        aura: 0,
+    };
+    {
+        let mut g = manager.lock().unwrap();
+        let p = g.find_map_mut(u32::from(map_id), inst_id).unwrap().map_mut().get_typed_player_mut(victim_guid).unwrap();
+        p.unit_mut().set_death_state(DeathState::Dead);
+        p.unit_mut().set_health(0);
+        p.set_resurrection_request_like_cpp(req);
+    }
+
+    let mut script = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_id, [b'N', b'X'], 1);
+    script.bosses[0].state = EncounterStateLikeCpp::InProgress;
+    script.combat_resurrections.initialize_like_cpp(0, 540_000);
+    instance_script_register_like_cpp(script);
+
+    let (_ptx, prx) = flume::bounded(8);
+    let (stx, _srx) = flume::unbounded();
+    let mut session = WorldSession::new(
+        1, "DeadTank".into(), 0, 2, 2, 54261, vec![], "enUS".into(), prx, stx, build_dispatch_table(),
+    );
+    session.set_canonical_map_manager(Arc::clone(&manager));
+    session.set_player_registry(Arc::clone(&registry));
+    {
+        let core = SessionHubHostLikeCpp::core_mut(&mut session);
+        core.player_guid = Some(victim_guid);
+        core.player_handle_like_cpp = Some(victim_handle);
+        core.current_map_id = map_id;
+    }
+    session.set_state(SessionState::LoggedIn);
+    let catalogs = SessionHandlerCatalogsLikeCpp::default();
+    let mk_pkt = |resurrecter: ObjectGuid| {
+        let mut pkt = WorldPacket::new_empty();
+        pkt.write_packed_guid(&resurrecter);
+        pkt.write_uint32(0);
+        WorldPacket::from_bytes(&pkt.into_data())
+    };
+
+    // 1. 0 charges -> rejected without clearing request or admitting delayed_after_teleport.
+    CorpseHandlerHostLikeCpp::handle_resurrect_response_with_catalogs_like_cpp(
+        &mut session, &catalogs, mk_pkt(healer.guid),
+    ).await;
+    manager.lock().unwrap().with_player_like_cpp(victim_handle, |p| {
+        assert_eq!(p.gameplay_state().resurrection.request, Some(req));
+        assert!(p.gameplay_state().resurrection.delayed_after_teleport.is_none());
+    }).unwrap();
+    assert!(drain_packets(&victim.send_rx).is_empty());
+
+    // 2. Grant 1 charge; mismatched resurrecter must NOT consume charge.
+    let mut script1 = InstanceScriptStateLikeCpp::new_like_cpp(map_id, inst_id, [b'N', b'X'], 1);
+    script1.bosses[0].state = EncounterStateLikeCpp::InProgress;
+    script1.combat_resurrections.initialize_like_cpp(1, 540_000);
+    script1.combat_res_charges = 1;
+    instance_script_register_like_cpp(script1);
+    CorpseHandlerHostLikeCpp::handle_resurrect_response_with_catalogs_like_cpp(
+        &mut session, &catalogs, mk_pkt(far_raider.guid),
+    ).await;
+    assert_eq!(instance_script_combat_resurrections_like_cpp(map_id, inst_id).unwrap().charges(), 1);
+
+    // 3. Matching same-instance resurrecter consumes 1 -> 0 and broadcasts 0x27BB to all in instance.
+    CorpseHandlerHostLikeCpp::handle_resurrect_response_with_catalogs_like_cpp(
+        &mut session, &catalogs, mk_pkt(healer.guid),
+    ).await;
+    assert_eq!(instance_script_combat_resurrections_like_cpp(map_id, inst_id).unwrap().charges(), 0);
+    let op_in_combat = ServerOpcodes::InstanceEncounterInCombatResurrection as u16;
+    for ep in [&victim, &healer, &far_raider] {
+        let hits: Vec<_> = drain_packets(&ep.send_rx).into_iter().filter(|(op, _)| *op == op_in_combat).collect();
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].1.is_empty());
+    }
+    assert!(drain_packets(&other.send_rx).is_empty());
+
+    // 4. Other-instance resurrecter skips combat-res check even with 0 charges.
+    let req_other = PlayerResurrectionRequestLikeCpp { resurrecter: other.guid, ..req };
+    manager.lock().unwrap().with_player_mut_like_cpp(victim_handle, |p| {
+        p.unit_mut().set_death_state(DeathState::Dead);
+        p.unit_mut().set_health(0);
+        p.gameplay_state_mut().resurrection.delayed_after_teleport = None;
+        p.set_resurrection_request_like_cpp(req_other);
+    }).unwrap();
+    let _ = drain_packets(&victim.send_rx);
+    CorpseHandlerHostLikeCpp::handle_resurrect_response_with_catalogs_like_cpp(
+        &mut session, &catalogs, mk_pkt(other.guid),
+    ).await;
+    assert!(drain_packets(&healer.send_rx).is_empty());
+    manager.lock().unwrap().with_player_like_cpp(victim_handle, |p| {
+        assert!(
+            p.unit().is_alive() || p.gameplay_state().resurrection.delayed_after_teleport.is_some()
+        );
+    }).unwrap();
+
+    instance_script_clear_like_cpp(map_id, inst_id);
+    });
+}
+
+#[test]
+fn p2_107_at_end_of_encounter_cancels_play_scene_auras_after_aura_update() {
+    use std::time::Instant;
+    use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
+    use wow_data::{SpellEffectInfo, SpellInfo, SpellStore};
+    use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp};
+    use wow_world::session::boss_encounter_post_lifecycle_hook_like_cpp;
+    use wow_world_instances::push_pending_ended_dungeon_encounter_like_cpp;
+
+    let _q_guard = PENDING_ENCOUNTER_QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (map_id, inst_id) = (533_u16, 107_200_u32);
+    let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
+    let registry = PlayerRegistry::new();
+    registry.bind_canonical_map_manager(Arc::clone(&manager));
+    let p1 = register_player_in_instance(
+        &manager, &registry, ObjectGuid::create_player(1, 10_721), "Raider", "enUS", 1,
+        map_id, inst_id, Position::ZERO, 0, 0, false,
+    );
+    let mut store = SpellStore::new();
+    for (sid, scene_id) in [(107_501, 88), (107_502, 89)] {
+        store.insert(sid, SpellInfo {
+            spell_id: sid, cast_time_ms: 0, cooldown_ms: 0, recovery_time_ms: 0,
+            effect_type: 6, effect_base_points: 0, effect_bonus_coefficient: 0.0,
+            aura_type: Some(SPELL_AURA_PLAY_SCENE), display_flags: 0, requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: vec![SpellEffectInfo {
+                effect_index: 0, effect: 6, effect_aura: SPELL_AURA_PLAY_SCENE,
+                effect_misc_value_1: scene_id, ..Default::default()
+            }],
+        });
+    }
+    let (inst_vis, inst_app) = {
+        let mut g = manager.lock().unwrap();
+        let p = g.find_map_mut(u32::from(map_id), inst_id).unwrap().map_mut().get_typed_player_mut(p1.guid).unwrap();
+        let iv = p.gameplay_state_mut().scenes.allocate_like_cpp(88, 0);
+        let ia = p.gameplay_state_mut().scenes.allocate_like_cpp(89, 0);
+        p.insert_player_visible_aura_like_cpp(AuraApplicationLikeCpp {
+            spell_id: 107_501, difficulty_id: 0, caster_guid: p1.guid, slot: 0,
+            duration_total: 60_000, duration_remaining: 60_000, stack_count: 1, aura_flags: 1,
+            effect_mask: 1, aura_interrupt_flags: 0, aura_interrupt_flags2: 0x0000_0200,
+            represented_effect: None, represented_amount: 0, represented_effect_amounts: Vec::new(),
+            represented_misc_value: None, represented_multiplier: 1.0, applied_at: Instant::now(),
+        });
+        let aref = AppliedAuraRef { spell_id: 107_502, caster_guid: p1.guid, slot: 1, effect_mask: 1 };
+        p.unit_mut().subsystems_mut().auras.add_applied(aref);
+        p.unit_mut().subsystems_mut().auras.aura_interrupt_flags.insert(aref, (0, 0x0000_0200));
+        (iv as i32, ia as i32)
+    };
+    let catalogs = CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(Arc::new(store));
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(Default::default());
+    push_pending_ended_dungeon_encounter_like_cpp(map_id, inst_id);
+    let mut dirty = Vec::new();
+    let deliv = hook(&catalogs, &manager, &|| registry.creature_text_recipients(|_| None), &|_| None, None, 0, None, &mut dirty);
+    let _ = deliver_creature_text_packets_like_cpp(&deliv, &registry);
+    let pkts = drain_packets(&p1.send_rx);
+    assert_eq!(
+        pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
+        vec![
+            ServerOpcodes::InstanceEncounterEnd as u16,
+            ServerOpcodes::AuraUpdate as u16,
+            ServerOpcodes::CancelScene as u16,
+            ServerOpcodes::CancelScene as u16,
+        ]
+    );
+    assert_eq!(WorldPacket::from_bytes(&pkts[2].1).read_int32().unwrap(), inst_vis);
+    assert_eq!(WorldPacket::from_bytes(&pkts[3].1).read_int32().unwrap(), inst_app);
+    assert_eq!(
+        manager.lock().unwrap().find_map(u32::from(map_id), inst_id).unwrap().map()
+            .get_typed_player(p1.guid).unwrap().gameplay_state().scenes.active_count_like_cpp(),
+        0
+    );
+}

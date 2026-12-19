@@ -68,6 +68,11 @@ impl PlayerSceneStateLikeCpp {
         self.active.len()
     }
 
+    /// Iterate over currently active standalone `scene_id`s (for `CONDITION_ACTIVE_SCENE`).
+    pub fn active_scene_ids_like_cpp(&self) -> impl Iterator<Item = u32> + '_ {
+        self.active.iter().map(|s| s.scene_id)
+    }
+
     /// Server-side `SceneMgr::CancelSceneBySceneId` (`SceneMgr.cpp:178-188`):
     /// removes all active instances matching `scene_id` and returns their instance IDs.
     pub fn cancel_by_scene_id_like_cpp(&mut self, scene_id: u32) -> Vec<u32> {

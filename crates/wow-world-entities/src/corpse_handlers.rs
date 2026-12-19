@@ -215,12 +215,28 @@ pub async fn handle_request_cemetery_list_with_catalog_like_cpp<H: CorpseHostLik
 }
 
 /// CMSG_RESURRECT_RESPONSE — answer to a pending resurrection request.
-/// C++ ref: `WorldSession::HandleResurrectResponse`.
+/// C++ ref: `WorldSession::HandleResurrectResponse` (`MiscHandler.cpp:447-476`).
 pub async fn handle_resurrect_response<H: CorpseHostLikeCpp>(
     host: &mut H,
     catalogs: crate::ResurrectionOperationCatalogs<'_>,
-    mut pkt: wow_packet::WorldPacket,
+    pkt: wow_packet::WorldPacket,
 ) {
+    handle_resurrect_response_with_combat_res_gate_like_cpp(host, catalogs, pkt, |_, _| true).await;
+}
+
+/// Variant of [`handle_resurrect_response`] that runs `can_consume_combat_res` strictly after
+/// validating `IsResurrectRequestedBy(resurrecter)` and strictly before admitting
+/// `delayed_after_teleport` (`MiscHandler.cpp:461-473`), keeping `state.request` intact when
+/// rejected (`NoCharges`).
+pub async fn handle_resurrect_response_with_combat_res_gate_like_cpp<H, F>(
+    host: &mut H,
+    catalogs: crate::ResurrectionOperationCatalogs<'_>,
+    mut pkt: wow_packet::WorldPacket,
+    can_consume_combat_res: F,
+) where
+    H: CorpseHostLikeCpp,
+    F: FnOnce(&H, ObjectGuid) -> bool,
+{
     let response = match ResurrectResponse::read(&mut pkt) {
         Ok(response) => response,
         Err(error) => {
@@ -241,9 +257,11 @@ pub async fn handle_resurrect_response<H: CorpseHostLikeCpp>(
         return;
     }
 
-    let Some(continuation) =
-        crate::resurrection_request::accept_request(host, response.resurrecter)
-    else {
+    let Some(continuation) = crate::resurrection_request::accept_request_if_like_cpp(
+        host,
+        response.resurrecter,
+        |h| can_consume_combat_res(h, response.resurrecter),
+    ) else {
         return;
     };
     let PlayerResurrectionRequestLikeCpp {

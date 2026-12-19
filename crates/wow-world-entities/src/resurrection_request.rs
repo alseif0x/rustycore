@@ -13,6 +13,30 @@ use wow_entities::{
 
 use crate::{CorpseHostLikeCpp, ResurrectionOperationCatalogs};
 
+pub(crate) fn accept_request_if_like_cpp<H: CorpseHostLikeCpp>(
+    host: &mut H,
+    resurrecter: ObjectGuid,
+    can_consume: impl FnOnce(&H) -> bool,
+) -> Option<PlayerResurrectionContinuation> {
+    let needs_gate = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            let state = &player.gameplay_state().resurrection;
+            let request = state.request?;
+            if request.resurrecter.is_empty() || request.resurrecter != resurrecter {
+                return None;
+            }
+            // Only gate fresh acceptance so a repeated `CMSG_RESURRECT_RESPONSE` before the
+            // teleport ACK cannot double-consume a combat-resurrection charge.
+            Some(state.delayed_after_teleport.is_none())
+        })
+        .flatten();
+    if needs_gate == Some(true) && !can_consume(host) {
+        return None;
+    }
+    accept_request(host, resurrecter)
+}
+
 pub(crate) fn accept_request(
     host: &mut impl CorpseHostLikeCpp,
     resurrecter: ObjectGuid,

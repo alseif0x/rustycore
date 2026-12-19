@@ -525,3 +525,111 @@ fn p2_105_conversation_line_conditions_evaluate_player_unit_aura_quest_and_achie
     })
     .unwrap();
 }
+
+#[test]
+fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_unit_state() {
+    use wow_constants::conditions::{ConditionSourceType, ConditionType};
+    use wow_constants::reputation::ReputationRankLikeCpp;
+    use wow_data::{Condition, ConditionEntriesByTypeStore};
+    use wow_entities::{PlayerFactionStateLikeCpp, PlayerSkillLoadState, PlayerSkillRecord};
+    use wow_world_core::session::LIQUID_MAP_IN_WATER_LIKE_CPP;
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc = spawn_creature(&mut mgr, 9822, 1, Position::ZERO);
+    let p1 = spawn_player(&mut mgr, 303, Position::new(2.0, 2.0, 0.0, 0.0));
+    {
+        let player = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(p1).unwrap();
+        player.unit_mut().add_unit_state(0x0010);
+        player.set_inebriation_like_cpp(100); // drunken_state == 3 (Smashed)
+        let gs = player.gameplay_state_mut();
+        gs.liquid_status = LIQUID_MAP_IN_WATER_LIKE_CPP;
+        gs.scenes.allocate_like_cpp(77, 0);
+        gs.skills.push(PlayerSkillRecord {
+            skill_line_id: 171,
+            current_value: 450,
+            max_value: 450,
+            step: 6,
+            profession_slot: 0,
+            state: PlayerSkillLoadState::Unchanged,
+        });
+        gs.reputation.insert_faction_like_cpp(PlayerFactionStateLikeCpp {
+            reputation_list_id: 1,
+            faction_id: 72,
+            standing: 42_000, // Exalted (7)
+            ..Default::default()
+        });
+        // Standing 0 (Neutral=3), overridden by forced reaction Hostile (1).
+        gs.reputation.insert_faction_like_cpp(PlayerFactionStateLikeCpp {
+            reputation_list_id: 2,
+            faction_id: 930,
+            standing: 0,
+            ..Default::default()
+        });
+        gs.reputation.set_forced_reaction_like_cpp(930, Some(ReputationRankLikeCpp::Hostile));
+        // Forced-only faction without faction entry.
+        gs.reputation.set_forced_reaction_like_cpp(1090, Some(ReputationRankLikeCpp::Honored));
+    }
+
+    let line_ids: Vec<u32> = (301..=310).collect();
+    let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
+        line_ids.iter().enumerate().map(|(i, &id)| ConversationLineEntryLikeCpp {
+            id,
+            additional_duration_ms: 100,
+            next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
+            ..Default::default()
+        }),
+        line_ids.iter().map(|&id| ConversationLineTemplateLikeCpp {
+            id, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0,
+        }),
+        [],
+        [ConversationTemplateRowLikeCpp {
+            id: 22,
+            first_line_id: 301,
+            texture_kit_id: 0,
+            flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
+            script_name: String::new(),
+        }],
+        |_| false, |_| false, |_| true,
+    ));
+    let mut conds = ConditionEntriesByTypeStore::default();
+    let mut add = |entry: i32, ty: ConditionType, v1: u32, v2: u32| {
+        conds.add_condition_like_cpp(Condition {
+            source_type: ConditionSourceType::ConversationLine,
+            source_entry: entry,
+            condition_type: ty,
+            condition_value1: v1,
+            condition_value2: v2,
+            ..Condition::default()
+        });
+    };
+    add(301, ConditionType::InWater, 0, 0);
+    add(302, ConditionType::UnitState, 0x0010, 0);
+    add(303, ConditionType::DrunkenState, 2, 0);
+    add(304, ConditionType::SceneInProgress, 77, 0);
+    add(305, ConditionType::Skill, 171, 450);
+    add(306, ConditionType::ReputationRank, 72, 1 << (ReputationRankLikeCpp::Exalted as u32));
+    add(307, ConditionType::ReputationRank, 930, 1 << (ReputationRankLikeCpp::Hostile as u32));
+    add(308, ConditionType::ReputationRank, 1090, 1 << (ReputationRankLikeCpp::Honored as u32));
+    // Negatives:
+    add(309, ConditionType::ReputationRank, 930, 1 << (ReputationRankLikeCpp::Neutral as u32));
+    add(310, ConditionType::Item, 6948, 1);
+
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_conversations_like_cpp(store)
+        .with_condition_store_like_cpp(Arc::new(conds));
+    let target = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        params: [0; 4],
+        position: Position::ZERO,
+        invoker: None,
+        stored: vec![p1],
+    };
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    apply_smart_create_conversation_like_cpp(&mut mgr, 0, 0, npc, 22, &target, &catalogs, &[], &mut summary);
+    let map = mgr.find_map(0, 0).unwrap().map();
+    let conv_guid = *map.nearby_cell_guids_like_cpp(2.0, 2.0, 10.0).grid.conversations.iter().next().unwrap();
+    map.with_conversation_like_cpp(conv_guid, |c| {
+        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
+        assert_eq!(kept, vec![301, 302, 303, 304, 305, 306, 307, 308]);
+    }).unwrap();
+}

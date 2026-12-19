@@ -314,4 +314,18 @@ impl PacketPublicationAccessLikeCpp<'_> {
             let _ = registry.try_send_current_command(registration, command);
         }
     }
+
+    /// Broadcast raw `CONNECTION_TYPE_INSTANCE` bytes to every in-world player on
+    /// `(map_id, instance_id)` including self, matching `Map::SendToPlayers`
+    /// (`InstanceScript.cpp:933`, no `VISIBILITY_RADIUS` cap).
+    pub fn broadcast_packet_to_map_instance_like_cpp(
+        &self,
+        map_id: u16,
+        instance_id: u32,
+        bytes: &[u8],
+    ) {
+        if let Some(registry) = self.core.player_registry() {
+            registry.send_packet_to_map_instance_like_cpp(map_id, instance_id, bytes);
+        }
+    }
 }
