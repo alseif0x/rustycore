@@ -7,11 +7,11 @@
 //! `SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:36-81, 178-188, 241-247`).
 //!
 //! Recorded boundaries: mixed explicit+generic multi-effect aura grouping
-//! (`execution_auras.rs`) and `ScriptMgr::OnSceneStart` remain deferred.
+//! (`execution_auras.rs`) remains deferred.
 
 use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
 use wow_packet::packets::world_services::{CancelScene, PlayScene};
-use wow_world_core::session::AllocatedSceneDeliveryLikeCpp;
+use wow_world_core::session::{AllocatedSceneDeliveryLikeCpp, SceneScriptCatalogViewLikeCpp};
 
 use super::AuraRemovalCxLikeCpp;
 
@@ -56,6 +56,13 @@ impl AuraRemovalCxLikeCpp<'_> {
             return;
         };
         let publication = self.player.packet_publication_like_cpp();
+        let script_catalogs = SceneScriptCatalogViewLikeCpp {
+            script_name_interner: self.script_name_interner,
+            scene_template_store: self.scene_template_store,
+            scene_script_package_store: self.scene_script_package_store,
+            phase_store: None,
+            phase_group_store: None,
+        };
         for scene_id in self.play_scene_ids_like_cpp(spell_id, difficulty_id, effect_mask) {
             let Some(tpl) = templates.get_scene_template_like_cpp(scene_id) else {
                 continue;
@@ -63,28 +70,47 @@ impl AuraRemovalCxLikeCpp<'_> {
             if !packages.contains(tpl.scene_package_id) {
                 continue;
             }
-            let Some(AllocatedSceneDeliveryLikeCpp::SendNow {
-                scene_instance_id,
-                location,
-                transport_guid,
-            }) = self.player.allocate_scene_for_aura_like_cpp(
+            let Some(delivery) = self.player.allocate_scene_for_aura_like_cpp(
                 tpl.scene_id,
                 tpl.playback_flags,
                 tpl.scene_package_id,
                 tpl.encrypted,
-            )
-            else {
+                tpl.script_id.0,
+            ) else {
                 continue;
             };
-            publication.send_packet(&PlayScene {
-                scene_id: tpl.scene_id as i32,
-                playback_flags: tpl.playback_flags,
+            let scene_instance_id = match delivery {
+                AllocatedSceneDeliveryLikeCpp::SendNow {
+                    scene_instance_id,
+                    location,
+                    transport_guid,
+                } => {
+                    publication.send_packet(&PlayScene {
+                        scene_id: tpl.scene_id as i32,
+                        playback_flags: tpl.playback_flags,
+                        scene_instance_id,
+                        scene_script_package_id: tpl.scene_package_id as i32,
+                        transport_guid,
+                        location,
+                        encrypted: tpl.encrypted,
+                    });
+                    scene_instance_id
+                }
+                AllocatedSceneDeliveryLikeCpp::QueuedDelayed(scene_instance_id) => {
+                    scene_instance_id
+                }
+            };
+            // C++ `SceneMgr::PlaySceneByTemplate` (`SceneMgr.cpp:78`): invoke `OnSceneStart`
+            // after adding the scene (and sending/queueing `PlayScene`), strictly outside `MapManager`.
+            self.player.dispatch_scene_start_like_cpp(
+                script_catalogs,
                 scene_instance_id,
-                scene_script_package_id: tpl.scene_package_id as i32,
-                transport_guid,
-                location,
-                encrypted: tpl.encrypted,
-            });
+                tpl.scene_id,
+                tpl.scene_package_id,
+                tpl.playback_flags,
+                tpl.encrypted,
+                tpl.script_id.0,
+            );
         }
     }
 

@@ -302,6 +302,12 @@ mod raid_profile_values;
 pub use raid_profile_values::{
     player_cuf_profile_from_packet_like_cpp, player_cuf_profile_to_packet_like_cpp,
 };
+mod scene_scripts;
+pub use scene_scripts::{
+    SceneScriptCatalogViewLikeCpp, SceneScriptDispatchOutcomeLikeCpp, SceneScriptEventKindLikeCpp,
+    SceneScriptEventLikeCpp, SceneScriptHandlerLikeCpp, SceneScriptRegistryLikeCpp,
+    dispatch_scene_script_event_like_cpp, global_scene_script_registry_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

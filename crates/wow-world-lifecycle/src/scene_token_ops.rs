@@ -20,6 +20,10 @@ use wow_packet::packets::world_services::{
     ConversationLineStarted, ScenePlaybackCanceled, ScenePlaybackComplete, SceneTriggerEvent,
 };
 use wow_packet::{ClientPacket, WorldPacket};
+use wow_world_core::session::{
+    SceneScriptCatalogViewLikeCpp, SceneScriptEventKindLikeCpp, SceneScriptEventLikeCpp,
+    dispatch_scene_script_event_like_cpp, global_scene_script_registry_like_cpp,
+};
 
 use crate::data_service_handlers::DataServiceHandlerCxLikeCpp;
 
@@ -186,10 +190,10 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                     end.scene_id,
                     spell_store.as_deref(),
                 );
-                Some((player.guid(), removed_slot, end.send_cancel_scene))
+                Some((player.guid(), removed_slot, end))
             })
             .flatten();
-        if let Some((unit_guid, removed_slot, send_cancel_scene)) = outcome {
+        if let Some((unit_guid, removed_slot, end)) = outcome {
             let pub_access = self.publication_like_cpp();
             if let Some(slot) = removed_slot {
                 pub_access.send_packet(&AuraUpdate {
@@ -201,7 +205,30 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                     }],
                 });
             }
-            if send_cancel_scene {
+            // C++ `SceneMgr.cpp:134-139, 156-160`: dispatch `OnScene{Cancel,Complete}` after
+            // removing the scene instance & aura, and before `FadeToBlackscreen` `CancelScene`.
+            let shared = self.hub.shared();
+            let _ = dispatch_scene_script_event_like_cpp(
+                shared.core,
+                SceneScriptCatalogViewLikeCpp::from_session_catalogs_like_cpp(shared.catalogs),
+                global_scene_script_registry_like_cpp(),
+                &SceneScriptEventLikeCpp {
+                    kind: if is_cancel {
+                        SceneScriptEventKindLikeCpp::Cancel
+                    } else {
+                        SceneScriptEventKindLikeCpp::Complete
+                    },
+                    player_guid: unit_guid,
+                    scene_instance_id,
+                    scene_id: end.scene_id,
+                    scene_package_id: end.scene_package_id,
+                    playback_flags: end.playback_flags,
+                    encrypted: end.encrypted,
+                    script_id: end.script_id,
+                    trigger_name: None,
+                },
+            );
+            if end.send_cancel_scene {
                 pub_access.send_packet(&CancelScene {
                     scene_instance_id: scene_instance_id as i32,
                 });
@@ -210,7 +237,6 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
     }
 
     /// `CMSG_SCENE_PLAYBACK_COMPLETE` (`0x321F`, `SceneHandler.cpp:31-36`, `SceneMgr.cpp:142-161`).
-    /// Note: `SceneScript`/`SMART_EVENT_SCENE_COMPLETE` remain deferred.
     pub async fn handle_scene_playback_complete(&mut self, mut pkt: WorldPacket) {
         match ScenePlaybackComplete::read(&mut pkt) {
             Ok(req) => {
@@ -226,7 +252,6 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
     }
 
     /// `CMSG_SCENE_PLAYBACK_CANCELED` (`0x3220`, `SceneHandler.cpp:38-43`, `SceneMgr.cpp:117-140`).
-    /// Note: `SceneScript`/`SMART_EVENT_SCENE_CANCEL` remain deferred.
     pub async fn handle_scene_playback_canceled(&mut self, mut pkt: WorldPacket) {
         match ScenePlaybackCanceled::read(&mut pkt) {
             Ok(req) => {
@@ -241,7 +266,7 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
         }
     }
 
-    /// `CMSG_SCENE_TRIGGER_EVENT` (`0x3221`, `SceneHandler.cpp:24-29`).
+    /// `CMSG_SCENE_TRIGGER_EVENT` (`0x3221`, `SceneHandler.cpp:24-29`, `SceneMgr.cpp:105-115`).
     pub async fn handle_scene_trigger_event(&mut self, mut pkt: WorldPacket) {
         match SceneTriggerEvent::read(&mut pkt) {
             Ok(req) => {
@@ -251,6 +276,40 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                     event = %req.event,
                     "HandleSceneTriggerEvent"
                 );
+                // C++ `SceneMgr::OnSceneTrigger`: ignore inactive scene instances.
+                let active = self
+                    .hub
+                    .shared()
+                    .core
+                    .with_owned_player_like_cpp(|player| {
+                        player
+                            .gameplay_state()
+                            .scenes
+                            .get_scene_like_cpp(req.scene_instance_id)
+                            .map(|scene| (player.guid(), scene))
+                    })
+                    .flatten();
+                if let Some((player_guid, scene)) = active {
+                    let shared = self.hub.shared();
+                    let _ = dispatch_scene_script_event_like_cpp(
+                        shared.core,
+                        SceneScriptCatalogViewLikeCpp::from_session_catalogs_like_cpp(
+                            shared.catalogs,
+                        ),
+                        global_scene_script_registry_like_cpp(),
+                        &SceneScriptEventLikeCpp {
+                            kind: SceneScriptEventKindLikeCpp::Trigger,
+                            player_guid,
+                            scene_instance_id: scene.scene_instance_id,
+                            scene_id: scene.scene_id,
+                            scene_package_id: scene.scene_package_id,
+                            playback_flags: scene.playback_flags,
+                            encrypted: scene.encrypted,
+                            script_id: scene.script_id,
+                            trigger_name: Some(req.event),
+                        },
+                    );
+                }
             }
             Err(error) => warn!("SceneTriggerEvent parse failed: {error}"),
         }

@@ -79,6 +79,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub condition_store: Option<Arc<wow_data::ConditionEntriesByTypeStore>>,
     pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
     pub quest_store: Option<Arc<wow_data::quest::QuestStore>>,
+    pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -112,6 +113,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             condition_store: None,
             area_table_store: None,
             quest_store: None,
+            taxi_network_catalog: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -156,6 +158,7 @@ impl CreatureTextCatalogsLikeCpp {
             condition_store: None,
             area_table_store: None,
             quest_store: None,
+            taxi_network_catalog: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -296,6 +299,15 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_quest_store_like_cpp(mut self, quest_store: Arc<wow_data::quest::QuestStore>) -> Self {
         self.quest_store = Some(quest_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_taxi_network_catalog_like_cpp(
+        mut self,
+        taxi_network_catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>,
+    ) -> Self {
+        self.taxi_network_catalog = Some(taxi_network_catalog);
         self
     }
 

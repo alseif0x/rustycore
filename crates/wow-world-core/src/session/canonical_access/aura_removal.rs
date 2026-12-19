@@ -604,13 +604,15 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
     /// `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:66-76`).
     /// When `is_logged_in_like_cpp()` is true, returns `SendNow` after dropping `MapManager`;
     /// otherwise pushes a `DelayedPlaySceneLikeCpp` payload onto `PlayerSceneStateLikeCpp`
-    /// (`_delayedScenes`) and returns `QueuedDelayed`. Vehicles are skipped for `transport_guid`.
+    /// (`_delayedScenes`) and returns `QueuedDelayed`. Vehicles and `IgnoreTransport` (`0x20`)
+    /// are skipped for `transport_guid`.
     pub fn allocate_scene_for_aura_like_cpp(
         &self,
         scene_id: u32,
         playback_flags: u32,
         scene_package_id: u32,
         encrypted: bool,
+        script_id: u32,
     ) -> Option<AllocatedSceneDeliveryLikeCpp> {
         let send_now = self.is_logged_in_like_cpp();
         self.core.with_owned_player_mut_like_cpp(|player| {
@@ -621,7 +623,9 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                 || gs.vehicle_seat_flags.is_some()
                 || gs.vehicle_seat_id.is_some()
                 || gs.transport.as_ref().is_some_and(|t| t.vehicle_id.is_some());
-            let transport_guid = if on_vehicle {
+            let ignore_transport =
+                (playback_flags & wow_entities::SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP) != 0;
+            let transport_guid = if on_vehicle || ignore_transport {
                 wow_core::ObjectGuid::EMPTY
             } else {
                 gs.transport
@@ -629,7 +633,13 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                     .map_or(wow_core::ObjectGuid::EMPTY, |t| t.guid)
             };
             let location = [pos.x, pos.y, pos.z, pos.orientation];
-            let scene_instance_id = gs.scenes.allocate_like_cpp(scene_id, playback_flags);
+            let scene_instance_id = gs.scenes.allocate_template_like_cpp(
+                scene_id,
+                playback_flags,
+                scene_package_id,
+                encrypted,
+                script_id,
+            );
             if send_now {
                 AllocatedSceneDeliveryLikeCpp::SendNow {
                     scene_instance_id,
@@ -650,6 +660,39 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                 AllocatedSceneDeliveryLikeCpp::QueuedDelayed(scene_instance_id)
             }
         })
+    }
+
+    /// Invoke C++ `ScriptMgr::OnSceneStart` / `SmartScene` strictly outside `MapManager`
+    /// (`SceneMgr.cpp:78`).
+    pub fn dispatch_scene_start_like_cpp(
+        &self,
+        catalogs: crate::session::SceneScriptCatalogViewLikeCpp<'_>,
+        scene_instance_id: u32,
+        scene_id: u32,
+        scene_package_id: u32,
+        playback_flags: u32,
+        encrypted: bool,
+        script_id: u32,
+    ) {
+        let Some(player_guid) = self.core.player_guid() else {
+            return;
+        };
+        let _ = crate::session::dispatch_scene_script_event_like_cpp(
+            self.core,
+            catalogs,
+            crate::session::global_scene_script_registry_like_cpp(),
+            &crate::session::SceneScriptEventLikeCpp {
+                kind: crate::session::SceneScriptEventKindLikeCpp::Start,
+                player_guid,
+                scene_instance_id,
+                scene_id,
+                scene_package_id,
+                playback_flags,
+                encrypted,
+                script_id,
+                trigger_name: None,
+            },
+        );
     }
 
     /// Cancel all active standalone scene instances matching `scene_id` on the owned

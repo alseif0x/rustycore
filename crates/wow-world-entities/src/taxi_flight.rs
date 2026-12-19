@@ -28,6 +28,7 @@ use wow_movement::{
     FlightMovementAction, FlightPathMovementGenerator, MoveSplineFlag, TaxiPathNode,
     TaxiPathSegment,
 };
+use wow_packet::ServerPacket;
 use wow_packet::packets::misc::{
     ActivateTaxiReply, ERR_TAXINOSUCHPATH_LIKE_CPP, ERR_TAXINOTENOUGHMONEY_LIKE_CPP,
     ERR_TAXINOTVISITED_LIKE_CPP, ERR_TAXIOK_LIKE_CPP, ERR_TAXIPLAYERBUSY_LIKE_CPP,
@@ -474,7 +475,9 @@ fn launch_flight_spline_from_segments_like_cpp(
     let teleport_flag = last_in_segment
         .is_some_and(|node| (node.flags & (TAXI_PATH_NODE_FLAG_TELEPORT as u32)) != 0);
     let current_node = PlayerTaxiFlightNodeLikeCpp {
-        map_id: last_in_segment.map(|n| n.continent_id).unwrap_or(map_id),
+        map_id: last_in_segment
+            .map(|n| n.continent_id)
+            .unwrap_or(map_id as u16),
         position: destination,
         teleport_flag,
     };
@@ -739,4 +742,143 @@ pub fn request_taxi_early_landing_like_cpp(hub: &mut HubMut<'_>) -> bool {
         return false;
     };
     launch_flight_spline_from_segments_like_cpp(hub, &route, &segments, mount_display_id, 1.0)
+}
+
+/// C++ `SMART_ACTION_ACTIVATE_TAXI` (`52`, `SmartScript.cpp:1767-1772`, `Player::ActivateTaxiPathTo`):
+/// activates a single `taxi_path_id` directly on a canonical `Player` and returns pre-serialized
+/// `(optional UpdateObject VALUES bytes, MonsterMove bytes)` so callers drop `MapManager` before
+/// pushing wire packets.
+pub fn activate_taxi_path_on_player_like_cpp(
+    player: &mut Player,
+    taxi_path_id: u32,
+    catalog: &TaxiNetworkCatalogLikeCpp,
+) -> Option<(Option<Vec<u8>>, Vec<u8>)> {
+    if taxi_path_id == 0 {
+        return None;
+    }
+    let raw_nodes = catalog.path_nodes_like_cpp(taxi_path_id);
+    if raw_nodes.len() < 2 {
+        return None;
+    }
+    let nodes: Vec<TaxiPathNode> = raw_nodes
+        .iter()
+        .map(|node| TaxiPathNode {
+            id: node.id,
+            path_id: node.path_id,
+            node_index: node.node_index,
+            continent_id: node.continent_id,
+            position: Position::new(node.loc.x, node.loc.y, node.loc.z, 0.0),
+            flags: node.flags as u32,
+            delay_ms: node.delay.saturating_mul(1000),
+            arrival_event_id: node.arrival_event_id,
+            departure_event_id: node.departure_event_id,
+        })
+        .collect();
+    let segments = [TaxiPathSegment::new(taxi_path_id, 0, nodes)];
+    let player_pos = player.unit().world().position();
+    let player_guid = player.guid();
+    let map_id = player.unit().world().map_id();
+
+    let mut generator = FlightPathMovementGenerator::new();
+    generator.load_path_from_segments_like_cpp(&segments, 1.0, 0);
+    let FlightMovementAction::Launch { launch, .. } = generator.initialize_like_cpp(player_pos)
+    else {
+        return None;
+    };
+    if launch.path.len() < 2 {
+        return None;
+    }
+
+    let mut total_dist = 0.0_f32;
+    for pair in launch.path.windows(2) {
+        let dx = pair[1].x - pair[0].x;
+        let dy = pair[1].y - pair[0].y;
+        let dz = pair[1].z - pair[0].z;
+        total_dist += (dx * dx + dy * dy + dz * dz).sqrt();
+    }
+    let velocity = launch.velocity.max(1.0);
+    let move_time_ms = ((total_dist / velocity) * 1000.0).round().max(1.0) as u32;
+    let destination = *launch.path.last()?;
+    let spline_id = next_taxi_spline_id();
+
+    let is_alliance = player_team_for_race_cpp(player.unit().data().race) == Team::Alliance;
+    let mount_display_id = if is_alliance {
+        FALLBACK_TAXI_MOUNT_DISPLAY_ALLIANCE
+    } else {
+        FALLBACK_TAXI_MOUNT_DISPLAY_HORDE
+    };
+
+    let gen_path = generator.path();
+    let last_in_segment = gen_path
+        .get((launch.path.len() - 2).min(gen_path.len().saturating_sub(1)))
+        .copied();
+    let teleport_flag = last_in_segment
+        .is_some_and(|node| (node.flags & (TAXI_PATH_NODE_FLAG_TELEPORT as u32)) != 0);
+    let current_node = PlayerTaxiFlightNodeLikeCpp {
+        map_id: last_in_segment
+            .map(|n| n.continent_id)
+            .unwrap_or(map_id as u16),
+        position: destination,
+        teleport_flag,
+    };
+    let node_after_teleport = if teleport_flag {
+        gen_path
+            .get(launch.path.len() - 1)
+            .map(|next| PlayerTaxiFlightNodeLikeCpp {
+                map_id: next.continent_id,
+                position: next.position,
+                teleport_flag: false,
+            })
+    } else {
+        None
+    };
+
+    let taxi_flags = launch.set_unit_flags;
+    let taxi_unit_flags = UnitFlags::from_bits_retain(taxi_flags);
+    let before_flags = player.unit().unit_flags_like_cpp();
+    let before_mount = player.unit().data().mount_display_id.max(0) as u32;
+    let after_flags = before_flags | taxi_unit_flags;
+    player.unit_mut().set_unit_flags_like_cpp(after_flags);
+    player.unit_mut().set_mount_display_id(mount_display_id);
+    let after_mount = player.unit().data().mount_display_id.max(0) as u32;
+
+    let taxi = &mut player.gameplay_state_mut().taxi;
+    taxi.begin_taxi_flight_like_cpp(current_node, node_after_teleport);
+    taxi.set_active_spline_id_like_cpp(Some(spline_id));
+    taxi.set_taxi_cleanup_state_like_cpp(taxi_flags, true);
+
+    let mut delta = Player::new(None, false);
+    delta.unit_mut().set_unit_flags_like_cpp(before_flags);
+    delta.unit_mut().set_mount_display_id(before_mount);
+    delta.clear_data_changes();
+    delta.unit_mut().set_unit_flags_like_cpp(after_flags);
+    delta.unit_mut().set_mount_display_id(after_mount);
+    let values_bytes = wow_world_core::entity_update_bridge::player_values_update_to_update_object(
+        player_guid,
+        map_id as u16,
+        &delta.values_update(true),
+    )
+    .map(|pkt| pkt.to_bytes());
+
+    let spline_flags =
+        (MoveSplineFlag::FLYING | MoveSplineFlag::CATMULLROM | MoveSplineFlag::UNCOMPRESSED_PATH)
+            .bits();
+    let monster_move_bytes = MonsterMove {
+        mover_guid: player_guid,
+        current_pos: player_pos,
+        spline: MovementMonsterSpline {
+            id: spline_id,
+            destination,
+            movement: MovementSpline {
+                flags: spline_flags,
+                move_time: move_time_ms,
+                points: launch.path[1..].to_vec(),
+                ..MovementSpline::default()
+            },
+            ..MovementMonsterSpline::default()
+        },
+    }
+    .to_bytes();
+
+    Some((values_bytes, monster_move_bytes))
 }

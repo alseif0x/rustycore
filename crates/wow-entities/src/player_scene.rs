@@ -11,25 +11,37 @@
 
 use wow_core::ObjectGuid;
 
+/// C++ `SceneFlag::PlayerNonInteractablePhased` (`SceneDefines.h:25`).
+pub const SCENE_FLAG_PLAYER_NON_INTERACTABLE_PHASED_LIKE_CPP: u32 = 0x01;
 /// C++ `SceneFlag::FadeToBlackscreenOnComplete` (`SceneDefines.h:26`).
 pub const SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP: u32 = 0x02;
 /// C++ `SceneFlag::NotCancelable` (`SceneDefines.h:27`).
 pub const SCENE_FLAG_NOT_CANCELABLE_LIKE_CPP: u32 = 0x04;
 /// C++ `SceneFlag::FadeToBlackscreenOnCancel` (`SceneDefines.h:28`).
 pub const SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP: u32 = 0x08;
+/// C++ `SceneFlag::IgnoreTransport` (`SceneDefines.h:30`).
+pub const SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP: u32 = 0x20;
 
 /// Outcome of `SceneMgr::OnSceneComplete` / `SceneMgr::OnSceneCancel` (`SceneMgr.cpp:117-161`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlayerSceneEndOutcomeLikeCpp {
     pub scene_id: u32,
+    pub scene_package_id: u32,
+    pub playback_flags: u32,
+    pub encrypted: bool,
+    pub script_id: u32,
     pub send_cancel_scene: bool,
 }
 
+/// Active standalone scene template copy (`SceneMgr::_scenesByInstance`, `SceneMgr.h:69`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ActivePlayerSceneLikeCpp {
-    scene_instance_id: u32,
-    scene_id: u32,
-    playback_flags: u32,
+pub struct ActivePlayerSceneLikeCpp {
+    pub scene_instance_id: u32,
+    pub scene_id: u32,
+    pub playback_flags: u32,
+    pub scene_package_id: u32,
+    pub encrypted: bool,
+    pub script_id: u32,
 }
 
 /// Queued `SMSG_PLAY_SCENE` payload awaiting `SceneMgr::TriggerDelayedScenes`
@@ -57,6 +69,19 @@ impl PlayerSceneStateLikeCpp {
     /// Allocate the next 1-based `scene_instance_id` and record an active scene
     /// (`SceneMgr::PlaySceneByTemplate`, `SceneMgr.cpp:36-81`).
     pub fn allocate_like_cpp(&mut self, scene_id: u32, playback_flags: u32) -> u32 {
+        self.allocate_template_like_cpp(scene_id, playback_flags, 0, false, 0)
+    }
+
+    /// Allocate the next 1-based `scene_instance_id` and record the full `SceneTemplate`
+    /// snapshot (`SceneMgr::PlaySceneByTemplate`, `SceneMgr.cpp:36-81`).
+    pub fn allocate_template_like_cpp(
+        &mut self,
+        scene_id: u32,
+        playback_flags: u32,
+        scene_package_id: u32,
+        encrypted: bool,
+        script_id: u32,
+    ) -> u32 {
         let mut next = self.next_instance_id.wrapping_add(1);
         if next == 0 {
             next = 1;
@@ -66,8 +91,16 @@ impl PlayerSceneStateLikeCpp {
             scene_instance_id: next,
             scene_id,
             playback_flags,
+            scene_package_id,
+            encrypted,
+            script_id,
         });
         next
+    }
+
+    /// Allocate a synthetic package-only scene (`SceneMgr::PlaySceneByPackageId`, `SceneMgr.cpp:83-93`).
+    pub fn allocate_by_package_like_cpp(&mut self, scene_package_id: u32, playback_flags: u32) -> u32 {
+        self.allocate_template_like_cpp(0, playback_flags, scene_package_id, false, 0)
     }
 
     /// Returns `true` if `scene_instance_id` is currently active.
@@ -78,10 +111,44 @@ impl PlayerSceneStateLikeCpp {
             .any(|s| s.scene_instance_id == scene_instance_id)
     }
 
+    /// C++ `SceneMgr::HasScene(sceneInstanceId, sceneScriptPackageId)` (`SceneMgr.cpp:163-171`).
+    #[must_use]
+    pub fn has_scene_with_package_like_cpp(
+        &self,
+        scene_instance_id: u32,
+        scene_package_id: u32,
+    ) -> bool {
+        self.active.iter().any(|s| {
+            s.scene_instance_id == scene_instance_id
+                && (scene_package_id == 0 || s.scene_package_id == scene_package_id)
+        })
+    }
+
+    /// C++ `SceneMgr::GetSceneTemplateFromInstanceId` (`SceneMgr.cpp:220-228`).
+    #[must_use]
+    pub fn get_scene_like_cpp(&self, scene_instance_id: u32) -> Option<ActivePlayerSceneLikeCpp> {
+        self.active
+            .iter()
+            .copied()
+            .find(|s| s.scene_instance_id == scene_instance_id)
+    }
+
     /// Returns the number of active standalone scenes.
     #[must_use]
     pub fn active_count_like_cpp(&self) -> usize {
         self.active.len()
+    }
+
+    /// C++ `SceneMgr::GetActiveSceneCount(sceneScriptPackageId)` (`SceneMgr.cpp:230-239`).
+    #[must_use]
+    pub fn active_count_by_package_like_cpp(&self, scene_package_id: u32) -> usize {
+        if scene_package_id == 0 {
+            return self.active.len();
+        }
+        self.active
+            .iter()
+            .filter(|s| s.scene_package_id == scene_package_id)
+            .count()
     }
 
     /// Iterate over currently active standalone `scene_id`s (for `CONDITION_ACTIVE_SCENE`).
@@ -127,6 +194,26 @@ impl PlayerSceneStateLikeCpp {
         removed
     }
 
+    /// Server-side `SceneMgr::CancelSceneByPackageId` (`SceneMgr.cpp:190-200`):
+    /// removes all active instances matching `scene_package_id` (plus matching `_delayedScenes`)
+    /// and returns their instance IDs.
+    pub fn cancel_by_package_id_like_cpp(&mut self, scene_package_id: u32) -> Vec<u32> {
+        let mut removed = Vec::new();
+        self.active.retain(|entry| {
+            if entry.scene_package_id == scene_package_id {
+                removed.push(entry.scene_instance_id);
+                false
+            } else {
+                true
+            }
+        });
+        if !removed.is_empty() {
+            self.delayed
+                .retain(|d| !removed.contains(&d.scene_instance_id));
+        }
+        removed
+    }
+
     /// Client-initiated `SceneMgr::OnSceneComplete` (`SceneMgr.cpp:142-161`).
     /// Returns `None` if `scene_instance_id` is not active.
     pub fn complete_like_cpp(
@@ -140,6 +227,10 @@ impl PlayerSceneStateLikeCpp {
         let entry = self.active.remove(pos);
         Some(PlayerSceneEndOutcomeLikeCpp {
             scene_id: entry.scene_id,
+            scene_package_id: entry.scene_package_id,
+            playback_flags: entry.playback_flags,
+            encrypted: entry.encrypted,
+            script_id: entry.script_id,
             send_cancel_scene: entry.playback_flags
                 & SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_COMPLETE_LIKE_CPP
                 != 0,
@@ -162,6 +253,10 @@ impl PlayerSceneStateLikeCpp {
         let entry = self.active.remove(pos);
         Some(PlayerSceneEndOutcomeLikeCpp {
             scene_id: entry.scene_id,
+            scene_package_id: entry.scene_package_id,
+            playback_flags: entry.playback_flags,
+            encrypted: entry.encrypted,
+            script_id: entry.script_id,
             send_cancel_scene: entry.playback_flags
                 & SCENE_FLAG_FADE_TO_BLACKSCREEN_ON_CANCEL_LIKE_CPP
                 != 0,
