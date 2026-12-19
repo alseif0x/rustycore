@@ -560,6 +560,44 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!(s.unit_flags2.contains(UnitFlags2::COMPREHEND_LANG));
     assert!(s.unit_flags3.contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE));
 
+    // Batch 26 (P2.115): active C++ invisibility-detect, effect/state immunity,
+    // creature tracking, stealth-level, combat-rating, and faction-override auras.
+    assert_eq!(
+        (
+            s.invisibility_detect_bonus,
+            s.has_effect_immunity,
+            s.has_state_immunity,
+            s.tracks_creatures,
+            s.stealth_level_bonus,
+            s.rating_flat_bonus,
+            s.overrides_faction,
+        ),
+        (0, false, false, false, 0, 0, false)
+    );
+    assert!((s.rating_pct_multiplier - 1.0_f32).abs() < 1e-6);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_INVISIBILITY_DETECT, 30);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_EFFECT_IMMUNITY, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_STATE_IMMUNITY, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_TRACK_CREATURES, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STEALTH_LEVEL, 15);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RATING, 120);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_FACTION, 0);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RATING_PCT, 20);
+    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RATING_PCT, -50);
+    assert_eq!(
+        (
+            s.invisibility_detect_bonus,
+            s.has_effect_immunity,
+            s.has_state_immunity,
+            s.tracks_creatures,
+            s.stealth_level_bonus,
+            s.rating_flat_bonus,
+            s.overrides_faction,
+        ),
+        (30, true, true, true, 15, 120, true)
+    );
+    assert!((s.rating_pct_multiplier - 0.60_f32).abs() < 1e-5);
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

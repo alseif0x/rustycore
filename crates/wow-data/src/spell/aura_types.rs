@@ -557,3 +557,21 @@ pub const SPELL_AURA_COSMETIC_MOUNTED: i32 = 487;
 pub const SPELL_AURA_MOD_ALTERNATIVE_DEFAULT_LANGUAGE: i32 = 489;
 /// C++ `AuraType::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER` (`SpellAuraDefines.h:599`).
 pub const SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER: i32 = 504;
+/// C++ `AuraType::SPELL_AURA_MOD_INVISIBILITY_DETECT` (`SpellAuraDefines.h:114`).
+pub const SPELL_AURA_MOD_INVISIBILITY_DETECT: i32 = 19;
+/// C++ `AuraType::SPELL_AURA_EFFECT_IMMUNITY` (`SpellAuraDefines.h:132`).
+pub const SPELL_AURA_EFFECT_IMMUNITY: i32 = 37;
+/// C++ `AuraType::SPELL_AURA_STATE_IMMUNITY` (`SpellAuraDefines.h:133`).
+pub const SPELL_AURA_STATE_IMMUNITY: i32 = 38;
+/// C++ `AuraType::SPELL_AURA_TRACK_CREATURES` (`SpellAuraDefines.h:139`).
+pub const SPELL_AURA_TRACK_CREATURES: i32 = 44;
+/// C++ `AuraType::SPELL_AURA_MOD_STEALTH_LEVEL` (`SpellAuraDefines.h:249`).
+pub const SPELL_AURA_MOD_STEALTH_LEVEL: i32 = 154;
+/// C++ `AuraType::SPELL_AURA_MOD_RATING` (`SpellAuraDefines.h:284`).
+pub const SPELL_AURA_MOD_RATING: i32 = 189;
+/// C++ `AuraType::SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING` (`SpellAuraDefines.h:293`).
+pub const SPELL_AURA_MOD_COMBAT_RATING_FROM_COMBAT_RATING: i32 = 198;
+/// C++ `AuraType::SPELL_AURA_MOD_FACTION` (`SpellAuraDefines.h:338`).
+pub const SPELL_AURA_MOD_FACTION: i32 = 243;
+/// C++ `AuraType::SPELL_AURA_MOD_RATING_PCT` (`SpellAuraDefines.h:500`).
+pub const SPELL_AURA_MOD_RATING_PCT: i32 = 405;

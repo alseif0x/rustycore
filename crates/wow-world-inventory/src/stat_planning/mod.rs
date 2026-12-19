@@ -35,16 +35,27 @@ pub fn plan_player_stats(
         .gear_override()
         .cloned()
         .unwrap_or_else(|| gear_from_bonuses(facts.item_bonuses()));
+    let effective_combat_ratings = facts
+        .aura_view()
+        .effective_combat_ratings_like_cpp(&gear.combat_ratings);
     let projection = projection::project(
         facts,
         catalogs,
         &gear,
+        &effective_combat_ratings,
         race,
         class,
         level,
         request.damage_pct_operation(),
     )?;
-    let effective = equipment::effective_stats(facts, catalogs, &gear, projection, level);
+    let effective = equipment::effective_stats(
+        facts,
+        catalogs,
+        &gear,
+        &effective_combat_ratings,
+        projection,
+        level,
+    );
     Some(PlayerStatComputation {
         gear,
         projection,
@@ -85,4 +96,170 @@ pub(super) fn gear_from_bonuses(
     gear.weapon_damage = bonuses.weapon_damage;
     gear.base_attack_time = bonuses.base_attack_time;
     gear
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+    use wow_core::ObjectGuid;
+    use wow_data::character_progression::{ChrClassesEntry, ChrClassesStore};
+    use wow_data::spell::aura_types::{
+        SPELL_AURA_MOD_BASE_RESISTANCE_PCT, SPELL_AURA_MOD_BONUS_ARMOR,
+        SPELL_AURA_MOD_BONUS_ARMOR_PCT, SPELL_AURA_MOD_RATING, SPELL_AURA_MOD_RATING_PCT,
+    };
+    use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
+    use wow_data::{
+        CombatRatingsEntryLikeCpp, CombatRatingsGameTableLikeCpp, PlayerLevelStats,
+        PlayerStatsStore, SpellEffectInfo, SpellInfo, SpellStore, StatsLimitsLikeCpp,
+    };
+    use wow_entities::{AuraApplicationLikeCpp, Player, RepresentedAuraEffectAmountLikeCpp};
+    use wow_world_core::session::PlayerStatAuraCatalogs;
+
+    #[test]
+    fn plan_player_stats_applies_rating_auras_and_mod_bonus_armor_like_cpp() {
+        let mut player = Player::new(Some(1), false);
+        let guid = ObjectGuid::create_player(1, 115_001);
+        player.unit_mut().world_mut().object_mut().create(guid);
+        player.unit_mut().set_race(1);
+        player.unit_mut().set_class(1);
+        player.unit_mut().set_level(1);
+
+        let mk_spell = |spell_id: i32, aura_type: i32, misc1: i32, bp: i32| SpellInfo {
+            spell_id,
+            cast_time_ms: 0,
+            cooldown_ms: 0,
+            recovery_time_ms: 0,
+            effect_type: SPELL_EFFECT_APPLY_AURA,
+            effect_base_points: bp,
+            effect_bonus_coefficient: 0.0,
+            aura_type: Some(aura_type),
+            display_flags: 0,
+            requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: vec![SpellEffectInfo {
+                effect_index: 0,
+                effect: SPELL_EFFECT_APPLY_AURA,
+                effect_aura: aura_type,
+                effect_misc_value_1: misc1,
+                effect_base_points: bp,
+                ..Default::default()
+            }],
+        };
+        let mk_aura = |slot: u8, spell_id: i32, bp: i32| AuraApplicationLikeCpp {
+            spell_id,
+            difficulty_id: 0,
+            caster_guid: guid,
+            slot,
+            duration_total: 60_000,
+            duration_remaining: 60_000,
+            stack_count: 1,
+            aura_flags: 1,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: bp,
+            represented_effect_amounts: vec![RepresentedAuraEffectAmountLikeCpp {
+                effect_index: 0,
+                amount: bp,
+            }],
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: Instant::now(),
+        };
+
+        let mut spells = SpellStore::new();
+        // +50 flat Hit Melee (CR 5), +20% Hit Melee (CR 5).
+        spells.insert(701, mk_spell(701, SPELL_AURA_MOD_RATING, 1 << 5, 50));
+        spells.insert(702, mk_spell(702, SPELL_AURA_MOD_RATING_PCT, 1 << 5, 20));
+        // +200 MOD_BONUS_ARMOR (BASE_VALUE), +50% BASE_RESISTANCE_PCT (normal school 1), +10% BONUS_ARMOR_PCT.
+        spells.insert(703, mk_spell(703, SPELL_AURA_MOD_BONUS_ARMOR, 0, 200));
+        spells.insert(704, mk_spell(704, SPELL_AURA_MOD_BASE_RESISTANCE_PCT, 1, 50));
+        spells.insert(705, mk_spell(705, SPELL_AURA_MOD_BONUS_ARMOR_PCT, 0, 10));
+
+        player.insert_player_visible_aura_like_cpp(mk_aura(0, 701, 50));
+        player.insert_player_visible_aura_like_cpp(mk_aura(1, 702, 20));
+        player.insert_player_visible_aura_like_cpp(mk_aura(2, 703, 200));
+        player.insert_player_visible_aura_like_cpp(mk_aura(3, 704, 50));
+        player.insert_player_visible_aura_like_cpp(mk_aura(4, 705, 10));
+
+        let stats_store = PlayerStatsStore::from_entries([(
+            (1, 1, 1),
+            PlayerLevelStats {
+                strength: 100,
+                agility: 50,
+                stamina: 100,
+                intellect: 30,
+                spirit: 30,
+                base_mana: 0,
+            },
+        )]);
+        let classes = ChrClassesStore::from_entries([ChrClassesEntry {
+            id: 1,
+            name: String::new(),
+            filename: String::new(),
+            name_male: String::new(),
+            name_female: String::new(),
+            pet_name_token: String::new(),
+            create_screen_file_data_id: 0,
+            select_screen_file_data_id: 0,
+            icon_file_data_id: 0,
+            low_res_screen_file_data_id: 0,
+            flags: 0,
+            starting_level: 1,
+            armor_type_mask: 0,
+            cinematic_sequence_id: 0,
+            default_spec: 0,
+            has_strength_attack_bonus: 1,
+            primary_stat_priority: 0,
+            display_power: 1,
+            ranged_attack_power_per_agility: 1,
+            attack_power_per_agility: 0,
+            attack_power_per_strength: 2,
+            spell_class_set: 0,
+            roles_mask: 0,
+            damage_bonus_stat: 0,
+            has_relic_slot: 0,
+        }]);
+        let mut cr_cols = [1.0_f32; CombatRatingsGameTableLikeCpp::VALUE_COLUMN_COUNT];
+        cr_cols[CombatRatingsEntryLikeCpp::HIT_MELEE] = 10.0; // 10 rating = 1% melee hit
+        let cr_table = CombatRatingsGameTableLikeCpp::from_rows([
+            CombatRatingsEntryLikeCpp::from_columns(cr_cols),
+        ]);
+
+        let races = wow_data::character_progression::ChrRacesStore::from_entries([]);
+        let aura_catalogs =
+            PlayerStatAuraCatalogs::new(&spells, None, Some(&races), None, None, None);
+        let facts = PlayerStatFacts::from_player(&player, aura_catalogs).expect("facts");
+        let catalogs = PlayerStatCatalogs::from_refs(
+            Some(&stats_store),
+            Some(&classes),
+            Some(&cr_table),
+            None,
+            Some(aura_catalogs),
+            None,
+            None,
+            None,
+            None,
+            None,
+            StatsLimitsLikeCpp::default(),
+        );
+        let mut gear = RepresentedPlayerGearStatsLikeCpp::default();
+        gear.combat_ratings[5] = 100; // (100 + 50) * 1.2 = 180 rating -> 18.0% hit + 7.5% base = 25.5%
+        gear.armor = 100; // BASE_VALUE = 100 + 200 = 300; * 1.5 = 450; + agi(50)*2 = 550; * 1.1 = 605.
+        let req = PlayerStatComputationRequest::new(None, Some(&gear));
+        let computed = plan_player_stats(&facts, &catalogs, &req).expect("computed stats");
+
+        assert_eq!(computed.effective.combat_ratings[5], 180);
+        assert!(
+            (computed.effective.melee_hit_chance_pct - 25.5_f32).abs() < 1e-4,
+            "got {}",
+            computed.effective.melee_hit_chance_pct
+        );
+        // If MOD_BONUS_ARMOR were added after BASE_PCT, armor would be (100*1.5 + 100 + 200)*1.1 = 495 instead of 605.
+        assert_eq!(computed.projection.armor, 605);
+        assert_eq!(computed.effective.armor, 605);
+    }
 }

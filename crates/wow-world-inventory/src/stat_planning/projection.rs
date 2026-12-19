@@ -17,6 +17,7 @@ pub(super) fn project(
     facts: &PlayerStatFacts<'_>,
     catalogs: &PlayerStatCatalogs<'_>,
     gear: &RepresentedPlayerGearStatsLikeCpp,
+    effective_combat_ratings: &[i32; 32],
     race: u8,
     class: u8,
     level: u8,
@@ -26,7 +27,8 @@ pub(super) fn project(
     let (attack_power_per_strength, attack_power_per_agility, ranged_attack_power_per_agility) =
         catalogs.player_class_attack_power_coefficients(class)?;
     let rating_bonuses = std::array::from_fn(|index| {
-        gear.combat_ratings[index] as f32 * catalogs.combat_rating_multiplier(level, index as u32)
+        effective_combat_ratings[index] as f32
+            * catalogs.combat_rating_multiplier(level, index as u32)
     });
     let aura = facts.aura_view();
     let spell_bonus =
@@ -80,7 +82,12 @@ pub(super) fn project(
             wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_POWER_PCT,
             wow_constants::PowerType::Mana as i32,
         ),
-        gear_armor: gear.armor,
+        // C++ `AuraEffect::HandleModBonusArmor` (`SpellAuraEffects.cpp:3732`, `StatSystem.cpp:255`)
+        // adds `SPELL_AURA_MOD_BONUS_ARMOR` (`465`) to `UNIT_MOD_ARMOR` `BASE_VALUE` before `BASE_PCT`.
+        gear_armor: gear.armor.saturating_add(
+            aura.total_aura_modifier(wow_data::spell::aura_types::SPELL_AURA_MOD_BONUS_ARMOR)
+                as i32,
+        ),
         armor_base_pct: aura.resistance_aura_multiplier(
             wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_RESISTANCE_PCT,
             SPELL_SCHOOL_MASK_NORMAL_LIKE_CPP,
