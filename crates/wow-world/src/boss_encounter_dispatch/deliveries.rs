@@ -14,12 +14,15 @@ use wow_data::progression_rewards::QuestMoneyRewardStore;
 use wow_data::quest::QuestStore;
 use wow_data::quest_xp::QuestXpStore;
 use wow_data::{
-    DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp, MapDifficultyStore, MapStore,
-    SpellStore,
+    BroadcastTextStore, DifficultyStore, DungeonEncounterStore, LfgDungeonStoreLikeCpp,
+    MapDifficultyStore, MapStore, SpellStore,
 };
 use wow_instances::{InstanceLockMgr, combat_resurrection_charge_interval_like_cpp};
 use wow_packet::ServerPacket;
-use wow_packet::packets::instance::{BossKill, InstanceEncounterEnd, InstanceEncounterStart};
+use wow_packet::packets::instance::{
+    BossKill, InstanceEncounterEnd, InstanceEncounterGainCombatResurrectionCharge,
+    InstanceEncounterStart,
+};
 use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::packets::spell::ClearCooldowns;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
@@ -35,8 +38,10 @@ use wow_world_instances::lfg_manager::{
     LfgQueueManagerLikeCpp, active_global_lfg_run_group_for_player_like_cpp,
 };
 use wow_world_instances::{
+    instance_script_advance_combat_resurrections_like_cpp,
     instance_script_apply_smart_inst_data_with_door_guids_like_cpp,
     instance_script_award_criteria_on_map_like_cpp,
+    instance_script_grant_due_combat_resurrections_like_cpp,
     instance_script_initialize_combat_resurrections_like_cpp,
     instance_script_register_for_map_like_cpp,
     instance_script_set_guid_data_like_cpp, instance_script_trigger_game_event_like_cpp,
@@ -76,6 +81,7 @@ pub struct BossEncounterLfgContextLikeCpp {
 pub struct BossEncounterPostLifecycleConfigLikeCpp {
     pub encounter_lock: Option<BossEncounterLockContextLikeCpp>,
     pub lfg: Option<BossEncounterLfgContextLikeCpp>,
+    pub guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
 }
 
 pub(super) fn drain_smart_triggered_game_events_like_cpp(
@@ -212,6 +218,7 @@ pub(super) fn process_completed_encounters_like_cpp(
     manager: &SharedCanonicalMapManager,
     completed: &[(u16, u32, u32)],
     catalog: Option<&CriteriaTreeCatalogLikeCpp>,
+    broadcast_texts: Option<&BroadcastTextStore>,
     config: &BossEncounterPostLifecycleConfigLikeCpp,
     lfg_group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
@@ -299,6 +306,8 @@ pub(super) fn process_completed_encounters_like_cpp(
                 push_encounter_achievement_deliveries_like_cpp(
                     manager,
                     Some(catalog),
+                    broadcast_texts,
+                    config.guild_registry.as_deref(),
                     recipients,
                     &awarded,
                     virtual_realm,
@@ -414,6 +423,8 @@ pub(super) fn process_completed_encounters_like_cpp(
                     push_encounter_achievement_deliveries_like_cpp(
                         manager,
                         catalog,
+                        broadcast_texts,
+                        config.guild_registry.as_deref(),
                         recipients,
                         &stranger_awarded,
                         virtual_realm,
@@ -728,3 +739,58 @@ pub(super) fn push_instance_encounter_end_deliveries_like_cpp(
     }
 }
 
+/// Non-nesting combat-resurrection recharge tick (`InstanceScript::UpdateCombatResurrection`,
+/// `InstanceScript.cpp:897-927`, `Map.cpp:2923-2924`). Skips both `MapManager` and recipient
+/// snapshotting whenever no started timer expires in `diff_ms`.
+pub(super) fn tick_combat_resurrections_like_cpp<'a>(
+    manager: &SharedCanonicalMapManager,
+    diff_ms: u32,
+    get_recipients: impl FnOnce() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let due = instance_script_advance_combat_resurrections_like_cpp(diff_ms);
+    if due.is_empty() {
+        return;
+    }
+    let with_counts: Vec<(u16, u32, u32)> = if let Ok(map_guard) = manager.lock() {
+        due.into_iter()
+            .map(|(map_id, instance_id)| {
+                let count = map_guard
+                    .find_map(u32::from(map_id), instance_id)
+                    .map_or(0, |entry| {
+                        entry
+                            .map()
+                            .typed_combat_unit_guids_like_cpp()
+                            .into_iter()
+                            .filter(ObjectGuid::is_player)
+                            .count() as u32
+                    });
+                (map_id, instance_id, count)
+            })
+            .collect()
+    } else {
+        due.into_iter().map(|(m, i)| (m, i, 0)).collect()
+    };
+    let granted = instance_script_grant_due_combat_resurrections_like_cpp(diff_ms, &with_counts);
+    if granted.is_empty() {
+        return;
+    }
+    let recipients = get_recipients();
+    for (map_id, instance_id, charges, recovery_ms) in granted {
+        let bytes = InstanceEncounterGainCombatResurrectionCharge {
+            in_combat_res_count: i32::from(charges),
+            combat_res_charge_recovery: recovery_ms,
+        }
+        .to_bytes();
+        for r in recipients {
+            if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration,
+                    packet_bytes: bytes.clone(),
+                    realm: false,
+                });
+            }
+        }
+    }
+}

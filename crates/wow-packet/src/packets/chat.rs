@@ -661,19 +661,30 @@ pub struct ChatPkt {
     pub virtual_realm: u32,
 }
 
-impl ServerPacket for ChatPkt {
-    const OPCODE: ServerOpcodes = ServerOpcodes::Chat;
+impl ChatPkt {
+    /// Serialize `SMSG_CHAT` with explicit `achievement_id` and `sender_guild_guid`
+    /// (`ChatPackets.cpp:120-212`), used by `CHAT_MSG_ACHIEVEMENT` / `CHAT_MSG_GUILD_ACHIEVEMENT`.
+    #[must_use]
+    pub fn to_bytes_with_achievement_like_cpp(
+        &self,
+        achievement_id: u32,
+        sender_guild_guid: ObjectGuid,
+    ) -> Vec<u8> {
+        let mut pkt = WorldPacket::new_server(ServerOpcodes::Chat);
+        self.write_inner(&mut pkt, achievement_id as i32, sender_guild_guid);
+        pkt.into_data()
+    }
 
-    fn write(&self, pkt: &mut WorldPacket) {
+    fn write_inner(&self, pkt: &mut WorldPacket, achievement_id: i32, sender_guild_guid: ObjectGuid) {
         pkt.write_uint8(self.msg_type as u8);
         pkt.write_uint32(self.language);
         pkt.write_packed_guid(&self.sender_guid);
-        pkt.write_packed_guid(&ObjectGuid::EMPTY); // sender_guild_guid
+        pkt.write_packed_guid(&sender_guild_guid); // sender_guild_guid
         pkt.write_packed_guid(&ObjectGuid::EMPTY); // sender_account_guid
         pkt.write_packed_guid(&self.target_guid);
         pkt.write_uint32(self.virtual_realm); // target_virtual_address
         pkt.write_uint32(self.virtual_realm); // sender_virtual_address
-        pkt.write_int32(0i32); // achievement_id
+        pkt.write_int32(achievement_id); // achievement_id
         // C++ writes DisplayTime and SpellID as scalar fields before the bit-packed
         // string lengths and 15-bit ChatFlags.
         pkt.write_float(0.0f32); // display_time
@@ -702,6 +713,14 @@ impl ServerPacket for ChatPkt {
         pkt.write_string(&self.prefix);
         pkt.write_string(&self.channel);
         pkt.write_string(&self.text);
+    }
+}
+
+impl ServerPacket for ChatPkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::Chat;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.write_inner(pkt, 0, ObjectGuid::EMPTY);
     }
 }
 

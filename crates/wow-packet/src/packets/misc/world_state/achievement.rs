@@ -137,6 +137,30 @@ impl ServerPacket for AchievementEarned {
     }
 }
 
+/// C++ `WorldPackets::Achievement::BroadcastAchievement` (`SMSG_BROADCAST_ACHIEVEMENT`,
+/// `0x2BBC`, `AchievementPackets.h:155-166`, `AchievementPackets.cpp:144-153`,
+/// `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastAchievement {
+    pub name: String,
+    pub player_guid: ObjectGuid,
+    pub achievement_id: u32,
+    pub guild_achievement: bool,
+}
+
+impl ServerPacket for BroadcastAchievement {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BroadcastAchievement;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_bits(self.name.len() as u32, 7);
+        pkt.write_bit(self.guild_achievement);
+        pkt.flush_bits();
+        pkt.write_packed_guid(&self.player_guid);
+        pkt.write_uint32(self.achievement_id);
+        pkt.write_string(&self.name);
+    }
+}
+
 /// C++ `WorldPackets::Achievement::AllAccountCriteria` (`SMSG_ALL_ACCOUNT_CRITERIA`, `0x2571`,
 /// `AchievementPackets.cpp:72-79`).
 #[derive(Default, Clone, Debug)]
@@ -496,5 +520,31 @@ mod tests {
         assert_eq!(u32::from_le_bytes(timed[20..24].try_into().unwrap()), 1);
         assert_eq!(u32::from_le_bytes(timed[24..28].try_into().unwrap()), 0x0102_0304);
         assert_eq!(i64::from_le_bytes(timed[28..36].try_into().unwrap()), 15);
+    }
+
+    #[test]
+    fn broadcast_achievement_matches_cpp_343_wire_layout() {
+        let player_guid = ObjectGuid::create_player(1, 42);
+        let bytes = BroadcastAchievement {
+            name: "Arthas".to_string(),
+            player_guid,
+            achievement_id: 4576,
+            guild_achievement: true,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([bytes[0], bytes[1]]),
+            ServerOpcodes::BroadcastAchievement as u16
+        );
+        let mut r = WorldPacket::from_bytes(&bytes[2..]);
+        let len = r.read_bits(7).unwrap();
+        let is_guild = r.read_bit().unwrap();
+        r.reset_bits();
+        assert_eq!(len, 6);
+        assert!(is_guild);
+        assert_eq!(r.read_packed_guid().unwrap(), player_guid);
+        assert_eq!(r.read_uint32().unwrap(), 4576);
+        assert_eq!(r.read_string(len as usize).unwrap(), "Arthas");
+        assert!(r.is_empty());
     }
 }

@@ -524,3 +524,48 @@ fn chat_pkt_writes_display_time_spell_id_before_bitpacked_chat_flags_like_cpp() 
     assert_eq!(reader.read_string(5).unwrap(), "hello");
     assert!(reader.is_empty());
 }
+
+#[test]
+fn chat_pkt_to_bytes_with_achievement_sets_guild_and_achievement_id() {
+    let sender = ObjectGuid::create_player(1, 7);
+    let guild = ObjectGuid::create_guild(wow_core::guid::HighGuid::Guild, 1, 99);
+    let pkt = ChatPkt {
+        msg_type: ChatMsg::GuildAchievement,
+        language: 0,
+        sender_guid: sender,
+        sender_name: String::new(),
+        target_guid: sender,
+        target_name: String::new(),
+        prefix: String::new(),
+        channel: String::new(),
+        text: "earned %s".to_string(),
+        virtual_realm: 42,
+    };
+    let bytes = pkt.to_bytes_with_achievement_like_cpp(578, guild);
+    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), ServerOpcodes::Chat as u16);
+    let mut r = WorldPacket::from_bytes(&bytes[2..]);
+    assert_eq!(r.read_uint8().unwrap(), ChatMsg::GuildAchievement as u8);
+    assert_eq!(r.read_uint32().unwrap(), 0);
+    assert_eq!(r.read_packed_guid().unwrap(), sender);
+    assert_eq!(r.read_packed_guid().unwrap(), guild);
+    assert_eq!(r.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+    assert_eq!(r.read_packed_guid().unwrap(), sender);
+    assert_eq!(r.read_uint32().unwrap(), 42);
+    assert_eq!(r.read_uint32().unwrap(), 42);
+    assert_eq!(r.read_int32().unwrap(), 578);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_int32().unwrap(), 0);
+    assert_eq!(r.read_bits(11).unwrap(), 0);
+    assert_eq!(r.read_bits(11).unwrap(), 0);
+    assert_eq!(r.read_bits(5).unwrap(), 0);
+    assert_eq!(r.read_bits(7).unwrap(), 0);
+    assert_eq!(r.read_bits(12).unwrap(), 9);
+    assert_eq!(r.read_bits(15).unwrap(), 0);
+    assert!(!r.read_bit().unwrap());
+    assert!(!r.read_bit().unwrap());
+    assert!(!r.read_bit().unwrap());
+    assert!(!r.read_bit().unwrap());
+    r.flush_bits();
+    assert_eq!(r.read_string(9).unwrap(), "earned %s");
+    assert!(r.is_empty());
+}

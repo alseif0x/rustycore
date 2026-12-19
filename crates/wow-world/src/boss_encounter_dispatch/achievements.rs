@@ -9,28 +9,47 @@
 use std::collections::{HashMap, HashSet};
 
 use wow_core::ObjectGuid;
+use wow_core::guid::HighGuid;
+use wow_data::BroadcastTextStore;
 use wow_packet::ServerPacket;
+use wow_packet::packets::chat::{ChatMsg as WireChatMsg, ChatPkt};
 use wow_packet::packets::misc::{
-    AchievementEarned, AchievementProgress, CriteriaDeleted, CriteriaUpdate, EarnedAchievement,
+    AchievementEarned, AchievementProgress, BroadcastAchievement, CriteriaDeleted, CriteriaUpdate,
+    EarnedAchievement,
 };
+use wow_social::guild::GuildRegistry;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
-    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
+    ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP, ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP,
+    ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP, ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP,
     CriteriaTreeCatalogLikeCpp, SharedCanonicalMapManager,
 };
 use wow_world_creature::CreatureTextDeliveryLikeCpp;
 
-/// C++ `PlayerAchievementMgr::SendAchievementEarned` (`AchievementMgr.cpp:608-664`) for
-/// `SMSG_CRITERIA_UPDATE` (earner-only) and `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance):
-/// skips `ACHIEVEMENT_FLAG_HIDDEN`, restricts `ACHIEVEMENT_FLAG_TRACKING_FLAG` to the earner,
-/// and otherwise broadcasts `SMSG_ACHIEVEMENT_EARNED` to in-world same-map/instance, same-phase
-/// players within 2D `listen_range_say`. (`CHAT_MSG_ACHIEVEMENT`, `CHAT_MSG_GUILD_ACHIEVEMENT`,
-/// `SMSG_BROADCAST_ACHIEVEMENT`, and per-receiver timezone offsets remain deferred.)
+/// C++ `BROADCAST_TEXT_ACHIEVEMENT_EARNED = 29245` (`Language.h:23`).
+const BROADCAST_TEXT_ACHIEVEMENT_EARNED_LIKE_CPP: u32 = 29_245;
+
+/// C++ `PlayerAchievementMgr::SendAchievementEarned` (`AchievementMgr.cpp:608-664`):
+/// 1. `SMSG_CRITERIA_UPDATE` (earner-only, instance).
+/// 2. Skip `ACHIEVEMENT_FLAG_HIDDEN`.
+/// 3. If not `ACHIEVEMENT_FLAG_TRACKING_FLAG`:
+///    - Guild chat (`CHAT_MSG_GUILD_ACHIEVEMENT` `0x2F`, `realm: true`, excludes earner).
+///    - If `REALM_FIRST_KILL | REALM_FIRST_REACH`: global `SMSG_BROADCAST_ACHIEVEMENT` (`0x2BBC`,
+///      `realm: true`, includes earner); else nearby same-phase `CHAT_MSG_ACHIEVEMENT` (`0x2E`,
+///      `realm: true`, includes earner) within 2D `listen_range_say`.
+/// 4. `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance): earner-only for `TRACKING_FLAG`, else
+///    nearby same-phase within 2D `listen_range_say`.
+///
+/// Recorded boundaries: skips mid-transfer sessions with `!is_in_world`, uses single server-locale
+/// `BroadcastTextStore` (`ChatTextBuilder.cpp:29-60`), omits `sender_account_guid`, checks 2D
+/// distance, and uses UTC offset `0` (no per-receiver timezone offset on recipients).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn push_encounter_achievement_deliveries_like_cpp(
     manager: &SharedCanonicalMapManager,
     catalog: Option<&CriteriaTreeCatalogLikeCpp>,
+    broadcast_texts: Option<&BroadcastTextStore>,
+    guild_registry: Option<&GuildRegistry>,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     awarded: &[(
         ObjectGuid,
@@ -43,14 +62,16 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
 ) {
     let packed_date = wow_core::time::pack_session_wow_time(now_secs as i64, 0);
     let max_dist_sq = listen_range_say.max(0.0) * listen_range_say.max(0.0);
-    let needs_phase_snapshot = awarded.iter().any(|(_, outcome)| {
+    let needs_map_snapshot = awarded.iter().any(|(_, outcome)| {
         outcome.achievements_earned.iter().any(|&id| {
             let flags = catalog.map_or(0, |c| c.achievement_flags_like_cpp(id));
             flags & (ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP | ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP)
                 == 0
         })
     });
-    let phase_shifts: HashMap<ObjectGuid, wow_entities::PhaseShift> = if needs_phase_snapshot {
+    let mut phase_shifts: HashMap<ObjectGuid, wow_entities::PhaseShift> = HashMap::new();
+    let mut native_sexes: HashMap<ObjectGuid, u8> = HashMap::new();
+    if needs_map_snapshot {
         let map_keys: HashSet<(u16, u32)> = awarded
             .iter()
             .filter_map(|(pg, _)| {
@@ -60,7 +81,6 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     .map(|r| (r.map_id, r.instance_id))
             })
             .collect();
-        let mut out = HashMap::new();
         if let Ok(map_guard) = manager.lock() {
             for (map_id, instance_id) in map_keys {
                 let Some(entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
@@ -72,14 +92,22 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                         && r.instance_id == instance_id
                         && let Some(player) = entry.map().get_typed_player(r.guid)
                     {
-                        out.insert(r.guid, player.unit().world().phase_shift().clone());
+                        phase_shifts.insert(r.guid, player.unit().world().phase_shift().clone());
+                        native_sexes.insert(r.guid, player.data().native_sex);
                     }
                 }
             }
         }
-        out
-    } else {
-        HashMap::new()
+    }
+
+    let bct_entry = broadcast_texts.and_then(|s| s.get(BROADCAST_TEXT_ACHIEVEMENT_EARNED_LIKE_CPP));
+    let bct_language = bct_entry.map_or(0, |e| e.language_id.max(0) as u32);
+    let bct_text_for = |gender: u8| -> String {
+        match bct_entry {
+            Some(e) if (gender == 1 || gender == 2) && !e.text1.is_empty() => e.text1.clone(),
+            Some(e) => e.text.clone(),
+            None => String::new(),
+        }
     };
 
     for (player_guid, outcome) in awarded {
@@ -102,12 +130,36 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
             });
         }
         let earner_phase = phase_shifts.get(player_guid);
+        let earner_sex = native_sexes.get(player_guid).copied().unwrap_or(0);
+        let has_public_achievement = outcome.achievements_earned.iter().any(|&id| {
+            let flags = catalog.map_or(0, |c| c.achievement_flags_like_cpp(id));
+            flags & (ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP | ACHIEVEMENT_FLAG_TRACKING_FLAG_LIKE_CPP)
+                == 0
+        });
+        // Read `GuildRegistry` strictly outside `MapManager` lock.
+        let guild_info: Option<(ObjectGuid, HashSet<ObjectGuid>)> = if has_public_achievement {
+            guild_registry.and_then(|reg| reg.get_by_player(player_guid)).map(|guild| {
+                let gguid =
+                    ObjectGuid::create_guild(HighGuid::Guild, earner.guid.realm_id(), guild.id as i64);
+                let members = guild.online_member_guids().into_iter().collect();
+                (gguid, members)
+            })
+        } else {
+            None
+        };
+        let sender_guild_guid = guild_info.as_ref().map_or(ObjectGuid::EMPTY, |(g, _)| *g);
+        let text = if has_public_achievement {
+            bct_text_for(earner_sex)
+        } else {
+            String::new()
+        };
+
         for &achievement_id in &outcome.achievements_earned {
             let flags = catalog.map_or(0, |c| c.achievement_flags_like_cpp(achievement_id));
             if flags & ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP != 0 {
                 continue;
             }
-            let bytes = AchievementEarned(EarnedAchievement {
+            let earned_bytes = AchievementEarned(EarnedAchievement {
                 id: achievement_id,
                 packed_date,
                 owner: *player_guid,
@@ -118,11 +170,102 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                 deliveries.push(CreatureTextDeliveryLikeCpp {
                     recipient_guid: *player_guid,
                     registration: earner.registration,
-                    packet_bytes: bytes,
+                    packet_bytes: earned_bytes,
                     realm: false,
                 });
                 continue;
             }
+
+            if let Some((_, online_members)) = guild_info.as_ref() {
+                let guild_chat = ChatPkt {
+                    msg_type: WireChatMsg::GuildAchievement,
+                    language: bct_language,
+                    sender_guid: *player_guid,
+                    sender_name: String::new(),
+                    target_guid: *player_guid,
+                    target_name: String::new(),
+                    prefix: String::new(),
+                    channel: String::new(),
+                    text: text.clone(),
+                    virtual_realm,
+                }
+                .to_bytes_with_achievement_like_cpp(achievement_id, sender_guild_guid);
+                for r in recipients {
+                    // C++ `Guild::BroadcastWorker(_localizer, _owner)` (`Guild.h:816-822`) excludes earner.
+                    if r.is_in_world && r.guid != *player_guid && online_members.contains(&r.guid) {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: r.guid,
+                            registration: r.registration,
+                            packet_bytes: guild_chat.clone(),
+                            realm: true,
+                        });
+                    }
+                }
+            }
+
+            let is_realm_first = flags
+                & (ACHIEVEMENT_FLAG_REALM_FIRST_KILL_LIKE_CPP
+                    | ACHIEVEMENT_FLAG_REALM_FIRST_REACH_LIKE_CPP)
+                != 0;
+            if is_realm_first {
+                let broadcast_bytes = BroadcastAchievement {
+                    name: earner.name.clone(),
+                    player_guid: *player_guid,
+                    achievement_id,
+                    guild_achievement: false,
+                }
+                .to_bytes();
+                for r in recipients {
+                    if r.is_in_world {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: r.guid,
+                            registration: r.registration,
+                            packet_bytes: broadcast_bytes.clone(),
+                            realm: true,
+                        });
+                    }
+                }
+            } else {
+                let local_chat = ChatPkt {
+                    msg_type: WireChatMsg::Achievement,
+                    language: bct_language,
+                    sender_guid: *player_guid,
+                    sender_name: String::new(),
+                    target_guid: *player_guid,
+                    target_name: String::new(),
+                    prefix: String::new(),
+                    channel: String::new(),
+                    text: text.clone(),
+                    virtual_realm,
+                }
+                .to_bytes_with_achievement_like_cpp(achievement_id, sender_guild_guid);
+                for r in recipients {
+                    if !r.is_in_world
+                        || r.map_id != earner.map_id
+                        || r.instance_id != earner.instance_id
+                    {
+                        continue;
+                    }
+                    let in_range_and_phase = r.guid == *player_guid
+                        || ({
+                            let dx = r.position.x - earner.position.x;
+                            let dy = r.position.y - earner.position.y;
+                            (dx * dx + dy * dy) <= max_dist_sq
+                                && earner_phase
+                                    .zip(phase_shifts.get(&r.guid))
+                                    .is_some_and(|(ep, rp)| rp.can_see(ep))
+                        });
+                    if in_range_and_phase {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: r.guid,
+                            registration: r.registration,
+                            packet_bytes: local_chat.clone(),
+                            realm: true,
+                        });
+                    }
+                }
+            }
+
             for r in recipients {
                 if !r.is_in_world || r.map_id != earner.map_id || r.instance_id != earner.instance_id
                 {
@@ -142,7 +285,7 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     deliveries.push(CreatureTextDeliveryLikeCpp {
                         recipient_guid: r.guid,
                         registration: r.registration,
-                        packet_bytes: bytes.clone(),
+                        packet_bytes: earned_bytes.clone(),
                         realm: false,
                     });
                 }

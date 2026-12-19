@@ -52,10 +52,14 @@
 //!   `OnDungeonEncounterDone` (`SMSG_LFG_PLAYER_REWARD` on `CONNECTION_TYPE_REALM` when an active
 //!   LFG run exists), and `AtEndOfEncounter` (`SMSG_AURA_UPDATE` / `SMSG_CLEAR_COOLDOWNS`).
 //!   (`SMSG_ENCOUNTER_START` `0x2781` and `SMSG_ENCOUNTER_END` `0x2782` are `STATUS_UNHANDLED` in
-//!   3.4.3 C++.) `SMSG_ACHIEVEMENT_EARNED` skips `HIDDEN`, keeps `TRACKING_FLAG` earner-only, and
-//!   broadcasts within 2D `listen_range_say` in the same `PhaseShift`; `CHAT_MSG_ACHIEVEMENT`,
-//!   `CHAT_MSG_GUILD_ACHIEVEMENT`, `SMSG_BROADCAST_ACHIEVEMENT`, per-receiver timezone offsets
-//!   (UTC `0`), and `LFGMgr::MakeNewGroup` `GroupRegistry` creation remain deferred.
+//!   3.4.3 C++.) `SendAchievementEarned` skips `HIDDEN`, keeps `TRACKING_FLAG` earner-only, and
+//!   otherwise emits `CHAT_MSG_GUILD_ACHIEVEMENT` (`0x2F`, realm, excluding earner), then
+//!   global `SMSG_BROADCAST_ACHIEVEMENT` (`0x2BBC`, realm) on `REALM_FIRST_{KILL,REACH}` or
+//!   nearby same-`PhaseShift` `CHAT_MSG_ACHIEVEMENT` (`0x2E`, realm, including earner), then
+//!   `SMSG_ACHIEVEMENT_EARNED` (`0x2643`, instance). Combat-resurrection recharge timers tick when
+//!   `admitted_diff_ms > 0` (`SMSG_INSTANCE_ENCOUNTER_GAIN_COMBAT_RESURRECTION_CHARGE` `0x27BC`,
+//!   non-nesting locks). Per-receiver timezone offsets (UTC `0`), `UseCombatResurrection` (`0x27BB`),
+//!   and `LFGMgr::MakeNewGroup` `GroupRegistry` creation remain deferred.
 //! - `EnterPhase` is already applied to the boss state machine's internal phase on emission.
 //! - `SpellStart`/`SpellGo` wire broadcast and aura application inside
 //!   `execute_smart_pending_casts_like_cpp` remain deferred (`SpellXSpellVisual`, `SpellCooldowns`
@@ -107,7 +111,7 @@ use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
     drain_smart_instance_data_events_like_cpp, drain_smart_triggered_game_events_like_cpp,
     process_completed_encounters_like_cpp, process_started_encounters_like_cpp,
-    push_instance_encounter_end_deliveries_like_cpp,
+    push_instance_encounter_end_deliveries_like_cpp, tick_combat_resurrections_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
 
@@ -236,6 +240,12 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                 timed_failed.extend(instance_script_tick_all_timed_criteria_like_cpp(
                     admitted_diff_ms,
                 ));
+                tick_combat_resurrections_like_cpp(
+                    manager,
+                    admitted_diff_ms,
+                    || cached_recipients.get_or_init(snapshot_recipients),
+                    &mut deliveries,
+                );
             }
             // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:435-444`):
             // 1. Timed FailCriteria / StartCriteria
@@ -267,6 +277,8 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     push_encounter_achievement_deliveries_like_cpp(
                         manager,
                         Some(catalog),
+                        catalogs.broadcast_texts.as_deref(),
+                        config.guild_registry.as_deref(),
                         recipients,
                         &awarded,
                         catalogs.virtual_realm,
@@ -301,6 +313,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     manager,
                     &completed_encounters,
                     catalogs.criteria_tree_catalog.as_deref(),
+                    catalogs.broadcast_texts.as_deref(),
                     &config,
                     lfg_group_for_player,
                     recipients,
