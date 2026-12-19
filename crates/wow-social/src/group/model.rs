@@ -311,7 +311,7 @@ pub struct GroupInfo {
 /// the transition issues named on each method (#197/#198/#199).
 #[derive(Debug, Default)]
 pub struct GroupRegistry {
-    pub(super) groups: DashMap<u64, GroupInfo>,
+    pub(crate) groups: DashMap<u64, GroupInfo>,
 }
 
 pub fn get_group_by_db_store_id_like_cpp(

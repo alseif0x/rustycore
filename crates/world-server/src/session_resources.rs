@@ -336,7 +336,7 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
     pub(super) arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>,
     pub(super) pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>,
-    pub(super) criteria_tree_catalog: Option<Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>>,
+    pub(super) criteria_tree_catalog: Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
     pub(super) reputation_rates: ReputationRatesLikeCpp,
@@ -608,7 +608,7 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         dir.guild_persistence = Some(Arc::clone(&self.guild_persistence));
         dir.arena_persistence = Some(Arc::clone(&self.arena_persistence));
         dir.pet_stable_persistence = Some(Arc::clone(&self.pet_stable_persistence));
-        dir.criteria_tree_catalog = self.criteria_tree_catalog.clone();
+        dir.criteria_tree_catalog = Some(Arc::clone(&self.criteria_tree_catalog));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }
 }
