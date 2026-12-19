@@ -633,3 +633,251 @@ fn p2_107_conversation_line_conditions_evaluate_water_drunk_scene_skill_rep_and_
         assert_eq!(kept, vec![301, 302, 303, 304, 305, 306, 307, 308]);
     }).unwrap();
 }
+
+#[test]
+fn p2_111_conversation_line_conditions_evaluate_equipped_items_gems_pet_type_and_quest_objectives() {
+    use wow_constants::conditions::{ConditionSourceType, ConditionType};
+    use wow_core::guid::HighGuid;
+    use wow_data::quest::{
+        QUEST_ITEM_DROP_COUNT, QUEST_REWARD_CHOICES_COUNT, QUEST_REWARD_CURRENCY_COUNT,
+        QUEST_REWARD_DISPLAY_SPELL_COUNT, QUEST_REWARD_ITEM_COUNT, QUEST_REWARD_REPUTATIONS_COUNT,
+        QuestObjective, QuestStore, QuestTemplate,
+    };
+    use wow_data::{Condition, ConditionEntriesByTypeStore};
+    use wow_entities::{
+        EQUIPMENT_SLOT_END, Item, Pet, PetType, PlayerInventoryItem, PlayerQuestStatusRecord,
+        SocketedGem,
+    };
+
+    let mut mgr = MapManager::new(300_000, 10);
+    let npc = spawn_creature(&mut mgr, 9896, 200, Position::new(0.0, 0.0, 0.0, 0.0));
+    let p1 = spawn_player(&mut mgr, 401, Position::new(2.0, 2.0, 0.0, 0.0));
+
+    // Spawn a Hunter pet on the map and attach it to p1.
+    let pet_guid = ObjectGuid::create_world_object(HighGuid::Pet, 0, 1, 0, 0, 1500, 901);
+    let mut pet = Pet::new(p1, PetType::Hunter);
+    pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
+    pet.creature_mut().unit_mut().world_mut().object_mut().set_entry(1500);
+    pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+    pet.creature_mut().unit_mut().world_mut().relocate(Position::new(3.0, 2.0, 0.0, 0.0));
+    mgr.find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_pet(pet).unwrap())
+        .unwrap();
+
+    // Equip an Item object with a socketed gem in slot 0, a lightweight equipment slot record in
+    // slot 1, and a bag-slot record at EQUIPMENT_SLOT_END (must NOT match ItemEquipped).
+    let eq_item_guid = ObjectGuid::create_item(1, 7001);
+    let mut eq_item = Item::new(0);
+    eq_item.object_mut().create(eq_item_guid);
+    eq_item.object_mut().set_entry(40_100);
+    eq_item.set_gems(vec![SocketedGem { item_id: 40_101, ..Default::default() }]);
+
+    {
+        let player = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(p1).unwrap();
+        player.store_top_level_item(0, eq_item_guid).unwrap();
+        let inv = player.inventory_runtime_mut_like_cpp();
+        inv.store_item_object_like_cpp(eq_item);
+        inv.inventory_items_mut().insert(
+            1,
+            PlayerInventoryItem {
+                guid: ObjectGuid::create_item(1, 7002),
+                entry_id: 40_102,
+                db_guid: 7002,
+                inventory_type: None,
+            },
+        );
+        inv.inventory_items_mut().insert(
+            EQUIPMENT_SLOT_END,
+            PlayerInventoryItem {
+                guid: ObjectGuid::create_item(1, 7003),
+                entry_id: 40_103,
+                db_guid: 7003,
+                inventory_type: None,
+            },
+        );
+        let gs = player.gameplay_state_mut();
+        gs.pet_guid = Some(pet_guid);
+        gs.quests.replace_statuses_like_cpp(
+            std::collections::BTreeMap::from([(
+                5001,
+                PlayerQuestStatusRecord {
+                    quest_id: 5001,
+                    status: 3, // QUEST_STATUS_INCOMPLETE (in log)
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: vec![4],
+                    slot: 0,
+                },
+            )]),
+            true,
+        );
+    }
+
+    let quest_tpl = QuestTemplate {
+        id: 5001,
+        quest_type: 2,
+        quest_level: 80,
+        quest_max_scaling_level: 0,
+        quest_package_id: 0,
+        min_level: 1,
+        quest_sort_id: 0,
+        quest_info_id: 0,
+        suggested_group_num: 0,
+        reward_next_quest: 0,
+        reward_xp_difficulty: 0,
+        reward_xp_multiplier: 1.0,
+        reward_money_difficulty: 0,
+        reward_money_multiplier: 1.0,
+        reward_bonus_money: 0,
+        reward_display_spell: [0; QUEST_REWARD_DISPLAY_SPELL_COUNT],
+        reward_spell: 0,
+        reward_honor: 0,
+        reward_title_id: 0,
+        reward_skill_line_id: 0,
+        reward_skill_points: 0,
+        reward_mail_template_id: 0,
+        reward_mail_delay_secs: 0,
+        reward_mail_sender_entry: 0,
+        reward_faction_ids: [0; QUEST_REWARD_REPUTATIONS_COUNT],
+        reward_faction_values: [0; QUEST_REWARD_REPUTATIONS_COUNT],
+        reward_faction_overrides: [0; QUEST_REWARD_REPUTATIONS_COUNT],
+        reward_faction_cap_in: [0; QUEST_REWARD_REPUTATIONS_COUNT],
+        reward_faction_flags: 0,
+        source_item_id: 0,
+        source_item_count: 0,
+        source_spell_id: 0,
+        limit_time_secs: 0,
+        expansion: 0,
+        flags: 0,
+        flags_ex: 0,
+        flags_ex2: 0,
+        special_flags: 0,
+        event_id_for_quest: 0,
+        reward_items: [0; QUEST_REWARD_ITEM_COUNT],
+        reward_amounts: [0; QUEST_REWARD_ITEM_COUNT],
+        reward_currencies: [0; QUEST_REWARD_CURRENCY_COUNT],
+        reward_currency_amounts: [0; QUEST_REWARD_CURRENCY_COUNT],
+        item_drop: [0; QUEST_ITEM_DROP_COUNT],
+        item_drop_quantity: [0; QUEST_ITEM_DROP_COUNT],
+        log_title: String::new(),
+        log_description: String::new(),
+        quest_description: String::new(),
+        area_description: String::new(),
+        quest_completion_log: String::new(),
+        objectives: Vec::new(),
+        allowable_races: 0,
+        allowable_classes: 0,
+        max_level: 0,
+        prev_quest_id: 0,
+        next_quest_id: 0,
+        exclusive_group: 0,
+        breadcrumb_for_quest_id: 0,
+        dependent_previous_quests: Vec::new(),
+        dependent_breadcrumb_quests: Vec::new(),
+        required_min_rep_faction: 0,
+        required_min_rep_value: 0,
+        required_max_rep_faction: 0,
+        required_max_rep_value: 0,
+        required_skill_id: 0,
+        required_skill_points: 0,
+        reward_choice_items: [(0, 0); QUEST_REWARD_CHOICES_COUNT],
+        reward_choice_item_types: [0; QUEST_REWARD_CHOICES_COUNT],
+    };
+    let mut quest_store = QuestStore::from_template_rows_like_cpp(vec![quest_tpl]);
+    quest_store.apply_objective_rows_like_cpp(vec![QuestObjective {
+        id: 88_001,
+        quest_id: 5001,
+        obj_type: 0,
+        order: 0,
+        storage_index: 0,
+        object_id: 123,
+        amount: 5,
+        flags: 0,
+        flags2: 0,
+        progress_bar_weight: 0.0,
+        description: String::new(),
+        completion_effect: None,
+    }]);
+
+    let line_ids: Vec<u32> = (401..=408).collect();
+    let store = Arc::new(ConversationDataStoreLikeCpp::from_sources_like_cpp(
+        line_ids.iter().enumerate().map(|(i, &id)| ConversationLineEntryLikeCpp {
+            id,
+            additional_duration_ms: 100,
+            next_conversation_line_id: line_ids.get(i + 1).copied().unwrap_or(0) as u16,
+            ..Default::default()
+        }),
+        line_ids.iter().map(|&id| ConversationLineTemplateLikeCpp {
+            id, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0,
+        }),
+        [],
+        [ConversationTemplateRowLikeCpp {
+            id: 23,
+            first_line_id: 401,
+            texture_kit_id: 0,
+            flags: CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP,
+            script_name: String::new(),
+        }],
+        |_| false, |_| false, |_| true,
+    ));
+    let mut conds = ConditionEntriesByTypeStore::default();
+    let mut add = |entry: i32, ty: ConditionType, v1: u32, v3: u32| {
+        conds.add_condition_like_cpp(Condition {
+            source_type: ConditionSourceType::ConversationLine,
+            source_entry: entry,
+            condition_type: ty,
+            condition_value1: v1,
+            condition_value3: v3,
+            ..Condition::default()
+        });
+    };
+    add(401, ConditionType::ItemEquipped, 40_100, 0); // equipped Item object
+    add(402, ConditionType::ItemEquipped, 40_101, 0); // socketed gem on equipped Item
+    add(403, ConditionType::ItemEquipped, 40_102, 0); // lightweight equipment slot record
+    add(404, ConditionType::PetType, 1 << (PetType::Hunter as u32), 0); // active Hunter pet
+    add(405, ConditionType::QuestObjectiveProgress, 88_001, 4); // matching counter == 4
+    // Negatives:
+    add(406, ConditionType::ItemEquipped, 40_103, 0); // bag slot (not equipped)
+    add(407, ConditionType::PetType, 1 << (PetType::Summon as u32), 0); // wrong pet type
+    add(408, ConditionType::QuestObjectiveProgress, 88_001, 5); // mismatched counter
+
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_conversations_like_cpp(store)
+        .with_condition_store_like_cpp(Arc::new(conds))
+        .with_quest_store_like_cpp(Arc::new(quest_store));
+    let target = SmartTargetSpec {
+        target_type: SmartTargetType::Stored,
+        params: [0; 4],
+        position: Position::ZERO,
+        invoker: None,
+        stored: vec![p1],
+    };
+    let mut summary = SmartScriptTickSummaryLikeCpp::default();
+    apply_smart_create_conversation_like_cpp(
+        &mut mgr,
+        0,
+        0,
+        npc,
+        23,
+        &target,
+        &catalogs,
+        &[],
+        &mut summary,
+    );
+    let map = mgr.find_map(0, 0).unwrap().map();
+    let conv_guid = *map
+        .nearby_cell_guids_like_cpp(2.0, 2.0, 10.0)
+        .grid
+        .conversations
+        .iter()
+        .next()
+        .unwrap();
+    map.with_conversation_like_cpp(conv_guid, |c| {
+        let kept: Vec<i32> = c.data().lines.iter().map(|l| l.conversation_line_id).collect();
+        assert_eq!(kept, vec![401, 402, 403, 404, 405]);
+    })
+    .unwrap();
+}

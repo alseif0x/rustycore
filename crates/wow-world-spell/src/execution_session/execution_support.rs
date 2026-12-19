@@ -342,19 +342,11 @@ pub(super) fn classify_spell_effect_route_like_cpp(
         .iter()
         .filter(|candidate| {
             candidate.effect == effect_types::SPELL_EFFECT_APPLY_AURA
-                && !candidate.is_mounted_aura_like_cpp()
-                && !candidate.is_provide_spell_focus_aura_like_cpp()
-                && !candidate.is_battle_pet_xp_pct_aura_like_cpp()
-                && candidate.effect_aura != wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE
-                && candidate.effect_aura
-                    != wow_data::spell::aura_types::SPELL_AURA_MOD_DETECTED_RANGE
-                && candidate.effect_aura
-                    != wow_data::spell::aura_types::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION
-                && candidate.effect_aura != wow_data::spell::aura_types::SPELL_AURA_MOD_TAUNT
+                && !is_explicitly_handled_player_aura_like_cpp(candidate)
         })
         .count();
 
-    if generic_apply_aura_rows == 1 && apply_aura_rows == 1 {
+    if apply_aura_rows >= 1 && generic_apply_aura_rows == apply_aura_rows {
         SpellEffectExecutionRouteLikeCpp::ApplyAura
     } else {
         SpellEffectExecutionRouteLikeCpp::Unavailable

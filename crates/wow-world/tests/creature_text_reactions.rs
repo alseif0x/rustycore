@@ -666,5 +666,7 @@ fn smart_ai_talk_hooks_fire_on_spawn_aggro_evade_death_without_duplicate_evade()
 mod encounter_and_phase_hooks;
 #[path = "creature_text_reactions/scene_actions.rs"]
 mod scene_actions;
+#[path = "creature_text_reactions/delayed_scenes_and_multi_aura.rs"]
+mod delayed_scenes_and_multi_aura;
 #[path = "creature_text_reactions/combat_res_and_achievement_broadcast.rs"]
 mod combat_res_and_achievement_broadcast;

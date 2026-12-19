@@ -12,9 +12,9 @@ pub use aura_removal::{
     AuraRemovalFixtureRefsLikeCpp,
 };
 pub use aura_removal::{
-    AuraMountControlAccessLikeCpp, AuraStatsAccessBuilderLikeCpp, PlayerAuraRemovalAccessLikeCpp,
-    SelectedAuraEffectRefresh, SelectedAuraKind, SelectedAuraRefresh,
-    selected_aura_refreshes_timers,
+    AllocatedSceneDeliveryLikeCpp, AuraMountControlAccessLikeCpp, AuraStatsAccessBuilderLikeCpp,
+    PlayerAuraRemovalAccessLikeCpp, SelectedAuraEffectRefresh, SelectedAuraKind,
+    SelectedAuraRefresh, selected_aura_refreshes_timers, trigger_delayed_scenes_for_core_like_cpp,
 };
 mod equipment_sets;
 mod group_difficulty;

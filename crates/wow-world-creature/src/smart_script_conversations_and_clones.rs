@@ -46,8 +46,9 @@ fn next_smart_conversation_low_guid() -> i64 {
 
 /// C++ `SMART_ACTION_CREATE_CONVERSATION` (`143`, `SmartScript.cpp:2389-2406`,
 /// `Conversation.cpp:154-245`). Evaluates `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`) via
-/// `condition_meets_basic_like_cpp` (`WorldObject` target 0 only); player-snapshot condition types
-/// and `ScriptMgr::OnConversationCreate`/`Start` remain deferred.
+/// `is_conversation_line_condition_met_for_player_like_cpp` (session RBAC `can_be_game_master`,
+/// `PlayerCondition` DB2 evaluation, and `ScriptMgr::OnConversationCreate`/`Start` remain
+/// deferred).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_create_conversation_like_cpp(
     map_guard: &mut MapManager,
@@ -171,6 +172,10 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
         }
 
         let creator_player = map_entry.map().get_typed_player(target_guid);
+        let creator_pet_type = creator_player
+            .and_then(|p| p.gameplay_state().pet_guid)
+            .and_then(|pet_guid| map_entry.map().get_typed_pet(pet_guid))
+            .map(|pet| pet.pet_type() as u32);
         let mut last_end = [0i32; TOTAL_LOCALES_LIKE_CPP];
         let mut lines = Vec::with_capacity(tpl.lines.len());
         for line in &tpl.lines {
@@ -182,8 +187,10 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
                 wow_world_core::session::is_conversation_line_condition_met_for_player_like_cpp(
                     catalogs.condition_store.as_deref(),
                     catalogs.area_table_store.as_deref(),
+                    catalogs.quest_store.as_deref(),
                     line.id,
                     p,
+                    creator_pet_type,
                 )
             }) {
                 continue;

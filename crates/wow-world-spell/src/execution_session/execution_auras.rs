@@ -102,16 +102,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
             .iter()
             .filter(|effect| {
                 effect.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
-                    && !effect.is_mounted_aura_like_cpp()
-                    && !effect.is_provide_spell_focus_aura_like_cpp()
-                    && !effect.is_battle_pet_xp_pct_aura_like_cpp()
-                    && effect.effect_aura
-                        != wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE
-                    && effect.effect_aura
-                        != wow_data::spell::aura_types::SPELL_AURA_MOD_DETECTED_RANGE
-                    && effect.effect_aura
-                        != wow_data::spell::aura_types::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION
-                    && effect.effect_aura != wow_data::spell::aura_types::SPELL_AURA_MOD_TAUNT
+                    && !super::execution_support::is_explicitly_handled_player_aura_like_cpp(effect)
             })
             .count();
         // C++ `Spell::EffectApplyAura` applies to `unitTarget`, not to the
@@ -142,6 +133,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
             )?;
         }
         let mut creature_aura_applied = false;
+        let mut generic_player_aura_applied = false;
         for effect in spell_info.effects().iter().filter(|effect| {
             effect.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
         }) {
@@ -502,38 +494,54 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     .recompute_represented_mounted_speed_rates_like_cpp();
             } else if super::execution_support::is_explicitly_handled_player_aura_like_cpp(effect) {
                 return Err("represented special player aura route drifted");
-            } else if generic_apply_aura_rows_like_cpp == 1 && apply_aura_rows_like_cpp == 1 {
-                let aura_flags = {
-                    let hub = host.hub_ref();
-                    let attributes = hub.catalogs.spell_store().and_then(|store| {
-                        store.misc_attributes_for_difficulty_like_cpp(
-                            spell_id,
-                            metadata.actual_spell_difficulty_id_like_cpp.unwrap_or(0),
-                            hub.catalogs.difficulty_store().map(AsRef::as_ref),
+            } else if apply_aura_rows_like_cpp >= 1
+                && generic_apply_aura_rows_like_cpp == apply_aura_rows_like_cpp
+            {
+                if !generic_player_aura_applied {
+                    let combined_effect_mask = spell_info
+                        .effects()
+                        .iter()
+                        .filter(|candidate| {
+                            candidate.effect
+                                == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                        })
+                        .fold(0u32, |mask, candidate| {
+                            1u32.checked_shl(candidate.effect_index)
+                                .map_or(mask, |bit| mask | bit)
+                        });
+                    let aura_flags = {
+                        let hub = host.hub_ref();
+                        let attributes = hub.catalogs.spell_store().and_then(|store| {
+                            store.misc_attributes_for_difficulty_like_cpp(
+                                spell_id,
+                                metadata.actual_spell_difficulty_id_like_cpp.unwrap_or(0),
+                                hub.catalogs.difficulty_store().map(AsRef::as_ref),
+                            )
+                        });
+                        crate::aura_session::single_effect_player_aura_flags_like_cpp(
+                            spell_info,
+                            attributes,
+                            aura_caster_guid == player_guid,
                         )
-                    });
-                    crate::aura_session::single_effect_player_aura_flags_like_cpp(
-                        spell_info,
-                        attributes,
-                        aura_caster_guid == player_guid,
-                    )
-                };
-                host.apply_aura_with_effect_mask_and_provenance_like_cpp(
-                    spell_id,
-                    aura_caster_guid,
-                    30000,
-                    aura_flags,
-                    1u32 << effect.effect_index,
-                    wow_entities::AuraCastProvenanceLikeCpp {
-                        cast_id,
-                        spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
-                        caster_level: None,
-                    },
-                    true,
-                )?;
-                crate::sync_player_cc_unit_flags_like_cpp(host);
+                    };
+                    host.apply_aura_with_effect_mask_and_provenance_like_cpp(
+                        spell_id,
+                        aura_caster_guid,
+                        30000,
+                        aura_flags,
+                        combined_effect_mask,
+                        wow_entities::AuraCastProvenanceLikeCpp {
+                            cast_id,
+                            spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+                            caster_level: None,
+                        },
+                        true,
+                    )?;
+                    crate::sync_player_cc_unit_flags_like_cpp(host);
+                    generic_player_aura_applied = true;
+                }
             } else {
-                return Err("represented generic multi-effect aura grouping is unavailable");
+                return Err("represented mixed explicit and generic multi-effect aura grouping is unavailable");
             }
         }
     }
