@@ -224,12 +224,18 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
     effect_type: u32,
     base_points: i32,
     misc_value_1: i32,
+    effect_item_type: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) {
     match effect_type {
         effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM => {
-            let item_entry = u32::try_from(misc_value_1).unwrap_or(0);
+            // C++ `Spell::EffectSummonChangeItem` (`SpellEffects.cpp:1689`): `effectInfo->ItemType`.
+            let item_entry = u32::try_from(effect_item_type)
+                .ok()
+                .filter(|&v| v > 0)
+                .or_else(|| u32::try_from(misc_value_1).ok().filter(|&v| v > 0))
+                .unwrap_or(0);
             if item_entry == 0 {
                 return;
             }
@@ -407,21 +413,28 @@ mod tests {
 
         let player = ObjectGuid::create_player(1, 62_001);
         let target = ObjectGuid::create_player(1, 62_002);
-        dispatch_batch7_effect_like_cpp(1, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 0, player, player);
-        dispatch_batch7_effect_like_cpp(2, effect_types::SPELL_EFFECT_JUMP_CHARGE, 0, 0, player, player);
+        dispatch_batch7_effect_like_cpp(1, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 0, 0, player, player);
+        dispatch_batch7_effect_like_cpp(2, effect_types::SPELL_EFFECT_JUMP_CHARGE, 0, 0, 0, player, player);
         assert!(take_spell_batch7_signals_like_cpp(player).is_empty());
 
-        dispatch_batch7_effect_like_cpp(10, effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM, 0, 5507, player, player);
-        dispatch_batch7_effect_like_cpp(11, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 180_000, player, player);
-        dispatch_batch7_effect_like_cpp(12, effect_types::SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE, 0, 900, player, player);
-        dispatch_batch7_effect_like_cpp(13, effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT, 0, 901, player, player);
-        dispatch_batch7_effect_like_cpp(14, effect_types::SPELL_EFFECT_PLAY_SCENE, 0, 902, player, player);
-        dispatch_batch7_effect_like_cpp(15, effect_types::SPELL_EFFECT_CREATE_CONVERSATION, 0, 300, target, player);
-        dispatch_batch7_effect_like_cpp(16, effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION, 0, 301, target, player);
-        dispatch_batch7_effect_like_cpp(17, effect_types::SPELL_EFFECT_JUMP_CHARGE, 42, 0, target, player);
+        dispatch_batch7_effect_like_cpp(10, effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM, 0, 999, 5507, player, player);
+        dispatch_batch7_effect_like_cpp(11, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 180_000, 0, player, player);
+        dispatch_batch7_effect_like_cpp(12, effect_types::SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE, 0, 900, 0, player, player);
+        dispatch_batch7_effect_like_cpp(13, effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT, 0, 901, 0, player, player);
+        dispatch_batch7_effect_like_cpp(14, effect_types::SPELL_EFFECT_PLAY_SCENE, 0, 902, 0, player, player);
+        dispatch_batch7_effect_like_cpp(15, effect_types::SPELL_EFFECT_CREATE_CONVERSATION, 0, 300, 0, target, player);
+        dispatch_batch7_effect_like_cpp(16, effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION, 0, 301, 0, target, player);
+        dispatch_batch7_effect_like_cpp(17, effect_types::SPELL_EFFECT_JUMP_CHARGE, 42, 0, 0, target, player);
 
         let drained = take_spell_batch7_signals_like_cpp(player);
         assert_eq!(drained.len(), 8);
+        assert_eq!(
+            drained[0],
+            SpellBatch7SignalLikeCpp::SummonChangeItem {
+                spell_id: 10,
+                item_entry: 5507,
+            }
+        );
         assert_eq!(
             drained[5],
             SpellBatch7SignalLikeCpp::CreateConversation {
@@ -449,15 +462,15 @@ mod tests {
 
         // Wave P2.65 final 3 active non-scripted C++ `SpellEffectHandlers` entries.
         let creature = ObjectGuid::create_creature_like_cpp(1, 0, 100, 1);
-        dispatch_batch7_effect_like_cpp(18, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 0, target, player);
-        dispatch_batch7_effect_like_cpp(19, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 0, target, player);
-        dispatch_batch7_effect_like_cpp(20, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, creature, player);
-        dispatch_batch7_effect_like_cpp(21, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 5, 0, creature, player);
+        dispatch_batch7_effect_like_cpp(18, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 0, 0, target, player);
+        dispatch_batch7_effect_like_cpp(19, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 0, 0, target, player);
+        dispatch_batch7_effect_like_cpp(20, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, 0, creature, player);
+        dispatch_batch7_effect_like_cpp(21, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 5, 0, 0, creature, player);
         assert!(take_spell_batch7_signals_like_cpp(player).is_empty());
 
-        dispatch_batch7_effect_like_cpp(22, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 903, target, player);
-        dispatch_batch7_effect_like_cpp(23, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, target, player);
-        dispatch_batch7_effect_like_cpp(24, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 12, 0, target, player);
+        dispatch_batch7_effect_like_cpp(22, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 903, 0, target, player);
+        dispatch_batch7_effect_like_cpp(23, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, 0, target, player);
+        dispatch_batch7_effect_like_cpp(24, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 12, 0, 0, target, player);
 
         // Unified Batch 5–7 deferred signal consumer plan.
         use super::super::wotlk_effects_batch5::push_spell_batch5_signal_like_cpp;

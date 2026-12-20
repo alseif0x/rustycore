@@ -49,6 +49,7 @@ pub type ConversationScriptHandlerLikeCpp =
 #[derive(Default)]
 pub struct ConversationScriptRegistryLikeCpp {
     handlers: RwLock<HashMap<String, ConversationScriptHandlerLikeCpp>>,
+    conversation_store: RwLock<Option<Arc<wow_data::ConversationDataStoreLikeCpp>>>,
 }
 
 static GLOBAL_CONVERSATION_SCRIPT_REGISTRY: LazyLock<ConversationScriptRegistryLikeCpp> =
@@ -64,6 +65,23 @@ impl ConversationScriptRegistryLikeCpp {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Install the immutable process-wide `ConversationDataStoreLikeCpp` loaded at startup
+    /// (`ObjectMgr` / `ConversationDataStore`) for spell-triggered conversation creation when a
+    /// session does not carry an explicit per-session fixture override.
+    pub fn set_conversation_store_like_cpp(
+        &self,
+        store: Option<Arc<wow_data::ConversationDataStoreLikeCpp>>,
+    ) {
+        if let Ok(mut guard) = self.conversation_store.write() {
+            *guard = store;
+        }
+    }
+
+    #[must_use]
+    pub fn conversation_store_like_cpp(&self) -> Option<Arc<wow_data::ConversationDataStoreLikeCpp>> {
+        self.conversation_store.read().ok().and_then(|g| g.clone())
     }
 
     pub fn register_handler_like_cpp(

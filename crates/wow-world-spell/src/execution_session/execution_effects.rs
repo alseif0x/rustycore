@@ -912,6 +912,18 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 );
             }
             x if super::wotlk_effects_batch4::is_batch4_effect_like_cpp(x) => {
+                let direct_effect_item_type = host
+                    .hub_ref()
+                    .catalogs
+                    .spell_store()
+                    .map(|store| {
+                        store.effect_item_type_like_cpp(
+                            spell_id,
+                            spell_difficulty_id,
+                            direct_effect_index,
+                        )
+                    })
+                    .unwrap_or(0);
                 super::wotlk_effects_batch4::dispatch_batch4_effect_like_cpp(
                     host,
                     spell_id,
@@ -919,6 +931,8 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     direct_effect_base_points,
                     direct_effect_misc_value_1,
                     direct_effect_misc_value_2,
+                    direct_effect_item_type,
+                    metadata.misc[0],
                     direct_effect_trigger_spell,
                     caster_guid,
                     target_guid,

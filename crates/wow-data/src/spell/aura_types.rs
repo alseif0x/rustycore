@@ -376,6 +376,10 @@ pub const SPELL_AURA_IGNORE_DUAL_WIELD_HIT_PENALTY: i32 = 458;
 pub const SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN: i32 = 125;
 /// C++ `AuraType::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT` (`SpellAuraDefines.h:221`).
 pub const SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT: i32 = 126;
+/// C++ `AuraType::SPELL_AURA_OVERRIDE_SUMMONED_OBJECT` (`SpellAuraDefines.h:353`):
+/// overrides the summoned `GameObject` entry in `Spell::EffectTransmitted`
+/// (`SpellEffects.cpp:4394-4402`) when `MiscValue == entry` -> `MiscValueB`.
+pub const SPELL_AURA_OVERRIDE_SUMMONED_OBJECT: i32 = 258;
 /// C++ `AuraType::SPELL_AURA_MOD_IGNORE_TARGET_RESIST` (`SpellAuraDefines.h:364`).
 pub const SPELL_AURA_MOD_IGNORE_TARGET_RESIST: i32 = 269;
 /// C++ `AuraType::SPELL_AURA_MOD_MELEE_DAMAGE_FROM_CASTER` (`SpellAuraDefines.h:438`).
