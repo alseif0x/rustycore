@@ -27,6 +27,7 @@ pub use player_death::{
     set_player_just_died_like_cpp,
 };
 mod pvp_kill_reward;
+pub use pvp_kill_reward::apply_pvp_melee_result_honor_and_bg_like_cpp;
 mod quest_failure;
 pub use quest_failure::{
     fail_quests_with_flag_like_cpp, send_quest_update_like_cpp,

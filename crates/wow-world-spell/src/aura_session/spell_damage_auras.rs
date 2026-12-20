@@ -17,10 +17,11 @@ use super::power_cost_auras::{
 };
 use super::wotlk_aura_effects::resolve_spell_effects_for_wotlk_aura;
 use crate::spell_crit_and_resist::{
-    SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
-    SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, SpellHitOutcomeLikeCpp,
+    SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP, SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP,
+    SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, SpellHitOutcomeLikeCpp,
     apply_damage_reduction_bypass_like_cpp, calculate_magic_spell_miss_chance_pct_like_cpp,
-    calculate_melee_spell_miss_chance_pct_like_cpp, roll_magic_spell_hit_result_like_cpp,
+    calculate_melee_spell_miss_chance_pct_like_cpp,
+    roll_magic_spell_hit_result_with_mechanic_resist_like_cpp,
     roll_melee_spell_hit_result_like_cpp,
 };
 
@@ -606,7 +607,113 @@ pub struct SpellHitCheckInputsLikeCpp {
     pub no_attack_miss: bool,
     pub no_active_defense: bool,
     pub victim_is_controlled: bool,
+    /// True when caster lies within victim's front `M_PI` arc (`Object::HasInArc(M_PI, caster)`).
+    pub victim_has_caster_in_front_arc: bool,
     pub roll_0_to_9999: i32,
+}
+
+/// C++ `Object::HasInArc(M_PI, target)` (`Object.cpp`): returns true when `caster_pos`
+/// lies within `±π/2` of `victim_pos.orientation` (or coincides with `victim_pos`).
+#[must_use]
+pub fn victim_has_caster_in_front_arc_pi_like_cpp(
+    victim_pos: wow_core::Position,
+    caster_pos: wow_core::Position,
+) -> bool {
+    let dx = caster_pos.x - victim_pos.x;
+    let dy = caster_pos.y - victim_pos.y;
+    if dx * dx + dy * dy < 1e-6 {
+        return true;
+    }
+    let angle_to_caster = dy.atan2(dx);
+    let diff = (angle_to_caster - victim_pos.orientation).rem_euclid(std::f32::consts::TAU);
+    diff <= std::f32::consts::FRAC_PI_2 || diff >= 3.0 * std::f32::consts::FRAC_PI_2
+}
+
+/// C++ `Spell::Spell` (`Spell.cpp:603-606`) + `SPELL_ATTR7_REFLECTION_ONLY_DEFENDS` (`Object.cpp:2651`):
+/// returns `(can_reflect, reflection_only_defends)`.
+#[must_use]
+pub fn spell_reflect_flags_like_cpp(
+    store: Option<&SpellStore>,
+    spell_id: i32,
+    difficulty: u8,
+    difficulties: Option<&DifficultyStore>,
+    dmg_class: Option<i8>,
+) -> (bool, bool) {
+    let Some(store) = store else {
+        return (true, false);
+    };
+    let has = |idx: usize, bit: u32| {
+        store.has_attribute_for_difficulty_like_cpp(spell_id, difficulty, difficulties, idx, bit)
+    };
+    let is_magic_non_ability = dmg_class.unwrap_or(SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP)
+        == SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP
+        && !has(0, wow_data::spell::attributes::SPELL_ATTR0_IS_ABILITY);
+    let allow_reflect = has(7, wow_data::spell::attributes::SPELL_ATTR7_ALLOW_SPELL_REFLECTION);
+    let blocked = has(1, wow_data::spell::attributes::SPELL_ATTR1_NO_REFLECTION)
+        || has(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES)
+        || has(0, wow_data::spell::attributes::SPELL_ATTR0_PASSIVE);
+    let can_reflect = (is_magic_non_ability || allow_reflect) && !blocked;
+    let only_defends = has(7, wow_data::spell::attributes::SPELL_ATTR7_REFLECTION_ONLY_DEFENDS);
+    (can_reflect, only_defends)
+}
+
+/// C++ `WorldObject::SpellHitResult` (`Object.cpp:2648-2650`): total spell reflect chance
+/// across BOTH `applied_aura_types` and DB2 `runtime_applications_like_cpp` for
+/// `SPELL_AURA_REFLECT_SPELLS` (`28`) and `SPELL_AURA_REFLECT_SPELLS_SCHOOL` (`74`).
+#[must_use]
+pub fn victim_spell_reflect_chance_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    school_mask: u32,
+) -> i32 {
+    let base = total_aura_modifier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_REFLECT_SPELLS,
+        None,
+    );
+    let by_school = total_aura_modifier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_REFLECT_SPELLS_SCHOOL,
+        Some(school_mask),
+    );
+    base.saturating_add(by_school)
+}
+
+fn victim_has_aura_type_including_runtime_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    aura_type: i32,
+) -> bool {
+    if victim_auras
+        .applied_aura_types
+        .get(&aura_type)
+        .is_some_and(|v| !v.is_empty())
+    {
+        return true;
+    }
+    let Some(store) = store else {
+        return false;
+    };
+    victim_auras
+        .runtime_applications_like_cpp()
+        .values()
+        .any(|app| {
+            wow_data::spell::resolve_spell_effect_rows(store, app.spell_id, app.difficulty_id, difficulties)
+                .unwrap_or_default()
+                .into_iter()
+                .any(|eff| {
+                    1_u32
+                        .checked_shl(eff.effect_index)
+                        .is_some_and(|bit| app.effect_mask & bit != 0)
+                        && eff.effect_aura == aura_type
+                })
+        })
 }
 
 /// Evaluate C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`) against `victim_auras`.
@@ -680,6 +787,12 @@ pub fn evaluate_spell_hit_result_like_cpp(
                 aura_types::SPELL_AURA_MOD_ATTACKER_SPELL_HIT_CHANCE,
                 Some(inputs.school_mask),
             );
+            let mechanic_resist_pct = victim_mechanic_resist_chance_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                inputs.mechanic_mask,
+            );
             let victim_deflect_pct = total_aura_modifier_including_runtime_like_cpp(
                 victim_auras,
                 store,
@@ -687,6 +800,13 @@ pub fn evaluate_spell_hit_result_like_cpp(
                 aura_types::SPELL_AURA_DEFLECT_SPELLS,
                 None,
             );
+            let can_deflect_dir = inputs.victim_has_caster_in_front_arc
+                || victim_has_aura_type_including_runtime_like_cpp(
+                    victim_auras,
+                    store,
+                    difficulties,
+                    aura_types::SPELL_AURA_IGNORE_HIT_DIRECTION,
+                );
             let miss_chance_pct = calculate_magic_spell_miss_chance_pct_like_cpp(
                 inputs.caster_level,
                 inputs.victim_level,
@@ -696,10 +816,12 @@ pub fn evaluate_spell_hit_result_like_cpp(
                 inputs.no_attack_miss,
                 inputs.always_hit,
             );
-            roll_magic_spell_hit_result_like_cpp(
+            roll_magic_spell_hit_result_with_mechanic_resist_like_cpp(
                 miss_chance_pct,
+                mechanic_resist_pct,
                 victim_deflect_pct,
                 inputs.victim_is_controlled,
+                can_deflect_dir,
                 inputs.roll_0_to_9999,
             )
         }

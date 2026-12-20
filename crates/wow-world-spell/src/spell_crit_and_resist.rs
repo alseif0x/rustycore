@@ -21,6 +21,9 @@ pub const SPELL_MISS_RESIST_LIKE_CPP: u8 = 2;
 /// C++ `SpellMissInfo::SPELL_MISS_DEFLECT` (`SharedDefines.h:2790`).
 pub const SPELL_MISS_DEFLECT_LIKE_CPP: u8 = 9;
 
+/// C++ `SpellMissInfo::SPELL_MISS_REFLECT` (`SharedDefines.h:2792`).
+pub const SPELL_MISS_REFLECT_LIKE_CPP: u8 = 11;
+
 /// C++ `CombatRating::CR_HIT_MELEE` (`Unit.h:310`).
 pub const CR_HIT_MELEE_LIKE_CPP: u32 = 5;
 
@@ -63,6 +66,7 @@ pub enum SpellHitOutcomeLikeCpp {
     Miss,
     Resist,
     Deflect,
+    Reflect,
 }
 
 impl SpellHitOutcomeLikeCpp {
@@ -74,6 +78,7 @@ impl SpellHitOutcomeLikeCpp {
             Self::Miss => SPELL_MISS_MISS_LIKE_CPP,
             Self::Resist => SPELL_MISS_RESIST_LIKE_CPP,
             Self::Deflect => SPELL_MISS_DEFLECT_LIKE_CPP,
+            Self::Reflect => SPELL_MISS_REFLECT_LIKE_CPP,
         }
     }
 }
@@ -293,10 +298,41 @@ pub fn calculate_magic_spell_miss_chance_pct_like_cpp(
     100.0 - hit_chance
 }
 
-/// C++ `WorldObject::MagicSpellHitResult` roll (`Object.cpp:2591-2607`).
+/// C++ `WorldObject::MagicSpellHitResult` roll (`Object.cpp:2591-2612`).
 ///
-/// Rolls `roll_0_to_9999` (`0..=9999`) against spell miss chance and (when the
-/// victim is not `UNIT_STATE_CONTROLLED`) victim `SPELL_AURA_DEFLECT_SPELLS` (`287`).
+/// Rolls `roll_0_to_9999` (`0..=9999`) against spell miss chance, mechanic resist (`117`),
+/// and (when not `UNIT_STATE_CONTROLLED` and facing or `IGNORE_HIT_DIRECTION 288`)
+/// victim `SPELL_AURA_DEFLECT_SPELLS` (`287`).
+#[must_use]
+pub fn roll_magic_spell_hit_result_with_mechanic_resist_like_cpp(
+    miss_chance_pct: f32,
+    mechanic_resist_pct: i32,
+    victim_deflect_spells_pct: i32,
+    victim_is_controlled: bool,
+    victim_can_deflect_direction: bool,
+    roll_0_to_9999: i32,
+) -> SpellHitOutcomeLikeCpp {
+    let mut tmp = (miss_chance_pct.max(0.0) * 100.0) as i32;
+    if tmp > 0 && roll_0_to_9999 < tmp {
+        return SpellHitOutcomeLikeCpp::Miss;
+    }
+    let resist = mechanic_resist_pct.max(0).saturating_mul(100);
+    if resist > 0 {
+        tmp = tmp.saturating_add(resist);
+        if roll_0_to_9999 < tmp {
+            return SpellHitOutcomeLikeCpp::Resist;
+        }
+    }
+    if !victim_is_controlled && victim_can_deflect_direction {
+        let deflect = victim_deflect_spells_pct.saturating_mul(100);
+        if deflect > 0 && roll_0_to_9999 < tmp.saturating_add(deflect) {
+            return SpellHitOutcomeLikeCpp::Deflect;
+        }
+    }
+    SpellHitOutcomeLikeCpp::Hit
+}
+
+/// Backward-compatible wrapper for `MagicSpellHitResult` without mechanic resist or rear arc.
 #[must_use]
 pub fn roll_magic_spell_hit_result_like_cpp(
     miss_chance_pct: f32,
@@ -304,17 +340,14 @@ pub fn roll_magic_spell_hit_result_like_cpp(
     victim_is_controlled: bool,
     roll_0_to_9999: i32,
 ) -> SpellHitOutcomeLikeCpp {
-    let tmp = (miss_chance_pct.max(0.0) * 100.0) as i32;
-    if tmp > 0 && roll_0_to_9999 < tmp {
-        return SpellHitOutcomeLikeCpp::Miss;
-    }
-    if !victim_is_controlled {
-        let deflect = victim_deflect_spells_pct.saturating_mul(100);
-        if deflect > 0 && roll_0_to_9999 < tmp.saturating_add(deflect) {
-            return SpellHitOutcomeLikeCpp::Deflect;
-        }
-    }
-    SpellHitOutcomeLikeCpp::Hit
+    roll_magic_spell_hit_result_with_mechanic_resist_like_cpp(
+        miss_chance_pct,
+        0,
+        victim_deflect_spells_pct,
+        victim_is_controlled,
+        true,
+        roll_0_to_9999,
+    )
 }
 
 /// C++ `Unit::MeleeSpellMissChance` (`Unit.cpp:11652-11685`) for melee/ranged spells.
