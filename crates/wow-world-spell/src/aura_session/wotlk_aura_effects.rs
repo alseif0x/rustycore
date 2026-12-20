@@ -247,6 +247,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub overrides_spells: bool,
     pub sets_vehicle_id: bool,
     pub triggers_spell_on_power_pct: bool,
+    // Batch 30 (P2.127): final 9 active C++ `AuraEffect::Handle*` handlers (197/197 = 100%).
+    pub enables_alt_power: bool,
+    pub shows_confirmation_prompt: bool,
+    pub creates_area_trigger: bool,
+    pub triggers_spell_on_power_amount: bool,
+    pub tracks_battleground_player_position: bool,
+    pub links_summon: bool,
+    pub triggers_spell_on_health_pct: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -466,6 +474,13 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             overrides_spells: false,
             sets_vehicle_id: false,
             triggers_spell_on_power_pct: false,
+            enables_alt_power: false,
+            shows_confirmation_prompt: false,
+            creates_area_trigger: false,
+            triggers_spell_on_power_amount: false,
+            tracks_battleground_player_position: false,
+            links_summon: false,
+            triggers_spell_on_health_pct: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }

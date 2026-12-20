@@ -740,6 +740,25 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT => {
                 self.triggers_spell_on_power_pct = true;
             }
+            // Batch 30 (P2.127): final 9 active C++ `AuraEffect::Handle*` handlers
+            // (`SpellAuraEffects.cpp:4129, 5180, 6024, 6057, 6125, 6144, 6228`).
+            aura_types::SPELL_AURA_ENABLE_ALT_POWER => self.enables_alt_power = true,
+            aura_types::SPELL_AURA_SHOW_CONFIRMATION_PROMPT
+            | aura_types::SPELL_AURA_SHOW_CONFIRMATION_PROMPT_WITH_DIFFICULTY => {
+                self.shows_confirmation_prompt = true;
+            }
+            aura_types::SPELL_AURA_AREA_TRIGGER => self.creates_area_trigger = true,
+            aura_types::SPELL_AURA_TRIGGER_SPELL_ON_POWER_AMOUNT => {
+                self.triggers_spell_on_power_amount = true;
+            }
+            aura_types::SPELL_AURA_BATTLEGROUND_PLAYER_POSITION_FACTIONAL
+            | aura_types::SPELL_AURA_BATTLEGROUND_PLAYER_POSITION => {
+                self.tracks_battleground_player_position = true;
+            }
+            aura_types::SPELL_AURA_LINKED_SUMMON => self.links_summon = true,
+            aura_types::SPELL_AURA_TRIGGER_SPELL_ON_HEALTH_PCT => {
+                self.triggers_spell_on_health_pct = true;
+            }
             _ => {}
         }
     }

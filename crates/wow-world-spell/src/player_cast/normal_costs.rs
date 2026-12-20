@@ -72,6 +72,12 @@ pub struct ServerNormalCooldownFactsLikeCpp<'a> {
     /// Total active `SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN` (`341`, ms) modifier
     /// for the resolved `category_id` (`SpellHistory.cpp:478`).
     pub category_cooldown_mod_ms: i32,
+    /// `UnitData::mod_spell_haste` when `SPELL_AURA_MOD_SPELL_COOLDOWN_BY_HASTE` (`347`)
+    /// affects `spell` (`SpellHistory.cpp:451-455`).
+    pub spell_cooldown_haste_multiplier: Option<f32>,
+    /// `UnitData::mod_haste_regen` when `SPELL_AURA_MOD_COOLDOWN_BY_HASTE_REGEN` (`416`)
+    /// affects `spell` (`SpellHistory.cpp:457-461`).
+    pub regen_cooldown_haste_multiplier: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,6 +263,18 @@ pub fn server_normal_cooldown_plan_like_cpp(
 
     let mut cooldown_i64 = i64::from(cooldown_ms);
     let mut category_cooldown_i64 = i64::from(category_cooldown_ms);
+    if let Some(spell_haste) = facts.spell_cooldown_haste_multiplier {
+        // `SpellHistory::StartCooldown` (`SpellHistory.cpp:451-455`):
+        // `SPELL_AURA_MOD_SPELL_COOLDOWN_BY_HASTE` (`347`) scales both durations by `ModSpellHaste`.
+        cooldown_i64 = ((cooldown_i64 as f64) * f64::from(spell_haste)) as i64;
+        category_cooldown_i64 = ((category_cooldown_i64 as f64) * f64::from(spell_haste)) as i64;
+    }
+    if let Some(haste_regen) = facts.regen_cooldown_haste_multiplier {
+        // `SpellHistory::StartCooldown` (`SpellHistory.cpp:457-461`):
+        // `SPELL_AURA_MOD_COOLDOWN_BY_HASTE_REGEN` (`416`) scales both durations by `ModHasteRegen`.
+        cooldown_i64 = ((cooldown_i64 as f64) * f64::from(haste_regen)) as i64;
+        category_cooldown_i64 = ((category_cooldown_i64 as f64) * f64::from(haste_regen)) as i64;
+    }
     let mut needs_cooldown_packet = false;
     if facts.flat_cooldown_mod_ms != 0 && facts.owner_has_spell {
         // `SpellHistory::StartCooldown` (`SpellHistory.cpp:463-472`):

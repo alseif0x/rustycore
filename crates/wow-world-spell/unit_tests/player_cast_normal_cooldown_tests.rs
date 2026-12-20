@@ -49,6 +49,8 @@ fn cast_item_cooldown_uses_first_matching_record_not_lowest_charge_slot() {
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     })
     .expect("complete actual key and item effect catalog resolve cooldown");
 
@@ -86,6 +88,8 @@ fn native_cooldown_is_mutated_before_the_effect_and_flags_remain_independent() {
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     let plan = server_normal_cooldown_plan_like_cpp(facts.clone()).unwrap();
     assert!(matches!(
@@ -179,6 +183,8 @@ fn native_cooldown_charge_and_start_cast_flags_select_distinct_phases() {
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     let plan = server_normal_cooldown_plan_like_cpp(facts.clone()).unwrap();
     assert!(plan.starts_at_cast_start);
@@ -284,6 +290,8 @@ fn source_event_and_passive_cooldowns_do_not_start_on_normal_cast() {
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(event_facts)
@@ -310,6 +318,8 @@ fn source_event_and_passive_cooldowns_do_not_start_on_normal_cast() {
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(passive_facts)
@@ -337,6 +347,8 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         flat_cooldown_mod_ms: -1_500,
         owner_has_spell: true,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(base_facts.clone())
@@ -407,6 +419,8 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         flat_cooldown_mod_ms: -4_000,
         owner_has_spell: true,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(zeroed)
@@ -432,6 +446,8 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         flat_cooldown_mod_ms: 1_500,
         owner_has_spell: true,
         category_cooldown_mod_ms: 0,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(added).unwrap().mutation,
@@ -464,6 +480,8 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         flat_cooldown_mod_ms: 0,
         owner_has_spell: false, // applies even when unowned, no cooldown packet
         category_cooldown_mod_ms: -1_500,
+        spell_cooldown_haste_multiplier: None,
+        regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
         server_normal_cooldown_plan_like_cpp(base.clone()).unwrap().mutation,
@@ -568,5 +586,44 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
             Some(&effects),
         ),
         Some(19)
+    );
+}
+
+#[test]
+fn cooldown_haste_auras_347_and_416_scale_durations_before_flat_and_category_mods() {
+    let spell = spell();
+    let (store, categories) = complete_difficulty_zero_store([0; 15], 8, 0, 10_000, 20_000, 1_500);
+    let base = ServerNormalCooldownFactsLikeCpp {
+        spell: &spell,
+        metadata: SpellCastMetadata {
+            actual_spell_difficulty_id_like_cpp: Some(0),
+            ..Default::default()
+        },
+        spell_store: Some(&store),
+        difficulties: None,
+        item_effect_store: None,
+        spell_categories: Some(&categories),
+        cast_item_is_potion: Some(false),
+        flat_cooldown_mod_ms: -1_000,
+        owner_has_spell: true,
+        category_cooldown_mod_ms: -500,
+        spell_cooldown_haste_multiplier: Some(0.8),
+        regen_cooldown_haste_multiplier: Some(0.75),
+    };
+    // C++ `SpellHistory::StartCooldown` (`SpellHistory.cpp:451-485`) order:
+    // 347 (*0.8): 10_000 -> 8_000, 20_000 -> 16_000
+    // 416 (*0.75): 8_000 -> 6_000, 16_000 -> 12_000
+    // 196 (-1_000 self only): 6_000 -> 5_000
+    // 341 (-500 both positive): 5_000 -> 4_500, 12_000 -> 11_500.
+    assert_eq!(
+        server_normal_cooldown_plan_like_cpp(base).unwrap().mutation,
+        ServerNormalCooldownMutationLikeCpp::StartCooldown {
+            spell_id: 133,
+            item_id: 0,
+            cooldown_ms: 4_500,
+            category_id: 8,
+            category_cooldown_ms: 11_500,
+            needs_cooldown_packet: true,
+        }
     );
 }

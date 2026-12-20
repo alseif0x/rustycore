@@ -161,6 +161,9 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             )
         })
     });
+    let spell_store_for_crit = host.hub_ref().catalogs.spell_store().cloned();
+    let difficulties_for_crit = host.hub_ref().catalogs.difficulty_store().cloned();
+    let class_options_for_crit = host.hub_ref().catalogs.spell_class_options_store().cloned();
     let (
         caster_level,
         caster_crit_pct,
@@ -168,6 +171,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         caster_spell_penetration,
         caster_mod_target_resistance,
         caster_ignore_target_resist_pct,
+        caster_crit_vs_health_auras,
     ) = if caster_is_session_player && spell_id.is_some() {
         let school_idx =
             wow_world_spell::spell_crit_and_resist::first_school_index_in_mask_like_cpp(
@@ -177,7 +181,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             .core()
             .canonical_player_effective_combat_stats_like_cpp()
             .unwrap_or_default();
-        let (level, crit_mult, ignore_resist) = host
+        let (level, crit_mult, ignore_resist, crit_vs_health) = host
             .core()
             .mutate_canonical_player_like_cpp(|player| {
                 let auras = &player.unit().subsystems().auras;
@@ -189,9 +193,24 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     wow_data::spell::aura_types::SPELL_AURA_MOD_IGNORE_TARGET_RESIST,
                     spell_school_mask,
                 );
-                (player.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8, crit_mult, ignore_resist)
+                let crit_vs_health = spell_store_for_crit
+                    .as_deref()
+                    .map(|store| {
+                        wow_world_spell::collect_crit_chance_versus_target_health_auras_like_cpp(
+                            auras.runtime_applications_like_cpp(),
+                            store,
+                            difficulties_for_crit.as_deref(),
+                        )
+                    })
+                    .unwrap_or_default();
+                (
+                    player.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8,
+                    crit_mult,
+                    ignore_resist,
+                    crit_vs_health,
+                )
             })
-            .unwrap_or((1, 1.0, 0));
+            .unwrap_or((1, 1.0, 0, Vec::new()));
         (
             level,
             stats.spell_crit_pct.get(school_idx).copied().unwrap_or(0.0),
@@ -199,9 +218,10 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             stats.spell_penetration,
             stats.mod_target_resistance,
             ignore_resist,
+            crit_vs_health,
         )
     } else {
-        (0, 0.0, 1.0, 0, 0, 0)
+        (0, 0.0, 1.0, 0, 0, 0, Vec::new())
     };
     let mut hit_flags = 0i32;
 
@@ -255,14 +275,35 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     return None;
                 }
             }
-            // C++ `Unit::SpellCritChanceTaken` (`Unit.cpp:6952, 7015-7018`) &
+            // C++ `Unit::SpellCritChanceTaken` (`Unit.cpp:6952, 7011-7022`) &
             // `Unit::SpellCriticalDamageBonus` (`Unit.cpp:7054-7057`): fold victim
-            // crit-taken auras (`197` + caster-filtered `306`) and caster-filtered
-            // `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` (`501`).
+            // crit-taken auras (`197`, caster-filtered `306`, ability-filtered `308`),
+            // caster `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` (`183`), and
+            // caster-filtered `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` (`501`).
             let victim_auras = &creature.unit().subsystems().auras;
-            let effective_crit_pct = if caster_is_session_player && spell_id.is_some() {
+            let effective_crit_pct = if caster_is_session_player
+                && let Some(sid) = spell_id
+            {
+                let vs_health = wow_world_spell::eval_crit_chance_versus_target_health_like_cpp(
+                    &caster_crit_vs_health_auras,
+                    creature.current_health(),
+                    creature.max_health(),
+                );
+                let ability_crit = spell_store_for_crit.as_deref().map_or(0.0, |store| {
+                    wow_world_spell::crit_chance_for_caster_with_abilities_like_cpp(
+                        victim_auras.runtime_applications_like_cpp(),
+                        store,
+                        difficulties_for_crit.as_deref(),
+                        class_options_for_crit.as_deref(),
+                        caster_guid,
+                        sid,
+                        0,
+                    )
+                });
                 (caster_crit_pct
-                    + victim_auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_guid))
+                    + victim_auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_guid)
+                    + ability_crit
+                    + vs_health)
                 .max(0.0)
             } else {
                 0.0

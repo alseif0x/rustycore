@@ -708,6 +708,45 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
         (true, true, true, true, true, true)
     );
 
+    // Batch 30 (P2.127 — final 9 active C++ 3.4.3 `AuraEffect::Handle*` handlers -> 197/197 = 100%).
+    assert_eq!(
+        (
+            s.enables_alt_power,
+            s.shows_confirmation_prompt,
+            s.creates_area_trigger,
+            s.triggers_spell_on_power_amount,
+            s.tracks_battleground_player_position,
+            s.links_summon,
+            s.triggers_spell_on_health_pct,
+        ),
+        (false, false, false, false, false, false, false)
+    );
+    for aura_type in [
+        aura_types::SPELL_AURA_ENABLE_ALT_POWER,
+        aura_types::SPELL_AURA_SHOW_CONFIRMATION_PROMPT,
+        aura_types::SPELL_AURA_AREA_TRIGGER,
+        aura_types::SPELL_AURA_TRIGGER_SPELL_ON_POWER_AMOUNT,
+        aura_types::SPELL_AURA_BATTLEGROUND_PLAYER_POSITION_FACTIONAL,
+        aura_types::SPELL_AURA_BATTLEGROUND_PLAYER_POSITION,
+        aura_types::SPELL_AURA_LINKED_SUMMON,
+        aura_types::SPELL_AURA_TRIGGER_SPELL_ON_HEALTH_PCT,
+        aura_types::SPELL_AURA_SHOW_CONFIRMATION_PROMPT_WITH_DIFFICULTY,
+    ] {
+        s.observe_effect_like_cpp(aura_type, 0);
+    }
+    assert_eq!(
+        (
+            s.enables_alt_power,
+            s.shows_confirmation_prompt,
+            s.creates_area_trigger,
+            s.triggers_spell_on_power_amount,
+            s.tracks_battleground_player_position,
+            s.links_summon,
+            s.triggers_spell_on_health_pct,
+        ),
+        (true, true, true, true, true, true, true)
+    );
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

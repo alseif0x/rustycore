@@ -87,8 +87,10 @@ pub use aura_session::{
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
     WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp,
-    player_flat_cooldown_mod_ms_like_cpp, player_spell_category_cooldown_mod_ms_like_cpp,
-    selected_aura_max_charges,
+    collect_crit_chance_versus_target_health_auras_like_cpp,
+    crit_chance_for_caster_with_abilities_like_cpp, eval_crit_chance_versus_target_health_like_cpp,
+    player_flat_cooldown_mod_ms_like_cpp, player_has_aura_affecting_spell_like_cpp,
+    player_spell_category_cooldown_mod_ms_like_cpp, selected_aura_max_charges,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{flush_pending_selected_aura_updates, tick_auras};
