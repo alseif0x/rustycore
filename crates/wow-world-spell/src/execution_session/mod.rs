@@ -64,6 +64,9 @@ mod class_effects;
 mod completion;
 mod deferred_signals;
 mod deferred_signals_items_world;
+pub use deferred_signals_items_world::{
+    PendingInsigniaLootLikeCpp, take_pending_insignia_loots_like_cpp,
+};
 mod destinations;
 mod execution;
 mod execution_auras;

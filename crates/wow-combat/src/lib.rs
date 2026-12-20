@@ -17,7 +17,9 @@ pub use attack_table::{
     RepresentedMeleeOutcomeLikeCpp, melee_outcome_like_cpp,
 };
 pub use damage::{
-    CREATURE_BLOCK_PERCENT_LIKE_CPP, melee_outcome_damage_like_cpp, player_block_percent_like_cpp,
+    CREATURE_BLOCK_PERCENT_LIKE_CPP, melee_outcome_damage_like_cpp,
+    melee_outcome_damage_with_block_crit_like_cpp, player_block_percent_like_cpp,
+    reward_rage_from_damage_dealt_like_cpp,
 };
 pub use facts::{
     RepresentedMeleeAttackerFactsLikeCpp, RepresentedMeleeVictimFactsLikeCpp,

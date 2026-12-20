@@ -57,8 +57,8 @@ impl SpellHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
                 catalogs.id_generators.item.as_ref(),
                 kind,
                 pkt,
-            )
-            .await
+            ).await;
+            wow_world_application::drain_outer_post_cast_signals_like_cpp(self).await;
         })
     }
 

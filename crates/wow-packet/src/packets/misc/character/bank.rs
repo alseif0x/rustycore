@@ -340,3 +340,30 @@ impl ServerPacket for GuildEventBankMoneyChanged {
         pkt.write_uint64(self.money);
     }
 }
+
+/// C++ `WorldPackets::Guild::GuildEventTabAdded` (`GuildPackets.h:374-377`,
+/// `SMSG_GUILD_EVENT_TAB_ADDED = 0x29F3`, `CONNECTION_TYPE_REALM`, empty body).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GuildEventTabAdded;
+
+impl ServerPacket for GuildEventTabAdded {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildEventTabAdded;
+
+    fn write(&self, _pkt: &mut WorldPacket) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guild_event_tab_added_encodes_empty_body_with_exact_opcode() {
+        let bytes = GuildEventTabAdded.to_bytes();
+        assert_eq!(bytes.len(), 2);
+        assert_eq!(
+            u16::from_le_bytes([bytes[0], bytes[1]]),
+            ServerOpcodes::GuildEventTabAdded as u16
+        );
+        assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), 0x29F3);
+    }
+}

@@ -17,6 +17,7 @@ mod creature;
 mod creature_conditions;
 mod gameobject;
 mod gameobject_authority;
+mod insignia;
 mod open_item;
 mod open_item_conditions;
 
@@ -24,6 +25,7 @@ pub use creature::*;
 pub use creature_conditions::*;
 pub use gameobject::*;
 pub use gameobject_authority::*;
+pub use insignia::*;
 pub use open_item::*;
 pub(crate) use open_item_conditions::*;
 

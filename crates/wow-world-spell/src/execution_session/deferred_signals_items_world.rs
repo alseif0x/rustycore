@@ -24,7 +24,9 @@
 //! `ChangeActiveCombatTraitConfig` `304`) return `false` so the caller re-queues them
 //! untouched for outer owners.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{LazyLock, Mutex};
 
 use wow_constants::item::EnchantmentSlot;
 use wow_core::guid::HighGuid;
@@ -66,6 +68,42 @@ const LOCALE_NONE_LIKE_CPP: usize = 9;
 
 /// Non-colliding counter range for spell-created runtime conversations.
 static SPELL_CONVERSATION_COUNTER: AtomicI64 = AtomicI64::new(0x5200_0000);
+
+/// Pending `LOOT_INSIGNIA` payload enqueued by `consume_skin_player_corpse_like_cpp`
+/// (`Player::RemovedInsignia`, `Player.cpp:8689-8707`) for the outer `wow-world-application`
+/// post-cast loot consumer (`L3`/`L12` / `#48`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingInsigniaLootLikeCpp {
+    pub bones_guid: ObjectGuid,
+    pub victim_level: u8,
+    pub map_id: u16,
+    pub zone_id: u32,
+}
+
+static PENDING_INSIGNIA_LOOTS_LIKE_CPP: LazyLock<
+    Mutex<HashMap<ObjectGuid, Vec<PendingInsigniaLootLikeCpp>>>,
+> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Take all pending `LOOT_INSIGNIA` records produced for `looter_guid` during the
+/// preceding spell cast.
+pub fn take_pending_insignia_loots_like_cpp(
+    looter_guid: ObjectGuid,
+) -> Vec<PendingInsigniaLootLikeCpp> {
+    PENDING_INSIGNIA_LOOTS_LIKE_CPP
+        .lock()
+        .ok()
+        .and_then(|mut map| map.remove(&looter_guid))
+        .unwrap_or_default()
+}
+
+fn enqueue_pending_insignia_loot_like_cpp(
+    looter_guid: ObjectGuid,
+    record: PendingInsigniaLootLikeCpp,
+) {
+    if let Ok(mut map) = PENDING_INSIGNIA_LOOTS_LIKE_CPP.lock() {
+        map.entry(looter_guid).or_default().push(record);
+    }
+}
 
 fn next_spell_conversation_low_guid() -> i64 {
     SPELL_CONVERSATION_COUNTER.fetch_add(1, Ordering::Relaxed)
@@ -336,22 +374,39 @@ async fn consume_skin_player_corpse_like_cpp<H: SpellExecutionHostLikeCpp>(
         let Some(owner_guid) = owner_guid.filter(|g| !g.is_empty() && *g != player_guid) else {
             return;
         };
-        let (target_dead_or_absent, in_wintergrasp) = match map.get_typed_player(owner_guid) {
-            Some(p) => (
-                !p.unit().is_alive(),
-                p.gameplay_state().world_local.area_id_like_cpp() == AREA_WINTERGRASP_LIKE_CPP
-                    || p.gameplay_state().world_local.zone_id_like_cpp()
-                        == AREA_WINTERGRASP_LIKE_CPP,
-            ),
-            None => (true, false),
-        };
-        let caster_in_wg = map.get_typed_player(player_guid).is_some_and(|p| {
-            p.gameplay_state().world_local.area_id_like_cpp() == AREA_WINTERGRASP_LIKE_CPP
-                || p.gameplay_state().world_local.zone_id_like_cpp() == AREA_WINTERGRASP_LIKE_CPP
-        });
+        let (target_dead_or_absent, in_wintergrasp, victim_level, victim_zone_id) =
+            match map.get_typed_player(owner_guid) {
+                Some(p) => (
+                    !p.unit().is_alive(),
+                    p.gameplay_state().world_local.area_id_like_cpp() == AREA_WINTERGRASP_LIKE_CPP
+                        || p.gameplay_state().world_local.zone_id_like_cpp()
+                            == AREA_WINTERGRASP_LIKE_CPP,
+                    p.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
+                    p.gameplay_state().world_local.zone_id_like_cpp(),
+                ),
+                None => (true, false, 1, 0),
+            };
+        let (caster_in_wg, caster_zone_id) = map
+            .get_typed_player(player_guid)
+            .map(|p| {
+                (
+                    p.gameplay_state().world_local.area_id_like_cpp() == AREA_WINTERGRASP_LIKE_CPP
+                        || p.gameplay_state().world_local.zone_id_like_cpp()
+                            == AREA_WINTERGRASP_LIKE_CPP,
+                    p.gameplay_state().world_local.zone_id_like_cpp(),
+                )
+            })
+            .unwrap_or((false, 0));
         if !target_dead_or_absent || (!is_bg_map && !in_wintergrasp && !caster_in_wg) {
             return;
         }
+        let effective_zone_id = if in_wintergrasp || caster_in_wg {
+            AREA_WINTERGRASP_LIKE_CPP
+        } else if victim_zone_id != 0 {
+            victim_zone_id
+        } else {
+            caster_zone_id
+        };
         let Some(outcome) = map.convert_corpse_to_bones_like_cpp(owner_guid, true, now) else {
             return;
         };
@@ -359,13 +414,19 @@ async fn consume_skin_player_corpse_like_cpp<H: SpellExecutionHostLikeCpp>(
             && let Some(bones) = map.get_typed_corpse_mut(bones_guid)
         {
             bones.set_corpse_dynamic_flag(CORPSE_DYNFLAG_LOOTABLE);
-            true
+            Some(PendingInsigniaLootLikeCpp {
+                bones_guid,
+                victim_level,
+                map_id: current_map_id,
+                zone_id: effective_zone_id,
+            })
         } else {
-            false
+            None
         }
     };
 
-    if converted {
+    if let Some(pending) = converted {
+        enqueue_pending_insignia_loot_like_cpp(player_guid, pending);
         crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
         host.force_update_visibility_with_catalogs_like_cpp(creature_spawn_catalogs)
             .await;

@@ -492,3 +492,139 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
     }
 }
+
+/// Validated pre-commit parameters for `SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB (173)`
+/// (`SpellEffects.cpp:5265-5274`, `Guild.cpp:1612-1648`, `L3`/`L27` / `#48`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreparedGuildVaultTabUnlockLikeCpp {
+    pub guild_id: u64,
+    pub tab_id: u8,
+    pub price_copper: u64,
+    pub event_log: wow_persistence::GuildBankEventLogPersistRowLikeCpp,
+}
+
+/// Validate preconditions for unlocking guild bank `tab_id` under short read locks
+/// (no locks are returned or held across `.await`).
+pub fn prepare_unlock_guild_vault_tab_like_cpp(
+    hub: wow_world_core::session::HubRef<'_>,
+    player_guid: ObjectGuid,
+    tab_id: u8,
+    player_money: u64,
+    now_unix: u64,
+) -> Option<PreparedGuildVaultTabUnlockLikeCpp> {
+    if usize::from(tab_id) >= wow_social::guild::GUILD_BANK_MAX_TABS {
+        return None;
+    }
+    let reg = hub.core.directory.guild_registry.as_ref()?;
+    let guild = reg.get_by_player(&player_guid)?;
+    let guild_id = guild.id;
+    if !guild.is_leader(&player_guid) || tab_id != guild.bank_tabs_count {
+        return None;
+    }
+    // C++ `Guild.cpp:1633-1640`: tabs 0..6 cost `GetGuildBankTabPrice(tabId) * GOLD`;
+    // tabs 6..8 (7th & 8th tabs unlocked by guild perks/spells) cost 0 copper.
+    let price_copper = if usize::from(tab_id) < wow_social::guild::GUILD_BANK_MAX_TABS - 2 {
+        wow_social::guild::guild_bank_tab_price_copper_like_cpp(tab_id).unwrap_or(0)
+    } else {
+        0
+    };
+    if player_money < price_copper {
+        return None;
+    }
+    let next_log_guid = guild
+        .bank_money_log
+        .back()
+        .map_or(1, |entry| entry.log_guid.saturating_add(1));
+    let event_log = wow_persistence::GuildBankEventLogPersistRowLikeCpp {
+        log_guid: next_log_guid,
+        tab_id: wow_social::guild::GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP,
+        event_type: wow_social::guild::GuildBankEventLogTypeLikeCpp::BuySlot as u8,
+        player_guid_low: player_guid.counter() as u64,
+        item_or_money: price_copper,
+        item_stack_count: 0,
+        dest_tab_id: tab_id,
+        timestamp: now_unix,
+    };
+    Some(PreparedGuildVaultTabUnlockLikeCpp {
+        guild_id,
+        tab_id,
+        price_copper,
+        event_log,
+    })
+}
+
+/// Execute the durable COMMIT fence for unlocking a guild bank tab via
+/// `GuildPersistencePortLikeCpp::buy_guild_bank_tab_like_cpp`.
+///
+/// Returns `true` only on `Committed` (or when no persistence port is installed in
+/// in-memory unit tests); returns `false` on `DefinitelyRolledBack` or `CommitOutcomeUnknown`.
+pub async fn commit_unlock_guild_vault_tab_like_cpp(
+    hub: wow_world_core::session::HubRef<'_>,
+    prepared: &PreparedGuildVaultTabUnlockLikeCpp,
+) -> bool {
+    let Some(port) = hub.core.directory.guild_persistence.clone() else {
+        return true;
+    };
+    matches!(
+        port.buy_guild_bank_tab_like_cpp(
+            prepared.guild_id,
+            prepared.tab_id,
+            Some(prepared.event_log),
+        )
+        .await,
+        wow_persistence::GuildPersistenceOutcomeLikeCpp::Committed
+    )
+}
+
+/// Apply the post-commit in-memory guild bank tab creation, broadcast
+/// `SMSG_GUILD_EVENT_TAB_ADDED` (`0x29F3`, `CONNECTION_TYPE_REALM`) to all online guild
+/// members, and send `SMSG_GUILD_PERMISSIONS_QUERY_RESULTS` (`Guild.cpp:1642-1648`).
+pub fn apply_and_broadcast_unlocked_guild_vault_tab_like_cpp(
+    hub: wow_world_core::session::HubRef<'_>,
+    player_guid: ObjectGuid,
+    tab_id: u8,
+    now_unix: u64,
+) -> bool {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::guild::{GuildPermissionsQueryResults, GuildRankTabPermissionsWire};
+    use wow_packet::packets::misc::GuildEventTabAdded;
+
+    let Some(reg) = hub.core.directory.guild_registry.as_ref() else {
+        return false;
+    };
+    if reg.buy_bank_tab_like_cpp(player_guid, tab_id, now_unix).is_err() {
+        return false;
+    }
+    let Some(guild) = reg.get_by_player(&player_guid) else {
+        return false;
+    };
+    let member_guids: Vec<ObjectGuid> = guild.members.keys().copied().collect();
+    let tab_added_bytes = GuildEventTabAdded.to_bytes();
+    if !wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+        hub.core,
+        &member_guids,
+        &tab_added_bytes,
+    ) {
+        hub.core.send_packet_realm(&GuildEventTabAdded);
+    }
+
+    if let Some(member) = guild.member(&player_guid)
+        && let Some(rank) = guild.rank_by_id(member.rank_id)
+    {
+        let tabs = (0..usize::from(guild.bank_tabs_count)
+            .min(wow_social::guild::GUILD_BANK_MAX_TABS))
+            .map(|i| GuildRankTabPermissionsWire {
+                flags: i32::from(rank.tab_rights[i].flags),
+                withdraw_item_limit: rank.tab_rights[i].withdraw_item_limit as i32,
+            })
+            .collect();
+        hub.core.send_packet_realm(&GuildPermissionsQueryResults {
+            rank_id: u32::from(rank.rank_id),
+            flags: rank.rights as i32,
+            withdraw_gold_limit: rank.bank_money_per_day as i32,
+            num_tabs: i32::from(guild.bank_tabs_count),
+            tabs,
+        });
+    }
+    true
+}
