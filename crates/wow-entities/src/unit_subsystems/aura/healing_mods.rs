@@ -69,6 +69,44 @@ impl AuraSubsystem {
         }
         mult.max(0.0)
     }
+
+    /// C++ `Unit::GetTotalAuraModifier(auraType, [caster](aurEff) { return aurEff->GetCasterGUID() == caster->GetGUID(); })`
+    /// (`Unit.cpp:7015-7018, 7054-7057`).
+    #[must_use]
+    pub fn total_aura_modifier_for_caster_like_cpp(
+        &self,
+        aura_type: i32,
+        caster_guid: ObjectGuid,
+    ) -> i32 {
+        if caster_guid.is_empty() {
+            return 0;
+        }
+        self.applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+            .filter(|aura| aura.caster_guid == caster_guid)
+            .fold(0_i32, |sum, aura| {
+                let amount = self.applied_aura_amounts.get(aura).copied().unwrap_or(0);
+                sum.saturating_add(amount)
+            })
+    }
+
+    /// C++ `Unit::SpellCritChanceTaken` victim aura bonus for harmful magic spells
+    /// (`Unit.cpp:6952, 7015-7018`): sums `SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE`
+    /// (`197`) and caster-filtered `SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER` (`306`).
+    #[must_use]
+    pub fn spell_crit_chance_taken_aura_bonus_like_cpp(&self, caster_guid: ObjectGuid) -> f32 {
+        const SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE: i32 = 197;
+        const SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER: i32 = 306;
+        let global =
+            self.total_aura_modifier_like_cpp(SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE);
+        let for_caster = self.total_aura_modifier_for_caster_like_cpp(
+            SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER,
+            caster_guid,
+        );
+        global.saturating_add(for_caster) as f32
+    }
 }
 
 #[cfg(test)]
@@ -103,5 +141,55 @@ mod tests {
         // Periodic HoT from caster_b: 0.60 * 0.75 * 1.40 * 2.00 = 1.26
         let dot_b = auras.healing_taken_multiplier_for_type_like_cpp(true, Some(caster_b));
         assert!((dot_b - 1.26).abs() < 1e-5, "got {dot_b}");
+    }
+
+    #[test]
+    fn spell_crit_chance_taken_and_crit_damage_from_caster_filter_caster_guid() {
+        let mut auras = AuraSubsystem::default();
+        let caster_a = ObjectGuid::create_player(1, 601);
+        let caster_b = ObjectGuid::create_player(1, 602);
+
+        // Global attacker spell+weapon crit chance debuff (197): +5% for everyone.
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(2001, caster_b, 0, 1),
+            197,
+            5,
+            0,
+        );
+        // Caster-specific crit chance (306): +15% only for caster_a, +50% only for caster_b.
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(2002, caster_a, 1, 1),
+            306,
+            15,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(2003, caster_b, 2, 1),
+            306,
+            50,
+            0,
+        );
+        // Caster-specific critical damage taken (501): +25% only for caster_a, +80% only for caster_b.
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(2004, caster_a, 3, 1),
+            501,
+            25,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(2005, caster_b, 4, 1),
+            501,
+            80,
+            0,
+        );
+
+        assert_eq!(auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_a), 20.0);
+        assert_eq!(auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_b), 55.0);
+        assert_eq!(auras.total_aura_modifier_for_caster_like_cpp(501, caster_a), 25);
+        assert_eq!(auras.total_aura_modifier_for_caster_like_cpp(501, caster_b), 80);
+        assert_eq!(
+            auras.total_aura_modifier_for_caster_like_cpp(501, ObjectGuid::EMPTY),
+            0
+        );
     }
 }

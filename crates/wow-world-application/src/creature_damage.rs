@@ -204,21 +204,6 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         (0, 0.0, 1.0, 0, 0, 0)
     };
     let mut hit_flags = 0i32;
-    let pre_resist_damage = if !cant_crit
-        && caster_crit_pct > 0.0
-        && wow_world_spell::spell_crit_and_resist::roll_spell_crit_like_cpp(
-            caster_crit_pct,
-            rand::random::<f32>() * 100.0,
-        ) {
-        hit_flags |= wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP;
-        wow_world_spell::spell_crit_and_resist::spell_critical_damage_bonus_like_cpp(
-            damage_amount,
-            caster_crit_damage_mult,
-            0,
-        )
-    } else {
-        damage_amount
-    };
 
     // Si target es otra criatura — mutate canonical shared map state.
     let mut reflected_damage_to_caster: Option<u32> = None;
@@ -229,7 +214,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 debug!(
                     account = account_id,
                     creature = ?target_guid,
-                    damage = pre_resist_damage,
+                    damage = damage_amount,
                     "Skipping spell damage because C++ EffectSchoolDMG requires alive target"
                 );
                 return None;
@@ -263,13 +248,45 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                         account = account_id,
                         creature = ?target_guid,
                         reflect_chance,
-                        damage = pre_resist_damage,
+                        damage = damage_amount,
                         "Target creature reflected incoming spell"
                     );
-                    reflected_damage_to_caster = Some(pre_resist_damage);
+                    reflected_damage_to_caster = Some(damage_amount);
                     return None;
                 }
             }
+            // C++ `Unit::SpellCritChanceTaken` (`Unit.cpp:6952, 7015-7018`) &
+            // `Unit::SpellCriticalDamageBonus` (`Unit.cpp:7054-7057`): fold victim
+            // crit-taken auras (`197` + caster-filtered `306`) and caster-filtered
+            // `SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` (`501`).
+            let victim_auras = &creature.unit().subsystems().auras;
+            let effective_crit_pct = if caster_is_session_player && spell_id.is_some() {
+                (caster_crit_pct
+                    + victim_auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_guid))
+                .max(0.0)
+            } else {
+                0.0
+            };
+            let pre_resist_damage = if !cant_crit
+                && effective_crit_pct > 0.0
+                && wow_world_spell::spell_crit_and_resist::roll_spell_crit_like_cpp(
+                    effective_crit_pct,
+                    rand::random::<f32>() * 100.0,
+                ) {
+                hit_flags |= wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP;
+                let victim_crit_damage_taken_pct = victim_auras
+                    .total_aura_modifier_for_caster_like_cpp(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER,
+                        caster_guid,
+                    );
+                wow_world_spell::spell_crit_and_resist::spell_critical_damage_bonus_like_cpp(
+                    damage_amount,
+                    caster_crit_damage_mult,
+                    victim_crit_damage_taken_pct,
+                )
+            } else {
+                damage_amount
+            };
             let victim_flat_mod = creature
                 .unit()
                 .subsystems()
@@ -412,6 +429,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 threat_value,
                 newly_engaged.then(|| creature.entry()),
                 pre_hit_health,
+                pre_resist_damage,
                 final_damage,
                 absorbed_amount,
                 resisted_amount,
@@ -424,6 +442,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         threat_value,
         newly_engaged_entry,
         pre_hit_health,
+        pre_resist_damage,
         final_damage,
         absorbed_amount,
         resisted_amount,

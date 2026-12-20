@@ -719,6 +719,27 @@ impl WotlkAuraEffectSummaryLikeCpp {
             aura_types::SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE => {
                 self.triggers_spell_on_expire = true;
             }
+            // Batch 29 (P2.124): active C++ channel-death-item, phase/phase-group, linked/linked-2,
+            // override-spells, set-vehicle-id, and trigger-spell-on-power-pct auras
+            // (`SpellAuraEffects.cpp:1744, 1757, 4933, 5114, 5152, 5281, 5311`).
+            aura_types::SPELL_AURA_CHANNEL_DEATH_ITEM => {
+                self.grants_channel_death_item = true;
+            }
+            aura_types::SPELL_AURA_PHASE | aura_types::SPELL_AURA_PHASE_GROUP => {
+                self.modifies_phase = true;
+            }
+            aura_types::SPELL_AURA_LINKED | aura_types::SPELL_AURA_LINKED_2 => {
+                self.has_linked_aura = true;
+            }
+            aura_types::SPELL_AURA_OVERRIDE_SPELLS => {
+                self.overrides_spells = true;
+            }
+            aura_types::SPELL_AURA_SET_VEHICLE_ID => {
+                self.sets_vehicle_id = true;
+            }
+            aura_types::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT => {
+                self.triggers_spell_on_power_pct = true;
+            }
             _ => {}
         }
     }

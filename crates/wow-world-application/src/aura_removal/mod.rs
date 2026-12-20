@@ -20,6 +20,7 @@ mod apply;
 mod category_cooldown;
 mod context;
 mod feign_death;
+mod force_reaction;
 mod ghost_wisp;
 mod item_scaling;
 mod remove;

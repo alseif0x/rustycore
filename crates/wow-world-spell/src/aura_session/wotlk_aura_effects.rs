@@ -239,6 +239,14 @@ pub struct WotlkAuraEffectSummaryLikeCpp {
     pub forces_weather: bool,
     pub overrides_zone_pvp_type: bool,
     pub triggers_spell_on_expire: bool,
+    // Batch 29 (P2.124): active C++ channel-death-item, phase/phase-group, linked/linked-2,
+    // override-spells, set-vehicle-id, and trigger-spell-on-power-pct auras.
+    pub grants_channel_death_item: bool,
+    pub modifies_phase: bool,
+    pub has_linked_aura: bool,
+    pub overrides_spells: bool,
+    pub sets_vehicle_id: bool,
+    pub triggers_spell_on_power_pct: bool,
     pub has_scale_aura: bool,
     pub scale_multiplier: f32,
 }
@@ -452,6 +460,12 @@ impl Default for WotlkAuraEffectSummaryLikeCpp {
             forces_weather: false,
             overrides_zone_pvp_type: false,
             triggers_spell_on_expire: false,
+            grants_channel_death_item: false,
+            modifies_phase: false,
+            has_linked_aura: false,
+            overrides_spells: false,
+            sets_vehicle_id: false,
+            triggers_spell_on_power_pct: false,
             has_scale_aura: false,
             scale_multiplier: 1.0,
         }
