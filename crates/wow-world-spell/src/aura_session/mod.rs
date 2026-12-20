@@ -43,6 +43,7 @@ mod selected_reaction;
 mod selected_refresh;
 mod selected_visual;
 mod sources;
+mod spell_damage_auras;
 mod wotlk_aura_effects;
 mod wotlk_aura_observe;
 mod wotlk_aura_sync;
@@ -61,6 +62,13 @@ pub use power_cost_auras::{
     player_flat_cooldown_mod_ms_like_cpp, player_has_aura_affecting_spell_like_cpp,
     player_spell_category_cooldown_mod_ms_like_cpp, total_aura_modifier_including_runtime_like_cpp,
     victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
+};
+pub use spell_damage_auras::{
+    SpellHitCheckInputsLikeCpp, evaluate_spell_hit_result_like_cpp,
+    victim_damage_percent_taken_multiplier_including_runtime_like_cpp,
+    victim_mechanic_damage_taken_multiplier_like_cpp, victim_mechanic_resist_chance_like_cpp,
+    victim_periodic_damage_taken_multiplier_like_cpp,
+    victim_spell_damage_taken_multiplier_like_cpp,
 };
 
 pub use application::*;

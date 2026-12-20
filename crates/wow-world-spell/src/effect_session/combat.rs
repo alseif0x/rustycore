@@ -59,9 +59,17 @@ pub fn represented_spell_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some(school_mask) = represented_spell_school_mask_like_cpp(host, spell_id) else {
         return base_damage;
     };
-    let Some(benefit) = represented_spell_base_damage_bonus_done_like_cpp(host, school_mask) else {
+    let Some(mut benefit) = represented_spell_base_damage_bonus_done_like_cpp(host, school_mask) else {
         return base_damage;
     };
+    // C++ `Unit::SpellDamageBonusDone` (`Unit.cpp:6625`):
+    // `DoneAdvertisedBenefit += victim->GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_DAMAGE_TAKEN, schoolMask)`.
+    benefit = benefit.saturating_add(represented_target_aura_modifier_like_cpp(
+        host,
+        target_guid,
+        wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_TAKEN,
+        Some(u32::from(school_mask)),
+    ));
     let Some(done_total_mod) = represented_spell_damage_pct_done_like_cpp(
         host,
         spell_id,
@@ -72,34 +80,104 @@ pub fn represented_spell_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
         return base_damage;
     };
     let done_total = (benefit as f32 * coefficient) as i32
-        + represented_spell_bonus_coefficient_from_ap_like_cpp(host, coefficient_from_ap);
+        + represented_spell_bonus_coefficient_from_ap_like_cpp(
+            host,
+            spell_id,
+            target_guid,
+            coefficient_from_ap,
+        );
     let damage = (base_damage as f32 + done_total as f32) * done_total_mod;
     u32::try_from(damage.max(0.0).min(u32::MAX as f32) as u32).unwrap_or(u32::MAX)
 }
 
+/// Read an aura modifier (`applied_aura_types` + non-duplicated DB2 runtime auras) from
+/// either the canonical session player or a canonical world creature (`target_guid`).
+fn represented_target_aura_modifier_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &H,
+    target_guid: ObjectGuid,
+    aura_type: i32,
+    required_school_mask: Option<u32>,
+) -> i32 {
+    let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
+    let difficulties = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    if Some(target_guid) == host.player_guid() {
+        return host
+            .core()
+            .canonical_player_snapshot_like_cpp(|player| {
+                crate::aura_session::total_aura_modifier_including_runtime_like_cpp(
+                    &player.unit().subsystems().auras,
+                    spell_store,
+                    difficulties,
+                    aura_type,
+                    required_school_mask,
+                )
+            })
+            .unwrap_or(0);
+    }
+    host.core()
+        .with_represented_creature_like_cpp(target_guid, |creature| {
+            crate::aura_session::total_aura_modifier_including_runtime_like_cpp(
+                &creature.unit().subsystems().auras,
+                spell_store,
+                difficulties,
+                aura_type,
+                required_school_mask,
+            )
+        })
+        .unwrap_or(0)
+}
+
 /// C++ `SpellDamageBonusDone`/`SpellHealingBonusDone` "Check for table
-/// values" (`Unit.cpp:6633-6649`, `7132-7140`): a positive
+/// values" (`Unit.cpp:6633-6656`, `7132-7139`): a positive
 /// `BonusCoefficientFromAP` adds
-/// `int32(stack * BonusCoefficientFromAP * APbonus)` to the flat done
-/// benefit.
-///
-/// Boundaries: `stack` is always one in the represented model; the
-/// `SpellModOp::BonusCoefficient` adjustment is not represented; and the
-/// attack type is always `BASE_ATTACK` because the represented `SpellInfo`
-/// carries no `SpellFamilyName`/`EquippedItemSubClassMask`, so the C++
-/// `RANGED_ATTACK`/`OFF_ATTACK` selection and the victim's
-/// `SPELL_AURA_*_ATTACK_POWER_ATTACKER_BONUS` term remain unrepresented.
+/// `int32(stack * BonusCoefficientFromAP * (AP + victim_attacker_ap_bonus))`
+/// to the flat done benefit, selecting ranged AP +
+/// `SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS` (`127`) when
+/// `DmgClass == SPELL_DAMAGE_CLASS_RANGED`, else melee AP +
+/// `SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS` (`165`).
 fn represented_spell_bonus_coefficient_from_ap_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &H,
+    spell_id: i32,
+    target_guid: ObjectGuid,
     coefficient_from_ap: f32,
 ) -> i32 {
     if !(coefficient_from_ap > 0.0) {
         return 0;
     }
-    let Some(attack_power) = host.core().canonical_player_total_attack_power_like_cpp() else {
+    let is_ranged = host
+        .hub_ref()
+        .catalogs
+        .spell_store()
+        .and_then(|store| {
+            store.spell_dmg_class_for_difficulty_like_cpp(
+                spell_id,
+                host.core().current_map_difficulty_id_like_cpp(),
+                host.hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref),
+            )
+        })
+        == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+    let Some(attack_power) = (if is_ranged {
+        host.core()
+            .canonical_player_snapshot_like_cpp(|player| player.total_ranged_attack_power_like_cpp())
+    } else {
+        host.core().canonical_player_total_attack_power_like_cpp()
+    }) else {
         return 0;
     };
-    (coefficient_from_ap * attack_power) as i32
+    let victim_ap_aura = represented_target_aura_modifier_like_cpp(
+        host,
+        target_guid,
+        if is_ranged {
+            wow_data::spell::aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS
+        } else {
+            wow_data::spell::aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS
+        },
+        None,
+    );
+    (coefficient_from_ap * (attack_power + victim_ap_aura as f32)) as i32
 }
 
 /// C++ `SpellInfo::HasAttribute` for the represented spell, resolved through
@@ -437,6 +515,13 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
                 .map(|(_, amount)| amount)
                 .sum::<i32>(),
         );
+    } else {
+        benefit = benefit.saturating_add(represented_target_aura_modifier_like_cpp(
+            host,
+            target_guid,
+            wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING,
+            Some(u32::from(school_mask)),
+        ));
     }
     let Some(snapshot) = host
         .core()
@@ -444,8 +529,39 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     else {
         return base_heal;
     };
-    let done_total = (benefit as f32 * coefficient) as i32
-        + represented_spell_bonus_coefficient_from_ap_like_cpp(host, coefficient_from_ap);
+    let mut done_total = (benefit as f32 * coefficient) as i32
+        + represented_spell_bonus_coefficient_from_ap_like_cpp(
+            host,
+            spell_id,
+            target_guid,
+            coefficient_from_ap,
+        );
+    // C++ `Unit::SpellHealingBonusDone` (`Unit.cpp:7155-7169`): bonus healing does not
+    // apply to health-leech or periodic health-funnel spells.
+    let suppress_bonus_healing = host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+        wow_data::spell::resolve_spell_effect_rows(
+            store,
+            spell_id,
+            host.core().current_map_difficulty_id_like_cpp(),
+            host.hub_ref()
+                .catalogs
+                .difficulty_store()
+                .map(AsRef::as_ref),
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .any(|eff| {
+            eff.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_HEALTH_LEECH
+                || matches!(
+                    eff.effect_aura,
+                    wow_data::spell::aura_types::SPELL_AURA_PERIODIC_LEECH
+                        | wow_data::spell::aura_types::SPELL_AURA_PERIODIC_HEALTH_FUNNEL
+                )
+        })
+    });
+    if suppress_bonus_healing {
+        done_total = 0;
+    }
     // C++ `Unit::SpellHealingPctDone` (`Unit.cpp:7185-7229`): the two
     // attribute early-outs return `1.0f`, otherwise the healing done
     // percentage times the versus-aurastate multiplier plus the

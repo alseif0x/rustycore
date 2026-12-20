@@ -97,6 +97,9 @@ pub mod attributes {
     pub const SPELL_ATTR0_ALLOW_WHILE_MOUNTED: u32 = 0x0100_0000;
     /// C++ `SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL` (`SharedDefines.h`).
     pub const SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL: u32 = 0x1000_0000;
+    /// C++ `SPELL_ATTR0_NO_ACTIVE_DEFENSE` (`SharedDefines.h:452`): spell cannot
+    /// be dodged, parried, or blocked (`Unit::MeleeSpellHitResult`, `Unit.cpp:2528`).
+    pub const SPELL_ATTR0_NO_ACTIVE_DEFENSE: u32 = 0x0020_0000;
     /// C++ `SPELL_ATTR0_NO_IMMUNITIES` (`SharedDefines.h:460`).
     pub const SPELL_ATTR0_NO_IMMUNITIES: u32 = 0x2000_0000;
     /// C++ `SPELL_ATTR0_PROC_FAILURE_BURNS_CHARGE` (`SharedDefines.h:431`).

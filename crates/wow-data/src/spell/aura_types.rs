@@ -163,6 +163,11 @@ pub const SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN: i32 = 87;
 /// `Unit::SpellDamageBonusTaken` (`Unit.cpp:6783-6791`).
 pub const SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT: i32 = 255;
 
+/// C++ `AuraType::SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN`
+/// (`SpellAuraDefines.h:390`, index 295), read by
+/// `Unit::SpellDamageBonusTaken` (`Unit.cpp:6831-6837`) when `damagetype == DOT`.
+pub const SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN: i32 = 295;
+
 /// C++ `SPELL_AURA_MOD_DAMAGE_TAKEN_FROM_CASTER_BY_LABEL`
 /// (`SpellAuraEffects.cpp:578`, index 507), read by
 /// `Unit::SpellDamageBonusTaken` (`Unit.cpp:6830-6835`).

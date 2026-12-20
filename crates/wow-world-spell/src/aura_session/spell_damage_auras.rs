@@ -1,0 +1,480 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Runtime aura queries for C++ 3.4.3 `Unit::SpellDamageBonusTaken` (`Unit.cpp:6775-6858`),
+//! `Unit::GetMechanicResistChance` (`Unit.cpp:2461-2481`), and `WorldObject::SpellHitResult`
+//! (`Object.cpp:2656-2669` / `Unit.cpp:2500-2557`).
+
+use wow_core::ObjectGuid;
+use wow_data::spell::aura_types;
+use wow_data::{DifficultyStore, SpellClassOptionsStore, SpellStore};
+
+use super::power_cost_auras::{
+    total_aura_modifier_including_runtime_like_cpp,
+    victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
+};
+use super::wotlk_aura_effects::resolve_spell_effects_for_wotlk_aura;
+use crate::spell_crit_and_resist::{
+    SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
+    SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, SpellHitOutcomeLikeCpp,
+    apply_damage_reduction_bypass_like_cpp, calculate_magic_spell_miss_chance_pct_like_cpp,
+    calculate_melee_spell_miss_chance_pct_like_cpp, roll_magic_spell_hit_result_like_cpp,
+    roll_melee_spell_hit_result_like_cpp,
+};
+
+/// Multiplicative `SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT` (`255`, `Unit.cpp:6783-6791`)
+/// over both `applied_aura_types` and non-duplicated DB2 `runtime_applications_like_cpp`.
+///
+/// Matches every effect whose `MiscValue` is in `1..64` and satisfies
+/// `(mechanic_mask & (1u64 << misc)) != 0`.
+#[must_use]
+pub fn victim_mechanic_damage_taken_multiplier_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    mechanic_mask: u64,
+) -> f32 {
+    if mechanic_mask == 0 {
+        return 1.0;
+    }
+    let aura_type = aura_types::SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT;
+    let mut mult = 1.0_f32;
+    let applied_entries = victim_auras.applied_aura_types.get(&aura_type);
+    if let Some(list) = applied_entries {
+        for applied in list {
+            let misc = victim_auras
+                .applied_aura_misc_values
+                .get(applied)
+                .copied()
+                .unwrap_or(0);
+            if (1..64).contains(&misc) && (mechanic_mask & (1_u64 << misc)) != 0 {
+                let amount = victim_auras
+                    .applied_aura_amounts
+                    .get(applied)
+                    .copied()
+                    .unwrap_or(0);
+                mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+            }
+        }
+    }
+    let Some(store) = store else {
+        return mult.max(0.0);
+    };
+    for (&slot, aura) in victim_auras.runtime_applications_like_cpp() {
+        let already_applied = applied_entries.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        if already_applied {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1);
+            if !(1..64).contains(&misc) || (mechanic_mask & (1_u64 << misc)) == 0 {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+        }
+    }
+    mult.max(0.0)
+}
+
+/// Multiplicative `SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN` (`295`, `Unit.cpp:6831-6837`)
+/// over both `applied_aura_types` and non-duplicated DB2 `runtime_applications_like_cpp`,
+/// matching `(misc & school_mask) != 0`.
+#[must_use]
+pub fn victim_periodic_damage_taken_multiplier_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    school_mask: u32,
+) -> f32 {
+    victim_school_mask_multiplier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN,
+        school_mask,
+    )
+}
+
+/// Multiplicative `SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN` (`87`, `Unit.cpp:6810`) over both
+/// `applied_aura_types` and non-duplicated DB2 `runtime_applications_like_cpp`.
+#[must_use]
+pub fn victim_damage_percent_taken_multiplier_including_runtime_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    school_mask: u32,
+) -> f32 {
+    victim_school_mask_multiplier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+        school_mask,
+    )
+}
+
+fn victim_school_mask_multiplier_including_runtime_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    aura_type: i32,
+    school_mask: u32,
+) -> f32 {
+    if school_mask == 0 {
+        return 1.0;
+    }
+    let mut mult = 1.0_f32;
+    let applied_entries = victim_auras.applied_aura_types.get(&aura_type);
+    if let Some(list) = applied_entries {
+        for applied in list {
+            let misc = victim_auras
+                .applied_aura_misc_values
+                .get(applied)
+                .copied()
+                .unwrap_or(0) as u32;
+            if (misc & school_mask) != 0 {
+                let amount = victim_auras
+                    .applied_aura_amounts
+                    .get(applied)
+                    .copied()
+                    .unwrap_or(0);
+                mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+            }
+        }
+    }
+    let Some(store) = store else {
+        return mult.max(0.0);
+    };
+    for (&slot, aura) in victim_auras.runtime_applications_like_cpp() {
+        let already_applied = applied_entries.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        if already_applied {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+            if (misc & school_mask) == 0 {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+        }
+    }
+    mult.max(0.0)
+}
+
+/// C++ `Unit::GetMechanicResistChance` (`Unit.cpp:2461-2481`): returns the highest
+/// `GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_MECHANIC_RESISTANCE, mech)` across all
+/// mechanics present in `mechanic_mask`, clamped `>= 0`.
+#[must_use]
+pub fn victim_mechanic_resist_chance_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    mechanic_mask: u64,
+) -> i32 {
+    if mechanic_mask == 0 {
+        return 0;
+    }
+    let aura_type = aura_types::SPELL_AURA_MOD_MECHANIC_RESISTANCE;
+    let applied_entries = victim_auras.applied_aura_types.get(&aura_type);
+    let mut max_resist = 0_i32;
+    for mech in 1..64_i32 {
+        if (mechanic_mask & (1_u64 << mech)) == 0 {
+            continue;
+        }
+        let mut sum = 0_i32;
+        if let Some(list) = applied_entries {
+            for applied in list {
+                let misc = victim_auras
+                    .applied_aura_misc_values
+                    .get(applied)
+                    .copied()
+                    .unwrap_or(0);
+                if misc == mech {
+                    sum = sum.saturating_add(
+                        victim_auras
+                            .applied_aura_amounts
+                            .get(applied)
+                            .copied()
+                            .unwrap_or(0),
+                    );
+                }
+            }
+        }
+        if let Some(store) = store {
+            for (&slot, aura) in victim_auras.runtime_applications_like_cpp() {
+                let already_applied = applied_entries.is_some_and(|list| {
+                    list.iter()
+                        .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+                });
+                if already_applied {
+                    continue;
+                }
+                let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+                    store,
+                    aura.spell_id,
+                    aura.difficulty_id,
+                    difficulties,
+                ) else {
+                    continue;
+                };
+                for eff in effects {
+                    if eff.effect_aura != aura_type {
+                        continue;
+                    }
+                    if 1u32
+                        .checked_shl(eff.effect_index)
+                        .is_none_or(|bit| aura.effect_mask & bit == 0)
+                    {
+                        continue;
+                    }
+                    let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1);
+                    if misc == mech {
+                        let amount = aura
+                            .represented_effect_amounts
+                            .iter()
+                            .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                            .map_or(eff.effect_base_points, |r| r.amount);
+                        sum = sum.saturating_add(amount);
+                    }
+                }
+            }
+        }
+        if sum > max_resist {
+            max_resist = sum;
+        }
+    }
+    max_resist
+}
+
+/// Full C++ 3.4.3 `Unit::SpellDamageBonusTaken` (`Unit.cpp:6775-6858`) multiplier:
+/// 1. `SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT` (`255`) — always applied even when
+///    `SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS` is set (`Unit.cpp:6783-6798`).
+/// 2. Unless `ignore_damage_taken_modifiers`:
+///    - `SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN` (`87`)
+///    - caster-filtered `270` & `271`
+///    - when `is_dot`: `SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN` (`295`)
+/// 3. Sanctified Wrath `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` (`123`) damage-reduction bypass.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn victim_spell_damage_taken_multiplier_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    class_options: Option<&SpellClassOptionsStore>,
+    caster_guid: ObjectGuid,
+    school_mask: u32,
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+    mechanic_mask: u64,
+    ignore_damage_taken_modifiers: bool,
+    is_dot: bool,
+    caster_ignore_target_resist_effects: &[i32],
+) -> f32 {
+    let mut mult = victim_mechanic_damage_taken_multiplier_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        mechanic_mask,
+    );
+    if !ignore_damage_taken_modifiers {
+        mult *= victim_damage_percent_taken_multiplier_including_runtime_like_cpp(
+            victim_auras,
+            store,
+            difficulties,
+            school_mask,
+        );
+        mult *= victim_caster_filtered_spell_damage_taken_multiplier_like_cpp(
+            victim_auras,
+            store,
+            difficulties,
+            class_options,
+            caster_guid,
+            school_mask,
+            target_spell_id,
+            target_difficulty_id,
+        );
+        if is_dot {
+            mult *= victim_periodic_damage_taken_multiplier_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                school_mask,
+            );
+        }
+    }
+    if !caster_ignore_target_resist_effects.is_empty() {
+        mult = apply_damage_reduction_bypass_like_cpp(mult, caster_ignore_target_resist_effects);
+    }
+    mult.max(0.0)
+}
+
+/// Inputs for C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`) routing between
+/// `SPELL_DAMAGE_CLASS_NONE`, `Unit::MeleeSpellHitResult`, and `WorldObject::MagicSpellHitResult`.
+#[derive(Debug, Clone, Copy)]
+pub struct SpellHitCheckInputsLikeCpp {
+    pub dmg_class: Option<i8>,
+    pub caster_level: u8,
+    pub victim_level: u8,
+    pub victim_is_player: bool,
+    pub school_mask: u32,
+    pub mechanic_mask: u64,
+    pub caster_mod_spell_hit_chance: f32,
+    pub caster_mod_melee_hit_chance: f32,
+    pub caster_mod_ranged_hit_chance: f32,
+    pub caster_mod_hit_aura: i32,
+    pub always_hit: bool,
+    pub no_avoidance: bool,
+    pub no_attack_miss: bool,
+    pub no_active_defense: bool,
+    pub victim_is_controlled: bool,
+    pub roll_0_to_9999: i32,
+}
+
+/// Evaluate C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`) against `victim_auras`.
+#[must_use]
+pub fn evaluate_spell_hit_result_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    inputs: &SpellHitCheckInputsLikeCpp,
+) -> SpellHitOutcomeLikeCpp {
+    if inputs.always_hit || inputs.no_avoidance {
+        return SpellHitOutcomeLikeCpp::Hit;
+    }
+    match inputs.dmg_class {
+        Some(SPELL_DAMAGE_CLASS_NONE_LIKE_CPP) => SpellHitOutcomeLikeCpp::Hit,
+        Some(SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP | SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP) => {
+            let is_ranged = inputs.dmg_class == Some(SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+            let victim_attacker_hit_aura = total_aura_modifier_including_runtime_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                if is_ranged {
+                    aura_types::SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE
+                } else {
+                    aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE
+                },
+                None,
+            );
+            let miss_chance_pct = calculate_melee_spell_miss_chance_pct_like_cpp(
+                if is_ranged {
+                    inputs.caster_mod_ranged_hit_chance
+                } else {
+                    inputs.caster_mod_melee_hit_chance
+                },
+                inputs.caster_mod_hit_aura,
+                victim_attacker_hit_aura,
+                inputs.no_attack_miss,
+            );
+            let mechanic_resist_pct = victim_mechanic_resist_chance_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                inputs.mechanic_mask,
+            );
+            let deflect_pct = if is_ranged {
+                total_aura_modifier_including_runtime_like_cpp(
+                    victim_auras,
+                    store,
+                    difficulties,
+                    aura_types::SPELL_AURA_DEFLECT_SPELLS,
+                    None,
+                )
+            } else {
+                0
+            };
+            roll_melee_spell_hit_result_like_cpp(
+                miss_chance_pct,
+                mechanic_resist_pct,
+                inputs.no_active_defense,
+                is_ranged,
+                deflect_pct,
+                inputs.victim_is_controlled,
+                inputs.roll_0_to_9999,
+            )
+        }
+        _ => {
+            let victim_mod_attacker_hit = total_aura_modifier_including_runtime_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                aura_types::SPELL_AURA_MOD_ATTACKER_SPELL_HIT_CHANCE,
+                Some(inputs.school_mask),
+            );
+            let victim_deflect_pct = total_aura_modifier_including_runtime_like_cpp(
+                victim_auras,
+                store,
+                difficulties,
+                aura_types::SPELL_AURA_DEFLECT_SPELLS,
+                None,
+            );
+            let miss_chance_pct = calculate_magic_spell_miss_chance_pct_like_cpp(
+                inputs.caster_level,
+                inputs.victim_level,
+                inputs.victim_is_player,
+                inputs.caster_mod_spell_hit_chance,
+                victim_mod_attacker_hit,
+                inputs.no_attack_miss,
+                inputs.always_hit,
+            );
+            roll_magic_spell_hit_result_like_cpp(
+                miss_chance_pct,
+                victim_deflect_pct,
+                inputs.victim_is_controlled,
+                inputs.roll_0_to_9999,
+            )
+        }
+    }
+}

@@ -50,12 +50,97 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                 return;
             };
             let raw_u32 = raw.min(u32::MAX as u64) as u32;
+            // C++ `AuraEffect::HandlePeriodicDamageAurasTick` (`SpellAuraEffects.cpp:5443, 5477`):
+            // `damage = target->SpellDamageBonusTaken(caster, GetSpellInfo(), damage, DOT)`
+            // applies `255` (mechanic), `87`/`270`/`271`/`295` (unless `ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS`),
+            // and caster Sanctified Wrath `123` bypass before absorbs.
+            let school_mask_u32 = tick.school_mask.max(1) as u32;
+            let difficulty = host.core().current_map_difficulty_id_like_cpp();
+            let spell_store = host.hub_ref().catalogs.spell_store().cloned();
+            let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
+            let class_options = host.hub_ref().catalogs.spell_class_options_store().cloned();
+            let ignore_dmg_taken_mods = spell_store.as_deref().is_some_and(|store| {
+                store.has_attribute_for_difficulty_like_cpp(
+                    tick.spell_id,
+                    difficulty,
+                    difficulties.as_deref(),
+                    4,
+                    wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS,
+                )
+            });
+            let mechanic_mask = spell_store.as_deref().map_or(0, |store| {
+                store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
+                    tick.spell_id,
+                    difficulty,
+                    difficulties.as_deref(),
+                )
+            });
+            let caster_ignore_resist = if Some(tick.caster_guid) == host.player_guid() {
+                host.core()
+                    .canonical_player_snapshot_like_cpp(|player| {
+                        crate::aura_session::collect_ignore_target_resist_amounts_like_cpp(
+                            &player.unit().subsystems().auras,
+                            spell_store.as_deref(),
+                            difficulties.as_deref(),
+                            school_mask_u32,
+                        )
+                    })
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let taken_mult = if tick.target_is_player {
+                host.core()
+                    .canonical_player_snapshot_like_cpp(|player| {
+                        crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                            &player.unit().subsystems().auras,
+                            spell_store.as_deref(),
+                            difficulties.as_deref(),
+                            class_options.as_deref(),
+                            tick.caster_guid,
+                            school_mask_u32,
+                            tick.spell_id,
+                            difficulty,
+                            mechanic_mask,
+                            ignore_dmg_taken_mods,
+                            true,
+                            &caster_ignore_resist,
+                        )
+                    })
+                    .unwrap_or(1.0)
+            } else {
+                host.core()
+                    .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                        crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                            &creature.unit().subsystems().auras,
+                            spell_store.as_deref(),
+                            difficulties.as_deref(),
+                            class_options.as_deref(),
+                            tick.caster_guid,
+                            school_mask_u32,
+                            tick.spell_id,
+                            difficulty,
+                            mechanic_mask,
+                            ignore_dmg_taken_mods,
+                            true,
+                            &caster_ignore_resist,
+                        )
+                    })
+                    .unwrap_or(1.0)
+            };
+            let modified_u32 = if (taken_mult - 1.0).abs() > 1e-5 {
+                // C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6856-6857`) uses `f32`
+                // (`float tmpDamage = pdamage * TakenTotalMod; return int32(std::max(tmpDamage, 0.0f));`).
+                ((raw_u32 as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32
+            } else {
+                raw_u32
+            };
             let (post_absorb_u32, absorbed_u32) = apply_periodic_damage_absorb_like_cpp(
                 host,
                 tick.target_guid,
                 tick.target_is_player,
-                tick.school_mask.max(1) as u32,
-                raw_u32,
+                school_mask_u32,
+                modified_u32,
             );
             let post_absorb = u64::from(post_absorb_u32);
             if tick.target_is_player {
@@ -83,7 +168,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         effects: vec![SpellPeriodicAuraLogEffect {
                             effect: tick.aura_type,
                             amount: dmg,
-                            original_damage: raw.min(i32::MAX as u64) as i32,
+                            original_damage: modified_u32.min(i32::MAX as u32) as i32,
                             over_heal_or_kill: overkill,
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
@@ -143,7 +228,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         effects: vec![SpellPeriodicAuraLogEffect {
                             effect: tick.aura_type,
                             amount: dmg,
-                            original_damage: raw.min(i32::MAX as u64) as i32,
+                            original_damage: modified_u32.min(i32::MAX as u32) as i32,
                             over_heal_or_kill: overkill,
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
