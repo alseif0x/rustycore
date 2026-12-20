@@ -75,6 +75,10 @@ pub enum CriteriaTypeLikeCpp {
     LearnOrKnowSpell = 34,
     EarnHonorableKill = 35,
     AcquireItem = 36,
+    /// C++ `CriteriaType::WinAnyRankedArena` (`DBCEnums.h:499`, `Arena.cpp:249, 259`).
+    WinAnyRankedArena = 37,
+    /// C++ `CriteriaType::EarnTeamArenaRating` (`DBCEnums.h:500`, `ArenaTeam.cpp:608`).
+    EarnTeamArenaRating = 38,
     AchieveSkillStep = 40,
     UseItem = 41,
     LootItem = 42,
@@ -124,6 +128,8 @@ impl CriteriaTypeLikeCpp {
             34 => Some(Self::LearnOrKnowSpell),
             35 => Some(Self::EarnHonorableKill),
             36 => Some(Self::AcquireItem),
+            37 => Some(Self::WinAnyRankedArena),
+            38 => Some(Self::EarnTeamArenaRating),
             40 => Some(Self::AchieveSkillStep),
             41 => Some(Self::UseItem),
             42 => Some(Self::LootItem),

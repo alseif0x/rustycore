@@ -196,7 +196,7 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
     };
 
     if caster_is_session_player && hit.final_damage > 0 {
-        if wow_world_instances::is_non_arena_battleground_map_like_cpp(map_id) {
+        if wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
             wow_world_instances::bg_match_record_damage_done_like_cpp(
                 map_id,
                 instance_id,
@@ -315,7 +315,7 @@ fn reward_pvp_kill_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp>(
         }
     }
 
-    if wow_world_instances::is_non_arena_battleground_map_like_cpp(map_id) {
+    if wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
         wow_world_instances::bg_match_record_kill_like_cpp(
             map_id,
             instance_id,
@@ -453,7 +453,7 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
         victim_title,
     ) = snapshot;
 
-    if total_damage > 0 && wow_world_instances::is_non_arena_battleground_map_like_cpp(map_id) {
+    if total_damage > 0 && wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
         wow_world_instances::bg_match_record_damage_done_like_cpp(
             map_id,
             instance_id,

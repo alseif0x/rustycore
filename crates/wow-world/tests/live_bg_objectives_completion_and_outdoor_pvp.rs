@@ -162,7 +162,7 @@ fn p2_142_wsg_captures_end_match_awards_honor_achievements_and_autoclose() {
         &manager, &registry, ally_guid, "AllyRunner", 1,
         BG_MAP_WARSONG_GULCH_LIKE_CPP, inst_id, false, false,
     );
-    let (horde_h, horde_rx, _horde_realm_rx) = spawn_bg_occupant(
+    let (horde_h, horde_rx, horde_realm_rx) = spawn_bg_occupant(
         &manager, &registry, horde_guid, "HordeDefender", 2,
         BG_MAP_WARSONG_GULCH_LIKE_CPP, inst_id, true, true,
     );
@@ -274,16 +274,17 @@ fn p2_142_wsg_captures_end_match_awards_honor_achievements_and_autoclose() {
     let ally_pkts = drain_opcodes(&ally_rx);
     let ally_realm = drain_opcodes(&ally_realm_rx);
     let horde_pkts = drain_opcodes(&horde_rx);
+    let horde_realm = drain_opcodes(&horde_realm_rx);
 
-    // Sound 8455 (Alliance wins) + SMSG_PVP_LOG_DATA sent to BOTH occupants.
+    // Sound 8455 (Alliance wins, instance) + SMSG_PVP_LOG_DATA (realm, Opcodes.cpp:1922) sent to BOTH occupants.
     let sound_pkt = ally_pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlaySound as u16).unwrap();
     assert_eq!(
         WorldPacket::from_bytes(&sound_pkt.1).read_int32().unwrap(),
         BG_SOUND_ALLIANCE_WINS_LIKE_CPP as i32
     );
-    assert!(ally_pkts.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
+    assert!(ally_realm.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
     assert!(horde_pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlaySound as u16));
-    assert!(horde_pkts.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
+    assert!(horde_realm.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
 
     // Winner earned WinBG (142_301) + ParticipateBG (142_302); loser earned ONLY ParticipateBG!
     // Dead Alliance player was resurrected; Horde player stopped combat.
@@ -324,7 +325,7 @@ fn p2_142_ab_resource_ticks_and_wintergrasp_outdoor_pvp_advance_on_world_tick() 
     let registry = PlayerRegistry::new();
     registry.bind_canonical_map_manager(Arc::clone(&manager));
     let horde_guid = ObjectGuid::create_player(1, 142_010);
-    let (_h, horde_rx, _rrx) = spawn_bg_occupant(
+    let (_h, horde_rx, horde_realm_rx) = spawn_bg_occupant(
         &manager, &registry, horde_guid, "HordeAbCap", 2,
         BG_MAP_ARATHI_BASIN_LIKE_CPP, ab_inst, true, false,
     );
@@ -385,12 +386,13 @@ fn p2_142_ab_resource_ticks_and_wintergrasp_outdoor_pvp_advance_on_world_tick() 
     // 2. Tick another 60s (30 ticks * 60 pts = 1800 >= 1600): Horde wins AB -> SOUND_HORDE_WINS (8454)!
     let _ = run_tick(60_000);
     let pkts = drain_opcodes(&horde_rx);
+    let realm_pkts = drain_opcodes(&horde_realm_rx);
     let sound = pkts.iter().find(|(op, _)| *op == ServerOpcodes::PlaySound as u16).unwrap();
     assert_eq!(
         WorldPacket::from_bytes(&sound.1).read_int32().unwrap(),
         BG_SOUND_HORDE_WINS_LIKE_CPP as i32
     );
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
+    assert!(realm_pkts.iter().any(|(op, _)| *op == ServerOpcodes::PvpLogData as u16));
 
     // 3. Advance 1h: Halaa guards respawn (15) & Wintergrasp battle ends (defender retains keep).
     let _ = run_tick(OPVP_NA_CAPTURE_WINDOW_MS_LIKE_CPP);

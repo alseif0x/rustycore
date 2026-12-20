@@ -428,6 +428,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     &config,
                     manager,
                     || cached_recipients.get_or_init(snapshot_recipients),
+                    dirty_maps,
                     &mut deliveries,
                 );
             }

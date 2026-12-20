@@ -52,6 +52,10 @@ pub const BG_WINNER_BONUS_HONOR_LIKE_CPP: u32 = 124;
 pub const BG_LOSER_BONUS_HONOR_LIKE_CPP: u32 = 41;
 /// C++ `TIME_AUTOCLOSE_BATTLEGROUND` (`Battleground.h:132`, 2 minutes).
 pub const BG_TIME_AUTOCLOSE_MS_LIKE_CPP: u32 = 120_000;
+/// C++ Arena maximum match duration before timeout draw (`Battleground.cpp:181-189`, 47 minutes).
+pub const BG_ARENA_MAX_DURATION_MS_LIKE_CPP: u32 = 47 * 60 * 1_000;
+/// C++ `SPELL_LAST_MAN_STANDING` (`Arena.cpp:253`, awarded on 5v5 win with 1 alive winner).
+pub const SPELL_LAST_MAN_STANDING_LIKE_CPP: i32 = 26_549;
 /// C++ `SOUND_HORDE_WINS` (`Battleground.h:67`).
 pub const BG_SOUND_HORDE_WINS_LIKE_CPP: u32 = 8_454;
 /// C++ `SOUND_ALLIANCE_WINS` (`Battleground.h:68`).
@@ -92,7 +96,7 @@ impl BgTeamLikeCpp {
 }
 
 /// Canonical per-player Battleground scoreboard row (`BattlegroundScore`, `BattlegroundScore.h`).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BgPlayerScoreLikeCpp {
     pub team: Option<BgTeamLikeCpp>,
     pub killing_blows: u32,
@@ -102,6 +106,50 @@ pub struct BgPlayerScoreLikeCpp {
     pub damage_done: u32,
     pub healing_done: u32,
     pub bg_specific_stats: HashMap<i32, i32>,
+    /// Alive state inside an Arena match (`Arena::CheckWinConditions`, `Arena.cpp:138-144`).
+    pub alive: bool,
+    /// Set when a participant leaves an Arena match early (`Arena::RemovePlayerAtLeave`).
+    pub left_match: bool,
+}
+
+impl Default for BgPlayerScoreLikeCpp {
+    fn default() -> Self {
+        Self {
+            team: None,
+            killing_blows: 0,
+            deaths: 0,
+            honorable_kills: 0,
+            bonus_honor: 0,
+            damage_done: 0,
+            healing_done: 0,
+            bg_specific_stats: HashMap::new(),
+            alive: true,
+            left_match: false,
+        }
+    }
+}
+
+/// Arena-specific match metadata (`Arena.h`, `Arena.cpp`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArenaMatchMetaLikeCpp {
+    pub is_rated: bool,
+    pub arena_type: u8,
+    /// Arena team IDs indexed by `BgTeamLikeCpp::index()` (`[0] = Horde/Green`, `[1] = Alliance/Gold`).
+    pub team_ids: [u32; 2],
+    /// Elapsed match duration in ms (`Battleground.cpp:181-189`, draw at `47m`).
+    pub elapsed_ms: u32,
+    /// Participants already penalized via `Arena::RemovePlayerAtLeave` before match end.
+    pub penalized_leavers: Vec<ObjectGuid>,
+}
+
+/// Snapshot returned by [`bg_match_mark_player_left_like_cpp`] when a participant deserts
+/// an in-progress rated Arena match (`Arena::RemovePlayerAtLeave`, `Arena.cpp:110-136`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArenaEarlyLeaveInfoLikeCpp {
+    pub loser_team_id: u32,
+    pub opponent_team_id: u32,
+    pub leaver_guid: ObjectGuid,
+    pub opponent_participants: Vec<ObjectGuid>,
 }
 
 impl BgPlayerScoreLikeCpp {
@@ -146,6 +194,7 @@ pub struct BgMatchStateLikeCpp {
     pub team_scores: [u32; 2],
     pub players: HashMap<ObjectGuid, BgPlayerScoreLikeCpp>,
     pub objectives: Option<crate::bg_match_runtime::BgObjectivesRuntimeLikeCpp>,
+    pub arena: Option<ArenaMatchMetaLikeCpp>,
     pub end_broadcast_dispatched: bool,
     pub autoclose_remaining_ms: u32,
 }
@@ -164,6 +213,13 @@ impl BgMatchStateLikeCpp {
             ],
             _ => [0, 0],
         };
+        let arena = crate::is_arena_map_like_cpp(map_id).then(|| ArenaMatchMetaLikeCpp {
+            is_rated: false,
+            arena_type: 2,
+            team_ids: [0, 0],
+            elapsed_ms: 0,
+            penalized_leavers: Vec::new(),
+        });
         Self {
             map_id,
             instance_id,
@@ -176,6 +232,7 @@ impl BgMatchStateLikeCpp {
             objectives: crate::bg_match_runtime::BgObjectivesRuntimeLikeCpp::for_map_id_like_cpp(
                 map_id,
             ),
+            arena,
             end_broadcast_dispatched: false,
             autoclose_remaining_ms: BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
         }
@@ -227,16 +284,65 @@ impl BgMatchStateLikeCpp {
         if self.status == BgMatchStatusLikeCpp::WaitLeave {
             return;
         }
+        let is_arena = self.arena.is_some();
         if !killer_guid.is_empty() && killer_guid != victim_guid {
             let killer = self.ensure_player(killer_guid, killer_team);
             killer.killing_blows = killer.killing_blows.saturating_add(1);
-            killer.honorable_kills = killer.honorable_kills.saturating_add(1);
-            killer.bonus_honor = killer.bonus_honor.saturating_add(bonus_honor);
+            if !is_arena {
+                killer.honorable_kills = killer.honorable_kills.saturating_add(1);
+                killer.bonus_honor = killer.bonus_honor.saturating_add(bonus_honor);
+            }
         }
         if !victim_guid.is_empty() {
             let victim = self.ensure_player(victim_guid, victim_team);
             victim.deaths = victim.deaths.saturating_add(1);
+            victim.alive = false;
         }
+        if is_arena {
+            self.check_arena_win_conditions_like_cpp(unix_now());
+        }
+    }
+
+    /// C++ `Arena::CheckWinConditions` (`Arena.cpp:138-144`): ends the match when either
+    /// team has zero alive remaining participants while both teams were represented.
+    pub fn check_arena_win_conditions_like_cpp(&mut self, now_secs: i64) -> Option<Option<BgTeamLikeCpp>> {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave || self.arena.is_none() {
+            return None;
+        }
+        let mut total = [0usize; 2];
+        let mut alive = [0usize; 2];
+        for score in self.players.values() {
+            let Some(team) = score.team else {
+                continue;
+            };
+            let idx = team.index();
+            total[idx] += 1;
+            if score.alive && !score.left_match {
+                alive[idx] += 1;
+            }
+        }
+        if total[0] == 0 || total[1] == 0 {
+            return None;
+        }
+        let outcome = match (alive[BgTeamLikeCpp::Alliance.index()], alive[BgTeamLikeCpp::Horde.index()]) {
+            (0, h) if h > 0 => Some(BgTeamLikeCpp::Horde),
+            (a, 0) if a > 0 => Some(BgTeamLikeCpp::Alliance),
+            (0, 0) => None,
+            _ => return None,
+        };
+        self.end_arena_match_like_cpp(outcome, now_secs);
+        Some(outcome)
+    }
+
+    /// C++ `Arena::EndBattleground` (`Arena.cpp:146-289`): transitions Arena to `WaitLeave`
+    /// with `winner = Some(team)` or `None` (timeout/simultaneous draw), awarding 0 BG honor.
+    pub fn end_arena_match_like_cpp(&mut self, winner: Option<BgTeamLikeCpp>, now_secs: i64) {
+        if self.status == BgMatchStatusLikeCpp::WaitLeave {
+            return;
+        }
+        self.status = BgMatchStatusLikeCpp::WaitLeave;
+        self.winner = winner;
+        self.ended_at_secs = Some(now_secs);
     }
 
     /// Record a BG objective stat (`PvpStat`) and advance team score; automatically
@@ -335,7 +441,7 @@ pub fn bg_match_register_player_like_cpp(
     player_guid: ObjectGuid,
     team: BgTeamLikeCpp,
 ) {
-    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return;
     }
     if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
@@ -344,11 +450,113 @@ pub fn bg_match_register_player_like_cpp(
             .matches
             .entry((map_id, instance_id))
             .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now));
-        entry.players.entry(player_guid).or_default().team = Some(team);
+        let row = entry.players.entry(player_guid).or_default();
+        row.team = Some(team);
+        row.alive = true;
+        row.left_match = false;
     }
 }
 
-/// Record damage dealt by a player inside a Battleground instance.
+/// Register a player entering an Arena match (`Arena::AddPlayer`, `Arena.cpp:42-65`),
+/// recording rated/skirmish metadata and rated Arena team IDs.
+pub fn bg_match_register_arena_player_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    team: BgTeamLikeCpp,
+    is_rated: bool,
+    arena_type: u8,
+    arena_team_id: u32,
+) {
+    if !crate::is_arena_map_like_cpp(map_id) {
+        return;
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let now = unix_now();
+        let entry = reg
+            .matches
+            .entry((map_id, instance_id))
+            .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now));
+        let meta = entry.arena.get_or_insert(ArenaMatchMetaLikeCpp {
+            is_rated,
+            arena_type,
+            team_ids: [0, 0],
+            elapsed_ms: 0,
+            penalized_leavers: Vec::new(),
+        });
+        meta.is_rated |= is_rated;
+        if arena_type != 0 {
+            meta.arena_type = arena_type;
+        }
+        if arena_team_id != 0 {
+            meta.team_ids[team.index()] = arena_team_id;
+        }
+        let row = entry.players.entry(player_guid).or_default();
+        row.team = Some(team);
+        row.alive = true;
+        row.left_match = false;
+    }
+}
+
+/// C++ `Arena::RemovePlayerAtLeave` (`Arena.cpp:110-136`): mark a participant left/dead,
+/// re-evaluate `CheckWinConditions`, and return rated early-leave details if the match was
+/// still `InProgress` and rated.
+#[must_use]
+pub fn bg_match_mark_player_left_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+) -> Option<ArenaEarlyLeaveInfoLikeCpp> {
+    if !crate::is_arena_map_like_cpp(map_id) {
+        return None;
+    }
+    let mut reg = BG_MATCH_REGISTRY.lock().ok()?;
+    let entry = reg.matches.get_mut(&(map_id, instance_id))?;
+    let was_in_progress = entry.status == BgMatchStatusLikeCpp::InProgress;
+    let player_team = {
+        let row = entry.players.get_mut(&player_guid)?;
+        row.left_match = true;
+        row.alive = false;
+        row.team
+    };
+    let early_leave = if was_in_progress
+        && let Some(team) = player_team
+        && let Some(meta) = entry.arena.as_mut()
+        && meta.is_rated
+    {
+        let loser_team_id = meta.team_ids[team.index()];
+        let opp_slot = 1 - team.index();
+        let opp_team_id = meta.team_ids[opp_slot];
+        if loser_team_id != 0 && opp_team_id != 0 && !meta.penalized_leavers.contains(&player_guid)
+        {
+            meta.penalized_leavers.push(player_guid);
+            let opp_team = if opp_slot == BgTeamLikeCpp::Alliance.index() {
+                BgTeamLikeCpp::Alliance
+            } else {
+                BgTeamLikeCpp::Horde
+            };
+            let opponent_participants: Vec<ObjectGuid> = entry
+                .players
+                .iter()
+                .filter_map(|(&g, s)| (s.team == Some(opp_team)).then_some(g))
+                .collect();
+            Some(ArenaEarlyLeaveInfoLikeCpp {
+                loser_team_id,
+                opponent_team_id: opp_team_id,
+                leaver_guid: player_guid,
+                opponent_participants,
+            })
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    entry.check_arena_win_conditions_like_cpp(unix_now());
+    early_leave
+}
+
+/// Record damage dealt by a player inside a Battleground or Arena instance.
 pub fn bg_match_record_damage_done_like_cpp(
     map_id: u16,
     instance_id: u32,
@@ -356,7 +564,7 @@ pub fn bg_match_record_damage_done_like_cpp(
     team: Option<BgTeamLikeCpp>,
     damage: u32,
 ) {
-    if !crate::is_non_arena_battleground_map_like_cpp(map_id) || damage == 0 {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) || damage == 0 {
         return;
     }
     if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
@@ -368,7 +576,7 @@ pub fn bg_match_record_damage_done_like_cpp(
     }
 }
 
-/// Record healing done by a player inside a Battleground instance.
+/// Record healing done by a player inside a Battleground or Arena instance.
 pub fn bg_match_record_healing_done_like_cpp(
     map_id: u16,
     instance_id: u32,
@@ -376,7 +584,7 @@ pub fn bg_match_record_healing_done_like_cpp(
     team: Option<BgTeamLikeCpp>,
     healing: u32,
 ) {
-    if !crate::is_non_arena_battleground_map_like_cpp(map_id) || healing == 0 {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) || healing == 0 {
         return;
     }
     if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
@@ -388,7 +596,7 @@ pub fn bg_match_record_healing_done_like_cpp(
     }
 }
 
-/// Record a PvP kill/death inside a Battleground instance.
+/// Record a PvP kill/death inside a Battleground or Arena instance.
 pub fn bg_match_record_kill_like_cpp(
     map_id: u16,
     instance_id: u32,
@@ -398,7 +606,7 @@ pub fn bg_match_record_kill_like_cpp(
     victim_team: Option<BgTeamLikeCpp>,
     bonus_honor: u32,
 ) {
-    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return;
     }
     if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {

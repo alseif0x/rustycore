@@ -285,12 +285,37 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
             player.set_battleground_status_like_cpp(Some(2));
         });
 
-        bg_match_register_player_like_cpp(
-            bg_map_id as u16,
-            invited_instance_id,
-            player_guid,
-            assigned_team,
-        );
+        if crate::is_arena_map_like_cpp(bg_map_id as u16) {
+            let is_rated = slot_info.queue_type_id.team_size != 0 && slot_info.queue_type_id.rated;
+            let arena_type = slot_info.queue_type_id.team_size;
+            let arena_team_id = if is_rated {
+                crate::global_arena_team_registry_like_cpp()
+                    .lock()
+                    .ok()
+                    .and_then(|reg| {
+                        reg.find_team_id_for_member_and_type_like_cpp(player_guid, arena_type)
+                    })
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            crate::bg_match_register_arena_player_like_cpp(
+                bg_map_id as u16,
+                invited_instance_id,
+                player_guid,
+                assigned_team,
+                is_rated,
+                arena_type,
+                arena_team_id,
+            );
+        } else {
+            bg_match_register_player_like_cpp(
+                bg_map_id as u16,
+                invited_instance_id,
+                player_guid,
+                assigned_team,
+            );
+        }
         session.core().send_packet_realm(&active_pkt);
         session.core().send_packet(&PvpMatchInitialize {
             map_id: bg_map_id,
@@ -410,6 +435,30 @@ pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
 
     if let Some(ref slot) = removed_slot {
         if let Some(inst_id) = slot.active_instance_id {
+            if let Some(early_leave) = crate::bg_match_mark_player_left_like_cpp(
+                slot.map_id as u16,
+                inst_id,
+                player_guid,
+            ) {
+                let persist_rows = crate::global_arena_team_registry_like_cpp()
+                    .lock()
+                    .ok()
+                    .and_then(|mut reg| {
+                        reg.apply_early_leave_loss_like_cpp(
+                            early_leave.loser_team_id,
+                            early_leave.opponent_team_id,
+                            early_leave.leaver_guid,
+                            &early_leave.opponent_participants,
+                        )
+                    });
+                if let Some((team_row, member_rows)) = persist_rows
+                    && let Some(port) = session.core().directory.arena_persistence.as_ref()
+                {
+                    let _ = port
+                        .save_arena_match_stats_like_cpp(team_row, member_rows)
+                        .await;
+                }
+            }
             broadcast_bg_roster_packet_like_cpp(
                 session.core(),
                 player_guid,
