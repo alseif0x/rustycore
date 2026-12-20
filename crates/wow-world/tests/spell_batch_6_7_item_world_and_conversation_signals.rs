@@ -9,7 +9,8 @@
 //!      (unowned denied; owned creates item + emits `SMSG_ITEM_PUSH_RESULT`).
 //!    - `RechargeItem (66)` reading C++ `effect_item_type` (`ItemEffectStore` charge restore).
 //!    - `CreateRandomItem (59)` rolling `LootStoreKind::Spell` (`LootStores`) + backpack push.
-//!    - Bounded re-queue of `UnlockGuildVaultTab (173)` and `LaunchQuestChoice (205)`.
+//!    - Bounded re-queue of `UnlockGuildVaultTab (173)` (with `LaunchQuestChoice (205)`
+//!      now consumed live in P2.145).
 //! 2. Batch 7 item-replace & world GO consumers:
 //!    - `SummonChangeItem (34)` reading C++ `effect_item_type`, preserving permanent & temporary
 //!      enchantments and proportional durability loss in-place, plus negative missing-cast-item gate.
@@ -65,7 +66,7 @@ use wow_world_core::session::{
     global_conversation_script_registry_like_cpp,
 };
 use wow_world_spell::{
-    SpellBatch6SignalLikeCpp, execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
+    execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
     take_and_classify_spell_batch_signals_like_cpp,
 };
 
@@ -520,18 +521,13 @@ async fn p2_144_batch6_heirloom_recharge_random_item_and_bounded_requeue() {
         .unwrap();
     assert_eq!(reward_qty, 2);
 
-    // 5. Bounded re-queue: UnlockGuildVaultTab (173) and LaunchQuestChoice (205) remain queued.
+    // 5. Bounded re-queue: UnlockGuildVaultTab (173) stays queued; LaunchQuestChoice (205)
+    //    is consumed live in P2.145 (no longer left in remaining_batch6).
     exec_spell(&mut session, &hc, SPELL_GUILD_TAB, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
     exec_spell(&mut session, &hc, SPELL_QUEST_CHOICE, p_guid, SpellTargetData::default(), SpellCastMetadata::default()).await;
     let plan = take_and_classify_spell_batch_signals_like_cpp(p_guid);
     assert_eq!(plan.unlock_guild_vault_tabs, vec![6]);
-    assert_eq!(
-        plan.remaining_batch6,
-        vec![SpellBatch6SignalLikeCpp::LaunchQuestChoice {
-            choice_id: 321,
-            sender_guid: p_guid,
-        }]
-    );
+    assert!(plan.remaining_batch6.is_empty());
 }
 
 #[tokio::test]

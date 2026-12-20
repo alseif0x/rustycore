@@ -11,16 +11,18 @@
 //!   `CreateRandomItem` (`59`, `SpellEffects.cpp:1427-1439`),
 //!   `SkinPlayerCorpse` (`116`, `SpellEffects.cpp:4631-4650` -> `Player::RemovedInsignia`
 //!   `Player.cpp:8666-8690` corpse-to-bones + `CORPSE_DYNFLAG_LOOTABLE`; `LOOT_INSIGNIA`
-//!   loot-window delivery stays documented as a loot-ops follow-up).
+//!   loot-window delivery stays documented as a loot-ops follow-up),
+//!   `LaunchQuestChoice` (`205`, `SpellEffects.cpp:5527-5536` -> `Player::SendPlayerChoice`
+//!   in P2.145).
 //! - Batch 7: `SummonChangeItem` (`34`, `SpellEffects.cpp:1680-1731`),
 //!   `SummonTransDoor` (`50`, `SpellEffects.cpp:4384-4447` with `SPELL_AURA_OVERRIDE_SUMMONED_OBJECT` `258`),
 //!   `CreateConversation` / `CreatePrivateConversation` (`219` / `267`,
 //!   `SpellEffects.cpp:5419-5429, 5787-5796`, `Conversation.cpp:109-245`).
 //!
-//! Bounded signals (`UnlockGuildVaultTab` `173`, `LaunchQuestChoice` `205`,
-//! `CreateSceneObject` `196`, `CreatePersonalSceneObject` `197`,
-//! `CreateTraitTreeConfig` `303`, `ChangeActiveCombatTraitConfig` `304`) return `false`
-//! so the caller re-queues them untouched for outer owners.
+//! Bounded signals (`UnlockGuildVaultTab` `173`, `CreateSceneObject` `196`,
+//! `CreatePersonalSceneObject` `197`, `CreateTraitTreeConfig` `303`,
+//! `ChangeActiveCombatTraitConfig` `304`) return `false` so the caller re-queues them
+//! untouched for outer owners.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -200,6 +202,25 @@ pub(super) async fn consume_batch6_item_world_signal_like_cpp<H: SpellExecutionH
                 target_guid,
             )
             .await;
+            true
+        }
+        SpellBatch6SignalLikeCpp::LaunchQuestChoice {
+            choice_id,
+            sender_guid,
+        } => {
+            if let Ok(choice_id_i32) = i32::try_from(choice_id) {
+                let effective_sender = if sender_guid.is_empty() {
+                    caster_guid
+                } else {
+                    sender_guid
+                };
+                let _ = wow_world_core::session::send_player_choice_for_hub_like_cpp(
+                    host.hub_ref(),
+                    effective_sender,
+                    player_guid,
+                    choice_id_i32,
+                );
+            }
             true
         }
         _ => false,

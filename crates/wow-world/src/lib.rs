@@ -37,6 +37,7 @@ mod handler_contract_tests;
 mod player;
 mod periodic_maintenance;
 mod player_cast;
+pub mod player_choice;
 #[path = "session/directory.rs"]
 pub mod player_directory;
 #[cfg(test)]
@@ -92,6 +93,12 @@ pub fn install_scene_stores_like_cpp(
     session.catalogs.scene_template_store = Some(templates);
     session.catalogs.scene_script_package_store = Some(packages);
 }
+
+pub use player_choice::{
+    handle_player_choice_response_for_session_like_cpp,
+    install_global_player_choice_store_like_cpp, install_player_choice_store_like_cpp,
+    send_player_choice_for_session_like_cpp,
+};
 
 /// Install an immutable `ConversationDataStoreLikeCpp` onto `session` for
 /// `SPELL_EFFECT_CREATE_CONVERSATION` (`219`) and `SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION` (`267`).
