@@ -744,6 +744,24 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 now_secs,
                 false,
             );
+            if snapshot.passed
+                && let Some(updated_group) =
+                    crate::lfg_boot_and_roles::execute_lfg_boot_kick_on_pass_like_cpp(
+                        self,
+                        player_guid,
+                        &snapshot,
+                    )
+                    .await
+            {
+                let core = self.hub.shared().core;
+                if let Some(registry) = core.player_registry() {
+                    wow_world_social::group_fanout::send_party_update(
+                        &updated_group,
+                        registry,
+                        core.virtual_realm_address(),
+                    );
+                }
+            }
         }
     }
 

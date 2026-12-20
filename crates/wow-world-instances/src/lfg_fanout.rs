@@ -97,22 +97,32 @@ pub(crate) fn snapshot_participants_like_cpp(
     out
 }
 
+pub(crate) fn send_lfg_realm_packet_from_core_like_cpp<P: ServerPacket>(
+    core: &wow_world_core::session::SessionCore,
+    local_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    packet: &P,
+) {
+    if target_guid == local_guid {
+        core.packet_publication_access_like_cpp()
+            .send_packet_realm(packet);
+    } else {
+        let bytes = packet.to_bytes();
+        let _ = wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+            core,
+            &[target_guid],
+            &bytes,
+        );
+    }
+}
+
 pub(crate) fn send_lfg_realm_packet_to_target_like_cpp<P: ServerPacket>(
     cx: &DungeonFindingHandlerCxLikeCpp<'_>,
     local_guid: ObjectGuid,
     target_guid: ObjectGuid,
     packet: &P,
 ) {
-    if target_guid == local_guid {
-        cx.publication_like_cpp().send_packet_realm(packet);
-    } else {
-        let bytes = packet.to_bytes();
-        let _ = wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
-            cx.hub.shared().core,
-            &[target_guid],
-            &bytes,
-        );
-    }
+    send_lfg_realm_packet_from_core_like_cpp(cx.hub.shared().core, local_guid, target_guid, packet);
 }
 
 pub(crate) fn wire_slot_for_dungeon_like_cpp(
@@ -677,11 +687,12 @@ pub fn build_lfg_boot_player_for_recipient_like_cpp(
     }
 }
 
-/// Fan out `SMSG_LFG_BOOT_PLAYER` (`0x2A35`) on `CONNECTION_TYPE_REALM` strictly outside
-/// `GLOBAL_LFG_MANAGER` (`LFGMgr.cpp:1283-1284` sets `include_victim = true` on `InitBoot`;
-/// `LFGMgr.cpp:1336` sets `include_victim = false` on `UpdateBoot` resolution).
-pub fn fanout_boot_player_update_like_cpp(
-    cx: &DungeonFindingHandlerCxLikeCpp<'_>,
+/// Fan out `SMSG_LFG_BOOT_PLAYER` (`0x2A35`) on `CONNECTION_TYPE_REALM` from a borrowed
+/// `SessionCore` strictly outside `GLOBAL_LFG_MANAGER` (`LFGMgr.cpp:1283-1284` sets
+/// `include_victim = true` on `InitBoot`; `LFGMgr.cpp:1336` sets `include_victim = false`
+/// on `UpdateBoot` resolution).
+pub fn fanout_boot_player_update_from_core_like_cpp(
+    core: &wow_world_core::session::SessionCore,
     local_guid: ObjectGuid,
     snapshot: &crate::lfg_manager::LfgBootSnapshotLikeCpp,
     now_secs: i64,
@@ -692,8 +703,27 @@ pub fn fanout_boot_player_update_like_cpp(
             continue;
         }
         let pkt = build_lfg_boot_player_for_recipient_like_cpp(snapshot, guid, now_secs);
-        send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &pkt);
+        send_lfg_realm_packet_from_core_like_cpp(core, local_guid, guid, &pkt);
     }
+}
+
+/// Fan out `SMSG_LFG_BOOT_PLAYER` (`0x2A35`) on `CONNECTION_TYPE_REALM` strictly outside
+/// `GLOBAL_LFG_MANAGER` (`LFGMgr.cpp:1283-1284` sets `include_victim = true` on `InitBoot`;
+/// `LFGMgr.cpp:1336` sets `include_victim = false` on `UpdateBoot` resolution).
+pub fn fanout_boot_player_update_like_cpp(
+    cx: &DungeonFindingHandlerCxLikeCpp<'_>,
+    local_guid: ObjectGuid,
+    snapshot: &crate::lfg_manager::LfgBootSnapshotLikeCpp,
+    now_secs: i64,
+    include_victim: bool,
+) {
+    fanout_boot_player_update_from_core_like_cpp(
+        cx.hub.shared().core,
+        local_guid,
+        snapshot,
+        now_secs,
+        include_victim,
+    );
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {

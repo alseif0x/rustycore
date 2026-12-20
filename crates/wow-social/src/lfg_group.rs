@@ -24,8 +24,21 @@ use crate::group::{
     GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_FLAG_LFG_LIKE_CPP, GroupDifficultyKindLikeCpp,
     GroupInfo, GroupLfgDbStateLikeCpp, GroupMemberRemovalKindLikeCpp,
     GroupPersistenceIntentLikeCpp, LFG_GROUP_MAX_KICKS_LIKE_CPP, LFG_STATE_DUNGEON_LIKE_CPP,
-    LOOT_METHOD_PERSONAL_LIKE_CPP,
+    LFG_STATE_FINISHED_DUNGEON_LIKE_CPP, LOOT_METHOD_PERSONAL_LIKE_CPP,
 };
+
+/// Result of [`crate::group::GroupRegistry::remove_member_lfg_kick_like_cpp`]
+/// (`GROUP_REMOVEMETHOD_KICK_LFG`, `LFGMgr.cpp:1344-1345`, `Group.cpp:580-665`).
+#[derive(Debug, Clone)]
+pub struct LfgKickGroupOutcomeLikeCpp {
+    pub group: GroupInfo,
+    pub group_category: u8,
+    pub dungeon_entry: u32,
+    pub dungeon_finished: bool,
+    pub kicks_left: u8,
+    pub new_leader_guid: Option<ObjectGuid>,
+    pub persistence: Vec<GroupPersistenceIntentLikeCpp>,
+}
 
 /// Result of [`crate::group::GroupRegistry::make_or_update_lfg_group_like_cpp`],
 /// carrying the updated LFG group snapshot, ordered group DB persistence intents,
@@ -276,6 +289,72 @@ impl crate::group::GroupRegistry {
             lfg_db_save,
         })
     }
+
+    /// C++ `Player::RemoveFromGroup(group, victim, GROUP_REMOVEMETHOD_KICK_LFG)` +
+    /// `LFGMgr::DecreaseKicksLeft(gguid)` (`LFGMgr.cpp:1344-1345`, `Group.cpp:580-665`).
+    ///
+    /// Removes `victim_guid` from the LFG group, decrements `lfg_kicks_left_like_cpp`,
+    /// elects an online remaining successor if `victim_guid` was the group leader, and
+    /// returns the updated `GroupInfo` snapshot plus `DeleteMember`/`UpdateLeader`
+    /// persistence intents. Callers must drop `GLOBAL_LFG_MANAGER` before invoking this.
+    pub fn remove_member_lfg_kick_like_cpp(
+        &self,
+        group_guid: u64,
+        victim_guid: ObjectGuid,
+        connected_members_in_order: &[ObjectGuid],
+    ) -> Option<LfgKickGroupOutcomeLikeCpp> {
+        let mut entry = self.groups.get_mut(&group_guid)?;
+        let group = entry.value_mut();
+        if !group.is_lfg_group_like_cpp() || !group.members.contains(&victim_guid) {
+            return None;
+        }
+        let previous_leader = group.leader_guid;
+        let db_store_id = group.db_store_id;
+        let group_category = group.group_category_like_cpp();
+        let dungeon_entry = group.lfg_db_state.map_or(0, |s| s.dungeon_id);
+        let dungeon_finished = group
+            .lfg_db_state
+            .and_then(|s| s.state)
+            == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP);
+
+        group.lfg_kicks_left_like_cpp = group.lfg_kicks_left_like_cpp.saturating_sub(1);
+        group.remove_member(&victim_guid);
+
+        let mut new_leader_guid = None;
+        if !group.members.is_empty() && previous_leader == victim_guid {
+            let successor = connected_members_in_order
+                .iter()
+                .copied()
+                .find(|candidate| group.members.contains(candidate))
+                .or_else(|| group.members.first().copied());
+            if let Some(successor) = successor
+                && group.change_leader_like_cpp(successor).is_some()
+            {
+                new_leader_guid = Some(successor);
+            }
+        }
+
+        let mut persistence = vec![GroupPersistenceIntentLikeCpp::DeleteMember {
+            member_guid: victim_guid,
+        }];
+        if let Some(leader_guid) = new_leader_guid {
+            persistence.push(GroupPersistenceIntentLikeCpp::UpdateLeader {
+                db_store_id,
+                leader_guid,
+            });
+        }
+        let kicks_left = group.lfg_kicks_left_like_cpp;
+        let snapshot = group.clone();
+        Some(LfgKickGroupOutcomeLikeCpp {
+            group: snapshot,
+            group_category,
+            dungeon_entry,
+            dungeon_finished,
+            kicks_left,
+            new_leader_guid,
+            persistence,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -450,5 +529,47 @@ mod tests {
         let updated = registry.get(&premade_id).unwrap();
         assert_eq!(updated.lfg_kicks_left_like_cpp, 0);
         assert_eq!(updated.get_lfg_roles_like_cpp(p5), 0x08);
+    }
+
+    #[test]
+    fn lfg_kick_decrements_kicks_rotates_leader_and_emits_persistence_intents() {
+        let registry = GroupRegistry::new();
+        let (p1, p2, p3, p4, p5) = (
+            ObjectGuid::create_player(1, 9201),
+            ObjectGuid::create_player(1, 9202),
+            ObjectGuid::create_player(1, 9203),
+            ObjectGuid::create_player(1, 9204),
+            ObjectGuid::create_player(1, 9205),
+        );
+        let run_guid = ObjectGuid::create_group(0x4000_0009);
+        let id = run_guid.counter() as u64;
+        let made = registry
+            .make_or_update_lfg_group_like_cpp(
+                id,
+                &[(p1, 0x03), (p2, 0x04), (p3, 0x08), (p4, 0x08), (p5, 0x08)],
+                1,
+                202,
+            )
+            .unwrap();
+        assert_eq!(made.group.lfg_kicks_left_like_cpp, 3);
+        let kicked = registry
+            .remove_member_lfg_kick_like_cpp(id, p1, &[p3, p4])
+            .expect("LFG kick succeeds");
+        assert_eq!(kicked.kicks_left, 2);
+        assert_eq!(kicked.group.members.len(), 4);
+        assert!(!kicked.group.members.contains(&p1));
+        assert_eq!(kicked.new_leader_guid, Some(p3));
+        assert_eq!(kicked.group.leader_guid, p3);
+        assert_eq!(kicked.dungeon_entry, 202);
+        assert!(!kicked.dungeon_finished);
+        assert_eq!(kicked.persistence.len(), 2);
+        assert!(matches!(
+            kicked.persistence[0],
+            GroupPersistenceIntentLikeCpp::DeleteMember { member_guid } if member_guid == p1
+        ));
+        assert!(matches!(
+            kicked.persistence[1],
+            GroupPersistenceIntentLikeCpp::UpdateLeader { leader_guid, .. } if leader_guid == p3
+        ));
     }
 }

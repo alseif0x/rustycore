@@ -513,6 +513,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                         send_group_destroyed: true,
                         send_group_uninvite: false,
                         refresh_visible_gameobjects_or_spellclicks: true,
+                        lfg_teleport_out_dungeon_map_id: None,
                     };
                     let _ = registry.deliver_group_state_command_like_cpp(
                         last.registration,

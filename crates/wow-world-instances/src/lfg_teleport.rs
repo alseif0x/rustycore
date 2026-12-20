@@ -16,12 +16,17 @@ use wow_packet::packets::lfg::LfgTeleportDenied;
 use wow_packet::packets::misc::DfTeleport;
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::SessionState;
-use wow_world_core::session::mailbox::ApplyGroupJoinLikeCppCommand;
+use wow_world_core::session::mailbox::{
+    ApplyGroupJoinLikeCppCommand, ApplyGroupRemovalLikeCppCommand,
+};
 use wow_world_entities::{
     PlayerTeleportHostLikeCpp, TELE_TO_NONE_LIKE_CPP, teleport_to_with_options_checked,
 };
 
-use crate::group_session::{GroupSessionHostLikeCpp, handle_apply_group_join_command_like_cpp};
+use crate::group_session::{
+    GroupSessionHostLikeCpp, handle_apply_group_join_command_like_cpp,
+    handle_apply_group_removal_command_like_cpp,
+};
 
 use crate::lfg_manager::{
     LFG_TELEPORTERROR_DEAD_LIKE_CPP, LFG_TELEPORTERROR_FALLING_LIKE_CPP,
@@ -61,6 +66,73 @@ where
                 false,
             )
             .await;
+        }
+    })
+}
+
+/// Apply [`ApplyGroupRemovalLikeCppCommand`] and, when requested by
+/// `GROUP_REMOVEMETHOD_KICK_LFG` (`LFGScripts.cpp:198-199`), teleport the kicked player
+/// out of `dungeon_map_id` via `TeleportToBGEntryPoint` before detaching group state.
+/// Returns a boxed trait-object future to keep `WorldSession::process_session_command`
+/// future layout depth constant.
+pub fn handle_apply_group_removal_with_lfg_teleport_like_cpp<'a, H>(
+    host: &'a mut H,
+    command: ApplyGroupRemovalLikeCppCommand,
+) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>>
+where
+    H: GroupSessionHostLikeCpp + PlayerTeleportHostLikeCpp + Send,
+{
+    Box::pin(async move {
+        let teleport_out_map = command.lfg_teleport_out_dungeon_map_id;
+        // C++ `LFGScripts.cpp:192-193`: on `GROUP_REMOVEMETHOD_KICK_LFG` clear
+        // `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) on the kicked player's own session
+        // without applying Deserter (`71041`), before detaching group and teleporting out.
+        if teleport_out_map.is_some() && host.core().state == SessionState::LoggedIn {
+            let _ = host
+                .core()
+                .player_group_owner_access_like_cpp()
+                .clear_lfg_cooldown_aura_on_owned_player_like_cpp(
+                    crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
+                );
+        }
+        // Apply group detachment, `SMSG_GROUP_UNINVITE`, and destroyed `SMSG_PARTY_UPDATE`
+        // while `SessionState::LoggedIn` before starting the far worldport transfer (which
+        // transitions `SessionState` away from `LoggedIn`). `prepare_lfg_teleport_like_cpp`
+        // with `teleport_out = true` reads only `current_map_id` and `bg_entry_point`.
+        handle_apply_group_removal_command_like_cpp(host, command);
+        if let Some(dungeon_map_id) = teleport_out_map
+            && dungeon_map_id != u32::MAX
+            && host.core().state == SessionState::LoggedIn
+            && let Some(player_guid) = host.player_guid()
+        {
+            let map_store = host.hub_ref().catalogs.maps.store.as_deref();
+            if let Some(prep) = host
+                .core()
+                .player_group_owner_access_like_cpp()
+                .prepare_lfg_teleport_like_cpp(
+                    player_guid,
+                    dungeon_map_id,
+                    &[],
+                    true,
+                    false,
+                    map_store,
+                )
+                && prep.gates.current_map_id == dungeon_map_id
+                && let Some(ret) = prep.return_location
+            {
+                let ok = teleport_to_with_options_checked(
+                    host,
+                    ret.map_id,
+                    ret.position,
+                    TELE_TO_NONE_LIKE_CPP,
+                )
+                .await;
+                if !ok {
+                    host.core()
+                        .player_group_owner_access_like_cpp()
+                        .clear_delayed_bg_restore_operations_like_cpp();
+                }
+            }
         }
     })
 }

@@ -270,6 +270,7 @@ async fn delivered_removal_after_reconciliation_does_not_publish_twice_like_cpp(
                 send_group_destroyed: false,
                 send_group_uninvite: true,
                 refresh_visible_gameobjects_or_spellclicks: true,
+                lfg_teleport_out_dungeon_map_id: None,
             },
         ))
         .expect("own mailbox accepts the late command");
@@ -337,6 +338,7 @@ async fn obsolete_removal_after_rejoining_the_same_group_is_ignored_like_cpp() {
                 send_group_destroyed: false,
                 send_group_uninvite: true,
                 refresh_visible_gameobjects_or_spellclicks: true,
+                lfg_teleport_out_dungeon_map_id: None,
             },
         ))
         .expect("own mailbox");
@@ -366,6 +368,7 @@ async fn removal_for_another_group_leaves_current_membership_alone_like_cpp() {
                 send_group_destroyed: true,
                 send_group_uninvite: false,
                 refresh_visible_gameobjects_or_spellclicks: true,
+                lfg_teleport_out_dungeon_map_id: None,
             },
         ))
         .expect("own mailbox");
@@ -409,6 +412,7 @@ async fn replaced_session_incarnation_reconciles_group_state_like_cpp() {
                     send_group_destroyed: false,
                     send_group_uninvite: true,
                     refresh_visible_gameobjects_or_spellclicks: true,
+                    lfg_teleport_out_dungeon_map_id: None,
                 }),
             )
             .is_err(),
@@ -524,6 +528,7 @@ async fn group_command_dropped_before_login_defers_reconciliation_like_cpp() {
                 send_group_destroyed: false,
                 send_group_uninvite: true,
                 refresh_visible_gameobjects_or_spellclicks: true,
+                lfg_teleport_out_dungeon_map_id: None,
             },
         ))
         .expect("own mailbox");

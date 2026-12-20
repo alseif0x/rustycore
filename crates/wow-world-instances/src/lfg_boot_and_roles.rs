@@ -155,6 +155,29 @@ impl LfgQueueManagerLikeCpp {
         );
     }
 
+    /// C++ `LFGMgr::IsVoteKickActive(gguid)` (`LFGMgr.cpp:1886-1889`).
+    #[must_use]
+    pub fn is_vote_kick_active_like_cpp(&self, group_guid: ObjectGuid) -> bool {
+        self.boots.contains_key(&group_guid)
+    }
+
+    /// C++ `LFGGroupScript::OnRemoveMember` LFG manager cleanup on `GROUP_REMOVEMETHOD_KICK_LFG`
+    /// (`LFGScripts.cpp:183-185`): clears the victim's player state, removes them from the active
+    /// run's `participants` set, and returns `(dungeon_finished, active_run_dungeon_id)`.
+    pub fn remove_kicked_player_from_lfg_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+        victim_guid: ObjectGuid,
+    ) -> (bool, Option<u32>) {
+        let _ = self.leave_lfg(victim_guid);
+        let Some(run) = self.active_runs.get_mut(&group_guid) else {
+            return (false, None);
+        };
+        run.participants.retain(|&(guid, _)| guid != victim_guid);
+        run.participant_selected_dungeons.remove(&victim_guid);
+        (run.rewarded, Some(run.actual_dungeon_id))
+    }
+
     /// C++ `LFGMgr::InitBoot` (`LFGMgr.cpp:1260-1285`): start a 5-player vote-kick with
     /// `kicker => Agree`, `victim => Deny`, `votes_needed = LFG_GROUP_KICK_VOTES_NEEDED (3)`,
     /// and `cancel_time = now + LFG_TIME_BOOT (120s)`.
@@ -286,6 +309,27 @@ impl LfgQueueManagerLikeCpp {
     }
 }
 
+/// Query `LFGMgr::IsVoteKickActive(gguid)` on `GLOBAL_LFG_MANAGER` strictly outside other locks.
+#[must_use]
+pub fn is_global_lfg_vote_kick_active_like_cpp(group_guid: ObjectGuid) -> bool {
+    let mgr = GLOBAL_LFG_MANAGER
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    mgr.is_vote_kick_active_like_cpp(group_guid)
+}
+
+/// Remove a vote-kicked player from `GLOBAL_LFG_MANAGER` (`LFGScripts.cpp:183-185`),
+/// returning `(dungeon_finished, active_run_dungeon_id)`.
+pub fn remove_kicked_player_from_global_lfg_like_cpp(
+    group_guid: ObjectGuid,
+    victim_guid: ObjectGuid,
+) -> (bool, Option<u32>) {
+    let mut mgr = GLOBAL_LFG_MANAGER
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    mgr.remove_kicked_player_from_lfg_like_cpp(group_guid, victim_guid)
+}
+
 /// Start a vote-kick on `GLOBAL_LFG_MANAGER` and return the snapshot for `SMSG_LFG_BOOT_PLAYER`
 /// fanout strictly outside the mutex (`LFGMgr::InitBoot`, `LFGMgr.cpp:1260-1285`).
 pub fn init_global_lfg_boot_at_like_cpp(
@@ -308,4 +352,122 @@ pub fn leave_global_lfg_player_like_cpp(player_guid: ObjectGuid) -> Vec<ObjectGu
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     mgr.leave_lfg(player_guid)
+}
+
+/// Execute C++ `LFGMgr::UpdateBoot` kick-on-pass (`LFGMgr.cpp:1341-1346`,
+/// `LFGScripts.cpp:183-204`, `Group.cpp:580-665`) strictly outside `GLOBAL_LFG_MANAGER`:
+/// 1. Clear victim from `GLOBAL_LFG_MANAGER` (`players` + active run `participants`).
+/// 2. Remove victim from `GroupRegistry` via `remove_member_lfg_kick_like_cpp`, decrementing
+///    `lfg_kicks_left_like_cpp` and electing an online leader if the victim was leader.
+/// 3. Persist `DeleteMember` (and optional `UpdateLeader`) via `group_persistence` outside locks.
+/// 4. Remove `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) from victim (NO Deserter `71041` on kick).
+/// 5. Emit `SMSG_LFG_UPDATE_STATUS(LFG_UPDATETYPE_LEADER_UNK1 = 1, is_party = true)` on realm.
+/// 6. Deliver `ApplyGroupRemovalLikeCppCommand` (`send_group_uninvite: true`, with
+///    `lfg_teleport_out_dungeon_map_id` so the victim teleports out of the dungeon via
+///    `TeleportToBGEntryPoint`).
+/// 7. Broadcast `SMSG_PARTY_UPDATE` to remaining group members.
+/// 8. If dungeon is not `LFG_STATE_FINISHED_DUNGEON`, emit `SMSG_LFG_OFFER_CONTINUE` (`0x2A34`)
+///    on `CONNECTION_TYPE_REALM` to the group leader.
+pub(crate) async fn execute_lfg_boot_kick_on_pass_like_cpp(
+    cx: &mut crate::dungeon_finding_handlers::DungeonFindingHandlerCxLikeCpp<'_>,
+    voter_guid: ObjectGuid,
+    snapshot: &LfgBootSnapshotLikeCpp,
+) -> Option<wow_social::group::GroupInfo> {
+    let victim_guid = snapshot.victim_guid;
+    let group_guid_u64 = snapshot.group_guid.counter() as u64;
+    let (run_finished, run_dungeon_id) =
+        remove_kicked_player_from_global_lfg_like_cpp(snapshot.group_guid, victim_guid);
+
+    let outcome = cx
+        .hub
+        .shared()
+        .core
+        .player_group_owner_access_like_cpp()
+        .remove_member_lfg_kick_like_cpp(group_guid_u64, victim_guid, &snapshot.members)?;
+
+    if let Some(port) = cx.group_persistence.as_ref()
+        && !outcome.persistence.is_empty()
+    {
+        let req = wow_persistence::RepresentedGroupPersistenceRequestLikeCpp {
+            commands: outcome
+                .persistence
+                .iter()
+                .copied()
+                .map(wow_world_lifecycle::group_persistence_command_like_cpp)
+                .collect(),
+            mode: wow_persistence::RepresentedGroupPersistenceModeLikeCpp::Sequential,
+        };
+        let _ = port.persist_group_commands_like_cpp(req).await;
+    }
+
+    // C++ `LFGScripts.cpp:197`: `SendLfgUpdateStatus(LFG_UPDATETYPE_LEADER_UNK1, true)`.
+    let kicked_status = crate::lfg_fanout::build_lfg_update_status_like_cpp(
+        cx.lfg_dungeons,
+        wow_packet::packets::misc::LfgRideTicket {
+            requester_guid: victim_guid,
+            id: 0,
+            ride_type: 6,
+            time: wow_world_core::session::connection_identity::unix_now(),
+            unknown925: false,
+        },
+        crate::lfg_manager::LFG_UPDATETYPE_LEADER_UNK1_LIKE_CPP,
+        &[],
+        0,
+        crate::lfg_manager::LfgStateLikeCpp::None,
+        true,
+    );
+    crate::lfg_fanout::send_lfg_realm_packet_to_target_like_cpp(
+        cx,
+        voter_guid,
+        victim_guid,
+        &kicked_status,
+    );
+
+    let raw_dungeon_id = if outcome.dungeon_entry != 0 {
+        outcome.dungeon_entry & 0x00FF_FFFF
+    } else {
+        run_dungeon_id.unwrap_or(0) & 0x00FF_FFFF
+    };
+    let dungeon_map_id = (raw_dungeon_id != 0)
+        .then(|| cx.lfg_dungeons.and_then(|s| s.get(raw_dungeon_id)).map(|d| d.map))
+        .flatten();
+    let offer_slot = if outcome.dungeon_entry != 0 {
+        crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(cx.lfg_dungeons, outcome.dungeon_entry)
+    } else if raw_dungeon_id != 0 {
+        crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(cx.lfg_dungeons, raw_dungeon_id)
+    } else {
+        0
+    };
+
+    // Victim's own session clears `71328` (no Deserter `71041`), detaches group (`GroupUninvite`),
+    // and worldports out of `dungeon_map_id` (when resolved, else sentinel `u32::MAX`).
+    let removal_cmd = wow_world_core::session::mailbox::ApplyGroupRemovalLikeCppCommand {
+        group_guid: group_guid_u64,
+        category: outcome.group_category,
+        party_type: wow_social::group::GROUP_TYPE_NONE_LIKE_CPP,
+        send_group_destroyed: false,
+        send_group_uninvite: true,
+        refresh_visible_gameobjects_or_spellclicks: true,
+        lfg_teleport_out_dungeon_map_id: Some(dungeon_map_id.unwrap_or(u32::MAX)),
+    };
+    cx.hub
+        .shared()
+        .core
+        .player_group_owner_access_like_cpp()
+        .deliver_lfg_kick_removal_command_like_cpp(victim_guid, removal_cmd);
+
+    // C++ `LFGScripts.cpp:202-204`: offer backfill continue to the group leader when the
+    // dungeon is not yet finished.
+    let dungeon_finished = outcome.dungeon_finished || run_finished;
+    if !dungeon_finished && offer_slot != 0 && !outcome.group.leader_guid.is_empty() {
+        let offer = wow_packet::packets::lfg::LfgOfferContinue { slot: offer_slot };
+        crate::lfg_fanout::send_lfg_realm_packet_to_target_like_cpp(
+            cx,
+            voter_guid,
+            outcome.group.leader_guid,
+            &offer,
+        );
+    }
+
+    Some(outcome.group)
 }
