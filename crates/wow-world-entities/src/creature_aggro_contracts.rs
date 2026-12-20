@@ -58,6 +58,9 @@ pub struct CreatureLifecycleTickOutcomeLikeCpp {
     pub spawned_guids_like_cpp: Vec<(u16, u32, ObjectGuid)>,
     /// Creatures observed with pending `JUST_DIED` during this tick (`#27` talk hook).
     pub died_guids_like_cpp: Vec<(u16, u32, ObjectGuid)>,
+    /// Temporary summons despawned by corpse decay during this tick:
+    /// `(map_id, instance_id, summon_guid, summon_entry, summoner_guid)`.
+    pub despawned_temp_summons_like_cpp: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)>,
 }
 
 pub use wow_map::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};

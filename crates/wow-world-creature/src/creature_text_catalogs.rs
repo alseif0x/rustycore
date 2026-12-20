@@ -97,6 +97,8 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub server_expansion: u8,
     pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
     pub quest_store: Option<Arc<wow_data::quest::QuestStore>>,
+    pub item_store: Option<Arc<wow_data::ItemStore>>,
+    pub item_stats_store: Option<Arc<wow_data::ItemStatsStore>>,
     pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
     pub spell_x_spell_visual_store: Option<Arc<wow_data::SpellXSpellVisualStore>>,
     pub difficulty_store: Option<Arc<wow_data::DifficultyStore>>,
@@ -142,6 +144,8 @@ impl Default for CreatureTextCatalogsLikeCpp {
             server_expansion: 2,
             area_table_store: None,
             quest_store: None,
+            item_store: None,
+            item_stats_store: None,
             taxi_network_catalog: None,
             spell_x_spell_visual_store: None,
             difficulty_store: None,
@@ -198,6 +202,8 @@ impl CreatureTextCatalogsLikeCpp {
             server_expansion: 2,
             area_table_store: None,
             quest_store: None,
+            item_store: None,
+            item_stats_store: None,
             taxi_network_catalog: None,
             spell_x_spell_visual_store: None,
             difficulty_store: None,
@@ -384,6 +390,17 @@ impl CreatureTextCatalogsLikeCpp {
     #[must_use]
     pub fn with_quest_store_like_cpp(mut self, quest_store: Arc<wow_data::quest::QuestStore>) -> Self {
         self.quest_store = Some(quest_store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_item_stores_like_cpp(
+        mut self,
+        item_store: Arc<wow_data::ItemStore>,
+        item_stats_store: Arc<wow_data::ItemStatsStore>,
+    ) -> Self {
+        self.item_store = Some(item_store);
+        self.item_stats_store = Some(item_stats_store);
         self
     }
 

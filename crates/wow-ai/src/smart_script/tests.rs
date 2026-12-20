@@ -532,3 +532,89 @@ fn p2_98_create_conversation_and_personal_clone_truncate_and_resume_action_list(
     let c2 = clone.on_update(500, &SmartEventContext::default(), Some(&store));
     assert!(matches!(c2.as_slice(), [SmartActionOutput::SetFaction { faction_id: 36, .. }]));
 }
+
+#[test]
+fn p2_135_summon_lifecycle_events_repeat_and_respect_cooldown_timers() {
+    let mut dies = row(
+        700,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::SummonedUnitDies,
+        SmartActionType::SetFaction,
+    );
+    dies.event_params = [40_100, 0, 0, 0, 0];
+    dies.action_params = [35, 0, 0, 0, 0, 0, 0];
+
+    let mut despawn_cd = row(
+        700,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::SummonDespawned,
+        SmartActionType::SetFaction,
+    );
+    despawn_cd.event_params = [40_100, 5_000, 5_000, 0, 0];
+    despawn_cd.action_params = [14, 0, 0, 0, 0, 0, 0];
+
+    let mut summoned_once = row(
+        700,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::SummonedUnit,
+        SmartActionType::SetFaction,
+    );
+    summoned_once.event_flags = smart_event_flags::NOT_REPEATABLE;
+    summoned_once.event_params = [40_100, 0, 0, 0, 0];
+    summoned_once.action_params = [7, 0, 0, 0, 0, 0, 0];
+
+    let store = SmartScriptStore::from_rows(vec![dies, despawn_cd, summoned_once]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(700, SmartScriptType::Creature), 1);
+    let ctx = SmartEventContext {
+        var0: 40_100,
+        ..SmartEventContext::default()
+    };
+
+    // Zero-cooldown `SummonedUnitDies` repeats across multiple summons without becoming run_once.
+    assert_eq!(
+        rt.process_events_for(SmartEventType::SummonedUnitDies, &ctx, Some(&store))
+            .len(),
+        1
+    );
+    assert_eq!(
+        rt.process_events_for(SmartEventType::SummonedUnitDies, &ctx, Some(&store))
+            .len(),
+        1
+    );
+
+    // Cooldown-gated `SummonDespawned` fires once, suppresses during cooldown, then re-arms after on_update.
+    assert_eq!(
+        rt.process_events_for(SmartEventType::SummonDespawned, &ctx, Some(&store))
+            .len(),
+        1
+    );
+    assert!(
+        rt.process_events_for(SmartEventType::SummonDespawned, &ctx, Some(&store))
+            .is_empty()
+    );
+    let _ = rt.on_update(2_500, &SmartEventContext::default(), Some(&store));
+    assert!(
+        rt.process_events_for(SmartEventType::SummonDespawned, &ctx, Some(&store))
+            .is_empty()
+    );
+    let _ = rt.on_update(2_500, &SmartEventContext::default(), Some(&store));
+    assert_eq!(
+        rt.process_events_for(SmartEventType::SummonDespawned, &ctx, Some(&store))
+            .len(),
+        1
+    );
+
+    // `NOT_REPEATABLE` still fires exactly once.
+    assert_eq!(
+        rt.process_events_for(SmartEventType::SummonedUnit, &ctx, Some(&store))
+            .len(),
+        1
+    );
+    assert!(
+        rt.process_events_for(SmartEventType::SummonedUnit, &ctx, Some(&store))
+            .is_empty()
+    );
+}

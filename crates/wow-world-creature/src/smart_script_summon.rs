@@ -471,10 +471,26 @@ pub fn tick_temporary_summons_on_maps_like_cpp(
     diff_ms: u32,
     dirty_maps: &mut Vec<(u16, u32)>,
 ) -> Vec<(u16, u32, ObjectGuid, ObjectGuid)> {
+    tick_temporary_summons_with_entry_on_maps_like_cpp(manager, diff_ms, dirty_maps)
+        .into_iter()
+        .map(|(map_id, instance_id, summon_guid, _entry, summoner_guid)| {
+            (map_id, instance_id, summon_guid, summoner_guid)
+        })
+        .collect()
+}
+
+/// Same as [`tick_temporary_summons_on_maps_like_cpp`], additionally returning the unsummoned
+/// creature's `entry` (`(map_id, instance_id, summon_guid, summon_entry, summoner_guid)`) so
+/// callers can dispatch `SMART_EVENT_SUMMON_DESPAWNED` (`35`) and `BossAI::SummonedCreatureDespawn`.
+pub fn tick_temporary_summons_with_entry_on_maps_like_cpp(
+    manager: &wow_world_core::session::SharedCanonicalMapManager,
+    diff_ms: u32,
+    dirty_maps: &mut Vec<(u16, u32)>,
+) -> Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)> {
     if diff_ms == 0 {
         return Vec::new();
     }
-    let mut to_remove: Vec<(u16, u32, ObjectGuid, ObjectGuid)> = Vec::new();
+    let mut to_remove: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)> = Vec::new();
     let Ok(mut map_guard) = manager.lock() else {
         return to_remove;
     };
@@ -490,20 +506,20 @@ pub fn tick_temporary_summons_on_maps_like_cpp(
             .filter(ObjectGuid::is_creature)
             .collect();
         for guid in creature_guids {
-            let mut summoner_if_due = None;
+            let mut due = None;
             let _ = managed.map_mut().with_creature_mut_like_cpp(guid, |c| {
                 if let Some(state) = c.temp_summon_state_like_cpp()
                     && c.tick_temp_summon_like_cpp(diff_ms)
                 {
-                    summoner_if_due = Some(state.summoner_guid);
+                    due = Some((c.entry(), state.summoner_guid));
                 }
             });
-            if let Some(summoner_guid) = summoner_if_due {
-                to_remove.push((map_id, instance_id, guid, summoner_guid));
+            if let Some((entry, summoner_guid)) = due {
+                to_remove.push((map_id, instance_id, guid, entry, summoner_guid));
             }
         }
     });
-    for &(map_id, instance_id, summon_guid, _) in &to_remove {
+    for &(map_id, instance_id, summon_guid, _, _) in &to_remove {
         let _ = wow_world_core::session::remove_canonical_creature_map_object_on_locked_map_like_cpp(
             &mut map_guard,
             u32::from(map_id),
@@ -515,6 +531,115 @@ pub fn tick_temporary_summons_on_maps_like_cpp(
         }
     }
     to_remove
+}
+
+/// Dispatch C++ `TempSummon::UnSummon` -> `SmartAI::SummonedCreatureDespawn`
+/// (`TemporarySummon.cpp:320-347`, `SmartAI.cpp:650-653`, `SMART_EVENT_SUMMON_DESPAWNED = 35`)
+/// for every temporary summon removed this tick (timer expiry or corpse decay), removing each
+/// despawned summon's own SmartAI runtime and delivering any resulting packets outside locks.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dispatch_temp_summon_despawned_smart_scripts_like_cpp(
+    catalogs: &crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp,
+    manager: &wow_world_core::session::SharedCanonicalMapManager,
+    despawned: &[(u16, u32, ObjectGuid, u32, ObjectGuid)],
+    registry: &wow_world_core::session::directory::PlayerRegistry,
+    group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
+    creature_names: Option<&std::collections::HashMap<u32, String>>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+    dirty_maps: &mut Vec<(u16, u32)>,
+) -> usize {
+    if despawned.is_empty() {
+        return 0;
+    }
+    let has_scripts = !catalogs.smart_scripts.is_empty();
+    let recipients = if has_scripts {
+        registry.creature_text_recipients(group_for_player)
+    } else {
+        Vec::new()
+    };
+    let mut deliveries = Vec::new();
+    if let Ok(mut map_guard) = manager.lock()
+        && let Ok(mut state) = catalogs.smart_runtime_state.lock()
+    {
+        let store = catalogs.smart_scripts.as_ref();
+        for &(map_id, instance_id, summon_guid, summon_entry, summoner_guid) in despawned {
+            state.remove(map_id, instance_id, summon_guid);
+            if !has_scripts || !summoner_guid.is_creature() {
+                continue;
+            }
+            let Some(map) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                continue;
+            };
+            let diff_id = map.difficulty() as u32;
+            let _ = map
+                .map_mut()
+                .with_creature_mut_like_cpp(summoner_guid, |summoner| {
+                    let entry = summoner.entry();
+                    let spawn_id = summoner.spawn_id();
+                    if let Some((rt, newly_created)) = state.ensure_runtime(
+                        (map_id, instance_id, summoner_guid),
+                        entry,
+                        spawn_id,
+                        store,
+                    ) {
+                        let ctx = crate::smart_script_runtime::build_event_context(
+                            summoner,
+                            Some(summon_guid),
+                            summon_entry,
+                            0,
+                            diff_id,
+                        );
+                        let mut actions = if newly_created {
+                            rt.on_initialize(Some(store), &ctx)
+                        } else {
+                            Vec::new()
+                        };
+                        actions.extend(rt.process_events_for(
+                            wow_ai::SmartEventType::SummonDespawned,
+                            &ctx,
+                            Some(store),
+                        ));
+                        summary.events_processed += 1;
+                        for action in actions {
+                            crate::smart_script_runtime::apply_smart_action_to_creature(
+                                summoner,
+                                map_id,
+                                instance_id,
+                                summoner_guid,
+                                action,
+                                catalogs,
+                                &recipients,
+                                creature_names,
+                                &mut deliveries,
+                                summary,
+                            );
+                        }
+                    }
+                });
+        }
+        if !summary.deferred_actions.is_empty() {
+            crate::smart_script_actions::execute_map_smart_actions_like_cpp(
+                &mut map_guard,
+                &mut state,
+                &[],
+                catalogs,
+                &recipients,
+                creature_names,
+                &mut deliveries,
+                summary,
+            );
+        }
+        for &(m, i) in &summary.visibility_dirty_maps {
+            if !dirty_maps.contains(&(m, i)) {
+                dirty_maps.push((m, i));
+            }
+        }
+    }
+    if deliveries.is_empty() {
+        0
+    } else {
+        crate::deliver_creature_text_packets_like_cpp(&deliveries, registry)
+    }
 }
 
 #[cfg(test)]

@@ -295,6 +295,26 @@ pub fn register_active_boss_encounter_summon_like_cpp(
     true
 }
 
+/// Remove a despawned temporary creature GUID from an actively engaged boss's `SummonListLikeCpp`
+/// (`BossAI::SummonedCreatureDespawn`, `ScriptedCreature.cpp:608-611`). Returns `true` if the boss
+/// was active and tracked in the registry.
+pub fn despawn_active_boss_encounter_summon_like_cpp(
+    registry: &Mutex<ActiveBossEncounterRegistryLikeCpp>,
+    map_id: u16,
+    instance_id: u32,
+    boss_guid: ObjectGuid,
+    summon_guid: ObjectGuid,
+) -> bool {
+    let Ok(mut guard) = registry.lock() else {
+        return false;
+    };
+    let Some(entry) = guard.active.get_mut(&(map_id, instance_id, boss_guid)) else {
+        return false;
+    };
+    entry.summons.despawn_like_cpp(summon_guid);
+    true
+}
+
 /// Advance an active boss encounter by `diff_ms` at `hp_pct` (`0..=100`), release the registry
 /// lock, and apply any emitted `SetInstanceBossState` actions.
 #[must_use]
