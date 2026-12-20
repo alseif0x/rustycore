@@ -197,6 +197,33 @@ fn apply_creature_template_like_cpp(
         .set_max_power(power_type, initial_power.max_power);
     creature.unit_mut().set_power(power_type, initial_power.power);
 
+    // C++ `Creature::UpdateLevelDependantStats` + `CalculateMinMaxDamage`
+    // (`Creature.cpp:1611-1629`, `StatSystem.cpp:976-1023`): seed melee min/max damage,
+    // damage school, and combat-log stats (`attack_power`, `ranged_attack_power`, `armor`).
+    let base_damage = base_stats.generate_base_damage_like_cpp(difficulty);
+    let base_ap_value = (base_stats.attack_power as f32 / 14.0) * template.base_variance;
+    let min_damage = (base_damage + base_ap_value) * difficulty.damage_modifier;
+    let max_damage = (base_damage * 1.5 + base_ap_value) * difficulty.damage_modifier;
+    if min_damage > 0.0 || max_damage > 0.0 {
+        let clamped_min = min_damage.max(0.0);
+        let clamped_max = max_damage.max(clamped_min);
+        creature.unit_mut().set_weapon_damage(
+            wow_constants::WeaponAttackType::BaseAttack,
+            clamped_min,
+            clamped_max,
+        );
+        let ai_state = creature.ai_ownership_mut();
+        ai_state.min_damage = clamped_min as u32;
+        ai_state.max_damage = clamped_max as u32;
+    }
+    creature.set_melee_damage_school_like_cpp(template.damage_school);
+    creature.set_combat_log_stats_like_cpp(wow_entities::CreatureCombatLogStatsLikeCpp {
+        attack_power: (base_stats.attack_power as f32) as i32,
+        ranged_attack_power: (base_stats.ranged_attack_power as f32) as i32,
+        spell_power: 0,
+        armor: (base_stats.generate_armor_like_cpp(difficulty) as f32) as i32,
+    });
+
     // C++ `Creature::InitEntry` -> `LoadEquipment(1, false)` (`Creature.cpp:528-529, 1931-1952`):
     // apply default equipment template row `id = 1` when present.
     if let Some(equip) = catalogs

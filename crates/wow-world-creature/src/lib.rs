@@ -152,9 +152,11 @@ pub use smart_script_go_and_world_actions::{
     SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
     SmartScriptPendingTeleportLikeCpp,
 };
+pub use smart_script_world_effects::load_creature_waypoint_path_like_cpp;
 pub use smart_script_pending_casts::{
     SmartScriptAppliedAuraLikeCpp, SmartScriptExecutedCastLikeCpp,
-    append_executed_smart_cast_deliveries_like_cpp, execute_smart_pending_casts_like_cpp,
+    append_executed_smart_cast_deliveries_like_cpp, execute_smart_pending_casts_at_ms_like_cpp,
+    execute_smart_pending_casts_like_cpp,
 };
 pub use smart_script_summon::summon_temporary_creature_like_cpp;
 pub use smart_script_waypoints_and_gossip::{

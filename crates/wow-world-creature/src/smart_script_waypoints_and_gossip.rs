@@ -421,6 +421,21 @@ impl SmartWaypointRunnerLikeCpp {
             }
             out.emitted_actions.extend(reached_actions);
 
+            // C++ `WaypointMovementGenerator::OnArrived` (`WaypointMovementGenerator.cpp:272`)
+            // -> `SmartAI::MovementInform(WAYPOINT_MOTION_TYPE = 2, node.id)` (`SmartAI.cpp:374-380`).
+            const WAYPOINT_MOTION_TYPE_LIKE_CPP: u32 = 2;
+            let inform_ctx = SmartEventContext {
+                var0: WAYPOINT_MOTION_TYPE_LIKE_CPP,
+                var1: target.point_id,
+                ..SmartEventContext::default()
+            };
+            let inform_actions =
+                runtime.process_events_for(SmartEventType::MovementInform, &inform_ctx, store);
+            for act in &inform_actions {
+                self.apply_action_like_cpp(act);
+            }
+            out.emitted_actions.extend(inform_actions);
+
             if target.delay_ms > 0 && self.active && !self.paused_indefinitely {
                 self.pause_remaining_ms = self.pause_remaining_ms.max(target.delay_ms);
             }

@@ -27,7 +27,7 @@ use wow_world_core::session::{
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp, SmartScriptExecutedCastLikeCpp,
     SmartScriptPendingCastLikeCpp, execute_smart_pending_casts_like_cpp,
-    summon_temporary_creature_like_cpp,
+    load_creature_waypoint_path_like_cpp, summon_temporary_creature_like_cpp,
 };
 use wow_world_instances::instance_script_award_criteria_on_map_like_cpp;
 
@@ -378,6 +378,7 @@ fn execute_event_script_steps_like_cpp(
 
     let mut queued_packets: Vec<QueuedPacketLikeCpp> = Vec::new();
     let mut pending_casts: Vec<SmartScriptPendingCastLikeCpp> = Vec::new();
+    let mut chained_scheduled: Vec<ScheduledEventScriptStepLikeCpp> = Vec::new();
 
     if let Ok(mut map_guard) = manager.lock() {
         for (map_id, instance_id, source_guid, target_guid, step) in steps {
@@ -452,6 +453,21 @@ fn execute_event_script_steps_like_cpp(
                                 bytes,
                             });
                         }
+                    }
+                }
+                ScriptCommandLikeCpp::MoveTo => {
+                    // C++ `Map::ScriptsProcess` (`MapScripts.cpp:450-463`): relocate source or
+                    // target creature to `(DestX, DestY, DestZ)` preserving orientation.
+                    if let Some(cg) = source_guid
+                        .filter(ObjectGuid::is_creature)
+                        .or_else(|| target_guid.filter(ObjectGuid::is_creature))
+                    {
+                        let orient = map_entry
+                            .map()
+                            .get_typed_creature(cg)
+                            .map_or(step.o, |c| c.position().orientation);
+                        let dest = Position::new(step.x, step.y, step.z, orient);
+                        let _ = map_entry.map_mut().relocate_map_object_like_cpp(cg, dest);
                     }
                 }
                 ScriptCommandLikeCpp::TempSummonCreature => {
@@ -570,12 +586,19 @@ fn execute_event_script_steps_like_cpp(
                             _ => (source_guid, false, true, target_guid),
                         };
                         if let Some(caster_guid) = caster.filter(ObjectGuid::is_creature) {
+                            // C++ `MapScripts.cpp:695-698`: `SF_CASTSPELL_TRIGGERED = 0x1` maps
+                            // to `SMARTCAST_TRIGGERED = 0x02` (`SmartScriptMgr.h:1613`).
+                            let is_triggered = if step.datalong2 != 4 {
+                                (step.dataint & 1) != 0
+                            } else {
+                                step.dataint < 0
+                            };
                             pending_casts.push(SmartScriptPendingCastLikeCpp {
                                 map_id,
                                 instance_id,
                                 caster_guid,
                                 spell_id: step.datalong,
-                                cast_flags: u32::from((step.dataint & 1) != 0),
+                                cast_flags: if is_triggered { 0x02 } else { 0 },
                                 self_cast,
                                 invoker_cast,
                                 invoker_guid,
@@ -622,6 +645,72 @@ fn execute_event_script_steps_like_cpp(
                         );
                         if !dirty_maps.contains(&(map_id, instance_id)) {
                             dirty_maps.push((map_id, instance_id));
+                        }
+                    }
+                }
+                ScriptCommandLikeCpp::LoadPath => {
+                    // C++ `Map::ScriptsProcess` (`MapScripts.cpp:748-757`): source must be a
+                    // creature and `LoadPath.PathID` must exist in `sWaypointMgr`.
+                    if step.datalong != 0
+                        && let Some(cg) = source_guid.filter(ObjectGuid::is_creature)
+                    {
+                        let _ = map_entry.map_mut().with_creature_mut_like_cpp(cg, |c| {
+                            let _ = load_creature_waypoint_path_like_cpp(
+                                catalogs,
+                                c,
+                                step.datalong,
+                                step.datalong2 != 0,
+                            );
+                        });
+                    }
+                }
+                ScriptCommandLikeCpp::CallScriptToUnit => {
+                    // C++ `Map::ScriptsProcess` (`MapScripts.cpp:759-803`): look up creature by
+                    // spawn ID (`CallScript.CreatureEntry`), prefer alive, and schedule target
+                    // `sSpellScripts` (`1`) or `sEventScripts` (`2`) outside `MapManager` lock.
+                    if step.datalong != 0 && step.datalong2 != 0 {
+                        let guids = map_entry
+                            .map()
+                            .creature_spawn_id_store_guids_like_cpp(u64::from(step.datalong));
+                        let target_creature = guids
+                            .iter()
+                            .copied()
+                            .find(|&g| {
+                                map_entry
+                                    .map()
+                                    .get_typed_creature(g)
+                                    .is_some_and(|c| c.is_alive())
+                            })
+                            .or_else(|| guids.first().copied());
+                        if let Some(c_target) = target_creature {
+                            let chained_steps: &[EventScriptStepLikeCpp] = match step.dataint {
+                                1 => catalogs
+                                    .spell_scripts
+                                    .as_deref()
+                                    .map(|store| {
+                                        store.steps(
+                                            step.datalong2 & 0x00FF_FFFF,
+                                            (step.datalong2 >> 24) as u8,
+                                        )
+                                    })
+                                    .unwrap_or(&[]),
+                                2 => catalogs
+                                    .event_scripts
+                                    .as_deref()
+                                    .map(|store| store.steps(step.datalong2))
+                                    .unwrap_or(&[]),
+                                _ => &[],
+                            };
+                            for chained in chained_steps {
+                                chained_scheduled.push(ScheduledEventScriptStepLikeCpp {
+                                    map_id,
+                                    instance_id,
+                                    source_guid: Some(c_target),
+                                    target_guid: None,
+                                    remaining_ms: chained.delay_secs.saturating_mul(1_000),
+                                    step: chained.clone(),
+                                });
+                            }
                         }
                     }
                 }
@@ -704,6 +793,18 @@ fn execute_event_script_steps_like_cpp(
                 catalogs.spell_duration_store.as_deref(),
                 catalogs.difficulty_store.as_deref(),
             ));
+        }
+    }
+
+    // Enqueue `SCRIPT_COMMAND_CALLSCRIPT_TO_UNIT` steps strictly after dropping `MapManager`.
+    if !chained_scheduled.is_empty()
+        && let Ok(mut guard) = EVENT_SCRIPT_SCHEDULE_LIKE_CPP.lock()
+    {
+        for item in chained_scheduled {
+            if guard.len() >= MAX_SCHEDULED_EVENT_SCRIPT_STEPS_LIKE_CPP {
+                break;
+            }
+            guard.push(item);
         }
     }
 
