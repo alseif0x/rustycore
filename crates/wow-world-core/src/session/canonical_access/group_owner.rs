@@ -22,7 +22,7 @@ use wow_social::group::GroupRegistry;
 use wow_social::group::{
     GROUP_CATEGORY_INSTANCE_LIKE_CPP, GROUP_TYPE_NONE_LIKE_CPP, GROUP_TYPE_NORMAL_LIKE_CPP,
 };
-use wow_social::lfg_group::LfgGroupMakeOutcomeLikeCpp;
+use wow_social::lfg_group::{LfgGroupDungeonSnapshotLikeCpp, LfgGroupMakeOutcomeLikeCpp};
 
 /// C++ `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) default duration (`15` minutes in ms).
 const LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP: i32 = 900_000;
@@ -87,10 +87,11 @@ fn clear_lfg_cooldown_aura_from_player_like_cpp(
     )
 }
 
-fn apply_lfg_cooldown_aura_on_player_like_cpp(
+fn apply_lfg_aura_on_player_like_cpp(
     player: &mut wow_entities::Player,
     player_guid: ObjectGuid,
     spell_id: u32,
+    duration_ms: i32,
 ) -> Option<Vec<u8>> {
     let cast_level = u16::try_from(player.level_like_cpp()).unwrap_or(80);
     let auras = &mut player.unit_mut().subsystems_mut().auras;
@@ -116,8 +117,8 @@ fn apply_lfg_cooldown_aura_on_player_like_cpp(
         difficulty_id: 0,
         caster_guid: player_guid,
         slot,
-        duration_total: LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
-        duration_remaining: LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
+        duration_total: duration_ms,
+        duration_remaining: duration_ms,
         stack_count: 1,
         aura_flags: u32::from(LFG_DUNGEON_COOLDOWN_AURA_FLAGS_LIKE_CPP),
         effect_mask: 0x01,
@@ -145,8 +146,8 @@ fn apply_lfg_cooldown_aura_on_player_like_cpp(
                     caster_guid: player_guid,
                     cast_level,
                     applications: 1,
-                    duration_ms: Some(LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP),
-                    remaining_ms: Some(LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP),
+                    duration_ms: Some(duration_ms),
+                    remaining_ms: Some(duration_ms),
                     points: Vec::new(),
                 }),
             }],
@@ -208,16 +209,38 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
             )
     }
 
-    /// Look up the player's current LFG group dungeon entry (`dungeon->Entry()`)
-    /// and member list from canonical `GroupRegistry` (`LFGMgr::TeleportPlayer`,
-    /// `LFGMgr.cpp:1366-1370, 1408-1420`).
+    /// Look up the player's current LFG group metadata (`group_guid`, `dungeon->Entry()`,
+    /// `dungeon_finished`, and member list) from canonical `GroupRegistry`
+    /// (`LFGMgr::TeleportPlayer`, `LFGMgr.cpp:1366-1370, 1408-1420`; `JoinLfg` `isContinue`,
+    /// `LFGMgr.cpp:416-423`).
     pub fn lfg_group_dungeon_entry_for_player_like_cpp(
         &self,
         player_guid: ObjectGuid,
-    ) -> Option<(u32, Vec<ObjectGuid>)> {
+    ) -> Option<LfgGroupDungeonSnapshotLikeCpp> {
         self.core
             .group_registry()?
             .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
+    }
+
+    /// Apply an LFG status aura (e.g. `LFG_SPELL_DUNGEON_DESERTER` `71041` on voluntary
+    /// LFG leave, `LFGScripts.cpp:190-191`) on the session's own canonical `Player` and
+    /// send `SMSG_AURA_UPDATE` strictly after releasing the `MapManager` lock.
+    pub fn apply_lfg_aura_on_owned_player_like_cpp(&self, spell_id: u32, duration_ms: i32) -> bool {
+        let Some(player_guid) = self.core.player_guid() else {
+            return false;
+        };
+        let packet = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                apply_lfg_aura_on_player_like_cpp(player, player_guid, spell_id, duration_ms)
+            })
+            .flatten();
+        if let Some(bytes) = packet {
+            self.core.send_raw_packet(&bytes);
+            true
+        } else {
+            false
+        }
     }
 
     /// Single brief `MapManager` pass for C++ `LFGMgr::TeleportPlayer`
@@ -374,6 +397,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
         &self,
         outcome: &LfgGroupMakeOutcomeLikeCpp,
         random_cooldown_players: &[ObjectGuid],
+        teleport_players: &[ObjectGuid],
         lfg_cooldown_spell_id: u32,
     ) {
         let local_player_guid = self.core.player_guid();
@@ -416,10 +440,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         if local_needs_cooldown
                             && let Some(pg) = local_player_guid
                         {
-                            local_cooldown_packet = apply_lfg_cooldown_aura_on_player_like_cpp(
+                            local_cooldown_packet = apply_lfg_aura_on_player_like_cpp(
                                 player,
                                 pg,
                                 lfg_cooldown_spell_id,
+                                LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
                             );
                             local_cooldown_applied = true;
                         }
@@ -433,10 +458,11 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                     }
                     if let Some(map_entry) = guard.find_map_mut(u32::from(map_id), instance_id)
                         && let Some(player) = map_entry.map_mut().get_typed_player_mut(guid)
-                        && let Some(bytes) = apply_lfg_cooldown_aura_on_player_like_cpp(
+                        && let Some(bytes) = apply_lfg_aura_on_player_like_cpp(
                             player,
                             guid,
                             lfg_cooldown_spell_id,
+                            LFG_DUNGEON_COOLDOWN_DURATION_MS_LIKE_CPP,
                         )
                     {
                         if Some(guid) == local_player_guid {
@@ -497,7 +523,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         party_type: GROUP_TYPE_NORMAL_LIKE_CPP,
                         subgroup,
                         refresh_visible_gameobjects_or_spellclicks: false,
-                        lfg_teleport_on_join: true,
+                        lfg_teleport_on_join: teleport_players.contains(&member_guid),
                     }),
                 );
             } else {

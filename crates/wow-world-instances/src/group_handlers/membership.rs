@@ -480,27 +480,191 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         // 2. Remove self from the group through the canonical owner. Connected
         // successor candidates are facts; membership and leader choice are
         // revalidated under the group shard.
-        let connected_members = group_reg
-            .get(&gid)
-            .map(|group| connected_group_members_like_cpp(&group, &registry))
+        let pre_group_snapshot = group_reg.get(&gid);
+        let connected_members = pre_group_snapshot
+            .as_ref()
+            .map(|group| connected_group_members_like_cpp(group, &registry))
             .unwrap_or_default();
-        let outcome = match group_reg.remove_member_like_cpp(
-            gid,
-            my_guid,
-            GroupMemberRemovalKindLikeCpp::Leave,
-            &connected_members,
-        ) {
-            Ok(outcome) => outcome,
-            Err(_) => return GroupPublicationTailLikeCpp::None,
+
+        // C++ `Group::RemoveMember(guid, GROUP_REMOVEMETHOD_LEAVE)` +
+        // `LFGGroupScript::OnRemoveMember` (`Group.cpp:580-660`, `LFGScripts.cpp:151-205`):
+        // LFG voluntary leave applies Deserter (`71041`) when `!FinishedDungeon` and
+        // `remaining >= LFG_GROUP_KICK_VOTES_NEEDED (3)`, sends `LEADER_UNK1 (1)`,
+        // keeps a 1-member group alive inside the dungeon, offers backfill continue
+        // (`SMSG_LFG_OFFER_CONTINUE`) to the surviving leader, and teleports out.
+        let (
+            final_group,
+            group_category,
+            dissolve_remaining,
+            disband_lfg_notify,
+            offer_continue,
+            tail,
+        ) = if let Some(pre_group) = pre_group_snapshot.filter(|g| g.is_lfg_group_like_cpp()) {
+            const LFG_DUNGEON_DESERTER_DURATION_MS_LIKE_CPP: i32 = 1_800_000;
+            let gguid = ObjectGuid::create_group(gid);
+            let pre_dungeon_entry = pre_group.lfg_db_state.map_or(0, |s| s.dungeon_id);
+            let pre_in_dungeon_db = pre_group.lfg_db_state.and_then(|s| s.state)
+                == Some(wow_social::group::LFG_STATE_DUNGEON_LIKE_CPP);
+            let (prior_lfg_state, run_dungeon_id, run_finished) = {
+                let mut mgr = crate::lfg_manager::GLOBAL_LFG_MANAGER
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner());
+                mgr.leave_lfg_member_from_group_like_cpp(gguid, my_guid)
+            };
+            let raw_dungeon_id = if pre_dungeon_entry != 0 {
+                pre_dungeon_entry & 0x00FF_FFFF
+            } else {
+                run_dungeon_id.unwrap_or(0) & 0x00FF_FFFF
+            };
+            let dungeon_map_id = (raw_dungeon_id != 0)
+                .then(|| self.lfg_dungeons.and_then(|s| s.get(raw_dungeon_id)).map(|d| d.map))
+                .flatten();
+            let sole_stays = if pre_group.members.len() == 2
+                && let Some(map_id) = dungeon_map_id
+                && let Some(sole_guid) = pre_group.members.iter().copied().find(|&g| g != my_guid)
+                && let Some(presence) = registry.group_presence(sole_guid)
+            {
+                if u32::from(presence.map_id) == map_id {
+                    true
+                } else {
+                    self.hub
+                        .shared()
+                        .core
+                        .canonical_map_manager
+                        .as_ref()
+                        .and_then(|m| m.lock().ok())
+                        .and_then(|mgr| {
+                            mgr.find_map(u32::from(presence.map_id), presence.instance_id)
+                                .and_then(|e| e.map().get_typed_player(sole_guid))
+                                .map(|p| !p.unit().is_alive())
+                        })
+                        .unwrap_or(false)
+                }
+            } else {
+                false
+            };
+
+            let Some(outcome) = group_reg.remove_member_lfg_leave_like_cpp(
+                gid,
+                my_guid,
+                &connected_members,
+                |_| sole_stays,
+            ) else {
+                return GroupPublicationTailLikeCpp::None;
+            };
+            let disband_lfg_notify = if outcome.disbanded {
+                let mut mgr = crate::lfg_manager::GLOBAL_LFG_MANAGER
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner());
+                mgr.disband_lfg_group_like_cpp(gguid)
+            } else {
+                Vec::new()
+            };
+            let group_category = outcome.group_category;
+            self.lifecycle
+                .persist_group_intents_like_cpp(gid, outcome.persistence)
+                .await;
+
+            let dungeon_finished = outcome.dungeon_finished
+                || run_finished
+                || prior_lfg_state == crate::lfg_manager::LfgStateLikeCpp::FinishedDungeon;
+            let in_active_dungeon = !dungeon_finished
+                && (prior_lfg_state == crate::lfg_manager::LfgStateLikeCpp::Dungeon
+                    || (prior_lfg_state == crate::lfg_manager::LfgStateLikeCpp::None
+                        && pre_in_dungeon_db));
+            if in_active_dungeon
+                && outcome.remaining_count
+                    >= crate::lfg_manager::LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP as usize
+            {
+                let _ = self
+                    .hub
+                    .shared()
+                    .core
+                    .player_group_owner_access_like_cpp()
+                    .apply_lfg_aura_on_owned_player_like_cpp(
+                        crate::lfg_rewards::LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP,
+                        LFG_DUNGEON_DESERTER_DURATION_MS_LIKE_CPP,
+                    );
+            }
+
+            let left_status = crate::lfg_fanout::build_lfg_update_status_like_cpp(
+                self.lfg_dungeons,
+                wow_packet::packets::misc::LfgRideTicket {
+                    requester_guid: my_guid,
+                    id: 0,
+                    ride_type: 6,
+                    time: wow_world_core::session::connection_identity::unix_now(),
+                    unknown925: false,
+                },
+                crate::lfg_manager::LFG_UPDATETYPE_LEADER_UNK1_LIKE_CPP,
+                &[],
+                0,
+                crate::lfg_manager::LfgStateLikeCpp::None,
+                true,
+            );
+            self.publication_like_cpp().send_packet_realm(&left_status);
+
+            let offer_slot = if outcome.dungeon_entry != 0 {
+                crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(
+                    self.lfg_dungeons,
+                    outcome.dungeon_entry,
+                )
+            } else if raw_dungeon_id != 0 {
+                crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(
+                    self.lfg_dungeons,
+                    raw_dungeon_id,
+                )
+            } else {
+                0
+            };
+            let offer_continue = (!outcome.disbanded
+                && !dungeon_finished
+                && offer_slot != 0
+                && !outcome.group.leader_guid.is_empty())
+            .then_some((outcome.group.leader_guid, offer_slot));
+            let tail = match dungeon_map_id {
+                Some(map_id) => {
+                    GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninviteWithLfgTeleportOut {
+                        dungeon_map_id: map_id,
+                    }
+                }
+                None => GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite,
+            };
+            (
+                outcome.group,
+                group_category,
+                outcome.disbanded.then_some(outcome.remaining_members),
+                disband_lfg_notify,
+                offer_continue,
+                tail,
+            )
+        } else {
+            let outcome = match group_reg.remove_member_like_cpp(
+                gid,
+                my_guid,
+                GroupMemberRemovalKindLikeCpp::Leave,
+                &connected_members,
+            ) {
+                Ok(outcome) => outcome,
+                Err(_) => return GroupPublicationTailLikeCpp::None,
+            };
+            let dissolve_remaining = outcome
+                .facts
+                .disbanded
+                .then(|| outcome.facts.remaining_members.clone());
+            let group_category = outcome.group.group_category_like_cpp();
+            self.lifecycle
+                .persist_group_intents_like_cpp(gid, outcome.persistence)
+                .await;
+            (
+                outcome.group,
+                group_category,
+                dissolve_remaining,
+                Vec::new(),
+                None,
+                GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite,
+            )
         };
-        let dissolve_remaining = outcome
-            .facts
-            .disbanded
-            .then(|| outcome.facts.remaining_members.clone());
-        let group_category = outcome.group.group_category_like_cpp();
-        self.lifecycle
-            .persist_group_intents_like_cpp(gid, outcome.persistence)
-            .await;
 
         if let Some(remaining) = dissolve_remaining {
             // Group dissolved — notify every remaining member (`Group::Disband`).
@@ -525,16 +689,40 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                     registry.mark_group_state_reconciliation_like_cpp(remaining_guid);
                 }
             }
-            self.detach_self_from_group_like_cpp(group_category);
-            return GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite;
+            for (rem_guid, ticket, roles) in disband_lfg_notify {
+                let status = crate::lfg_fanout::build_lfg_update_status_like_cpp(
+                    self.lfg_dungeons,
+                    ticket,
+                    crate::lfg_manager::LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP,
+                    &[],
+                    roles,
+                    crate::lfg_manager::LfgStateLikeCpp::None,
+                    true,
+                );
+                crate::lfg_fanout::send_lfg_realm_packet_from_core_like_cpp(
+                    self.hub.shared().core,
+                    my_guid,
+                    rem_guid,
+                    &status,
+                );
+            }
+        } else {
+            // 3. Send updated PartyUpdate to remaining members.
+            send_party_update(&final_group, &registry, vra);
+            if let Some((leader_guid, offer_slot)) = offer_continue {
+                let offer = wow_packet::packets::lfg::LfgOfferContinue { slot: offer_slot };
+                crate::lfg_fanout::send_lfg_realm_packet_from_core_like_cpp(
+                    self.hub.shared().core,
+                    my_guid,
+                    leader_guid,
+                    &offer,
+                );
+            }
         }
-
-        // 3. Send updated PartyUpdate to remaining members.
-        send_party_update(&outcome.group, &registry, vra);
 
         // 4. Uninvite self.
         self.detach_self_from_group_like_cpp(group_category);
-        GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite
+        tail
     }
 
     /// C++ `WorldSession::HandleConvertRaidOpcode`.

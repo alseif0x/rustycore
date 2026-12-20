@@ -64,6 +64,9 @@ pub enum GroupPublicationTailLikeCpp {
     SyncThenPartyUpdate { group: GroupInfo },
     /// Sync, refresh visibility, then send `SMSG_GROUP_UNINVITE`.
     SyncThenVisibilityThenGroupUninvite,
+    /// Sync, refresh visibility, send `SMSG_GROUP_UNINVITE`, then teleport the leaving
+    /// player out of `dungeon_map_id` to `bg_entry_point` (`LFGScripts.cpp:198-199`).
+    SyncThenVisibilityThenGroupUninviteWithLfgTeleportOut { dungeon_map_id: u32 },
     /// Sync, refresh visibility, then send `SMSG_GROUP_DESTROYED` and the
     /// destroyed party update for `group_guid`.
     SyncThenVisibilityThenGroupDestroyed { group_guid: u64 },
@@ -100,6 +103,7 @@ pub struct GroupHandlerCxLikeCpp<'a> {
     loot: &'a mut LootState,
     instances: &'a InstanceState,
     policy: &'a GroupInvitePolicyLikeCpp,
+    lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
     hub: HubMut<'a>,
     /// The host's World-test flag (World passes `cfg!(test)`).
     world_test_consumer: bool,
@@ -121,9 +125,19 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             loot,
             instances,
             policy,
+            lfg_dungeons: None,
             hub,
             world_test_consumer,
         }
+    }
+
+    #[must_use]
+    pub fn with_lfg_dungeons(
+        mut self,
+        lfg_dungeons: Option<&'a wow_data::LfgDungeonStoreLikeCpp>,
+    ) -> Self {
+        self.lfg_dungeons = lfg_dungeons;
+        self
     }
 
     fn resolved_group_guid_like_cpp(&self) -> Option<u64> {

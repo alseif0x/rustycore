@@ -13,8 +13,9 @@ use wow_core::ObjectGuid;
 use crate::lfg_manager::{
     GLOBAL_LFG_MANAGER, LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP,
     LFG_ROLE_HEALER_LIKE_CPP, LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP,
-    LFG_TIME_BOOT_SECS_LIKE_CPP, LfgQueueManagerLikeCpp,
+    LFG_TIME_BOOT_SECS_LIKE_CPP, LfgQueueManagerLikeCpp, LfgStateLikeCpp,
 };
+use wow_packet::packets::misc::LfgRideTicket;
 
 #[derive(Debug, Clone)]
 pub struct LfgBootVoteState {
@@ -470,4 +471,110 @@ pub(crate) async fn execute_lfg_boot_kick_on_pass_like_cpp(
     }
 
     Some(outcome.group)
+}
+
+impl LfgQueueManagerLikeCpp {
+    /// C++ `LFGGroupScript::OnRemoveMember` (`LFGScripts.cpp:172-186`): read prior state
+    /// and remove `player_guid` from `GLOBAL_LFG_MANAGER` (players, active run, rolecheck,
+    /// proposal, boot vote), restoring remaining `is_continue` group members to `Dungeon`.
+    pub fn leave_lfg_member_from_group_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+        player_guid: ObjectGuid,
+    ) -> (LfgStateLikeCpp, Option<u32>, bool) {
+        let run_info = self
+            .active_runs
+            .get(&group_guid)
+            .map(|run| (run.actual_dungeon_id, run.rewarded));
+        let prior_state = self
+            .players
+            .get(&player_guid)
+            .map(|p| {
+                if p.old_state == LfgStateLikeCpp::Dungeon
+                    && p.state != LfgStateLikeCpp::FinishedDungeon
+                {
+                    LfgStateLikeCpp::Dungeon
+                } else {
+                    p.state
+                }
+            })
+            .unwrap_or(match run_info {
+                Some((_, true)) => LfgStateLikeCpp::FinishedDungeon,
+                Some((_, false)) => LfgStateLikeCpp::Dungeon,
+                None => LfgStateLikeCpp::None,
+            });
+        self.players.remove(&player_guid);
+        if let Some(rc) = self.role_checks.remove(&group_guid) {
+            for &m in &rc.members {
+                if m != player_guid {
+                    self.restore_or_remove_player_like_cpp(m);
+                }
+            }
+        }
+        let matching_pids: Vec<u32> = self
+            .proposals
+            .iter()
+            .filter(|(_, p)| {
+                p.group_guid == Some(group_guid)
+                    || p.players.iter().any(|&(g, _, _)| g == player_guid)
+            })
+            .map(|(&pid, _)| pid)
+            .collect();
+        for pid in matching_pids {
+            if let Some(prop) = self.proposals.remove(&pid) {
+                for (g, _, _) in prop.players {
+                    if g == player_guid {
+                        continue;
+                    }
+                    if self.players.get(&g).and_then(|p| p.group_guid) == Some(group_guid) {
+                        self.restore_or_remove_player_like_cpp(g);
+                    } else if let Some(p) = self.players.get_mut(&g) {
+                        p.state = LfgStateLikeCpp::Queued;
+                        p.proposal_id = None;
+                    }
+                }
+            }
+        }
+        if let Some(boot) = self.boots.get_mut(&group_guid) {
+            boot.members.retain(|&g| g != player_guid);
+            boot.votes.remove(&player_guid);
+            if boot.victim_guid == player_guid || boot.members.is_empty() {
+                self.boots.remove(&group_guid);
+            }
+        }
+        if let Some(run) = self.active_runs.get_mut(&group_guid) {
+            run.participants.retain(|&(g, _)| g != player_guid);
+            run.participant_selected_dungeons.remove(&player_guid);
+        }
+        (
+            prior_state,
+            run_info.map(|(d, _)| d),
+            run_info.is_some_and(|(_, r)| r),
+        )
+    }
+
+    /// C++ `LFGMgr::RemoveGroupData` (`LFGMgr.cpp:1900-1920`) on LFG group disband.
+    pub fn disband_lfg_group_like_cpp(
+        &mut self,
+        group_guid: ObjectGuid,
+    ) -> Vec<(ObjectGuid, LfgRideTicket, u8)> {
+        self.active_runs.remove(&group_guid);
+        self.role_checks.remove(&group_guid);
+        self.boots.remove(&group_guid);
+        let group_players: Vec<ObjectGuid> = self
+            .players
+            .iter()
+            .filter(|(_, st)| st.group_guid == Some(group_guid))
+            .map(|(&g, _)| g)
+            .collect();
+        let mut notify = Vec::new();
+        for guid in group_players {
+            if let Some(st) = self.players.remove(&guid)
+                && st.state != LfgStateLikeCpp::Proposal
+            {
+                notify.push((guid, st.ticket, st.roles));
+            }
+        }
+        notify
+    }
 }

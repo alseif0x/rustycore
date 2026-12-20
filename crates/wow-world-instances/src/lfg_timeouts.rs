@@ -48,6 +48,8 @@ struct ExpiredRoleCheckLikeCpp {
 struct ExpiredProposalLikeCpp {
     proposal_id: u32,
     slot: u32,
+    group_guid: Option<ObjectGuid>,
+    is_new: bool,
     players: Vec<(ObjectGuid, u8, Option<bool>)>,
     removed_groups: HashSet<ObjectGuid>,
     contexts: HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>,
@@ -109,7 +111,7 @@ fn drain_expired_lfg_timeouts_locked_like_cpp(
                 })
                 .collect();
             for &m in &rc.members {
-                mgr.players.remove(&m);
+                mgr.restore_or_remove_player_like_cpp(m);
             }
             let slots = if rc.selected_dungeons.is_empty() {
                 rc.slots
@@ -158,7 +160,7 @@ fn drain_expired_lfg_timeouts_locked_like_cpp(
                     .and_then(|c| c.group_guid)
                     .is_some_and(|gg| removed_groups.contains(&gg));
                 if resp == Some(false) || in_removed_party {
-                    mgr.players.remove(&guid);
+                    mgr.restore_or_remove_player_like_cpp(guid);
                 } else if let Some(st) = mgr.players.get_mut(&guid) {
                     st.state = LfgStateLikeCpp::Queued;
                     st.proposal_id = None;
@@ -167,6 +169,8 @@ fn drain_expired_lfg_timeouts_locked_like_cpp(
             proposals.push(ExpiredProposalLikeCpp {
                 proposal_id: prop.proposal_id,
                 slot: prop.slot,
+                group_guid: prop.group_guid,
+                is_new: prop.is_new,
                 players: prop.players,
                 removed_groups,
                 contexts,
@@ -284,6 +288,8 @@ fn encode_drained_lfg_timeouts_like_cpp(
                 prop.proposal_id,
                 prop.slot,
                 LFG_PROPOSAL_FAILED_LIKE_CPP,
+                prop.group_guid,
+                prop.is_new,
                 &prop.players,
                 &prop.contexts,
                 None,
@@ -381,6 +387,8 @@ fn encode_drained_lfg_timeouts_like_cpp(
                 prop.proposal_id,
                 prop.slot,
                 LFG_PROPOSAL_INITIATING_LIKE_CPP,
+                prop.group_guid,
+                prop.is_new,
                 &prop.players,
                 &contexts,
                 None,
