@@ -316,6 +316,9 @@ pub(super) fn player_victim_damage_like_cpp(
                         .into_iter()
                         .map(|effect| effect.as_applied_like_cpp())
                         .collect::<Vec<_>>();
+                    let victim_block_crit_pct = aura_sum(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_BLOCK_CRIT_CHANCE,
+                    ) as i32;
                     (
                         facts,
                         stats.armor,
@@ -323,6 +326,7 @@ pub(super) fn player_victim_damage_like_cpp(
                         taken_effects,
                         player_block_percent,
                         creature_attacker_damage_bonus,
+                        victim_block_crit_pct,
                     )
                 });
             match victim {
@@ -333,6 +337,7 @@ pub(super) fn player_victim_damage_like_cpp(
                     victim_taken_effects,
                     player_block_percent,
                     creature_attacker_damage_bonus,
+                    victim_block_crit_pct,
                 )) => {
                     // C++ `CalculateMeleeDamage` runs
                     // `MeleeDamageBonusTaken` and
@@ -372,14 +377,18 @@ pub(super) fn player_victim_damage_like_cpp(
                     );
                     let rolled =
                         wow_world_spell::melee_rules::rolled_melee_outcome_like_cpp(&inputs[0]);
+                    let block_critical = victim_block_crit_pct > 0
+                        && wow_core::urand_like_cpp(0, 99)
+                            < (victim_block_crit_pct.clamp(0, 100) as u32);
                     let (damage, _blocked, original) =
-                        wow_world_spell::melee_rules::melee_outcome_damage_like_cpp(
+                        wow_world_spell::melee_rules::melee_outcome_damage_with_block_crit_like_cpp(
                             rolled,
                             mitigated,
                             attacker_facts.level,
                             victim_facts.level,
                             attacker_facts.crit_damage_multiplier,
                             player_block_percent,
+                            block_critical,
                         );
                     let (info, state) =
                         wow_world_spell::melee_rules::melee_outcome_presentation_like_cpp(

@@ -9,11 +9,137 @@
 use wow_constants::{DeathState, Team};
 use wow_core::ObjectGuid;
 use wow_data::map::MAP_ARENA;
-use wow_packet::packets::combat::{PvpCredit, SAttackStop, SpellNonMeleeDamageLog};
+use wow_packet::ServerPacket;
+use wow_packet::packets::combat::{
+    PvpCredit, SAttackStop, SpellMissLog, SpellMissLogEntry, SpellNonMeleeDamageLog,
+};
+use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
 use wow_world_core::session::SessionState;
 use wow_world_instances::BgTeamLikeCpp;
 
 use crate::creature_damage::CreatureDamageHostLikeCpp;
+
+/// Deliver removed reflect-slot `SMSG_AURA_UPDATE`, `SMSG_SPELL_MISS_LOG`, and any
+/// reflected damage back onto the casting session player strictly outside `MapManager`
+/// (never re-evaluating `SpellReflect` on the caster to avoid reflect ping-pong).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn deliver_spell_miss_and_reflect_to_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
+    host: &mut H,
+    spell_id: Option<i32>,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    cast_id: ObjectGuid,
+    spell_visual_id: u32,
+    spell_school_mask: u32,
+    hit_flags: i32,
+    miss_outcome: Option<wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp>,
+    reflected_damage: Option<u32>,
+    reflect_removed_slots: &[u8],
+    also_notify_victim_player: bool,
+) {
+    emit_removed_reflect_aura_updates_like_cpp(
+        host,
+        target_guid,
+        reflect_removed_slots,
+        also_notify_victim_player,
+    );
+    if let Some(miss) = miss_outcome
+        && let Some(sid) = spell_id
+    {
+        host.send_packet(&SpellMissLog {
+            spell_id: sid,
+            caster: caster_guid,
+            entries: vec![SpellMissLogEntry {
+                victim: target_guid,
+                miss_reason: miss.miss_info_code_like_cpp(),
+            }],
+        });
+    }
+    if let Some(reflected) = reflected_damage
+        && reflected > 0
+    {
+        let (applied_reflected, absorbed_reflected) = host
+            .core()
+            .mutate_canonical_player_like_cpp(|player| {
+                let mut mana = u32::try_from(player.unit().data().power[0]).unwrap_or(0);
+                let initial_mana = mana;
+                let (final_dmg, absorbed, _) = player
+                    .unit_mut()
+                    .subsystems_mut()
+                    .auras
+                    .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+                        spell_school_mask,
+                        reflected,
+                        &mut mana,
+                    );
+                if mana != initial_mana {
+                    player
+                        .unit_mut()
+                        .set_power(wow_constants::PowerType::Mana, mana as i32);
+                }
+                let current_hp = player.unit().data().health;
+                if current_hp > 1 && final_dmg > 0 {
+                    let next_hp = current_hp
+                        .saturating_sub(u64::from(final_dmg))
+                        .max(1);
+                    player.unit_mut().set_health(next_hp);
+                }
+                (final_dmg, absorbed)
+            })
+            .unwrap_or((reflected, 0));
+        if let Some(sid) = spell_id {
+            let log = SpellNonMeleeDamageLog {
+                target: caster_guid,
+                caster: target_guid,
+                cast_id,
+                spell_id: sid,
+                visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+                damage: applied_reflected.min(i32::MAX as u32) as i32,
+                original_damage: reflected.min(i32::MAX as u32) as i32,
+                overkill: -1,
+                school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
+                absorbed: absorbed_reflected.min(i32::MAX as u32) as i32,
+                resisted: 0,
+                shield_block: 0,
+                periodic: false,
+                flags: hit_flags,
+            };
+            host.send_packet(&log);
+        }
+    }
+}
+
+/// Emit `SMSG_AURA_UPDATE` removals for reflect aura slots whose charges dropped to 0,
+/// strictly outside `MapManager` (`SpellMgr.cpp:1833-1837`).
+fn emit_removed_reflect_aura_updates_like_cpp<H: CreatureDamageHostLikeCpp>(
+    host: &mut H,
+    unit_guid: ObjectGuid,
+    removed_slots: &[u8],
+    also_notify_victim_player: bool,
+) {
+    if removed_slots.is_empty() {
+        return;
+    }
+    let packet = AuraUpdate {
+        unit_guid,
+        update_all: false,
+        auras: removed_slots
+            .iter()
+            .map(|&slot| AuraInfoLikeCpp {
+                slot,
+                aura_data: None,
+            })
+            .collect(),
+    };
+    host.send_packet(&packet);
+    if also_notify_victim_player && unit_guid.is_player() {
+        let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+            host.core(),
+            unit_guid,
+            packet.to_bytes(),
+        );
+    }
+}
 
 /// C++ `SPELL_AURA_PLAYER_INACTIVE` (`Battleground.h:112`).
 pub const SPELL_AURA_PLAYER_INACTIVE_LIKE_CPP: i32 = 43_681;
@@ -65,9 +191,22 @@ struct PvpHitOutcome {
     victim_title: i32,
 }
 
+enum PvpSpellDispatchOutcome {
+    Hit(PvpHitOutcome),
+    Avoided {
+        miss_outcome: wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp,
+        reflected_damage: Option<u32>,
+        reflect_removed_slots: Vec<u8>,
+    },
+    Immune,
+}
+
 /// Apply direct spell damage from a player caster onto another canonical player on
-/// the same map, then run the C++ `Player::RewardHonor` honorable-kill reward path
-/// strictly outside `MapManager` (`Player.cpp:6532-6661`).
+/// the same map, including C++ 3.4.3 school immunity, `SpellReflect` (`28`/`74`) with
+/// charge consumption, `SpellHitResult` (`Deflect 287` / mechanic resist `117`),
+/// `SpellDamageBonusTaken` / `MeleeDamageBonusTaken`, AoE avoidance (`229`), absorbs,
+/// and `Player::RewardHonor` honorable-kill rewards strictly outside `MapManager`
+/// (`Object.cpp:2648-2669`, `Unit.cpp:6775-6858, 11641-11648`, `Player.cpp:6532-6661`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLikeCpp>(
     host: &mut H,
@@ -87,33 +226,121 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
         return Err("Canonical MapManager unavailable");
     };
 
+    let difficulty = host.core().current_map_difficulty_id_like_cpp();
     let spell_store = host.hub_ref().catalogs.spell_store().cloned();
-    let outcome: Option<PvpHitOutcome> = {
+    let aura_options = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_aura_options_store
+        .clone();
+    let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
+    let class_options = host.hub_ref().catalogs.spell_class_options_store().cloned();
+    let has_attr = |idx: usize, bit: u32| {
+        spell_id.is_some_and(|sid| {
+            spell_store.as_deref().is_some_and(|store| {
+                store.has_attribute_for_difficulty_like_cpp(
+                    sid,
+                    difficulty,
+                    difficulties.as_deref(),
+                    idx,
+                    bit,
+                )
+            })
+        })
+    };
+    let pierces_school_immunity = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_IMMUNITIES)
+        || has_attr(
+            2,
+            wow_data::spell::attributes::SPELL_ATTR2_NO_SCHOOL_IMMUNITIES,
+        );
+    let always_hit = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_ALWAYS_HIT);
+    let no_avoidance = has_attr(3, wow_data::spell::attributes::SPELL_ATTR3_NO_AVOIDANCE);
+    let no_attack_miss = has_attr(7, wow_data::spell::attributes::SPELL_ATTR7_NO_ATTACK_MISS);
+    let no_active_defense = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE);
+    let ignore_damage_taken_modifiers =
+        has_attr(4, wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS);
+    let spell_dmg_class = spell_id.and_then(|sid| {
+        spell_store.as_deref().and_then(|store| {
+            store.spell_dmg_class_for_difficulty_like_cpp(sid, difficulty, difficulties.as_deref())
+        })
+    });
+    let spell_mechanic_mask = spell_id.map_or(0, |sid| {
+        spell_store.as_deref().map_or(0, |store| {
+            store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
+                sid,
+                difficulty,
+                difficulties.as_deref(),
+            )
+        })
+    });
+    let spell_is_aoe = spell_id.is_some_and(|sid| {
+        wow_world_spell::spell_is_area_of_effect_like_cpp(
+            spell_store.as_deref(),
+            sid,
+            difficulty,
+            difficulties.as_deref(),
+        )
+    });
+
+    let outcome: Option<PvpSpellDispatchOutcome> = {
         let Ok(mut mgr) = manager.lock() else {
             return Err("Canonical MapManager lock poisoned");
         };
         let Some(map_entry) = mgr.find_map_mut(u32::from(map_id), instance_id) else {
             return Ok(());
         };
-        let (killer_level, killer_team, killer_alive, killer_inactive) = map_entry
+        let (
+            killer_level,
+            killer_team,
+            killer_alive,
+            killer_inactive,
+            caster_pos,
+            caster_ignore_target_resist_effects,
+            caster_spell_hit_aura,
+            caster_hit_aura,
+        ) = map_entry
             .map()
             .get_typed_player(player_guid)
             .map(|p| {
                 let unit = p.unit();
-                let inactive = unit
-                    .subsystems()
-                    .auras
+                let auras = &unit.subsystems().auras;
+                let inactive = auras
                     .runtime_applications_like_cpp()
                     .values()
                     .any(|a| a.spell_id == SPELL_AURA_PLAYER_INACTIVE_LIKE_CPP);
+                let ignore_resist = wow_world_spell::collect_ignore_target_resist_amounts_like_cpp(
+                    auras,
+                    spell_store.as_deref(),
+                    difficulties.as_deref(),
+                    spell_school_mask,
+                );
+                let spell_hit = wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+                    auras,
+                    spell_store.as_deref(),
+                    difficulties.as_deref(),
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_HIT_CHANCE,
+                    None,
+                );
+                let hit_aura = wow_world_spell::total_aura_modifier_including_runtime_like_cpp(
+                    auras,
+                    spell_store.as_deref(),
+                    difficulties.as_deref(),
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+                    None,
+                );
                 (
                     unit.data().level.clamp(0, i32::from(u8::MAX)) as u8,
                     team_for_race_like_cpp(unit.data().race),
                     unit.is_alive(),
                     inactive,
+                    Some(unit.world().position()),
+                    ignore_resist,
+                    spell_hit,
+                    hit_aura,
                 )
             })
-            .unwrap_or((1, Team::Other, false, false));
+            .unwrap_or((1, Team::Other, false, false, None, Vec::new(), 0, 0));
 
         let Some(victim) = map_entry.map_mut().get_typed_player_mut(target_guid) else {
             return Ok(());
@@ -121,78 +348,295 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
         if !victim.unit().is_alive() {
             return Ok(());
         }
-        let victim_level = victim.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8;
-        let victim_team = team_for_race_like_cpp(victim.unit().data().race);
-        let victim_title = victim.data().player_title;
-        let victim_no_pvp_credit = victim
-            .unit()
-            .subsystems()
-            .auras
-            .applied_aura_types
-            .get(&wow_data::spell::aura_types::SPELL_AURA_NO_PVP_CREDIT)
-            .is_some_and(|v| !v.is_empty())
-            || spell_store.as_deref().is_some_and(|store| {
-                victim
+
+        // 1. School immunity check (`Unit::IsImmunedToDamage`).
+        if !pierces_school_immunity
+            && victim
+                .unit()
+                .subsystems()
+                .auras
+                .is_immuned_to_damage_school_like_cpp(spell_school_mask)
+        {
+            Some(PvpSpellDispatchOutcome::Immune)
+        } else if let Some(sid) = spell_id
+            && caster_is_session_player
+            && {
+                let (can_reflect, reflection_only_defends) =
+                    wow_world_spell::spell_reflect_flags_like_cpp(
+                        spell_store.as_deref(),
+                        sid,
+                        difficulty,
+                        difficulties.as_deref(),
+                        spell_dmg_class,
+                    );
+                let reflect_chance = if can_reflect {
+                    wow_world_spell::victim_spell_reflect_chance_like_cpp(
+                        &victim.unit().subsystems().auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        spell_school_mask,
+                    )
+                } else {
+                    0
+                };
+                can_reflect
+                    && wow_world_spell::spell_crit_and_resist::roll_spell_reflect_like_cpp(
+                        reflect_chance,
+                        rand::random::<f32>() * 100.0,
+                    )
+                    && {
+                        let _ = reflection_only_defends;
+                        true
+                    }
+            }
+        {
+            let (_, reflection_only_defends) = wow_world_spell::spell_reflect_flags_like_cpp(
+                spell_store.as_deref(),
+                sid,
+                difficulty,
+                difficulties.as_deref(),
+                spell_dmg_class,
+            );
+            if reflection_only_defends {
+                Some(PvpSpellDispatchOutcome::Avoided {
+                    miss_outcome:
+                        wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Deflect,
+                    reflected_damage: None,
+                    reflect_removed_slots: Vec::new(),
+                })
+            } else {
+                let drop_outcome = wow_world_spell::consume_spell_reflect_charge_like_cpp(
+                    &mut victim.unit_mut().subsystems_mut().auras,
+                    spell_store.as_deref(),
+                    aura_options.as_deref(),
+                    difficulties.as_deref(),
+                    spell_school_mask,
+                );
+                Some(PvpSpellDispatchOutcome::Avoided {
+                    miss_outcome:
+                        wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Reflect,
+                    reflected_damage: Some(damage_amount),
+                    reflect_removed_slots: drop_outcome.removed_slots,
+                })
+            }
+        } else {
+            let victim_level = victim.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8;
+            let hit_avoided = if spell_id.is_some() && caster_is_session_player {
+                let victim_has_caster_in_front_arc = caster_pos.is_none_or(|cpos| {
+                    wow_world_spell::victim_has_caster_in_front_arc_pi_like_cpp(
+                        victim.unit().world().position(),
+                        cpos,
+                    )
+                });
+                let hit_inputs = wow_world_spell::SpellHitCheckInputsLikeCpp {
+                    dmg_class: spell_dmg_class,
+                    caster_level: killer_level,
+                    victim_level,
+                    victim_is_player: true,
+                    school_mask: spell_school_mask,
+                    mechanic_mask: spell_mechanic_mask,
+                    caster_mod_spell_hit_chance:
+                        wow_world_spell::spell_crit_and_resist::PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP
+                            + caster_spell_hit_aura as f32,
+                    caster_mod_melee_hit_chance:
+                        wow_world_spell::spell_crit_and_resist::PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
+                    caster_mod_ranged_hit_chance:
+                        wow_world_spell::spell_crit_and_resist::PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP,
+                    caster_mod_hit_aura: caster_hit_aura,
+                    always_hit,
+                    no_avoidance,
+                    no_attack_miss,
+                    no_active_defense,
+                    victim_is_controlled: victim
+                        .unit()
+                        .has_unit_state(wow_constants::UnitState::CONTROLLED.bits()),
+                    victim_has_caster_in_front_arc,
+                    roll_0_to_9999: (rand::random::<u32>() % 10_000) as i32,
+                };
+                let hit_res = wow_world_spell::evaluate_spell_hit_result_like_cpp(
+                    &victim.unit().subsystems().auras,
+                    spell_store.as_deref(),
+                    difficulties.as_deref(),
+                    &hit_inputs,
+                );
+                (hit_res != wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Hit)
+                    .then_some(hit_res)
+            } else {
+                None
+            };
+            if let Some(miss_outcome) = hit_avoided {
+                Some(PvpSpellDispatchOutcome::Avoided {
+                    miss_outcome,
+                    reflected_damage: None,
+                    reflect_removed_slots: Vec::new(),
+                })
+            } else {
+                let victim_team = team_for_race_like_cpp(victim.unit().data().race);
+                let victim_title = victim.data().player_title;
+                let victim_no_pvp_credit = victim
                     .unit()
                     .subsystems()
                     .auras
-                    .runtime_applications_like_cpp()
-                    .values()
-                    .any(|app| {
-                        store.get(app.spell_id).is_some_and(|sp| {
-                            sp.effects().iter().any(|eff| {
-                                1_u32
-                                    .checked_shl(eff.effect_index)
-                                    .is_some_and(|bit| app.effect_mask & bit != 0)
-                                    && eff.effect_aura
-                                        == wow_data::spell::aura_types::SPELL_AURA_NO_PVP_CREDIT
+                    .applied_aura_types
+                    .get(&wow_data::spell::aura_types::SPELL_AURA_NO_PVP_CREDIT)
+                    .is_some_and(|v| !v.is_empty())
+                    || spell_store.as_deref().is_some_and(|store| {
+                        victim
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .runtime_applications_like_cpp()
+                            .values()
+                            .any(|app| {
+                                store.get(app.spell_id).is_some_and(|sp| {
+                                    sp.effects().iter().any(|eff| {
+                                        1_u32
+                                            .checked_shl(eff.effect_index)
+                                            .is_some_and(|bit| app.effect_mask & bit != 0)
+                                            && eff.effect_aura
+                                                == wow_data::spell::aura_types::SPELL_AURA_NO_PVP_CREDIT
+                                    })
+                                })
                             })
-                        })
-                    })
-            });
+                    });
 
-        let mut mana = u32::try_from(victim.unit().data().power[0]).unwrap_or(0);
-        let initial_mana = mana;
-        let (final_damage, absorbed, _) = victim
-            .unit_mut()
-            .subsystems_mut()
-            .auras
-            .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
-                spell_school_mask,
-                damage_amount,
-                &mut mana,
-            );
-        if mana != initial_mana {
-            victim
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Mana, mana as i32);
+                let victim_auras = &victim.unit().subsystems().auras;
+                let bypass_slice: &[i32] = if caster_is_session_player {
+                    &caster_ignore_target_resist_effects
+                } else {
+                    &[]
+                };
+                let mut scaled_damage = if let Some(sid) = spell_id
+                    && matches!(
+                        spell_dmg_class,
+                        Some(
+                            wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
+                                | wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP
+                        )
+                    ) {
+                    let is_ranged = spell_dmg_class
+                        == Some(wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+                    let (flat, mult) = wow_world_spell::victim_melee_spell_damage_taken_like_cpp(
+                        victim_auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        caster_guid,
+                        spell_school_mask,
+                        sid,
+                        difficulty,
+                        spell_mechanic_mask,
+                        is_ranged,
+                        false,
+                        bypass_slice,
+                    );
+                    wow_world_spell::apply_melee_damage_bonus_taken_like_cpp(
+                        damage_amount,
+                        flat,
+                        mult,
+                    )
+                } else {
+                    let mult = wow_world_spell::victim_spell_damage_taken_multiplier_like_cpp(
+                        victim_auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        caster_guid,
+                        spell_school_mask,
+                        spell_id.unwrap_or(0),
+                        difficulty,
+                        spell_mechanic_mask,
+                        ignore_damage_taken_modifiers,
+                        false,
+                        bypass_slice,
+                    );
+                    if (mult - 1.0).abs() > 1e-5 {
+                        ((damage_amount as f64) * f64::from(mult))
+                            .round()
+                            .clamp(0.0, f64::from(u32::MAX)) as u32
+                    } else {
+                        damage_amount
+                    }
+                };
+                if spell_is_aoe && scaled_damage > 0 {
+                    let aoe_mult =
+                        wow_world_spell::victim_aoe_damage_avoidance_multiplier_like_cpp(
+                            victim_auras,
+                            spell_store.as_deref(),
+                            difficulties.as_deref(),
+                            spell_school_mask,
+                            !caster_guid.is_player(),
+                        );
+                    scaled_damage =
+                        ((scaled_damage as f32) * aoe_mult).clamp(0.0, u32::MAX as f32) as u32;
+                }
+
+                let mut mana = u32::try_from(victim.unit().data().power[0]).unwrap_or(0);
+                let initial_mana = mana;
+                let (final_damage, absorbed, _) = victim
+                    .unit_mut()
+                    .subsystems_mut()
+                    .auras
+                    .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+                        spell_school_mask,
+                        scaled_damage,
+                        &mut mana,
+                    );
+                if mana != initial_mana {
+                    victim
+                        .unit_mut()
+                        .set_power(wow_constants::PowerType::Mana, mana as i32);
+                }
+                let pre_hit_health = victim.unit().data().health;
+                let next_hp = pre_hit_health.saturating_sub(u64::from(final_damage));
+                victim.unit_mut().set_health(next_hp);
+                let killed = pre_hit_health > 0 && next_hp == 0;
+                if killed {
+                    victim.unit_mut().set_death_state(DeathState::JustDied);
+                    victim.set_pvp_death_like_cpp(true);
+                }
+                Some(PvpSpellDispatchOutcome::Hit(PvpHitOutcome {
+                    pre_hit_health,
+                    final_damage,
+                    absorbed,
+                    killed,
+                    killer_level,
+                    killer_team,
+                    killer_alive,
+                    killer_inactive,
+                    victim_level,
+                    victim_team,
+                    victim_no_pvp_credit,
+                    victim_title,
+                }))
+            }
         }
-        let pre_hit_health = victim.unit().data().health;
-        let next_hp = pre_hit_health.saturating_sub(u64::from(final_damage));
-        victim.unit_mut().set_health(next_hp);
-        let killed = pre_hit_health > 0 && next_hp == 0;
-        if killed {
-            victim.unit_mut().set_death_state(DeathState::JustDied);
-            victim.set_pvp_death_like_cpp(true);
-        }
-        Some(PvpHitOutcome {
-            pre_hit_health,
-            final_damage,
-            absorbed,
-            killed,
-            killer_level,
-            killer_team,
-            killer_alive,
-            killer_inactive,
-            victim_level,
-            victim_team,
-            victim_no_pvp_credit,
-            victim_title,
-        })
     };
 
-    let Some(hit) = outcome else {
-        return Ok(());
+    let hit = match outcome {
+        Some(PvpSpellDispatchOutcome::Hit(hit)) => hit,
+        Some(PvpSpellDispatchOutcome::Immune) | None => return Ok(()),
+        Some(PvpSpellDispatchOutcome::Avoided {
+            miss_outcome,
+            reflected_damage,
+            reflect_removed_slots,
+        }) => {
+            deliver_spell_miss_and_reflect_to_caster_like_cpp(
+                host,
+                spell_id,
+                caster_guid,
+                target_guid,
+                cast_id,
+                spell_visual_id,
+                spell_school_mask,
+                0,
+                Some(miss_outcome),
+                reflected_damage,
+                &reflect_removed_slots,
+                true,
+            );
+            return Ok(());
+        }
     };
 
     if caster_is_session_player && hit.final_damage > 0 {

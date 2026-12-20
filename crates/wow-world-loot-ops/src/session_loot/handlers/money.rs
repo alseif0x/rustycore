@@ -434,6 +434,62 @@ pub async fn handle_loot_money_with_generator_like_cpp<H: LootSessionHostLikeCpp
             continue;
         }
 
+        if loot_guid.is_corpse() {
+            // C++ `LootHandler.cpp:HandleLootMoneyOpcode`: `LOOT_INSIGNIA` is always
+            // sole-looter (`shareMoney = loot->loot_type == LOOT_CORPSE`), so commit
+            // player gold durably before clearing corpse coins and emitting notifications.
+            let cached_amount = u64::from(*money);
+            if cached_amount == 0 {
+                continue;
+            }
+            let money_bonus_percent =
+                crate::session_loot::money::local_loot_money_percent(host).unwrap_or(0);
+            let money_mod = wow_persistence::loot_money_bonus(cached_amount, money_bonus_percent);
+            let total_delta = cached_amount.saturating_add(money_mod);
+            let Some((old_money, new_money)) = host
+                .mutate_and_persist_player_gold_exclusive_like_cpp(|old_money| {
+                    loot_money_durable_outcome_like_cpp(old_money, total_delta).0
+                })
+                .await
+            else {
+                continue;
+            };
+            if old_money != new_money {
+                host.quest_state_mut()
+                    .enqueue_represented_quest_objective_progress_like_cpp(
+                        RepresentedQuestObjectiveProgressEventLikeCpp::MoneyChanged {
+                            old_money,
+                            new_money,
+                        },
+                    );
+            }
+            host.represented_notify_money_removed_like_cpp(*loot_guid);
+            host.send_packet(&LootMoneyNotify {
+                money: cached_amount,
+                money_mod,
+                sole_looter: true,
+            });
+            if let Some(loot) = host
+                .loot_mut()
+                .cached_loot_for_owner_mut_like_cpp(*loot_guid)
+            {
+                loot.coins = 0;
+            }
+            host.drain_represented_quest_objective_progress_with_generator_like_cpp(
+                item_guid_generator,
+            )
+            .await;
+            if host.loot_money_hook_wanted_like_cpp() {
+                host.loot_money_hook_like_cpp(&crate::LootMoneyHookEventLikeCpp {
+                    guid: player_guid,
+                    loot_source: *loot_guid,
+                    money: total_delta,
+                    share: total_delta,
+                });
+            }
+            continue;
+        }
+
         // Every live Creature/Vehicle/GameObject source must use its
         // object-owned authority, and stored Item money has the atomic
         // character/source-row transaction above. The remaining local

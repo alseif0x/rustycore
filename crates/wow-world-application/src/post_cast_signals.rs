@@ -1,0 +1,116 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.147 outer post-cast deferred-signal consumers (`L3`/`L12`/`L27` / `#48`),
+//! invoked right after `wow_world_spell::handle_spell_cast_entry_with_catalogs_like_cpp`
+//! strictly outside `MapManager` and spell signal queue locks:
+//! - `LOOT_INSIGNIA` delivery for corpses converted by `SPELL_EFFECT_SKIN_PLAYER_CORPSE (116)`
+//!   (`Player::RemovedInsignia`, `Player.cpp:8688-8708`).
+//! - COMMIT-fenced `SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB (173)` -> `Guild::HandleBuyBankTab`
+//!   (`SpellEffects.cpp:5265-5274`, `Guild.cpp:1612-1648`) with `GuildPersistencePortLikeCpp`,
+//!   `SMSG_GUILD_EVENT_TAB_ADDED` (`0x29F3`, `CONNECTION_TYPE_REALM`), and
+//!   `SMSG_GUILD_PERMISSIONS_QUERY_RESULTS`.
+
+use tracing::warn;
+use wow_world_core::session::connection_identity::unix_now;
+use wow_world_spell::{
+    SpellBatch6SignalLikeCpp, push_spell_batch6_signal_like_cpp,
+    take_pending_insignia_loots_like_cpp, take_spell_batch6_signals_like_cpp,
+};
+
+use crate::creature_damage::CreatureDamageHostLikeCpp;
+
+/// Drain and apply outer post-cast signals (`LOOT_INSIGNIA` and COMMIT-fenced
+/// `UnlockGuildVaultTab`) for the current session player strictly outside `MapManager`.
+pub async fn drain_outer_post_cast_signals_like_cpp<H: CreatureDamageHostLikeCpp>(host: &mut H) {
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+
+    // 1. Deliver `LOOT_INSIGNIA` loot windows for any corpses converted to bones in this cast.
+    for pending in take_pending_insignia_loots_like_cpp(player_guid) {
+        wow_world_loot_ops::deliver_insignia_corpse_loot_like_cpp(
+            host,
+            player_guid,
+            pending.bones_guid,
+            pending.victim_level,
+            pending.map_id,
+            pending.zone_id,
+        )
+        .await;
+    }
+
+    // 2. Drain `UnlockGuildVaultTab (173)` signals, re-queuing all unrelated Batch 6 signals.
+    let signals = take_spell_batch6_signals_like_cpp(player_guid);
+    if signals.is_empty() {
+        return;
+    }
+    let mut tab_indices = Vec::new();
+    for signal in signals {
+        match signal {
+            SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index } => {
+                tab_indices.push(tab_index);
+            }
+            other => {
+                push_spell_batch6_signal_like_cpp(player_guid, other);
+            }
+        }
+    }
+
+    for tab_index in tab_indices {
+        let now_unix = unix_now().max(0) as u64;
+        let Some(player_money) = host.resolved_player_money_like_cpp() else {
+            continue;
+        };
+        let Some(prepared) = wow_world_social::prepare_unlock_guild_vault_tab_like_cpp(
+            host.hub_ref(),
+            player_guid,
+            tab_index,
+            player_money,
+            now_unix,
+        ) else {
+            continue;
+        };
+
+        // COMMIT fence: persist `guild_bank_tab` + `guild_bank_eventlog` with zero locks held.
+        // On `DefinitelyRolledBack` or `CommitOutcomeUnknown`, do NOT mutate GuildRegistry,
+        // do NOT deduct copper, and do NOT broadcast `SMSG_GUILD_EVENT_TAB_ADDED`.
+        if !wow_world_social::commit_unlock_guild_vault_tab_like_cpp(host.hub_ref(), &prepared)
+            .await
+        {
+            warn!(
+                guild_id = prepared.guild_id,
+                tab_id = prepared.tab_id,
+                "UnlockGuildVaultTab persistence did not commit; suppressing in-memory tab unlock and broadcast"
+            );
+            continue;
+        }
+
+        if prepared.price_copper > 0 {
+            let cost = prepared.price_copper;
+            let deducted = host
+                .mutate_and_persist_player_gold_exclusive_like_cpp(|old_money| {
+                    old_money.saturating_sub(cost)
+                })
+                .await;
+            if deducted.is_none() {
+                warn!(
+                    guild_id = prepared.guild_id,
+                    tab_id = prepared.tab_id,
+                    cost,
+                    "UnlockGuildVaultTab gold deduction failed after guild tab commit"
+                );
+                continue;
+            }
+        }
+
+        let _ = wow_world_social::apply_and_broadcast_unlocked_guild_vault_tab_like_cpp(
+            host.hub_ref(),
+            player_guid,
+            prepared.tab_id,
+            now_unix,
+        );
+    }
+}

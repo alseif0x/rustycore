@@ -195,8 +195,34 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     let ignore_damage_taken_modifiers =
         has_attr(4, wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS);
     let spell_store_for_crit = host.hub_ref().catalogs.spell_store().cloned();
+    let aura_options_for_reflect = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_aura_options_store
+        .clone();
     let difficulties_for_crit = host.hub_ref().catalogs.difficulty_store().cloned();
     let class_options_for_crit = host.hub_ref().catalogs.spell_class_options_store().cloned();
+    let spell_is_aoe = spell_id.is_some_and(|sid| {
+        wow_world_spell::spell_is_area_of_effect_like_cpp(
+            spell_store_for_crit.as_deref(),
+            sid,
+            difficulty,
+            difficulties_for_crit.as_deref(),
+        )
+    });
+    let caster_detaunted_by_target = caster_is_session_player
+        && host
+            .core()
+            .with_owned_player_like_cpp(|player| {
+                wow_world_spell::victim_has_detaunt_from_caster_like_cpp(
+                    &player.unit().subsystems().auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    target_guid,
+                )
+            })
+            .unwrap_or(false);
     let spell_dmg_class = spell_id.and_then(|sid| {
         spell_store_for_crit
             .as_deref()
@@ -352,6 +378,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         None
     };
     let mut reflected_damage_to_caster: Option<u32> = None;
+    let mut reflect_removed_slots: Vec<u8> = Vec::new();
     let mut spell_miss_outcome: Option<
         wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp,
     > = None;
@@ -408,6 +435,14 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                             spell_miss_outcome =
                                 Some(wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Deflect);
                         } else {
+                            let drop_outcome = wow_world_spell::consume_spell_reflect_charge_like_cpp(
+                                &mut creature.unit_mut().subsystems_mut().auras,
+                                spell_store_for_crit.as_deref(),
+                                aura_options_for_reflect.as_deref(),
+                                difficulties_for_crit.as_deref(),
+                                spell_school_mask,
+                            );
+                            reflect_removed_slots = drop_outcome.removed_slots;
                             spell_miss_outcome =
                                 Some(wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Reflect);
                             reflected_damage_to_caster = Some(damage_amount);
@@ -587,6 +622,18 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     pre_resist_damage
                 }
             };
+            let modified_damage = if spell_is_aoe && modified_damage > 0 {
+                let aoe_mult = wow_world_spell::victim_aoe_damage_avoidance_multiplier_like_cpp(
+                    victim_auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    spell_school_mask,
+                    !caster_guid.is_player(),
+                );
+                ((modified_damage as f32) * aoe_mult).clamp(0.0, u32::MAX as f32) as u32
+            } else {
+                modified_damage
+            };
             let resisted_amount = if caster_is_session_player && spell_id.is_some() {
                 let victim_level = creature.level();
                 let average_resist = wow_world_spell::spell_crit_and_resist::calculate_average_resist_reduction_like_cpp(
@@ -674,6 +721,12 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     caster_guid,
                     final_damage as f32 * spell_threat_pct_mod * caster_school_threat_mod,
                 );
+                if caster_detaunted_by_target {
+                    let _ = creature.unit_mut().subsystems_mut().combat.set_threat_taunt_state(
+                        caster_guid,
+                        wow_entities::ThreatTauntState::Detaunt,
+                    );
+                }
                 creature
                     .unit()
                     .subsystems()
@@ -730,73 +783,20 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         resisted_amount,
     )) = damage_outcome
     else {
-        if let Some(miss_outcome) = spell_miss_outcome
-            && let Some(spell_id) = spell_id
-        {
-            host.send_packet(&wow_packet::packets::combat::SpellMissLog {
-                spell_id,
-                caster: caster_guid,
-                entries: vec![wow_packet::packets::combat::SpellMissLogEntry {
-                    victim: target_guid,
-                    miss_reason: miss_outcome.miss_info_code_like_cpp(),
-                }],
-            });
-        }
-        if let Some(reflected_damage) = reflected_damage_to_caster
-            && reflected_damage > 0
-        {
-            let (applied_reflected, absorbed_reflected) = host
-                .core()
-                .mutate_canonical_player_like_cpp(|player| {
-                    let mut mana = u32::try_from(player.unit().data().power[0]).unwrap_or(0);
-                    let initial_mana = mana;
-                    let (final_dmg, absorbed, _) = player
-                        .unit_mut()
-                        .subsystems_mut()
-                        .auras
-                        .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
-                            spell_school_mask,
-                            reflected_damage,
-                            &mut mana,
-                        );
-                    if mana != initial_mana {
-                        player
-                            .unit_mut()
-                            .set_power(wow_constants::PowerType::Mana, mana as i32);
-                    }
-                    let current_hp = player.unit().data().health;
-                    if current_hp > 1 && final_dmg > 0 {
-                        let next_hp = current_hp
-                            .saturating_sub(u64::from(final_dmg))
-                            .max(1);
-                        player.unit_mut().set_health(next_hp);
-                    }
-                    (final_dmg, absorbed)
-                })
-                .unwrap_or((reflected_damage, 0));
-            if let Some(spell_id) = spell_id {
-                let dmg_i32 = applied_reflected.min(i32::MAX as u32) as i32;
-                let orig_i32 = reflected_damage.min(i32::MAX as u32) as i32;
-                let abs_i32 = absorbed_reflected.min(i32::MAX as u32) as i32;
-                let log = wow_packet::packets::combat::SpellNonMeleeDamageLog {
-                    target: caster_guid,
-                    caster: target_guid,
-                    cast_id,
-                    spell_id,
-                    visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
-                    damage: dmg_i32,
-                    original_damage: orig_i32,
-                    overkill: -1,
-                    school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
-                    absorbed: abs_i32,
-                    resisted: 0,
-                    shield_block: 0,
-                    periodic: false,
-                    flags: hit_flags,
-                };
-                host.send_packet(&log);
-            }
-        }
+        crate::pvp_kill_reward::deliver_spell_miss_and_reflect_to_caster_like_cpp(
+            host,
+            spell_id,
+            caster_guid,
+            target_guid,
+            cast_id,
+            spell_visual_id,
+            spell_school_mask,
+            hit_flags,
+            spell_miss_outcome,
+            reflected_damage_to_caster,
+            &reflect_removed_slots,
+            false,
+        );
         return Ok(());
     };
 

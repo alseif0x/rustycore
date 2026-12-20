@@ -38,6 +38,29 @@ pub fn melee_outcome_damage_like_cpp(
     // exactly like the target build.
     block_percent_like_cpp: f32,
 ) -> (u32, u32, u32) {
+    melee_outcome_damage_with_block_crit_like_cpp(
+        outcome,
+        damage,
+        attacker_level,
+        victim_level,
+        crit_damage_multiplier,
+        block_percent_like_cpp,
+        false,
+    )
+}
+
+/// C++ `Unit::CalculateMeleeDamage`'s outcome switch (`Unit.cpp:1343-1440`) including
+/// `Unit::IsBlockCritical()` (`Unit.cpp:1402-1403, 2454-2459`, `SPELL_AURA_MOD_BLOCK_CRIT_CHANCE`
+/// `253`): when `block_critical` is true on a `Block`, doubles `blocked` (capped at `damage`).
+pub fn melee_outcome_damage_with_block_crit_like_cpp(
+    outcome: RepresentedMeleeOutcomeLikeCpp,
+    damage: u32,
+    attacker_level: u8,
+    victim_level: u8,
+    crit_damage_multiplier: f32,
+    block_percent_like_cpp: f32,
+    block_critical: bool,
+) -> (u32, u32, u32) {
     match outcome {
         RepresentedMeleeOutcomeLikeCpp::Immune
         | RepresentedMeleeOutcomeLikeCpp::Evade
@@ -54,10 +77,10 @@ pub fn melee_outcome_damage_like_cpp(
             (reduced, 0, damage)
         }
         RepresentedMeleeOutcomeLikeCpp::Block => {
-            // C++ `CalculatePct(damage, GetBlockPercent(attackerLevel))`
-            // truncates; `IsBlockCritical` needs the victim's aura sum, which
-            // has no represented producer, so the doubled block is absent.
-            let blocked = (damage as f32 * block_percent_like_cpp / 100.0) as u32;
+            let mut blocked = (damage as f32 * block_percent_like_cpp / 100.0) as u32;
+            if block_critical {
+                blocked = blocked.saturating_mul(2).min(damage);
+            }
             (damage.saturating_sub(blocked), blocked, damage)
         }
         RepresentedMeleeOutcomeLikeCpp::Crit => {
@@ -67,13 +90,31 @@ pub fn melee_outcome_damage_like_cpp(
             (doubled, 0, doubled)
         }
         RepresentedMeleeOutcomeLikeCpp::Crushing => {
-            // C++ `Unit.cpp:1423-1429`: 150% normal damage, with the
+            // C++ `Unit::cpp:1423-1429`: 150% normal damage, with the
             // post-multiplier value published as `OriginalDamage`.
             let crushing = damage.saturating_add(damage / 2);
             (crushing, 0, crushing)
         }
         RepresentedMeleeOutcomeLikeCpp::Hit => (damage, 0, damage),
     }
+}
+
+/// C++ `Unit::RewardRage` (`Unit.cpp:12324-12334`): scales `base_rage` by
+/// `SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT` (`213`) and `RATE_POWER_RAGE_INCOME`,
+/// returning internal `POWER_RAGE` units (`addRage * 10`, where `1000` = 100 rage).
+#[must_use]
+pub fn reward_rage_from_damage_dealt_like_cpp(
+    base_rage: u32,
+    rage_from_damage_dealt_pct: i32,
+    rate_power_rage_income: f32,
+) -> u32 {
+    if base_rage == 0 || rate_power_rage_income <= 0.0 {
+        return 0;
+    }
+    let mut add_rage = base_rage as f32;
+    add_rage *= (1.0 + rage_from_damage_dealt_pct as f32 / 100.0).max(0.0);
+    add_rage *= rate_power_rage_income;
+    (add_rage * 10.0).clamp(0.0, u32::MAX as f32) as u32
 }
 
 /// C++ `Player::GetBlockPercent(attackerLevel)` (`Player.cpp:25288-25298`): the

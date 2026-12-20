@@ -25,6 +25,7 @@ use crate::{SpellbookHostLikeCpp, represented_aura_effect_amounts_like_cpp};
 
 mod application;
 mod aura_state;
+mod combat_aura_rules;
 mod duration;
 mod mount;
 mod periodic_and_cc;
@@ -62,6 +63,12 @@ pub use power_cost_auras::{
     player_flat_cooldown_mod_ms_like_cpp, player_has_aura_affecting_spell_like_cpp,
     player_spell_category_cooldown_mod_ms_like_cpp, total_aura_modifier_including_runtime_like_cpp,
     victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
+};
+pub use combat_aura_rules::{
+    ReflectChargeDropOutcomeLikeCpp, attacker_rage_from_damage_dealt_pct_like_cpp,
+    consume_spell_reflect_charge_like_cpp, spell_is_area_of_effect_like_cpp,
+    victim_aoe_damage_avoidance_multiplier_like_cpp, victim_block_crit_chance_like_cpp,
+    victim_has_detaunt_from_caster_like_cpp,
 };
 pub use spell_damage_auras::{
     SpellHitCheckInputsLikeCpp, apply_melee_damage_bonus_taken_like_cpp,

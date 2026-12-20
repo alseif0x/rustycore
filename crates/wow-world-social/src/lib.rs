@@ -123,6 +123,10 @@ pub use guild::{
 pub use guild_bank_handlers::{
     GuildBankHandlerCxLikeCpp, GuildBankHandlerHostLikeCpp, register_guild_bank_handlers_like_cpp,
 };
+pub use guild_bank_ops::{
+    PreparedGuildVaultTabUnlockLikeCpp, apply_and_broadcast_unlocked_guild_vault_tab_like_cpp,
+    commit_unlock_guild_vault_tab_like_cpp, prepare_unlock_guild_vault_tab_like_cpp,
+};
 pub use guild_handlers::{
     GuildHandlerCxLikeCpp, GuildHandlerHostLikeCpp, register_guild_handlers_like_cpp,
 };
