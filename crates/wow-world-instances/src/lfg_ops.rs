@@ -76,7 +76,10 @@ fn now_unix_secs() -> i64 {
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
-    fn group_context_for_player(&self, _player_guid: ObjectGuid) -> (Option<ObjectGuid>, Vec<ObjectGuid>) {
+    pub(crate) fn group_context_for_player(
+        &self,
+        _player_guid: ObjectGuid,
+    ) -> (Option<ObjectGuid>, Vec<ObjectGuid>) {
         let Some((group_guid, members)) = self
             .hub
             .shared()
@@ -410,6 +413,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                     &slots,
                     &members,
                     &contexts,
+                    None,
+                    None,
                 );
             }
         }
@@ -676,16 +681,24 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             }
             (outcome, matched_proposal, contexts)
         };
-        let (status, slots, members) = match outcome {
+        let (status, slots, members, leader_guid) = match outcome {
             LfgRoleCheckOutcomeLikeCpp::NoActiveRoleCheck => return,
             LfgRoleCheckOutcomeLikeCpp::Pending { slots, members, .. } => {
-                (LFG_ROLECHECK_INITIALITING_LIKE_CPP, slots, members)
+                (LFG_ROLECHECK_INITIALITING_LIKE_CPP, slots, members, None)
             }
-            LfgRoleCheckOutcomeLikeCpp::Aborted { slots, members, .. } => {
-                (LFG_ROLECHECK_ABORTED_LIKE_CPP, slots, members)
-            }
+            LfgRoleCheckOutcomeLikeCpp::Aborted {
+                leader_guid,
+                slots,
+                members,
+                ..
+            } => (
+                LFG_ROLECHECK_ABORTED_LIKE_CPP,
+                slots,
+                members,
+                Some(leader_guid),
+            ),
             LfgRoleCheckOutcomeLikeCpp::CompletedAndQueued { slots, members, .. } => {
-                (LFG_ROLECHECK_FINISHED_LIKE_CPP, slots, members)
+                (LFG_ROLECHECK_FINISHED_LIKE_CPP, slots, members, None)
             }
         };
         fanout_role_check_update_like_cpp(
@@ -697,6 +710,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             &slots,
             &members,
             &contexts,
+            Some((player_guid, req.roles_desired)),
+            leader_guid,
         );
         if let Some(prop) = matched_proposal.as_ref() {
             fanout_proposal_begin_like_cpp(self, player_guid, prop, &contexts);
