@@ -277,13 +277,17 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
                 // Full SpellInfo::IsPositive is not represented yet; allow
                 // the locally materialized positive/cancelable aura shapes,
                 // including the single-effect generic represented aura.
+                use RepresentedAuraEffectLikeCpp as Eff;
                 (aura.represented_effect.is_none()
                     || matches!(
                         aura.represented_effect,
                         Some(
-                            RepresentedAuraEffectLikeCpp::Mounted
-                                | RepresentedAuraEffectLikeCpp::ModScale
-                                | RepresentedAuraEffectLikeCpp::ModSpeedNoControl
+                            Eff::Mounted | Eff::ModScale | Eff::ModSpeedNoControl | Eff::Speed
+                            | Eff::SpeedAlways | Eff::SpeedNotStack | Eff::SwimSpeed
+                            | Eff::MountedSpeed | Eff::MountedSpeedAlways | Eff::MountedSpeedNotStack
+                            | Eff::FlightSpeed | Eff::FlightSpeedNotStack | Eff::MountedFlightSpeed
+                            | Eff::MountedFlightSpeedAlways | Eff::Fly | Eff::FeatherFall
+                            | Eff::Hover | Eff::SafeFall | Eff::Invisibility | Eff::FeignDeath
                         )
                     ))
                 .then_some(aura.slot)

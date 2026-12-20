@@ -30,7 +30,39 @@ use wow_packet::packets::world_services::{CancelScene, PlayScene};
 use crate::phasing::{
     add_object_phase_like_cpp, phase_shift_change_for_player_like_cpp, remove_phase_like_cpp,
 };
+use crate::session::mailbox::{RefreshVisibleWorldCreaturesLikeCppCommand, SessionCommand};
 use crate::session::{SessionCatalogs, SessionCore};
+
+/// Queue coalesced `RefreshVisibleWorldCreaturesLikeCpp` commands for every player on
+/// `core`'s current `(map_id, instance_id)` strictly after releasing `MapManager`.
+fn request_scene_phase_visibility_refresh_like_cpp(core: &SessionCore) {
+    let (map_id, instance_id) = core.current_runtime_map_key_like_cpp();
+    let mut targets: Vec<ObjectGuid> = core
+        .canonical_map_manager
+        .as_ref()
+        .and_then(|mgr| mgr.lock().ok())
+        .and_then(|mgr| {
+            mgr.find_map(u32::from(map_id), instance_id)
+                .map(|m| m.map().map_reference_order_like_cpp().to_vec())
+        })
+        .unwrap_or_default();
+    if let Some(self_guid) = core.player_guid()
+        && !targets.contains(&self_guid)
+    {
+        targets.push(self_guid);
+    }
+    for target_guid in targets {
+        core.try_send_connected_player_command_like_cpp(
+            target_guid,
+            SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(
+                RefreshVisibleWorldCreaturesLikeCppCommand {
+                    map_id,
+                    instance_id,
+                },
+            ),
+        );
+    }
+}
 
 /// C++ `SceneScript` lifecycle callback kinds (`ScriptMgr.h:938-958`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -375,6 +407,7 @@ fn execute_smart_scene_player_actions_like_cpp(
                     .flatten();
                 if let Some(pkt) = phase_pkt {
                     publication.send_packet(&pkt);
+                    request_scene_phase_visibility_refresh_like_cpp(core);
                     outcome.smart_actions_executed += 1;
                     outcome.packets_sent += 1;
                 }
@@ -425,6 +458,7 @@ fn execute_smart_scene_player_actions_like_cpp(
                     .flatten();
                 if let Some(pkt) = phase_pkt {
                     publication.send_packet(&pkt);
+                    request_scene_phase_visibility_refresh_like_cpp(core);
                     outcome.smart_actions_executed += 1;
                     outcome.packets_sent += 1;
                 }

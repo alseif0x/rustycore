@@ -287,4 +287,106 @@ impl BattlePetAccountOwnerLikeCpp {
             Err(error) => Err(mutation_persistence_error_like_cpp(error)),
         }
     }
+
+    /// Unlock a battle-pet slot without holding a journal lease (used by
+    /// `SPELL_EFFECT_ENABLE_BATTLE_PETS` -> `BattlePetMgr::UnlockSlot(Slot0)`).
+    /// Returns `Ok(None)` when the slot is already unlocked.
+    pub async fn try_unlock_slot_without_lease_like_cpp(
+        self: &Arc<Self>,
+        slot_index: u8,
+    ) -> Result<Option<BattlePetJournalSlot>, BattlePetMutationFailureLikeCpp> {
+        if !self.ensure_process_lease_like_cpp().await {
+            return Err(BattlePetMutationFailureLikeCpp::MissingAuthority);
+        }
+        let operation_guard = self.begin_operation_like_cpp();
+        let (changed, fence) = {
+            let process = self
+                .process_lease
+                .lock()
+                .expect("battle-pet process lease poisoned");
+            let Some(guard) = process.guard.as_ref().filter(|g| g.is_valid_like_cpp()) else {
+                return Err(BattlePetMutationFailureLikeCpp::MissingAuthority);
+            };
+            let fence = guard.fence_like_cpp();
+            let mut state = self
+                .state
+                .lock()
+                .expect("battle-pet account state poisoned");
+            if state.slots_pending {
+                return Err(BattlePetMutationFailureLikeCpp::Busy);
+            }
+            let Some(cur) = state.slots.get(slot_index as usize) else {
+                return Err(BattlePetMutationFailureLikeCpp::UnknownPet);
+            };
+            if !cur.locked {
+                return Ok(None);
+            }
+            let mut changed = state.slots;
+            changed[slot_index as usize].locked = false;
+            state.slots_pending = true;
+            (changed, fence)
+        };
+        let owner = Arc::clone(self);
+        tokio::spawn(async move {
+            let _operation_guard = operation_guard;
+            owner
+                .finish_set_slot_like_cpp(slot_index, changed, fence)
+                .await
+                .map(Some)
+        })
+        .await
+        .map_err(|error| {
+            BattlePetMutationFailureLikeCpp::DatabaseFailure(format!(
+                "battle-pet unlock-slot worker failed: {error}"
+            ))
+        })?
+    }
+
+    /// Heal all damaged non-removed battle pets by `pct`% of their `max_health`
+    /// (`SPELL_EFFECT_HEAL_BATTLEPET_PCT` -> `BattlePetMgr::HealBattlePetsPct`).
+    pub async fn try_heal_battle_pets_pct_like_cpp(
+        self: &Arc<Self>,
+        pct: u8,
+    ) -> Result<Vec<BattlePetJournalPet>, BattlePetMutationFailureLikeCpp> {
+        if pct == 0 {
+            return Ok(Vec::new());
+        }
+        if !self.ensure_process_lease_like_cpp().await {
+            return Err(BattlePetMutationFailureLikeCpp::MissingAuthority);
+        }
+        let damaged_guids: Vec<ObjectGuid> = {
+            let state = self
+                .state
+                .lock()
+                .expect("battle-pet account state poisoned");
+            state
+                .pets
+                .iter()
+                .filter_map(|(&guid, pet)| {
+                    (pet.save_info != RepresentedBattlePetSaveInfoLikeCpp::Removed
+                        && pet.health < pet.max_health)
+                        .then_some(guid)
+                })
+                .collect()
+        };
+        let mut updated = Vec::with_capacity(damaged_guids.len());
+        for pet_guid in damaged_guids {
+            if let Ok((true, packet)) = self
+                .try_mutate_pet_without_lease_like_cpp(pet_guid, move |pet| {
+                    if pet.health >= pet.max_health {
+                        return false;
+                    }
+                    let heal = (pet.max_health as f32 * f32::from(pct) / 100.0_f32) as u32;
+                    let next = pet.health.saturating_add(heal).min(pet.max_health);
+                    let changed = next != pet.health;
+                    pet.health = next;
+                    changed
+                })
+                .await
+            {
+                updated.push(packet);
+            }
+        }
+        Ok(updated)
+    }
 }

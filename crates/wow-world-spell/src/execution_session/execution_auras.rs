@@ -134,6 +134,67 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         }
         let mut creature_aura_applied = false;
         let mut generic_player_aura_applied = false;
+        let is_mixed_player_aura = !player_resurrection_sickness
+            && !server_triggered_player_ghost_wisp
+            && !(target_guid != player_guid && target_guid.is_creature())
+            && generic_apply_aura_rows_like_cpp >= 1
+            && generic_apply_aura_rows_like_cpp < apply_aura_rows_like_cpp;
+
+        // C++ `Spell::EffectApplyAura`: a multi-effect spell combining explicit player
+        // auras (e.g. speed/fly/scale) and generic DB2 auras (e.g. `SPELL_AURA_PLAY_SCENE`)
+        // creates ONE canonical `AuraApplication` carrying the combined effect mask FIRST
+        // (so `apply.rs` runs PlayScene / CategoryCooldownMod / ForceReaction on the new
+        // application), then syncs the explicit side-effects onto that same slot without
+        // allocating a second slot or duplicate `AuraUpdate`.
+        if is_mixed_player_aura {
+            let aura_caster_guid = original_aura_caster_guid.unwrap_or(player_guid);
+            let combined_effect_mask = spell_info
+                .effects()
+                .iter()
+                .filter(|candidate| {
+                    candidate.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                })
+                .fold(0u32, |mask, candidate| {
+                    1u32.checked_shl(candidate.effect_index)
+                        .map_or(mask, |bit| mask | bit)
+                });
+            let aura_flags = {
+                let hub = host.hub_ref();
+                let attributes = hub.catalogs.spell_store().and_then(|store| {
+                    store.misc_attributes_for_difficulty_like_cpp(
+                        spell_id,
+                        metadata.actual_spell_difficulty_id_like_cpp.unwrap_or(0),
+                        hub.catalogs.difficulty_store().map(AsRef::as_ref),
+                    )
+                });
+                crate::aura_session::single_effect_player_aura_flags_like_cpp(
+                    spell_info,
+                    attributes,
+                    aura_caster_guid == player_guid,
+                )
+            };
+            host.apply_aura_with_effect_mask_and_provenance_like_cpp(
+                spell_id,
+                aura_caster_guid,
+                30000,
+                aura_flags,
+                combined_effect_mask,
+                wow_entities::AuraCastProvenanceLikeCpp {
+                    cast_id,
+                    spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+                    caster_level: None,
+                },
+                true,
+            )?;
+            crate::sync_player_cc_unit_flags_like_cpp(host);
+            sync_mixed_explicit_player_aura_side_effects_like_cpp(
+                host,
+                spell_id,
+                aura_caster_guid,
+                spell_info,
+            );
+            return Ok(());
+        }
         for effect in spell_info.effects().iter().filter(|effect| {
             effect.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
         }) {
@@ -547,4 +608,160 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 
     Ok(())
+}
+
+/// Annotate the single canonical `AuraApplication` created for a mixed explicit+generic
+/// multi-effect player spell and run its explicit movement-speed / flight / scale
+/// side-effects without allocating a second aura slot or duplicate `AuraUpdate`.
+fn sync_mixed_explicit_player_aura_side_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+    aura_caster_guid: ObjectGuid,
+    spell_info: &wow_data::SpellInfo,
+) {
+    use wow_data::spell::aura_types as at;
+    use wow_entities::RepresentedAuraEffectLikeCpp as Eff;
+
+    let mut primary_represented: Option<(Eff, i32)> = None;
+    let mut recompute_run = false;
+    let mut recompute_swim = false;
+    let mut recompute_forward = false;
+    let mut recompute_backward = false;
+    let mut recompute_mounted = false;
+    let mut recompute_flight = false;
+    let mut enable_flight_flags = false;
+
+    for effect in spell_info.effects().iter().filter(|e| {
+        e.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+    }) {
+        let mapped = match effect.effect_aura {
+            at::SPELL_AURA_MOD_DETECT_RANGE => Some(Eff::ModDetectRange),
+            at::SPELL_AURA_MOD_DETECTED_RANGE => Some(Eff::ModDetectedRange),
+            at::SPELL_AURA_MOD_RESTED_XP_CONSUMPTION => Some(Eff::ModRestedXpConsumption),
+            at::SPELL_AURA_MOD_SCALE => Some(Eff::ModScale),
+            at::SPELL_AURA_MOD_SPEED_NO_CONTROL => Some(Eff::ModSpeedNoControl),
+            at::SPELL_AURA_MOD_INCREASE_SPEED => {
+                recompute_run = true;
+                Some(Eff::Speed)
+            }
+            at::SPELL_AURA_MOD_INCREASE_SWIM_SPEED => {
+                recompute_swim = true;
+                Some(Eff::SwimSpeed)
+            }
+            at::SPELL_AURA_MOD_DECREASE_SPEED => {
+                recompute_forward = true;
+                recompute_backward = true;
+                Some(Eff::DecreaseSpeed)
+            }
+            at::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED => {
+                recompute_forward = true;
+                Some(Eff::UseNormalMovementSpeed)
+            }
+            at::SPELL_AURA_MOD_MINIMUM_SPEED => {
+                recompute_run = true;
+                Some(Eff::MinimumSpeed)
+            }
+            at::SPELL_AURA_MOD_MINIMUM_SPEED_RATE => {
+                recompute_run = true;
+                Some(Eff::MinimumSpeedRate)
+            }
+            at::SPELL_AURA_MOD_SPEED_ALWAYS => {
+                recompute_run = true;
+                Some(Eff::SpeedAlways)
+            }
+            at::SPELL_AURA_MOD_SPEED_NOT_STACK => {
+                recompute_run = true;
+                Some(Eff::SpeedNotStack)
+            }
+            at::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED => {
+                recompute_mounted = true;
+                Some(Eff::MountedSpeed)
+            }
+            at::SPELL_AURA_MOD_MOUNTED_SPEED_ALWAYS => {
+                recompute_mounted = true;
+                Some(Eff::MountedSpeedAlways)
+            }
+            at::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK => {
+                recompute_mounted = true;
+                Some(Eff::MountedSpeedNotStack)
+            }
+            at::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED => {
+                enable_flight_flags = true;
+                recompute_mounted = true;
+                Some(Eff::MountedFlightSpeed)
+            }
+            at::SPELL_AURA_FLY => {
+                enable_flight_flags = true;
+                Some(Eff::Fly)
+            }
+            at::SPELL_AURA_MOD_INCREASE_FLIGHT_SPEED => {
+                recompute_flight = true;
+                Some(Eff::FlightSpeed)
+            }
+            at::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED => {
+                recompute_flight = true;
+                Some(Eff::VehicleFlightSpeed)
+            }
+            at::SPELL_AURA_MOD_MOUNTED_FLIGHT_SPEED_ALWAYS => {
+                recompute_mounted = true;
+                Some(Eff::MountedFlightSpeedAlways)
+            }
+            at::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK => {
+                recompute_mounted = true;
+                Some(Eff::FlightSpeedNotStack)
+            }
+            _ => None,
+        };
+        if primary_represented.is_none()
+            && let Some(kind) = mapped
+        {
+            primary_represented = Some((kind, effect.effect_base_points));
+        }
+    }
+
+    if let Some((kind, amount)) = primary_represented {
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            let existing = player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|a| a.spell_id == spell_id && a.caster_guid == aura_caster_guid)
+                .cloned();
+            if let Some(mut app) = existing {
+                app.represented_effect = Some(kind);
+                app.represented_amount = amount;
+                player.insert_player_visible_aura_like_cpp(app);
+            }
+        });
+    }
+
+    if enable_flight_flags {
+        update_represented_flight_flags_for_flight_aura_like_cpp(host, true);
+    }
+    if recompute_forward {
+        host.hub_mut()
+            .recompute_represented_forward_speed_rates_like_cpp();
+    }
+    if recompute_backward {
+        host.hub_mut()
+            .recompute_represented_backward_speed_rates_like_cpp();
+    }
+    if recompute_run {
+        host.hub_mut()
+            .recompute_represented_run_speed_rate_like_cpp();
+    }
+    if recompute_swim {
+        host.hub_mut()
+            .recompute_represented_swim_speed_rate_like_cpp();
+    }
+    if recompute_mounted {
+        host.hub_mut()
+            .recompute_represented_mounted_speed_rates_like_cpp();
+    }
+    if recompute_flight {
+        host.hub_mut()
+            .recompute_represented_flight_speed_rate_like_cpp();
+    }
 }
