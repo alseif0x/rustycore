@@ -302,3 +302,213 @@ pub(crate) fn compute_player_healing_taken_multiplier_like_cpp(
     }
     taken_total_mod.max(0.0)
 }
+
+/// C++ `SpellInfo::IsAffected` (`SpellInfo.cpp:1770-1782`) check for an aura effect's
+/// `SpellFamilyName` + `EffectSpellClassMask` against a target spell's `SpellClassOptions`.
+fn aura_effect_affects_spell_like_cpp(
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+    difficulties: Option<&DifficultyStore>,
+    aura_spell_id: i32,
+    aura_difficulty_id: u8,
+    effect_class_mask: [u32; 4],
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+) -> bool {
+    let aura_family = class_options
+        .and_then(|co| {
+            wow_data::spell::resolve_spell_family(co, aura_spell_id, aura_difficulty_id, difficulties)
+                .ok()
+        })
+        .map_or(0, |(fam, _)| fam);
+    if aura_family == 0 {
+        return true;
+    }
+    let Some((target_family, target_flags)) = class_options.and_then(|co| {
+        wow_data::spell::resolve_spell_family(co, target_spell_id, target_difficulty_id, difficulties)
+            .ok()
+    }) else {
+        return false;
+    };
+    if aura_family != target_family {
+        return false;
+    }
+    if effect_class_mask != [0; 4]
+        && !(0..4).any(|word| (effect_class_mask[word] & target_flags[word]) != 0)
+    {
+        return false;
+    }
+    true
+}
+
+/// C++ `Unit::HasAuraTypeWithAffectMask` (`SpellHistory.cpp:451, 457`): returns `true` when any
+/// active runtime aura has an enabled `aura_type` effect affecting `(target_spell_id, target_difficulty_id)`.
+#[must_use]
+pub fn player_has_aura_affecting_spell_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+    aura_type: i32,
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+) -> bool {
+    if auras.is_empty() {
+        return false;
+    }
+    for aura in auras.values() {
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if aura_effect_affects_spell_like_cpp(
+                class_options,
+                difficulties,
+                aura.spell_id,
+                aura.difficulty_id,
+                eff.effect_spell_class_mask,
+                target_spell_id,
+                target_difficulty_id,
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Collect active `(misc_value_b_pct, amount)` entries for
+/// `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` (`183`, `Unit.cpp:7019-7022`) on a caster.
+#[must_use]
+pub fn collect_crit_chance_versus_target_health_auras_like_cpp(
+    auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    for aura in auras.values() {
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_types::SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            out.push((eff.effect_misc_value_2, amount));
+        }
+    }
+    out
+}
+
+/// Evaluate collected `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` (`183`) entries against
+/// victim health matching C++ `!target->HealthBelowPct(aurEff->GetMiscValueB())` (`Unit.h:761`).
+#[must_use]
+pub fn eval_crit_chance_versus_target_health_like_cpp(
+    entries: &[(i32, i32)],
+    victim_health: u64,
+    victim_max_health: u64,
+) -> f32 {
+    let mut total = 0_i32;
+    for &(threshold_pct, amount) in entries {
+        let below = if threshold_pct <= 0 {
+            false
+        } else {
+            let threshold = ((victim_max_health as f64) * f64::from(threshold_pct) / 100.0) as u64;
+            victim_health < threshold
+        };
+        if !below {
+            total = total.saturating_add(amount);
+        }
+    }
+    total as f32
+}
+
+/// Sum victim `SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER_WITH_ABILITIES` (`308`, `Unit.cpp:7011-7014`)
+/// matching `aurEff->GetCasterGUID() == caster_guid && aurEff->IsAffectingSpell(spellInfo)`.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn crit_chance_for_caster_with_abilities_like_cpp(
+    victim_auras: &HashMap<u8, AuraApplicationLikeCpp>,
+    store: &SpellStore,
+    difficulties: Option<&DifficultyStore>,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+    caster_guid: ObjectGuid,
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+) -> f32 {
+    if victim_auras.is_empty() || caster_guid.is_empty() {
+        return 0.0;
+    }
+    let mut total = 0_i32;
+    for aura in victim_auras.values() {
+        if aura.caster_guid != caster_guid {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_types::SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER_WITH_ABILITIES {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if !aura_effect_affects_spell_like_cpp(
+                class_options,
+                difficulties,
+                aura.spell_id,
+                aura.difficulty_id,
+                eff.effect_spell_class_mask,
+                target_spell_id,
+                target_difficulty_id,
+            ) {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            total = total.saturating_add(amount);
+        }
+    }
+    total as f32
+}

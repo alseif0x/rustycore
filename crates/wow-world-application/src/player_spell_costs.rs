@@ -312,16 +312,25 @@ where
         item_effect_store,
     )
     .unwrap_or(0);
-    let (flat_cooldown_mod_ms, owner_has_spell, category_cooldown_mod_ms) = hub
+    let class_options = hub.catalogs.spell_class_options_store().map(AsRef::as_ref);
+    let target_difficulty_id = metadata.actual_spell_difficulty_id_like_cpp.unwrap_or(0);
+    let (
+        flat_cooldown_mod_ms,
+        owner_has_spell,
+        category_cooldown_mod_ms,
+        spell_cooldown_haste_multiplier,
+        regen_cooldown_haste_multiplier,
+    ) = hub
         .core
         .with_owned_player_like_cpp(|player| {
             let owner_has_spell =
                 player_has_spell_for_cooldown_like_cpp(player.spell_runtime_like_cpp(), spell.spell_id);
             let auras = &player.unit().subsystems().auras;
             let usable_auras = !auras.spell_hit_aura_authority_tombstoned_like_cpp();
+            let runtime_auras = auras.runtime_applications_like_cpp();
             let flat_cooldown_mod_ms = if owner_has_spell && usable_auras {
                 wow_world_spell::player_flat_cooldown_mod_ms_like_cpp(
-                    auras.runtime_applications_like_cpp(),
+                    runtime_auras,
                     spell_store,
                     difficulties,
                 )
@@ -330,7 +339,7 @@ where
             };
             let category_cooldown_mod_ms = if effective_category_id != 0 && usable_auras {
                 wow_world_spell::player_spell_category_cooldown_mod_ms_like_cpp(
-                    auras.runtime_applications_like_cpp(),
+                    runtime_auras,
                     spell_store,
                     difficulties,
                     effective_category_id,
@@ -338,9 +347,37 @@ where
             } else {
                 0
             };
-            (flat_cooldown_mod_ms, owner_has_spell, category_cooldown_mod_ms)
+            let spell_cooldown_haste_multiplier = (usable_auras
+                && wow_world_spell::player_has_aura_affecting_spell_like_cpp(
+                    runtime_auras,
+                    spell_store,
+                    difficulties,
+                    class_options,
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_COOLDOWN_BY_HASTE,
+                    spell.spell_id,
+                    target_difficulty_id,
+                ))
+            .then_some(player.unit().data().mod_spell_haste);
+            let regen_cooldown_haste_multiplier = (usable_auras
+                && wow_world_spell::player_has_aura_affecting_spell_like_cpp(
+                    runtime_auras,
+                    spell_store,
+                    difficulties,
+                    class_options,
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_COOLDOWN_BY_HASTE_REGEN,
+                    spell.spell_id,
+                    target_difficulty_id,
+                ))
+            .then_some(player.unit().data().mod_haste_regen);
+            (
+                flat_cooldown_mod_ms,
+                owner_has_spell,
+                category_cooldown_mod_ms,
+                spell_cooldown_haste_multiplier,
+                regen_cooldown_haste_multiplier,
+            )
         })
-        .unwrap_or((0, false, 0));
+        .unwrap_or((0, false, 0, None, None));
     Some(ServerNormalCooldownFactsLikeCpp {
         spell,
         metadata,
@@ -352,6 +389,8 @@ where
         flat_cooldown_mod_ms,
         owner_has_spell,
         category_cooldown_mod_ms,
+        spell_cooldown_haste_multiplier,
+        regen_cooldown_haste_multiplier,
     })
 }
 

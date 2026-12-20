@@ -54,7 +54,10 @@ pub(crate) use power_cost_auras::{
 #[cfg(test)]
 pub(crate) use power_cost_auras::player_healing_taken_from_caster_multiplier_like_cpp;
 pub use power_cost_auras::{
-    player_flat_cooldown_mod_ms_like_cpp, player_spell_category_cooldown_mod_ms_like_cpp,
+    collect_crit_chance_versus_target_health_auras_like_cpp,
+    crit_chance_for_caster_with_abilities_like_cpp, eval_crit_chance_versus_target_health_like_cpp,
+    player_flat_cooldown_mod_ms_like_cpp, player_has_aura_affecting_spell_like_cpp,
+    player_spell_category_cooldown_mod_ms_like_cpp,
 };
 
 pub use application::*;
