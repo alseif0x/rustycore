@@ -44,6 +44,7 @@ mod instance_script;
 mod instance_script_combat_res;
 mod instance_script_persistence;
 mod instance_session;
+mod lfg_boot_and_roles;
 pub mod lfg_compatibility;
 mod lfg_fanout;
 pub mod lfg_manager;
@@ -477,6 +478,9 @@ pub use lfg_reward_delivery::{
     deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
     run_periodic_quest_resets_across_maps_like_cpp,
     try_reward_global_lfg_on_encounter_done_like_cpp,
+};
+pub use lfg_fanout::{
+    build_lfg_boot_player_for_recipient_like_cpp, fanout_boot_player_update_like_cpp,
 };
 pub use lfg_timeouts::{
     LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,

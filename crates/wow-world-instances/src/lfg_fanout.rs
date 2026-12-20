@@ -42,10 +42,11 @@ use crate::lfg_manager::{
     LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_PROPOSAL_FAILED_LIKE_CPP,
     LFG_PROPOSAL_INITIATING_LIKE_CPP, LFG_PROPOSAL_SUCCESS_LIKE_CPP,
     LFG_ROLECHECK_ABORTED_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
+    LFG_ROLECHECK_NO_ROLE_LIKE_CPP, LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP,
     LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, LFG_UPDATETYPE_GROUP_FOUND_LIKE_CPP,
     LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP,
     LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP, LFG_UPDATETYPE_PROPOSAL_DECLINED_LIKE_CPP,
-    LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP,
+    LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP,
     LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP, LfgProposalState, LfgQueueManagerLikeCpp,
     LfgStateLikeCpp,
 };
@@ -432,7 +433,13 @@ pub(crate) fn fanout_role_check_update_like_cpp(
         send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &pkt);
         let ctx = contexts.get(&guid);
         let ticket = ctx.map(|c| c.ticket).unwrap_or_default();
-        if role_check_status == LFG_ROLECHECK_ABORTED_LIKE_CPP {
+        if role_check_status == LFG_ROLECHECK_ABORTED_LIKE_CPP
+            || role_check_status == LFG_ROLECHECK_NO_ROLE_LIKE_CPP
+            || role_check_status == LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP
+        {
+            // C++ `LFGMgr::UpdateRoleCheck` (`LFGMgr.cpp:788-794`):
+            // leader receives `LfgJoinResult(ROLE_CHECK_FAILED, state)` and every member
+            // receives `LfgUpdateStatus(LFG_UPDATETYPE_ROLECHECK_FAILED = 7, is_party = true)`.
             if leader_guid == Some(guid) {
                 let join_fail = LfgJoinResult {
                     ticket,
@@ -446,7 +453,7 @@ pub(crate) fn fanout_role_check_update_like_cpp(
             let status = build_lfg_update_status_like_cpp(
                 cx.lfg_dungeons,
                 ticket,
-                LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP,
+                LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP,
                 &[],
                 roles,
                 LfgStateLikeCpp::None,
@@ -628,6 +635,65 @@ pub(crate) fn collect_lfg_member_snapshots_like_cpp(
         }
     }
     (member_snapshots, missing_member)
+}
+
+/// Build per-recipient `SMSG_LFG_BOOT_PLAYER` (`0x2A35`, `LFGHandler.cpp:414-446`).
+///
+/// **Explicit contract vs TrinityCore `LFGHandler.cpp:419`:** `LFGMgr::InitBoot` stores
+/// `cancelTime` in Unix seconds (`GameTime::GetGameTime() + 120`), while `LFGHandler.cpp:419`
+/// divides `(cancelTime - now)` by `1000`, truncating `120s` to `0`. RustyCore intentionally
+/// writes remaining seconds `(cancel_time_secs - now_secs).max(0)` while `in_progress` (and `0`
+/// once finished) so the 3.4.3 client vote-kick countdown timer renders accurately.
+#[must_use]
+pub fn build_lfg_boot_player_for_recipient_like_cpp(
+    snapshot: &crate::lfg_manager::LfgBootSnapshotLikeCpp,
+    recipient_guid: ObjectGuid,
+    now_secs: i64,
+) -> wow_packet::packets::lfg::LfgBootPlayer {
+    let total_votes = snapshot.votes.len() as u32;
+    let boot_votes = snapshot.votes.values().filter(|&&v| v).count() as u32;
+    let my_vote_opt = snapshot.votes.get(&recipient_guid).copied();
+    let time_left = if snapshot.in_progress {
+        snapshot
+            .cancel_time_secs
+            .saturating_sub(now_secs)
+            .clamp(0, i64::from(i32::MAX)) as i32
+    } else {
+        0
+    };
+    wow_packet::packets::lfg::LfgBootPlayer {
+        info: wow_packet::packets::lfg::LfgBootInfo {
+            vote_in_progress: snapshot.in_progress,
+            vote_passed: snapshot.passed,
+            my_vote_completed: my_vote_opt.is_some(),
+            my_vote: my_vote_opt.unwrap_or(false),
+            target: snapshot.victim_guid,
+            total_votes,
+            boot_votes,
+            time_left,
+            votes_needed: snapshot.votes_needed,
+            reason: snapshot.reason.clone(),
+        },
+    }
+}
+
+/// Fan out `SMSG_LFG_BOOT_PLAYER` (`0x2A35`) on `CONNECTION_TYPE_REALM` strictly outside
+/// `GLOBAL_LFG_MANAGER` (`LFGMgr.cpp:1283-1284` sets `include_victim = true` on `InitBoot`;
+/// `LFGMgr.cpp:1336` sets `include_victim = false` on `UpdateBoot` resolution).
+pub fn fanout_boot_player_update_like_cpp(
+    cx: &DungeonFindingHandlerCxLikeCpp<'_>,
+    local_guid: ObjectGuid,
+    snapshot: &crate::lfg_manager::LfgBootSnapshotLikeCpp,
+    now_secs: i64,
+    include_victim: bool,
+) {
+    for &guid in &snapshot.members {
+        if !include_victim && guid == snapshot.victim_guid {
+            continue;
+        }
+        let pkt = build_lfg_boot_player_for_recipient_like_cpp(snapshot, guid, now_secs);
+        send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &pkt);
+    }
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {

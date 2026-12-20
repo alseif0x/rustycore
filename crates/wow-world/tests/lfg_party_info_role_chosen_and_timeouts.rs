@@ -46,12 +46,11 @@ use wow_world_instances::lfg_compatibility::{
 };
 use wow_world_instances::lfg_manager::{
     LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_PROPOSAL_FAILED_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP,
-    LFG_ROLE_HEALER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
-    LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
-    LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP, LFG_TIME_PROPOSAL_SECS_LIKE_CPP,
-    LFG_TIME_ROLECHECK_SECS_LIKE_CPP, LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP,
-    LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP, LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP,
-    LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP, LfgJoinOutcomeLikeCpp, LfgQueueManagerLikeCpp,
+    LFG_ROLE_HEALER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
+    LFG_ROLECHECK_INITIALITING_LIKE_CPP, LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP,
+    LFG_TIME_PROPOSAL_SECS_LIKE_CPP, LFG_TIME_ROLECHECK_SECS_LIKE_CPP,
+    LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP,
+    LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP, LfgJoinOutcomeLikeCpp, LfgQueueManagerLikeCpp,
     LfgStateLikeCpp,
 };
 use wow_world_instances::tick_lfg_timeouts_on_manager_like_cpp;
@@ -572,9 +571,9 @@ async fn df_set_roles_fans_out_role_chosen_before_role_check_update_and_join_res
 
     // 2. Mate declines role check (`roles_desired = 0`):
     //    - BOTH receive `SMSG_ROLE_CHOSEN(mate, 0, accepted = false)` FIRST
-    //    - THEN `SMSG_LFG_ROLE_CHECK_UPDATE(ABORTED = 5)`
-    //    - Leader receives `SMSG_LFG_JOIN_RESULT(0x2E, 5)`
-    //    - BOTH receive `SMSG_LFG_UPDATE_STATUS(ROLECHECK_ABORTED = 4, is_party = true)`.
+    //    - THEN `SMSG_LFG_ROLE_CHECK_UPDATE(NO_ROLE = 6)` (`LFGMgr.cpp:749-755`)
+    //    - Leader receives `SMSG_LFG_JOIN_RESULT(0x2E, 6)`
+    //    - BOTH receive `SMSG_LFG_UPDATE_STATUS(ROLECHECK_FAILED = 7, is_party = true)`.
     dispatch_client_packet(
         &mut s_mate,
         &catalogs,
@@ -586,25 +585,34 @@ async fn df_set_roles_fans_out_role_chosen_before_role_check_update_and_join_res
     assert_eq!(decode_role_chosen(&rx_leader.try_recv().unwrap()), (mate, 0, false));
     assert_eq!(
         decode_role_check_status(&rx_leader.try_recv().unwrap()),
-        LFG_ROLECHECK_ABORTED_LIKE_CPP
+        wow_world_instances::lfg_manager::LFG_ROLECHECK_NO_ROLE_LIKE_CPP
     );
     assert_eq!(
         decode_join_result_and_detail(&rx_leader.try_recv().unwrap()),
-        (LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP)
+        (
+            LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP,
+            wow_world_instances::lfg_manager::LFG_ROLECHECK_NO_ROLE_LIKE_CPP,
+        )
     );
     assert_eq!(
         decode_update_status_reason_and_party(&rx_leader.try_recv().unwrap()),
-        (LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP, true)
+        (
+            wow_world_instances::lfg_manager::LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP,
+            true,
+        )
     );
 
     assert_eq!(decode_role_chosen(&srx_mate.try_recv().unwrap()), (mate, 0, false));
     assert_eq!(
         decode_role_check_status(&srx_mate.try_recv().unwrap()),
-        LFG_ROLECHECK_ABORTED_LIKE_CPP
+        wow_world_instances::lfg_manager::LFG_ROLECHECK_NO_ROLE_LIKE_CPP
     );
     assert_eq!(
         decode_update_status_reason_and_party(&srx_mate.try_recv().unwrap()),
-        (LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP, true)
+        (
+            wow_world_instances::lfg_manager::LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP,
+            true,
+        )
     );
     assert!(srx_mate.try_recv().is_err(), "non-leader must NOT receive LfgJoinResult");
 
