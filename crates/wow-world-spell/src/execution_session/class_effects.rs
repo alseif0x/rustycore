@@ -35,7 +35,7 @@ use wow_packet::packets::spell::{
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
 use super::SpellExecutionHostLikeCpp;
-use crate::effect_session::represented_spell_damage_bonus_done_like_cpp;
+use crate::effect_session::represented_melee_damage_bonus_done_like_cpp;
 
 /// Maximum recursion depth for `SPELL_EFFECT_TRIGGER_SPELL*` chains.
 pub const MAX_TRIGGER_SPELL_DEPTH_LIKE_CPP: u8 = 8;
@@ -95,7 +95,7 @@ pub(super) async fn apply_weapon_damage_effects_like_cpp<H: SpellExecutionHostLi
     spell_info: &wow_data::SpellInfo,
     spell_id: i32,
     direct_effect_index: u32,
-    direct_effect_bonus_coefficient_from_ap: f32,
+    _direct_effect_bonus_coefficient_from_ap: f32,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
     cast_id: ObjectGuid,
@@ -204,19 +204,33 @@ pub(super) async fn apply_weapon_damage_effects_like_cpp<H: SpellExecutionHostLi
         damage_amount = 1;
     }
 
-    if spell_info.effect_bonus_coefficient != 0.0 || direct_effect_bonus_coefficient_from_ap != 0.0
-    {
-        damage_amount = represented_spell_damage_bonus_done_like_cpp(
-            host,
-            spell_id,
-            direct_effect_index,
-            caster_guid,
-            target_guid,
-            spell_info.effect_bonus_coefficient,
-            direct_effect_bonus_coefficient_from_ap,
-            damage_amount,
-        );
-    }
+    // C++ `Spell::EffectWeaponDmg` (`SpellEffects.cpp:2860`): weapon damage spells
+    // pass through `Unit::MeleeDamageBonusDone` (never `SpellDamageBonusDone`).
+    let is_ranged = host
+        .hub_ref()
+        .catalogs
+        .spell_store()
+        .and_then(|store| {
+            store.spell_dmg_class_for_difficulty_like_cpp(
+                spell_id,
+                host.core().current_map_difficulty_id_like_cpp(),
+                host.hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref),
+            )
+        })
+        == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+    damage_amount = represented_melee_damage_bonus_done_like_cpp(
+        host,
+        spell_id,
+        direct_effect_index,
+        caster_guid,
+        target_guid,
+        is_ranged,
+        speed_sec,
+        damage_amount,
+    );
 
     if damage_amount > 0 {
         host.apply_damage_from_caster_like_cpp(

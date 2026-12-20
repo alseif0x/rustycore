@@ -112,6 +112,20 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     host.core().current_map_difficulty_id_like_cpp(),
                 )
         });
+    // C++ PvP spell damage + `Player::RewardHonor` honorable-kill path (`Player.cpp:6532-6661`).
+    if target_guid.is_player() && target_guid != player_guid {
+        return crate::pvp_kill_reward::apply_pvp_spell_damage_and_honor_like_cpp(
+            host,
+            spell_id,
+            caster_guid,
+            target_guid,
+            damage_amount,
+            spell_school_mask,
+            cast_id,
+            spell_visual_id,
+            &tap_group_guids,
+        );
+    }
     let caster_school_threat_mod = if caster_is_session_player {
         wow_world_spell::hydrate_canonical_threat_relevant_auras_like_cpp(host);
         host.core()

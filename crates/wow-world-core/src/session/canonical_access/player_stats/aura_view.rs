@@ -440,15 +440,54 @@ impl<'a> PlayerStatAuraView<'a> {
         Some((amounts, true))
     }
 
+    /// Collect active amounts for `aura_type` matching `predicate`, applying
+    /// C++ `SPELL_GROUP_STACK_RULE_EXCLUSIVE_SAME_EFFECT` deduplication
+    /// (`Unit.cpp:4750-4865`): within any matching stack-rule group, keep only
+    /// the single strongest effect by `unsigned_abs()`.
+    fn dedup_same_effect_amounts_like_cpp(
+        &self,
+        aura_type: i32,
+        predicate: impl Fn(&SpellEffectInfo) -> bool,
+    ) -> Vec<i32> {
+        let mut amounts = Vec::new();
+        let mut same_effect_groups = BTreeMap::<u32, i32>::new();
+        self.visit_aura_effects_in_slot_order(|aura, effect, amount| {
+            if effect.effect_aura != aura_type || !predicate(effect) {
+                return;
+            }
+            let same_effect_group = self
+                .spell_group_map_bounds(aura.spell_id as u32)
+                .iter()
+                .copied()
+                .find(|group_id| {
+                    self.same_effect_stack_rule_aura_types(*group_id)
+                        .is_some_and(|aura_types| aura_types.contains(&aura_type))
+                });
+            if let Some(group_id) = same_effect_group {
+                same_effect_groups
+                    .entry(group_id)
+                    .and_modify(|current| {
+                        if current.unsigned_abs() < amount.unsigned_abs() {
+                            *current = amount;
+                        }
+                    })
+                    .or_insert(amount);
+            } else {
+                amounts.push(amount);
+            }
+        });
+        amounts.extend(same_effect_groups.into_values());
+        amounts
+    }
+
     pub fn total_aura_multiplier_by_type_and_misc_value(
         &self,
         aura_type: i32,
         misc_value: i32,
     ) -> f32 {
-        self.effects_by_aura_type(aura_type)
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |e| e.effect_misc_value_1 == misc_value)
             .into_iter()
-            .filter(|(effect_misc_value, _)| *effect_misc_value == misc_value)
-            .fold(1.0, |acc, (_, amount)| acc * (1.0 + amount as f32 / 100.0))
+            .fold(1.0, |acc, amount| acc * (1.0 + amount as f32 / 100.0))
     }
 
     pub fn total_aura_modifier_by_type_and_misc_value(
@@ -456,10 +495,8 @@ impl<'a> PlayerStatAuraView<'a> {
         aura_type: i32,
         misc_value: i32,
     ) -> i32 {
-        self.effects_by_aura_type(aura_type)
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |e| e.effect_misc_value_1 == misc_value)
             .into_iter()
-            .filter(|(effect_misc_value, _)| *effect_misc_value == misc_value)
-            .map(|(_, amount)| amount)
             .sum()
     }
 
@@ -494,46 +531,17 @@ impl<'a> PlayerStatAuraView<'a> {
     }
 
     fn stat_multiplier(&self, aura_type: i32, stat: usize, uses_misc_value_b: bool) -> f32 {
-        let mut multiplier = 1.0f32;
-        let mut same_effect_spell_groups = BTreeMap::<u32, i32>::new();
-
-        for aura in self.auras.values() {
-            self.visit_active_aura_effects(aura, |effect, amount| {
-                let selected_stat = if uses_misc_value_b {
-                    effect.effect_misc_value_2 == 0 || effect.effect_misc_value_2 & (1 << stat) != 0
-                } else {
-                    effect.effect_misc_value_1 == -1 || effect.effect_misc_value_1 == stat as i32
-                };
-                if effect.effect_aura != aura_type || !selected_stat {
-                    return;
-                }
-                let same_effect_group = self
-                    .spell_group_map_bounds(aura.spell_id as u32)
-                    .iter()
-                    .copied()
-                    .find(|group_id| {
-                        self.same_effect_stack_rule_aura_types(*group_id)
-                            .is_some_and(|aura_types| aura_types.contains(&aura_type))
-                    });
-                if let Some(group_id) = same_effect_group {
-                    same_effect_spell_groups
-                        .entry(group_id)
-                        .and_modify(|current| {
-                            if current.unsigned_abs() < amount.unsigned_abs() {
-                                *current = amount;
-                            }
-                        })
-                        .or_insert(amount);
-                } else {
-                    multiplier += multiplier * amount as f32 / 100.0;
-                }
-            });
-        }
-
-        for amount in same_effect_spell_groups.into_values() {
-            multiplier += multiplier * amount as f32 / 100.0;
-        }
-        multiplier
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |effect| {
+            if uses_misc_value_b {
+                effect.effect_misc_value_2 == 0 || effect.effect_misc_value_2 & (1 << stat) != 0
+            } else {
+                effect.effect_misc_value_1 == -1 || effect.effect_misc_value_1 == stat as i32
+            }
+        })
+        .into_iter()
+        .fold(1.0_f32, |multiplier, amount| {
+            multiplier + multiplier * amount as f32 / 100.0
+        })
     }
 
     fn validate_canonical_effects(&self) -> Option<()> {
@@ -720,17 +728,16 @@ impl<'a> PlayerStatAuraView<'a> {
     /// `Player::UpdateArmor` (`StatSystem.cpp:251-276`) and
     /// `Unit::UpdateResistances` (`Unit.cpp:9148-9163`).
     pub fn resistance_aura_multiplier(&self, aura_type: i32, school_mask: i32) -> f32 {
-        self.effects_by_aura_type(aura_type)
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |e| e.effect_misc_value_1 & school_mask != 0)
             .into_iter()
-            .filter(|(misc_value, _)| *misc_value & school_mask != 0)
-            .fold(1.0, |acc, (_, amount)| acc * (1.0 + amount as f32 / 100.0))
+            .fold(1.0, |acc, amount| acc * (1.0 + amount as f32 / 100.0))
     }
 
     /// C++ `GetTotalAuraMultiplier(aura_type)` without a school mask.
     pub fn total_aura_multiplier(&self, aura_type: i32) -> f32 {
-        self.effects_by_aura_type(aura_type)
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |_| true)
             .into_iter()
-            .fold(1.0, |acc, (_, amount)| acc * (1.0 + amount as f32 / 100.0))
+            .fold(1.0, |acc, amount| acc * (1.0 + amount as f32 / 100.0))
     }
 
     /// C++ `ActivePlayerData::OverrideAPBySpellPowerPercent` from
@@ -837,11 +844,10 @@ impl<'a> PlayerStatAuraView<'a> {
         per_stat
     }
 
-    /// C++ total aura modifier used for avoidance percentages.
+    /// C++ total aura modifier with `ExclusiveSameEffect` group deduplication.
     pub fn total_aura_modifier(&self, aura_type: i32) -> f32 {
-        self.effects_by_aura_type(aura_type)
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |_| true)
             .into_iter()
-            .map(|(_, amount)| amount)
             .sum::<i32>() as f32
     }
 
