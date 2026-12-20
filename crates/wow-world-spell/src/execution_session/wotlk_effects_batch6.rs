@@ -117,6 +117,7 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
     effect_type: u32,
     base_points: i32,
     misc_value_1: i32,
+    misc_value_2: i32,
     trigger_spell: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
@@ -155,7 +156,13 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                 return;
             };
             let start_button = offset.saturating_add(ACTION_BUTTON_CAST_OFFSET_LIKE_CPP);
-            let count = base_points.clamp(1, i32::from(u8::MAX)) as u8;
+            // C++ `Spell::EffectCastButtons` (`SpellEffects.cpp:5159`): `n_buttons = effectInfo->MiscValueB`.
+            let Ok(count) = u8::try_from(misc_value_2) else {
+                return;
+            };
+            if count == 0 {
+                return;
+            }
             push_spell_batch6_signal_like_cpp(
                 player_guid,
                 SpellBatch6SignalLikeCpp::CastActionButton {
@@ -269,20 +276,21 @@ mod tests {
         let player = ObjectGuid::create_player(1, 59_001);
         let friend = ObjectGuid::create_player(1, 59_002);
         // Self-target or invalid inputs are silently rejected.
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 48_955, player, player);
-        dispatch_batch6_effect_like_cpp(20_000, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, ObjectGuid::EMPTY, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 9, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 48_955, player, player);
+        dispatch_batch6_effect_like_cpp(20_000, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, ObjectGuid::EMPTY, player);
+        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 9, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 2, 4, 0, 0, player, player);
         assert!(take_spell_batch6_signals_like_cpp(player).is_empty());
 
         // Valid dispatches queue expected signals.
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 48_956, friend, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 7, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 2, 4, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_002, effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 42_943, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_003, effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 101, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_004, effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_005, effect_types::SPELL_EFFECT_RECHARGE_ITEM, 0, 12_345, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_006, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, friend, player);
+        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 48_956, friend, player);
+        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 7, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 0, 4, 2, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_002, effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 42_943, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_003, effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 101, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_004, effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_005, effect_types::SPELL_EFFECT_RECHARGE_ITEM, 0, 12_345, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_006, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, friend, player);
 
         let drained = take_spell_batch6_signals_like_cpp(player);
         assert_eq!(drained.len(), 8);

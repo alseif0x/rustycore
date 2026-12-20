@@ -71,6 +71,7 @@ pub fn take_spell_batch5_signals_like_cpp(
 
 /// Remove only `UpdatePlayerPhase` signals for `player_guid`, preserving all other pending
 /// Batch 5 signals untouched, and return `true` if at least one phase refresh was queued.
+#[cfg(test)]
 #[must_use]
 pub(super) fn take_pending_phase_refresh_like_cpp(player_guid: ObjectGuid) -> bool {
     let Ok(mut guard) = PENDING_BATCH5_SIGNALS.lock() else {
@@ -123,6 +124,7 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     effect_type: u32,
     base_points: i32,
     misc_value_1: i32,
+    misc_value_2: i32,
     trigger_spell: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
@@ -236,6 +238,7 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 x,
                 base_points,
                 misc_value_1,
+                misc_value_2,
                 trigger_spell,
                 target_guid,
                 player_guid,

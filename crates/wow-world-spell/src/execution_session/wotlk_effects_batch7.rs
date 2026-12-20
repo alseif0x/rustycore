@@ -199,19 +199,6 @@ pub fn drain_and_apply_deferred_spell_phase_signals_like_cpp<H: crate::SpellEffe
     plan
 }
 
-/// Flush only queued `UpdatePlayerPhase` / `UpdateZoneAurasAndPhases` signals for `player_guid`
-/// (leaving all other pending Batch 5–7 signals intact for outer consumers).
-pub(super) fn flush_pending_phase_signals_only_like_cpp<H: crate::SpellEffectHostLikeCpp>(
-    host: &H,
-    player_guid: ObjectGuid,
-) -> bool {
-    if super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player_guid) {
-        crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
-        return true;
-    }
-    false
-}
-
 /// Returns whether `effect` is handled by the Wave P2.62 Batch 7 direct-effect dispatcher.
 pub(super) const fn is_batch7_effect_like_cpp(effect: u32) -> bool {
     matches!(

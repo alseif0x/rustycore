@@ -35,6 +35,8 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     scene_template_store: Option<&'a wow_data::SceneTemplateStoreLikeCpp>,
     scene_script_package_store: Option<&'a wow_data::Db2IdStore>,
     script_name_interner: Option<&'a wow_data::ScriptNameInternerLikeCpp>,
+    phase_store: Option<&'a wow_data::PhaseStore>,
+    phase_group_store: Option<&'a wow_data::PhaseGroupStore>,
     item_mod_catalogs: wow_world_inventory::ItemModsCatalogsViewLikeCpp<'a>,
 }
 
@@ -94,6 +96,8 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             scene_template_store: None,
             scene_script_package_store: None,
             script_name_interner: None,
+            phase_store: None,
+            phase_group_store: None,
             item_mod_catalogs,
         }
     }
@@ -127,6 +131,16 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
         self.scene_template_store = scene_template_store;
         self.scene_script_package_store = scene_script_package_store;
         self.script_name_interner = script_name_interner;
+        self
+    }
+
+    pub fn with_phase_stores_like_cpp(
+        mut self,
+        phase_store: Option<&'a wow_data::PhaseStore>,
+        phase_group_store: Option<&'a wow_data::PhaseGroupStore>,
+    ) -> Self {
+        self.phase_store = phase_store;
+        self.phase_group_store = phase_group_store;
         self
     }
 }
@@ -263,6 +277,8 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             scene_template_store: catalogs.scene_template_store,
             scene_script_package_store: catalogs.scene_script_package_store,
             script_name_interner: catalogs.script_name_interner,
+            phase_store: catalogs.phase_store,
+            phase_group_store: catalogs.phase_group_store,
             item_mod_catalogs: catalogs.item_mod_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             shapeshift_form: fixtures.form,
@@ -450,6 +466,10 @@ pub fn player_aura_application_cx_like_cpp<'a>(
         catalogs.scene_template_store.as_deref(),
         catalogs.scene_script_package_store.as_deref(),
         catalogs.script_name_interner.as_deref(),
+    )
+    .with_phase_stores_like_cpp(
+        catalogs.phase_store.as_deref(),
+        catalogs.phase_group_store.as_deref(),
     );
     AuraRemovalCxLikeCpp::new(
         spell_state,

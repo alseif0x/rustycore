@@ -337,16 +337,8 @@ pub(super) fn classify_spell_effect_route_like_cpp(
         .iter()
         .filter(|candidate| candidate.effect == effect_types::SPELL_EFFECT_APPLY_AURA)
         .count();
-    let generic_apply_aura_rows = spell_info
-        .effects()
-        .iter()
-        .filter(|candidate| {
-            candidate.effect == effect_types::SPELL_EFFECT_APPLY_AURA
-                && !is_explicitly_handled_player_aura_like_cpp(candidate)
-        })
-        .count();
 
-    if apply_aura_rows >= 1 && generic_apply_aura_rows == apply_aura_rows {
+    if apply_aura_rows >= 1 {
         SpellEffectExecutionRouteLikeCpp::ApplyAura
     } else {
         SpellEffectExecutionRouteLikeCpp::Unavailable

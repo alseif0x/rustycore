@@ -146,7 +146,7 @@ fn aura_route_keeps_supported_groups_and_rejects_skipped_generic_player_groups()
             Some(1),
             context(player_guid, player_guid, false),
         ),
-        SpellEffectExecutionRouteLikeCpp::Unavailable
+        SpellEffectExecutionRouteLikeCpp::ApplyAura
     );
     assert_eq!(
         classify_spell_effect_route_like_cpp(

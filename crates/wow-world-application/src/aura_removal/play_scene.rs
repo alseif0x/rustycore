@@ -5,9 +5,6 @@
 
 //! `AuraEffect::HandlePlayScene` (`SPELL_AURA_PLAY_SCENE = 430`,
 //! `SpellAuraEffects.cpp:6110-6123`, `SceneMgr.cpp:36-81, 178-188, 241-247`).
-//!
-//! Recorded boundaries: mixed explicit+generic multi-effect aura grouping
-//! (`execution_auras.rs`) remains deferred.
 
 use wow_data::spell::aura_types::SPELL_AURA_PLAY_SCENE;
 use wow_packet::packets::world_services::{CancelScene, PlayScene};
@@ -60,8 +57,8 @@ impl AuraRemovalCxLikeCpp<'_> {
             script_name_interner: self.script_name_interner,
             scene_template_store: self.scene_template_store,
             scene_script_package_store: self.scene_script_package_store,
-            phase_store: None,
-            phase_group_store: None,
+            phase_store: self.phase_store,
+            phase_group_store: self.phase_group_store,
         };
         for scene_id in self.play_scene_ids_like_cpp(spell_id, difficulty_id, effect_mask) {
             let Some(tpl) = templates.get_scene_template_like_cpp(scene_id) else {

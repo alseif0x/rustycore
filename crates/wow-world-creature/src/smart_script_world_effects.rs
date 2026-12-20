@@ -599,6 +599,7 @@ fn apply_phase_mutation_to_targets_like_cpp(
     }
     if mutated {
         summary.state_mutations += 1;
+        summary.mark_visibility_dirty_like_cpp(map_id, instance_id);
     }
 }
 

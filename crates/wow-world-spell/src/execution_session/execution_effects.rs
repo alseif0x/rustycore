@@ -51,9 +51,9 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             effect_target_data_like_cpp,
             spell_visual_id,
         } = ctx;
-        let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, f32, f32)> =
+        let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, i32, f32, f32)> =
             if spell_info.effects().is_empty() {
-                vec![(effect_type, effect_base_points, 0, 0, 0, 0.0, 0.0)]
+                vec![(effect_type, effect_base_points, 0, 0, 0, 0, 0.0, 0.0)]
             } else {
                 spell_info
                     .effects()
@@ -65,6 +65,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                             effect.effect_base_points,
                             effect.effect_index,
                             effect.effect_misc_value_1,
+                            effect.effect_misc_value_2,
                             effect.effect_trigger_spell,
                             effect.effect_bonus_coefficient_from_ap,
                             effect.effect_amplitude,
@@ -89,6 +90,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             raw_direct_effect_base_points,
             direct_effect_index,
             direct_effect_misc_value_1,
+            direct_effect_misc_value_2,
             direct_effect_trigger_spell,
             direct_effect_bonus_coefficient_from_ap,
             direct_effect_amplitude,
@@ -916,6 +918,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     x,
                     direct_effect_base_points,
                     direct_effect_misc_value_1,
+                    direct_effect_misc_value_2,
                     direct_effect_trigger_spell,
                     caster_guid,
                     target_guid,
@@ -943,7 +946,17 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
         }
         }
 
-        super::wotlk_effects_batch7::flush_pending_phase_signals_only_like_cpp(host, player_guid);
+        super::deferred_signals::consume_deferred_spell_batch_signals_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            caster_guid,
+            cast_id,
+            target_data,
+            metadata,
+            player_guid,
+        )
+        .await;
         Ok((proc_damage_dealt, proc_heal_dealt))
     })
 }

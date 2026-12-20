@@ -62,6 +62,7 @@ mod channel_and_missile;
 mod checks;
 mod class_effects;
 mod completion;
+mod deferred_signals;
 mod destinations;
 mod execution;
 mod execution_auras;
