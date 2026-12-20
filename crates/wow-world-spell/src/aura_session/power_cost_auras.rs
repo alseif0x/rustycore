@@ -512,3 +512,241 @@ pub fn crit_chance_for_caster_with_abilities_like_cpp(
     }
     total as f32
 }
+
+/// Sum an aura modifier across both `applied_aura_types` and DB2-backed
+/// `runtime_applications_like_cpp()` without double-counting `(slot, spell_id)` pairs
+/// already indexed in `applied_aura_types`.
+///
+/// Used by C++ `WorldObject::MagicSpellHitResult` (`Object.cpp:2578, 2601`) and
+/// `Player::UpdateSpellHitChances` (`StatSystem.cpp:755`) for `55`, `186`, and `287`.
+#[must_use]
+pub fn total_aura_modifier_including_runtime_like_cpp(
+    auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    aura_type: i32,
+    required_school_mask: Option<u32>,
+) -> i32 {
+    let mut total = match required_school_mask {
+        Some(mask) => auras.total_aura_modifier_by_misc_mask_like_cpp(aura_type, mask),
+        None => auras.total_aura_modifier_like_cpp(aura_type),
+    };
+    let Some(store) = store else {
+        return total;
+    };
+    let runtime = auras.runtime_applications_like_cpp();
+    if runtime.is_empty() {
+        return total;
+    }
+    let applied_entries = auras.applied_aura_types.get(&aura_type);
+    for (&slot, aura) in runtime {
+        let already_applied = applied_entries.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        if already_applied {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if let Some(mask) = required_school_mask {
+                let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                if misc & mask == 0 {
+                    continue;
+                }
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            total = total.saturating_add(amount);
+        }
+    }
+    total
+}
+
+/// Collect per-effect `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` (`123`) amounts matching
+/// `school_mask` from both `applied_aura_types` and non-duplicated DB2 runtime auras
+/// for C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6848-6854`) and `CalcSpellResistedDamage`.
+#[must_use]
+pub fn collect_ignore_target_resist_amounts_like_cpp(
+    auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    school_mask: u32,
+) -> Vec<i32> {
+    let aura_type = aura_types::SPELL_AURA_MOD_IGNORE_TARGET_RESIST;
+    let mut out = Vec::new();
+    let applied_entries = auras.applied_aura_types.get(&aura_type);
+    if let Some(list) = applied_entries {
+        for applied in list {
+            let misc = auras
+                .applied_aura_misc_values
+                .get(applied)
+                .copied()
+                .unwrap_or(0) as u32;
+            if (misc & school_mask) != 0 {
+                out.push(auras.applied_aura_amounts.get(applied).copied().unwrap_or(0));
+            }
+        }
+    }
+    let Some(store) = store else {
+        return out;
+    };
+    for (&slot, aura) in auras.runtime_applications_like_cpp() {
+        let already_applied = applied_entries.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        if already_applied {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+            if (misc & school_mask) == 0 {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            out.push(amount);
+        }
+    }
+    out
+}
+
+/// Multiplicative victim `SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER` (`270`) and
+/// `SPELL_AURA_MOD_SPELL_DAMAGE_FROM_CASTER` (`271`) matching C++ 3.4.3
+/// `Unit::SpellDamageBonusTaken` (`Unit.cpp:6817-6828`).
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn victim_caster_filtered_spell_damage_taken_multiplier_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+    caster_guid: ObjectGuid,
+    school_mask: u32,
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+) -> f32 {
+    if caster_guid.is_empty() {
+        return 1.0;
+    }
+    let mut mult = 1.0_f32;
+    let applied_270 = victim_auras
+        .applied_aura_types
+        .get(&aura_types::SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER);
+    if let Some(list) = applied_270 {
+        for applied in list {
+            if applied.caster_guid != caster_guid {
+                continue;
+            }
+            let misc = victim_auras
+                .applied_aura_misc_values
+                .get(applied)
+                .copied()
+                .unwrap_or(0) as u32;
+            if (misc & school_mask) != 0 {
+                let amount = victim_auras
+                    .applied_aura_amounts
+                    .get(applied)
+                    .copied()
+                    .unwrap_or(0);
+                mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+            }
+        }
+    }
+    let Some(store) = store else {
+        return mult.max(0.0);
+    };
+    for (&slot, aura) in victim_auras.runtime_applications_like_cpp() {
+        if aura.caster_guid != caster_guid {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        let applied_270_here = applied_270.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        for eff in effects {
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let matches = match eff.effect_aura {
+                aura_types::SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER if !applied_270_here => {
+                    let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                    (misc & school_mask) != 0
+                }
+                aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_FROM_CASTER => {
+                    aura_effect_affects_spell_like_cpp(
+                        class_options,
+                        difficulties,
+                        aura.spell_id,
+                        aura.difficulty_id,
+                        eff.effect_spell_class_mask,
+                        target_spell_id,
+                        target_difficulty_id,
+                    )
+                }
+                _ => false,
+            };
+            if !matches {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+        }
+    }
+    mult.max(0.0)
+}

@@ -575,7 +575,7 @@ impl WotlkAuraEffectSummaryLikeCpp {
     }
 }
 
-pub(super) fn resolve_spell_effects_for_wotlk_aura<'a>(
+pub(crate) fn resolve_spell_effects_for_wotlk_aura<'a>(
     store: &'a wow_data::SpellStore,
     spell_id: i32,
     difficulty_id: u8,

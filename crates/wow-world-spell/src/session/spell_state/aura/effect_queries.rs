@@ -74,10 +74,52 @@ impl SessionSpellState {
         effect: RepresentedAuraEffectLikeCpp,
     ) -> Option<f32> {
         hub.resolved_player_visible_auras_like_cpp().map(|auras| {
-            auras
+            let mut mult = auras
                 .values()
                 .filter(|aura| aura.represented_effect == Some(effect))
-                .fold(1.0, |acc, aura| acc * aura.represented_multiplier)
+                .fold(1.0_f32, |acc, aura| acc * aura.represented_multiplier);
+            // C++ `Player::HandleFall` (`Player.cpp:25945`):
+            // `GetTotalAuraMultiplier(SPELL_AURA_MODIFY_FALL_DAMAGE_PCT)` also resolves live
+            // DB2 `SPELL_AURA_MODIFY_FALL_DAMAGE_PCT` (`374`) runtime aura applications while
+            // skipping entries already counted via `represented_effect`.
+            if effect == RepresentedAuraEffectLikeCpp::ModifyFallDamagePct
+                && let Some(store) = hub.catalogs.spell_store()
+            {
+                let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+                for aura in auras.values() {
+                    if aura.represented_effect == Some(effect) {
+                        continue;
+                    }
+                    let Some(effects) = crate::aura_session::resolve_spell_effects_for_wotlk_aura(
+                        store,
+                        aura.spell_id,
+                        aura.difficulty_id,
+                        difficulties,
+                    ) else {
+                        continue;
+                    };
+                    for eff in effects {
+                        if eff.effect_aura
+                            != wow_data::spell::aura_types::SPELL_AURA_MODIFY_FALL_DAMAGE_PCT
+                        {
+                            continue;
+                        }
+                        if 1u32
+                            .checked_shl(eff.effect_index)
+                            .is_none_or(|bit| aura.effect_mask & bit == 0)
+                        {
+                            continue;
+                        }
+                        let amount = aura
+                            .represented_effect_amounts
+                            .iter()
+                            .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                            .map_or(eff.effect_base_points, |r| r.amount);
+                        mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+                    }
+                }
+            }
+            mult.max(0.0)
         })
     }
 

@@ -9,6 +9,42 @@
 /// C++ `SpellHitType::SPELL_HIT_TYPE_CRIT` (`SharedDefines.h:2798`).
 pub const SPELL_HIT_TYPE_CRIT_LIKE_CPP: i32 = 0x02;
 
+/// C++ `SpellMissInfo::SPELL_MISS_NONE` (`SharedDefines.h:2781`).
+pub const SPELL_MISS_NONE_LIKE_CPP: u8 = 0;
+
+/// C++ `SpellMissInfo::SPELL_MISS_MISS` (`SharedDefines.h:2782`).
+pub const SPELL_MISS_MISS_LIKE_CPP: u8 = 1;
+
+/// C++ `SpellMissInfo::SPELL_MISS_DEFLECT` (`SharedDefines.h:2790`).
+pub const SPELL_MISS_DEFLECT_LIKE_CPP: u8 = 9;
+
+/// C++ `CombatRating::CR_HIT_SPELL` (`Unit.h:312`).
+pub const CR_HIT_SPELL_LIKE_CPP: u32 = 7;
+
+/// C++ `Player::Player` / `Player::UpdateSpellHitChances` base player spell hit chance
+/// (`Player.cpp:160`, `StatSystem.cpp:755`).
+pub const PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP: f32 = 15.0;
+
+/// Outcome of C++ `WorldObject::MagicSpellHitResult` (`Object.cpp:2533-2607`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpellHitOutcomeLikeCpp {
+    Hit,
+    Miss,
+    Deflect,
+}
+
+impl SpellHitOutcomeLikeCpp {
+    /// Wire `SpellMissInfo` code (`SharedDefines.h:2779-2793`).
+    #[must_use]
+    pub const fn miss_info_code_like_cpp(self) -> u8 {
+        match self {
+            Self::Hit => SPELL_MISS_NONE_LIKE_CPP,
+            Self::Miss => SPELL_MISS_MISS_LIKE_CPP,
+            Self::Deflect => SPELL_MISS_DEFLECT_LIKE_CPP,
+        }
+    }
+}
+
 /// C++ `SPELL_SCHOOL_MASK_HOLY` (`SharedDefines.h`).
 pub const SPELL_SCHOOL_MASK_HOLY_LIKE_CPP: u32 = 0x02;
 
@@ -176,6 +212,98 @@ pub fn calc_spell_resisted_damage_with_roll_like_cpp(
     damage_resisted.max(0.0).min(damage as f32) as u32
 }
 
+/// C++ `WorldObject::MagicSpellHitResult` miss chance formula (`Object.cpp:2539-2589`).
+///
+/// Returns the miss chance percentage in `[0.0, 100.0]`.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn calculate_magic_spell_miss_chance_pct_like_cpp(
+    caster_level: u8,
+    victim_level: u8,
+    victim_is_player: bool,
+    caster_mod_spell_hit_chance: f32,
+    victim_mod_attacker_spell_hit_chance: i32,
+    no_attack_miss: bool,
+    always_hit: bool,
+) -> f32 {
+    if no_attack_miss {
+        return 0.0;
+    }
+    let lchance = if victim_is_player { 7 } else { 11 };
+    let level_diff = if caster_level == 0 {
+        0
+    } else {
+        i32::from(victim_level) - i32::from(caster_level)
+    };
+    let mut level_based_hit_diff = level_diff;
+    let mut mod_hit_chance = if level_based_hit_diff >= 0 {
+        let mut base = if !victim_is_player {
+            let v = 94 - 3 * level_based_hit_diff.min(3);
+            level_based_hit_diff -= 3;
+            v
+        } else {
+            let v = 96 - level_based_hit_diff.min(2);
+            level_based_hit_diff -= 2;
+            v
+        };
+        if level_based_hit_diff > 0 {
+            base -= lchance * level_based_hit_diff.min(7);
+        }
+        base
+    } else {
+        97 - level_based_hit_diff
+    };
+    if !always_hit {
+        mod_hit_chance = mod_hit_chance.saturating_add(victim_mod_attacker_spell_hit_chance);
+    }
+    let hit_chance = (mod_hit_chance as f32 + caster_mod_spell_hit_chance).clamp(0.0, 100.0);
+    100.0 - hit_chance
+}
+
+/// C++ `WorldObject::MagicSpellHitResult` roll (`Object.cpp:2591-2607`).
+///
+/// Rolls `roll_0_to_9999` (`0..=9999`) against spell miss chance and (when the
+/// victim is not `UNIT_STATE_CONTROLLED`) victim `SPELL_AURA_DEFLECT_SPELLS` (`287`).
+#[must_use]
+pub fn roll_magic_spell_hit_result_like_cpp(
+    miss_chance_pct: f32,
+    victim_deflect_spells_pct: i32,
+    victim_is_controlled: bool,
+    roll_0_to_9999: i32,
+) -> SpellHitOutcomeLikeCpp {
+    let tmp = (miss_chance_pct.max(0.0) * 100.0) as i32;
+    if tmp > 0 && roll_0_to_9999 < tmp {
+        return SpellHitOutcomeLikeCpp::Miss;
+    }
+    if !victim_is_controlled {
+        let deflect = victim_deflect_spells_pct.saturating_mul(100);
+        if deflect > 0 && roll_0_to_9999 < tmp.saturating_add(deflect) {
+            return SpellHitOutcomeLikeCpp::Deflect;
+        }
+    }
+    SpellHitOutcomeLikeCpp::Hit
+}
+
+/// C++ `Unit::SpellDamageBonusTaken` Sanctified Wrath damage-reduction bypass
+/// (`Unit.cpp:6845-6855`): when `taken_total_mod < 1.0`, each matching caster
+/// `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` effect sequentially reduces
+/// `damage_reduction = 1.0 - taken_total_mod` via `AddPct(damageReduction, -amount)`.
+#[must_use]
+pub fn apply_damage_reduction_bypass_like_cpp(
+    taken_total_mod: f32,
+    caster_ignore_target_resist_effects: &[i32],
+) -> f32 {
+    let clamped = taken_total_mod.max(0.0);
+    if clamped >= 1.0 || caster_ignore_target_resist_effects.is_empty() {
+        return clamped;
+    }
+    let mut damage_reduction = 1.0 - clamped;
+    for &amount in caster_ignore_target_resist_effects {
+        damage_reduction *= 1.0 - (amount as f32 / 100.0);
+    }
+    (1.0 - damage_reduction).max(0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,5 +367,98 @@ mod tests {
         assert!(roll_spell_reflect_like_cpp(100, 99.9));
         assert!(roll_spell_reflect_like_cpp(25, 24.9));
         assert!(!roll_spell_reflect_like_cpp(25, 25.0));
+    }
+
+    #[test]
+    fn magic_spell_hit_result_and_deflect_match_cpp() {
+        // Equal-level PvE player (15.0 base spell hit) has 0% miss (`94 + 15 -> 100`).
+        assert_eq!(
+            calculate_magic_spell_miss_chance_pct_like_cpp(
+                80,
+                80,
+                false,
+                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
+                0,
+                false,
+                false,
+            ),
+            0.0
+        );
+        // Boss +3 PvE (`94 - 9 + 15 = 100`) -> 0% miss; +4 (`94 - 9 - 11 + 15 = 89`) -> 11% miss.
+        assert_eq!(
+            calculate_magic_spell_miss_chance_pct_like_cpp(
+                80,
+                83,
+                false,
+                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
+                0,
+                false,
+                false,
+            ),
+            0.0
+        );
+        assert!(
+            (calculate_magic_spell_miss_chance_pct_like_cpp(
+                80,
+                84,
+                false,
+                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
+                0,
+                false,
+                false,
+            ) - 11.0)
+                .abs()
+                < 1e-4
+        );
+        // Victim `186` `-50` lowers hit to `94 - 50 + 15 = 59` -> 41% miss unless `always_hit`.
+        assert!(
+            (calculate_magic_spell_miss_chance_pct_like_cpp(
+                80,
+                80,
+                false,
+                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
+                -50,
+                false,
+                false,
+            ) - 41.0)
+                .abs()
+                < 1e-4
+        );
+        assert_eq!(
+            calculate_magic_spell_miss_chance_pct_like_cpp(
+                80,
+                80,
+                false,
+                PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP,
+                -50,
+                false,
+                true,
+            ),
+            0.0
+        );
+        // Deflect (`287`) triggers only when not controlled (`UNIT_STATE_CONTROLLED`).
+        assert_eq!(
+            roll_magic_spell_hit_result_like_cpp(10.0, 20, false, 999),
+            SpellHitOutcomeLikeCpp::Miss
+        );
+        assert_eq!(
+            roll_magic_spell_hit_result_like_cpp(10.0, 20, false, 1500),
+            SpellHitOutcomeLikeCpp::Deflect
+        );
+        assert_eq!(
+            roll_magic_spell_hit_result_like_cpp(10.0, 20, true, 1500),
+            SpellHitOutcomeLikeCpp::Hit
+        );
+        assert_eq!(SpellHitOutcomeLikeCpp::Miss.miss_info_code_like_cpp(), 1);
+        assert_eq!(SpellHitOutcomeLikeCpp::Deflect.miss_info_code_like_cpp(), 9);
+    }
+
+    #[test]
+    fn sanctified_wrath_damage_reduction_bypass_matches_cpp() {
+        // 50% damage reduction bypassed by 50% -> 25% remaining reduction (0.75 mult).
+        assert!((apply_damage_reduction_bypass_like_cpp(0.5, &[50]) - 0.75).abs() < 1e-5);
+        // 100% bypass restores full 1.0 multiplier; damage amplification (> 1.0) untouched.
+        assert!((apply_damage_reduction_bypass_like_cpp(0.25, &[100]) - 1.0).abs() < 1e-5);
+        assert!((apply_damage_reduction_bypass_like_cpp(1.25, &[50]) - 1.25).abs() < 1e-5);
     }
 }
