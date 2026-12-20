@@ -133,12 +133,16 @@ pub mod attributes {
     pub const SPELL_ATTR2_NO_SCHOOL_IMMUNITIES: u32 = 0x0400_0000;
     /// C++ `SPELL_ATTR2_CANT_CRIT` (`SharedDefines.h:534`).
     pub const SPELL_ATTR2_CANT_CRIT: u32 = 0x2000_0000;
+    /// C++ `SPELL_ATTR3_NO_AVOIDANCE` (`SharedDefines.h:548`).
+    pub const SPELL_ATTR3_NO_AVOIDANCE: u32 = 0x0000_0040;
     /// C++ `SPELL_ATTR3_NOT_A_PROC` (`SharedDefines.h:551`).
     pub const SPELL_ATTR3_NOT_A_PROC: u32 = 0x0000_0200;
     /// C++ `SPELL_ATTR3_SUPPRESS_CASTER_PROCS` (`SharedDefines.h:558`).
     pub const SPELL_ATTR3_SUPPRESS_CASTER_PROCS: u32 = 0x0001_0000;
     /// C++ `SPELL_ATTR3_SUPPRESS_TARGET_PROCS` (`SharedDefines.h:559`).
     pub const SPELL_ATTR3_SUPPRESS_TARGET_PROCS: u32 = 0x0002_0000;
+    /// C++ `SPELL_ATTR3_ALWAYS_HIT` (`SharedDefines.h:560`).
+    pub const SPELL_ATTR3_ALWAYS_HIT: u32 = 0x0004_0000;
     /// C++ `SPELL_ATTR3_TREAT_AS_PERIODIC` (`SharedDefines.h:567`).
     pub const SPELL_ATTR3_TREAT_AS_PERIODIC: u32 = 0x0200_0000;
     /// C++ `SPELL_ATTR3_CAN_PROC_FROM_PROCS` (`SharedDefines.h`).
@@ -161,6 +165,8 @@ pub mod attributes {
     pub const SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE: u32 = 0x0040_0000;
     /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
     pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
+    /// C++ `SPELL_ATTR7_NO_ATTACK_MISS` (`SharedDefines.h:715`).
+    pub const SPELL_ATTR7_NO_ATTACK_MISS: u32 = 0x0200_0000;
     /// C++ `SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS` (`SharedDefines.h:720`).
     pub const SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS: u32 = 0x4000_0000;
     /// C++ `SPELL_ATTR8_TARGET_PROCS_ON_CASTER` (`SharedDefines.h:741`).
