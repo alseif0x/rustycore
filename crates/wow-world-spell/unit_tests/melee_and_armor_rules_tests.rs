@@ -365,3 +365,214 @@ fn armor_reduction_matches_calc_armor_reduced_damage_like_cpp() {
         );
     }
 }
+
+#[test]
+fn melee_damage_taken_cheat_death_45182_reduces_white_swings_like_cpp() {
+    use wow_data::spell::aura_types::SPELL_AURA_DUMMY;
+
+    let attacker = ObjectGuid::create_player(1, 94);
+    let victim = ObjectGuid::create_player(1, 95);
+    let effects = [
+        Effect {
+            slot: 0,
+            spell_id: 45_182,
+            caster_guid: victim,
+            aura_type: SPELL_AURA_DUMMY,
+            misc_value: 0,
+            misc_value_b: 0,
+            amount: -90,
+        },
+        // Non-45182 dummy aura must not reduce melee damage taken.
+        Effect {
+            slot: 1,
+            spell_id: 99_999,
+            caster_guid: victim,
+            aura_type: SPELL_AURA_DUMMY,
+            misc_value: 0,
+            misc_value_b: 0,
+            amount: -50,
+        },
+    ];
+    let taken = melee_damage_taken_flat_pct_like_cpp(&effects, &[], attacker, 0x01);
+    assert!((taken.pct - 0.1).abs() < 1e-6, "expected 0.1, got {}", taken.pct);
+    assert_eq!(melee_damage_taken_apply_like_cpp(taken, 1_000), 100);
+}
+
+#[test]
+fn victim_melee_spell_damage_taken_covers_melee_ranged_shred_bleed_dot_cheat_death_and_bypass_like_cpp()
+{
+    use crate::aura_session::{
+        apply_melee_damage_bonus_taken_like_cpp, victim_melee_spell_damage_taken_like_cpp,
+    };
+    use wow_data::spell::aura_types::{
+        SPELL_AURA_DUMMY, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, SPELL_AURA_MOD_DAMAGE_TAKEN,
+        SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN,
+        SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN,
+        SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT,
+        SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER,
+    };
+    use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
+    use wow_data::{SpellClassOptionsEntry, SpellClassOptionsStore, SpellEffectInfo, SpellInfo};
+    use wow_entities::AuraApplicationLikeCpp;
+
+    let caster = ObjectGuid::create_player(1, 201);
+    let other_caster = ObjectGuid::create_player(1, 202);
+    let victim = ObjectGuid::create_player(1, 203);
+
+    let mk_spell = |id: i32, aura_type: i32, bp: i32, misc1: i32| SpellInfo {
+        spell_id: id,
+        cast_time_ms: 0,
+        cooldown_ms: 0,
+        recovery_time_ms: 0,
+        effect_type: SPELL_EFFECT_APPLY_AURA,
+        effect_base_points: bp,
+        effect_bonus_coefficient: 0.0,
+        aura_type: Some(aura_type),
+        display_flags: 0,
+        requires_spell_focus: 0,
+        power_costs: Vec::new(),
+        effects: vec![SpellEffectInfo {
+            effect_index: 0,
+            effect: SPELL_EFFECT_APPLY_AURA,
+            effect_aura: aura_type,
+            effect_base_points: bp,
+            effect_misc_value_1: misc1,
+            ..Default::default()
+        }],
+    };
+    let mk_aura = |slot: u8, spell_id: i32, caster_guid: ObjectGuid| AuraApplicationLikeCpp {
+        spell_id,
+        difficulty_id: 0,
+        caster_guid,
+        slot,
+        duration_total: 60_000,
+        duration_remaining: 60_000,
+        stack_count: 1,
+        aura_flags: 0,
+        effect_mask: 0b1,
+        aura_interrupt_flags: 0,
+        aura_interrupt_flags2: 0,
+        represented_effect: None,
+        represented_amount: 0,
+        represented_effect_amounts: Vec::new(),
+        represented_misc_value: None,
+        represented_multiplier: 1.0,
+        applied_at: std::time::Instant::now(),
+    };
+
+    let mut store = wow_data::SpellStore::new();
+    store.insert(1001, mk_spell(1001, SPELL_AURA_MOD_DAMAGE_TAKEN, 20, 0x01));
+    store.insert(1002, mk_spell(1002, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN, 30, 0));
+    store.insert(1003, mk_spell(1003, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, 40, 0));
+    store.insert(1004, mk_spell(1004, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -50, 0x01));
+    store.insert(1005, mk_spell(1005, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, 20, 0));
+    store.insert(1006, mk_spell(1006, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 50, 0));
+    store.insert(
+        1007,
+        mk_spell(1007, SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER, 25, 0x01),
+    );
+    store.insert(
+        1008,
+        mk_spell(1008, SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT, 30, 15),
+    );
+    store.insert(
+        1009,
+        mk_spell(1009, SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN, 10, 0x01),
+    );
+    store.insert(45_182, mk_spell(45_182, SPELL_AURA_DUMMY, -90, 0));
+
+    let class_options = SpellClassOptionsStore::from_entries([SpellClassOptionsEntry {
+        id: 1,
+        spell_id: 5221, // Shred
+        modal_next_spell: 0,
+        spell_class_set: 7, // SPELLFAMILY_DRUID
+        spell_class_mask: [0x0000_8000, 0, 0, 0],
+    }]);
+
+    // 1. Melee direct hit: flat 14 (+20) + 125 (+30) = +50 (ignores ranged 113);
+    // pct 87 (0.5) * 126 (1.2) * caster-matched 270 (1.25) = 0.75 (ignores 114, other-caster 270, 295).
+    let mut victim_auras = wow_entities::AuraSubsystem::default();
+    for aura in [
+        mk_aura(0, 1001, victim),
+        mk_aura(1, 1002, victim),
+        mk_aura(2, 1003, victim),
+        mk_aura(3, 1004, victim),
+        mk_aura(4, 1005, victim),
+        mk_aura(5, 1006, victim),
+        mk_aura(6, 1007, caster),
+        mk_aura(7, 1007, other_caster),
+        mk_aura(8, 1009, victim),
+    ] {
+        victim_auras.insert_runtime_application_like_cpp(aura);
+    }
+    let (flat, pct) = victim_melee_spell_damage_taken_like_cpp(
+        &victim_auras,
+        Some(&store),
+        None,
+        Some(&class_options),
+        caster,
+        0x01,
+        9999,
+        0,
+        0,
+        false,
+        false,
+        &[],
+    );
+    assert_eq!(flat, 50);
+    assert!((pct - 0.75).abs() < 1e-5, "expected 0.75, got {pct}");
+    assert_eq!(apply_melee_damage_bonus_taken_like_cpp(150, flat, pct), 150);
+
+    // 2. Ranged direct hit: flat 14 (+20) + 113 (+40) = +60; pct 87 (0.5) * 114 (1.5) * 270 (1.25) = 0.9375.
+    let (flat_r, pct_r) = victim_melee_spell_damage_taken_like_cpp(
+        &victim_auras,
+        Some(&store),
+        None,
+        Some(&class_options),
+        caster,
+        0x01,
+        9999,
+        0,
+        0,
+        true,
+        false,
+        &[],
+    );
+    assert_eq!(flat_r, 60);
+    assert!((pct_r - 0.9375).abs() < 1e-5, "expected 0.9375, got {pct_r}");
+
+    // 3. Druid Shred injects MECHANIC_BLEED (15) -> picks up 255 (+30%), and is_dot picks up 295 (+10%),
+    // while Cheat Death 45182 multiplies by 0.1 and Sanctified Wrath 123 (+50% bypass) halves the total
+    // damage reduction `1.0 - TakenTotalMod` at the end of `MeleeDamageBonusTaken` (`Unit.cpp:7758-7773`).
+    let mut shred_victim_auras = wow_entities::AuraSubsystem::default();
+    for aura in [
+        mk_aura(0, 1004, victim),   // -50% taken (0.5)
+        mk_aura(1, 1008, victim),   // +30% bleed taken (1.3)
+        mk_aura(2, 1009, victim),   // +10% periodic taken (1.1)
+        mk_aura(3, 45_182, victim), // -90% Cheat Death (0.1)
+    ] {
+        shred_victim_auras.insert_runtime_application_like_cpp(aura);
+    }
+    let (flat_s, pct_s) = victim_melee_spell_damage_taken_like_cpp(
+        &shred_victim_auras,
+        Some(&store),
+        None,
+        Some(&class_options),
+        caster,
+        0x01,
+        5221,
+        0,
+        0,
+        false,
+        true,
+        &[50],
+    );
+    assert_eq!(flat_s, 0);
+    let raw_pct: f32 = 0.5 * 1.3 * 1.1 * 0.1;
+    let expected_pct = 1.0 - (1.0 - raw_pct) * 0.5;
+    assert!(
+        (pct_s - expected_pct).abs() < 1e-5,
+        "expected {expected_pct}, got {pct_s}"
+    );
+    assert_eq!(apply_melee_damage_bonus_taken_like_cpp(100, -150, 2.0), 0);
+}

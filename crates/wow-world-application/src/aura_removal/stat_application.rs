@@ -4,9 +4,20 @@ use super::AuraRemovalCxLikeCpp;
 use wow_data::player::PlayerDamagePctOperation;
 use wow_world_core::session::PlayerStatApplicationCause;
 
+/// Instant current-HP and current-mana shift plan for max-HP / max-power auras
+/// (`SpellAuraEffects.cpp:3875-4003, 4085-4127`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct AuraVitalShiftPlanLikeCpp {
+    pub flat_health_delta: i32,
+    pub preserve_health_pct: bool,
+    pub shift_mana_by_max_delta: bool,
+    pub affects_vitals: bool,
+}
+
 pub(super) struct AuraStatApplication {
     pub cause: Option<PlayerStatApplicationCause>,
     pub total_stat_percentage_effects: Vec<(u32, i32, i32, i32)>,
+    pub vital_shift: AuraVitalShiftPlanLikeCpp,
 }
 
 pub(super) fn select_aura_stat_application(
@@ -100,6 +111,7 @@ fn select_aura_stat_application_from_effects<'a>(
     let mut stat_mask = 0_u8;
     let mut damage_pct_operation = None;
     let mut preserves_health_pct = false;
+    let mut vital_shift = AuraVitalShiftPlanLikeCpp::default();
     let mut total_stat_percentage_effects = Vec::new();
 
     for effect in effects {
@@ -160,6 +172,41 @@ fn select_aura_stat_application_from_effects<'a>(
                 }
                 None
             }
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_HEALTH
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2 => {
+                vital_shift.flat_health_delta = vital_shift
+                    .flat_health_delta
+                    .saturating_add(effect.calc_value_no_caster_like_cpp());
+                vital_shift.affects_vitals = true;
+                None
+            }
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT2 => {
+                vital_shift.preserve_health_pct = true;
+                vital_shift.affects_vitals = true;
+                None
+            }
+            wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_HEALTH_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_BASE_MANA_PCT => {
+                vital_shift.affects_vitals = true;
+                None
+            }
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_ENERGY
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_POWER => {
+                if effect.effect_misc_value_1 == wow_constants::PowerType::Mana as i32 {
+                    vital_shift.affects_vitals = true;
+                }
+                None
+            }
+            wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_ENERGY_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_POWER_PCT => {
+                if effect.effect_misc_value_1 == wow_constants::PowerType::Mana as i32 {
+                    vital_shift.shift_mana_by_max_delta = true;
+                    vital_shift.affects_vitals = true;
+                }
+                None
+            }
             _ => None,
         };
 
@@ -175,7 +222,7 @@ fn select_aura_stat_application_from_effects<'a>(
     let cause = if has_stat_aura {
         Some(PlayerStatApplicationCause::StatAura {
             stat_mask: if includes_all_stats { 0 } else { stat_mask },
-            preserve_health_pct: preserves_health_pct,
+            preserve_health_pct: preserves_health_pct || vital_shift.preserve_health_pct,
             damage_pct_operation: damage_pct_operation
                 .unwrap_or(PlayerDamagePctOperation::PreserveOffhand),
         })
@@ -192,6 +239,7 @@ fn select_aura_stat_application_from_effects<'a>(
     Ok(Some(AuraStatApplication {
         cause,
         total_stat_percentage_effects,
+        vital_shift,
     }))
 }
 

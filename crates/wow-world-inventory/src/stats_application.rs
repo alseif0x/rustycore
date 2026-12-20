@@ -401,10 +401,46 @@ impl CharacterStatsApplicationCxLikeCpp<'_> {
         preserve_health_pct: bool,
         damage_pct_operation: PlayerDamagePctOperation,
     ) {
+        self.send_aura_stat_and_vital_update_like_cpp(
+            preserve_health_pct,
+            0,
+            false,
+            damage_pct_operation,
+        );
+    }
+
+    /// Recalculate derived player stats after a stat/vital aura apply or remove, applying
+    /// exact C++ 3.4.3 instant current-HP and current-mana shifts:
+    /// - `HandleAuraModIncreaseHealth` (`34`/`230`/`250`, `SpellAuraEffects.cpp:3882-3889`):
+    ///   shift current HP by `flat_health_delta` while alive (clamped `[1, new_max_health]`,
+    ///   never killing the player on negative delta).
+    /// - `HandleAuraModIncreaseHealthPercent` (`133`/`145`, `SpellAuraEffects.cpp:3972-3986`):
+    ///   preserve pre-recalc HP percentage (`max(CalculatePct(new_max, pct), 1)` while alive).
+    /// - `HandleAuraModIncreaseEnergyPercent` (`132`, `:3959-3961`) &
+    ///   `HandleAuraModMaxPowerPct` (`178`, `:4124-4126`): shift current mana by
+    ///   `new_max_mana - old_max_mana` (clamped `[0, new_max_mana]`).
+    pub fn send_aura_stat_and_vital_update_like_cpp(
+        &mut self,
+        preserve_health_pct: bool,
+        flat_health_delta: i32,
+        shift_mana_by_max_delta: bool,
+        damage_pct_operation: PlayerDamagePctOperation,
+    ) {
+        use wow_constants::PowerType;
+
         let Some((health_before, max_health_before, _)) =
             self.player.resolved_player_vitals_like_cpp()
         else {
             return;
+        };
+        let mana_before = if shift_mana_by_max_delta
+            && primary_power_type_for_player_class_like_cpp(self.player.player_class_like_cpp())
+                == PowerType::Mana
+        {
+            self.player
+                .canonical_player_power_snapshot_like_cpp(PowerType::Mana)
+        } else {
+            None
         };
         let max_health_before = max_health_before.max(1);
         let zero_health = health_before == 0;
@@ -414,15 +450,34 @@ impl CharacterStatsApplicationCxLikeCpp<'_> {
             return;
         };
 
-        if preserve_health_pct {
-            let max_health_after = max_health_u32_like_cpp(changes.max_health);
+        let max_health_after = max_health_u32_like_cpp(changes.max_health);
+        if flat_health_delta != 0 && !zero_health {
+            let shifted = (i64::from(health_before) + i64::from(flat_health_delta))
+                .clamp(1, i64::from(max_health_after.max(1))) as u32;
+            let _ = self
+                .player
+                .sync_canonical_player_health_like_cpp(shifted, max_health_after);
+            changes.health = i64::from(shifted);
+        } else if preserve_health_pct {
             let health_pct = health_before as f32 * 100.0 / max_health_before as f32;
             let restored = (max_health_after as f32 * health_pct / 100.0) as u32;
-            let restored = restored.max(if zero_health { 0 } else { 1 });
+            let restored = restored.max(if zero_health { 0 } else { 1 }).min(max_health_after);
             let _ = self
                 .player
                 .sync_canonical_player_health_like_cpp(restored, max_health_after);
             changes.health = i64::from(restored);
+        }
+
+        if let Some((old_mana, old_max_mana)) = mana_before {
+            let delta = changes.max_power0.saturating_sub(old_max_mana);
+            let shifted_mana = old_mana.saturating_add(delta).clamp(0, changes.max_power0);
+            let _ = self.player.sync_canonical_player_primary_power_like_cpp(
+                PowerType::Mana,
+                shifted_mana,
+                changes.max_power0,
+                changes.base_mana,
+            );
+            changes.power0 = shifted_mana;
         }
 
         let update = wow_packet::packets::update::UpdateObject::player_stat_update(

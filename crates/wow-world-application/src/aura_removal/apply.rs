@@ -54,6 +54,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         // and `Unit::IsHighestExclusiveAura` / `SpellMgr::CheckSpellGroupStackRules`
         // (`Unit.cpp:13356-13395`) for non-selected-lifetime player auras.
         let mut refreshed_slot_and_stacks: Option<(u8, u8)> = None;
+        let mut refreshed_prev_stacks: u8 = 0;
         if !selected_lifetime
             && let Some(visible_auras) = self.player.visible_auras_snapshot_like_cpp()
         {
@@ -61,6 +62,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 .values()
                 .find(|aura| aura.spell_id == spell_id && aura.caster_guid == caster_guid)
             {
+                refreshed_prev_stacks = existing.stack_count.max(1);
                 let max_stacks = u32::try_from(spell_id)
                     .ok()
                     .and_then(|id| {
@@ -195,18 +197,24 @@ impl AuraRemovalCxLikeCpp<'_> {
         let stat_cause = stat_application
             .as_ref()
             .and_then(|selection| selection.cause);
+        let vital_shift = stat_application
+            .as_ref()
+            .map_or_else(Default::default, |selection| selection.vital_shift);
         if required_sickness && self.player.is_logged_in_like_cpp() {
             self.preflight_selected_sickness_stats()?;
         }
-        let preserve_health_pct = matches!(
-            stat_cause,
-            Some(
-                wow_world_core::session::PlayerStatApplicationCause::StatAura {
-                    preserve_health_pct: true,
-                    ..
-                }
-            )
-        );
+        let preserve_health_pct = vital_shift.preserve_health_pct
+            || matches!(
+                stat_cause,
+                Some(
+                    wow_world_core::session::PlayerStatApplicationCause::StatAura {
+                        preserve_health_pct: true,
+                        ..
+                    }
+                )
+            );
+        let stack_delta = i32::from(stack_count) - i32::from(refreshed_prev_stacks);
+        let flat_health_delta = vital_shift.flat_health_delta.saturating_mul(stack_delta);
         let first_total_stat_percentage = total_stat_percentage_effects.first().copied();
         let (
             represented_effect,
@@ -312,8 +320,14 @@ impl AuraRemovalCxLikeCpp<'_> {
         // has not created yet. Selected sickness and dead/continued Players
         // update the canonical VALUES snapshot; unrelated Alive auras preserve
         // the established immediate stat packet.
-        if let Some(cause) = stat_cause.filter(|_| self.player.is_logged_in_like_cpp()) {
-            let use_values_application = self.stat_application_uses_values(required_sickness);
+        if self.player.is_logged_in_like_cpp() && (stat_cause.is_some() || vital_shift.affects_vitals)
+        {
+            let use_values_application =
+                stat_cause.is_some() && self.stat_application_uses_values(required_sickness);
+            let damage_pct_op = stat_cause.map_or(
+                wow_data::player::PlayerDamagePctOperation::PreserveOffhand,
+                |c| c.damage_pct_operation(),
+            );
             let player = self.stats.reborrow_like_cpp(
                 &self.player,
                 #[cfg(any(test, feature = "test-fixtures"))]
@@ -324,13 +338,15 @@ impl AuraRemovalCxLikeCpp<'_> {
                 &*self.inventory,
                 self.player.packet_publication_like_cpp(),
             );
-            if use_values_application {
+            if let Some(cause) = stat_cause.filter(|_| use_values_application) {
                 if stats.apply_stats_for_values(cause).is_none() {
                     #[cfg(any(test, feature = "test-fixtures"))]
                     if self.player.player_handle_absent_like_cpp() {
-                        stats.send_total_stat_percentage_update_like_cpp(
+                        stats.send_aura_stat_and_vital_update_like_cpp(
                             preserve_health_pct,
-                            cause.damage_pct_operation(),
+                            flat_health_delta,
+                            vital_shift.shift_mana_by_max_delta,
+                            damage_pct_op,
                         );
                     } else {
                         return Err("Unable to apply calculated Player stats");
@@ -339,9 +355,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                     return Err("Unable to apply calculated Player stats");
                 }
             } else {
-                stats.send_total_stat_percentage_update_like_cpp(
+                stats.send_aura_stat_and_vital_update_like_cpp(
                     preserve_health_pct,
-                    cause.damage_pct_operation(),
+                    flat_health_delta,
+                    vital_shift.shift_mana_by_max_delta,
+                    damage_pct_op,
                 );
             }
         }
