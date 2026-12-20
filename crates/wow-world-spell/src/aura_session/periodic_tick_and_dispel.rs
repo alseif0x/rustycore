@@ -89,51 +89,110 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             } else {
                 Vec::new()
             };
-            let taken_mult = if tick.target_is_player {
-                host.core()
-                    .canonical_player_snapshot_like_cpp(|player| {
-                        crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
-                            &player.unit().subsystems().auras,
-                            spell_store.as_deref(),
-                            difficulties.as_deref(),
-                            class_options.as_deref(),
-                            tick.caster_guid,
-                            school_mask_u32,
-                            tick.spell_id,
-                            difficulty,
-                            mechanic_mask,
-                            ignore_dmg_taken_mods,
-                            true,
-                            &caster_ignore_resist,
-                        )
-                    })
-                    .unwrap_or(1.0)
+            let dmg_class = spell_store.as_deref().and_then(|store| {
+                store.spell_dmg_class_for_difficulty_like_cpp(
+                    tick.spell_id,
+                    difficulty,
+                    difficulties.as_deref(),
+                )
+            });
+            let is_melee_or_ranged_dot = matches!(
+                dmg_class,
+                Some(
+                    crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
+                        | crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP
+                )
+            );
+            let is_ranged_dot =
+                dmg_class == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+            let modified_u32 = if is_melee_or_ranged_dot {
+                let (flat, mult) = if tick.target_is_player {
+                    host.core()
+                        .canonical_player_snapshot_like_cpp(|player| {
+                            crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
+                                &player.unit().subsystems().auras,
+                                spell_store.as_deref(),
+                                difficulties.as_deref(),
+                                class_options.as_deref(),
+                                tick.caster_guid,
+                                school_mask_u32,
+                                tick.spell_id,
+                                difficulty,
+                                mechanic_mask,
+                                is_ranged_dot,
+                                true,
+                                &caster_ignore_resist,
+                            )
+                        })
+                        .unwrap_or((0, 1.0))
+                } else {
+                    host.core()
+                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                            crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
+                                &creature.unit().subsystems().auras,
+                                spell_store.as_deref(),
+                                difficulties.as_deref(),
+                                class_options.as_deref(),
+                                tick.caster_guid,
+                                school_mask_u32,
+                                tick.spell_id,
+                                difficulty,
+                                mechanic_mask,
+                                is_ranged_dot,
+                                true,
+                                &caster_ignore_resist,
+                            )
+                        })
+                        .unwrap_or((0, 1.0))
+                };
+                crate::aura_session::apply_melee_damage_bonus_taken_like_cpp(raw_u32, flat, mult)
             } else {
-                host.core()
-                    .with_represented_creature_like_cpp(tick.target_guid, |creature| {
-                        crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
-                            &creature.unit().subsystems().auras,
-                            spell_store.as_deref(),
-                            difficulties.as_deref(),
-                            class_options.as_deref(),
-                            tick.caster_guid,
-                            school_mask_u32,
-                            tick.spell_id,
-                            difficulty,
-                            mechanic_mask,
-                            ignore_dmg_taken_mods,
-                            true,
-                            &caster_ignore_resist,
-                        )
-                    })
-                    .unwrap_or(1.0)
-            };
-            let modified_u32 = if (taken_mult - 1.0).abs() > 1e-5 {
-                // C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6856-6857`) uses `f32`
-                // (`float tmpDamage = pdamage * TakenTotalMod; return int32(std::max(tmpDamage, 0.0f));`).
-                ((raw_u32 as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32
-            } else {
-                raw_u32
+                let taken_mult = if tick.target_is_player {
+                    host.core()
+                        .canonical_player_snapshot_like_cpp(|player| {
+                            crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                                &player.unit().subsystems().auras,
+                                spell_store.as_deref(),
+                                difficulties.as_deref(),
+                                class_options.as_deref(),
+                                tick.caster_guid,
+                                school_mask_u32,
+                                tick.spell_id,
+                                difficulty,
+                                mechanic_mask,
+                                ignore_dmg_taken_mods,
+                                true,
+                                &caster_ignore_resist,
+                            )
+                        })
+                        .unwrap_or(1.0)
+                } else {
+                    host.core()
+                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                            crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                                &creature.unit().subsystems().auras,
+                                spell_store.as_deref(),
+                                difficulties.as_deref(),
+                                class_options.as_deref(),
+                                tick.caster_guid,
+                                school_mask_u32,
+                                tick.spell_id,
+                                difficulty,
+                                mechanic_mask,
+                                ignore_dmg_taken_mods,
+                                true,
+                                &caster_ignore_resist,
+                            )
+                        })
+                        .unwrap_or(1.0)
+                };
+                if (taken_mult - 1.0).abs() > 1e-5 {
+                    // C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6856-6857`) uses `f32`
+                    // (`float tmpDamage = pdamage * TakenTotalMod; return int32(std::max(tmpDamage, 0.0f));`).
+                    ((raw_u32 as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32
+                } else {
+                    raw_u32
+                }
             };
             let (post_absorb_u32, absorbed_u32) = apply_periodic_damage_absorb_like_cpp(
                 host,

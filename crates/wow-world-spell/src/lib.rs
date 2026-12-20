@@ -87,7 +87,8 @@ pub use aura_session::{
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
     SpellHitCheckInputsLikeCpp, WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp,
-    aura_phase_ids_like_cpp, collect_crit_chance_versus_target_health_auras_like_cpp,
+    apply_melee_damage_bonus_taken_like_cpp, aura_phase_ids_like_cpp,
+    collect_crit_chance_versus_target_health_auras_like_cpp,
     collect_ignore_target_resist_amounts_like_cpp,
     crit_chance_for_caster_with_abilities_like_cpp, eval_crit_chance_versus_target_health_like_cpp,
     evaluate_spell_hit_result_like_cpp, player_flat_cooldown_mod_ms_like_cpp,
@@ -96,7 +97,7 @@ pub use aura_session::{
     victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
     victim_damage_percent_taken_multiplier_including_runtime_like_cpp,
     victim_mechanic_damage_taken_multiplier_like_cpp, victim_mechanic_resist_chance_like_cpp,
-    victim_periodic_damage_taken_multiplier_like_cpp,
+    victim_melee_spell_damage_taken_like_cpp, victim_periodic_damage_taken_multiplier_like_cpp,
     victim_spell_damage_taken_multiplier_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]

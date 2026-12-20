@@ -360,6 +360,233 @@ pub fn victim_spell_damage_taken_multiplier_like_cpp(
     mult.max(0.0)
 }
 
+/// C++ `SPELLFAMILY_DRUID = 7` (`SharedDefines.h`) and Shred/Maul family flag `0x00008800`
+/// (`Unit.cpp:7712-7713`: "Effects which increase Bleed damage also increase Shred damage").
+const SPELLFAMILY_DRUID_LIKE_CPP: u8 = 7;
+const DRUID_SHRED_MAUL_FAMILY_FLAG0_LIKE_CPP: u32 = 0x0000_8800;
+const MECHANIC_BLEED_LIKE_CPP: u32 = 15;
+/// C++ Rogue Cheat Death proc aura (`Unit.cpp:7741`: `GetAuraEffect(45182, EFFECT_0)`).
+const SPELL_ROGUE_CHEAT_DEATH_AURA_LIKE_CPP: i32 = 45182;
+
+fn victim_unmasked_multiplier_including_runtime_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    aura_type: i32,
+) -> f32 {
+    let mut mult = 1.0_f32;
+    let applied_entries = victim_auras.applied_aura_types.get(&aura_type);
+    if let Some(list) = applied_entries {
+        for applied in list {
+            let amount = victim_auras
+                .applied_aura_amounts
+                .get(applied)
+                .copied()
+                .unwrap_or(0);
+            mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+        }
+    }
+    let Some(store) = store else {
+        return mult.max(0.0);
+    };
+    for (&slot, aura) in victim_auras.runtime_applications_like_cpp() {
+        let already_applied = applied_entries.is_some_and(|list| {
+            list.iter()
+                .any(|a| a.slot == slot && a.spell_id == aura.spell_id as u32)
+        });
+        if already_applied {
+            continue;
+        }
+        let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) else {
+            continue;
+        };
+        for eff in effects {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            mult *= (1.0 + amount as f32 / 100.0).max(0.0);
+        }
+    }
+    mult.max(0.0)
+}
+
+fn victim_cheat_death_45182_amount_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+) -> Option<i32> {
+    for aura in victim_auras.runtime_applications_like_cpp().values() {
+        if aura.spell_id != SPELL_ROGUE_CHEAT_DEATH_AURA_LIKE_CPP || (aura.effect_mask & 1) == 0 {
+            continue;
+        }
+        if let Some(rep) = aura
+            .represented_effect_amounts
+            .iter()
+            .find(|r| r.effect_index == 0)
+        {
+            return Some(rep.amount);
+        }
+        if let Some(store) = store
+            && let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+                store,
+                aura.spell_id,
+                aura.difficulty_id,
+                difficulties,
+            )
+            && let Some(eff0) = effects.into_iter().find(|e| e.effect_index == 0)
+        {
+            return Some(eff0.effect_base_points);
+        }
+    }
+    for list in victim_auras.applied_aura_types.values() {
+        if let Some(applied) = list
+            .iter()
+            .find(|a| a.spell_id == SPELL_ROGUE_CHEAT_DEATH_AURA_LIKE_CPP as u32)
+        {
+            return victim_auras.applied_aura_amounts.get(applied).copied();
+        }
+    }
+    None
+}
+
+/// Full C++ 3.4.3 `Unit::MeleeDamageBonusTaken` (`Unit.cpp:7670-7777`) for melee & ranged
+/// special attacks and periodic bleeds (`spellProto != nullptr`):
+/// - Flat (`TakenFlatBenefit`): `SPELL_AURA_MOD_DAMAGE_TAKEN` (`14`, school-masked) +
+///   `SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN` (`113`, ranged) or
+///   `SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN` (`125`, melee).
+/// - Pct (`TakenTotalMod`): `87` (`MOD_DAMAGE_PERCENT_TAKEN`, NOT gated by
+///   `ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS`), caster-filtered `270` & `271`, `255`
+///   (`MOD_MECHANIC_DAMAGE_TAKEN_PERCENT`, adding `MECHANIC_BLEED` for Druid Shred/Maul
+///   `SpellFamilyFlags[0] & 0x00008800`), `295` (`MOD_PERIODIC_DAMAGE_TAKEN` when `is_dot`),
+///   Cheat Death (`45182` `EFFECT_0`), `114` (ranged) or `126` (melee), and Sanctified Wrath
+///   (`123`) damage-reduction bypass.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn victim_melee_spell_damage_taken_like_cpp(
+    victim_auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    class_options: Option<&SpellClassOptionsStore>,
+    caster_guid: ObjectGuid,
+    school_mask: u32,
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+    mechanic_mask: u64,
+    is_ranged: bool,
+    is_dot: bool,
+    caster_ignore_target_resist_effects: &[i32],
+) -> (i32, f32) {
+    let flat_school = total_aura_modifier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        aura_types::SPELL_AURA_MOD_DAMAGE_TAKEN,
+        Some(school_mask),
+    );
+    let flat_attack = total_aura_modifier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        if is_ranged {
+            aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN
+        } else {
+            aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN
+        },
+        None,
+    );
+    let flat = flat_school.saturating_add(flat_attack);
+
+    let mut effective_mechanic_mask = mechanic_mask;
+    if target_spell_id > 0
+        && let Some(opts) =
+            class_options.and_then(|s| s.entry_for_spell_like_cpp(target_spell_id as u32))
+        && opts.spell_class_set == SPELLFAMILY_DRUID_LIKE_CPP
+        && (opts.spell_class_mask[0] & DRUID_SHRED_MAUL_FAMILY_FLAG0_LIKE_CPP) != 0
+    {
+        effective_mechanic_mask |= 1_u64 << MECHANIC_BLEED_LIKE_CPP;
+    }
+
+    let mut mult = victim_damage_percent_taken_multiplier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        school_mask,
+    );
+    mult *= victim_caster_filtered_spell_damage_taken_multiplier_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        class_options,
+        caster_guid,
+        school_mask,
+        target_spell_id,
+        target_difficulty_id,
+    );
+    mult *= victim_mechanic_damage_taken_multiplier_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        effective_mechanic_mask,
+    );
+    if is_dot {
+        mult *= victim_periodic_damage_taken_multiplier_like_cpp(
+            victim_auras,
+            store,
+            difficulties,
+            school_mask,
+        );
+    }
+    if let Some(cheat_death_amt) =
+        victim_cheat_death_45182_amount_like_cpp(victim_auras, store, difficulties)
+    {
+        mult *= (1.0 + cheat_death_amt as f32 / 100.0).max(0.0);
+    }
+    mult *= victim_unmasked_multiplier_including_runtime_like_cpp(
+        victim_auras,
+        store,
+        difficulties,
+        if is_ranged {
+            aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT
+        } else {
+            aura_types::SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT
+        },
+    );
+    if !caster_ignore_target_resist_effects.is_empty() {
+        mult = apply_damage_reduction_bypass_like_cpp(mult, caster_ignore_target_resist_effects);
+    }
+    (flat, mult.max(0.0))
+}
+
+/// Apply `(TakenFlatBenefit, TakenTotalMod)` using exact C++ `Unit::MeleeDamageBonusTaken`
+/// (`Unit.cpp:7672, 7685-7686, 7775-7776`) `f32` truncation and negative-flat early zero.
+#[must_use]
+pub fn apply_melee_damage_bonus_taken_like_cpp(raw_damage: u32, flat: i32, pct: f32) -> u32 {
+    if raw_damage == 0 {
+        return 0;
+    }
+    if flat < 0 && i64::from(raw_damage) < -i64::from(flat) {
+        return 0;
+    }
+    let with_flat = i64::from(raw_damage) + i64::from(flat);
+    ((with_flat as f32) * pct).clamp(0.0, u32::MAX as f32) as u32
+}
+
 /// Inputs for C++ `WorldObject::SpellHitResult` (`Object.cpp:2656-2669`) routing between
 /// `SPELL_DAMAGE_CLASS_NONE`, `Unit::MeleeSpellHitResult`, and `WorldObject::MagicSpellHitResult`.
 #[derive(Debug, Clone, Copy)]

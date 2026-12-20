@@ -64,10 +64,11 @@ pub use power_cost_auras::{
     victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
 };
 pub use spell_damage_auras::{
-    SpellHitCheckInputsLikeCpp, evaluate_spell_hit_result_like_cpp,
+    SpellHitCheckInputsLikeCpp, apply_melee_damage_bonus_taken_like_cpp,
+    evaluate_spell_hit_result_like_cpp,
     victim_damage_percent_taken_multiplier_including_runtime_like_cpp,
     victim_mechanic_damage_taken_multiplier_like_cpp, victim_mechanic_resist_chance_like_cpp,
-    victim_periodic_damage_taken_multiplier_like_cpp,
+    victim_melee_spell_damage_taken_like_cpp, victim_periodic_damage_taken_multiplier_like_cpp,
     victim_spell_damage_taken_multiplier_like_cpp,
 };
 

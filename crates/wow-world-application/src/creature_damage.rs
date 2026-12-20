@@ -517,43 +517,72 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             } else {
                 damage_amount
             };
-            // C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6775-6858`): apply mechanic
-            // percentage (`255`) unconditionally, then `87`/`270`/`271` unless
-            // `SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS` is set, then Sanctified Wrath
-            // `123` bypass. `SPELL_AURA_MOD_DAMAGE_TAKEN` (`14`) applies in
-            // `SpellDamageBonusDone` (`Unit.cpp:6625`) for spells and flat here only for
-            // non-spell damage (`spell_id.is_none()`).
-            let victim_flat_mod = if spell_id.is_none() {
-                victim_auras.damage_taken_flat_modifier_like_cpp(spell_school_mask)
-            } else {
-                0
-            };
+            // C++ `Unit::MeleeDamageBonusTaken` (`Unit.cpp:7670-7777`) for melee & ranged
+            // spells (`DmgClass == MELEE | RANGED`) vs `Unit::SpellDamageBonusTaken`
+            // (`Unit.cpp:6775-6858`) for magic/none spells.
             let bypass_slice: &[i32] = if caster_is_session_player {
                 &caster_ignore_target_resist_effects
             } else {
                 &[]
             };
-            let victim_pct_mult = wow_world_spell::victim_spell_damage_taken_multiplier_like_cpp(
-                victim_auras,
-                spell_store_for_crit.as_deref(),
-                difficulties_for_crit.as_deref(),
-                class_options_for_crit.as_deref(),
-                caster_guid,
-                spell_school_mask,
-                spell_id.unwrap_or(0),
-                difficulty,
-                spell_mechanic_mask,
-                ignore_damage_taken_modifiers,
-                false,
-                bypass_slice,
-            );
-            let modified_damage = if victim_flat_mod != 0 || (victim_pct_mult - 1.0).abs() > 1e-5 {
-                let with_flat = (i64::from(pre_resist_damage) + i64::from(victim_flat_mod)).max(0);
-                ((with_flat as f64) * f64::from(victim_pct_mult))
-                    .round()
-                    .clamp(0.0, f64::from(u32::MAX)) as u32
+            let modified_damage = if let Some(sid) = spell_id
+                && matches!(
+                    spell_dmg_class,
+                    Some(
+                        wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
+                            | wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP
+                    )
+                ) {
+                let is_ranged = spell_dmg_class
+                    == Some(wow_world_spell::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+                let (flat, mult) = wow_world_spell::victim_melee_spell_damage_taken_like_cpp(
+                    victim_auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    class_options_for_crit.as_deref(),
+                    caster_guid,
+                    spell_school_mask,
+                    sid,
+                    difficulty,
+                    spell_mechanic_mask,
+                    is_ranged,
+                    false,
+                    bypass_slice,
+                );
+                wow_world_spell::apply_melee_damage_bonus_taken_like_cpp(
+                    pre_resist_damage,
+                    flat,
+                    mult,
+                )
             } else {
-                pre_resist_damage
+                let victim_flat_mod = if spell_id.is_none() {
+                    victim_auras.damage_taken_flat_modifier_like_cpp(spell_school_mask)
+                } else {
+                    0
+                };
+                let victim_pct_mult = wow_world_spell::victim_spell_damage_taken_multiplier_like_cpp(
+                    victim_auras,
+                    spell_store_for_crit.as_deref(),
+                    difficulties_for_crit.as_deref(),
+                    class_options_for_crit.as_deref(),
+                    caster_guid,
+                    spell_school_mask,
+                    spell_id.unwrap_or(0),
+                    difficulty,
+                    spell_mechanic_mask,
+                    ignore_damage_taken_modifiers,
+                    false,
+                    bypass_slice,
+                );
+                if victim_flat_mod != 0 || (victim_pct_mult - 1.0).abs() > 1e-5 {
+                    let with_flat =
+                        (i64::from(pre_resist_damage) + i64::from(victim_flat_mod)).max(0);
+                    ((with_flat as f64) * f64::from(victim_pct_mult))
+                        .round()
+                        .clamp(0.0, f64::from(u32::MAX)) as u32
+                } else {
+                    pre_resist_damage
+                }
             };
             let resisted_amount = if caster_is_session_player && spell_id.is_some() {
                 let victim_level = creature.level();

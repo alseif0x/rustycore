@@ -48,17 +48,31 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(selection) = selection else {
             return Ok(());
         };
-        let Some(cause) = selection.cause else {
+        let cause = selection.cause;
+        let vital_shift = selection.vital_shift;
+        if cause.is_none() && !vital_shift.affects_vitals {
             return Ok(());
-        };
-        let preserve_health_pct = matches!(
-            cause,
-            wow_world_core::session::PlayerStatApplicationCause::StatAura {
-                preserve_health_pct: true,
-                ..
-            }
+        }
+        let preserve_health_pct = vital_shift.preserve_health_pct
+            || matches!(
+                cause,
+                Some(
+                    wow_world_core::session::PlayerStatApplicationCause::StatAura {
+                        preserve_health_pct: true,
+                        ..
+                    }
+                )
+            );
+        let flat_health_delta = vital_shift
+            .flat_health_delta
+            .saturating_mul(i32::from(removed.aura.stack_count.max(1)))
+            .saturating_neg();
+        let damage_pct_op = cause.map_or(
+            wow_data::player::PlayerDamagePctOperation::PreserveOffhand,
+            |c| c.damage_pct_operation(),
         );
-        let use_values_application = self.stat_application_uses_values(required_sickness);
+        let use_values_application =
+            cause.is_some() && self.stat_application_uses_values(required_sickness);
         let player = self.stats.reborrow_like_cpp(
             &self.player,
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -69,13 +83,15 @@ impl AuraRemovalCxLikeCpp<'_> {
             &*self.inventory,
             self.player.packet_publication_like_cpp(),
         );
-        if use_values_application {
+        if let Some(cause) = cause.filter(|_| use_values_application) {
             if stats.apply_stats_for_values(cause).is_none() {
                 #[cfg(any(test, feature = "test-fixtures"))]
                 if self.player.player_handle_absent_like_cpp() {
-                    stats.send_total_stat_percentage_update_like_cpp(
+                    stats.send_aura_stat_and_vital_update_like_cpp(
                         preserve_health_pct,
-                        cause.damage_pct_operation(),
+                        flat_health_delta,
+                        vital_shift.shift_mana_by_max_delta,
+                        damage_pct_op,
                     );
                     return Ok(());
                 }
@@ -84,9 +100,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         } else {
             // Unrelated auras on an Alive Player keep the existing immediate
             // stat packet instead of opting into global VALUES publication.
-            stats.send_total_stat_percentage_update_like_cpp(
+            stats.send_aura_stat_and_vital_update_like_cpp(
                 preserve_health_pct,
-                cause.damage_pct_operation(),
+                flat_health_delta,
+                vital_shift.shift_mana_by_max_delta,
+                damage_pct_op,
             );
         }
         Ok(())
