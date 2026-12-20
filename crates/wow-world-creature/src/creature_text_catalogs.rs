@@ -63,6 +63,10 @@ pub struct CreatureSummonTemplateCatalogsLikeCpp {
     pub base_stats_store: Arc<wow_data::CreatureBaseStatsStoreLikeCpp>,
     pub health_rates: wow_data::CreatureClassificationHealthRatesLikeCpp,
     pub model_info_store: Arc<wow_data::CreatureModelInfoStoreLikeCpp>,
+    pub equipment_store: Option<Arc<wow_data::CreatureEquipmentStoreLikeCpp>>,
+    pub addon_store: Option<Arc<wow_data::CreatureAddonStoreLikeCpp>>,
+    pub chr_classes_store: Option<Arc<wow_data::character_progression::ChrClassesStore>>,
+    pub power_type_store: Option<Arc<wow_data::character_progression::PowerTypeStore>>,
 }
 
 #[derive(Clone)]
@@ -99,6 +103,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub spell_duration_store: Option<Arc<wow_data::SpellDurationStore>>,
     pub map_store: Option<Arc<wow_data::MapStore>>,
     pub event_scripts: Option<Arc<wow_data::EventScriptStoreLikeCpp>>,
+    pub spell_scripts: Option<Arc<wow_data::SpellScriptStoreLikeCpp>>,
     pub event_trigger_hook: Option<EventTriggerScriptHookLikeCpp>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
@@ -143,6 +148,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             spell_duration_store: None,
             map_store: None,
             event_scripts: None,
+            spell_scripts: None,
             event_trigger_hook: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
@@ -198,6 +204,7 @@ impl CreatureTextCatalogsLikeCpp {
             spell_duration_store: None,
             map_store: None,
             event_scripts: None,
+            spell_scripts: None,
             event_trigger_hook: None,
             spawn_group_hook: None,
             post_lifecycle_hook: None,
@@ -279,7 +286,28 @@ impl CreatureTextCatalogsLikeCpp {
             base_stats_store,
             health_rates,
             model_info_store,
+            equipment_store: None,
+            addon_store: None,
+            chr_classes_store: None,
+            power_type_store: None,
         });
+        self
+    }
+
+    #[must_use]
+    pub fn with_summon_extras_like_cpp(
+        mut self,
+        equipment_store: Arc<wow_data::CreatureEquipmentStoreLikeCpp>,
+        addon_store: Arc<wow_data::CreatureAddonStoreLikeCpp>,
+        chr_classes_store: Arc<wow_data::character_progression::ChrClassesStore>,
+        power_type_store: Arc<wow_data::character_progression::PowerTypeStore>,
+    ) -> Self {
+        if let Some(ref mut summon) = self.summon_templates {
+            summon.equipment_store = Some(equipment_store);
+            summon.addon_store = Some(addon_store);
+            summon.chr_classes_store = Some(chr_classes_store);
+            summon.power_type_store = Some(power_type_store);
+        }
         self
     }
 
@@ -415,6 +443,15 @@ impl CreatureTextCatalogsLikeCpp {
         event_scripts: Arc<wow_data::EventScriptStoreLikeCpp>,
     ) -> Self {
         self.event_scripts = Some(event_scripts);
+        self
+    }
+
+    #[must_use]
+    pub fn with_spell_scripts_like_cpp(
+        mut self,
+        spell_scripts: Arc<wow_data::SpellScriptStoreLikeCpp>,
+    ) -> Self {
+        self.spell_scripts = Some(spell_scripts);
         self
     }
 

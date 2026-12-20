@@ -95,6 +95,8 @@ pub const SPELL_EFFECT_HEAL_MECHANICAL: u32 = 75;
 /// C++ `SPELL_EFFECT_SUMMON_OBJECT_WILD`; see
 /// `Spell::EffectSummonObjectWild` (`SpellEffects.cpp:2937-2986`).
 pub const SPELL_EFFECT_SUMMON_OBJECT_WILD: u32 = 76;
+/// C++ `SPELL_EFFECT_SCRIPT_EFFECT` (`SharedDefines.h:1223`, `SpellEffects.cpp:3137`).
+pub const SPELL_EFFECT_SCRIPT_EFFECT: u32 = 77;
 pub const SPELL_EFFECT_ATTACK: u32 = 78;
 pub const SPELL_EFFECT_SANCTUARY: u32 = 79;
 /// C++ `SPELL_EFFECT_ADD_COMBO_POINTS`; in the current legacy source

@@ -232,6 +232,75 @@ pub(super) fn tick_scheduled_event_scripts_like_cpp<'a>(
     }
 }
 
+/// C++ `Spell::EffectDummy` (`SpellEffects.cpp:573`) & `Spell::EffectScriptEffect`
+/// (`SpellEffects.cpp:3137`): invoke `Map::ScriptsStart(sSpellScripts, spellId | (effIndex << 24),
+/// caster, target)` for every dummy/script effect on executed boss & SmartAI casts.
+pub(super) fn dispatch_executed_spell_scripts_like_cpp<'a>(
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    manager: &SharedCanonicalMapManager,
+    executed_casts: &mut Vec<SmartScriptExecutedCastLikeCpp>,
+    get_recipients: &dyn Fn() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    dirty_maps: &mut Vec<(u16, u32)>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let Some(store) = catalogs.spell_scripts.as_deref() else {
+        return;
+    };
+    if store.is_empty() || executed_casts.is_empty() {
+        return;
+    }
+    let mut immediate_steps: Vec<(u16, u32, Option<ObjectGuid>, Option<ObjectGuid>, EventScriptStepLikeCpp)> =
+        Vec::new();
+    let mut delayed_steps: Vec<ScheduledEventScriptStepLikeCpp> = Vec::new();
+
+    for cast in executed_casts.iter() {
+        for &eff_idx in &cast.triggered_spell_script_effects {
+            for step in store.steps(cast.spell_id, eff_idx) {
+                if step.delay_secs == 0 {
+                    immediate_steps.push((
+                        cast.map_id,
+                        cast.instance_id,
+                        Some(cast.caster_guid),
+                        Some(cast.target_guid),
+                        step.clone(),
+                    ));
+                } else {
+                    delayed_steps.push(ScheduledEventScriptStepLikeCpp {
+                        map_id: cast.map_id,
+                        instance_id: cast.instance_id,
+                        source_guid: Some(cast.caster_guid),
+                        target_guid: Some(cast.target_guid),
+                        remaining_ms: step.delay_secs.saturating_mul(1_000),
+                        step: step.clone(),
+                    });
+                }
+            }
+        }
+    }
+
+    if !delayed_steps.is_empty()
+        && let Ok(mut guard) = EVENT_SCRIPT_SCHEDULE_LIKE_CPP.lock()
+    {
+        for step in delayed_steps {
+            if guard.len() < MAX_SCHEDULED_EVENT_SCRIPT_STEPS_LIKE_CPP {
+                guard.push(step);
+            }
+        }
+    }
+
+    if !immediate_steps.is_empty() {
+        execute_event_script_steps_like_cpp(
+            catalogs,
+            manager,
+            &immediate_steps,
+            get_recipients(),
+            executed_casts,
+            dirty_maps,
+            deliveries,
+        );
+    }
+}
+
 fn award_scenario_game_event_criteria_like_cpp(
     manager: &SharedCanonicalMapManager,
     map_id: u16,

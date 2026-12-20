@@ -88,6 +88,7 @@ pub struct Conversation {
     private_object_owner: ObjectGuid,
     duration_ms: i32,
     texture_kit_id: u32,
+    script_name: String,
     line_start_times: HashMap<(u8, i32), i32>,
     last_line_end_times: Vec<i32>,
     is_removed: bool,
@@ -116,6 +117,7 @@ impl Conversation {
             private_object_owner: ObjectGuid::EMPTY,
             duration_ms: 0,
             texture_kit_id: 0,
+            script_name: String::new(),
             line_start_times: HashMap::new(),
             last_line_end_times: Vec::new(),
             is_removed: false,
@@ -154,6 +156,14 @@ impl Conversation {
 
     pub fn set_destroyed_object(&mut self, destroyed: bool) {
         self.world.object_mut().set_destroyed_object(destroyed);
+    }
+
+    pub fn script_name(&self) -> &str {
+        &self.script_name
+    }
+
+    pub fn set_script_name(&mut self, script_name: impl Into<String>) {
+        self.script_name = script_name.into();
     }
 
     pub fn cleanup_before_delete(&mut self) {

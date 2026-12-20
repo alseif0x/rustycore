@@ -314,6 +314,14 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                 );
             }
             if !executed_casts.is_empty() {
+                event_scripts::dispatch_executed_spell_scripts_like_cpp(
+                    catalogs,
+                    manager,
+                    &mut executed_casts,
+                    &|| cached_recipients.get_or_init(snapshot_recipients),
+                    dirty_maps,
+                    &mut deliveries,
+                );
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
                 if !recipients.is_empty() {
                     let map_keys: HashSet<(u16, u32)> = executed_casts

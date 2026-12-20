@@ -156,6 +156,53 @@ impl EventScriptStoreLikeCpp {
     }
 }
 
+/// C++ `ObjectMgr::LoadScripts(SCRIPTS_SPELL)` key packing (`ObjectMgr.cpp:5595`):
+/// `uint32(spellId | (effIndex << 24))`.
+#[must_use]
+pub const fn pack_spell_script_key_like_cpp(spell_id: u32, eff_index: u8) -> u32 {
+    (spell_id & 0x00FF_FFFF) | ((eff_index as u32) << 24)
+}
+
+/// Read-only `sSpellScripts` (`spell_scripts`) catalog (`ObjectMgr.cpp:5572-5601, 5879-5906`),
+/// indexed by `pack_spell_script_key_like_cpp(spell_id, eff_index)`.
+#[derive(Debug, Default, Clone)]
+pub struct SpellScriptStoreLikeCpp {
+    scripts_by_key: HashMap<u32, Vec<EventScriptStepLikeCpp>>,
+}
+
+impl SpellScriptStoreLikeCpp {
+    #[must_use]
+    pub fn from_rows_like_cpp(
+        rows: impl IntoIterator<Item = (u8, EventScriptStepLikeCpp)>,
+    ) -> Self {
+        let mut scripts_by_key: HashMap<u32, Vec<EventScriptStepLikeCpp>> = HashMap::new();
+        for (eff_index, mut step) in rows {
+            if step.event_id == 0 {
+                continue;
+            }
+            let key = pack_spell_script_key_like_cpp(step.event_id, eff_index);
+            step.event_id = key;
+            scripts_by_key.entry(key).or_default().push(step);
+        }
+        for list in scripts_by_key.values_mut() {
+            list.sort_by_key(|step| step.delay_secs);
+        }
+        Self { scripts_by_key }
+    }
+
+    #[must_use]
+    pub fn steps(&self, spell_id: u32, eff_index: u8) -> &[EventScriptStepLikeCpp] {
+        self.scripts_by_key
+            .get(&pack_spell_script_key_like_cpp(spell_id, eff_index))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.scripts_by_key.is_empty()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,5 +246,44 @@ mod tests {
         assert_eq!(steps[1].command, ScriptCommandLikeCpp::PlaySound);
         assert_eq!(store.script_name(10286), Some("event_test_script"));
         assert_eq!(store.script_name(99999), None);
+
+        let spell_store = SpellScriptStoreLikeCpp::from_rows_like_cpp([
+            (
+                1,
+                EventScriptStepLikeCpp {
+                    event_id: 50_123,
+                    delay_secs: 3,
+                    command: ScriptCommandLikeCpp::PlaySound,
+                    datalong: 900,
+                    datalong2: 0,
+                    dataint: 0,
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                    o: 0.0,
+                },
+            ),
+            (
+                1,
+                EventScriptStepLikeCpp {
+                    event_id: 50_123,
+                    delay_secs: 0,
+                    command: ScriptCommandLikeCpp::Talk,
+                    datalong: 0,
+                    datalong2: 0,
+                    dataint: 0,
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                    o: 0.0,
+                },
+            ),
+        ]);
+        assert_eq!(pack_spell_script_key_like_cpp(50_123, 1), 50_123 | (1 << 24));
+        assert_eq!(spell_store.steps(50_123, 0).len(), 0);
+        let eff1 = spell_store.steps(50_123, 1);
+        assert_eq!(eff1.len(), 2);
+        assert_eq!(eff1[0].delay_secs, 0);
+        assert_eq!(eff1[1].delay_secs, 3);
     }
 }

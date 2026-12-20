@@ -94,6 +94,7 @@ pub struct ConversationTemplateLikeCpp {
     pub first_line_id: u32,
     pub texture_kit_id: u32,
     pub flags: u8,
+    pub script_name: String,
     pub actors: Vec<ConversationActorTemplateLikeCpp>,
     pub lines: Vec<ConversationLineTemplateLikeCpp>,
 }
@@ -254,6 +255,7 @@ impl ConversationDataStoreLikeCpp {
                     first_line_id,
                     texture_kit_id: row.texture_kit_id,
                     flags: row.flags,
+                    script_name: row.script_name,
                     actors,
                     lines,
                 },

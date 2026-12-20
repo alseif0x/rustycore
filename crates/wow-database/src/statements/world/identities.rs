@@ -459,4 +459,6 @@ pub enum WorldStatements {
     SEL_EVENT_SCRIPTS,
     /// C++ `ObjectMgr::LoadEventScripts` rows from `event_script_names`.
     SEL_EVENT_SCRIPT_NAMES,
+    /// C++ `ObjectMgr::LoadScripts(SCRIPTS_SPELL)` rows from `spell_scripts`.
+    SEL_SPELL_SCRIPTS,
 }
