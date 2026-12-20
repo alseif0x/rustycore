@@ -110,7 +110,8 @@ use wow_world_instances::{
     drain_pending_started_dungeon_encounters_like_cpp,
     global_active_boss_encounter_registry_like_cpp, instance_script_register_for_map_like_cpp,
     instance_script_tick_all_timed_criteria_like_cpp, instance_script_trigger_game_event_like_cpp,
-    register_active_boss_encounter_summon_like_cpp,
+    register_active_boss_encounter_summon_like_cpp, tick_global_lfg_timeouts_like_cpp,
+    tick_lfg_timeouts_on_manager_like_cpp,
 };
 
 pub use self::deliveries::{
@@ -367,6 +368,30 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     || cached_recipients.get_or_init(snapshot_recipients),
                     &mut deliveries,
                 );
+                let lfg_dungeons = config.lfg.as_ref().map(|c| c.lfg_dungeon_store.as_ref());
+                let lfg_timeouts = if let Some(override_mgr) = config
+                    .lfg
+                    .as_ref()
+                    .and_then(|c| c.lfg_manager_override.as_ref())
+                {
+                    let mut mgr = override_mgr.lock().unwrap_or_else(|p| p.into_inner());
+                    tick_lfg_timeouts_on_manager_like_cpp(&mut mgr, unix_now(), lfg_dungeons)
+                } else {
+                    tick_global_lfg_timeouts_like_cpp(unix_now(), lfg_dungeons)
+                };
+                if !lfg_timeouts.is_empty() {
+                    let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                    for item in lfg_timeouts {
+                        if let Some(r) = recipients.iter().find(|r| r.guid == item.recipient_guid) {
+                            deliveries.push(CreatureTextDeliveryLikeCpp {
+                                recipient_guid: r.guid,
+                                registration: r.registration,
+                                packet_bytes: item.packet_bytes,
+                                realm: true,
+                            });
+                        }
+                    }
+                }
             }
             // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:435-444`):
             // 1. Timed FailCriteria / StartCriteria

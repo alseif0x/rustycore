@@ -306,6 +306,25 @@ impl ServerPacket for LfgPlayerReward {
     }
 }
 
+/// `SMSG_ROLE_CHOSEN` (`0x2A39`, `LFGPackets.h:240-250`, `LFGPackets.cpp:225-233`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LfgRoleChosen {
+    pub player: ObjectGuid,
+    pub role_mask: u8,
+    pub accepted: bool,
+}
+
+impl ServerPacket for LfgRoleChosen {
+    const OPCODE: ServerOpcodes = ServerOpcodes::RoleChosen;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.player);
+        pkt.write_uint8(self.role_mask);
+        pkt.write_bit(self.accepted);
+        pkt.flush_bits();
+    }
+}
+
 /// `SMSG_DAILY_QUESTS_RESET` (`0x2A80`, `QuestPackets.cpp:663-668`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DailyQuestsReset {
@@ -398,5 +417,20 @@ mod tests {
             ServerOpcodes::DailyQuestsReset as u16
         );
         assert_eq!(&qbytes[2..], &4i32.to_le_bytes());
+
+        let chosen = LfgRoleChosen {
+            player: ObjectGuid::create_player(1, 42),
+            role_mask: 0x04,
+            accepted: true,
+        };
+        let cbytes = chosen.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([cbytes[0], cbytes[1]]),
+            ServerOpcodes::RoleChosen as u16
+        );
+        let mut reader = WorldPacket::from_bytes(&cbytes[2..]);
+        assert_eq!(reader.read_packed_guid().unwrap(), chosen.player);
+        assert_eq!(reader.read_uint8().unwrap(), 0x04);
+        assert!(reader.read_bit().unwrap());
     }
 }

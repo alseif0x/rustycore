@@ -51,6 +51,7 @@ mod lfg_ops;
 mod lfg_reward_delivery;
 mod lfg_rewards;
 mod lfg_teleport;
+mod lfg_timeouts;
 mod map_key;
 mod map_resolution;
 mod operations;
@@ -476,6 +477,10 @@ pub use lfg_reward_delivery::{
     deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
     run_periodic_quest_resets_across_maps_like_cpp,
     try_reward_global_lfg_on_encounter_done_like_cpp,
+};
+pub use lfg_timeouts::{
+    LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,
+    tick_lfg_timeouts_on_manager_like_cpp,
 };
 pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,

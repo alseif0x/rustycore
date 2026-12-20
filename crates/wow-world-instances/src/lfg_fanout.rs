@@ -26,11 +26,12 @@ use wow_core::ObjectGuid;
 use wow_data::LfgDungeonStoreLikeCpp;
 use wow_packet::ServerPacket;
 use wow_packet::packets::lfg::{
-    LfgProposalUpdate, LfgProposalUpdatePlayer, LfgRoleCheckUpdate, LfgRoleCheckUpdateMember,
+    LfgJoinResult, LfgProposalUpdate, LfgProposalUpdatePlayer, LfgRoleCheckUpdate,
+    LfgRoleCheckUpdateMember, LfgRoleChosen,
 };
 use wow_packet::packets::misc::{
-    LFG_QUEUE_DUNGEON_LIKE_CPP, LfgListBlacklist, LfgListBlacklistEntry, LfgRideTicket,
-    LfgUpdateStatus,
+    LFG_QUEUE_DUNGEON_LIKE_CPP, LfgBlackList, LfgListBlacklist, LfgListBlacklistEntry,
+    LfgPartyInfo, LfgRideTicket, LfgUpdateStatus,
 };
 
 use crate::dungeon_finding_handlers::DungeonFindingHandlerCxLikeCpp;
@@ -38,7 +39,8 @@ use crate::lfg_compatibility::{
     LfgMemberLockSnapshotLikeCpp, evaluate_member_locked_dungeons_like_cpp,
 };
 use crate::lfg_manager::{
-    LFG_PROPOSAL_FAILED_LIKE_CPP, LFG_PROPOSAL_INITIATING_LIKE_CPP, LFG_PROPOSAL_SUCCESS_LIKE_CPP,
+    LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_PROPOSAL_FAILED_LIKE_CPP,
+    LFG_PROPOSAL_INITIATING_LIKE_CPP, LFG_PROPOSAL_SUCCESS_LIKE_CPP,
     LFG_ROLECHECK_ABORTED_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
     LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, LFG_UPDATETYPE_GROUP_FOUND_LIKE_CPP,
     LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP,
@@ -112,7 +114,7 @@ pub(crate) fn send_lfg_realm_packet_to_target_like_cpp<P: ServerPacket>(
     }
 }
 
-fn wire_slot_for_dungeon_like_cpp(
+pub(crate) fn wire_slot_for_dungeon_like_cpp(
     lfg_dungeons: Option<&LfgDungeonStoreLikeCpp>,
     dungeon_id: u32,
 ) -> u32 {
@@ -380,7 +382,8 @@ pub(crate) fn fanout_proposal_response_like_cpp(
     }
 }
 
-/// Fan out `SMSG_LFG_ROLE_CHECK_UPDATE` (and abort/queued `SMSG_LFG_UPDATE_STATUS`) to every
+/// Fan out `SMSG_ROLE_CHOSEN` (when triggered by `CMSG_DF_SET_ROLES`), `SMSG_LFG_ROLE_CHECK_UPDATE`,
+/// leader `SMSG_LFG_JOIN_RESULT` on failure, and abort/queued `SMSG_LFG_UPDATE_STATUS` to every
 /// member of the role check (`LFGMgr.cpp:740-805`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fanout_role_check_update_like_cpp(
@@ -392,11 +395,18 @@ pub(crate) fn fanout_role_check_update_like_cpp(
     slots: &[u32],
     members: &[(ObjectGuid, u8, bool)],
     contexts: &HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>,
+    role_chosen: Option<(ObjectGuid, u8)>,
+    leader_guid: Option<ObjectGuid>,
 ) {
     let wire_slots: Vec<u32> = slots
         .iter()
         .map(|&s| wire_slot_for_dungeon_like_cpp(cx.lfg_dungeons, s))
         .collect();
+    let chosen_pkt = role_chosen.map(|(player, role_mask)| LfgRoleChosen {
+        player,
+        role_mask,
+        accepted: role_mask > 0,
+    });
     let pkt = LfgRoleCheckUpdate {
         party_index,
         role_check_status,
@@ -416,10 +426,23 @@ pub(crate) fn fanout_role_check_update_like_cpp(
             .collect(),
     };
     for &(guid, roles, _) in members {
+        if let Some(ref chosen) = chosen_pkt {
+            send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, chosen);
+        }
         send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &pkt);
         let ctx = contexts.get(&guid);
         let ticket = ctx.map(|c| c.ticket).unwrap_or_default();
         if role_check_status == LFG_ROLECHECK_ABORTED_LIKE_CPP {
+            if leader_guid == Some(guid) {
+                let join_fail = LfgJoinResult {
+                    ticket,
+                    result: LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP,
+                    result_detail: role_check_status,
+                    black_list: Vec::new(),
+                    black_list_names: Vec::new(),
+                };
+                send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &join_fail);
+            }
             let status = build_lfg_update_status_like_cpp(
                 cx.lfg_dungeons,
                 ticket,
@@ -608,46 +631,23 @@ pub(crate) fn collect_lfg_member_snapshots_like_cpp(
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
-    /// Live C++ `WorldSession::HandleRequestLfgListBlacklist` (`LFGHandler.cpp:558-582`) backed
-    /// by `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:1726-1799`).
-    pub(crate) fn send_live_lfg_list_blacklist_like_cpp(&self) {
-        let (Some(player_guid), Some(lfg_dungeons)) =
-            (self.hub.shared().core.player_guid(), self.lfg_dungeons)
-        else {
-            self.publication_like_cpp()
-                .send_packet_realm(&LfgListBlacklist::empty());
-            return;
-        };
-        let (snapshots, _) =
-            collect_lfg_member_snapshots_like_cpp(self, player_guid, &[player_guid]);
-        let Some(member) = snapshots.get(&player_guid) else {
-            self.publication_like_cpp()
-                .send_packet_realm(&LfgListBlacklist::empty());
-            return;
-        };
+    fn evaluate_member_blacklist_slots_like_cpp(
+        &self,
+        member: &LfgMemberLockSnapshotLikeCpp,
+        candidate_ids: &[u32],
+        lfg_dungeons: &LfgDungeonStoreLikeCpp,
+        now_u64: u64,
+    ) -> Vec<LfgListBlacklistEntry> {
         let hub = self.hub.shared();
         let map_store = hub.catalogs.map_store().map(std::sync::Arc::as_ref);
         let map_diff_store = hub.catalogs.map_difficulty_store();
         let disable_mgr = hub.catalogs.disable_mgr.as_deref();
         let access_requirements = hub.catalogs.access_requirement_store.as_deref();
-        let candidate_ids: Vec<u32> = lfg_dungeons
-            .locked_dungeon_ids_like_cpp()
-            .into_iter()
-            .filter(|&cid| {
-                lfg_dungeons.get(cid).is_some_and(|d| {
-                    map_store
-                        .is_none_or(|ms| wow_data::lfg_dungeon_is_known_map_like_cpp(d, ms))
-                })
-            })
-            .collect();
-        let now_u64 = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
         let locks = {
             let lock_mgr_guard = hub.core.instance_lock_mgr.as_ref().and_then(|m| m.read().ok());
             evaluate_member_locked_dungeons_like_cpp(
                 member,
-                &candidate_ids,
+                candidate_ids,
                 lfg_dungeons,
                 map_store,
                 disable_mgr,
@@ -690,7 +690,104 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             })
             .collect();
         entries.sort_unstable_by_key(|e| e.slot);
+        entries
+    }
+
+    fn known_locked_candidate_ids_like_cpp(&self, lfg_dungeons: &LfgDungeonStoreLikeCpp) -> Vec<u32> {
+        let map_store = self
+            .hub
+            .shared()
+            .catalogs
+            .map_store()
+            .map(std::sync::Arc::as_ref);
+        lfg_dungeons
+            .locked_dungeon_ids_like_cpp()
+            .into_iter()
+            .filter(|&cid| {
+                lfg_dungeons.get(cid).is_some_and(|d| {
+                    map_store
+                        .is_none_or(|ms| wow_data::lfg_dungeon_is_known_map_like_cpp(d, ms))
+                })
+            })
+            .collect()
+    }
+
+    /// Live C++ `WorldSession::HandleRequestLfgListBlacklist` (`LFGHandler.cpp:558-582`) backed
+    /// by `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:1726-1799`).
+    pub(crate) fn send_live_lfg_list_blacklist_like_cpp(&self) {
+        let (Some(player_guid), Some(lfg_dungeons)) =
+            (self.hub.shared().core.player_guid(), self.lfg_dungeons)
+        else {
+            self.publication_like_cpp()
+                .send_packet_realm(&LfgListBlacklist::empty());
+            return;
+        };
+        let (snapshots, _) =
+            collect_lfg_member_snapshots_like_cpp(self, player_guid, &[player_guid]);
+        let Some(member) = snapshots.get(&player_guid) else {
+            self.publication_like_cpp()
+                .send_packet_realm(&LfgListBlacklist::empty());
+            return;
+        };
+        let candidate_ids = self.known_locked_candidate_ids_like_cpp(lfg_dungeons);
+        let now_u64 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let entries = self.evaluate_member_blacklist_slots_like_cpp(
+            member,
+            &candidate_ids,
+            lfg_dungeons,
+            now_u64,
+        );
         self.publication_like_cpp()
             .send_packet_realm(&LfgListBlacklist { entries });
+    }
+
+    /// Live C++ `WorldSession::SendLfgPartyLockInfo` (`LFGHandler.cpp:202-231`):
+    /// silent when the player is not in a group; otherwise emits `SMSG_LFG_PARTY_INFO` (`0x2A36`)
+    /// containing one `LfgBlackList` entry per other online party member (even when empty).
+    pub(crate) fn send_live_lfg_party_lock_info_like_cpp(&self) {
+        let Some(player_guid) = self.hub.shared().core.player_guid() else {
+            return;
+        };
+        let (Some(_group_guid), group_members) = self.group_context_for_player(player_guid) else {
+            return;
+        };
+        let other_members: Vec<ObjectGuid> = group_members
+            .into_iter()
+            .filter(|&g| g != player_guid)
+            .collect();
+        let (snapshots, _) =
+            collect_lfg_member_snapshots_like_cpp(self, player_guid, &other_members);
+        let candidate_ids = self
+            .lfg_dungeons
+            .map(|d| self.known_locked_candidate_ids_like_cpp(d))
+            .unwrap_or_default();
+        let now_u64 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let mut players = Vec::with_capacity(other_members.len());
+        for pguid in other_members {
+            let Some(member) = snapshots.get(&pguid) else {
+                continue;
+            };
+            let slots = self
+                .lfg_dungeons
+                .map(|d| {
+                    self.evaluate_member_blacklist_slots_like_cpp(
+                        member,
+                        &candidate_ids,
+                        d,
+                        now_u64,
+                    )
+                })
+                .unwrap_or_default();
+            players.push(LfgBlackList {
+                player_guid: Some(pguid),
+                slots,
+            });
+        }
+        self.publication_like_cpp()
+            .send_packet_realm(&LfgPartyInfo { players });
     }
 }

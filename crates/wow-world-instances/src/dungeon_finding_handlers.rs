@@ -207,6 +207,8 @@ where
 
 /// `#1263 F5 remaining families`: the system-info entry that lived in the World
 /// shell's `handlers/dungeon_finding/mod.rs`.
+/// Routes `!request.player` directly to live `SendLfgPartyLockInfo` (`SMSG_LFG_PARTY_INFO`,
+/// `LFGHandler.cpp:202-231`) while preserving player lock-info handling for `request.player`.
 fn handle_df_get_system_info_thunk<'a, S, C>(
     session: &'a mut S,
     catalogs: &'a C,
@@ -217,6 +219,16 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        let mut probe = pkt.clone();
+        if let Ok(req) = wow_packet::ClientPacket::read(&mut probe)
+            .map(|r: wow_packet::packets::misc::DfGetSystemInfo| r)
+            && !req.player
+        {
+            session
+                .dungeon_finding_handler_cx_like_cpp(catalogs)
+                .send_live_lfg_party_lock_info_like_cpp();
+            return;
+        }
         session
             .handle_df_get_system_info_with_catalog_like_cpp(catalogs, pkt)
             .await

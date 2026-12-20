@@ -946,8 +946,8 @@ async fn lfg_party_role_check_and_party_leave_fanout_with_cpp_enum_values() {
         LFG_ROLECHECK_INITIALITING_LIKE_CPP
     );
 
-    // 2. Mate accepts role -> BOTH receive `LfgRoleCheckUpdate(FINISHED = 1)` +
-    //    `LfgUpdateStatus(ADDED_TO_QUEUE = 13, is_party = true)`.
+    // 2. Mate accepts role -> BOTH receive `SMSG_ROLE_CHOSEN` BEFORE
+    //    `LfgRoleCheckUpdate(FINISHED = 1)` + `LfgUpdateStatus(ADDED_TO_QUEUE = 13, is_party = true)`.
     dispatch_client_packet(
         &mut s_mate,
         &catalogs,
@@ -957,6 +957,11 @@ async fn lfg_party_role_check_and_party_leave_fanout_with_cpp_enum_values() {
     .await;
     assert_eq!(LFG_ROLECHECK_FINISHED_LIKE_CPP, 1);
     for rx in [&rx_leader, &srx_mate] {
+        let chosen_raw = rx.try_recv().unwrap();
+        assert_eq!(
+            u16::from_le_bytes([chosen_raw[0], chosen_raw[1]]),
+            ServerOpcodes::RoleChosen as u16
+        );
         assert_eq!(
             decode_role_check_status(&rx.try_recv().unwrap()),
             LFG_ROLECHECK_FINISHED_LIKE_CPP
