@@ -158,7 +158,10 @@ pub use smart_script_pending_casts::{
     append_executed_smart_cast_deliveries_like_cpp, execute_smart_pending_casts_at_ms_like_cpp,
     execute_smart_pending_casts_like_cpp,
 };
-pub use smart_script_summon::summon_temporary_creature_like_cpp;
+pub use smart_script_summon::{
+    summon_temporary_creature_like_cpp, summon_temporary_creature_with_type_like_cpp,
+    tick_temporary_summons_on_maps_like_cpp,
+};
 pub use smart_script_waypoints_and_gossip::{
     SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP, SmartGossipDispatchOutcomeLikeCpp,
     SmartWaypointNodeLikeCpp, SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp,

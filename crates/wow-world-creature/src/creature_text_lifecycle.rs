@@ -258,15 +258,23 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         );
         (count, None)
     };
+    let mut dirty_maps = Vec::new();
+    if phases.admitted_diff_ms > 0 {
+        let _ = crate::smart_script_summon::tick_temporary_summons_on_maps_like_cpp(
+            manager,
+            phases.admitted_diff_ms,
+            &mut dirty_maps,
+        );
+    }
+    let cached: std::cell::OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
+        std::cell::OnceCell::new();
+    let mut extra_delivered = 0usize;
     if let Some(hook) = catalogs.post_lifecycle_hook.as_ref() {
-        let cached: std::cell::OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
-            std::cell::OnceCell::new();
         let snapshot_recipients = || {
             cached
                 .get_or_init(|| registry.creature_text_recipients(&group_for_player))
                 .clone()
         };
-        let mut dirty_maps = Vec::new();
         let extra = hook(
             catalogs,
             manager,
@@ -277,23 +285,23 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             smart_summary.as_ref(),
             &mut dirty_maps,
         );
-        if !dirty_maps.is_empty() {
-            let recipients = cached.get_or_init(|| registry.creature_text_recipients(&group_for_player));
-            for &(map_id, instance_id) in &dirty_maps {
-                for r in recipients {
-                    if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
-                        let _ = registry.request_current_visibility_refresh(
-                            r.registration,
-                            map_id,
-                            instance_id,
-                        );
-                    }
+        if !extra.is_empty() {
+            extra_delivered = deliver_creature_text_packets_like_cpp(&extra, registry);
+        }
+    }
+    if !dirty_maps.is_empty() {
+        let recipients = cached.get_or_init(|| registry.creature_text_recipients(&group_for_player));
+        for &(map_id, instance_id) in &dirty_maps {
+            for r in recipients {
+                if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {
+                    let _ = registry.request_current_visibility_refresh(
+                        r.registration,
+                        map_id,
+                        instance_id,
+                    );
                 }
             }
         }
-        if !extra.is_empty() {
-            return delivered + deliver_creature_text_packets_like_cpp(&extra, registry);
-        }
     }
-    delivered
+    delivered + extra_delivered
 }
