@@ -65,6 +65,8 @@ pub struct GameObjectCreateData {
     /// GameObject.cpp:1003-1008). Distinct from the local `rotation` packed by the
     /// movement-update Rotation flag.
     pub parent_rotation: [f32; 4],
+    /// C++ `Object::BuildMovementUpdate` bit-13 `SmoothPhasing` info for this viewer (`Object.cpp:154-155, 599-610`).
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl GameObjectCreateData {
@@ -207,7 +209,7 @@ pub(in crate::packets::update) fn write_gameobject_create_block(
     buf.write_bit(true); // 10: Rotation (true for GOs)
     buf.write_bit(false); // 11: AreaTrigger
     buf.write_bit(has_gameobject_payload); // 12: GameObject (WorldEffectID payload)
-    buf.write_bit(false); // 13: SmoothPhasing
+    buf.write_bit(create_data.smooth_phasing.is_some()); // 13: SmoothPhasing
     buf.write_bit(false); // 14: ThisIsYou
     buf.write_bit(false); // 15: SceneObject
     buf.write_bit(false); // 16: ActivePlayer
@@ -233,6 +235,11 @@ pub(in crate::packets::update) fn write_gameobject_create_block(
         buf.write_uint32(create_data.world_effect_id); // WorldEffectID
         buf.write_bit(false); // has extra u32
         buf.flush_bits();
+    }
+
+    // ── SmoothPhasing block (bit 13 = true) ──────────────────
+    if let Some(info) = create_data.smooth_phasing {
+        write_smooth_phasing_block_like_cpp(buf, info);
     }
 
     // ── Values block ─────────────────────────────────────────
@@ -274,7 +281,7 @@ pub(in crate::packets::update) fn write_transport_create_block(
     buf.write_bit(true); // 10: Rotation
     buf.write_bit(false); // 11: AreaTrigger
     buf.write_bit(false); // 12: GameObject
-    buf.write_bit(false); // 13: SmoothPhasing
+    buf.write_bit(create_data.smooth_phasing.is_some()); // 13: SmoothPhasing
     buf.write_bit(false); // 14: ThisIsYou
     buf.write_bit(false); // 15: SceneObject
     buf.write_bit(false); // 16: ActivePlayer
@@ -295,6 +302,11 @@ pub(in crate::packets::update) fn write_transport_create_block(
 
     // Rotation
     buf.write_int64(create_data.packed_rotation());
+
+    // SmoothPhasing
+    if let Some(info) = create_data.smooth_phasing {
+        write_smooth_phasing_block_like_cpp(buf, info);
+    }
 
     // Values
     create_data.write_values_create(buf);

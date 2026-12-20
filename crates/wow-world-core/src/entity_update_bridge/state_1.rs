@@ -38,6 +38,7 @@ pub fn transport_create_data_from_entity_like_cpp(transport: &Transport) -> Game
         scale: object.scale,
         level: u32::try_from(data.level).unwrap_or_default(),
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     }
 }
 
@@ -70,6 +71,7 @@ pub fn corpse_create_data_from_entity_like_cpp(corpse: &Corpse) -> CorpseCreateD
             .collect(),
         flags: data.flags,
         faction_template: data.faction_template,
+        smooth_phasing: None,
     }
 }
 
@@ -89,6 +91,7 @@ pub fn scene_object_create_data_from_entity_like_cpp(
         rnd_seed_val: data.rnd_seed_val,
         created_by: data.created_by,
         scene_type: data.scene_type,
+        smooth_phasing: None,
     }
 }
 
@@ -134,6 +137,7 @@ pub fn conversation_create_data_from_entity_like_cpp(
         // C++ initializes one end time per locale to zero and sends the
         // receiver's slot directly, not the aggregate update-field value.
         last_line_end_time: conversation.last_line_end_time(locale).unwrap_or_default(),
+        smooth_phasing: None,
     }
 }
 
@@ -478,6 +482,7 @@ pub fn area_trigger_create_data_from_entity_like_cpp(
             anim_kit_id: data.visual_anim.anim_kit_id,
             anim_progress: data.visual_anim.anim_progress,
         },
+        smooth_phasing: None,
     }
 }
 

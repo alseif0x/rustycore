@@ -444,6 +444,7 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
             scale,
             level: 0, // non-transport GameObject: Level unused (period via AnimationData)
             parent_rotation: [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
+            smooth_phasing: None,
         };
 
         candidate_blocks.push((guid, UpdateObject::create_gameobject_block(create_data)));

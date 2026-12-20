@@ -47,6 +47,7 @@ pub struct CorpseCreateData {
     pub customizations: Vec<ChrCustomizationChoiceValuesUpdate>,
     pub flags: u32,
     pub faction_template: i32,
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl CorpseCreateData {
@@ -96,6 +97,7 @@ pub(in crate::packets::update) fn write_corpse_create_block(
         guid,
         TypeId::Corpse,
         create_data.position,
+        create_data.smooth_phasing,
         false,
         None,
     );

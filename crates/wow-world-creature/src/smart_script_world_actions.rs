@@ -708,6 +708,7 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 credit_type,
                 &target,
                 recipients,
+                deliveries,
                 summary,
             );
             None

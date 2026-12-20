@@ -50,6 +50,7 @@ pub struct ConversationCreateData {
     pub lines: Vec<ConversationLineValuesUpdate>,
     pub actors: Vec<ConversationActorValuesUpdate>,
     pub last_line_end_time: i32,
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl ConversationCreateData {
@@ -83,6 +84,7 @@ pub(in crate::packets::update) fn write_conversation_create_block(
         guid,
         TypeId::Conversation,
         create_data.position,
+        create_data.smooth_phasing,
         false,
         Some(create_data.texture_kit_id),
     );

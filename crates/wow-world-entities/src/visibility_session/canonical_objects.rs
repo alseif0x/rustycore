@@ -11,6 +11,31 @@
 
 use super::VisibilitySessionHostLikeCpp;
 
+/// C++ `WorldObject::IsBeingReplacedForSeer` visibility suppression (`Object.cpp:1530-1532`).
+pub(super) fn is_hidden_by_smooth_phasing_like_cpp(
+    world: &wow_entities::WorldObject,
+    viewer_guid: Option<wow_core::ObjectGuid>,
+) -> bool {
+    viewer_guid
+        .filter(|g| !g.is_empty())
+        .is_some_and(|seer| {
+            world
+                .smooth_phasing_like_cpp()
+                .is_some_and(|sp| sp.is_being_replaced_for_seer_like_cpp(seer))
+        })
+}
+
+/// C++ `WorldObject::GetSmoothPhasing()->GetInfoForSeer(target->GetGUID())` (`Object.cpp:154-155`).
+pub(super) fn smooth_phasing_info_for_viewer_like_cpp(
+    world: &wow_entities::WorldObject,
+    viewer_guid: Option<wow_core::ObjectGuid>,
+) -> Option<wow_entities::SmoothPhasingInfoLikeCpp> {
+    let seer = viewer_guid.filter(|g| !g.is_empty())?;
+    world
+        .smooth_phasing_like_cpp()
+        .and_then(|sp| sp.info_for_seer_like_cpp(seer).copied())
+}
+
 pub fn dynamic_object_create_data_from_canonical_like_cpp(
     guid: wow_core::ObjectGuid,
     dynamic_object: &wow_entities::DynamicObject,
@@ -30,6 +55,7 @@ pub fn dynamic_object_create_data_from_canonical_like_cpp(
         spell_id: data.spell_id,
         radius: data.radius,
         cast_time_ms: data.cast_time_ms,
+        smooth_phasing: None,
     }
 }
 
@@ -56,6 +82,7 @@ pub(crate) fn visible_transports_from_canonical_map_like_cpp<H: VisibilitySessio
         None => manager.find_map(requested_map_id, 0)?,
     };
 
+    let viewer_guid = host.core().player_guid();
     let mut transports = Vec::new();
     for guid in map.map().typed_transport_guids_like_cpp() {
         let Some(transport) = map.map().get_typed_transport_like_cpp(guid) else {
@@ -64,17 +91,19 @@ pub(crate) fn visible_transports_from_canonical_map_like_cpp<H: VisibilitySessio
         let world = transport.world();
         if !world.object().is_in_world()
             || world.map_id() != requested_map_id
+            || is_hidden_by_smooth_phasing_like_cpp(world, viewer_guid)
             || !viewer_phase_shift
                 .as_ref()
                 .is_some_and(|viewer| viewer.can_see(world.phase_shift()))
         {
             continue;
         }
-        transports.push(
+        let mut create_data =
             wow_world_core::entity_update_bridge::transport_create_data_from_entity_like_cpp(
                 transport,
-            ),
-        );
+            );
+        create_data.smooth_phasing = smooth_phasing_info_for_viewer_like_cpp(world, viewer_guid);
+        transports.push(create_data);
     }
     Some(transports)
 }
@@ -104,6 +133,7 @@ pub fn visible_dynamic_objects_from_canonical_map_like_cpp<H: VisibilitySessionH
         position.y,
         visibility_radius + source_combat_reach,
     );
+    let viewer_guid = host.core().player_guid();
     let mut dynamic_objects = Vec::new();
 
     for guid in nearby
@@ -118,6 +148,7 @@ pub fn visible_dynamic_objects_from_canonical_map_like_cpp<H: VisibilitySessionH
         let object = dynamic_object.world();
         if !object.object().is_in_world()
             || object.map_id() != u32::from(map_id)
+            || is_hidden_by_smooth_phasing_like_cpp(object, viewer_guid)
             || !wow_core::visibility_distance_allows_like_cpp(
                 position,
                 source_combat_reach,
@@ -128,10 +159,12 @@ pub fn visible_dynamic_objects_from_canonical_map_like_cpp<H: VisibilitySessionH
         {
             continue;
         }
-        dynamic_objects.push(dynamic_object_create_data_from_canonical_like_cpp(
+        let mut create_data = dynamic_object_create_data_from_canonical_like_cpp(
             guid,
             dynamic_object,
-        ));
+        );
+        create_data.smooth_phasing = smooth_phasing_info_for_viewer_like_cpp(object, viewer_guid);
+        dynamic_objects.push(create_data);
     }
 
     Some(dynamic_objects)
@@ -163,6 +196,7 @@ pub(crate) fn visible_area_triggers_from_canonical_map_like_cpp<H: VisibilitySes
         position.y,
         visibility_radius + source_combat_reach,
     );
+    let viewer_guid = host.core().player_guid();
     let mut area_triggers = Vec::new();
 
     for guid in nearby.grid.area_triggers {
@@ -172,6 +206,7 @@ pub(crate) fn visible_area_triggers_from_canonical_map_like_cpp<H: VisibilitySes
                 let object = area_trigger.world();
                 if !object.object().is_in_world()
                     || object.map_id() != u32::from(map_id)
+                    || is_hidden_by_smooth_phasing_like_cpp(object, viewer_guid)
                     || !wow_core::visibility_distance_allows_like_cpp(
                         position,
                         source_combat_reach,
@@ -187,11 +222,13 @@ pub(crate) fn visible_area_triggers_from_canonical_map_like_cpp<H: VisibilitySes
                 {
                     return None;
                 }
-                Some(
+                let mut create_data =
                     wow_world_core::entity_update_bridge::area_trigger_create_data_from_entity_like_cpp(
                         area_trigger,
-                    ),
-                )
+                    );
+                create_data.smooth_phasing =
+                    smooth_phasing_info_for_viewer_like_cpp(object, viewer_guid);
+                Some(create_data)
             })
             .flatten()
         else {
@@ -234,9 +271,11 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
         visibility_radius + source_combat_reach,
     );
 
+    let viewer_guid_opt = host.core().player_guid();
     let allows_world_object = |world: &wow_entities::WorldObject| {
         world.object().is_in_world()
             && world.map_id() == requested_map_id
+            && !is_hidden_by_smooth_phasing_like_cpp(world, viewer_guid_opt)
             && viewer_phase_shift
                 .as_ref()
                 .is_some_and(|viewer| viewer.can_see(world.phase_shift()))
@@ -282,12 +321,13 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
                                     })
                                     .unwrap_or(false)
                         });
-            corpses.push((
+            let mut create_data =
                 wow_world_core::entity_update_bridge::corpse_create_data_from_entity_like_cpp(
                     corpse,
-                ),
-                birth,
-            ));
+                );
+            create_data.smooth_phasing =
+                smooth_phasing_info_for_viewer_like_cpp(corpse.world(), viewer_guid_opt);
+            corpses.push((create_data, birth));
         }
     }
 
@@ -297,9 +337,15 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
             .map()
             .with_scene_object_like_cpp(guid, |scene_object| {
                 allows_world_object(scene_object.world()).then(|| {
-                    wow_world_core::entity_update_bridge::scene_object_create_data_from_entity_like_cpp(
-                        scene_object,
-                    )
+                    let mut create_data =
+                        wow_world_core::entity_update_bridge::scene_object_create_data_from_entity_like_cpp(
+                            scene_object,
+                        );
+                    create_data.smooth_phasing = smooth_phasing_info_for_viewer_like_cpp(
+                        scene_object.world(),
+                        viewer_guid_opt,
+                    );
+                    create_data
                 })
             })
             .flatten()
@@ -309,7 +355,7 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
         scene_objects.push(create_data);
     }
 
-    let viewer_guid = host.core().player_guid().unwrap_or(wow_core::ObjectGuid::EMPTY);
+    let viewer_guid = viewer_guid_opt.unwrap_or(wow_core::ObjectGuid::EMPTY);
     let mut conversations = Vec::new();
     for guid in nearby.grid.conversations {
         let Some(create_data) = map
@@ -321,10 +367,16 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
                     && visible_to_viewer
                     && allows_world_object(conversation.world()))
                 .then(|| {
-                    wow_world_core::entity_update_bridge::conversation_create_data_from_entity_like_cpp(
-                        conversation,
-                        &host.core().locale,
-                    )
+                    let mut create_data =
+                        wow_world_core::entity_update_bridge::conversation_create_data_from_entity_like_cpp(
+                            conversation,
+                            &host.core().locale,
+                        );
+                    create_data.smooth_phasing = smooth_phasing_info_for_viewer_like_cpp(
+                        conversation.world(),
+                        viewer_guid_opt,
+                    );
+                    create_data
                 })
             })
             .flatten()

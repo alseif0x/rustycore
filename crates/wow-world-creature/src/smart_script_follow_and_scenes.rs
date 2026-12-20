@@ -24,7 +24,9 @@ use wow_entities::{Creature, MovementGeneratorKind, MovementSlot};
 use wow_map::MapManager;
 use wow_movement::{ChaseAngle, FollowMovementAction, FollowMovementGenerator, FollowUnitSnapshot};
 use wow_packet::ServerPacket;
+use wow_packet::packets::movement::{MonsterMove, MonsterMoveStop, MovementMonsterSpline};
 use wow_packet::packets::world_services::{CancelScene, PlayScene};
+use wow_world_core::creature_movement::CreatureMovementLikeCpp;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 
@@ -57,12 +59,14 @@ pub(crate) struct SmartFollowStateLikeCpp {
     pub arrived_entry: u32,
     pub generator: FollowMovementGenerator,
     pub destination: Option<Position>,
+    pub walking: bool,
 }
 
 impl SmartFollowStateLikeCpp {
     pub(crate) fn reset_for_evade_like_cpp(&mut self) {
         self.generator.reset_like_cpp();
         self.destination = None;
+        self.walking = false;
     }
 }
 
@@ -82,10 +86,47 @@ pub(crate) fn resolve_non_none_targets(
     }
 }
 
-fn clear_creature_follow_motion_like_cpp(creature: &mut Creature) {
+fn broadcast_follow_movement_packet_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    origin: Position,
+    visibility_range: f32,
+    packet_bytes: Vec<u8>,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    let max_dist_sq = visibility_range * visibility_range;
+    for r in recipients {
+        if r.is_in_world
+            && r.map_id == map_id
+            && r.instance_id == instance_id
+            && r.position.distance_sq(&origin) <= max_dist_sq
+        {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: r.guid,
+                registration: r.registration,
+                packet_bytes: packet_bytes.clone(),
+                realm: false,
+            });
+        }
+    }
+}
+
+fn clear_creature_follow_motion_like_cpp(
+    creature: &mut Creature,
+) -> Option<(Position, f32, Vec<u8>)> {
+    let guid = creature.guid();
     let motion = &mut creature.unit_mut().subsystems_mut().motion;
     let _ = motion.remove_generator_kind(MovementGeneratorKind::Follow, MovementSlot::Active);
     motion.move_idle();
+    let stop = creature.stop_move_spline_like_cpp()?;
+    let bytes = MonsterMoveStop {
+        mover_guid: guid,
+        current_pos: stop.position,
+        spline_id: stop.spline_id,
+    }
+    .to_bytes();
+    Some((stop.position, creature.visibility_range_like_cpp(), bytes))
 }
 
 /// C++ `SMART_ACTION_FOLLOW` (`29`, `SmartScript.cpp:882-905`).
@@ -103,6 +144,7 @@ pub(crate) fn apply_smart_follow_like_cpp(
     _credit_type: u32,
     target: &SmartTargetSpec,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
     if state.get(map_id, instance_id, guid).is_none() {
@@ -121,11 +163,21 @@ pub(crate) fn apply_smart_follow_like_cpp(
     );
     if targets.is_empty() {
         if state.remove_follow(map_id, instance_id, guid).is_some()
-            && map_entry
+            && let Some(stop_packet) = map_entry
                 .map_mut()
                 .with_creature_mut_like_cpp(guid, clear_creature_follow_motion_like_cpp)
-                .is_some()
         {
+            if let Some((origin, range, bytes)) = stop_packet {
+                broadcast_follow_movement_packet_like_cpp(
+                    map_id,
+                    instance_id,
+                    origin,
+                    range,
+                    bytes,
+                    recipients,
+                    deliveries,
+                );
+            }
             summary.state_mutations += 1;
         }
         return;
@@ -165,6 +217,7 @@ pub(crate) fn apply_smart_follow_like_cpp(
                 arrived_entry: entry,
                 generator,
                 destination: None,
+                walking: false,
             },
         );
         summary.state_mutations += 1;
@@ -209,7 +262,7 @@ pub(crate) fn update_smart_follows_like_cpp(
                     c.unit().data().combat_reach,
                     c.is_alive(),
                     c.is_in_combat(),
-                    c.unit().movement_flags_like_cpp(),
+                    c.movement_flags_like_cpp() | c.unit().movement_flags_like_cpp(),
                 )
             })
         else {
@@ -239,7 +292,19 @@ pub(crate) fn update_smart_follows_like_cpp(
             if arrived {
                 let _ = state.remove_follow(map_id, instance_id, guid);
                 let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    clear_creature_follow_motion_like_cpp(creature);
+                    if let Some((origin, range, bytes)) =
+                        clear_creature_follow_motion_like_cpp(creature)
+                    {
+                        broadcast_follow_movement_packet_like_cpp(
+                            map_id,
+                            instance_id,
+                            origin,
+                            range,
+                            bytes,
+                            recipients,
+                            deliveries,
+                        );
+                    }
                     let _ = creature.forced_despawn_runtime(
                         FOLLOW_COMPLETE_DESPAWN_MS_LIKE_CPP,
                         0,
@@ -291,20 +356,34 @@ pub(crate) fn update_smart_follows_like_cpp(
                             && r.instance_id == instance_id
                     })
                     .map(|r| {
-                        let reach = map_entry
+                        let (reach, walking) = map_entry
                             .map()
                             .get_typed_player(follow.target_guid)
-                            .map_or(1.5, |p| p.unit().data().combat_reach);
-                        (r.position, reach)
+                            .map_or((1.5, false), |p| {
+                                (
+                                    p.unit().data().combat_reach,
+                                    p.unit()
+                                        .movement_flags_like_cpp()
+                                        .contains(MovementFlag::WALKING),
+                                )
+                            });
+                        (r.position, reach, walking)
                     })
             } else {
                 map_entry
                     .map()
                     .get_typed_creature(follow.target_guid)
                     .filter(|c| c.is_alive())
-                    .map(|c| (c.position(), c.unit().data().combat_reach))
+                    .map(|c| {
+                        (
+                            c.position(),
+                            c.unit().data().combat_reach,
+                            (c.movement_flags_like_cpp() | c.unit().movement_flags_like_cpp())
+                                .contains(MovementFlag::WALKING),
+                        )
+                    })
             };
-            if let Some((target_pos, target_reach)) = target_info {
+            if let Some((target_pos, target_reach, target_is_walking)) = target_info {
                 let can_move = !mov_flags.contains(MovementFlag::ROOT);
                 let has_move = follow.destination.is_some();
                 let snapshot = FollowUnitSnapshot {
@@ -318,26 +397,83 @@ pub(crate) fn update_smart_follows_like_cpp(
                     movement_prevented_by_casting: false,
                     owner_has_follow_move: has_move,
                     owner_movespline_finalized: !has_move,
-                    target_is_walking: false,
+                    target_is_walking,
                     owner_is_pet_of_target: false,
                 };
                 match follow.generator.update_like_cpp(true, true, diff_ms, snapshot) {
                     FollowMovementAction::Launch(plan) => {
-                        follow.destination = Some(compute_pet_follow_position_like_cpp(
+                        let dest = compute_pet_follow_position_like_cpp(
                             target_pos,
                             plan.desired_range + owner_reach + target_reach,
                             plan.desired_relative_angle,
-                        ));
+                        );
+                        let walk = plan.target_is_walking || mov_flags.contains(MovementFlag::WALKING);
+                        follow.destination = Some(dest);
+                        follow.walking = walk;
+                        if can_move
+                            && owner_pos.distance(&dest) > FOLLOW_ARRIVAL_EPSILON_LIKE_CPP
+                            && let Some(Some((origin, range, bytes))) =
+                                map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                                    let range = creature.visibility_range_like_cpp();
+                                    let (from, spline) =
+                                        CreatureMovementLikeCpp::canonical_like_cpp(creature)
+                                            .begin_follow_move_spline_like_cpp(
+                                                dest,
+                                                walk,
+                                                Some(target_pos.orientation),
+                                            )?;
+                                    let bytes = MonsterMove {
+                                        mover_guid: guid,
+                                        current_pos: from,
+                                        spline: MovementMonsterSpline::from_move_spline(&spline),
+                                    }
+                                    .to_bytes();
+                                    Some((from, range, bytes))
+                                })
+                        {
+                            broadcast_follow_movement_packet_like_cpp(
+                                map_id,
+                                instance_id,
+                                origin,
+                                range,
+                                bytes,
+                                recipients,
+                                deliveries,
+                            );
+                        }
                     }
                     FollowMovementAction::StopMoving
                     | FollowMovementAction::StopMovingAndInform(_)
                     | FollowMovementAction::ClearFollowMoveAndInform(_) => {
                         follow.destination = None;
+                        follow.walking = false;
+                        if let Some(Some((origin, range, bytes))) =
+                            map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                                let stop = creature.stop_move_spline_like_cpp()?;
+                                let bytes = MonsterMoveStop {
+                                    mover_guid: guid,
+                                    current_pos: stop.position,
+                                    spline_id: stop.spline_id,
+                                }
+                                .to_bytes();
+                                Some((stop.position, creature.visibility_range_like_cpp(), bytes))
+                            })
+                        {
+                            broadcast_follow_movement_packet_like_cpp(
+                                map_id,
+                                instance_id,
+                                origin,
+                                range,
+                                bytes,
+                                recipients,
+                                deliveries,
+                            );
+                        }
                     }
                     FollowMovementAction::Continue | FollowMovementAction::Finished => {}
                 }
                 if can_move && let Some(dest) = follow.destination {
-                    let speed = if mov_flags.contains(MovementFlag::WALKING) {
+                    let speed = if follow.walking || mov_flags.contains(MovementFlag::WALKING) {
                         BASE_WALK_SPEED_LIKE_CPP
                     } else {
                         BASE_RUN_SPEED_LIKE_CPP
@@ -354,10 +490,22 @@ pub(crate) fn update_smart_follows_like_cpp(
                             summary.state_mutations += 1;
                             if next_pos.distance(&dest) <= FOLLOW_ARRIVAL_EPSILON_LIKE_CPP {
                                 follow.destination = None;
+                                let _ = map_entry.map_mut().with_creature_mut_like_cpp(
+                                    guid,
+                                    |creature| {
+                                        CreatureMovementLikeCpp::canonical_like_cpp(creature)
+                                            .finish_move();
+                                    },
+                                );
                             }
                         }
                     } else {
                         follow.destination = None;
+                        let _ = map_entry
+                            .map_mut()
+                            .with_creature_mut_like_cpp(guid, |creature| {
+                                CreatureMovementLikeCpp::canonical_like_cpp(creature).finish_move();
+                            });
                     }
                 }
             }

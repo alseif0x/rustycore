@@ -27,6 +27,7 @@ pub struct SceneObjectCreateData {
     pub rnd_seed_val: u32,
     pub created_by: ObjectGuid,
     pub scene_type: u32,
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl SceneObjectCreateData {
@@ -55,6 +56,7 @@ pub(in crate::packets::update) fn write_scene_object_create_block(
         guid,
         TypeId::SceneObject,
         create_data.position,
+        create_data.smooth_phasing,
         true,
         None,
     );

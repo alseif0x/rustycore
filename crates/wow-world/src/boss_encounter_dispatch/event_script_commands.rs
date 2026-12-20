@@ -577,32 +577,27 @@ pub(super) fn execute_script_quest_explored_like_cpp(
 }
 
 /// C++ `SCRIPT_COMMAND_CREATE_ITEM` (`17`, `MapScripts.cpp:724-738`):
-/// validates storage via `Player::can_store_item`, merges partial stacks and creates/stores
-/// new item stacks into canonical `PlayerInventoryRuntime`, then queues `SMSG_ITEM_PUSH_RESULT`
-/// (`pushed = false`, `created = true`, `realm: true`) or `SMSG_INVENTORY_CHANGE_FAILURE`
-/// (`realm: true`).
-pub(super) fn execute_script_create_item_like_cpp(
+/// Shared C++ item-grant helper used by both `SCRIPT_COMMAND_CREATE_ITEM` (`21`,
+/// `MapScripts.cpp:542-559`: all-or-nothing, `pushed = false`, `created = true`) and
+/// `SMART_ACTION_ADD_ITEM` (`56`, `SmartScript.cpp:1303-1313` -> `Player::AddItem`
+/// `Player.cpp:27520-27541`: partial-store allowed, `pushed = true`, `created = false`).
+///
+/// Returns the serialized `SMSG_ITEM_PUSH_RESULT` or `SMSG_INVENTORY_CHANGE_FAILURE`
+/// payload (both routed on `CONNECTION_TYPE_REALM` / `realm = true`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn grant_item_to_player_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
-    map_entry: &mut ManagedMap,
-    source_guid: Option<ObjectGuid>,
-    target_guid: Option<ObjectGuid>,
-    step: &EventScriptStepLikeCpp,
-    queued_packets: &mut Vec<QueuedEventScriptPacketLikeCpp>,
-) {
-    let item_entry = step.datalong;
-    let amount = step.datalong2;
+    player: &mut wow_entities::Player,
+    player_guid: ObjectGuid,
+    item_entry: u32,
+    amount: u32,
+    pushed: bool,
+    created: bool,
+    allow_partial: bool,
+) -> Option<Vec<u8>> {
     if item_entry == 0 || amount == 0 {
-        return;
+        return None;
     }
-    let Some(player_guid) = target_guid
-        .filter(ObjectGuid::is_player)
-        .or_else(|| source_guid.filter(ObjectGuid::is_player))
-    else {
-        return;
-    };
-    let Some(player) = map_entry.map_mut().get_typed_player_mut(player_guid) else {
-        return;
-    };
 
     let proto = item_storage_template_like_cpp(
         catalogs.item_store.as_ref(),
@@ -705,15 +700,14 @@ pub(super) fn execute_script_create_item_like_cpp(
         )
     };
 
-    if outcome.result != InventoryResult::Ok || dest.is_empty() {
+    if (!allow_partial && outcome.result != InventoryResult::Ok) || dest.is_empty() {
         let bag_result = if outcome.result != InventoryResult::Ok {
             outcome.result
         } else {
             InventoryResult::InternalBagError
         };
-        queued_packets.push(QueuedEventScriptPacketLikeCpp::SinglePlayer {
-            player_guid,
-            bytes: InventoryChangeFailure {
+        return Some(
+            InventoryChangeFailure {
                 bag_result,
                 item: [ObjectGuid::EMPTY; 2],
                 container_b_slot: 0,
@@ -724,9 +718,7 @@ pub(super) fn execute_script_create_item_like_cpp(
                 limit_category: proto.as_ref().map_or(0, |p| p.item_limit_category),
             }
             .to_bytes(),
-            realm: true,
-        });
-        return;
+        );
     }
 
     let realm_id = catalogs.virtual_realm.min(u32::from(u16::MAX)) as u16;
@@ -736,7 +728,8 @@ pub(super) fn execute_script_create_item_like_cpp(
         .as_deref()
         .and_then(|s| s.sparse_template(item_entry))
         .map_or(0, |sp| sp.max_durability);
-    let mut last_stored: Option<(u8, u8, ObjectGuid)> = None;
+    let mut stored_count: u32 = 0;
+    let mut last_stored: Option<(u8, u8, ObjectGuid, u32)> = None;
     for pos_count in &dest {
         let bag = (pos_count.pos >> 8) as u8;
         let slot = (pos_count.pos & 0xFF) as u8;
@@ -744,7 +737,8 @@ pub(super) fn execute_script_create_item_like_cpp(
             let target_guid = existing.object().guid();
             let new_count = existing.count().saturating_add(pos_count.count);
             if player.trade_set_stack_count_like_cpp(target_guid, new_count) {
-                last_stored = Some((bag, slot, target_guid));
+                stored_count = stored_count.saturating_add(pos_count.count);
+                last_stored = Some((bag, slot, target_guid, new_count));
             }
         } else {
             let db_id = SCRIPT_CREATED_ITEM_COUNTER_LIKE_CPP.fetch_add(1, Ordering::Relaxed);
@@ -761,36 +755,85 @@ pub(super) fn execute_script_create_item_like_cpp(
                 0,
             );
             if player.trade_store_item_like_cpp(item, db_id.max(0) as u64, inv_type_u8, bag, slot) {
-                last_stored = Some((bag, slot, item_guid));
+                stored_count = stored_count.saturating_add(pos_count.count);
+                last_stored = Some((bag, slot, item_guid, pos_count.count));
             }
         }
     }
 
-    if let Some((bag, slot, item_guid)) = last_stored {
-        let total_in_inventory = player
-            .inventory_item_counts_like_cpp()
-            .get(&item_entry)
-            .copied()
-            .unwrap_or(amount);
+    let (bag, slot, item_guid, final_stack_count) = last_stored?;
+    let total_in_inventory = player
+        .inventory_item_counts_like_cpp()
+        .get(&item_entry)
+        .copied()
+        .unwrap_or(stored_count);
+    // C++ `Player::SendNewItem` (`Player.cpp:13479`): `SlotInBag = (count == item->GetCount()) ? slot : -1`.
+    let slot_in_bag = if final_stack_count == stored_count {
+        i32::from(slot)
+    } else {
+        -1
+    };
+    Some(
+        ItemPushResult {
+            player_guid,
+            slot: bag,
+            slot_in_bag,
+            item: ItemInstance {
+                item_id: item_entry as i32,
+                ..ItemInstance::default()
+            },
+            quantity: stored_count as i32,
+            quantity_in_inventory: total_in_inventory as i32,
+            item_guid,
+            pushed,
+            display_text: ItemPushResultDisplayType::Normal,
+            created,
+            ..ItemPushResult::default()
+        }
+        .to_bytes(),
+    )
+}
+
+/// C++ `SCRIPT_COMMAND_CREATE_ITEM` (`21`, `MapScripts.cpp:542-559`):
+/// validates storage via `Player::can_store_item`, merges partial stacks and creates/stores
+/// new item stacks into canonical `PlayerInventoryRuntime`, then queues `SMSG_ITEM_PUSH_RESULT`
+/// (`pushed = false`, `created = true`, `realm: true`) or `SMSG_INVENTORY_CHANGE_FAILURE`
+/// (`realm: true`).
+pub(super) fn execute_script_create_item_like_cpp(
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    map_entry: &mut ManagedMap,
+    source_guid: Option<ObjectGuid>,
+    target_guid: Option<ObjectGuid>,
+    step: &EventScriptStepLikeCpp,
+    queued_packets: &mut Vec<QueuedEventScriptPacketLikeCpp>,
+) {
+    let item_entry = step.datalong;
+    let amount = step.datalong2;
+    if item_entry == 0 || amount == 0 {
+        return;
+    }
+    let Some(player_guid) = target_guid
+        .filter(ObjectGuid::is_player)
+        .or_else(|| source_guid.filter(ObjectGuid::is_player))
+    else {
+        return;
+    };
+    let Some(player) = map_entry.map_mut().get_typed_player_mut(player_guid) else {
+        return;
+    };
+    if let Some(bytes) = grant_item_to_player_like_cpp(
+        catalogs,
+        player,
+        player_guid,
+        item_entry,
+        amount,
+        false,
+        true,
+        false,
+    ) {
         queued_packets.push(QueuedEventScriptPacketLikeCpp::SinglePlayer {
             player_guid,
-            bytes: ItemPushResult {
-                player_guid,
-                slot: bag,
-                slot_in_bag: i32::from(slot),
-                item: ItemInstance {
-                    item_id: item_entry as i32,
-                    ..ItemInstance::default()
-                },
-                quantity: amount as i32,
-                quantity_in_inventory: total_in_inventory as i32,
-                item_guid,
-                pushed: false,
-                display_text: ItemPushResultDisplayType::Normal,
-                created: true,
-                ..ItemPushResult::default()
-            }
-            .to_bytes(),
+            bytes,
             realm: true,
         });
     }

@@ -120,6 +120,23 @@ impl CreatureMovementLikeCpp<'_> {
         self.launch_move_spline_init_like_cpp(&mut init, dst)
     }
 
+    /// C++ `FollowMovementGenerator::Update` spline launch (`FollowMovementGenerator.cpp:177-181`).
+    pub fn begin_follow_move_spline_like_cpp(
+        &mut self,
+        dst: Position,
+        walk: bool,
+        facing_orientation: Option<f32>,
+    ) -> Option<(Position, MoveSpline)> {
+        let spline_id = self.spline_id().saturating_add(1);
+        let mut init = MoveSplineInit::new(spline_id);
+        init.set_walk(walk);
+        init.move_to(dst);
+        if let Some(angle) = facing_orientation {
+            init.set_facing_angle(angle);
+        }
+        self.launch_move_spline_init_like_cpp(&mut init, dst)
+    }
+
     pub fn begin_random_move_spline_like_cpp(
         &mut self,
         dst: Position,
