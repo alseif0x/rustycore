@@ -356,6 +356,10 @@ pub struct ApplyGroupRemovalLikeCppCommand {
     pub send_group_destroyed: bool,
     pub send_group_uninvite: bool,
     pub refresh_visible_gameobjects_or_spellclicks: bool,
+    /// When set by `GROUP_REMOVEMETHOD_KICK_LFG` (`LFGScripts.cpp:198-199`), the
+    /// receiver executes `LFGMgr::TeleportPlayer(player, true)` out of this dungeon
+    /// map before detaching group state.
+    pub lfg_teleport_out_dungeon_map_id: Option<u32>,
 }
 
 /// Payload for [`SessionCommand::ApplyGroupJoinLikeCpp`].

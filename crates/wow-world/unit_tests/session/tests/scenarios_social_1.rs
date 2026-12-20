@@ -219,19 +219,17 @@ async fn group_removal_command_clears_remote_party_type_like_cpp() {
         wow_social::group::GROUP_TYPE_NORMAL_LIKE_CPP
     );
 
-    session
-        .session_command_tx()
-        .try_send(SessionCommand::ApplyGroupRemovalLikeCpp(
-            ApplyGroupRemovalLikeCppCommand {
-                group_guid,
-                category: wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP,
-                party_type: wow_social::group::GROUP_TYPE_NONE_LIKE_CPP,
-                send_group_destroyed: true,
-                send_group_uninvite: false,
-                refresh_visible_gameobjects_or_spellclicks: false,
-            },
-        ))
-        .unwrap();
+    session.session_command_tx().try_send(SessionCommand::ApplyGroupRemovalLikeCpp(
+        ApplyGroupRemovalLikeCppCommand {
+            group_guid,
+            category: wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP,
+            party_type: wow_social::group::GROUP_TYPE_NONE_LIKE_CPP,
+            send_group_destroyed: true,
+            send_group_uninvite: false,
+            refresh_visible_gameobjects_or_spellclicks: false,
+            lfg_teleport_out_dungeon_map_id: None,
+        },
+    )).unwrap();
     group_registry.unregister_group_like_cpp(&group_guid);
     s14::pump_cmds(&mut session).await;
 
@@ -302,19 +300,17 @@ async fn group_removal_command_can_send_group_uninvite_like_cpp() {
     );
     group_registry.unregister_group_like_cpp(&group_guid);
 
-    session
-        .session_command_tx()
-        .try_send(SessionCommand::ApplyGroupRemovalLikeCpp(
-            ApplyGroupRemovalLikeCppCommand {
-                group_guid,
-                category: wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP,
-                party_type: wow_social::group::GROUP_TYPE_NONE_LIKE_CPP,
-                send_group_destroyed: false,
-                send_group_uninvite: true,
-                refresh_visible_gameobjects_or_spellclicks: false,
-            },
-        ))
-        .unwrap();
+    session.session_command_tx().try_send(SessionCommand::ApplyGroupRemovalLikeCpp(
+        ApplyGroupRemovalLikeCppCommand {
+            group_guid,
+            category: wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP,
+            party_type: wow_social::group::GROUP_TYPE_NONE_LIKE_CPP,
+            send_group_destroyed: false,
+            send_group_uninvite: true,
+            refresh_visible_gameobjects_or_spellclicks: false,
+            lfg_teleport_out_dungeon_map_id: None,
+        },
+    )).unwrap();
     s14::pump_cmds(&mut session).await;
 
     let packets = drain_server_packet_bytes(&instance_rx);

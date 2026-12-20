@@ -352,7 +352,8 @@ pub use dungeon_finding_handlers::{
 };
 pub use lfg_teleport::{
     LfgTeleportCatalogsLikeCpp, execute_lfg_teleport_on_host_like_cpp,
-    handle_apply_group_join_with_lfg_teleport_like_cpp, handle_df_teleport_on_host_like_cpp,
+    handle_apply_group_join_with_lfg_teleport_like_cpp,
+    handle_apply_group_removal_with_lfg_teleport_like_cpp, handle_df_teleport_on_host_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use fixtures::InstanceTestFixtureLikeCpp;
@@ -480,7 +481,8 @@ pub use lfg_reward_delivery::{
     try_reward_global_lfg_on_encounter_done_like_cpp,
 };
 pub use lfg_fanout::{
-    build_lfg_boot_player_for_recipient_like_cpp, fanout_boot_player_update_like_cpp,
+    build_lfg_boot_player_for_recipient_like_cpp, fanout_boot_player_update_from_core_like_cpp,
+    fanout_boot_player_update_like_cpp,
 };
 pub use lfg_timeouts::{
     LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,

@@ -23821,6 +23821,13 @@
             "source_class": "production"
           },
           {
+            "name": "lfg_teleport_out_dungeon_map_id",
+            "type": "Option < u32 >",
+            "visibility": "pub",
+            "cfg": [],
+            "source_class": "production"
+          },
+          {
             "name": "party_type",
             "type": "u8",
             "visibility": "pub",
@@ -29871,6 +29878,19 @@
           "package": "wow-world-core",
           "module": "crate::session::canonical_access::group_owner",
           "source": "crates/wow-world-core/src/session/canonical_access/group_owner.rs",
+          "enclosing": "impl PlayerGroupOwnerAccessLikeCpp::deliver_lfg_kick_removal_command_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::group_owner",
+          "source": "crates/wow-world-core/src/session/canonical_access/group_owner.rs",
           "enclosing": "impl PlayerGroupOwnerAccessLikeCpp::lfg_group_dungeon_entry_for_player_like_cpp",
           "registry": "GroupRegistry",
           "operation": "accessor",
@@ -29943,6 +29963,32 @@
           "visibility": "pub",
           "cfg": [],
           "fingerprint": "registry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::group_owner",
+          "source": "crates/wow-world-core/src/session/canonical_access/group_owner.rs",
+          "enclosing": "impl PlayerGroupOwnerAccessLikeCpp::remove_member_lfg_kick_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::group_owner",
+          "source": "crates/wow-world-core/src/session/canonical_access/group_owner.rs",
+          "enclosing": "impl PlayerGroupOwnerAccessLikeCpp::remove_member_lfg_kick_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "accessor",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_registry()",
           "count": 1
         },
         {
@@ -33541,6 +33587,32 @@
           "visibility": "",
           "cfg": [],
           "fingerprint": "host . core () . directory . group_registry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-instances",
+          "module": "crate::lfg_ops",
+          "source": "crates/wow-world-instances/src/lfg_ops.rs",
+          "enclosing": "impl DungeonFindingHandlerCxLikeCpp::handle_df_boot_player_vote",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-instances",
+          "module": "crate::lfg_ops",
+          "source": "crates/wow-world-instances/src/lfg_ops.rs",
+          "enclosing": "impl DungeonFindingHandlerCxLikeCpp::handle_df_boot_player_vote",
+          "registry": "PlayerRegistry",
+          "operation": "argument_escape",
+          "symbol": "send_party_update",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "registry",
           "count": 1
         },
         {

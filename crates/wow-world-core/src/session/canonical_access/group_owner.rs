@@ -54,6 +54,39 @@ pub struct LfgTeleportPrepLikeCpp {
     pub member_pos_in_dungeon: Option<Position>,
 }
 
+fn clear_lfg_cooldown_aura_from_player_like_cpp(
+    player: &mut wow_entities::Player,
+    player_guid: ObjectGuid,
+    spell_id: u32,
+) -> Option<Vec<u8>> {
+    let auras = &mut player.unit_mut().subsystems_mut().auras;
+    let _ = auras.remove_auras_due_to_spell_like_cpp(spell_id, ObjectGuid::EMPTY, 0);
+    let slots: Vec<u8> = auras
+        .runtime_applications_like_cpp()
+        .iter()
+        .filter_map(|(&slot, app)| (app.spell_id == spell_id as i32).then_some(slot))
+        .collect();
+    if slots.is_empty() {
+        return None;
+    }
+    let mut cleared = Vec::with_capacity(slots.len());
+    for slot in slots {
+        let _ = auras.remove_runtime_application_like_cpp(slot);
+        cleared.push(AuraInfoLikeCpp {
+            slot,
+            aura_data: None,
+        });
+    }
+    Some(
+        AuraUpdate {
+            unit_guid: player_guid,
+            update_all: false,
+            auras: cleared,
+        }
+        .to_bytes(),
+    )
+}
+
 fn apply_lfg_cooldown_aura_on_player_like_cpp(
     player: &mut wow_entities::Player,
     player_guid: ObjectGuid,
@@ -443,6 +476,7 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                         send_group_destroyed: true,
                         send_group_uninvite: false,
                         refresh_visible_gameobjects_or_spellclicks: false,
+                        lfg_teleport_out_dungeon_map_id: None,
                     }),
                 );
             } else {
@@ -487,6 +521,80 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
             item_stats_store,
             map_store,
         ))
+    }
+
+    /// Remove `LFG_SPELL_DUNGEON_COOLDOWN` (`71328`) from the session's own canonical
+    /// `Player` and emit `SMSG_AURA_UPDATE` strictly outside `MapManager`
+    /// (`LFGScripts.cpp:192-193` on `GROUP_REMOVEMETHOD_KICK_LFG`).
+    pub fn clear_lfg_cooldown_aura_on_owned_player_like_cpp(
+        &self,
+        lfg_cooldown_spell_id: u32,
+    ) -> bool {
+        if lfg_cooldown_spell_id == 0 {
+            return false;
+        }
+        let Some(player_guid) = self.core.player_guid() else {
+            return false;
+        };
+        let packet_bytes = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                clear_lfg_cooldown_aura_from_player_like_cpp(
+                    player,
+                    player_guid,
+                    lfg_cooldown_spell_id,
+                )
+            })
+            .flatten();
+        let Some(bytes) = packet_bytes else {
+            return false;
+        };
+        self.core.send_raw_packet(&bytes);
+        true
+    }
+
+    /// Remove a vote-kicked member from canonical `GroupRegistry`
+    /// (`Group::RemoveMember(victim, GROUP_REMOVEMETHOD_KICK_LFG)`), electing an
+    /// online replacement leader when needed strictly outside `GLOBAL_LFG_MANAGER`.
+    pub fn remove_member_lfg_kick_like_cpp(
+        &self,
+        group_guid: u64,
+        victim_guid: ObjectGuid,
+        member_candidates: &[ObjectGuid],
+    ) -> Option<wow_social::lfg_group::LfgKickGroupOutcomeLikeCpp> {
+        let connected_members: Vec<ObjectGuid> = member_candidates
+            .iter()
+            .copied()
+            .filter(|&g| {
+                g != victim_guid
+                    && self
+                        .core
+                        .player_registry()
+                        .is_some_and(|reg| reg.group_presence(g).is_some())
+            })
+            .collect();
+        self.core
+            .group_registry()?
+            .remove_member_lfg_kick_like_cpp(group_guid, victim_guid, &connected_members)
+    }
+
+    /// Deliver `ApplyGroupRemovalLikeCppCommand` to `victim_guid` if connected, or mark
+    /// offline reconciliation in `PlayerRegistry`.
+    pub fn deliver_lfg_kick_removal_command_like_cpp(
+        &self,
+        victim_guid: ObjectGuid,
+        command: ApplyGroupRemovalLikeCppCommand,
+    ) {
+        if let Some(reg) = self.core.player_registry() {
+            if let Some(target) = reg.group_presence(victim_guid) {
+                let _ = reg.deliver_group_state_command_like_cpp(
+                    target.registration,
+                    SessionCommand::ApplyGroupRemovalLikeCpp(command),
+                );
+            } else {
+                reg.mark_group_state_reconciliation_like_cpp(victim_guid);
+            }
+        }
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

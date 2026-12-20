@@ -55,6 +55,7 @@ pub const LFG_TIME_BOOT_SECS_LIKE_CPP: i64 = 120;
 pub const LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP: u32 = 3;
 
 /// C++ `lfg::LfgUpdateType` (`LFG.h:47-71`).
+pub const LFG_UPDATETYPE_LEADER_UNK1_LIKE_CPP: u8 = 1;
 pub const LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP: u8 = 4;
 pub const LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP: u8 = 6;
 pub const LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP: u8 = 7;
@@ -216,7 +217,7 @@ pub struct LfgQueueManagerLikeCpp {
     pub(crate) role_checks: HashMap<ObjectGuid, LfgRoleCheckState>,
     pub(crate) proposals: HashMap<u32, LfgProposalState>,
     pub(crate) boots: HashMap<ObjectGuid, LfgBootVoteState>,
-    active_runs: HashMap<ObjectGuid, LfgActiveDungeonRunLikeCpp>,
+    pub(crate) active_runs: HashMap<ObjectGuid, LfgActiveDungeonRunLikeCpp>,
 }
 
 impl LfgQueueManagerLikeCpp {

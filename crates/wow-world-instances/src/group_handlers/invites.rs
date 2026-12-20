@@ -606,6 +606,19 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         let Some(group_snapshot) = group_reg.get(&group_guid) else {
             return GroupPublicationTailLikeCpp::None;
         };
+        // C++ `Player::CanUninviteFromGroup` (`Player.cpp:25122-25130`): on LFG groups,
+        // `GetKicksLeft == 0` is checked first (`PARTY_LFG_BOOT_LIMIT`), followed immediately
+        // by `sLFGMgr->IsVoteKickActive(gguid)` (`PARTY_LFG_BOOT_IN_PROGRESS = 22`).
+        let lfg_group_object_guid = ObjectGuid::create_group(group_guid);
+        if group_snapshot.is_lfg_group_like_cpp()
+            && group_snapshot.lfg_kicks_left_like_cpp > 0
+            && crate::lfg_boot_and_roles::is_global_lfg_vote_kick_active_like_cpp(
+                lfg_group_object_guid,
+            )
+        {
+            self.send_party_uninvite_result_like_cpp(party_result::PARTY_LFG_BOOT_IN_PROGRESS);
+            return GroupPublicationTailLikeCpp::None;
+        }
         let target_has_loot_rolls = registry
             .group_presence(uninvite.target_guid)
             .is_some_and(|target| target.has_active_loot_rolls);
@@ -694,6 +707,25 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                 return GroupPublicationTailLikeCpp::None;
             }
             Err(GroupAuthorityErrorLikeCpp::LfgKickOwnedByVote) => {
+                // C++ `LFGGroupScript::OnRemoveMember` (`LFGScripts.cpp:162-170`) ->
+                // `LFGMgr::InitBoot` (`LFGMgr.cpp:1260-1285`): start vote-kick and fan out
+                // `SMSG_LFG_BOOT_PLAYER` to every member including the victim on realm.
+                let now_secs = wow_world_core::session::connection_identity::unix_now();
+                let snapshot = crate::lfg_boot_and_roles::init_global_lfg_boot_at_like_cpp(
+                    lfg_group_object_guid,
+                    sender_guid,
+                    uninvite.target_guid,
+                    group_snapshot.members.clone(),
+                    uninvite.reason.clone(),
+                    now_secs,
+                );
+                crate::lfg_fanout::fanout_boot_player_update_from_core_like_cpp(
+                    self.hub.shared().core,
+                    sender_guid,
+                    &snapshot,
+                    now_secs,
+                    true,
+                );
                 return GroupPublicationTailLikeCpp::None;
             }
             Err(_) => return GroupPublicationTailLikeCpp::None,
@@ -711,6 +743,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             send_group_destroyed: should_disband,
             send_group_uninvite: !should_disband,
             refresh_visible_gameobjects_or_spellclicks: true,
+            lfg_teleport_out_dungeon_map_id: None,
         };
         if let Some(target) = registry.group_presence(uninvite.target_guid) {
             let _ = registry.deliver_group_state_command_like_cpp(
@@ -738,6 +771,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                             send_group_destroyed: true,
                             send_group_uninvite: false,
                             refresh_visible_gameobjects_or_spellclicks: true,
+                            lfg_teleport_out_dungeon_map_id: None,
                         }),
                     );
                 } else {

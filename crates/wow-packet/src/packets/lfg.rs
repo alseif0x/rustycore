@@ -339,6 +339,21 @@ impl ServerPacket for DailyQuestsReset {
     }
 }
 
+/// `SMSG_LFG_OFFER_CONTINUE` (`0x2A34`, `LFGPackets.h:411-419`, `LFGPackets.cpp:397-400`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LfgOfferContinue {
+    /// Wire LFG dungeon entry (`GetLFGDungeonEntry(dungeonId)`).
+    pub slot: u32,
+}
+
+impl ServerPacket for LfgOfferContinue {
+    const OPCODE: ServerOpcodes = ServerOpcodes::LfgOfferContinue;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.slot);
+    }
+}
+
 /// C++ `WorldPackets::LFG::LfgBootInfo` (`LFGPackets.h:348-362`, `LFGPackets.cpp:338-353`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LfgBootInfo {
@@ -508,5 +523,14 @@ mod tests {
         assert_eq!(breader.read_int32().unwrap(), 115);
         assert_eq!(breader.read_uint32().unwrap(), 3);
         assert_eq!(breader.read_bytes(reason_len).unwrap(), b"AFK");
+
+        let offer = LfgOfferContinue { slot: 0x0100_00F2 };
+        let obytes = offer.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([obytes[0], obytes[1]]),
+            ServerOpcodes::LfgOfferContinue as u16
+        );
+        let mut oreader = WorldPacket::from_bytes(&obytes[2..]);
+        assert_eq!(oreader.read_uint32().unwrap(), 0x0100_00F2);
     }
 }

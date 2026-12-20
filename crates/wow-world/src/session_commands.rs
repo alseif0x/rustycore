@@ -210,7 +210,7 @@ impl WorldSession {
                 wow_world_instances::handle_send_party_update_command_like_cpp(self, command);
             }
             SessionCommand::ApplyGroupRemovalLikeCpp(command) => {
-                wow_world_instances::handle_apply_group_removal_command_like_cpp(self, command);
+                wow_world_instances::handle_apply_group_removal_with_lfg_teleport_like_cpp(self, command).await;
             }
             SessionCommand::ApplyGroupJoinLikeCpp(command) => {
                 wow_world_instances::handle_apply_group_join_with_lfg_teleport_like_cpp(self, command, catalogs).await;
