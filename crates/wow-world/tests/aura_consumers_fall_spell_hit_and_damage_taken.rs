@@ -220,7 +220,7 @@ fn spawn_dummy(guid: ObjectGuid, hp: u64, max_hp: u64) -> Creature {
     c.unit_mut().world_mut().set_map(0, 0).unwrap();
     c.unit_mut()
         .world_mut()
-        .relocate(Position::new(12.0, 10.0, 0.0, 0.0));
+        .relocate(Position::new(12.0, 10.0, 0.0, std::f32::consts::PI));
     c.unit_mut().world_mut().object_mut().add_to_world();
     c.unit_mut().set_death_state(DeathState::Alive);
     c.unit_mut().set_level(80);

@@ -205,13 +205,26 @@ pub async fn handle_attack_swing<H: WorldEntitiesHostLikeCpp>(
         "CMSG_ATTACK_SWING"
     );
 
-    // Check the creature exists and is alive.
-    let creature_alive = host
-        .core()
-        .read_world_creature_like_cpp(swing.victim, |c| c.is_alive())
-        .unwrap_or(false);
+    // Check target exists and is alive (`CombatHandler.cpp:28-61`: creatures AND players).
+    let target_alive = if swing.victim.is_player() {
+        let (map_id, instance_id) = host.core().current_runtime_map_key_like_cpp();
+        host.core()
+            .canonical_map_manager
+            .as_ref()
+            .and_then(|mgr| mgr.lock().ok())
+            .and_then(|mgr| {
+                mgr.find_map(u32::from(map_id), instance_id)
+                    .and_then(|m| m.map().get_typed_player(swing.victim))
+                    .map(|p| p.unit().is_alive())
+            })
+            .unwrap_or(false)
+    } else {
+        host.core()
+            .read_world_creature_like_cpp(swing.victim, |c| c.is_alive())
+            .unwrap_or(false)
+    };
 
-    if !creature_alive {
+    if !target_alive {
         // Send attack stop so client clears the attack state.
         let stop = SAttackStop {
             attacker: player_guid,
@@ -239,11 +252,13 @@ pub async fn handle_attack_swing<H: WorldEntitiesHostLikeCpp>(
     // validation succeeds. Like C++ `EngageWithTarget` this sets no victim:
     // the creature's own `UpdateVictim` (aggro tick) picks it and publishes
     // `SMSG_AI_REACTION` + `SMSG_ATTACK_START` (#1344).
-    let _ = host
-        .core_mut()
-        .mutate_world_creature(swing.victim, |creature| {
-            creature.engage_with_target_like_cpp(player_guid);
-        });
+    if !swing.victim.is_player() {
+        let _ = host
+            .core_mut()
+            .mutate_world_creature(swing.victim, |creature| {
+                creature.engage_with_target_like_cpp(player_guid);
+            });
+    }
 
     // Unit::Attack only emits a melee start packet for new targets or a
     // same-target ranged-to-melee switch; same-target no-op is accepted.

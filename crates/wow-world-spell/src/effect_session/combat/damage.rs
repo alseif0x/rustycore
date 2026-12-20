@@ -182,6 +182,104 @@ pub fn apply_player_spell_mod_like_cpp<H: SpellEffectHostLikeCpp>(
     ((f64::from(base_value) + f64::from(total_flat)) * f64::from(total_mul)) as f32
 }
 
+/// C++ `SPELLFAMILY_POTION` (`SharedDefines.h:6448`, `Unit.cpp:7097-7098`).
+const SPELL_FAMILY_POTION_LIKE_CPP: u8 = 13;
+
+/// Returns true when `spell_id` belongs to `SPELLFAMILY_POTION` (`13`).
+pub(super) fn is_spell_family_potion_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+) -> bool {
+    let Ok(spell_id_u32) = u32::try_from(spell_id) else {
+        return false;
+    };
+    host.hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_class_options_store()
+        .and_then(|s| s.entry_for_spell_like_cpp(spell_id_u32))
+        .is_some_and(|opts| opts.spell_class_set == SPELL_FAMILY_POTION_LIKE_CPP)
+}
+
+/// C++ `Unit::SpellHealingPctDone` (`Unit.cpp:7221-7224`): collect
+/// `SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH` (`405`) amounts on the
+/// caster whose `AuraEffect::IsAffectingSpell(spellProto)` matches `spell_id`
+/// (falling back to unfiltered when `SpellClassOptions` is absent or mask is 0).
+pub(super) fn player_healing_done_pct_vs_target_health_amounts_like_cpp<
+    H: SpellEffectHostLikeCpp,
+>(
+    host: &H,
+    spell_id: i32,
+) -> Vec<i32> {
+    let Some(spell_store) = host.hub_ref().catalogs.spell_store() else {
+        return Vec::new();
+    };
+    let class_options = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_class_options_store();
+    let target_opts = u32::try_from(spell_id)
+        .ok()
+        .and_then(|id| class_options.and_then(|s| s.entry_for_spell_like_cpp(id)));
+    let target_aura_type =
+        wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH;
+
+    host.core()
+        .canonical_player_snapshot_like_cpp(|player| {
+            let mut amounts = Vec::new();
+            let auras = player.unit().subsystems().auras.runtime_applications_like_cpp();
+            let mut slots: Vec<u8> = auras.keys().copied().collect();
+            slots.sort_unstable();
+            for slot in slots {
+                let aura = &auras[&slot];
+                let Some(source_spell) = spell_store.get(aura.spell_id) else {
+                    continue;
+                };
+                let source_opts = u32::try_from(aura.spell_id)
+                    .ok()
+                    .and_then(|id| class_options.and_then(|s| s.entry_for_spell_like_cpp(id)));
+                for effect in source_spell.effects() {
+                    let Some(bit) = 1_u32.checked_shl(effect.effect_index) else {
+                        continue;
+                    };
+                    if aura.effect_mask & bit == 0 || effect.effect_aura != target_aura_type {
+                        continue;
+                    }
+                    let mask_nonzero = effect.effect_spell_class_mask.iter().any(|&m| m != 0);
+                    if mask_nonzero {
+                        let affects = match (source_opts, target_opts) {
+                            (Some(src), Some(tgt)) => {
+                                src.spell_class_set != 0
+                                    && src.spell_class_set == tgt.spell_class_set
+                                    && effect
+                                        .effect_spell_class_mask
+                                        .iter()
+                                        .zip(tgt.spell_class_mask.iter())
+                                        .any(|(s, t)| *s & *t != 0)
+                            }
+                            _ => false,
+                        };
+                        if !affects {
+                            continue;
+                        }
+                    }
+                    let amount = aura
+                        .represented_effect_amounts
+                        .iter()
+                        .find(|r| u32::from(r.effect_index) == effect.effect_index)
+                        .map(|r| r.amount)
+                        .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+                    if amount != 0 {
+                        amounts.push(amount);
+                    }
+                }
+            }
+            amounts
+        })
+        .unwrap_or_default()
+}
+
 /// C++ `Unit::MeleeDamageBonusDone` (`Unit.cpp:7558-7668`) for a represented
 /// player caster's weapon/melee/ranged spell (`Spell::EffectWeaponDmg`, `SpellEffects.cpp:2860`).
 #[allow(clippy::too_many_arguments)]

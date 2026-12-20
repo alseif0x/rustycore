@@ -114,6 +114,8 @@ pub mod attributes {
 
     /// C++ `SPELL_ATTR1_IS_SELF_CHANNELLED` (`SharedDefines.h`).
     pub const SPELL_ATTR1_IS_SELF_CHANNELLED: u32 = 0x0000_0040;
+    /// C++ `SPELL_ATTR1_NO_REFLECTION` (`SharedDefines.h:475`).
+    pub const SPELL_ATTR1_NO_REFLECTION: u32 = 0x0000_0080;
     /// C++ `SPELL_ATTR1_NO_AUTOCAST_AI` (`SharedDefines.h`).
     pub const SPELL_ATTR1_NO_AUTOCAST_AI: u32 = 0x0002_0000;
     /// C++ `SPELL_ATTR1_NO_AURA_ICON` (`SharedDefines.h`).
@@ -166,10 +168,14 @@ pub mod attributes {
     /// C++ `SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE` (`SharedDefines.h:675`): an
     /// absorb that `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` cannot reduce.
     pub const SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE: u32 = 0x0040_0000;
+    /// C++ `SPELL_ATTR7_ALLOW_SPELL_REFLECTION` (`SharedDefines.h:690`).
+    pub const SPELL_ATTR7_ALLOW_SPELL_REFLECTION: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
     pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
     /// C++ `SPELL_ATTR7_NO_ATTACK_MISS` (`SharedDefines.h:715`).
     pub const SPELL_ATTR7_NO_ATTACK_MISS: u32 = 0x0200_0000;
+    /// C++ `SPELL_ATTR7_REFLECTION_ONLY_DEFENDS` (`SharedDefines.h:719`).
+    pub const SPELL_ATTR7_REFLECTION_ONLY_DEFENDS: u32 = 0x2000_0000;
     /// C++ `SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS` (`SharedDefines.h:720`).
     pub const SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS: u32 = 0x4000_0000;
     /// C++ `SPELL_ATTR8_TARGET_PROCS_ON_CASTER` (`SharedDefines.h:741`).

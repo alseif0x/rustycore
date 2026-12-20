@@ -61,26 +61,7 @@ impl WorldSession {
                 .await;
             }
             SessionCommand::ApplyPlayerMeleeResultLikeCpp(command) => {
-                let proc_swings: Vec<(u32, u32)> = command
-                    .swings
-                    .iter()
-                    .map(|s| (s.hit_info, s.damage))
-                    .collect();
-                let proc_attacker = command.attacker_guid;
-                let proc_victim = command.victim_guid;
-                wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(
-                    self, command,
-                );
-                if let Some(victim_guid) = proc_victim {
-                    wow_world_spell::trigger_player_melee_swings_proc_like_cpp(
-                        self,
-                        catalogs.id_generators.item.as_ref(),
-                        proc_attacker,
-                        victim_guid,
-                        &proc_swings,
-                    )
-                    .await;
-                }
+                apply_player_melee_result_session_command_like_cpp(self, catalogs, command).await;
             }
             SessionCommand::CreatureAttackStartLikeCpp(command) => {
                 wow_world_entities::handle_creature_attack_start_like_cpp_command_like_cpp(
@@ -266,5 +247,48 @@ impl WorldSession {
                 };
             }
         }
+    }
+}
+
+async fn apply_player_melee_result_session_command_like_cpp(
+    session: &mut WorldSession,
+    catalogs: &SessionHandlerCatalogsLikeCpp,
+    command: wow_world_core::session::mailbox::ApplyPlayerMeleeResultLikeCppCommand,
+) {
+    let proc_swings: Vec<(u32, u32)> = command
+        .swings
+        .iter()
+        .map(|s| (s.hit_info, s.damage))
+        .collect();
+    let total_melee_damage: u32 = command
+        .swings
+        .iter()
+        .fold(0u32, |acc, s| acc.saturating_add(s.damage));
+    let pvp_killed = command.swings.iter().any(|s| s.over_damage >= 0);
+    let pvp_map_id = command.map_id;
+    let pvp_instance_id = command.instance_id;
+    let proc_attacker = command.attacker_guid;
+    let proc_victim = command.victim_guid;
+    wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(session, command);
+    if let Some(victim_guid) = proc_victim {
+        if victim_guid.is_player() && victim_guid != proc_attacker {
+            wow_world_application::apply_pvp_melee_result_honor_and_bg_like_cpp(
+                session,
+                proc_attacker,
+                victim_guid,
+                pvp_map_id,
+                pvp_instance_id,
+                total_melee_damage,
+                pvp_killed,
+            );
+        }
+        wow_world_spell::trigger_player_melee_swings_proc_like_cpp(
+            session,
+            catalogs.id_generators.item.as_ref(),
+            proc_attacker,
+            victim_guid,
+            &proc_swings,
+        )
+        .await;
     }
 }

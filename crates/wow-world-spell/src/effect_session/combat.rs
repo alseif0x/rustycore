@@ -519,6 +519,10 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     if caster_guid != player_guid {
         return base_heal;
     }
+    // C++ `Unit::SpellHealingBonusDone` (`Unit.cpp:7097-7098`): potions skip bonus healing.
+    if damage::is_spell_family_potion_like_cpp(host, spell_id) {
+        return base_heal;
+    }
     let Some(school_mask) = represented_spell_school_mask_like_cpp(host, spell_id) else {
         return base_heal;
     };
@@ -555,7 +559,18 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     else {
         return base_heal;
     };
-    let mut done_total = (benefit as f32 * coefficient) as i32
+    let sp_bonus = if benefit != 0 {
+        let eff_coeff = damage::apply_player_spell_mod_like_cpp(
+            host,
+            spell_id,
+            wow_constants::SpellModOp::BonusCoefficient,
+            coefficient * 100.0,
+        ) / 100.0;
+        (benefit as f32 * eff_coeff) as i32
+    } else {
+        0
+    };
+    let mut done_total = sp_bonus
         + represented_spell_bonus_coefficient_from_ap_like_cpp(
             host,
             spell_id,
@@ -616,21 +631,24 @@ pub fn represented_spell_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
                     }
                 }
             }
-            let effects = host.hub_ref().resolved_aura_effects_by_spell_aura_type_like_cpp(
-                wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH,
-            )
-            .unwrap_or_default();
-            if !effects.is_empty()
+            let amounts =
+                damage::player_healing_done_pct_vs_target_health_amounts_like_cpp(host, spell_id);
+            if !amounts.is_empty()
                 && let Some(health_pct) = represented_target_health_pct_like_cpp(host, target_guid)
             {
                 let health_pct_diff = (100.0 - health_pct).max(0.0);
-                for (_, amount) in effects {
+                for amount in amounts {
                     modifier *= 1.0 + (amount as f32 * health_pct_diff / 100.0) / 100.0;
                 }
             }
             modifier
         };
-    let heal = (base_heal as f32 + done_total as f32) * done_total_mod;
+    let heal = damage::apply_player_spell_mod_like_cpp(
+        host,
+        spell_id,
+        wow_constants::SpellModOp::HealingAndDamage,
+        (base_heal as f32 + done_total as f32) * done_total_mod,
+    );
     u32::try_from(heal.max(0.0).min(u32::MAX as f32) as u32).unwrap_or(u32::MAX)
 }
 
