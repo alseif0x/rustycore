@@ -8,6 +8,8 @@ mod bg_matchmaker;
 mod bg_objectives;
 mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
+mod bg_queue_live;
+mod bg_teleport;
 mod bg_wg_spawns;
 mod binding;
 mod boss_encounter_factory;
@@ -132,7 +134,15 @@ pub use bg_match_tracker::{
     bg_match_clear_instance_like_cpp, bg_match_player_score_snapshot_like_cpp,
     bg_match_record_damage_done_like_cpp, bg_match_record_healing_done_like_cpp,
     bg_match_record_kill_like_cpp, bg_match_record_objective_like_cpp,
+    bg_match_register_player_like_cpp,
 };
+pub use bg_queue_live::{
+    BgTickDeliveryLikeCpp, PLAYER_MAX_BATTLEGROUND_QUEUES_LIKE_CPP, SPELL_BG_DESERTER_LIKE_CPP,
+    SPELL_GM_FREEZE_LIKE_CPP, bg_invite_accept_wait_time_ms_like_cpp,
+    pack_battleground_queue_id_like_cpp, set_global_bg_matchmaker_testing_mode_like_cpp,
+    tick_global_bg_matchmaker_like_cpp,
+};
+pub use bg_teleport::bg_team_start_position_like_cpp;
 pub use bg_matchmaker::{
     ARENA_DEFAULT_MAX_RATING_DIFF_LIKE_CPP, ARENA_DEFAULT_RATING_DISCARD_MS_LIKE_CPP,
     BG_INVITATION_REMIND_TIME_MS_LIKE_CPP, BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP,

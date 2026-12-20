@@ -117,14 +117,20 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             .iter()
             .filter(|p| p.is_in_world && p.map_id == me.map_id && p.instance_id == me.instance_id)
         {
-            let faction = race_faction_slot(participant.race);
-            let slot = usize::from(faction);
-            player_count[slot] = player_count[slot].saturating_add(1);
             let score = crate::bg_match_tracker::bg_match_player_score_snapshot_like_cpp(
                 me.map_id,
                 me.instance_id,
                 participant.guid,
             );
+            // C++ `Battleground::BuildPvPLogDataPacket`: prefer assigned BG team
+            // (`score.team` from `Battleground::AddPlayer`) over race faction.
+            let faction = match score.team {
+                Some(crate::BgTeamLikeCpp::Alliance) => 1,
+                Some(crate::BgTeamLikeCpp::Horde) => 0,
+                None => race_faction_slot(participant.race),
+            };
+            let slot = usize::from(faction);
+            player_count[slot] = player_count[slot].saturating_add(1);
             statistics.push(PvpMatchPlayerStatistics {
                 player_guid: participant.guid,
                 kills: score.killing_blows,

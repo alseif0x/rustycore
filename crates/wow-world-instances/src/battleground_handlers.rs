@@ -98,10 +98,9 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             return;
         }
 
-        // C++ iterates PLAYER_MAX_BATTLEGROUND_QUEUES and sends active,
-        // confirmation, or queued status only for non-empty queue slots.
-        // Rust has no represented battleground queue state in this handler yet,
-        // so the no-queue branch is silent.
+        if self.hub.core.player_handle_like_cpp.is_some() {
+            crate::bg_queue_live::handle_live_request_battlefield_status_like_cpp(self.hub.shared());
+        }
     }
     /// CMSG_BATTLEMASTER_HELLO — player asks a battlemaster NPC for its queue list.
     /// C++ ref: `WorldSession::HandleBattlemasterHelloOpcode`.
@@ -140,12 +139,16 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             }
         };
 
-        // C++ returns silently when sBattlemasterListStore has no ListID row.
-        // The accepted branch records the SendBattlegroundList intent until
-        // BattlegroundMgr owns live queue/list packets in Rust.
-        let _accepted = self
+        let accepted = self
             .hub
             .battlefield_list_like_cpp(battlemaster_lists, request.list_id);
+        if accepted && self.hub.core.player_handle_like_cpp.is_some() {
+            crate::bg_queue_live::handle_live_battlefield_list_like_cpp(
+                self,
+                battlemaster_lists,
+                request.list_id,
+            );
+        }
     }
     /// CMSG_BATTLEMASTER_JOIN — player asks to join a battleground queue.
     /// C++ ref: `WorldSession::HandleBattlemasterJoinOpcode`.
@@ -165,15 +168,20 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             }
         };
 
-        // C++ returns silently for missing/invalid queues and early queue gates.
-        // The accepted branch records the queue intent until BattlegroundQueue
-        // and BattlegroundMgr queue-status packets are live in Rust.
-        let _accepted = self.hub.battlemaster_join_like_cpp(
+        let accepted = self.hub.battlemaster_join_like_cpp(
             battlemaster_lists,
             &join.queue_ids,
             join.roles,
             join.blacklist_map,
         );
+        if accepted && self.hub.core.player_handle_like_cpp.is_some() {
+            crate::bg_queue_live::handle_live_battlemaster_join_like_cpp(
+                self,
+                battlemaster_lists,
+                &join.queue_ids,
+                join.roles,
+            );
+        }
     }
 
     /// CMSG_BATTLEMASTER_JOIN_ARENA — player asks to join a rated arena queue.
@@ -527,12 +535,23 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
                     queue_type_id,
                 });
         }
+        if self.hub.core.player_handle_like_cpp.is_some() {
+            crate::bg_queue_live::handle_live_battlemaster_join_arena_like_cpp(
+                self,
+                battlemaster_lists,
+                roles,
+                arena_type,
+                group_guid,
+            );
+        }
         true
     }
 }
 
 /// Builds a battleground handler context from a host's hub.
-pub trait BattlegroundHandlerHostLikeCpp<C> {
+pub trait BattlegroundHandlerHostLikeCpp<C>:
+    wow_world_entities::PlayerTeleportHostLikeCpp
+{
     fn battleground_handler_cx_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
@@ -697,10 +716,7 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
-            .battleground_handler_cx_like_cpp(catalogs)
-            .handle_battlefield_port(pkt)
-            .await;
+        crate::bg_teleport::handle_battlefield_port_on_host_like_cpp(session, catalogs, pkt).await;
     })
 }
 
@@ -788,10 +804,7 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
-            .battleground_handler_cx_like_cpp(catalogs)
-            .handle_battlefield_leave(pkt)
-            .await;
+        crate::bg_teleport::handle_battlefield_leave_on_host_like_cpp(session, catalogs, pkt).await;
     })
 }
 

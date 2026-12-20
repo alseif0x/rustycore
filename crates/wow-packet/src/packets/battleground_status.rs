@@ -1,0 +1,379 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Battleground queue status, list, and roster server packets (`L16` / `#48`).
+//!
+//! C++ 3.4.3 wire anchors (`/home/server/woltk-trinity-legacy`):
+//! - `Server/Packets/BattlegroundPackets.cpp:165-256` (`BattlefieldStatusHeader`,
+//!   `BattlefieldStatusNone`, `BattlefieldStatusQueued`,
+//!   `BattlefieldStatusNeedConfirmation`, `BattlefieldStatusActive`,
+//!   `BattlefieldStatusFailed`, `BattlefieldList`)
+//! - `Server/Packets/BattlegroundPackets.cpp:306-316`
+//!   (`BattlegroundPlayerJoined`, `BattlegroundPlayerLeft`)
+//! - `Server/Protocol/Opcodes.cpp:1122-1134`:
+//!   - `SMSG_BATTLEFIELD_STATUS_*` and `SMSG_BATTLEFIELD_LIST` route on `CONNECTION_TYPE_REALM`.
+//!   - `SMSG_BATTLEGROUND_PLAYER_JOINED` / `SMSG_BATTLEGROUND_PLAYER_LEFT` route on
+//!     `CONNECTION_TYPE_INSTANCE`.
+
+use wow_constants::ServerOpcodes;
+use wow_core::ObjectGuid;
+
+use crate::packets::misc::LfgRideTicket;
+use crate::{ServerPacket, WorldPacket};
+
+/// C++ `RideType::Battlegrounds` (`LFGPacketsCommon.h:26`).
+pub const RIDE_TYPE_BATTLEGROUNDS_LIKE_CPP: u32 = 1;
+
+/// C++ `GroupJoinBattlegroundResult` (`SharedDefines.h:6579-6615`).
+pub mod bg_join_result {
+    pub const ERR_BATTLEGROUND_NONE: u32 = 0;
+    pub const ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS: u32 = 2;
+    pub const ERR_ARENA_TEAM_PARTY_SIZE: u32 = 3;
+    pub const ERR_BATTLEGROUND_TOO_MANY_QUEUES: u32 = 4;
+    pub const ERR_BATTLEGROUND_CANNOT_QUEUE_FOR_RATED: u32 = 5;
+    pub const ERR_BATTLEGROUND_QUEUED_FOR_RATED: u32 = 6;
+    pub const ERR_BATTLEGROUND_NOT_IN_BATTLEGROUND: u32 = 8;
+    pub const ERR_LFG_CANT_USE_BATTLEGROUND: u32 = 14;
+    pub const ERR_IN_RANDOM_BG: u32 = 15;
+    pub const ERR_IN_NON_RANDOM_BG: u32 = 16;
+    pub const ERR_BATTLEGROUND_JOIN_FAILED: u32 = 35;
+    pub const ERR_BATTLEGROUND_DUPE_QUEUE: u32 = 43;
+}
+
+/// C++ `WorldPackets::Battleground::BattlefieldStatusHeader`
+/// (`BattlegroundPackets.cpp:165-180`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlefieldStatusHeader {
+    pub ticket: LfgRideTicket,
+    pub queue_ids: Vec<u64>,
+    pub range_min: u8,
+    pub range_max: u8,
+    pub team_size: u8,
+    pub instance_id: u32,
+    pub registered_match: bool,
+    pub tournament_rules: bool,
+}
+
+impl BattlefieldStatusHeader {
+    pub(crate) fn write_like_cpp(&self, pkt: &mut WorldPacket) {
+        self.ticket.write_like_cpp(pkt);
+        pkt.write_uint32(self.queue_ids.len() as u32);
+        pkt.write_uint8(self.range_min);
+        pkt.write_uint8(self.range_max);
+        pkt.write_uint8(self.team_size);
+        pkt.write_uint32(self.instance_id);
+        for &queue_id in &self.queue_ids {
+            pkt.write_uint64(queue_id);
+        }
+        pkt.write_bit(self.registered_match);
+        pkt.write_bit(self.tournament_rules);
+        pkt.flush_bits();
+    }
+}
+
+/// `SMSG_BATTLEFIELD_STATUS_NONE` (`0x2925`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattlefieldStatusNone {
+    pub ticket: LfgRideTicket,
+}
+
+impl ServerPacket for BattlefieldStatusNone {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldStatusNone;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.ticket.write_like_cpp(pkt);
+    }
+}
+
+/// `SMSG_BATTLEFIELD_STATUS_QUEUED` (`0x2924`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlefieldStatusQueued {
+    pub hdr: BattlefieldStatusHeader,
+    pub average_wait_time: u32,
+    pub wait_time: u32,
+    pub unused920: i32,
+    pub as_group: bool,
+    pub eligible_for_matchmaking: bool,
+    pub suspended_queue: bool,
+}
+
+impl ServerPacket for BattlefieldStatusQueued {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldStatusQueued;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.hdr.write_like_cpp(pkt);
+        pkt.write_uint32(self.average_wait_time);
+        pkt.write_uint32(self.wait_time);
+        pkt.write_int32(self.unused920);
+        pkt.write_bit(self.as_group);
+        pkt.write_bit(self.eligible_for_matchmaking);
+        pkt.write_bit(self.suspended_queue);
+        pkt.flush_bits();
+    }
+}
+
+/// `SMSG_BATTLEFIELD_STATUS_NEED_CONFIRMATION` (`0x2922`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlefieldStatusNeedConfirmation {
+    pub hdr: BattlefieldStatusHeader,
+    pub map_id: u32,
+    pub timeout: u32,
+    pub role: u8,
+}
+
+impl ServerPacket for BattlefieldStatusNeedConfirmation {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldStatusNeedConfirmation;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.hdr.write_like_cpp(pkt);
+        pkt.write_uint32(self.map_id);
+        pkt.write_uint32(self.timeout);
+        pkt.write_uint8(self.role);
+    }
+}
+
+/// `SMSG_BATTLEFIELD_STATUS_ACTIVE` (`0x2923`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlefieldStatusActive {
+    pub hdr: BattlefieldStatusHeader,
+    pub map_id: u32,
+    pub shutdown_timer: u32,
+    pub start_timer: u32,
+    /// `0 = Horde`, `1 = Alliance` (`ArenaFaction != 0` on the wire).
+    pub arena_faction: u8,
+    pub left_early: bool,
+}
+
+impl ServerPacket for BattlefieldStatusActive {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldStatusActive;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.hdr.write_like_cpp(pkt);
+        pkt.write_uint32(self.map_id);
+        pkt.write_uint32(self.shutdown_timer);
+        pkt.write_uint32(self.start_timer);
+        pkt.write_bit(self.arena_faction != 0);
+        pkt.write_bit(self.left_early);
+        pkt.flush_bits();
+    }
+}
+
+/// `SMSG_BATTLEFIELD_STATUS_FAILED` (`0x2926`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattlefieldStatusFailed {
+    pub ticket: LfgRideTicket,
+    pub queue_id: u64,
+    pub reason: u32,
+    pub client_id: ObjectGuid,
+}
+
+impl ServerPacket for BattlefieldStatusFailed {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldStatusFailed;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.ticket.write_like_cpp(pkt);
+        pkt.write_uint64(self.queue_id);
+        pkt.write_uint32(self.reason);
+        pkt.write_packed_guid(&self.client_id);
+    }
+}
+
+/// `SMSG_BATTLEFIELD_LIST` (`0x2927`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlefieldList {
+    pub battlemaster_guid: ObjectGuid,
+    pub battlemaster_list_id: i32,
+    pub min_level: u8,
+    pub max_level: u8,
+    pub battlefields: Vec<i32>,
+    pub pvp_anywhere: bool,
+    pub has_random_win_today: bool,
+}
+
+impl ServerPacket for BattlefieldList {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlefieldList;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.battlemaster_guid);
+        pkt.write_int32(self.battlemaster_list_id);
+        pkt.write_uint8(self.min_level);
+        pkt.write_uint8(self.max_level);
+        pkt.write_uint32(self.battlefields.len() as u32);
+        for &bg_id in &self.battlefields {
+            pkt.write_int32(bg_id);
+        }
+        pkt.write_bit(self.pvp_anywhere);
+        pkt.write_bit(self.has_random_win_today);
+        pkt.flush_bits();
+    }
+}
+
+/// `SMSG_BATTLEGROUND_PLAYER_JOINED` (`0x292B`, `CONNECTION_TYPE_INSTANCE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattlegroundPlayerJoined {
+    pub guid: ObjectGuid,
+}
+
+impl ServerPacket for BattlegroundPlayerJoined {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlegroundPlayerJoined;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guid);
+    }
+}
+
+/// `SMSG_BATTLEGROUND_PLAYER_LEFT` (`0x292C`, `CONNECTION_TYPE_INSTANCE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattlegroundPlayerLeft {
+    pub guid: ObjectGuid,
+}
+
+impl ServerPacket for BattlegroundPlayerLeft {
+    const OPCODE: ServerOpcodes = ServerOpcodes::BattlegroundPlayerLeft;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guid);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_ticket(guid: ObjectGuid, slot: u32) -> LfgRideTicket {
+        LfgRideTicket {
+            requester_guid: guid,
+            id: slot,
+            ride_type: RIDE_TYPE_BATTLEGROUNDS_LIKE_CPP,
+            time: 1_700_000_000,
+            unknown925: false,
+        }
+    }
+
+    fn sample_header(guid: ObjectGuid, slot: u32, queue_id: u64) -> BattlefieldStatusHeader {
+        BattlefieldStatusHeader {
+            ticket: sample_ticket(guid, slot),
+            queue_ids: vec![queue_id],
+            range_min: 70,
+            range_max: 80,
+            team_size: 0,
+            instance_id: 42,
+            registered_match: false,
+            tournament_rules: false,
+        }
+    }
+
+    #[test]
+    fn battlefield_status_packets_match_cpp_343_wire_layout() {
+        let player = ObjectGuid::create_player(1, 55);
+        let qid = 0x1F10_0000_0000_0002_u64;
+
+        let queued = BattlefieldStatusQueued {
+            hdr: sample_header(player, 0, qid),
+            average_wait_time: 15_000,
+            wait_time: 1_200,
+            unused920: 0,
+            as_group: true,
+            eligible_for_matchmaking: true,
+            suspended_queue: false,
+        };
+        let bytes = queued.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([bytes[0], bytes[1]]),
+            ServerOpcodes::BattlefieldStatusQueued as u16
+        );
+        let mut r = WorldPacket::from_bytes(&bytes[2..]);
+        assert_eq!(r.read_packed_guid().unwrap(), player);
+        assert_eq!(r.read_uint32().unwrap(), 0);
+        assert_eq!(r.read_uint32().unwrap(), RIDE_TYPE_BATTLEGROUNDS_LIKE_CPP);
+        assert_eq!(r.read_int64().unwrap(), 1_700_000_000);
+        assert!(!r.read_bit().unwrap());
+        r.reset_bits();
+        assert_eq!(r.read_uint32().unwrap(), 1);
+        assert_eq!(r.read_uint8().unwrap(), 70);
+        assert_eq!(r.read_uint8().unwrap(), 80);
+        assert_eq!(r.read_uint8().unwrap(), 0);
+        assert_eq!(r.read_uint32().unwrap(), 42);
+        assert_eq!(r.read_uint64().unwrap(), qid);
+        assert!(!r.read_bit().unwrap());
+        assert!(!r.read_bit().unwrap());
+        r.reset_bits();
+        assert_eq!(r.read_uint32().unwrap(), 15_000);
+        assert_eq!(r.read_uint32().unwrap(), 1_200);
+        assert_eq!(r.read_int32().unwrap(), 0);
+        assert!(r.read_bit().unwrap());
+        assert!(r.read_bit().unwrap());
+        assert!(!r.read_bit().unwrap());
+
+        let confirm = BattlefieldStatusNeedConfirmation {
+            hdr: sample_header(player, 0, qid),
+            map_id: 489,
+            timeout: 90_000,
+            role: 0,
+        };
+        let cbytes = confirm.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([cbytes[0], cbytes[1]]),
+            ServerOpcodes::BattlefieldStatusNeedConfirmation as u16
+        );
+
+        let active = BattlefieldStatusActive {
+            hdr: sample_header(player, 0, qid),
+            map_id: 489,
+            shutdown_timer: 0,
+            start_timer: 120_000,
+            arena_faction: 1,
+            left_early: false,
+        };
+        let abytes = active.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([abytes[0], abytes[1]]),
+            ServerOpcodes::BattlefieldStatusActive as u16
+        );
+
+        let failed = BattlefieldStatusFailed {
+            ticket: sample_ticket(player, 0),
+            queue_id: qid,
+            reason: bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS,
+            client_id: player,
+        };
+        let fbytes = failed.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([fbytes[0], fbytes[1]]),
+            ServerOpcodes::BattlefieldStatusFailed as u16
+        );
+        let mut fr = WorldPacket::from_bytes(&fbytes[2..]);
+        assert_eq!(fr.read_packed_guid().unwrap(), player);
+        let _ = (fr.read_uint32().unwrap(), fr.read_uint32().unwrap(), fr.read_int64().unwrap(), fr.read_bit().unwrap());
+        fr.reset_bits();
+        assert_eq!(fr.read_uint64().unwrap(), qid);
+        assert_eq!(fr.read_uint32().unwrap(), bg_join_result::ERR_GROUP_JOIN_BATTLEGROUND_DESERTERS);
+        assert_eq!(fr.read_packed_guid().unwrap(), player);
+
+        let list = BattlefieldList {
+            battlemaster_guid: ObjectGuid::EMPTY,
+            battlemaster_list_id: 2,
+            min_level: 10,
+            max_level: 80,
+            battlefields: vec![11],
+            pvp_anywhere: true,
+            has_random_win_today: false,
+        };
+        let lbytes = list.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([lbytes[0], lbytes[1]]),
+            ServerOpcodes::BattlefieldList as u16
+        );
+        let mut lr = WorldPacket::from_bytes(&lbytes[2..]);
+        assert_eq!(lr.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+        assert_eq!(lr.read_int32().unwrap(), 2);
+        assert_eq!(lr.read_uint8().unwrap(), 10);
+        assert_eq!(lr.read_uint8().unwrap(), 80);
+        assert_eq!(lr.read_uint32().unwrap(), 1);
+        assert_eq!(lr.read_int32().unwrap(), 11);
+        assert!(lr.read_bit().unwrap());
+        assert!(!lr.read_bit().unwrap());
+    }
+}
