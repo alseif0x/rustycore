@@ -20,6 +20,8 @@ pub const ARENA_WIN_RATING_MODIFIER_2_LIKE_CPP: f32 = 24.0;
 pub const ARENA_LOSE_RATING_MODIFIER_LIKE_CPP: f32 = 24.0;
 /// C++ `CONFIG_ARENA_MATCHMAKER_RATING_MODIFIER` default (`World.cpp:1359`).
 pub const ARENA_MMR_MODIFIER_LIKE_CPP: f32 = 24.0;
+/// C++ `ARENA_TIMELIMIT_POINTS_LOSS` (`Battleground.h:212`, `Arena.cpp:208-215`).
+pub const ARENA_TIMELIMIT_POINTS_LOSS_LIKE_CPP: i32 = -16;
 
 /// C++ `ArenaTeamTypes` (`ArenaTeam.h`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -211,6 +213,17 @@ impl ArenaTeamRecordLikeCpp {
         ArenaMatchDeltaLikeCpp {
             rating_change,
             mmr_change,
+            new_team_rating: self.rating,
+        }
+    }
+
+    /// C++ `Arena::EndBattleground(TEAM_OTHER)` timeout draw (`Arena.cpp:208-215`):
+    /// deducts `ARENA_TIMELIMIT_POINTS_LOSS` (`-16`) via `FinishGame(-16)` with `mmr_change = 0`.
+    pub fn finish_draw_timelimit_like_cpp(&mut self) -> ArenaMatchDeltaLikeCpp {
+        self.finish_game_like_cpp(ARENA_TIMELIMIT_POINTS_LOSS_LIKE_CPP);
+        ArenaMatchDeltaLikeCpp {
+            rating_change: ARENA_TIMELIMIT_POINTS_LOSS_LIKE_CPP,
+            mmr_change: 0,
             new_team_rating: self.rating,
         }
     }

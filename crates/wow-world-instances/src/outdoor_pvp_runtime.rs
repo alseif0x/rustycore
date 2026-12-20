@@ -14,6 +14,7 @@ use std::sync::{LazyLock, Mutex};
 
 use crate::bg_match_tracker::BgTeamLikeCpp;
 use crate::outdoor_pvp::OutdoorPvpManagerLikeCpp;
+use crate::pvp_spawn_runtime::{PvpMapSpawnActionLikeCpp, enqueue_pvp_map_spawn_action_like_cpp};
 use crate::wintergrasp::{WgBattleOutcomeLikeCpp, WintergraspStateLikeCpp};
 
 /// Global OutdoorPvP + Wintergrasp world state.
@@ -51,20 +52,44 @@ pub fn tick_global_outdoor_pvp_like_cpp(diff_ms: u32) -> OutdoorPvpTickOutcomeLi
     if diff_ms == 0 {
         return OutdoorPvpTickOutcomeLikeCpp::default();
     }
-    let Ok(mut state) = GLOBAL_OUTDOOR_PVP_RUNTIME.lock() else {
-        return OutdoorPvpTickOutcomeLikeCpp::default();
+    let outcome = {
+        let Ok(mut state) = GLOBAL_OUTDOOR_PVP_RUNTIME.lock() else {
+            return OutdoorPvpTickOutcomeLikeCpp::default();
+        };
+        let was_war = state.wintergrasp.war_time;
+        let wintergrasp_ended = state.wintergrasp.tick_like_cpp(diff_ms);
+        let wintergrasp_started = !was_war && state.wintergrasp.war_time;
+        let terokkar_unlocked = state.classic_tbc.terokkar.tick_like_cpp(diff_ms);
+        let nagrand_guards_respawned = state.classic_tbc.nagrand.tick_like_cpp(diff_ms);
+        OutdoorPvpTickOutcomeLikeCpp {
+            wintergrasp_started,
+            wintergrasp_ended,
+            terokkar_unlocked,
+            nagrand_guards_respawned,
+        }
     };
-    let was_war = state.wintergrasp.war_time;
-    let wintergrasp_ended = state.wintergrasp.tick_like_cpp(diff_ms);
-    let wintergrasp_started = !was_war && state.wintergrasp.war_time;
-    let terokkar_unlocked = state.classic_tbc.terokkar.tick_like_cpp(diff_ms);
-    let nagrand_guards_respawned = state.classic_tbc.nagrand.tick_like_cpp(diff_ms);
-    OutdoorPvpTickOutcomeLikeCpp {
-        wintergrasp_started,
-        wintergrasp_ended,
-        terokkar_unlocked,
-        nagrand_guards_respawned,
+    if outcome.wintergrasp_started || outcome.wintergrasp_ended.is_some() {
+        enqueue_pvp_map_spawn_action_like_cpp(PvpMapSpawnActionLikeCpp::DespawnWgVehicles);
+        enqueue_pvp_map_spawn_action_like_cpp(PvpMapSpawnActionLikeCpp::SyncWgTitanRelic {
+            open: false,
+        });
     }
+    outcome
+}
+
+/// Breach the Wintergrasp Vault gate and open the Titan Relic GameObject (`192829`).
+pub fn wg_runtime_breach_vault_like_cpp() -> bool {
+    let breached = GLOBAL_OUTDOOR_PVP_RUNTIME
+        .lock()
+        .ok()
+        .map(|mut s| s.wintergrasp.breach_vault_gate_like_cpp())
+        .unwrap_or(false);
+    if breached {
+        enqueue_pvp_map_spawn_action_like_cpp(PvpMapSpawnActionLikeCpp::SyncWgTitanRelic {
+            open: true,
+        });
+    }
+    breached
 }
 
 /// Mutate the canonical Wintergrasp / Classic-TBC OutdoorPvP runtime under one lock.

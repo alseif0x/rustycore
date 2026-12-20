@@ -63,6 +63,7 @@ mod outdoor_pvp;
 mod outdoor_pvp_runtime;
 mod pending_raid_lock;
 mod pvp_handlers;
+mod pvp_spawn_runtime;
 pub use pending_raid_lock::{
     apply_instance_map_expiry_to_occupant_like_cpp,
     complete_instance_map_player_entry_if_registered_like_cpp, start_raid_lock_on_map_entry,
@@ -102,14 +103,16 @@ mod test_host_support;
 
 pub use arena_rating::{
     ARENA_LOSE_RATING_MODIFIER_LIKE_CPP, ARENA_MMR_MODIFIER_LIKE_CPP, ARENA_START_MMR_LIKE_CPP,
-    ARENA_START_RATING_LIKE_CPP, ARENA_WIN_RATING_MODIFIER_1_LIKE_CPP,
-    ARENA_WIN_RATING_MODIFIER_2_LIKE_CPP, ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp,
-    ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp, arena_chance_against_like_cpp,
-    arena_mmr_mod_like_cpp, arena_rating_mod_like_cpp,
+    ARENA_START_RATING_LIKE_CPP, ARENA_TIMELIMIT_POINTS_LOSS_LIKE_CPP,
+    ARENA_WIN_RATING_MODIFIER_1_LIKE_CPP, ARENA_WIN_RATING_MODIFIER_2_LIKE_CPP,
+    ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp, ArenaTeamMemberLikeCpp,
+    ArenaTeamRecordLikeCpp, arena_chance_against_like_cpp, arena_mmr_mod_like_cpp,
+    arena_rating_mod_like_cpp,
 };
 pub use arena_team_registry::{
     ARENA_POINTS_FLOOR_S6_LIKE_CPP, ARENA_POINTS_RATE_2V2_LIKE_CPP,
     ARENA_POINTS_RATE_3V3_LIKE_CPP, ARENA_POINTS_RATE_5V5_LIKE_CPP, ArenaMatchPersistSummaryLikeCpp,
+    ArenaMatchResolutionLikeCpp, ArenaMemberMatchDeltaLikeCpp, ArenaResolvedTeamStatsLikeCpp,
     ArenaTeamEntryLikeCpp, ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp,
     global_arena_team_registry_like_cpp, hydrate_arena_team_registry_from_port_like_cpp,
     resolve_and_persist_arena_match_like_cpp,
@@ -119,7 +122,8 @@ pub use battleground_handlers::{
     register_battleground_handlers_like_cpp,
 };
 pub use bg_match_tracker::{
-    BG_AB_MAX_TEAM_SCORE_LIKE_CPP, BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
+    ArenaEarlyLeaveInfoLikeCpp, ArenaMatchMetaLikeCpp, BG_AB_MAX_TEAM_SCORE_LIKE_CPP,
+    BG_ARENA_MAX_DURATION_MS_LIKE_CPP, BG_AV_INITIAL_REINFORCEMENTS_LIKE_CPP,
     BG_EY_MAX_TEAM_SCORE_LIKE_CPP, BG_IOC_INITIAL_REINFORCEMENTS_LIKE_CPP,
     BG_LOSER_BONUS_HONOR_LIKE_CPP, BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
     BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
@@ -133,10 +137,11 @@ pub use bg_match_tracker::{
     PVP_STAT_IC_BASES_ASSAULTED_LIKE_CPP, PVP_STAT_IC_BASES_DEFENDED_LIKE_CPP,
     PVP_STAT_SA_DEMOLISHERS_DESTROYED_LIKE_CPP, PVP_STAT_SA_GATES_DESTROYED_LIKE_CPP,
     PVP_STAT_WSG_FLAG_CAPTURES_LIKE_CPP, PVP_STAT_WSG_FLAG_RETURNS_LIKE_CPP,
-    bg_match_clear_instance_like_cpp, bg_match_player_score_snapshot_like_cpp,
+    SPELL_LAST_MAN_STANDING_LIKE_CPP, bg_match_clear_instance_like_cpp,
+    bg_match_mark_player_left_like_cpp, bg_match_player_score_snapshot_like_cpp,
     bg_match_record_damage_done_like_cpp, bg_match_record_healing_done_like_cpp,
     bg_match_record_kill_like_cpp, bg_match_record_objective_like_cpp,
-    bg_match_register_player_like_cpp,
+    bg_match_register_arena_player_like_cpp, bg_match_register_player_like_cpp,
 };
 pub use bg_queue_live::{
     BgTickDeliveryLikeCpp, PLAYER_MAX_BATTLEGROUND_QUEUES_LIKE_CPP, SPELL_BG_DESERTER_LIKE_CPP,
@@ -190,7 +195,17 @@ pub use bg_objectives::{
     BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, EyFlagStateLikeCpp,
     EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
-pub use pvp_handlers::is_non_arena_battleground_map_like_cpp;
+pub use pvp_handlers::{
+    is_arena_map_like_cpp, is_battleground_or_arena_map_like_cpp,
+    is_non_arena_battleground_map_like_cpp,
+};
+pub use pvp_spawn_runtime::{
+    PvpMapSpawnActionLikeCpp, active_pvp_vehicle_count_like_cpp,
+    apply_pending_pvp_map_spawn_actions_like_cpp, enqueue_pvp_map_spawn_action_like_cpp,
+    register_sota_objective_gos_like_cpp, register_wg_titan_relic_go_like_cpp,
+    reset_global_pvp_spawn_runtime_for_tests_like_cpp,
+    spawn_wg_workshop_vehicle_on_manager_like_cpp,
+};
 pub use binding::{
     create_map_instance_lock_token_like_cpp,
     player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
@@ -539,9 +554,10 @@ pub use bg_match_runtime::{
     bg_runtime_ab_interact_node_like_cpp, bg_runtime_av_boss_killed_like_cpp,
     bg_runtime_av_interact_node_like_cpp, bg_runtime_end_match_like_cpp,
     bg_runtime_ey_set_tower_owner_like_cpp, bg_runtime_ioc_interact_node_like_cpp,
-    bg_runtime_match_snapshot_like_cpp, bg_runtime_sota_destroy_gate_like_cpp,
-    bg_runtime_wsg_capture_flag_like_cpp, bg_runtime_wsg_drop_flag_like_cpp,
-    bg_runtime_wsg_interact_flag_like_cpp, tick_global_bg_matches_like_cpp,
+    bg_runtime_match_snapshot_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
+    bg_runtime_sota_destroy_gate_like_cpp, bg_runtime_wsg_capture_flag_like_cpp,
+    bg_runtime_wsg_drop_flag_like_cpp, bg_runtime_wsg_interact_flag_like_cpp,
+    tick_global_bg_matches_like_cpp,
 };
 pub use bg_match_tracker::{
     BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
@@ -550,7 +566,7 @@ pub use outdoor_pvp_runtime::{
     GlobalOutdoorPvpRuntimeLikeCpp, OutdoorPvpTickOutcomeLikeCpp,
     global_outdoor_pvp_snapshot_like_cpp, global_outdoor_pvp_zone_buff_like_cpp,
     reset_global_outdoor_pvp_for_tests_like_cpp, tick_global_outdoor_pvp_like_cpp,
-    with_global_outdoor_pvp_mut_like_cpp,
+    wg_runtime_breach_vault_like_cpp, with_global_outdoor_pvp_mut_like_cpp,
 };
 pub use state::InstanceState;
 pub use wintergrasp::{

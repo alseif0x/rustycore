@@ -16,19 +16,22 @@ use wow_core::ObjectGuid;
 use wow_world_core::session::connection_identity::unix_now;
 
 use crate::bg_match_tracker::{
-    BG_LOSER_BONUS_HONOR_LIKE_CPP, BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
+    ArenaMatchMetaLikeCpp, BG_ARENA_MAX_DURATION_MS_LIKE_CPP, BG_LOSER_BONUS_HONOR_LIKE_CPP,
+    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
     BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
-    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP,
-    BG_MATCH_REGISTRY, BG_TIME_AUTOCLOSE_MS_LIKE_CPP, BG_WINNER_BONUS_HONOR_LIKE_CPP,
-    BgMatchStateLikeCpp, BgMatchStatusLikeCpp, BgPlayerScoreLikeCpp, BgTeamLikeCpp,
+    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_MATCH_REGISTRY,
+    BG_TIME_AUTOCLOSE_MS_LIKE_CPP, BG_WINNER_BONUS_HONOR_LIKE_CPP, BgMatchStateLikeCpp,
+    BgMatchStatusLikeCpp, BgPlayerScoreLikeCpp, BgTeamLikeCpp,
 };
 use crate::bg_objectives::{
     AbObjectivesStateLikeCpp, EyObjectivesStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
 use crate::bg_objectives_av::{AvNodeLikeCpp, AvObjectivesStateLikeCpp};
 use crate::bg_objectives_sota_ioc::{
-    IocNodeLikeCpp, IocObjectivesStateLikeCpp, SotaGateLikeCpp, SotaObjectivesStateLikeCpp,
+    IocNodeLikeCpp, IocNodeStateLikeCpp, IocObjectivesStateLikeCpp, SotaGateLikeCpp,
+    SotaGraveyardLikeCpp, SotaObjectivesStateLikeCpp, SotaPhaseLikeCpp,
 };
+use crate::pvp_spawn_runtime::{PvpMapSpawnActionLikeCpp, enqueue_pvp_map_spawn_action_like_cpp};
 
 /// Typed per-map Battleground objective state machine embedded inside [`BgMatchStateLikeCpp`].
 #[derive(Debug, Clone)]
@@ -59,12 +62,14 @@ impl BgObjectivesRuntimeLikeCpp {
         }
     }
 
-    /// Advance active objective timers and resource ticks by `diff_ms`.
+    /// Advance active objective timers and resource ticks by `diff_ms`, collecting
+    /// any map-level siege vehicle / GO spawn actions to apply outside `BG_MATCH_REGISTRY`.
     pub fn tick_like_cpp(
         &mut self,
         bg: &mut BgMatchStateLikeCpp,
         diff_ms: u32,
         now_secs: i64,
+        spawn_actions: &mut Vec<PvpMapSpawnActionLikeCpp>,
     ) {
         if bg.status == BgMatchStatusLikeCpp::WaitLeave {
             return;
@@ -77,25 +82,73 @@ impl BgObjectivesRuntimeLikeCpp {
                 let _ = av.tick_like_cpp(diff_ms, bg, now_secs);
             }
             Self::Sota(sota) => {
+                let prev_phase = sota.phase;
                 let _ = sota.tick_like_cpp(bg, diff_ms, now_secs);
+                if sota.phase != prev_phase {
+                    match sota.phase {
+                        SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2 => {
+                            spawn_actions.push(PvpMapSpawnActionLikeCpp::SpawnSotaBeachDemolishers {
+                                instance_id: bg.instance_id,
+                                attackers: sota.attackers,
+                            });
+                        }
+                        SotaPhaseLikeCpp::SecondWarmup => {
+                            spawn_actions.push(PvpMapSpawnActionLikeCpp::DespawnAllVehicles {
+                                map_id: bg.map_id,
+                                instance_id: bg.instance_id,
+                            });
+                            spawn_actions.push(PvpMapSpawnActionLikeCpp::ResetSotaRoundGos {
+                                instance_id: bg.instance_id,
+                            });
+                        }
+                        _ => {}
+                    }
+                }
             }
-            Self::Ioc(ioc) => ioc.tick_like_cpp(bg, diff_ms),
+            Self::Ioc(ioc) => {
+                let prev_docks = ioc.nodes[IocNodeLikeCpp::Docks as usize].state;
+                let prev_workshop = ioc.nodes[IocNodeLikeCpp::Workshop as usize].state;
+                ioc.tick_like_cpp(bg, diff_ms);
+                for (node, prev_state) in [
+                    (IocNodeLikeCpp::Docks, prev_docks),
+                    (IocNodeLikeCpp::Workshop, prev_workshop),
+                ] {
+                    let cur_state = ioc.nodes[node as usize].state;
+                    if cur_state != prev_state {
+                        let new_owner = match cur_state {
+                            IocNodeStateLikeCpp::ControlledAlliance => Some(BgTeamLikeCpp::Alliance),
+                            IocNodeStateLikeCpp::ControlledHorde => Some(BgTeamLikeCpp::Horde),
+                            _ => None,
+                        };
+                        if let Some(new_owner) = new_owner {
+                            spawn_actions.push(PvpMapSpawnActionLikeCpp::IocNodeCaptured {
+                                instance_id: bg.instance_id,
+                                node,
+                                new_owner,
+                            });
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-/// Snapshot emitted once when a Battleground transitions to `WaitLeave`
-/// (`Battleground::EndBattleground`, `Battleground.cpp:642-805`).
+/// Snapshot emitted once when a Battleground or Arena transitions to `WaitLeave`
+/// (`Battleground::EndBattleground` / `Arena::EndBattleground`, `Battleground.cpp:642-805`,
+/// `Arena.cpp:146-289`).
 #[derive(Debug, Clone)]
 pub struct BgMatchEndEventLikeCpp {
     pub map_id: u16,
     pub instance_id: u32,
-    pub winner: BgTeamLikeCpp,
+    /// `Some(team)` for decisive victory; `None` for Arena 47m timeout / simultaneous draw.
+    pub winner: Option<BgTeamLikeCpp>,
     pub duration_secs: i32,
     pub team_scores: [u32; 2],
     pub winner_bonus_honor: u32,
     pub loser_bonus_honor: u32,
     pub players: HashMap<ObjectGuid, BgPlayerScoreLikeCpp>,
+    pub arena: Option<ArenaMatchMetaLikeCpp>,
 }
 
 /// Snapshot of an active or recently finished Battleground instance.
@@ -126,52 +179,80 @@ fn ensure_bg_match_mut(
 /// `TIME_AUTOCLOSE_BATTLEGROUND` (`120_000 ms`).
 #[must_use]
 pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeCpp> {
-    let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
-        return Vec::new();
+    let mut spawn_actions = Vec::new();
+    let newly_ended = {
+        let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+            return Vec::new();
+        };
+        let now_secs = unix_now();
+        let mut newly_ended = Vec::new();
+        let mut expired_keys = Vec::new();
+
+        for (&key, bg) in &mut reg.matches {
+            if bg.status != BgMatchStatusLikeCpp::WaitLeave {
+                if let Some(mut objectives) = bg.objectives.take() {
+                    objectives.tick_like_cpp(bg, diff_ms, now_secs, &mut spawn_actions);
+                    bg.objectives = Some(objectives);
+                }
+                if let Some(arena) = bg.arena.as_mut() {
+                    arena.elapsed_ms = arena.elapsed_ms.saturating_add(diff_ms);
+                    if arena.elapsed_ms >= BG_ARENA_MAX_DURATION_MS_LIKE_CPP {
+                        bg.end_arena_match_like_cpp(None, now_secs);
+                    }
+                }
+            }
+            if bg.status == BgMatchStatusLikeCpp::WaitLeave {
+                if !bg.end_broadcast_dispatched {
+                    bg.end_broadcast_dispatched = true;
+                    bg.autoclose_remaining_ms = BG_TIME_AUTOCLOSE_MS_LIKE_CPP;
+                    let is_arena = bg.arena.is_some();
+                    if is_arena || bg.winner.is_some() {
+                        let duration = bg
+                            .ended_at_secs
+                            .unwrap_or(now_secs)
+                            .saturating_sub(bg.started_at_secs)
+                            .clamp(0, i32::MAX as i64) as i32;
+                        newly_ended.push(BgMatchEndEventLikeCpp {
+                            map_id: bg.map_id,
+                            instance_id: bg.instance_id,
+                            winner: bg.winner,
+                            duration_secs: duration,
+                            team_scores: bg.team_scores,
+                            winner_bonus_honor: if is_arena {
+                                0
+                            } else {
+                                BG_WINNER_BONUS_HONOR_LIKE_CPP
+                            },
+                            loser_bonus_honor: if is_arena {
+                                0
+                            } else {
+                                BG_LOSER_BONUS_HONOR_LIKE_CPP
+                            },
+                            players: bg.players.clone(),
+                            arena: bg.arena.clone(),
+                        });
+                    }
+                } else {
+                    bg.autoclose_remaining_ms = bg.autoclose_remaining_ms.saturating_sub(diff_ms);
+                    if bg.autoclose_remaining_ms == 0 {
+                        expired_keys.push(key);
+                    }
+                }
+            }
+        }
+
+        for key in expired_keys {
+            reg.matches.remove(&key);
+            spawn_actions.push(PvpMapSpawnActionLikeCpp::DespawnAllVehicles {
+                map_id: key.0,
+                instance_id: key.1,
+            });
+        }
+        newly_ended
     };
-    let now_secs = unix_now();
-    let mut newly_ended = Vec::new();
-    let mut expired_keys = Vec::new();
 
-    for (&key, bg) in &mut reg.matches {
-        if bg.status != BgMatchStatusLikeCpp::WaitLeave {
-            if let Some(mut objectives) = bg.objectives.take() {
-                objectives.tick_like_cpp(bg, diff_ms, now_secs);
-                bg.objectives = Some(objectives);
-            }
-        }
-        if bg.status == BgMatchStatusLikeCpp::WaitLeave {
-            if !bg.end_broadcast_dispatched {
-                bg.end_broadcast_dispatched = true;
-                bg.autoclose_remaining_ms = BG_TIME_AUTOCLOSE_MS_LIKE_CPP;
-                if let Some(winner) = bg.winner {
-                    let duration = bg
-                        .ended_at_secs
-                        .unwrap_or(now_secs)
-                        .saturating_sub(bg.started_at_secs)
-                        .clamp(0, i32::MAX as i64) as i32;
-                    newly_ended.push(BgMatchEndEventLikeCpp {
-                        map_id: bg.map_id,
-                        instance_id: bg.instance_id,
-                        winner,
-                        duration_secs: duration,
-                        team_scores: bg.team_scores,
-                        winner_bonus_honor: BG_WINNER_BONUS_HONOR_LIKE_CPP,
-                        loser_bonus_honor: BG_LOSER_BONUS_HONOR_LIKE_CPP,
-                        players: bg.players.clone(),
-                    });
-                }
-            } else {
-                bg.autoclose_remaining_ms = bg.autoclose_remaining_ms.saturating_sub(diff_ms);
-                if bg.autoclose_remaining_ms == 0 {
-                    expired_keys.push(key);
-                }
-            }
-        }
-    }
-
-    for key in expired_keys {
-        reg.matches.remove(&key);
+    for action in spawn_actions {
+        enqueue_pvp_map_spawn_action_like_cpp(action);
     }
     newly_ended
 }
@@ -370,42 +451,99 @@ pub fn bg_runtime_ioc_interact_node_like_cpp(
     ok
 }
 
-/// Strand of the Ancients gate breach / destruction helper.
+/// Strand of the Ancients gate breach / destruction helper (enqueues GO state open sync).
 pub fn bg_runtime_sota_destroy_gate_like_cpp(
     instance_id: u32,
     gate: SotaGateLikeCpp,
     attacker_guid: ObjectGuid,
 ) -> bool {
-    let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
-        return false;
+    let ok = {
+        let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+            return false;
+        };
+        let now = unix_now();
+        let bg = ensure_bg_match_mut(
+            &mut reg.matches,
+            BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+            instance_id,
+            now,
+        );
+        let Some(mut obj) = bg.objectives.take() else {
+            return false;
+        };
+        let ok = match &mut obj {
+            BgObjectivesRuntimeLikeCpp::Sota(sota) => {
+                sota.destroy_gate_like_cpp(bg, gate, attacker_guid)
+            }
+            _ => false,
+        };
+        bg.objectives = Some(obj);
+        ok
     };
-    let now = unix_now();
-    let bg = ensure_bg_match_mut(
-        &mut reg.matches,
-        BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
-        instance_id,
-        now,
-    );
-    let Some(mut obj) = bg.objectives.take() else {
-        return false;
-    };
-    let ok = match &mut obj {
-        BgObjectivesRuntimeLikeCpp::Sota(sota) => {
-            sota.destroy_gate_like_cpp(bg, gate, attacker_guid)
-        }
-        _ => false,
-    };
-    bg.objectives = Some(obj);
+    if ok {
+        enqueue_pvp_map_spawn_action_like_cpp(PvpMapSpawnActionLikeCpp::SyncSotaGateGo {
+            instance_id,
+            gate,
+            open: true,
+        });
+    }
     ok
 }
 
-/// Force-end a Battleground instance with `winner` (e.g., Arena/boss/script win).
+/// Strand of the Ancients East/West Graveyard workshop capture helper
+/// (`BattlegroundSA::EventPlayerClickedOnFlag`, spawning 2 workshop Demolishers).
+pub fn bg_runtime_sota_capture_graveyard_like_cpp(
+    instance_id: u32,
+    graveyard: SotaGraveyardLikeCpp,
+    capturing_team: BgTeamLikeCpp,
+) -> bool {
+    let ok = {
+        let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+            return false;
+        };
+        let now = unix_now();
+        let bg = ensure_bg_match_mut(
+            &mut reg.matches,
+            BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+            instance_id,
+            now,
+        );
+        let Some(mut obj) = bg.objectives.take() else {
+            return false;
+        };
+        let ok = match &mut obj {
+            BgObjectivesRuntimeLikeCpp::Sota(sota) => {
+                sota.capture_graveyard_like_cpp(graveyard, capturing_team)
+            }
+            _ => false,
+        };
+        bg.objectives = Some(obj);
+        ok
+    };
+    if ok
+        && matches!(
+            graveyard,
+            SotaGraveyardLikeCpp::RightEast | SotaGraveyardLikeCpp::LeftWest
+        )
+    {
+        enqueue_pvp_map_spawn_action_like_cpp(
+            PvpMapSpawnActionLikeCpp::SpawnSotaWorkshopDemolishers {
+                instance_id,
+                attackers: capturing_team,
+                source_node_id: (graveyard as u8).saturating_add(1),
+            },
+        );
+    }
+    ok
+}
+
+/// Force-end a Battleground or Arena instance with `winner` (e.g., Arena/boss/script win).
 pub fn bg_runtime_end_match_like_cpp(
     map_id: u16,
     instance_id: u32,
     winner: BgTeamLikeCpp,
 ) -> bool {
-    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return false;
     }
     let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
@@ -416,11 +554,15 @@ pub fn bg_runtime_end_match_like_cpp(
     if bg.status == BgMatchStatusLikeCpp::WaitLeave {
         return false;
     }
-    bg.end_match(
-        winner,
-        BG_WINNER_BONUS_HONOR_LIKE_CPP,
-        BG_LOSER_BONUS_HONOR_LIKE_CPP,
-        now,
-    );
+    if bg.arena.is_some() {
+        bg.end_arena_match_like_cpp(Some(winner), now);
+    } else {
+        bg.end_match(
+            winner,
+            BG_WINNER_BONUS_HONOR_LIKE_CPP,
+            BG_LOSER_BONUS_HONOR_LIKE_CPP,
+            now,
+        );
+    }
     true
 }

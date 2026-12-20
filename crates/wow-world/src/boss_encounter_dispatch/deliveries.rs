@@ -84,6 +84,7 @@ pub struct BossEncounterPostLifecycleConfigLikeCpp {
     pub encounter_lock: Option<BossEncounterLockContextLikeCpp>,
     pub lfg: Option<BossEncounterLfgContextLikeCpp>,
     pub guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    pub arena_persistence: Option<Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>>,
 }
 
 pub(super) fn drain_smart_triggered_game_events_like_cpp(

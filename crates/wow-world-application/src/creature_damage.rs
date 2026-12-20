@@ -802,7 +802,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
 
     if caster_is_session_player && final_damage > 0 {
         let (bg_map_id, bg_instance_id) = host.core().current_runtime_map_key_like_cpp();
-        if wow_world_instances::is_non_arena_battleground_map_like_cpp(bg_map_id) {
+        if wow_world_instances::is_battleground_or_arena_map_like_cpp(bg_map_id) {
             wow_world_instances::bg_match_record_damage_done_like_cpp(
                 bg_map_id,
                 bg_instance_id,

@@ -295,6 +295,33 @@ impl ServerPacket for PvpMatchInitialize {
     }
 }
 
+/// C++ `SMSG_ARENA_TEAM_STATS` (`0x2764`, `CONNECTION_TYPE_REALM`, `Opcodes.cpp:1086`,
+/// `ArenaTeam::NotifyStatsChanged`, `ArenaTeam.cpp:398-418`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ArenaTeamStats {
+    pub team_id: u32,
+    pub rating: u32,
+    pub week_games: u32,
+    pub week_wins: u32,
+    pub season_games: u32,
+    pub season_wins: u32,
+    pub rank: u32,
+}
+
+impl ServerPacket for ArenaTeamStats {
+    const OPCODE: ServerOpcodes = ServerOpcodes::ArenaTeamStats;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.team_id);
+        pkt.write_uint32(self.rating);
+        pkt.write_uint32(self.week_games);
+        pkt.write_uint32(self.week_wins);
+        pkt.write_uint32(self.season_games);
+        pkt.write_uint32(self.season_wins);
+        pkt.write_uint32(self.rank);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -467,5 +494,29 @@ mod tests {
         assert_eq!(ir.read_int32().unwrap(), -15);
         assert_eq!(ir.read_int32().unwrap(), 26_013);
         assert_eq!(ir.read_int32().unwrap(), 900_000);
+
+        let stats = ArenaTeamStats {
+            team_id: 77,
+            rating: 1850,
+            week_games: 10,
+            week_wins: 8,
+            season_games: 42,
+            season_wins: 31,
+            rank: 3,
+        };
+        let sbytes = stats.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([sbytes[0], sbytes[1]]),
+            ServerOpcodes::ArenaTeamStats as u16
+        );
+        let mut sr = WorldPacket::from_bytes(&sbytes[2..]);
+        assert_eq!(sr.read_uint32().unwrap(), 77);
+        assert_eq!(sr.read_uint32().unwrap(), 1850);
+        assert_eq!(sr.read_uint32().unwrap(), 10);
+        assert_eq!(sr.read_uint32().unwrap(), 8);
+        assert_eq!(sr.read_uint32().unwrap(), 42);
+        assert_eq!(sr.read_uint32().unwrap(), 31);
+        assert_eq!(sr.read_uint32().unwrap(), 3);
+        assert_eq!(sr.remaining(), 0);
     }
 }

@@ -75,6 +75,18 @@ impl BgAfkReportTracker {
 static BG_AFK_REPORTS: LazyLock<Mutex<BgAfkReportTracker>> =
     LazyLock::new(|| Mutex::new(BgAfkReportTracker::default()));
 
+/// Whether `map_id` is a WotLK 3.4.3 Arena map (`559, 562, 572, 617, 618`).
+#[must_use]
+pub fn is_arena_map_like_cpp(map_id: u16) -> bool {
+    ARENA_MAP_IDS_LIKE_CPP.contains(&map_id)
+}
+
+/// Whether `map_id` is any Battleground or Arena map.
+#[must_use]
+pub fn is_battleground_or_arena_map_like_cpp(map_id: u16) -> bool {
+    BATTLEGROUND_MAP_IDS_LIKE_CPP.contains(&map_id) || ARENA_MAP_IDS_LIKE_CPP.contains(&map_id)
+}
+
 /// Whether `map_id` is a non-arena battleground map (eligible for live `CMSG_PVP_LOG_DATA`).
 #[must_use]
 pub fn is_non_arena_battleground_map_like_cpp(map_id: u16) -> bool {
@@ -106,8 +118,15 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
         let Some(me) = online.iter().find(|p| p.guid == player_guid) else {
             return;
         };
-        // C++: silent if not in a battleground or if in an arena before EndBattleGround.
-        if !is_non_arena_battleground_map_like_cpp(me.map_id) {
+        // C++ `BattleGroundHandler.cpp:265`: silent if not in a battleground, or if in an
+        // arena before `STATUS_WAIT_LEAVE` (`EndBattleground`).
+        let allowed_arena = is_arena_map_like_cpp(me.map_id)
+            && crate::bg_match_runtime::bg_runtime_match_snapshot_like_cpp(
+                me.map_id,
+                me.instance_id,
+            )
+            .is_some_and(|snap| snap.status == crate::BgMatchStatusLikeCpp::WaitLeave);
+        if !is_non_arena_battleground_map_like_cpp(me.map_id) && !allowed_arena {
             return;
         }
 

@@ -115,6 +115,44 @@ pub struct ArenaTeamRegistryLikeCpp {
     teams: HashMap<u32, ArenaTeamEntryLikeCpp>,
 }
 
+/// Per-member rating/MMR snapshot emitted for `SMSG_PVP_LOG_DATA` and criteria evaluation
+/// (`Arena.cpp:245-275`, `ArenaScore.cpp:25-40`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArenaMemberMatchDeltaLikeCpp {
+    pub pre_match_rating: u16,
+    pub rating_change: i32,
+    pub pre_match_mmr: u16,
+    pub mmr_change: i32,
+    pub post_match_mmr: u16,
+}
+
+/// Complete post-match team snapshot produced under one short `ArenaTeamRegistryLikeCpp` lock
+/// for `SMSG_PVP_LOG_DATA`, `SMSG_ARENA_TEAM_STATS`, criteria, and async DB commit.
+#[derive(Debug, Clone)]
+pub struct ArenaResolvedTeamStatsLikeCpp {
+    pub team_id: u32,
+    pub bracket_type: u8,
+    pub prematch_rating: u32,
+    pub postmatch_rating: u32,
+    pub prematch_mmr: u32,
+    pub rating_change: i32,
+    pub mmr_change: i32,
+    pub week_games: u32,
+    pub week_wins: u32,
+    pub season_games: u32,
+    pub season_wins: u32,
+    pub rank: u32,
+    pub all_member_guids: Vec<ObjectGuid>,
+    pub member_deltas: HashMap<ObjectGuid, ArenaMemberMatchDeltaLikeCpp>,
+    pub persist_rows: (ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>),
+}
+
+/// Rated Arena match resolution for both teams (`[0] = Horde/Green`, `[1] = Alliance/Gold`).
+#[derive(Debug, Clone)]
+pub struct ArenaMatchResolutionLikeCpp {
+    pub teams: [Option<ArenaResolvedTeamStatsLikeCpp>; 2],
+}
+
 /// Outcome of resolving and persisting a rated arena match between two teams.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArenaMatchPersistSummaryLikeCpp {
@@ -290,6 +328,159 @@ impl ArenaTeamRegistryLikeCpp {
             let _ = entry.record.finish_week_like_cpp();
         }
         awarded
+    }
+
+    /// Find the rated Arena team ID containing `member_guid` for bracket `arena_type` (`2`/`3`/`5`).
+    #[must_use]
+    pub fn find_team_id_for_member_and_type_like_cpp(
+        &self,
+        member_guid: ObjectGuid,
+        arena_type: u8,
+    ) -> Option<u32> {
+        self.teams.values().find_map(|entry| {
+            (entry.record.bracket as u8 == arena_type
+                && entry.record.members.iter().any(|m| m.guid == member_guid))
+            .then_some(entry.record.team_id)
+        })
+    }
+
+    /// C++ `Arena::RemovePlayerAtLeave` (`Arena.cpp:110-136`): apply immediate rated member loss
+    /// when a player deserts an in-progress rated match, returning updated persist rows.
+    pub fn apply_early_leave_loss_like_cpp(
+        &mut self,
+        loser_team_id: u32,
+        opponent_team_id: u32,
+        leaver_guid: ObjectGuid,
+        opponent_participants: &[ObjectGuid],
+    ) -> Option<(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)> {
+        let opp_mmr = self
+            .teams
+            .get(&opponent_team_id)
+            .map(|t| t.record.average_mmr_like_cpp(opponent_participants))
+            .unwrap_or(crate::arena_rating::ARENA_START_MMR_LIKE_CPP as u32);
+        let own_mmr = self
+            .teams
+            .get(&loser_team_id)?
+            .record
+            .members
+            .iter()
+            .find(|m| m.guid == leaver_guid)
+            .map(|m| u32::from(m.matchmaker_rating))?;
+        let mmr_change = crate::arena_rating::arena_mmr_mod_like_cpp(own_mmr, opp_mmr, false);
+        let entry = self.teams.get_mut(&loser_team_id)?;
+        entry
+            .record
+            .member_lost_like_cpp(leaver_guid, opp_mmr, mmr_change)?;
+        Some(entry.to_persist_rows_like_cpp())
+    }
+
+    /// Resolve a completed rated Arena match synchronously (`Arena::EndBattleground`,
+    /// `Arena.cpp:146-283`), supporting both decisive wins and 47m timeout draws (`-16`),
+    /// returning full stats + persist rows for async DB commit strictly outside the lock.
+    pub fn resolve_arena_match_for_end_like_cpp(
+        &mut self,
+        winner_slot: Option<usize>,
+        team_ids: [u32; 2],
+        participants: [&[ObjectGuid]; 2],
+        already_penalized_leavers: &[ObjectGuid],
+    ) -> Option<ArenaMatchResolutionLikeCpp> {
+        if team_ids[0] == 0 || team_ids[1] == 0 || team_ids[0] == team_ids[1] {
+            return None;
+        }
+        let pre_ratings = [
+            u32::from(self.teams.get(&team_ids[0])?.record.rating),
+            u32::from(self.teams.get(&team_ids[1])?.record.rating),
+        ];
+        let pre_mmrs = [
+            self.teams.get(&team_ids[0])?.record.average_mmr_like_cpp(participants[0]),
+            self.teams.get(&team_ids[1])?.record.average_mmr_like_cpp(participants[1]),
+        ];
+
+        let mut deltas = [None, None];
+        let mut member_deltas: [HashMap<ObjectGuid, ArenaMemberMatchDeltaLikeCpp>; 2] =
+            [HashMap::new(), HashMap::new()];
+
+        for slot in 0..2 {
+            let opp_slot = 1 - slot;
+            let opp_mmr = pre_mmrs[opp_slot];
+            let own_mmr = pre_mmrs[slot];
+            let entry = self.teams.get_mut(&team_ids[slot])?;
+            let team_delta = match winner_slot {
+                Some(w) if w == slot => entry.record.won_against_like_cpp(own_mmr, opp_mmr),
+                Some(_) => entry.record.lost_against_like_cpp(own_mmr, opp_mmr),
+                None => entry.record.finish_draw_timelimit_like_cpp(),
+            };
+            deltas[slot] = Some(team_delta);
+
+            let is_winner = winner_slot == Some(slot);
+            for &guid in participants[slot] {
+                if already_penalized_leavers.contains(&guid) {
+                    continue;
+                }
+                let Some((pre_r, pre_m)) = entry
+                    .record
+                    .members
+                    .iter()
+                    .find(|m| m.guid == guid)
+                    .map(|m| (m.personal_rating, m.matchmaker_rating))
+                else {
+                    continue;
+                };
+                let personal_change = if is_winner {
+                    entry
+                        .record
+                        .member_won_like_cpp(guid, opp_mmr, team_delta.mmr_change)
+                        .unwrap_or(0)
+                } else {
+                    entry
+                        .record
+                        .member_lost_like_cpp(guid, opp_mmr, team_delta.mmr_change)
+                        .unwrap_or(0)
+                };
+                let post_m = entry
+                    .record
+                    .members
+                    .iter()
+                    .find(|m| m.guid == guid)
+                    .map_or(pre_m, |m| m.matchmaker_rating);
+                member_deltas[slot].insert(
+                    guid,
+                    ArenaMemberMatchDeltaLikeCpp {
+                        pre_match_rating: pre_r,
+                        rating_change: personal_change,
+                        pre_match_mmr: pre_m,
+                        mmr_change: team_delta.mmr_change,
+                        post_match_mmr: post_m,
+                    },
+                );
+            }
+        }
+
+        self.recompute_bracket_ranks_like_cpp();
+
+        let mut out: [Option<ArenaResolvedTeamStatsLikeCpp>; 2] = [None, None];
+        for slot in 0..2 {
+            let entry = self.teams.get(&team_ids[slot])?;
+            let delta = deltas[slot]?;
+            out[slot] = Some(ArenaResolvedTeamStatsLikeCpp {
+                team_id: entry.record.team_id,
+                bracket_type: entry.record.bracket as u8,
+                prematch_rating: pre_ratings[slot],
+                postmatch_rating: u32::from(entry.record.rating),
+                prematch_mmr: pre_mmrs[slot],
+                rating_change: delta.rating_change,
+                mmr_change: delta.mmr_change,
+                week_games: u32::from(entry.record.week_games),
+                week_wins: u32::from(entry.record.week_wins),
+                season_games: u32::from(entry.record.season_games),
+                season_wins: u32::from(entry.record.season_wins),
+                rank: entry.record.rank,
+                all_member_guids: entry.record.members.iter().map(|m| m.guid).collect(),
+                member_deltas: std::mem::take(&mut member_deltas[slot]),
+                persist_rows: entry.to_persist_rows_like_cpp(),
+            });
+        }
+        Some(ArenaMatchResolutionLikeCpp { teams: out })
     }
 }
 
