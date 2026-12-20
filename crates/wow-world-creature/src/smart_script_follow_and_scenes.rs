@@ -36,7 +36,6 @@ use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptTickSummaryLikeCpp,
     apply_smart_action_to_creature, build_event_context,
 };
-use crate::smart_script_summon::summon_temporary_creature_like_cpp;
 
 /// C++ `INTERACTION_DISTANCE` (`ObjectDefines.h:24`).
 const INTERACTION_DISTANCE_LIKE_CPP: f32 = 5.0;
@@ -402,13 +401,17 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
     let should_attack = attack_invoker && invoker.is_some();
     for row in entries {
         let pos = Position::new(row.position_x, row.position_y, row.position_z, row.orientation);
-        if summon_temporary_creature_like_cpp(
+        let resolved_type =
+            wow_entities::temp_summon_type_from_u32_like_cpp(u32::from(row.summon_type))
+                .unwrap_or(wow_constants::object::TempSummonType::ManualDespawn);
+        if crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
             map_guard,
             map_id,
             instance_id,
             guid,
             row.entry,
             Some(pos),
+            resolved_type,
             row.summon_time_ms,
             should_attack,
             invoker,

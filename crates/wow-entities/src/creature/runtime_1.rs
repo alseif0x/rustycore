@@ -613,6 +613,7 @@ impl Clone for Creature {
             shared_loot: self.shared_loot.clone(),
             personal_loot: self.personal_loot.clone(),
             runtime_like_cpp: CreatureRuntimeLikeCpp::new_like_cpp(MotionMaster::new_pending()),
+            temp_summon: self.temp_summon,
         };
         let runtime = CreatureRuntimeLikeCpp::cloned_for_like_cpp(&clone, &self.runtime_like_cpp);
         clone.runtime_like_cpp = runtime;

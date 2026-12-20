@@ -32,7 +32,6 @@ use crate::smart_script_follow_and_scenes::resolve_non_none_targets;
 use crate::smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptTickSummaryLikeCpp,
 };
-use crate::smart_script_summon::summon_temporary_creature_like_cpp;
 
 /// Non-colliding counter range for runtime SmartAI conversations.
 static SMART_CONVERSATION_COUNTER: AtomicI64 = AtomicI64::new(0x5000_0000);
@@ -304,9 +303,9 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
 }
 
 /// C++ `SMART_ACTION_BECOME_PERSONAL_CLONE_FOR_PLAYER` (`149`, `SmartScript.cpp:2469-2495`,
-/// `Object.cpp:2050-2065`). Note: `TempSummonType` `1..=4` schedule `forced_despawn_runtime`
-/// (with OOC-only `4` and full `1..=8` death/corpse lifecycle deferred); per-viewer `SmoothPhasing`
-/// wire payload (bit 13 + 3 bits + optional `PackedGuid`) is emitted in `write_creature_create_block`.
+/// `Object.cpp:2050-2065`): forwards explicit `TempSummonType` (`1..=8`) and raw `duration_ms`
+/// into `summon_temporary_creature_with_type_like_cpp`; per-viewer `SmoothPhasing` wire payload
+/// (bit 13 + 3 bits + optional `PackedGuid`) is emitted in `write_creature_create_block`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_become_personal_clone_for_player_like_cpp(
     map_guard: &mut MapManager,
@@ -325,9 +324,9 @@ pub(crate) fn apply_smart_become_personal_clone_for_player_like_cpp(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
-    if !(1..=8).contains(&summon_type) {
+    let Some(resolved_type) = wow_entities::temp_summon_type_from_u32_like_cpp(summon_type) else {
         return;
-    }
+    };
     let (original_entry, original_spawn_id, player_targets, spawn_pos) = {
         let Some(map_entry) = map_guard.find_map(u32::from(map_id), instance_id) else {
             return;
@@ -363,17 +362,18 @@ pub(crate) fn apply_smart_become_personal_clone_for_player_like_cpp(
             .smart_scripts
             .get_script_for_creature(original_entry, original_spawn_id)
             .is_empty();
-    let timed_duration = if summon_type <= 4 { duration_ms } else { 0 };
     let mut spawned_any = false;
     for player_guid in player_targets {
-        let Some(clone_guid) = summon_temporary_creature_like_cpp(
+        let Some(clone_guid) =
+            crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
             map_guard,
             map_id,
             instance_id,
             guid,
             original_entry,
             spawn_pos,
-            timed_duration,
+            resolved_type,
+            duration_ms,
             false,
             None,
             catalogs.summon_templates.as_ref(),

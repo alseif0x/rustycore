@@ -27,9 +27,27 @@ use wow_world_core::session::{
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp, SmartScriptExecutedCastLikeCpp,
     SmartScriptPendingCastLikeCpp, execute_smart_pending_casts_like_cpp,
-    load_creature_waypoint_path_like_cpp, summon_temporary_creature_like_cpp,
+    load_creature_waypoint_path_like_cpp, summon_temporary_creature_with_type_like_cpp,
 };
 use wow_world_instances::instance_script_award_criteria_on_map_like_cpp;
+
+use super::event_script_commands::{
+    execute_script_close_gossip_like_cpp, execute_script_kill_credit_like_cpp,
+    execute_script_movement_like_cpp, execute_script_respawn_gameobject_like_cpp,
+    execute_script_teleport_to_like_cpp,
+};
+
+pub(super) enum QueuedEventScriptPacketLikeCpp {
+    MapBroadcast {
+        map_id: u16,
+        instance_id: u32,
+        bytes: Vec<u8>,
+    },
+    SinglePlayer {
+        player_guid: ObjectGuid,
+        bytes: Vec<u8>,
+    },
+}
 
 const MAX_SCHEDULED_EVENT_SCRIPT_STEPS_LIKE_CPP: usize = 4096;
 
@@ -364,19 +382,7 @@ fn execute_event_script_steps_like_cpp(
     dirty_maps: &mut Vec<(u16, u32)>,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
-    enum QueuedPacketLikeCpp {
-        MapBroadcast {
-            map_id: u16,
-            instance_id: u32,
-            bytes: Vec<u8>,
-        },
-        SinglePlayer {
-            player_guid: ObjectGuid,
-            bytes: Vec<u8>,
-        },
-    }
-
-    let mut queued_packets: Vec<QueuedPacketLikeCpp> = Vec::new();
+    let mut queued_packets: Vec<QueuedEventScriptPacketLikeCpp> = Vec::new();
     let mut pending_casts: Vec<SmartScriptPendingCastLikeCpp> = Vec::new();
     let mut chained_scheduled: Vec<ScheduledEventScriptStepLikeCpp> = Vec::new();
 
@@ -421,7 +427,7 @@ fn execute_event_script_steps_like_cpp(
                             virtual_realm: catalogs.virtual_realm,
                         }
                         .to_bytes();
-                        queued_packets.push(QueuedPacketLikeCpp::MapBroadcast {
+                        queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
                             map_id,
                             instance_id,
                             bytes,
@@ -447,7 +453,7 @@ fn execute_event_script_steps_like_cpp(
                                 sequence_variation: 0,
                             }
                             .to_bytes();
-                            queued_packets.push(QueuedPacketLikeCpp::MapBroadcast {
+                            queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
                                 map_id,
                                 instance_id,
                                 bytes,
@@ -470,6 +476,40 @@ fn execute_event_script_steps_like_cpp(
                         let _ = map_entry.map_mut().relocate_map_object_like_cpp(cg, dest);
                     }
                 }
+                ScriptCommandLikeCpp::TeleportTo => {
+                    execute_script_teleport_to_like_cpp(
+                        map_entry,
+                        map_id,
+                        instance_id,
+                        source_guid,
+                        target_guid,
+                        step,
+                        dirty_maps,
+                    );
+                }
+                ScriptCommandLikeCpp::KillCredit => {
+                    execute_script_kill_credit_like_cpp(
+                        catalogs,
+                        map_entry,
+                        map_id,
+                        instance_id,
+                        source_guid,
+                        target_guid,
+                        step,
+                        recipients,
+                        &mut queued_packets,
+                    );
+                }
+                ScriptCommandLikeCpp::RespawnGameObject => {
+                    execute_script_respawn_gameobject_like_cpp(
+                        map_entry,
+                        map_id,
+                        instance_id,
+                        source_guid,
+                        step,
+                        dirty_maps,
+                    );
+                }
                 ScriptCommandLikeCpp::TempSummonCreature => {
                     if step.datalong != 0 {
                         let summoner = source_guid
@@ -477,13 +517,14 @@ fn execute_event_script_steps_like_cpp(
                             .unwrap_or(ObjectGuid::EMPTY);
                         let pos = (step.x != 0.0 || step.y != 0.0 || step.z != 0.0)
                             .then_some(Position::new(step.x, step.y, step.z, step.o));
-                        if summon_temporary_creature_like_cpp(
+                        if summon_temporary_creature_with_type_like_cpp(
                             &mut map_guard,
                             map_id,
                             instance_id,
                             summoner,
                             step.datalong,
                             pos,
+                            wow_constants::object::TempSummonType::TimedOrDeadDespawn,
                             step.datalong2,
                             false,
                             None,
@@ -569,7 +610,7 @@ fn execute_event_script_steps_like_cpp(
                                     .collect(),
                             }
                             .to_bytes();
-                            queued_packets.push(QueuedPacketLikeCpp::MapBroadcast {
+                            queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
                                 map_id,
                                 instance_id,
                                 bytes,
@@ -619,12 +660,12 @@ fn execute_event_script_steps_like_cpp(
                                 .filter(ObjectGuid::is_player)
                                 .or_else(|| source_guid.filter(ObjectGuid::is_player))
                         {
-                            queued_packets.push(QueuedPacketLikeCpp::SinglePlayer {
+                            queued_packets.push(QueuedEventScriptPacketLikeCpp::SinglePlayer {
                                 player_guid: pg,
                                 bytes,
                             });
                         } else {
-                            queued_packets.push(QueuedPacketLikeCpp::MapBroadcast {
+                            queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
                                 map_id,
                                 instance_id,
                                 bytes,
@@ -757,7 +798,7 @@ fn execute_event_script_steps_like_cpp(
                             .filter(ObjectGuid::is_player)
                             .or_else(|| target_guid.filter(ObjectGuid::is_player))
                     {
-                        queued_packets.push(QueuedPacketLikeCpp::SinglePlayer {
+                        queued_packets.push(QueuedEventScriptPacketLikeCpp::SinglePlayer {
                             player_guid: pg,
                             bytes: TriggerMovie {
                                 movie_id: step.datalong,
@@ -775,12 +816,18 @@ fn execute_event_script_steps_like_cpp(
                             anim_kit_id: step.datalong.min(u32::from(u16::MAX)) as u16,
                         }
                         .to_bytes();
-                        queued_packets.push(QueuedPacketLikeCpp::MapBroadcast {
+                        queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
                             map_id,
                             instance_id,
                             bytes,
                         });
                     }
+                }
+                ScriptCommandLikeCpp::CloseGossip => {
+                    execute_script_close_gossip_like_cpp(source_guid, &mut queued_packets);
+                }
+                ScriptCommandLikeCpp::Movement => {
+                    execute_script_movement_like_cpp(catalogs, map_entry, source_guid, step);
                 }
                 _ => {}
             }
@@ -810,7 +857,7 @@ fn execute_event_script_steps_like_cpp(
 
     for pkt in queued_packets {
         match pkt {
-            QueuedPacketLikeCpp::MapBroadcast {
+            QueuedEventScriptPacketLikeCpp::MapBroadcast {
                 map_id,
                 instance_id,
                 bytes,
@@ -826,7 +873,7 @@ fn execute_event_script_steps_like_cpp(
                     }
                 }
             }
-            QueuedPacketLikeCpp::SinglePlayer { player_guid, bytes } => {
+            QueuedEventScriptPacketLikeCpp::SinglePlayer { player_guid, bytes } => {
                 if let Some(r) = recipients
                     .iter()
                     .find(|r| r.is_in_world && r.guid == player_guid)

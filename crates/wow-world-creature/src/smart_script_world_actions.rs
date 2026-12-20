@@ -119,19 +119,23 @@ pub(crate) fn execute_world_smart_action_like_cpp(
     match action {
         SmartActionOutput::SummonCreature {
             entry,
+            summon_type,
             duration_ms,
             attack_invoker,
             target,
             ..
         } => {
+            let resolved_type = wow_entities::temp_summon_type_from_u32_like_cpp(summon_type)
+                .unwrap_or(wow_constants::object::TempSummonType::ManualDespawn);
             let Some(summon_guid) =
-                crate::smart_script_summon::summon_temporary_creature_like_cpp(
+                crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
                 map_guard,
                 map_id,
                 instance_id,
                 guid,
                 entry,
                 is_nonzero_position(target.position).then_some(target.position),
+                resolved_type,
                 duration_ms,
                 attack_invoker,
                 target.invoker,

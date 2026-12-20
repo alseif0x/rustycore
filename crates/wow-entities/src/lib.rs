@@ -119,6 +119,7 @@ pub use creature::{
     CreatureCombatLogStatsLikeCpp, CreatureCreateLifecycleRecord, CreatureFormationInfoLikeCpp,
     CreatureLifecycleMetadata, CreatureLifecyclePlan, CreatureLifecycleStats,
     CreatureLifecycleStep, CreatureLoadFromDbLifecycleRecord, CreatureModelDimensions,
+    CreatureTempSummonStateLikeCpp, temp_summon_type_from_u32_like_cpp,
     CreatureMovementInform, CreatureOwnedLoot, CreatureRuntimeAction, CreatureRuntimeEvadeReason,
     CreatureRuntimeLikeCpp, CreatureRuntimePlan, CreatureRuntimeState,
     CreatureRuntimeUpdateContext, CreatureSearchFormationOutcomeLikeCpp,

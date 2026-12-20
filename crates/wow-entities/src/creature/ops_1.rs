@@ -79,6 +79,7 @@ impl Creature {
             shared_loot: None,
             personal_loot: HashMap::new(),
             runtime_like_cpp: CreatureRuntimeLikeCpp::new_like_cpp(MotionMaster::new_pending()),
+            temp_summon: None,
         };
         // C++ `Unit::i_motionMaster` is initialized with the creature's default
         // movement generator once the unit exists.

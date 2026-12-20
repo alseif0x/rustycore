@@ -79,6 +79,7 @@
 mod achievements;
 mod deliveries;
 mod driver;
+mod event_script_commands;
 mod event_scripts;
 
 use std::cell::OnceCell;
@@ -100,7 +101,7 @@ use wow_world_creature::{
     PostLifecycleTalksHookLikeCpp, SharedCreatureExecutionLeaseLikeCpp,
     SmartScriptExecutedCastLikeCpp, SmartScriptPendingCastLikeCpp,
     append_executed_smart_cast_deliveries_like_cpp, creature_ai_talk_like_cpp,
-    execute_smart_pending_casts_like_cpp, summon_temporary_creature_like_cpp,
+    execute_smart_pending_casts_like_cpp, summon_temporary_creature_with_type_like_cpp,
 };
 use wow_world_instances::{
     ActiveBossEncounterRegistryLikeCpp, BossEncounterActionLikeCpp, BossSpellTargetLikeCpp,
@@ -678,13 +679,14 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                         continue;
                     }
                     for _ in 0..count {
-                        if let Some(summon_guid) = summon_temporary_creature_like_cpp(
+                        if let Some(summon_guid) = summon_temporary_creature_with_type_like_cpp(
                             &mut map_guard,
                             map_id,
                             instance_id,
                             guid,
                             entry,
                             None,
+                            wow_constants::object::TempSummonType::ManualDespawn,
                             0,
                             true,
                             None,

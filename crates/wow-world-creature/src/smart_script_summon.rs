@@ -364,6 +364,42 @@ pub fn summon_temporary_creature_like_cpp(
     invoker: Option<ObjectGuid>,
     summon_templates: Option<&CreatureSummonTemplateCatalogsLikeCpp>,
 ) -> Option<ObjectGuid> {
+    let default_type = if duration_ms > 0 {
+        wow_constants::object::TempSummonType::TimedOrDeadDespawn
+    } else {
+        wow_constants::object::TempSummonType::ManualDespawn
+    };
+    summon_temporary_creature_with_type_like_cpp(
+        map_guard,
+        map_id,
+        instance_id,
+        summoner_guid,
+        entry,
+        position,
+        default_type,
+        duration_ms,
+        attack_invoker,
+        invoker,
+        summon_templates,
+    )
+}
+
+/// Spawn a temporary creature on the canonical `Map` with an explicit C++ `TempSummonType` (`1..=8`,
+/// `Object.cpp:2031-2060`, `TemporarySummon.cpp:73-196`).
+#[allow(clippy::too_many_arguments)]
+pub fn summon_temporary_creature_with_type_like_cpp(
+    map_guard: &mut MapManager,
+    map_id: u16,
+    instance_id: u32,
+    summoner_guid: ObjectGuid,
+    entry: u32,
+    position: Option<Position>,
+    summon_type: wow_constants::object::TempSummonType,
+    duration_ms: u32,
+    attack_invoker: bool,
+    invoker: Option<ObjectGuid>,
+    summon_templates: Option<&CreatureSummonTemplateCatalogsLikeCpp>,
+) -> Option<ObjectGuid> {
     if entry == 0 {
         return None;
     }
@@ -405,6 +441,7 @@ pub fn summon_temporary_creature_like_cpp(
         summon.unit_mut().set_max_health(1000);
         summon.unit_mut().set_health(1000);
     }
+    summon.init_temp_summon_like_cpp(summon_type, duration_ms, summoner_guid);
     if duration_ms > 0 {
         let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
     }
@@ -422,6 +459,62 @@ pub fn summon_temporary_creature_like_cpp(
         .add_map_object_record_to_map_like_cpp(record)
         .ok()?;
     Some(summon_guid)
+}
+
+/// Advance C++ 3.4.3 `TempSummon::Update(uint32 diff)` (`TemporarySummon.cpp:73-186`) across all
+/// active canonical maps under a single short `MapManager` lock, removing expired temporary
+/// summons and recording dirty `(map_id, instance_id)` entries for visibility refresh.
+///
+/// Returns `(map_id, instance_id, summon_guid, summoner_guid)` for each unsummoned creature.
+pub fn tick_temporary_summons_on_maps_like_cpp(
+    manager: &wow_world_core::session::SharedCanonicalMapManager,
+    diff_ms: u32,
+    dirty_maps: &mut Vec<(u16, u32)>,
+) -> Vec<(u16, u32, ObjectGuid, ObjectGuid)> {
+    if diff_ms == 0 {
+        return Vec::new();
+    }
+    let mut to_remove: Vec<(u16, u32, ObjectGuid, ObjectGuid)> = Vec::new();
+    let Ok(mut map_guard) = manager.lock() else {
+        return to_remove;
+    };
+    map_guard.do_for_all_maps_mut(|managed| {
+        let Ok(map_id) = u16::try_from(managed.map_id()) else {
+            return;
+        };
+        let instance_id = managed.instance_id();
+        let creature_guids: Vec<ObjectGuid> = managed
+            .map()
+            .typed_combat_unit_guids_like_cpp()
+            .into_iter()
+            .filter(ObjectGuid::is_creature)
+            .collect();
+        for guid in creature_guids {
+            let mut summoner_if_due = None;
+            let _ = managed.map_mut().with_creature_mut_like_cpp(guid, |c| {
+                if let Some(state) = c.temp_summon_state_like_cpp()
+                    && c.tick_temp_summon_like_cpp(diff_ms)
+                {
+                    summoner_if_due = Some(state.summoner_guid);
+                }
+            });
+            if let Some(summoner_guid) = summoner_if_due {
+                to_remove.push((map_id, instance_id, guid, summoner_guid));
+            }
+        }
+    });
+    for &(map_id, instance_id, summon_guid, _) in &to_remove {
+        let _ = wow_world_core::session::remove_canonical_creature_map_object_on_locked_map_like_cpp(
+            &mut map_guard,
+            u32::from(map_id),
+            instance_id,
+            summon_guid,
+        );
+        if !dirty_maps.contains(&(map_id, instance_id)) {
+            dirty_maps.push((map_id, instance_id));
+        }
+    }
+    to_remove
 }
 
 #[cfg(test)]
