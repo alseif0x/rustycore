@@ -8,6 +8,7 @@
 pub mod auction;
 pub mod aura;
 pub mod auth;
+pub mod battleground_status;
 pub mod battlenet;
 pub mod channel_extra;
 pub mod character;

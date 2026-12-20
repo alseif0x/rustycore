@@ -39,6 +39,7 @@ pub const BATTLEGROUND_AA_LIKE_CPP: u32 = 6;
 pub const BATTLEGROUND_EY_LIKE_CPP: u32 = 7;
 pub const BATTLEGROUND_SA_LIKE_CPP: u32 = 9;
 pub const BATTLEGROUND_IC_LIKE_CPP: u32 = 30;
+pub const BATTLEGROUND_RB_LIKE_CPP: u32 = 32;
 pub const BATTLEGROUND_TP_LIKE_CPP: u32 = 108;
 pub const BATTLEGROUND_BFG_LIKE_CPP: u32 = 120;
 
@@ -47,8 +48,95 @@ pub const MAP_ARENA_LIKE_CPP: i8 = 4;
 pub const BATTLEMASTER_LIST_FLAG_INTERNAL_ONLY_LIKE_CPP: i8 = 0x01;
 
 const BATTLEMASTER_LIST_INSTANCE_TYPE_FIELD_LIKE_CPP: usize = 0;
+const BATTLEMASTER_LIST_MIN_LEVEL_FIELD_LIKE_CPP: usize = 1;
+const BATTLEMASTER_LIST_MAX_LEVEL_FIELD_LIKE_CPP: usize = 2;
+const BATTLEMASTER_LIST_MIN_PLAYERS_FIELD_LIKE_CPP: usize = 4;
+const BATTLEMASTER_LIST_MAX_PLAYERS_FIELD_LIKE_CPP: usize = 5;
 const BATTLEMASTER_LIST_HOLIDAY_WORLD_STATE_FIELD_LIKE_CPP: usize = 8;
 const BATTLEMASTER_LIST_FLAGS_FIELD_LIKE_CPP: usize = 9;
+const BATTLEMASTER_LIST_FIRST_MAP_ID_FIELD_LIKE_CPP: usize = 12;
+const BATTLEMASTER_LIST_MAP_ID_COUNT_LIKE_CPP: usize = 16;
+
+/// Extended queue metadata stored beside [`BattlemasterListEntry`] so callers
+/// constructing test entries need not supply every DB2 column.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BattlemasterListQueueMetaLikeCpp {
+    pub min_level: u8,
+    pub max_level: u8,
+    pub min_players: u8,
+    pub max_players: u32,
+    pub map_ids: Vec<u32>,
+}
+
+/// Canonical WotLK 3.4.3 fallback queue metadata when DB2 side columns were not loaded.
+#[must_use]
+pub fn default_battlemaster_queue_meta_like_cpp(id: u32) -> BattlemasterListQueueMetaLikeCpp {
+    match id {
+        BATTLEGROUND_AV_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 51,
+            max_level: 80,
+            min_players: 20,
+            max_players: 40,
+            map_ids: vec![30],
+        },
+        BATTLEGROUND_WS_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 10,
+            max_level: 80,
+            min_players: 5,
+            max_players: 10,
+            map_ids: vec![489],
+        },
+        BATTLEGROUND_AB_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 20,
+            max_level: 80,
+            min_players: 8,
+            max_players: 15,
+            map_ids: vec![529],
+        },
+        BATTLEGROUND_AA_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 70,
+            max_level: 80,
+            min_players: 2,
+            max_players: 5,
+            map_ids: vec![559, 562, 572, 617, 618],
+        },
+        BATTLEGROUND_EY_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 61,
+            max_level: 80,
+            min_players: 8,
+            max_players: 15,
+            map_ids: vec![566],
+        },
+        BATTLEGROUND_SA_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 71,
+            max_level: 80,
+            min_players: 8,
+            max_players: 15,
+            map_ids: vec![607],
+        },
+        BATTLEGROUND_IC_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 71,
+            max_level: 80,
+            min_players: 20,
+            max_players: 40,
+            map_ids: vec![628],
+        },
+        BATTLEGROUND_RB_LIKE_CPP => BattlemasterListQueueMetaLikeCpp {
+            min_level: 10,
+            max_level: 80,
+            min_players: 5,
+            max_players: 10,
+            map_ids: vec![489, 529, 30, 566, 607, 628],
+        },
+        _ => BattlemasterListQueueMetaLikeCpp {
+            min_level: 10,
+            max_level: 80,
+            min_players: 5,
+            max_players: 10,
+            map_ids: Vec::new(),
+        },
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BattlemasterListEntry {
@@ -82,6 +170,7 @@ pub enum HolidayWorldStateLookupLikeCpp {
 #[derive(Debug, Clone, Default)]
 pub struct BattlemasterListStore {
     entries: HashMap<u32, BattlemasterListEntry>,
+    queue_meta: HashMap<u32, BattlemasterListQueueMetaLikeCpp>,
 }
 
 impl BattlemasterListStore {
@@ -91,6 +180,7 @@ impl BattlemasterListStore {
         let reader = Wdc4Reader::open(&path)
             .with_context(|| format!("failed to open {}", path.display()))?;
         let mut entries = HashMap::with_capacity(reader.total_count());
+        let mut queue_meta = HashMap::with_capacity(reader.total_count());
         for (id, record_idx) in reader.iter_records() {
             entries.insert(
                 id,
@@ -105,16 +195,60 @@ impl BattlemasterListStore {
                     flags: reader.get_field_i8(record_idx, BATTLEMASTER_LIST_FLAGS_FIELD_LIKE_CPP),
                 },
             );
+            let min_level = reader
+                .get_field_i8(record_idx, BATTLEMASTER_LIST_MIN_LEVEL_FIELD_LIKE_CPP)
+                .max(0) as u8;
+            let max_level = reader
+                .get_field_i8(record_idx, BATTLEMASTER_LIST_MAX_LEVEL_FIELD_LIKE_CPP)
+                .max(0) as u8;
+            let min_players = reader
+                .get_field_i8(record_idx, BATTLEMASTER_LIST_MIN_PLAYERS_FIELD_LIKE_CPP)
+                .max(0) as u8;
+            let max_players = reader
+                .get_field_i32(record_idx, BATTLEMASTER_LIST_MAX_PLAYERS_FIELD_LIKE_CPP)
+                .max(0) as u32;
+            let mut map_ids = Vec::new();
+            for offset in 0..BATTLEMASTER_LIST_MAP_ID_COUNT_LIKE_CPP {
+                let raw_map = reader.get_field_i16(
+                    record_idx,
+                    BATTLEMASTER_LIST_FIRST_MAP_ID_FIELD_LIKE_CPP + offset,
+                );
+                if raw_map >= 0 {
+                    map_ids.push(raw_map as u32);
+                }
+            }
+            let defaults = default_battlemaster_queue_meta_like_cpp(id);
+            queue_meta.insert(
+                id,
+                BattlemasterListQueueMetaLikeCpp {
+                    min_level: if min_level > 0 { min_level } else { defaults.min_level },
+                    max_level: if max_level > 0 { max_level } else { defaults.max_level },
+                    min_players: if min_players > 0 { min_players } else { defaults.min_players },
+                    max_players: if max_players > 0 { max_players } else { defaults.max_players },
+                    map_ids: if map_ids.is_empty() { defaults.map_ids } else { map_ids },
+                },
+            );
         }
 
         info!("Loaded {} rows from {}", entries.len(), path.display());
-        Ok(Self { entries })
+        Ok(Self { entries, queue_meta })
     }
 
     pub fn from_entries(entries: impl IntoIterator<Item = BattlemasterListEntry>) -> Self {
         Self {
             entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
+            queue_meta: HashMap::new(),
         }
+    }
+
+    /// Resolve DB2 queue metadata (`MinLevel`, `MaxLevel`, `MinPlayers`, `MaxPlayers`, `MapIDs`),
+    /// falling back to canonical WotLK 3.4.3 defaults when side columns were not loaded.
+    #[must_use]
+    pub fn queue_meta_for_like_cpp(&self, id: u32) -> BattlemasterListQueueMetaLikeCpp {
+        self.queue_meta
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| default_battlemaster_queue_meta_like_cpp(id))
     }
 
     pub fn get(&self, id: u32) -> Option<&BattlemasterListEntry> {

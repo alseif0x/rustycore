@@ -312,6 +312,28 @@ struct BgMatchRegistry {
 static BG_MATCH_REGISTRY: LazyLock<Mutex<BgMatchRegistry>> =
     LazyLock::new(|| Mutex::new(BgMatchRegistry::default()));
 
+/// Register a player and their assigned Battleground team in `BG_MATCH_REGISTRY`
+/// on `Battleground::AddPlayer` (`Battleground.cpp:989`) so `CMSG_PVP_LOG_DATA`
+/// reports their assigned team even before damage or kills occur.
+pub fn bg_match_register_player_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    team: BgTeamLikeCpp,
+) {
+    if !crate::is_non_arena_battleground_map_like_cpp(map_id) {
+        return;
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let now = unix_now();
+        let entry = reg
+            .matches
+            .entry((map_id, instance_id))
+            .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now));
+        entry.players.entry(player_guid).or_default().team = Some(team);
+    }
+}
+
 /// Record damage dealt by a player inside a Battleground instance.
 pub fn bg_match_record_damage_done_like_cpp(
     map_id: u16,

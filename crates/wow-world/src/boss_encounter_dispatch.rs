@@ -89,7 +89,7 @@ use std::sync::{Arc, Mutex};
 use wow_core::ObjectGuid;
 use wow_entities::GoState;
 use wow_persistence::InstanceLockPersistencePortLikeCpp;
-use wow_world_core::session::connection_identity::unix_now;
+use wow_world_core::session::connection_identity::{unix_now, unix_now_ms_like_cpp};
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     CriteriaTypeLikeCpp, SharedCanonicalMapManager, global_guild_achievement_registry_like_cpp,
@@ -395,6 +395,21 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                 if !lfg_timeouts.is_empty() {
                     let recipients = cached_recipients.get_or_init(snapshot_recipients);
                     for item in lfg_timeouts {
+                        if let Some(r) = recipients.iter().find(|r| r.guid == item.recipient_guid) {
+                            deliveries.push(CreatureTextDeliveryLikeCpp {
+                                recipient_guid: r.guid,
+                                registration: r.registration,
+                                packet_bytes: item.packet_bytes,
+                                realm: true,
+                            });
+                        }
+                    }
+                }
+                let bg_ticks =
+                    wow_world_instances::tick_global_bg_matchmaker_like_cpp(unix_now_ms_like_cpp());
+                if !bg_ticks.is_empty() {
+                    let recipients = cached_recipients.get_or_init(snapshot_recipients);
+                    for item in bg_ticks {
                         if let Some(r) = recipients.iter().find(|r| r.guid == item.recipient_guid) {
                             deliveries.push(CreatureTextDeliveryLikeCpp {
                                 recipient_guid: r.guid,
