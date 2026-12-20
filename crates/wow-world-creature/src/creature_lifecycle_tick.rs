@@ -301,6 +301,17 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
                     canonical_respawn_info,
                 ));
             } else {
+                if let Some(ts) = creature.temp_summon_state_like_cpp()
+                    && !ts.summoner_guid.is_empty()
+                {
+                    outcome.despawned_temp_summons_like_cpp.push((
+                        map_id,
+                        instance_id,
+                        guid,
+                        creature.entry(),
+                        ts.summoner_guid,
+                    ));
+                }
                 canonical_plain_despawns.push((u32::from(map_id), instance_id, guid));
             }
             affected_maps.insert((map_id, instance_id));

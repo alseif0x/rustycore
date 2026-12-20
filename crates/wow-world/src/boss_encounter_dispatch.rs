@@ -105,7 +105,8 @@ use wow_world_creature::{
 };
 use wow_world_instances::{
     ActiveBossEncounterRegistryLikeCpp, BossEncounterActionLikeCpp, BossSpellTargetLikeCpp,
-    PendingBossEncounterActionLikeCpp, drain_pending_boss_encounter_actions_like_cpp,
+    PendingBossEncounterActionLikeCpp, despawn_active_boss_encounter_summon_like_cpp,
+    drain_pending_boss_encounter_actions_like_cpp,
     drain_pending_completed_dungeon_encounters_like_cpp,
     drain_pending_ended_dungeon_encounters_like_cpp,
     drain_pending_started_dungeon_encounters_like_cpp,
@@ -223,6 +224,17 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                 deliveries
             };
             if let Some(summary) = smart_summary {
+                for &(map_id, instance_id, summon_guid, _entry, summoner_guid) in
+                    &summary.despawned_temp_summons
+                {
+                    let _ = despawn_active_boss_encounter_summon_like_cpp(
+                        global_active_boss_encounter_registry_like_cpp(),
+                        map_id,
+                        instance_id,
+                        summoner_guid,
+                        summon_guid,
+                    );
+                }
                 drain_smart_triggered_game_events_like_cpp(
                     catalogs,
                     manager,

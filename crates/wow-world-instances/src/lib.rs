@@ -190,7 +190,8 @@ pub use boss_encounter_factory::{
 };
 pub use boss_encounter_runtime::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp,
-    PendingBossEncounterActionLikeCpp, die_active_boss_encounter_like_cpp,
+    PendingBossEncounterActionLikeCpp, despawn_active_boss_encounter_summon_like_cpp,
+    die_active_boss_encounter_like_cpp,
     die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
     drain_pending_completed_dungeon_encounters_like_cpp,
     drain_pending_ended_dungeon_encounters_like_cpp,

@@ -32,8 +32,9 @@ use wow_world_creature::{
 use wow_world_instances::instance_script_award_criteria_on_map_like_cpp;
 
 use super::event_script_commands::{
-    execute_script_close_gossip_like_cpp, execute_script_kill_credit_like_cpp,
-    execute_script_movement_like_cpp, execute_script_respawn_gameobject_like_cpp,
+    execute_script_close_gossip_like_cpp, execute_script_create_item_like_cpp,
+    execute_script_kill_credit_like_cpp, execute_script_movement_like_cpp,
+    execute_script_quest_explored_like_cpp, execute_script_respawn_gameobject_like_cpp,
     execute_script_teleport_to_like_cpp,
 };
 
@@ -46,6 +47,7 @@ pub(super) enum QueuedEventScriptPacketLikeCpp {
     SinglePlayer {
         player_guid: ObjectGuid,
         bytes: Vec<u8>,
+        realm: bool,
     },
 }
 
@@ -663,6 +665,7 @@ fn execute_event_script_steps_like_cpp(
                             queued_packets.push(QueuedEventScriptPacketLikeCpp::SinglePlayer {
                                 player_guid: pg,
                                 bytes,
+                                realm: false,
                             });
                         } else {
                             queued_packets.push(QueuedEventScriptPacketLikeCpp::MapBroadcast {
@@ -804,6 +807,7 @@ fn execute_event_script_steps_like_cpp(
                                 movie_id: step.datalong,
                             }
                             .to_bytes(),
+                            realm: false,
                         });
                     }
                 }
@@ -829,7 +833,29 @@ fn execute_event_script_steps_like_cpp(
                 ScriptCommandLikeCpp::Movement => {
                     execute_script_movement_like_cpp(catalogs, map_entry, source_guid, step);
                 }
-                _ => {}
+                ScriptCommandLikeCpp::QuestExplored => {
+                    execute_script_quest_explored_like_cpp(
+                        catalogs,
+                        map_entry,
+                        source_guid,
+                        target_guid,
+                        step,
+                        &mut queued_packets,
+                    );
+                }
+                ScriptCommandLikeCpp::CreateItem => {
+                    execute_script_create_item_like_cpp(
+                        catalogs,
+                        map_entry,
+                        source_guid,
+                        target_guid,
+                        step,
+                        &mut queued_packets,
+                    );
+                }
+                ScriptCommandLikeCpp::FieldSetDeprecated
+                | ScriptCommandLikeCpp::FlagSetDeprecated
+                | ScriptCommandLikeCpp::FlagRemoveDeprecated => {}
             }
         }
         if !pending_casts.is_empty() {
@@ -873,7 +899,11 @@ fn execute_event_script_steps_like_cpp(
                     }
                 }
             }
-            QueuedEventScriptPacketLikeCpp::SinglePlayer { player_guid, bytes } => {
+            QueuedEventScriptPacketLikeCpp::SinglePlayer {
+                player_guid,
+                bytes,
+                realm,
+            } => {
                 if let Some(r) = recipients
                     .iter()
                     .find(|r| r.is_in_world && r.guid == player_guid)
@@ -882,7 +912,7 @@ fn execute_event_script_steps_like_cpp(
                         recipient_guid: r.guid,
                         registration: r.registration,
                         packet_bytes: bytes,
-                        realm: false,
+                        realm,
                     });
                 }
             }

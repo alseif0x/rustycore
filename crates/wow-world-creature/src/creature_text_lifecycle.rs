@@ -187,7 +187,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     lfg_group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
-    let (delivered, smart_summary) = if !catalogs.smart_scripts.is_empty() {
+    let (mut delivered, mut smart_summary) = if !catalogs.smart_scripts.is_empty() {
         let smart_summary = crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
             phases,
             catalogs,
@@ -259,12 +259,31 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         (count, None)
     };
     let mut dirty_maps = Vec::new();
+    let mut all_despawned = phases.lifecycle.despawned_temp_summons_like_cpp.clone();
     if phases.admitted_diff_ms > 0 {
-        let _ = crate::smart_script_summon::tick_temporary_summons_on_maps_like_cpp(
-            manager,
-            phases.admitted_diff_ms,
-            &mut dirty_maps,
+        all_despawned.extend(
+            crate::smart_script_summon::tick_temporary_summons_with_entry_on_maps_like_cpp(
+                manager,
+                phases.admitted_diff_ms,
+                &mut dirty_maps,
+            ),
         );
+    }
+    if !all_despawned.is_empty() {
+        let summary_ref = smart_summary.get_or_insert_with(Default::default);
+        let despawn_delivered =
+            crate::smart_script_summon::dispatch_temp_summon_despawned_smart_scripts_like_cpp(
+                catalogs,
+                manager,
+                &all_despawned,
+                registry,
+                &group_for_player,
+                creature_names,
+                summary_ref,
+                &mut dirty_maps,
+            );
+        delivered += despawn_delivered;
+        summary_ref.despawned_temp_summons.extend(all_despawned);
     }
     let cached: std::cell::OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
         std::cell::OnceCell::new();

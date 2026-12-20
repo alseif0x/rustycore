@@ -272,6 +272,9 @@ pub struct SmartScriptTickSummaryLikeCpp {
     /// after releasing `MapManager` (`Conversation.cpp:215, 243`).
     pub pending_conversation_script_events:
         Vec<wow_world_core::session::ConversationScriptEventLikeCpp>,
+    /// Temporary summons despawned during this tick (timer or corpse decay):
+    /// `(map_id, instance_id, summon_guid, summon_entry, summoner_guid)`.
+    pub despawned_temp_summons: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)>,
     pub deferred_actions: Vec<(u16, u32, ObjectGuid, SmartActionOutput)>,
 }
 
@@ -628,6 +631,7 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
 
         // 3. Player melee hits (`SMART_EVENT_DAMAGED`) and kills (`SMART_EVENT_DEATH`).
         let mut dead_keys: HashSet<(u16, u32, ObjectGuid)> = HashSet::new();
+        let mut dead_temp_summons: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)> = Vec::new();
         for cmd in &phases.player_melee.commands {
             let Some(map) = map_guard.find_map_mut(u32::from(cmd.map_id), cmd.instance_id) else {
                 continue;
@@ -639,6 +643,17 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 let _ = map.map_mut().with_creature_mut_like_cpp(guid, |creature| {
                     let entry = creature.entry();
                     let spawn_id = creature.spawn_id();
+                    if let Some(ts) = creature.temp_summon_state_like_cpp()
+                        && ts.summoner_guid.is_creature()
+                    {
+                        dead_temp_summons.push((
+                            cmd.map_id,
+                            cmd.instance_id,
+                            guid,
+                            entry,
+                            ts.summoner_guid,
+                        ));
+                    }
                     if let Some((rt, _)) = state.ensure_runtime((cmd.map_id, cmd.instance_id, guid), entry, spawn_id, store) {
                         let ctx = build_event_context(creature, Some(cmd.attacker_guid), 0, 0, diff_id);
                         let actions = rt.process_events_for(SmartEventType::Death, &ctx, Some(store));
@@ -713,6 +728,11 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             let _ = map.map_mut().with_creature_mut_like_cpp(guid, |creature| {
                 let entry = creature.entry();
                 let spawn_id = creature.spawn_id();
+                if let Some(ts) = creature.temp_summon_state_like_cpp()
+                    && ts.summoner_guid.is_creature()
+                {
+                    dead_temp_summons.push((map_id, instance_id, guid, entry, ts.summoner_guid));
+                }
                 if let Some((rt, _)) = state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store) {
                     let ctx = build_event_context(creature, None, 0, 0, diff_id);
                     let actions = rt.process_events_for(SmartEventType::Death, &ctx, Some(store));
@@ -726,6 +746,47 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 }
             });
             state.remove(map_id, instance_id, guid);
+        }
+
+        // 4b. Notify summoners of dead temporary summons (`Unit::Kill` ->
+        // `SmartAI::SummonedCreatureDies`, `Unit.cpp:10687-10703`, `SmartAI.cpp:566-569`).
+        for (map_id, instance_id, summon_guid, summon_entry, summoner_guid) in dead_temp_summons {
+            if dead_keys.contains(&(map_id, instance_id, summoner_guid)) {
+                continue;
+            }
+            let Some(map) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                continue;
+            };
+            let diff_id = map.difficulty() as u32;
+            let _ = map.map_mut().with_creature_mut_like_cpp(summoner_guid, |summoner| {
+                if !summoner.is_alive() {
+                    return;
+                }
+                let entry = summoner.entry();
+                let spawn_id = summoner.spawn_id();
+                if let Some((rt, newly_created)) =
+                    state.ensure_runtime((map_id, instance_id, summoner_guid), entry, spawn_id, store)
+                {
+                    let ctx = build_event_context(summoner, Some(summon_guid), summon_entry, 0, diff_id);
+                    let mut actions = if newly_created {
+                        rt.on_initialize(Some(store), &ctx)
+                    } else {
+                        Vec::new()
+                    };
+                    actions.extend(rt.process_events_for(
+                        SmartEventType::SummonedUnitDies,
+                        &ctx,
+                        Some(store),
+                    ));
+                    summary.events_processed += 1;
+                    for action in actions {
+                        apply_smart_action_to_creature(
+                            summoner, map_id, instance_id, summoner_guid, action, catalogs,
+                            &recipients, creature_names, &mut deliveries, &mut summary,
+                        );
+                    }
+                }
+            });
         }
 
         // 5. Evade / combat stops (`SMART_EVENT_EVADE` + `OnReset`).

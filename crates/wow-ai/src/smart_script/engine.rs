@@ -246,6 +246,15 @@ impl SmartScriptRuntime {
             if !difficulty_matches(&self.events[idx].holder, ctx.difficulty_id) {
                 continue;
             }
+            if matches!(
+                ev_type,
+                SmartEventType::SummonedUnit
+                    | SmartEventType::SummonDespawned
+                    | SmartEventType::SummonedUnitDies
+            ) {
+                self.events[idx].timer_ms = self.events[idx].timer_ms.saturating_sub(diff_ms);
+                continue;
+            }
             let tick_eligible = match ev_type {
                 SmartEventType::UpdateIc => self.in_combat,
                 SmartEventType::UpdateOoc => !self.in_combat,
@@ -343,7 +352,8 @@ impl SmartScriptRuntime {
             if holder.event() != Some(event_type) {
                 continue;
             }
-            if !self.events[idx].active || self.events[idx].run_once {
+            if !self.events[idx].active || self.events[idx].run_once || self.events[idx].timer_ms > 0
+            {
                 continue;
             }
             if !phase_matches(self.event_phase, holder.event_phase_mask) {
@@ -406,7 +416,7 @@ impl SmartScriptRuntime {
 
     fn recalc_timer_at(&mut self, idx: usize) {
         let p = self.events[idx].holder.event_params;
-        let (min_ms, max_ms) = match self.events[idx].holder.event() {
+        match self.events[idx].holder.event() {
             Some(
                 SmartEventType::UpdateIc
                 | SmartEventType::UpdateOoc
@@ -415,13 +425,31 @@ impl SmartScriptRuntime {
                 | SmartEventType::ManaPct
                 | SmartEventType::Range
                 | SmartEventType::HasAura,
-            ) => (p[2], p[3]),
-            _ => (0, 0),
-        };
-        if max_ms > 0 {
-            self.events[idx].timer_ms = roll_range(&mut self.rng, min_ms, max_ms);
-        } else {
-            self.events[idx].run_once = true;
+            ) => {
+                let (min_ms, max_ms) = (p[2], p[3]);
+                if max_ms > 0 {
+                    self.events[idx].timer_ms = roll_range(&mut self.rng, min_ms, max_ms);
+                } else {
+                    self.events[idx].run_once = true;
+                }
+            }
+            Some(
+                SmartEventType::SummonedUnit
+                | SmartEventType::SummonDespawned
+                | SmartEventType::SummonedUnitDies,
+            ) => {
+                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3245-3277`):
+                // `param2..param3` are cooldown min/max; `max == 0` stays repeatable
+                // unless `SMART_EVENT_FLAG_NOT_REPEATABLE` was handled in `fire_event_at`.
+                self.events[idx].timer_ms = if p[2] > 0 {
+                    roll_range(&mut self.rng, p[1], p[2])
+                } else {
+                    0
+                };
+            }
+            _ => {
+                self.events[idx].run_once = true;
+            }
         }
     }
 
