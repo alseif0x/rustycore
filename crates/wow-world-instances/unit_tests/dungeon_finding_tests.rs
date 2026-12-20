@@ -416,11 +416,26 @@ async fn p2_108_df_proposal_response_creates_lfg_group_matching_active_run() {
     // Leader (or tank if role strip clears leader) -> tank -> healer -> dps ordering.
     assert!(grp.members.contains(&tank) && grp.members.contains(&healer_leader));
     assert_eq!(grp.members.len(), 5);
-    assert_eq!(realm_rx.len(), 5);
-    for _ in 0..5 {
-        let raw = realm_rx.try_recv().unwrap();
-        assert_eq!(u16::from_le_bytes([raw[0], raw[1]]), ServerOpcodes::LfgProposalUpdate as u16);
-    }
+    // 4 partial-accept `LfgProposalUpdate` packets + on 5th accept:
+    // `LfgProposalUpdate(Success)` + `LfgUpdateStatus(GROUP_FOUND)` +
+    // `LfgUpdateStatus(REMOVED_FROM_QUEUE, party=true/false)` (`LFGMgr.cpp:1082-1117`).
+    let opcodes: Vec<u16> = realm_rx
+        .try_iter()
+        .map(|raw| u16::from_le_bytes([raw[0], raw[1]]))
+        .collect();
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::LfgProposalUpdate as u16,
+            ServerOpcodes::LfgProposalUpdate as u16,
+            ServerOpcodes::LfgProposalUpdate as u16,
+            ServerOpcodes::LfgProposalUpdate as u16,
+            ServerOpcodes::LfgProposalUpdate as u16,
+            ServerOpcodes::LfgUpdateStatus as u16,
+            ServerOpcodes::LfgUpdateStatus as u16,
+            ServerOpcodes::LfgUpdateStatus as u16,
+        ]
+    );
 
     let mut mgr = GLOBAL_LFG_MANAGER.lock().unwrap_or_else(|e| e.into_inner());
     let _ = mgr.claim_dungeon_run_reward_like_cpp(run_group_guid);

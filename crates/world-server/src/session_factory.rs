@@ -350,6 +350,7 @@ pub(super) async fn create_session(
     let account_state =
         &mut wow_world_core::session::SessionHubHostLikeCpp::core_mut(&mut session).account_state;
     account_state.instant_logout_permission = Some(account.instant_logout_permission);
+    account_state.can_join_dungeon_finder_permission = Some(account.can_join_dungeon_finder);
     account_state.cannot_earn_achievements = account.cannot_earn_achievements;
     account_state.timezone_offset_minutes = account.timezone_offset;
     session.set_send_write_fence_like_cpp(send_write_fence_like_cpp);

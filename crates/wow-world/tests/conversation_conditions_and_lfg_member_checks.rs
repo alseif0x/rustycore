@@ -497,6 +497,7 @@ fn lfg_directory_snapshot_and_nine_step_remote_member_checks_enforce_all_cpp_gat
         expansion: 2,
         level: 80,
         team: Team::Alliance,
+        can_join_dungeon_finder: true,
         map_id: 571,
         area_id: 0,
         in_battleground_or_arena: false,

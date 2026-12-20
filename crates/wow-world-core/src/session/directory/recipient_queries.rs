@@ -336,7 +336,7 @@ impl PlayerRegistry {
         item_stats_store: Option<&wow_data::ItemStatsStore>,
         map_store: Option<&wow_data::MapStore>,
     ) -> Option<PlayerLfgDirectorySnapshotLikeCpp> {
-        let (placement, name, active_expansion, race) = {
+        let (placement, name, active_expansion, race, can_join_dungeon_finder) = {
             let entry = self.entries.get(&guid)?;
             if !entry.placement.is_in_world {
                 return None;
@@ -346,6 +346,7 @@ impl PlayerRegistry {
                 entry.identity.player_name.clone(),
                 entry.identity.active_expansion,
                 entry.identity.race,
+                entry.identity.can_join_dungeon_finder,
             )
         };
         let in_bg_or_arena_map = map_store
@@ -386,6 +387,7 @@ impl PlayerRegistry {
             active_expansion,
             level,
             team: crate::session::player_team_for_race_cpp(race),
+            can_join_dungeon_finder,
             map_id: placement.map_id,
             area_id,
             is_alive,

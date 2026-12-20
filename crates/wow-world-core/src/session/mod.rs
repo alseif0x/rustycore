@@ -189,6 +189,7 @@ mod logout_wait;
 pub use logout_wait::{
     GM_FREEZE_SPELL_ID_LIKE_CPP, LogoutAdmissionSnapshotLikeCpp,
     effective_instant_logout_permission_like_cpp,
+    effective_join_dungeon_finder_permission_like_cpp,
 };
 
 mod stand_state_adapter;

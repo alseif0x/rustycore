@@ -21,7 +21,7 @@ use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
-use wow_packet::packets::misc::{DfGetJoinStatus, LfgListBlacklist};
+use wow_packet::packets::misc::DfGetJoinStatus;
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_persistence::RepresentedGroupPersistencePortLikeCpp;
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
@@ -105,12 +105,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     /// STATUS_UNHANDLED/Handle_NULL.
     pub async fn handle_request_conquest_formula_constants(&mut self, _pkt: WorldPacket) {}
 
-    /// CMSG_REQUEST_LFG_LIST_BLACKLIST — C++ builds it from
-    /// `sLFGMgr->GetLockedDungeons(playerGuid)`; Rust represents the
-    /// well-defined no-locks response until that manager state is ported.
+    /// CMSG_REQUEST_LFG_LIST_BLACKLIST — C++ `HandleRequestLfgListBlacklist`
+    /// (`LFGHandler.cpp:558-582`) backed by live `LFGMgr::GetLockedDungeons`.
     pub async fn handle_request_lfg_list_blacklist(&mut self, _pkt: WorldPacket) {
-        self.publication_like_cpp()
-            .send_packet_realm(&LfgListBlacklist::empty());
+        self.send_live_lfg_list_blacklist_like_cpp();
     }
 
     /// CMSG_LFG_LIST_GET_STATUS — C++ always sends LFGUpdateStatus for a live

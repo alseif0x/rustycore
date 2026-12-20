@@ -45,6 +45,7 @@ mod instance_script_combat_res;
 mod instance_script_persistence;
 mod instance_session;
 pub mod lfg_compatibility;
+mod lfg_fanout;
 pub mod lfg_manager;
 mod lfg_ops;
 mod lfg_reward_delivery;

@@ -512,6 +512,7 @@ mod tests {
             battlenet_account_id: 314,
             security: 3,
             instant_logout_permission: true,
+            can_join_dungeon_finder: true,
             cannot_earn_achievements: true,
             is_banned_bnet: false,
             is_banned_account: true,
@@ -550,6 +551,10 @@ mod tests {
         assert_eq!(
             actual.instant_logout_permission,
             expected.instant_logout_permission
+        );
+        assert_eq!(
+            actual.can_join_dungeon_finder,
+            expected.can_join_dungeon_finder
         );
         assert_eq!(actual.is_banned_bnet, expected.is_banned_bnet);
         assert_eq!(actual.is_banned_account, expected.is_banned_account);
