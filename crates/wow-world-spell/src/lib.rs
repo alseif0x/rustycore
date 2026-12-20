@@ -116,7 +116,8 @@ pub use effect_session::{
     apply_damage_with_generator_like_cpp, apply_effect_add_farsight_like_cpp,
     apply_effect_summon_object_wild_like_cpp, apply_heal, apply_heal_max_health_like_cpp,
     apply_spell_initial_threat_like_cpp, implicit_target_conditions_like_cpp,
-    player_homebind_update_request_like_cpp, represented_spell_damage_bonus_done_like_cpp,
+    player_homebind_update_request_like_cpp, represented_melee_damage_bonus_done_like_cpp,
+    represented_spell_damage_bonus_done_like_cpp,
     represented_spell_healing_bonus_done_like_cpp, represented_target_aura_state_mask_like_cpp,
     represented_target_creature_type_mask_like_cpp, represented_target_mechanic_mask_like_cpp,
 };

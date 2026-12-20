@@ -26,6 +26,7 @@ pub use player_death::{
     finish_player_non_alive_state_like_cpp, force_player_visibility_with_catalogs_like_cpp,
     set_player_just_died_like_cpp,
 };
+mod pvp_kill_reward;
 mod quest_failure;
 pub use quest_failure::{
     fail_quests_with_flag_like_cpp, send_quest_update_like_cpp,

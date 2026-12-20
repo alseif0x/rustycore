@@ -79,14 +79,40 @@ pub fn represented_spell_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
     ) else {
         return base_damage;
     };
-    let done_total = (benefit as f32 * coefficient) as i32
+    let eff_coeff = if coefficient > 0.0 {
+        apply_player_spell_mod_like_cpp(
+            host,
+            spell_id,
+            wow_constants::SpellModOp::BonusCoefficient,
+            coefficient * 100.0,
+        ) / 100.0
+    } else {
+        coefficient
+    };
+    let eff_ap_coeff = if coefficient_from_ap > 0.0 {
+        apply_player_spell_mod_like_cpp(
+            host,
+            spell_id,
+            wow_constants::SpellModOp::BonusCoefficient,
+            coefficient_from_ap * 100.0,
+        ) / 100.0
+    } else {
+        coefficient_from_ap
+    };
+    let done_total = (benefit as f32 * eff_coeff) as i32
         + represented_spell_bonus_coefficient_from_ap_like_cpp(
             host,
             spell_id,
             target_guid,
-            coefficient_from_ap,
+            eff_ap_coeff,
         );
-    let damage = (base_damage as f32 + done_total as f32) * done_total_mod;
+    let tmp_damage = (base_damage as f32 + done_total as f32) * done_total_mod;
+    let damage = apply_player_spell_mod_like_cpp(
+        host,
+        spell_id,
+        wow_constants::SpellModOp::HealingAndDamage,
+        tmp_damage,
+    );
     u32::try_from(damage.max(0.0).min(u32::MAX as f32) as u32).unwrap_or(u32::MAX)
 }
 

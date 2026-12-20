@@ -27,7 +27,40 @@ use wow_entities::AuraApplicationLikeCpp;
 /// `SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS` (`165`) sum, which C++ reads
 /// from the victim and the caller resolves because only a player victim's auras
 /// carry represented effect amounts.
-pub fn melee_damage_bonus_done_from_effects_like_cpp(
+/// Spell context for C++ `Unit::MeleeDamageBonusDone` (`Unit.cpp:7558-7668`),
+/// distinguishing white swings (`is_spell = false`) from melee/ranged weapon spells
+/// (`is_spell = true`), non-physical school percent done, and spell mechanic bonuses.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeleeDamageBonusDoneSpellContextLikeCpp {
+    pub is_spell: bool,
+    pub school_mask: u8,
+    pub non_physical_school_mod_pct: f32,
+    pub ignore_caster_damage_modifiers: bool,
+    pub spell_mechanic: i32,
+}
+
+impl Default for MeleeDamageBonusDoneSpellContextLikeCpp {
+    fn default() -> Self {
+        Self {
+            is_spell: false,
+            school_mask: 1,
+            non_physical_school_mod_pct: 1.0,
+            ignore_caster_damage_modifiers: false,
+            spell_mechanic: 0,
+        }
+    }
+}
+
+/// C++ `Unit::MeleeDamageBonusDone` (`Unit.cpp:7558-7668`) resolved from one
+/// attacker's aura effects and optional spell context:
+/// - flat `SPELL_AURA_MOD_DAMAGE_DONE_CREATURE` (`102`)
+/// - combined `APbonus = victim(165/127) + attacker(131/167)` -> `int32(APbonus / 3.5f * ap_mult)`
+/// - non-physical school `ModDamageDonePercent` when `!(school_mask & NORMAL)` and not ignored
+/// - `SPELL_AURA_MOD_AUTOATTACK_DAMAGE` only when `!is_spell` (`!spellProto`)
+/// - `SPELL_AURA_MOD_DAMAGE_DONE_VERSUS` (`168`), `VERSUS_AURASTATE` (`303`),
+///   `BY_TARGET_AURA_MECHANIC` (`249`), and additive `FOR_MECHANIC` (`276`).
+#[allow(clippy::too_many_arguments)]
+pub fn melee_damage_bonus_done_with_context_like_cpp(
     attacker_effects: &[AppliedAuraEffectLikeCpp],
     victim_attack_power_bonus: i32,
     creature_type_mask: u32,
@@ -35,6 +68,7 @@ pub fn melee_damage_bonus_done_from_effects_like_cpp(
     victim_mechanic_mask: u64,
     is_ranged: bool,
     attack_power_multiplier: f32,
+    ctx: MeleeDamageBonusDoneSpellContextLikeCpp,
 ) -> (i32, f32) {
     let matches = |misc_value: i32| misc_value & creature_type_mask as i32 != 0;
     let flat_sum_by_mask = |aura_type: i32| -> i32 {
@@ -52,10 +86,8 @@ pub fn melee_damage_bonus_done_from_effects_like_cpp(
                 total * (1.0 + effect.amount as f32 / 100.0)
             })
     };
-    // C++ accumulates the victim's attacker-bonus aura into `APbonus` and
-    // converts the complete value through `GetAPMultiplier` below. It does
-    // not add the raw aura amount as a second flat term.
     let mut flat: i32 = 0;
+    let mut ap_bonus: i32 = victim_attack_power_bonus;
     if creature_type_mask != 0 {
         flat = flat.saturating_add(flat_sum_by_mask(
             wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE_CREATURE,
@@ -65,35 +97,36 @@ pub fn melee_damage_bonus_done_from_effects_like_cpp(
         } else {
             wow_data::spell::aura_types::SPELL_AURA_MOD_MELEE_ATTACK_POWER_VERSUS
         };
-        let ap_bonus = flat_sum_by_mask(versus_aura_type);
-        if ap_bonus != 0 {
-            flat = flat.saturating_add((ap_bonus as f32 / 3.5 * attack_power_multiplier) as i32);
-        }
+        ap_bonus = ap_bonus.saturating_add(flat_sum_by_mask(versus_aura_type));
     }
-    if victim_attack_power_bonus != 0 {
-        // The victim's own AP-granting aura is converted with the same
-        // `GetAPMultiplier` factor C++ uses for the attacker-side `APbonus`.
-        flat = flat.saturating_add(
-            (victim_attack_power_bonus as f32 / 3.5 * attack_power_multiplier) as i32,
-        );
+    if ap_bonus != 0 {
+        // C++ `Unit.cpp:7592-7596`: sums victim + attacker AP bonuses before converting once.
+        flat = flat.saturating_add((ap_bonus as f32 / 3.5 * attack_power_multiplier) as i32);
     }
+
     let mut done_total_mod = 1.0_f32;
+    // C++ `Unit.cpp:7603-7621`: non-physical melee/ranged spells apply caster ModDamageDonePercent.
+    if ctx.school_mask != 0
+        && (ctx.school_mask & 1) == 0
+        && !ctx.ignore_caster_damage_modifiers
+    {
+        done_total_mod *= ctx.non_physical_school_mod_pct;
+    }
+    // C++ `Unit.cpp:7623-7628`: `SPELL_AURA_MOD_AUTOATTACK_DAMAGE` applies only when `!spellProto`.
+    if !ctx.is_spell {
+        done_total_mod *= attacker_effects
+            .iter()
+            .filter(|effect| {
+                effect.aura_type == wow_data::spell::aura_types::SPELL_AURA_MOD_AUTOATTACK_DAMAGE
+            })
+            .fold(1.0_f32, |total, effect| {
+                total * (1.0 + effect.amount as f32 / 100.0)
+            });
+    }
     if creature_type_mask != 0 {
         done_total_mod *=
             pct_by_mask(wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE_VERSUS);
     }
-    // C++ `Unit::MeleeDamageBonusDone`'s auto-attack percentage branch
-    // (`Unit.cpp:7620-7627`), read for every white swing.
-    done_total_mod *= attacker_effects
-        .iter()
-        .filter(|effect| {
-            effect.aura_type == wow_data::spell::aura_types::SPELL_AURA_MOD_AUTOATTACK_DAMAGE
-        })
-        .fold(1.0_f32, |total, effect| {
-            total * (1.0 + effect.amount as f32 / 100.0)
-        });
-    // C++ `Unit::MeleeDamageBonusDone`'s "bonus against aurastate"
-    // (`Unit.cpp:7634-7640`).
     if victim_aura_state_mask != 0 {
         done_total_mod *= attacker_effects
             .iter()
@@ -110,8 +143,6 @@ pub fn melee_damage_bonus_done_from_effects_like_cpp(
                 total * (1.0 + effect.amount as f32 / 100.0)
             });
     }
-    // C++ `Unit::MeleeDamageBonusDone`'s "bonus against target aura mechanic"
-    // (`Unit.cpp:7642-7648`).
     if victim_mechanic_mask != 0 {
         done_total_mod *= attacker_effects
             .iter()
@@ -125,7 +156,43 @@ pub fn melee_damage_bonus_done_from_effects_like_cpp(
                 total * (1.0 + effect.amount as f32 / 100.0)
             });
     }
+    // C++ `Unit.cpp:7648-7652`: `SPELL_AURA_MOD_DAMAGE_DONE_FOR_MECHANIC` (`276`).
+    if ctx.spell_mechanic != 0 {
+        let mech_pct: i32 = attacker_effects
+            .iter()
+            .filter(|effect| {
+                effect.aura_type
+                    == wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE_FOR_MECHANIC
+                    && effect.misc_value == ctx.spell_mechanic
+            })
+            .map(|effect| effect.amount)
+            .sum();
+        if mech_pct != 0 {
+            done_total_mod *= 1.0 + mech_pct as f32 / 100.0;
+        }
+    }
     (flat, done_total_mod)
+}
+
+pub fn melee_damage_bonus_done_from_effects_like_cpp(
+    attacker_effects: &[AppliedAuraEffectLikeCpp],
+    victim_attack_power_bonus: i32,
+    creature_type_mask: u32,
+    victim_aura_state_mask: u32,
+    victim_mechanic_mask: u64,
+    is_ranged: bool,
+    attack_power_multiplier: f32,
+) -> (i32, f32) {
+    melee_damage_bonus_done_with_context_like_cpp(
+        attacker_effects,
+        victim_attack_power_bonus,
+        creature_type_mask,
+        victim_aura_state_mask,
+        victim_mechanic_mask,
+        is_ranged,
+        attack_power_multiplier,
+        MeleeDamageBonusDoneSpellContextLikeCpp::default(),
+    )
 }
 
 /// Apply the `(DoneFlatBenefit, DoneTotalMod)` pair produced by
