@@ -234,7 +234,7 @@ fn create_item_in_player_backpack_like_cpp(
 }
 
 /// `SPELL_EFFECT_CREATE_ITEM` (`24`) and `SPELL_EFFECT_CREATE_LOOT` (`157`).
-fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
+pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &ObjectGuidGenerator,
     effect_item_type: i32,

@@ -22,7 +22,8 @@ use wow_data::trait_tree::TraitDefinitionStore;
 use wow_data::{
     AccessRequirementStoreLikeCpp, AreaTableStore, CinematicSequencesStore,
     CombatRatingsGameTableLikeCpp, ConditionEntriesByTypeStore, ConditionPresenceCatalog,
-    CurrencyTypesStore, Db2IdStore, DifficultyStore, DisableMgrLikeCpp, DungeonEncounterStore,
+    ConversationDataStoreLikeCpp, CurrencyTypesStore, Db2IdStore, DifficultyStore,
+    DisableMgrLikeCpp, DungeonEncounterStore,
     DurabilityCostsStore, DurabilityQualityStore, FishingBaseSkillStoreLikeCpp,
     GameObjectTemplateLifecycleStoreLikeCpp, GemPropertiesStore, GraveyardStore, HeirloomStore,
     LfgDungeonsStore, LockStore, MountCapabilityStore, MountDefinitionStoreLikeCpp, MountStore,
@@ -274,6 +275,9 @@ pub struct SessionCatalogs {
     pub scene_template_store: Option<Arc<SceneTemplateStoreLikeCpp>>,
     /// C++ `sSceneScriptPackageStore` (`SceneScriptPackage.db2`) for `SPELL_AURA_PLAY_SCENE`.
     pub scene_script_package_store: Option<Arc<Db2IdStore>>,
+    /// C++ `sConversationDataStore` (`conversation_*` + `ConversationLine.db2`) override for
+    /// spell-triggered conversations (`SPELL_EFFECT_CREATE_{,PRIVATE_}CONVERSATION`).
+    pub conversation_store: Option<Arc<ConversationDataStoreLikeCpp>>,
     pub script_name_interner: Option<Arc<ScriptNameInternerLikeCpp>>,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub object_mgr_catalogs_like_cpp: Option<Arc<ObjectMgrCatalogsLikeCpp>>,
@@ -417,6 +421,7 @@ impl Default for SessionCatalogs {
             movie_store: None,
             scene_template_store: None,
             scene_script_package_store: None,
+            conversation_store: None,
             script_name_interner: None,
             #[cfg(any(test, feature = "test-fixtures"))]
             object_mgr_catalogs_like_cpp: None,

@@ -374,7 +374,20 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                     .await;
                 }
             }
-            other => push_spell_batch6_signal_like_cpp(player_guid, other),
+            other => {
+                if !super::deferred_signals_items_world::consume_batch6_item_world_signal_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    caster_guid,
+                    player_guid,
+                    other,
+                )
+                .await
+                {
+                    push_spell_batch6_signal_like_cpp(player_guid, other);
+                }
+            }
         }
     }
 
@@ -476,7 +489,22 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                     }
                 }
             }
-            other => push_spell_batch7_signal_like_cpp(player_guid, other),
+            other => {
+                if !super::deferred_signals_items_world::consume_batch7_item_world_signal_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    caster_guid,
+                    target_data,
+                    metadata,
+                    player_guid,
+                    other,
+                )
+                .await
+                {
+                    push_spell_batch7_signal_like_cpp(player_guid, other);
+                }
+            }
         }
     }
 }

@@ -63,6 +63,7 @@ mod checks;
 mod class_effects;
 mod completion;
 mod deferred_signals;
+mod deferred_signals_items_world;
 mod destinations;
 mod execution;
 mod execution_auras;

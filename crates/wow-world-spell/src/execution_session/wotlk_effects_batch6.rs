@@ -118,6 +118,8 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
     base_points: i32,
     misc_value_1: i32,
     misc_value_2: i32,
+    effect_item_type: i32,
+    cast_misc_0: i32,
     trigger_spell: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
@@ -137,7 +139,12 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
             debug!(spell_id, "SPELL_EFFECT_CREATE_RANDOM_ITEM queued");
         }
         effect_types::SPELL_EFFECT_RECHARGE_ITEM => {
-            let item_entry = u32::try_from(misc_value_1).unwrap_or(0);
+            // C++ `Spell::EffectRechargeItem` (`SpellEffects.cpp:5203`): `effectInfo->ItemType`.
+            let item_entry = u32::try_from(effect_item_type)
+                .ok()
+                .filter(|&v| v > 0)
+                .or_else(|| u32::try_from(misc_value_1).ok().filter(|&v| v > 0))
+                .unwrap_or(0);
             if item_entry == 0 {
                 return;
             }
@@ -224,7 +231,12 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
             debug!(spell_id, choice_id, "SPELL_EFFECT_LAUNCH_QUEST_CHOICE queued");
         }
         effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM => {
-            let item_entry = u32::try_from(misc_value_1).unwrap_or(0);
+            // C++ `Spell::EffectCreateHeirloomItem` (`SpellEffects.cpp:5444`): `m_misc.Raw.Data[0]`.
+            let item_entry = u32::try_from(cast_misc_0)
+                .ok()
+                .filter(|&v| v > 0)
+                .or_else(|| u32::try_from(misc_value_1).ok().filter(|&v| v > 0))
+                .unwrap_or(0);
             if item_entry == 0 {
                 return;
             }
@@ -240,6 +252,7 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                 x,
                 base_points,
                 misc_value_1,
+                effect_item_type,
                 target_guid,
                 player_guid,
             );
@@ -276,24 +289,36 @@ mod tests {
         let player = ObjectGuid::create_player(1, 59_001);
         let friend = ObjectGuid::create_player(1, 59_002);
         // Self-target or invalid inputs are silently rejected.
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 48_955, player, player);
-        dispatch_batch6_effect_like_cpp(20_000, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, ObjectGuid::EMPTY, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 9, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 2, 4, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 0, 0, 48_955, player, player);
+        dispatch_batch6_effect_like_cpp(20_000, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, 0, 0, ObjectGuid::EMPTY, player);
+        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 9, 0, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 2, 4, 0, 0, 0, 0, player, player);
         assert!(take_spell_batch6_signals_like_cpp(player).is_empty());
 
-        // Valid dispatches queue expected signals.
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 48_956, friend, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 7, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 0, 4, 2, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_002, effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 42_943, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_003, effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 101, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_004, effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_005, effect_types::SPELL_EFFECT_RECHARGE_ITEM, 0, 12_345, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_006, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, friend, player);
+        // Valid dispatches queue expected signals, preferring C++ `cast_misc_0` (222) and `effect_item_type` (66).
+        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 0, 0, 48_956, friend, player);
+        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 7, 0, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 0, 4, 2, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_002, effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 999, 0, 0, 42_943, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_003, effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 101, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_004, effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_005, effect_types::SPELL_EFFECT_RECHARGE_ITEM, 0, 888, 0, 12_345, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(55_006, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, 0, 0, friend, player);
 
         let drained = take_spell_batch6_signals_like_cpp(player);
         assert_eq!(drained.len(), 8);
+        assert_eq!(
+            drained[3],
+            SpellBatch6SignalLikeCpp::CreateHeirloomItem { item_entry: 42_943 }
+        );
+        assert_eq!(
+            drained[6],
+            SpellBatch6SignalLikeCpp::RechargeItem {
+                spell_id: 55_005,
+                item_entry: 12_345,
+                target_guid: player,
+            }
+        );
         assert_eq!(
             drained[0],
             SpellBatch6SignalLikeCpp::SummonRafFriend {

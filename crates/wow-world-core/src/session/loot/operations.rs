@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::session_policy::LootDropRatesLikeCpp;
-use wow_loot::{LootStoreKind, LootStores};
+use wow_loot::{
+    LootFillOptions, LootItemRandomProperties, LootItemTemplateMetadata, LootStoreKind, LootStores,
+};
 
 impl crate::session::state::SessionWorldConfig {
     pub fn enable_ae_loot_like_cpp(&self) -> bool {
@@ -33,5 +35,61 @@ impl crate::session::state::SessionCatalogs {
     /// Get the C++ LootTemplates_* foundation stores.
     pub fn loot_stores(&self) -> Option<&Arc<LootStores>> {
         self.loot_stores.as_ref()
+    }
+
+    /// Roll `LootTemplates_Spell` (`LootStoreKind::Spell`) for `SPELL_EFFECT_CREATE_RANDOM_ITEM`
+    /// (`59`, `SpellEffects.cpp:1427-1438` -> `Player::AutoStoreLoot`).
+    #[must_use]
+    pub fn roll_spell_loot_items_like_cpp(
+        &self,
+        spell_id: u32,
+        is_tradeskill: bool,
+    ) -> Vec<(u32, u32)> {
+        if spell_id == 0 {
+            return Vec::new();
+        }
+        let Some(stores) = self.loot_stores.as_ref() else {
+            return Vec::new();
+        };
+        let Some(store) = stores.get(&LootStoreKind::Spell) else {
+            return Vec::new();
+        };
+        let mut rng = rand::thread_rng();
+        let options = LootFillOptions {
+            item_context: if is_tradeskill {
+                wow_constants::ItemContext::TradeSkill as u8
+            } else {
+                0
+            },
+            ..LootFillOptions::default()
+        };
+        let Ok(items) = store.fill_loot_like_cpp(
+            spell_id,
+            LootStoreKind::Spell,
+            stores.as_ref(),
+            options,
+            &mut rng,
+            |item_id| {
+                let max_stack = self
+                    .item_storage_template(item_id)
+                    .map(|tpl| tpl.max_stack_size.max(1))
+                    .unwrap_or(1);
+                Some(LootItemTemplateMetadata {
+                    max_stack,
+                    has_multi_drop_flag: false,
+                    has_follow_loot_rules_flag: false,
+                })
+            },
+            |_| 1.0,
+            |_| true,
+            |_, _| LootItemRandomProperties { id: 0, seed: 0 },
+        ) else {
+            return Vec::new();
+        };
+        items
+            .into_iter()
+            .filter(|item| item.item_id > 0 && item.count > 0)
+            .map(|item| (item.item_id, item.count))
+            .collect()
     }
 }
