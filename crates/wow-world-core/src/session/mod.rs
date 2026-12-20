@@ -337,6 +337,13 @@ pub use creature_canonical_adapter::{
 };
 
 pub mod player_binding;
+pub mod player_choice;
+pub use player_choice::{
+    PlayerChoiceRegistryLikeCpp, PlayerChoiceResponseCallbackLikeCpp,
+    PlayerChoiceResponseEventLikeCpp, build_display_player_choice_packet_like_cpp,
+    global_player_choice_registry_like_cpp, parse_session_locale_like_cpp,
+    resolve_player_choice_store_like_cpp, send_player_choice_for_hub_like_cpp,
+};
 pub use player_binding::PlayerIdentityBootstrapLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use player_binding::PlayerTransportLoginStateLikeCpp;

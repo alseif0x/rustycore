@@ -330,7 +330,7 @@ pub(super) async fn load_and_validate_player_choice_like_cpp(
     log_sql_err!(&player_choice_outcome .report .skipped_maw_powers_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_maw_power` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
     log_sql_err!(&player_choice_outcome .report .skipped_maw_powers_missing_response, (choice_id, response_id) => "Table `playerchoice_response_maw_power` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
     info!(
-        "Loaded {} C++ player choices with {} responses, {} base rewards, {} reward items, {} reward currencies, {} reward factions, {} reward item choices, and {} maw powers ({} skipped responses, {} skipped rewards, {} skipped reward items, {} skipped reward currencies, {} skipped reward factions, {} skipped reward item choices, {} skipped maw powers, {} invalid reward refs; live DisplayPlayerChoice flow pending)",
+        "Loaded {} C++ player choices with {} responses, {} base rewards, {} reward items, {} reward currencies, {} reward factions, {} reward item choices, and {} maw powers ({} skipped responses, {} skipped rewards, {} skipped reward items, {} skipped reward currencies, {} skipped reward factions, {} skipped reward item choices, {} skipped maw powers, {} invalid reward refs; live DisplayPlayerChoice flow active)",
         player_choice_outcome.report.choice_rows_seen,
         player_choice_outcome.report.loaded_responses,
         player_choice_outcome.report.loaded_rewards,
@@ -478,7 +478,7 @@ pub(super) async fn load_and_validate_player_choice_like_cpp(
         player_choice_locale_report.loaded_response_locale_rows,
         player_choice_locale_report.response_locale_rows_seen
     );
-    let _player_choice_store = Arc::new(player_choice_outcome.store);
+    wow_world::install_global_player_choice_store_like_cpp(Arc::new(player_choice_outcome.store));
     Ok(())
 }
 

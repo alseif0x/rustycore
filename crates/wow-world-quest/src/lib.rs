@@ -8,6 +8,11 @@
 //! `wow-world-player-conditions` (#1363 slice Q).
 
 mod module_hooks;
+pub mod player_choice_response;
+pub use player_choice_response::{
+    PlayerChoiceResponseMidStageLikeCpp, PlayerChoiceResponseOutcomeLikeCpp,
+    apply_player_choice_response_post_xp_like_cpp, apply_player_choice_response_pre_xp_like_cpp,
+};
 pub use module_hooks::{
     PlayerLevelChangedHookEventLikeCpp, PlayerMoneyChangedHookEventLikeCpp,
     QuestAcceptedHookEventLikeCpp, QuestModuleHookPortLikeCpp, QuestRewardedHookEventLikeCpp,
