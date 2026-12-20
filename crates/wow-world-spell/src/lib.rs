@@ -86,14 +86,18 @@ pub use aura_session::{
 };
 pub use aura_session::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
 pub use aura_session::{
-    WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp, aura_phase_ids_like_cpp,
-    collect_crit_chance_versus_target_health_auras_like_cpp,
+    SpellHitCheckInputsLikeCpp, WotlkAuraEffectSummaryLikeCpp, active_aura_phase_ids_like_cpp,
+    aura_phase_ids_like_cpp, collect_crit_chance_versus_target_health_auras_like_cpp,
     collect_ignore_target_resist_amounts_like_cpp,
     crit_chance_for_caster_with_abilities_like_cpp, eval_crit_chance_versus_target_health_like_cpp,
-    player_flat_cooldown_mod_ms_like_cpp, player_has_aura_affecting_spell_like_cpp,
-    player_spell_category_cooldown_mod_ms_like_cpp, selected_aura_max_charges,
-    total_aura_modifier_including_runtime_like_cpp,
+    evaluate_spell_hit_result_like_cpp, player_flat_cooldown_mod_ms_like_cpp,
+    player_has_aura_affecting_spell_like_cpp, player_spell_category_cooldown_mod_ms_like_cpp,
+    selected_aura_max_charges, total_aura_modifier_including_runtime_like_cpp,
     victim_caster_filtered_spell_damage_taken_multiplier_like_cpp,
+    victim_damage_percent_taken_multiplier_including_runtime_like_cpp,
+    victim_mechanic_damage_taken_multiplier_like_cpp, victim_mechanic_resist_chance_like_cpp,
+    victim_periodic_damage_taken_multiplier_like_cpp,
+    victim_spell_damage_taken_multiplier_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{flush_pending_selected_aura_updates, tick_auras};
@@ -111,7 +115,8 @@ pub use effect_session::{
     apply_damage_with_generator_like_cpp, apply_effect_add_farsight_like_cpp,
     apply_effect_summon_object_wild_like_cpp, apply_heal, apply_heal_max_health_like_cpp,
     apply_spell_initial_threat_like_cpp, implicit_target_conditions_like_cpp,
-    player_homebind_update_request_like_cpp, represented_target_aura_state_mask_like_cpp,
+    player_homebind_update_request_like_cpp, represented_spell_damage_bonus_done_like_cpp,
+    represented_spell_healing_bonus_done_like_cpp, represented_target_aura_state_mask_like_cpp,
     represented_target_creature_type_mask_like_cpp, represented_target_mechanic_mask_like_cpp,
 };
 pub use effect_session::{

@@ -15,21 +15,53 @@ pub const SPELL_MISS_NONE_LIKE_CPP: u8 = 0;
 /// C++ `SpellMissInfo::SPELL_MISS_MISS` (`SharedDefines.h:2782`).
 pub const SPELL_MISS_MISS_LIKE_CPP: u8 = 1;
 
+/// C++ `SpellMissInfo::SPELL_MISS_RESIST` (`SharedDefines.h:2783`).
+pub const SPELL_MISS_RESIST_LIKE_CPP: u8 = 2;
+
 /// C++ `SpellMissInfo::SPELL_MISS_DEFLECT` (`SharedDefines.h:2790`).
 pub const SPELL_MISS_DEFLECT_LIKE_CPP: u8 = 9;
 
+/// C++ `CombatRating::CR_HIT_MELEE` (`Unit.h:310`).
+pub const CR_HIT_MELEE_LIKE_CPP: u32 = 5;
+
+/// C++ `CombatRating::CR_HIT_RANGED` (`Unit.h:311`).
+pub const CR_HIT_RANGED_LIKE_CPP: u32 = 6;
+
 /// C++ `CombatRating::CR_HIT_SPELL` (`Unit.h:312`).
 pub const CR_HIT_SPELL_LIKE_CPP: u32 = 7;
+
+/// C++ `Unit::GetUnitMissChance()` (`Unit.cpp:2717`).
+pub const UNIT_BASE_MELEE_MISS_CHANCE_LIKE_CPP: f32 = 5.0;
+
+/// C++ `Player::UpdateMeleeHitChances` base hit chance (`StatSystem.cpp:745`).
+pub const PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP: f32 = 7.5;
+
+/// C++ `Player::UpdateRangedHitChances` base hit chance (`StatSystem.cpp:750`).
+pub const PLAYER_BASE_MOD_RANGED_HIT_CHANCE_LIKE_CPP: f32 = 7.5;
 
 /// C++ `Player::Player` / `Player::UpdateSpellHitChances` base player spell hit chance
 /// (`Player.cpp:160`, `StatSystem.cpp:755`).
 pub const PLAYER_BASE_MOD_SPELL_HIT_CHANCE_LIKE_CPP: f32 = 15.0;
 
-/// Outcome of C++ `WorldObject::MagicSpellHitResult` (`Object.cpp:2533-2607`).
+/// C++ `SpellDmgClass::SPELL_DAMAGE_CLASS_NONE` (`SharedDefines.h:2810`).
+pub const SPELL_DAMAGE_CLASS_NONE_LIKE_CPP: i8 = 0;
+
+/// C++ `SpellDmgClass::SPELL_DAMAGE_CLASS_MAGIC` (`SharedDefines.h:2811`).
+pub const SPELL_DAMAGE_CLASS_MAGIC_LIKE_CPP: i8 = 1;
+
+/// C++ `SpellDmgClass::SPELL_DAMAGE_CLASS_MELEE` (`SharedDefines.h:2812`).
+pub const SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP: i8 = 2;
+
+/// C++ `SpellDmgClass::SPELL_DAMAGE_CLASS_RANGED` (`SharedDefines.h:2813`).
+pub const SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP: i8 = 3;
+
+/// Outcome of C++ `WorldObject::MagicSpellHitResult` (`Object.cpp:2533-2607`)
+/// and `Unit::MeleeSpellHitResult` (`Unit.cpp:2500-2625`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpellHitOutcomeLikeCpp {
     Hit,
     Miss,
+    Resist,
     Deflect,
 }
 
@@ -40,6 +72,7 @@ impl SpellHitOutcomeLikeCpp {
         match self {
             Self::Hit => SPELL_MISS_NONE_LIKE_CPP,
             Self::Miss => SPELL_MISS_MISS_LIKE_CPP,
+            Self::Resist => SPELL_MISS_RESIST_LIKE_CPP,
             Self::Deflect => SPELL_MISS_DEFLECT_LIKE_CPP,
         }
     }
@@ -284,6 +317,68 @@ pub fn roll_magic_spell_hit_result_like_cpp(
     SpellHitOutcomeLikeCpp::Hit
 }
 
+/// C++ `Unit::MeleeSpellMissChance` (`Unit.cpp:11652-11685`) for melee/ranged spells.
+///
+/// `caster_mod_hit_chance` is `m_modMeleeHitChance` (`7.5 + CR_HIT_MELEE`) for melee or
+/// `m_modRangedHitChance` (`7.5 + CR_HIT_RANGED`) for ranged (`StatSystem.cpp:745, 750`).
+/// `caster_mod_hit_aura` is `SPELL_AURA_MOD_HIT_CHANCE` (`54`), and
+/// `victim_mod_attacker_hit_aura` is `SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE` (`184`)
+/// or `SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE` (`185`).
+#[must_use]
+pub fn calculate_melee_spell_miss_chance_pct_like_cpp(
+    caster_mod_hit_chance: f32,
+    caster_mod_hit_aura: i32,
+    victim_mod_attacker_hit_aura: i32,
+    no_attack_miss: bool,
+) -> f32 {
+    if no_attack_miss {
+        return 0.0;
+    }
+    let miss_chance = UNIT_BASE_MELEE_MISS_CHANCE_LIKE_CPP
+        - caster_mod_hit_chance
+        - caster_mod_hit_aura as f32
+        - victim_mod_attacker_hit_aura as f32;
+    miss_chance.max(0.0)
+}
+
+/// C++ `Unit::MeleeSpellHitResult` (`Unit.cpp:2500-2557`) miss, mechanic-resist (`117`),
+/// and ranged deflect (`287`) roll over `roll_0_to_9999` (`0..=9999`).
+#[must_use]
+pub fn roll_melee_spell_hit_result_like_cpp(
+    miss_chance_pct: f32,
+    victim_mechanic_resist_pct: i32,
+    no_active_defense: bool,
+    is_ranged: bool,
+    victim_deflect_spells_pct: i32,
+    victim_is_controlled: bool,
+    roll_0_to_9999: i32,
+) -> SpellHitOutcomeLikeCpp {
+    let mut tmp = (miss_chance_pct.max(0.0) * 100.0) as i32;
+    if tmp > 0 && roll_0_to_9999 < tmp {
+        return SpellHitOutcomeLikeCpp::Miss;
+    }
+    let resist = victim_mechanic_resist_pct.saturating_mul(100);
+    if resist > 0 {
+        tmp = tmp.saturating_add(resist);
+        if roll_0_to_9999 < tmp {
+            return SpellHitOutcomeLikeCpp::Resist;
+        }
+    }
+    if no_active_defense {
+        return SpellHitOutcomeLikeCpp::Hit;
+    }
+    if is_ranged && !victim_is_controlled {
+        let deflect = victim_deflect_spells_pct.saturating_mul(100);
+        if deflect > 0 {
+            tmp = tmp.saturating_add(deflect);
+            if roll_0_to_9999 < tmp {
+                return SpellHitOutcomeLikeCpp::Deflect;
+            }
+        }
+    }
+    SpellHitOutcomeLikeCpp::Hit
+}
+
 /// C++ `Unit::SpellDamageBonusTaken` Sanctified Wrath damage-reduction bypass
 /// (`Unit.cpp:6845-6855`): when `taken_total_mod < 1.0`, each matching caster
 /// `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` effect sequentially reduces
@@ -450,7 +545,64 @@ mod tests {
             SpellHitOutcomeLikeCpp::Hit
         );
         assert_eq!(SpellHitOutcomeLikeCpp::Miss.miss_info_code_like_cpp(), 1);
+        assert_eq!(SpellHitOutcomeLikeCpp::Resist.miss_info_code_like_cpp(), 2);
         assert_eq!(SpellHitOutcomeLikeCpp::Deflect.miss_info_code_like_cpp(), 9);
+    }
+
+    #[test]
+    fn melee_spell_hit_result_and_mechanic_resist_match_cpp() {
+        assert_eq!(
+            calculate_melee_spell_miss_chance_pct_like_cpp(
+                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
+                0,
+                0,
+                false,
+            ),
+            0.0
+        );
+        assert!(
+            (calculate_melee_spell_miss_chance_pct_like_cpp(
+                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
+                10,
+                -30,
+                false,
+            ) - 17.5)
+                .abs()
+                < 1e-4
+        );
+        assert_eq!(
+            calculate_melee_spell_miss_chance_pct_like_cpp(
+                PLAYER_BASE_MOD_MELEE_HIT_CHANCE_LIKE_CPP,
+                -50,
+                -50,
+                true,
+            ),
+            0.0
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 999),
+            SpellHitOutcomeLikeCpp::Miss
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 2000),
+            SpellHitOutcomeLikeCpp::Resist
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, true, 20, false, 3000),
+            SpellHitOutcomeLikeCpp::Deflect
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, true, true, 20, false, 2000),
+            SpellHitOutcomeLikeCpp::Resist
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, true, true, 20, false, 3000),
+            SpellHitOutcomeLikeCpp::Hit
+        );
+        assert_eq!(
+            roll_melee_spell_hit_result_like_cpp(10.0, 15, false, false, 20, false, 3000),
+            SpellHitOutcomeLikeCpp::Hit
+        );
     }
 
     #[test]

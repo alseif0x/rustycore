@@ -120,6 +120,70 @@ impl SpellStore {
 
         has_metadata.then_some(metadata)
     }
+
+    /// Resolve C++ `SpellInfo::DmgClass` (`SpellCategories.DefenseType`, `SpellInfo.cpp:1248`)
+    /// through `requested_difficulty_id` and its `FallbackDifficultyID` chain.
+    ///
+    /// Returns `None` when no `SpellCategories` row exists for the spell (distinct from
+    /// `Some(0)` = `SPELL_DAMAGE_CLASS_NONE`).
+    pub fn spell_dmg_class_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<i8> {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            let visited_slot = &mut visited[usize::from(difficulty_id)];
+            if *visited_slot {
+                return None;
+            }
+            *visited_slot = true;
+            if let Some(categories) = self
+                .spell_hit_categories_by_difficulty
+                .get(&(spell_id, difficulty_id))
+            {
+                return Some(categories.defense_type);
+            }
+            if difficulty_id == 0 {
+                return None;
+            }
+            difficulty_id = difficulty_store
+                .and_then(|store| store.get(u32::from(difficulty_id)))
+                .map_or(0, |difficulty| difficulty.fallback_difficulty_id);
+        }
+    }
+
+    /// Resolve C++ `SpellInfo::GetAllEffectsMechanicMask()` (`SpellInfo.cpp:2441-2452`)
+    /// through `requested_difficulty_id` and its `FallbackDifficultyID` chain: the bitwise
+    /// union of `1u64 << Mechanic` (spell-level) and `1u64 << effect.Mechanic` for every
+    /// non-zero effect mechanic in `1..64`.
+    pub fn spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> u64 {
+        let Some(metadata) = self.hit_metadata_for_difficulty_like_cpp(
+            spell_id,
+            requested_difficulty_id,
+            difficulty_store,
+        ) else {
+            return 0;
+        };
+        let mut mask = 0_u64;
+        let spell_mech = i32::from(metadata.spell_mechanic);
+        if (1..64).contains(&spell_mech) {
+            mask |= 1_u64 << spell_mech;
+        }
+        for &eff_mech in metadata.effect_mechanics.values() {
+            if (1..64).contains(&eff_mech) {
+                mask |= 1_u64 << eff_mech;
+            }
+        }
+        mask
+    }
     /// Read only the `SpellCategories` mechanic row at the exact difficulty.
     ///
     /// `Some(0)` is an explicit category row and differs from no row. Callers
