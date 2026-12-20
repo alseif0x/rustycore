@@ -702,6 +702,36 @@ pub(crate) fn apply_smart_phase_group_like_cpp(
 /// Matches `SmartAI::StartPath` (`SmartAI.cpp:48-75`), which starts `MovePath(path, true)`
 /// without forwarding `nodeId` to `WaypointMovementGenerator`.
 #[allow(clippy::too_many_arguments)]
+/// C++ `Map::ScriptsProcess` `SCRIPT_COMMAND_LOAD_PATH` (`MapScripts.cpp:748-757`):
+/// validates `path_id` against `catalogs.waypoint_paths` and initializes the creature's
+/// `WaypointMovementGenerator` (`is_repeatable` from `LoadPath.IsRepeatable`).
+pub fn load_creature_waypoint_path_like_cpp(
+    catalogs: &crate::CreatureTextCatalogsLikeCpp,
+    creature: &mut wow_entities::Creature,
+    path_id: u32,
+    repeatable: bool,
+) -> bool {
+    let Some(path) = catalogs
+        .waypoint_paths
+        .as_deref()
+        .and_then(|paths| paths.get(&path_id))
+    else {
+        return false;
+    };
+    let mut generator =
+        wow_movement::WaypointMovementGenerator::from_db_path_id(path_id, repeatable);
+    let action = generator.initialize_like_cpp(true, path_id, Some(path.clone()));
+    if action == wow_movement::WaypointMovementAction::StopMoving {
+        creature.unit_mut().subsystems_mut().motion.stop_moving();
+        creature.set_ai_state(CreatureAiState::WalkingWaypoint);
+    }
+    creature.load_path_like_cpp(path_id);
+    creature.set_default_movement_type_runtime_like_cpp(MovementGeneratorType::Waypoint);
+    creature.runtime_like_cpp_mut().active_waypoint_generator = Some(generator);
+    creature.sync_runtime_motion_master_like_cpp();
+    true
+}
+
 pub(crate) fn apply_smart_start_closest_waypoint_like_cpp(
     map_guard: &mut MapManager,
     state: &CreatureSmartScriptRuntimeStateLikeCpp,

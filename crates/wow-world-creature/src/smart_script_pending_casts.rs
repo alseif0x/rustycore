@@ -193,15 +193,39 @@ fn apply_smart_cast_aura_to_unit_state_like_cpp(
     })
 }
 
+/// C++ `SMARTCAST_TRIGGERED` (`SmartScriptMgr.h:1613`): bypasses creature cooldown & GCD gates.
+const SMARTCAST_TRIGGERED_LIKE_CPP: u32 = 0x02;
+
 /// Execute queued `SmartScriptPendingCastLikeCpp` spells against canonical map
 /// creatures/players using `SpellStore` base effects (`SPELL_EFFECT_SCHOOL_DAMAGE`,
-/// `SPELL_EFFECT_HEAL`, and `SPELL_EFFECT_APPLY_AURA` `6`).
+/// `SPELL_EFFECT_HEAL`, and `SPELL_EFFECT_APPLY_AURA` `6`), enforcing per-spell/category
+/// cooldowns for all creatures and GCD strictly for controlled/charmed creatures
+/// (`Spell.cpp:6713-6721, 8834-8858`).
 pub fn execute_smart_pending_casts_like_cpp(
     map_guard: &mut MapManager,
     pending_casts: &[SmartScriptPendingCastLikeCpp],
     spell_store: Option<&SpellStore>,
     spell_duration_store: Option<&SpellDurationStore>,
     difficulty_store: Option<&DifficultyStore>,
+) -> Vec<SmartScriptExecutedCastLikeCpp> {
+    execute_smart_pending_casts_at_ms_like_cpp(
+        map_guard,
+        pending_casts,
+        spell_store,
+        spell_duration_store,
+        difficulty_store,
+        wow_world_core::session::unix_now_ms_like_cpp(),
+    )
+}
+
+/// Deterministic-clock sibling of [`execute_smart_pending_casts_like_cpp`] taking `now_ms`.
+pub fn execute_smart_pending_casts_at_ms_like_cpp(
+    map_guard: &mut MapManager,
+    pending_casts: &[SmartScriptPendingCastLikeCpp],
+    spell_store: Option<&SpellStore>,
+    spell_duration_store: Option<&SpellDurationStore>,
+    difficulty_store: Option<&DifficultyStore>,
+    now_ms: u64,
 ) -> Vec<SmartScriptExecutedCastLikeCpp> {
     let mut executed = Vec::new();
     for cast in pending_casts {
@@ -214,8 +238,38 @@ pub fn execute_smart_pending_casts_like_cpp(
         };
         let map_difficulty_id = map_entry.difficulty() as u8;
         let spell_info = spell_store.and_then(|s| s.get(cast.spell_id as i32));
+        let is_triggered = (cast.cast_flags & SMARTCAST_TRIGGERED_LIKE_CPP) != 0;
+        let (gcd_ms, recovery_ms, category_recovery_ms) = spell_store
+            .and_then(|s| {
+                s.cooldown_components_at_difficulty_like_cpp(
+                    cast.spell_id as i32,
+                    map_difficulty_id,
+                    difficulty_store,
+                )
+                .ok()
+            })
+            .unwrap_or_else(|| {
+                spell_info.map_or((0, 0, 0), |info| (info.cooldown_ms, info.recovery_time_ms, 0))
+            });
+        let category_id = spell_store
+            .and_then(|s| {
+                s.category_id_at_difficulty(cast.spell_id, map_difficulty_id, difficulty_store).ok()
+            })
+            .unwrap_or(0);
+        let start_recovery_category = spell_store
+            .and_then(|s| {
+                s.start_recovery_category_at_difficulty_like_cpp(
+                    cast.spell_id,
+                    map_difficulty_id,
+                    difficulty_store,
+                )
+                .ok()
+            })
+            .unwrap_or(0);
         let Some((
             caster_alive,
+            caster_ready,
+            can_have_gcd,
             caster_level,
             current_victim,
             caster_position,
@@ -226,8 +280,21 @@ pub fn execute_smart_pending_casts_like_cpp(
             .map()
             .get_typed_creature(cast.caster_guid)
             .map(|c| {
+                let ctrl = &c.unit().subsystems().control;
+                let can_have_gcd = ctrl.controlled_by_player
+                    || ctrl.is_charmed()
+                    || c.is_charmed_owned_by_player_or_player_like_cpp();
+                let history = &c.unit().subsystems().spells.history;
+                let cd_blocked = !is_triggered
+                    && history.has_cooldown(cast.spell_id, category_id, now_ms);
+                let gcd_blocked = !is_triggered
+                    && can_have_gcd
+                    && start_recovery_category != 0
+                    && history.has_global_cooldown(start_recovery_category, now_ms);
                 (
                     c.is_alive(),
+                    !cd_blocked && !gcd_blocked,
+                    can_have_gcd,
                     u16::from(c.unit().data().level.max(1) as u8),
                     c.unit().attacking(),
                     c.unit().world().position(),
@@ -239,8 +306,37 @@ pub fn execute_smart_pending_casts_like_cpp(
         else {
             continue;
         };
-        if !caster_alive {
+        if !caster_alive || !caster_ready {
             continue;
+        }
+        if !is_triggered
+            && (recovery_ms > 0
+                || category_recovery_ms > 0
+                || (can_have_gcd && gcd_ms > 0 && start_recovery_category != 0))
+        {
+            let _ = map_entry
+                .map_mut()
+                .with_creature_mut_like_cpp(cast.caster_guid, |c| {
+                    let history = &mut c.unit_mut().subsystems_mut().spells.history;
+                    if recovery_ms > 0 || category_recovery_ms > 0 {
+                        let _ = history.start_cooldown(
+                            now_ms,
+                            cast.spell_id,
+                            0,
+                            u64::from(recovery_ms),
+                            category_id,
+                            u64::from(category_recovery_ms),
+                            false,
+                        );
+                    }
+                    if can_have_gcd && gcd_ms > 0 && start_recovery_category != 0 {
+                        history.add_global_cooldown(
+                            start_recovery_category,
+                            now_ms,
+                            u64::from(gcd_ms),
+                        );
+                    }
+                });
         }
         let target_guid = if cast.self_cast {
             cast.caster_guid
