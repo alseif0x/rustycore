@@ -98,12 +98,14 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
             .collect::<Vec<_>>()
     };
     let now = Instant::now();
+    let viewer_guid = host.player_guid();
     let mut gameobjects = Vec::new();
 
     for (guid, gameobject) in candidates {
         let object = gameobject.world();
         if !object.object().is_in_world()
             || object.map_id() != u32::from(map_id)
+            || super::canonical_objects::is_hidden_by_smooth_phasing_like_cpp(object, viewer_guid)
             || !wow_core::visibility_distance_allows_like_cpp(
                 position,
                 source_combat_reach,
@@ -168,10 +170,14 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
                 // Canonical state path does not yet record per-spawn ParentRotation;
                 // identity until state population is added (#NEXT.R8.ENTITIES.1216 follow-up).
                 parent_rotation: [0.0, 0.0, 0.0, 1.0],
+                smooth_phasing: super::canonical_objects::smooth_phasing_info_for_viewer_like_cpp(
+                    object,
+                    viewer_guid,
+                ),
             }
         } else {
             let Some(create_data) =
-                gameobject_create_data_from_canonical_like_cpp(host, guid, &gameobject)
+                gameobject_create_data_from_canonical_like_cpp(host, guid, &gameobject, viewer_guid)
             else {
                 continue;
             };
@@ -188,6 +194,7 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
     host: &H,
     guid: ObjectGuid,
     gameobject: &wow_entities::GameObject,
+    viewer_guid: Option<ObjectGuid>,
 ) -> Option<wow_packet::packets::update::GameObjectCreateData> {
     let object = gameobject.world();
     let data = gameobject.data();
@@ -233,6 +240,10 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
         // Canonical GameObject entity does not yet carry per-spawn ParentRotation;
         // identity until the entity stores it (#NEXT.R8.ENTITIES.1216 follow-up).
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: super::canonical_objects::smooth_phasing_info_for_viewer_like_cpp(
+            object,
+            viewer_guid,
+        ),
     })
 }
 

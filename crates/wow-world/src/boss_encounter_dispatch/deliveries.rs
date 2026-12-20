@@ -798,7 +798,9 @@ pub(super) fn tick_combat_resurrections_like_cpp<'a>(
 ///   `MapManager` lock and emits `SMSG_QUEST_GIVER_QUEST_DETAILS` (`0x2A92`, `realm: false`).
 /// - `ActivateTaxi`: launches `activate_taxi_path_on_player_like_cpp` on canonical `Player` using
 ///   `catalogs.taxi_network_catalog` and emits `UpdateObject` VALUES delta + `MonsterMove` outside lock.
-/// - `AddItem`: remains bounded/deferred (requires `ItemStore` + `ObjectGuidGenerator` bag/slot flow).
+/// - `AddItem`: delegates to `grant_item_to_player_like_cpp` (`Player::AddItem` partial-store,
+///   `pushed = true`, `created = false`) and routes `SMSG_ITEM_PUSH_RESULT` /
+///   `SMSG_INVENTORY_CHANGE_FAILURE` on `CONNECTION_TYPE_REALM` (`realm: true`).
 pub(super) fn drain_smart_pending_player_actions_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
@@ -809,7 +811,7 @@ pub(super) fn drain_smart_pending_player_actions_like_cpp(
     if actions.is_empty() || recipients.is_empty() {
         return;
     }
-    let mut queued: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+    let mut queued: Vec<(ObjectGuid, Vec<u8>, bool)> = Vec::new();
     if let Ok(mut map_guard) = manager.lock() {
         for action in actions {
             match *action {
@@ -862,7 +864,7 @@ pub(super) fn drain_smart_pending_player_actions_like_cpp(
                         log_description: quest.log_description.clone(),
                         auto_launched: false,
                     };
-                    queued.push((player_guid, pkt.to_bytes()));
+                    queued.push((player_guid, pkt.to_bytes(), false));
                 }
                 SmartScriptPendingPlayerActionLikeCpp::ActivateTaxi {
                     player_guid,
@@ -893,16 +895,47 @@ pub(super) fn drain_smart_pending_player_actions_like_cpp(
                         )
                     {
                         if let Some(vb) = values_bytes {
-                            queued.push((player_guid, vb));
+                            queued.push((player_guid, vb, false));
                         }
-                        queued.push((player_guid, move_bytes));
+                        queued.push((player_guid, move_bytes, false));
                     }
                 }
-                SmartScriptPendingPlayerActionLikeCpp::AddItem { .. } => {}
+                SmartScriptPendingPlayerActionLikeCpp::AddItem {
+                    player_guid,
+                    item_id,
+                    count,
+                } => {
+                    let Some(r) = recipients
+                        .iter()
+                        .find(|r| r.guid == player_guid && r.is_in_world)
+                    else {
+                        continue;
+                    };
+                    let Some(map_entry) =
+                        map_guard.find_map_mut(u32::from(r.map_id), r.instance_id)
+                    else {
+                        continue;
+                    };
+                    let Some(player) = map_entry.map_mut().get_typed_player_mut(player_guid) else {
+                        continue;
+                    };
+                    if let Some(bytes) = super::event_script_commands::grant_item_to_player_like_cpp(
+                        catalogs,
+                        player,
+                        player_guid,
+                        item_id,
+                        count,
+                        true,
+                        false,
+                        true,
+                    ) {
+                        queued.push((player_guid, bytes, true));
+                    }
+                }
             }
         }
     }
-    for (player_guid, packet_bytes) in queued {
+    for (player_guid, packet_bytes, realm) in queued {
         if let Some(r) = recipients
             .iter()
             .find(|r| r.guid == player_guid && r.is_in_world)
@@ -911,7 +944,7 @@ pub(super) fn drain_smart_pending_player_actions_like_cpp(
                 recipient_guid: player_guid,
                 registration: r.registration,
                 packet_bytes,
-                realm: false,
+                realm,
             });
         }
     }

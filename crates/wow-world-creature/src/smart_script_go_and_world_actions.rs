@@ -341,6 +341,63 @@ pub(crate) fn resolve_world_object_targets_like_cpp(
             | SmartTargetType::CreatureDistance
     ) {
         resolve_creature_targets_like_cpp(map, source_guid, source_pos(), target)
+    } else if matches!(
+        target.target_type,
+        SmartTargetType::PlayerRange
+            | SmartTargetType::PlayerDistance
+            | SmartTargetType::ClosestPlayer
+    ) {
+        let origin = source_pos();
+        match target.target_type {
+            SmartTargetType::PlayerRange => {
+                let min_d = target.params[0] as f32;
+                let max_d = target.params[1] as f32;
+                let min_sq = min_d * min_d;
+                let max_sq = max_d * max_d;
+                recipients
+                    .iter()
+                    .filter(|r| {
+                        r.is_in_world
+                            && r.map_id == map_id
+                            && r.instance_id == instance_id
+                            && {
+                                let d2 = origin.distance_sq(&r.position);
+                                d2 >= min_sq && d2 <= max_sq
+                            }
+                    })
+                    .map(|r| r.guid)
+                    .collect()
+            }
+            SmartTargetType::PlayerDistance => {
+                let max_d = target.params[0] as f32;
+                let max_sq = max_d * max_d;
+                recipients
+                    .iter()
+                    .filter(|r| {
+                        r.is_in_world
+                            && r.map_id == map_id
+                            && r.instance_id == instance_id
+                            && origin.distance_sq(&r.position) <= max_sq
+                    })
+                    .map(|r| r.guid)
+                    .collect()
+            }
+            SmartTargetType::ClosestPlayer => {
+                let max_d = target.params[0] as f32;
+                let max_sq = max_d * max_d;
+                recipients
+                    .iter()
+                    .filter(|r| r.is_in_world && r.map_id == map_id && r.instance_id == instance_id)
+                    .filter_map(|r| {
+                        let d2 = origin.distance_sq(&r.position);
+                        (d2 <= max_sq).then_some((d2, r.guid))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, g)| vec![g])
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
+        }
     } else {
         resolve_unit_targets_like_cpp(source_guid, map_id, instance_id, target, recipients)
     }

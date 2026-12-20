@@ -113,6 +113,7 @@ pub struct AreaTriggerCreateData {
     pub creating_effect_guid: ObjectGuid,
     pub orbit_path_target: ObjectGuid,
     pub visual_anim: VisualAnimValuesUpdate,
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 pub(in crate::packets::update) fn debug_area_trigger_create_block_len_like_cpp(
@@ -160,7 +161,7 @@ pub(in crate::packets::update) fn write_area_trigger_create_block(
     buf.write_bit(false); // Rotation
     buf.write_bit(true); // AreaTrigger
     buf.write_bit(false); // GameObject
-    buf.write_bit(false); // SmoothPhasing
+    buf.write_bit(create_data.smooth_phasing.is_some()); // SmoothPhasing
     buf.write_bit(false); // ThisIsYou
     buf.write_bit(false); // SceneObject
     buf.write_bit(false); // ActivePlayer
@@ -309,6 +310,10 @@ pub(in crate::packets::update) fn write_area_trigger_create_block(
         buf.write_float(orbit.center.x);
         buf.write_float(orbit.center.y);
         buf.write_float(orbit.center.z);
+    }
+
+    if let Some(info) = create_data.smooth_phasing {
+        write_smooth_phasing_block_like_cpp(buf, info);
     }
 
     write_area_trigger_values_create(buf, create_data);

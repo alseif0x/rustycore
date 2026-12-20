@@ -157,6 +157,7 @@ pub fn map_transport_create_block_like_cpp(
         scale: transport.scale,
         level: path_position.total_time_ms,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     };
     UpdateObject::create_transport_block(create_data, now_ms)
 }

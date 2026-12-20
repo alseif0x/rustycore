@@ -202,6 +202,7 @@ fn area_trigger_create_block_writes_cpp_shape_and_create_values() {
             anim_kit_id: 22,
             anim_progress: 0,
         },
+        smooth_phasing: None,
     };
 
     let mut block = WorldPacket::new_empty();
@@ -425,6 +426,7 @@ fn corpse_birth_create2_preserves_rediscovery_guid_movement_and_values() {
         }],
         flags: 0x55,
         faction_template: 35,
+        smooth_phasing: None,
     };
     let ordinary = UpdateObject::create_world_objects(
         vec![UpdateObject::create_corpse_block(create_data.clone())],

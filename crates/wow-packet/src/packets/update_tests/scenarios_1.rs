@@ -160,6 +160,7 @@ fn gameobject_create_values_serializes_created_by_guid_like_cpp() {
         scale: 1.0,
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     };
 
     let mut empty_owner_packet = WorldPacket::new_empty();
@@ -198,6 +199,7 @@ fn gameobject_create_values_serializes_level_period_for_transport_like_cpp() {
         scale: 1.0,
         level: 0x0011_2233, // distinctive period
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     };
     let mut pkt = WorldPacket::new_empty();
     data.write_values_create(&mut pkt);
@@ -245,6 +247,7 @@ fn gameobject_create_values_serializes_parent_rotation_like_cpp() {
         scale: 1.0,
         level: 0,
         parent_rotation: [0.25, 0.5, 0.75, 0.125],
+        smooth_phasing: None,
     };
     let mut pkt = WorldPacket::new_empty();
     data.write_values_create(&mut pkt);
@@ -290,6 +293,7 @@ fn gameobject_create_values_serializes_flags_and_faction_template_like_cpp() {
         scale: 1.0,
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     };
 
     let mut packet = WorldPacket::new_empty();
@@ -343,6 +347,7 @@ fn gameobject_create_omits_gameobject_payload_without_world_effect_like_cpp() {
         scale: 1.0,
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
     };
 
     let mut block = WorldPacket::new_empty();
@@ -406,6 +411,7 @@ fn dynamic_object_create_block_serializes_stationary_create_values_like_cpp() {
                 spell_id: 777,
                 radius: 12.5,
                 cast_time_ms: 12345,
+                smooth_phasing: None,
             },
         )],
         571,
@@ -499,6 +505,7 @@ fn corpse_create_block_matches_cpp_stationary_and_values_create_shape() {
         }],
         flags: 0x55,
         faction_template: 35,
+        smooth_phasing: None,
     };
 
     let mut block = WorldPacket::new_empty();
@@ -537,6 +544,7 @@ fn scene_object_create_block_matches_cpp_scene_movement_and_values_shape() {
         rnd_seed_val: 1234,
         created_by: ObjectGuid::EMPTY,
         scene_type: 1,
+        smooth_phasing: None,
     };
 
     let mut block = WorldPacket::new_empty();
@@ -576,6 +584,7 @@ fn conversation_create_block_matches_cpp_texture_lines_and_actors_shape() {
             actor_guid: ObjectGuid::EMPTY,
         }],
         last_line_end_time: 777,
+        smooth_phasing: None,
     };
 
     let mut block = WorldPacket::new_empty();

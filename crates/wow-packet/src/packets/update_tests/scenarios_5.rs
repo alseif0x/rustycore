@@ -582,3 +582,280 @@ fn p2_101_smooth_phasing_wire_payload_matches_cpp_build_movement_update() {
         .count();
     assert!(diff_count < base_bytes.len());
 }
+
+#[test]
+fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
+    let replace_guid = ObjectGuid::create_world_object(
+        wow_core::guid::HighGuid::GameObject,
+        0,
+        1,
+        571,
+        0,
+        180_000,
+        77,
+    );
+    let mut guid_pkt = WorldPacket::new_empty();
+    guid_pkt.write_packed_guid(&replace_guid);
+    let packed_guid_bytes = guid_pkt.into_data();
+    let packed_guid_len = packed_guid_bytes.len();
+    let sp_with_guid = wow_entities::SmoothPhasingInfoLikeCpp {
+        replace_object: Some(replace_guid),
+        replace_active: true,
+        stop_anim_kits: false,
+        disabled: false,
+    };
+    let sp_disabled = wow_entities::SmoothPhasingInfoLikeCpp {
+        disabled: true,
+        ..sp_with_guid
+    };
+
+    // 1. GameObject (with WorldEffectID) & Transport
+    let go_guid = ObjectGuid::create_world_object(
+        wow_core::guid::HighGuid::GameObject,
+        0,
+        1,
+        571,
+        0,
+        180_001,
+        88,
+    );
+    let go_base = GameObjectCreateData {
+        guid: go_guid,
+        entry: 180_001,
+        dynamic_flags: 0,
+        display_id: 123,
+        go_type: 5,
+        position: Position::new(1.0, 2.0, 3.0, 0.5),
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        anim_progress: 255,
+        state: 1,
+        art_kit: 0,
+        created_by: ObjectGuid::EMPTY,
+        faction_template: 0,
+        gameobject_flags: 0,
+        world_effect_id: 77,
+        scale: 1.0,
+        level: 0,
+        parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
+    };
+    let mut go_sp = go_base.clone();
+    go_sp.smooth_phasing = Some(sp_with_guid);
+    let mut go_sp_disabled = go_base.clone();
+    go_sp_disabled.smooth_phasing = Some(sp_disabled);
+
+    let encode_go = |d: &GameObjectCreateData| {
+        let mut b = WorldPacket::new_empty();
+        write_gameobject_create_block(&mut b, UpdateType::CreateObject, &go_guid, d);
+        b.into_data()
+    };
+    let go_plain = encode_go(&go_base);
+    let go_encoded = encode_go(&go_sp);
+    assert_eq!(go_encoded.len(), go_plain.len() + 1 + packed_guid_len);
+    assert_eq!(go_encoded, encode_go(&go_sp_disabled));
+    assert!(go_encoded.windows(packed_guid_len).any(|w| w == packed_guid_bytes));
+
+    let encode_tr = |d: &GameObjectCreateData| {
+        let mut b = WorldPacket::new_empty();
+        write_transport_create_block(&mut b, UpdateType::CreateObject, &go_guid, d, 500);
+        b.into_data()
+    };
+    let tr_plain = encode_tr(&go_base);
+    let tr_encoded = encode_tr(&go_sp);
+    assert_eq!(tr_encoded.len(), tr_plain.len() + 1 + packed_guid_len);
+    assert!(tr_encoded.windows(packed_guid_len).any(|w| w == packed_guid_bytes));
+
+    // 2. DynamicObject
+    let dyn_base = DynamicObjectCreateData {
+        guid: ObjectGuid::EMPTY,
+        entry_id: 7001,
+        dynamic_flags: 0,
+        scale: 1.0,
+        position: Position::new(1.0, 2.0, 3.0, 0.5),
+        caster: ObjectGuid::EMPTY,
+        dynamic_object_type: 2,
+        spell_visual_id: 1,
+        spell_id: 2,
+        radius: 5.0,
+        cast_time_ms: 100,
+        smooth_phasing: None,
+    };
+    let dyn_sp = DynamicObjectCreateData {
+        smooth_phasing: Some(sp_with_guid),
+        ..dyn_base
+    };
+    let mut b0 = WorldPacket::new_empty();
+    write_dynamic_object_create_block(&mut b0, &ObjectGuid::EMPTY, &dyn_base);
+    let mut b1 = WorldPacket::new_empty();
+    write_dynamic_object_create_block(&mut b1, &ObjectGuid::EMPTY, &dyn_sp);
+    assert_eq!(b1.data().len(), b0.data().len() + 1 + packed_guid_len);
+    // Bit 13 flips in byte index 5 (header: 1 update_type + 2 empty guid + 1 type_id + byte 1 of bits)
+    assert_eq!(b1.data()[5] ^ b0.data()[5], 0x04);
+
+    // 3. AreaTrigger
+    let at_base = AreaTriggerCreateData {
+        guid: ObjectGuid::EMPTY,
+        entry_id: 9003,
+        dynamic_flags: 0,
+        scale: 1.0,
+        position: Position::new(1.0, 2.0, 3.0, 0.5),
+        time_since_created_ms: 10,
+        roll_pitch_yaw: Position::ZERO,
+        target_roll_pitch_yaw: Position::ZERO,
+        create_properties_flags: 0,
+        scale_curve_id: 0,
+        morph_curve_id: 0,
+        facing_curve_id: 0,
+        move_curve_id: 0,
+        shape: AreaTriggerShapeCreateData {
+            shape_type: 0,
+            data: [4.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            polygon_vertices: Vec::new(),
+            polygon_vertices_target: Vec::new(),
+        },
+        spline_points: Vec::new(),
+        orbit: None,
+        override_scale_curve: ScaleCurveValuesUpdate {
+            scale_curve_mask: 0,
+            override_active: false,
+            start_time_offset: 0,
+            parameter_curve: 0,
+            points: [(0.0, 0.0); 2],
+        },
+        extra_scale_curve: ScaleCurveValuesUpdate {
+            scale_curve_mask: 0,
+            override_active: false,
+            start_time_offset: 0,
+            parameter_curve: 0,
+            points: [(0.0, 0.0); 2],
+        },
+        override_move_curve_x: ScaleCurveValuesUpdate {
+            scale_curve_mask: 0,
+            override_active: false,
+            start_time_offset: 0,
+            parameter_curve: 0,
+            points: [(0.0, 0.0); 2],
+        },
+        override_move_curve_y: ScaleCurveValuesUpdate {
+            scale_curve_mask: 0,
+            override_active: false,
+            start_time_offset: 0,
+            parameter_curve: 0,
+            points: [(0.0, 0.0); 2],
+        },
+        override_move_curve_z: ScaleCurveValuesUpdate {
+            scale_curve_mask: 0,
+            override_active: false,
+            start_time_offset: 0,
+            parameter_curve: 0,
+            points: [(0.0, 0.0); 2],
+        },
+        caster: ObjectGuid::EMPTY,
+        duration: 0,
+        time_to_target: 0,
+        time_to_target_scale: 0,
+        time_to_target_extra_scale: 0,
+        time_to_target_pos: 0,
+        spell_id: 0,
+        spell_for_visuals: 0,
+        spell_visual_id: 0,
+        bounds_radius_2d: 4.0,
+        decal_properties_id: 0,
+        creating_effect_guid: ObjectGuid::EMPTY,
+        orbit_path_target: ObjectGuid::EMPTY,
+        visual_anim: VisualAnimValuesUpdate {
+            visual_anim_mask: 0,
+            field_c: false,
+            animation_data_id: 0,
+            anim_kit_id: 0,
+            anim_progress: 0,
+        },
+        smooth_phasing: None,
+    };
+    let mut at_sp = at_base.clone();
+    at_sp.smooth_phasing = Some(sp_with_guid);
+    let mut b0 = WorldPacket::new_empty();
+    write_area_trigger_create_block(&mut b0, &ObjectGuid::EMPTY, &at_base);
+    let mut b1 = WorldPacket::new_empty();
+    write_area_trigger_create_block(&mut b1, &ObjectGuid::EMPTY, &at_sp);
+    assert_eq!(b1.data().len(), b0.data().len() + 1 + packed_guid_len);
+    assert_eq!(b1.data()[5] ^ b0.data()[5], 0x04);
+
+    // 4. Corpse, 5. SceneObject (SmoothPhasing BEFORE SceneObject extension byte), 6. Conversation (BEFORE texture kit)
+    let corpse_base = CorpseCreateData {
+        guid: ObjectGuid::EMPTY,
+        entry_id: 1,
+        object_dynamic_flags: 0,
+        scale: 1.0,
+        position: Position::new(1.0, 2.0, 3.0, 4.0),
+        corpse_dynamic_flags: 0,
+        owner: ObjectGuid::EMPTY,
+        party_guid: ObjectGuid::EMPTY,
+        guild_guid: ObjectGuid::EMPTY,
+        display_id: 1,
+        items: [0; 19],
+        race_id: 1,
+        sex: 0,
+        class: 1,
+        customizations: Vec::new(),
+        flags: 0,
+        faction_template: 0,
+        smooth_phasing: None,
+    };
+    let mut corpse_sp = corpse_base.clone();
+    corpse_sp.smooth_phasing = Some(sp_with_guid);
+    let mut b0 = WorldPacket::new_empty();
+    write_corpse_create_block(&mut b0, UpdateType::CreateObject, &ObjectGuid::EMPTY, &corpse_base);
+    let mut b1 = WorldPacket::new_empty();
+    write_corpse_create_block(&mut b1, UpdateType::CreateObject, &ObjectGuid::EMPTY, &corpse_sp);
+    assert_eq!(b1.data().len(), b0.data().len() + 1 + packed_guid_len);
+    assert_eq!(b1.data()[5] ^ b0.data()[5], 0x04);
+
+    let scene_base = SceneObjectCreateData {
+        guid: ObjectGuid::EMPTY,
+        entry_id: 77,
+        dynamic_flags: 5,
+        scale: 1.0,
+        position: Position::new(1.0, 2.0, 3.0, 4.0),
+        script_package_id: 99,
+        rnd_seed_val: 1234,
+        created_by: ObjectGuid::EMPTY,
+        scene_type: 1,
+        smooth_phasing: None,
+    };
+    let mut scene_sp = scene_base.clone();
+    scene_sp.smooth_phasing = Some(sp_with_guid);
+    let mut s0 = WorldPacket::new_empty();
+    write_scene_object_create_block(&mut s0, &ObjectGuid::EMPTY, &scene_base);
+    let mut s1 = WorldPacket::new_empty();
+    write_scene_object_create_block(&mut s1, &ObjectGuid::EMPTY, &scene_sp);
+    assert_eq!(s1.data().len(), s0.data().len() + 1 + packed_guid_len);
+    // Stationary ends at offset 27; SmoothPhasing (1 flag byte + packed guid) comes BEFORE SceneObject extension byte!
+    assert_eq!(s1.data()[27], 0b1010_0000); // replace_active=1, stop_anim_kits=0, has_guid=1
+    assert_eq!(&s1.data()[28..28 + packed_guid_len], packed_guid_bytes.as_slice());
+    assert_eq!(s1.data()[28 + packed_guid_len], 0); // SceneObject two false bits follow SmoothPhasing
+
+    let conv_base = ConversationCreateData {
+        guid: ObjectGuid::EMPTY,
+        entry_id: 88,
+        dynamic_flags: 6,
+        scale: 1.0,
+        position: Position::new(1.0, 2.0, 3.0, 4.0),
+        texture_kit_id: 321,
+        lines: Vec::new(),
+        actors: Vec::new(),
+        last_line_end_time: 0,
+        smooth_phasing: None,
+    };
+    let mut conv_sp = conv_base.clone();
+    conv_sp.smooth_phasing = Some(sp_with_guid);
+    let mut c0 = WorldPacket::new_empty();
+    write_conversation_create_block(&mut c0, &ObjectGuid::EMPTY, &conv_base);
+    let mut c1 = WorldPacket::new_empty();
+    write_conversation_create_block(&mut c1, &ObjectGuid::EMPTY, &conv_sp);
+    assert_eq!(c1.data().len(), c0.data().len() + 1 + packed_guid_len);
+    // SmoothPhasing starts at offset 27, BEFORE Conversation HasTextureKit bit + TextureKitID!
+    assert_eq!(c1.data()[27], 0b1010_0000);
+    assert_eq!(&c1.data()[28..28 + packed_guid_len], packed_guid_bytes.as_slice());
+    assert_eq!(&c1.data()[28 + packed_guid_len..], &c0.data()[27..]);
+}

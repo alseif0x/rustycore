@@ -67,6 +67,7 @@ fn init_self_orders_transport_attached_player_and_fellow_passenger_like_cpp() {
             scale: 1.0,
             level: 1_000,
             parent_rotation: [0.0, 0.0, 0.0, 1.0],
+            smooth_phasing: None,
         },
         0,
     );

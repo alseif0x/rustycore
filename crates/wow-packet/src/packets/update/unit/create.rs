@@ -477,14 +477,7 @@ pub(in crate::packets::update) fn write_creature_create_block(
     }
 
     if let Some(info) = smooth_phasing {
-        // C++ `Object::BuildMovementUpdate` (`Object.cpp:599-610`): `disabled` is serverside-only.
-        buf.write_bit(info.replace_active);
-        buf.write_bit(info.stop_anim_kits);
-        buf.write_bit(info.replace_object.is_some());
-        buf.flush_bits();
-        if let Some(replace_guid) = info.replace_object {
-            buf.write_packed_guid(&replace_guid);
-        }
+        write_smooth_phasing_block_like_cpp(buf, info);
     }
 
     // No ActivePlayer block (bit 16 = false)
@@ -493,11 +486,27 @@ pub(in crate::packets::update) fn write_creature_create_block(
     create_data.write_values_create_with_extras_like_cpp(buf, extras);
 }
 
+/// C++ `Object::BuildMovementUpdate` `if (flags.SmoothPhasing)` (`Object.cpp:599-610`).
+/// `disabled` is serverside-only and intentionally not serialized on the wire.
+pub(in crate::packets::update) fn write_smooth_phasing_block_like_cpp(
+    buf: &mut WorldPacket,
+    info: wow_entities::SmoothPhasingInfoLikeCpp,
+) {
+    buf.write_bit(info.replace_active);
+    buf.write_bit(info.stop_anim_kits);
+    buf.write_bit(info.replace_object.is_some());
+    buf.flush_bits();
+    if let Some(replace_guid) = info.replace_object {
+        buf.write_packed_guid(&replace_guid);
+    }
+}
+
 pub(in crate::packets::update) fn write_stationary_world_object_create_prefix_like_cpp(
     buf: &mut WorldPacket,
     guid: &ObjectGuid,
     type_id: TypeId,
     position: Position,
+    smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
     scene_object: bool,
     conversation_texture_kit_id: Option<u32>,
 ) {
@@ -507,17 +516,20 @@ pub(in crate::packets::update) fn write_stationary_world_object_create_prefix_li
         guid,
         type_id,
         position,
+        smooth_phasing,
         scene_object,
         conversation_texture_kit_id,
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(in crate::packets::update) fn write_stationary_world_object_create_prefix_with_type_like_cpp(
     buf: &mut WorldPacket,
     update_type: UpdateType,
     guid: &ObjectGuid,
     type_id: TypeId,
     position: Position,
+    smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
     scene_object: bool,
     conversation_texture_kit_id: Option<u32>,
 ) {
@@ -538,7 +550,7 @@ pub(in crate::packets::update) fn write_stationary_world_object_create_prefix_wi
     buf.write_bit(false); // Rotation
     buf.write_bit(false); // AreaTrigger
     buf.write_bit(false); // GameObject
-    buf.write_bit(false); // SmoothPhasing
+    buf.write_bit(smooth_phasing.is_some()); // SmoothPhasing
     buf.write_bit(false); // ThisIsYou
     buf.write_bit(scene_object); // SceneObject
     buf.write_bit(false); // ActivePlayer
@@ -550,6 +562,10 @@ pub(in crate::packets::update) fn write_stationary_world_object_create_prefix_wi
     buf.write_float(position.y);
     buf.write_float(position.z);
     buf.write_float(position.orientation);
+
+    if let Some(info) = smooth_phasing {
+        write_smooth_phasing_block_like_cpp(buf, info);
+    }
 
     if scene_object {
         buf.write_bit(false); // HasLocalScriptData

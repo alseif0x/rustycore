@@ -36,6 +36,7 @@ pub struct DynamicObjectCreateData {
     pub spell_id: i32,
     pub radius: f32,
     pub cast_time_ms: u32,
+    pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
 }
 
 impl DynamicObjectCreateData {
@@ -99,7 +100,7 @@ pub(in crate::packets::update) fn write_dynamic_object_create_block(
     buf.write_bit(false); // 10: Rotation
     buf.write_bit(false); // 11: AreaTrigger
     buf.write_bit(false); // 12: GameObject
-    buf.write_bit(false); // 13: SmoothPhasing
+    buf.write_bit(create_data.smooth_phasing.is_some()); // 13: SmoothPhasing
     buf.write_bit(false); // 14: ThisIsYou
     buf.write_bit(false); // 15: SceneObject
     buf.write_bit(false); // 16: ActivePlayer
@@ -116,6 +117,10 @@ pub(in crate::packets::update) fn write_dynamic_object_create_block(
     buf.write_float(create_data.position.y);
     buf.write_float(create_data.position.z);
     buf.write_float(create_data.position.orientation);
+
+    if let Some(info) = create_data.smooth_phasing {
+        write_smooth_phasing_block_like_cpp(buf, info);
+    }
 
     // ── Values block ─────────────────────────────────────────
     create_data.write_values_create(buf);
