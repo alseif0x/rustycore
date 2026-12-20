@@ -259,6 +259,10 @@ fn p2_96_update_template_and_start_closest_waypoint_resolve_closest_creature() {
         base_stats_store: Arc::new(CreatureBaseStatsStoreLikeCpp::from_records([])),
         health_rates: CreatureClassificationHealthRatesLikeCpp::default(),
         model_info_store: Arc::new(CreatureModelInfoStoreLikeCpp::from_entries([])),
+        equipment_store: None,
+        addon_store: None,
+        chr_classes_store: None,
+        power_type_store: None,
     };
     let closest = SmartTargetSpec {
         target_type: SmartTargetType::ClosestCreature,

@@ -189,6 +189,7 @@ pub use entities_movement::{
 };
 pub use event_scripts::{
     EventScriptStepLikeCpp, EventScriptStoreLikeCpp, ScriptCommandLikeCpp,
+    SpellScriptStoreLikeCpp, pack_spell_script_key_like_cpp,
 };
 pub use faction_change::{
     FactionChangeItemTemplateLikeCpp, FactionChangeLoadOutcomeLikeCpp,

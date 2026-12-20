@@ -316,16 +316,54 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
     }
 
     /// `CMSG_CONVERSATION_LINE_STARTED` (`0x3546`, `MiscHandler.cpp:1162-1170`).
-    /// C++ only invokes `ScriptMgr::OnConversationLineStarted` (deferred; no state/packet reply).
+    /// Looks up the active `Conversation` on the player's current map, drops `MapManager`,
+    /// and invokes `ScriptMgr::OnConversationLineStarted` (`no packet reply`).
     pub async fn handle_conversation_line_started(&mut self, mut pkt: WorldPacket) {
         match ConversationLineStarted::read(&mut pkt) {
             Ok(req) => {
+                let core = self.hub.shared().core;
+                let sender_guid = core.player_guid();
+                let map_key = core.current_canonical_player_map_key_like_cpp();
+                let conv_snapshot = map_key.and_then(|key| {
+                    core.canonical_map_manager
+                        .as_ref()?
+                        .lock()
+                        .ok()?
+                        .find_map(key.map_id, key.instance_id)?
+                        .map()
+                        .with_conversation_like_cpp(req.conversation_guid, |conv| {
+                            (
+                                conv.world().object().entry(),
+                                conv.script_name().to_string(),
+                                key.map_id as u16,
+                                key.instance_id,
+                            )
+                        })
+                });
                 debug!(
-                    account = self.hub.shared().core.account_id,
+                    account = core.account_id,
                     conversation = %req.conversation_guid,
                     line_id = req.line_id,
+                    found = conv_snapshot.is_some(),
                     "HandleConversationLineStarted"
                 );
+                if let Some((conversation_id, script_name, map_id, instance_id)) = conv_snapshot
+                    && !script_name.is_empty()
+                {
+                    wow_world_core::session::global_conversation_script_registry_like_cpp()
+                        .dispatch_like_cpp(
+                            &wow_world_core::session::ConversationScriptEventLikeCpp {
+                                kind: wow_world_core::session::ConversationScriptEventKindLikeCpp::LineStarted,
+                                script_name,
+                                conversation_guid: req.conversation_guid,
+                                conversation_id,
+                                map_id,
+                                instance_id,
+                                actor_guid: sender_guid,
+                                line_id: Some(req.line_id),
+                            },
+                        );
+                }
             }
             Err(error) => warn!("ConversationLineStarted parse failed: {error}"),
         }

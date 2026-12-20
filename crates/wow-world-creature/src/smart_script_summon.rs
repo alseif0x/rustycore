@@ -153,6 +153,82 @@ fn apply_creature_template_like_cpp(
     creature.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
     creature.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
     creature.set_regenerate_health(template.regen_health);
+
+    // C++ `Creature::UpdateLevelDependantStats` / `Unit::CalculateDisplayPowerType`
+    // (`Creature.cpp:621-642, 1954-1978`): resolve display power from `ChrClasses.db2`
+    // (default `POWER_MANA`) and populate initial max/current power.
+    let display_power_u8 = catalogs
+        .chr_classes_store
+        .as_deref()
+        .and_then(|store| store.get(u32::from(template.unit_class)))
+        .map_or(wow_constants::PowerType::Mana as u8, |e| e.display_power);
+    let power_type = match display_power_u8 {
+        1 => wow_constants::PowerType::Rage,
+        2 => wow_constants::PowerType::Focus,
+        3 => wow_constants::PowerType::Energy,
+        5 => wow_constants::PowerType::Runes,
+        6 => wow_constants::PowerType::RunicPower,
+        _ => wow_constants::PowerType::Mana,
+    };
+    let base_mana = i32::try_from(base_stats.base_mana).unwrap_or(i32::MAX);
+    let initial_power = catalogs.power_type_store.as_deref().map_or_else(
+        || {
+            let max_power = if power_type == wow_constants::PowerType::Mana {
+                i32::try_from(base_stats.generate_mana_like_cpp(difficulty)).unwrap_or(i32::MAX)
+            } else {
+                0
+            };
+            wow_data::character_progression::CreatureInitialPowerLikeCpp {
+                max_power,
+                power: max_power,
+            }
+        },
+        |store| {
+            store.creature_initial_power_like_cpp(
+                power_type as i8,
+                base_mana,
+                difficulty.mana_modifier,
+            )
+        },
+    );
+    creature.set_power_type(power_type);
+    creature
+        .unit_mut()
+        .set_max_power(power_type, initial_power.max_power);
+    creature.unit_mut().set_power(power_type, initial_power.power);
+
+    // C++ `Creature::InitEntry` -> `LoadEquipment(1, false)` (`Creature.cpp:528-529, 1931-1952`):
+    // apply default equipment template row `id = 1` when present.
+    if let Some(equip) = catalogs
+        .equipment_store
+        .as_deref()
+        .and_then(|store| store.get(entry, 1))
+    {
+        creature.set_equipment_id_like_cpp(1);
+        for (slot, item) in equip.items.iter().enumerate() {
+            creature.unit_mut().set_virtual_item(
+                slot,
+                (item.item_id != 0).then_some(wow_entities::VisibleItemValues {
+                    item_id: item.item_id as i32,
+                    item_appearance_mod_id: item.appearance_mod_id,
+                    item_visual: item.item_visual,
+                }),
+            );
+        }
+    }
+
+    // C++ `Creature::Create` / `UpdateEntry` -> `LoadCreaturesAddon` (`Creature.cpp:587-588, 674,
+    // 1140, 2722-2797`): apply `creature_template_addon` (`spawn_id == 0`) or default melee sheath.
+    let addon = catalogs
+        .addon_store
+        .as_deref()
+        .and_then(|store| store.get_for_creature_like_cpp(0, entry));
+    if addon.is_none() {
+        creature
+            .unit_mut()
+            .set_sheath_like_cpp(wow_constants::unit::SheathState::Melee);
+    }
+    let _ = creature.apply_creatures_addon_lifecycle_like_cpp(addon.as_ref());
     true
 }
 

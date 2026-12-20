@@ -46,9 +46,9 @@ fn next_smart_conversation_low_guid() -> i64 {
 
 /// C++ `SMART_ACTION_CREATE_CONVERSATION` (`143`, `SmartScript.cpp:2389-2406`,
 /// `Conversation.cpp:154-245`). Evaluates `CONDITION_SOURCE_TYPE_CONVERSATION_LINE` (`29`) via
-/// `is_conversation_line_condition_met_for_player_like_cpp` (session RBAC `can_be_game_master`,
-/// `PlayerCondition` DB2 evaluation, and `ScriptMgr::OnConversationCreate`/`Start` remain
-/// deferred).
+/// `is_conversation_line_condition_met_for_player_with_extras_like_cpp` and queues
+/// `ScriptMgr::OnConversationCreate`/`OnConversationStart` events for lock-free dispatch after
+/// dropping `MapManager`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_create_conversation_like_cpp(
     map_guard: &mut MapManager,
@@ -238,6 +238,25 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
         }
         conv.set_lines(lines);
         conv.finalize_duration_from_last_line_end_times();
+        conv.set_script_name(tpl.script_name.clone());
+
+        let conv_guid = conv.world().object().guid();
+        if !tpl.script_name.is_empty() {
+            // C++ `ScriptMgr::OnConversationCreate` (`Conversation.cpp:215`): queued for
+            // lock-free dispatch strictly after dropping `MapManager`.
+            summary.pending_conversation_script_events.push(
+                wow_world_core::session::ConversationScriptEventLikeCpp {
+                    kind: wow_world_core::session::ConversationScriptEventKindLikeCpp::Create,
+                    script_name: tpl.script_name.clone(),
+                    conversation_guid: conv_guid,
+                    conversation_id,
+                    map_id,
+                    instance_id,
+                    actor_guid: Some(target_guid),
+                    line_id: None,
+                },
+            );
+        }
 
         if tpl.flags & CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP == 0 {
             let missing = conv.data().lines.iter().any(|line| {
@@ -261,6 +280,22 @@ pub(crate) fn apply_smart_create_conversation_like_cpp(
         {
             created_any = true;
             summary.state_mutations += 1;
+            if !tpl.script_name.is_empty() {
+                // C++ `ScriptMgr::OnConversationStart` (`Conversation.cpp:243`): fired after
+                // `AddToMap` succeeds, strictly outside `MapManager`.
+                summary.pending_conversation_script_events.push(
+                    wow_world_core::session::ConversationScriptEventLikeCpp {
+                        kind: wow_world_core::session::ConversationScriptEventKindLikeCpp::Start,
+                        script_name: tpl.script_name.clone(),
+                        conversation_guid: conv_guid,
+                        conversation_id,
+                        map_id,
+                        instance_id,
+                        actor_guid: Some(target_guid),
+                        line_id: None,
+                    },
+                );
+            }
         }
     }
     if created_any {

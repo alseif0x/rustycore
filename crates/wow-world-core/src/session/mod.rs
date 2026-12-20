@@ -310,6 +310,12 @@ pub use scene_scripts::{
     SceneScriptEventLikeCpp, SceneScriptHandlerLikeCpp, SceneScriptRegistryLikeCpp,
     dispatch_scene_script_event_like_cpp, global_scene_script_registry_like_cpp,
 };
+mod conversation_scripts;
+pub use conversation_scripts::{
+    ConversationScriptEventKindLikeCpp, ConversationScriptEventLikeCpp,
+    ConversationScriptHandlerLikeCpp, ConversationScriptRegistryLikeCpp,
+    global_conversation_script_registry_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

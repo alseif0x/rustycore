@@ -268,6 +268,10 @@ pub struct SmartScriptTickSummaryLikeCpp {
     pub pending_spawn_group_actions: Vec<SmartScriptSpawnGroupActionLikeCpp>,
     /// Deduplicated `(map_id, instance_id)` maps needing coalesced visibility refresh outside locks.
     pub visibility_dirty_maps: Vec<(u16, u32)>,
+    /// Deferred `ConversationScript` `OnConversationCreate`/`Start` events dispatched strictly
+    /// after releasing `MapManager` (`Conversation.cpp:215, 243`).
+    pub pending_conversation_script_events:
+        Vec<wow_world_core::session::ConversationScriptEventLikeCpp>,
     pub deferred_actions: Vec<(u16, u32, ObjectGuid, SmartActionOutput)>,
 }
 
@@ -866,6 +870,12 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
     }
 
     summary.packets_delivered = deliver_creature_text_packets_like_cpp(&deliveries, registry);
+    if !summary.pending_conversation_script_events.is_empty() {
+        let conv_registry = wow_world_core::session::global_conversation_script_registry_like_cpp();
+        for ev in &summary.pending_conversation_script_events {
+            conv_registry.dispatch_like_cpp(ev);
+        }
+    }
     for &(map_id, instance_id) in &summary.visibility_dirty_maps {
         for r in &recipients {
             if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {

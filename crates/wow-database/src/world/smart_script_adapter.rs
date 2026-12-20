@@ -329,6 +329,44 @@ pub async fn load_event_script_rows_like_cpp(
     Ok((scripts, names))
 }
 
+/// Raw row from `spell_scripts` (`ObjectMgr::LoadScripts(SCRIPTS_SPELL)`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpellScriptDbRowLikeCpp {
+    pub id: u32,
+    pub delay: u32,
+    pub command: u32,
+    pub datalong: u32,
+    pub datalong2: u32,
+    pub dataint: i32,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub o: f32,
+    pub eff_index: u8,
+}
+
+/// Load `spell_scripts` rows (`ObjectMgr::LoadScripts(SCRIPTS_SPELL)`, `ObjectMgr.cpp:5572-5601`).
+pub async fn load_spell_script_rows_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<Vec<SpellScriptDbRowLikeCpp>> {
+    let stmt = world_db.prepare(WorldStatements::SEL_SPELL_SCRIPTS);
+    collect_rows_like_cpp(world_db.query(&stmt).await?, "spell_scripts", |row| {
+        Ok(SpellScriptDbRowLikeCpp {
+            id: row.get_like_cpp(0, "spell_scripts.id")?,
+            delay: row.get_like_cpp(1, "spell_scripts.delay")?,
+            command: row.get_like_cpp(2, "spell_scripts.command")?,
+            datalong: row.get_like_cpp(3, "spell_scripts.datalong")?,
+            datalong2: row.get_like_cpp(4, "spell_scripts.datalong2")?,
+            dataint: row.get_like_cpp(5, "spell_scripts.dataint")?,
+            x: row.get_like_cpp(6, "spell_scripts.x")?,
+            y: row.get_like_cpp(7, "spell_scripts.y")?,
+            z: row.get_like_cpp(8, "spell_scripts.z")?,
+            o: row.get_like_cpp(9, "spell_scripts.o")?,
+            eff_index: row.get_like_cpp(10, "spell_scripts.effIndex")?,
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,6 +507,22 @@ mod tests {
         assert_eq!(
             cols(WorldStatements::SEL_EVENT_SCRIPT_NAMES),
             ["Id", "ScriptName"]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_SPELL_SCRIPTS),
+            [
+                "id",
+                "delay",
+                "command",
+                "datalong",
+                "datalong2",
+                "dataint",
+                "x",
+                "y",
+                "z",
+                "o",
+                "effIndex"
+            ]
         );
     }
 }

@@ -87,6 +87,10 @@ pub struct SmartScriptExecutedCastLikeCpp {
     pub caster_log_data: SpellCastLogData,
     pub target_log_data: Option<SpellCastLogData>,
     pub applied_aura: Option<SmartScriptAppliedAuraLikeCpp>,
+    /// Effect indices carrying `SPELL_EFFECT_DUMMY` (`3`) or `SPELL_EFFECT_SCRIPT_EFFECT` (`77`)
+    /// for C++ `Map::ScriptsStart(sSpellScripts, spellId | (effIndex << 24), caster, target)`
+    /// (`SpellEffects.cpp:573, 3137`).
+    pub triggered_spell_script_effects: Vec<u8>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -250,6 +254,7 @@ pub fn execute_smart_pending_casts_like_cpp(
         let mut heal_amt = 0u32;
         let mut cast_time_ms = 0u32;
         let mut aura_effects: Vec<(u32, i32, i32, i32)> = Vec::new();
+        let mut triggered_spell_script_effects: Vec<u8> = Vec::new();
         if let Some(info) = spell_info {
             cast_time_ms = info.cast_time_ms.max(0) as u32;
             for eff in info.effects() {
@@ -274,6 +279,12 @@ pub fn execute_smart_pending_casts_like_cpp(
                             eff.effect_base_points,
                             eff.effect_misc_value_1,
                         ));
+                    }
+                    spell_effect_types::SPELL_EFFECT_DUMMY
+                    | spell_effect_types::SPELL_EFFECT_SCRIPT_EFFECT => {
+                        if let Ok(idx) = u8::try_from(eff.effect_index) {
+                            triggered_spell_script_effects.push(idx);
+                        }
                     }
                     _ => {}
                 }
@@ -402,6 +413,7 @@ pub fn execute_smart_pending_casts_like_cpp(
             caster_log_data,
             target_log_data,
             applied_aura,
+            triggered_spell_script_effects,
         });
     }
     executed
