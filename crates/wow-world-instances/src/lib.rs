@@ -3,6 +3,7 @@
 mod arena_rating;
 mod arena_team_registry;
 mod battleground_handlers;
+mod bg_match_runtime;
 mod bg_match_tracker;
 mod bg_matchmaker;
 mod bg_objectives;
@@ -59,6 +60,7 @@ mod map_key;
 mod map_resolution;
 mod operations;
 mod outdoor_pvp;
+mod outdoor_pvp_runtime;
 mod pending_raid_lock;
 mod pvp_handlers;
 pub use pending_raid_lock::{
@@ -531,6 +533,24 @@ pub use outdoor_pvp::{
     OutdoorPvpHellfireStateLikeCpp, OutdoorPvpManagerLikeCpp, OutdoorPvpNagrandStateLikeCpp,
     OutdoorPvpSilithusStateLikeCpp, OutdoorPvpTerokkarStateLikeCpp,
     OutdoorPvpZangarmarshStateLikeCpp, TfTowerLikeCpp, ZmBeaconLikeCpp,
+};
+pub use bg_match_runtime::{
+    BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
+    bg_runtime_ab_interact_node_like_cpp, bg_runtime_av_boss_killed_like_cpp,
+    bg_runtime_av_interact_node_like_cpp, bg_runtime_end_match_like_cpp,
+    bg_runtime_ey_set_tower_owner_like_cpp, bg_runtime_ioc_interact_node_like_cpp,
+    bg_runtime_match_snapshot_like_cpp, bg_runtime_sota_destroy_gate_like_cpp,
+    bg_runtime_wsg_capture_flag_like_cpp, bg_runtime_wsg_drop_flag_like_cpp,
+    bg_runtime_wsg_interact_flag_like_cpp, tick_global_bg_matches_like_cpp,
+};
+pub use bg_match_tracker::{
+    BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
+};
+pub use outdoor_pvp_runtime::{
+    GlobalOutdoorPvpRuntimeLikeCpp, OutdoorPvpTickOutcomeLikeCpp,
+    global_outdoor_pvp_snapshot_like_cpp, global_outdoor_pvp_zone_buff_like_cpp,
+    reset_global_outdoor_pvp_for_tests_like_cpp, tick_global_outdoor_pvp_like_cpp,
+    with_global_outdoor_pvp_mut_like_cpp,
 };
 pub use state::InstanceState;
 pub use wintergrasp::{

@@ -238,6 +238,63 @@ impl ServerPacket for BattlegroundPlayerLeft {
     }
 }
 
+/// C++ `WorldPackets::Battleground::PVPMatchState` (`BattlegroundPackets.h:480-488`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PvpMatchState {
+    Waiting = 0,
+    StartUp = 1,
+    Engaged = 2,
+    PostRound = 3,
+    Inactive = 4,
+    Complete = 5,
+}
+
+/// C++ `WorldPackets::Battleground::RatedMatchDeserterPenalty` (`BattlegroundPackets.h:473-478`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RatedMatchDeserterPenalty {
+    pub personal_rating_change: i32,
+    pub queue_penalty_spell_id: i32,
+    pub queue_penalty_duration_ms: i32,
+}
+
+/// C++ `WorldPackets::Battleground::PVPMatchInitialize` (`SMSG_PVP_MATCH_INITIALIZE = 0x2956`,
+/// `CONNECTION_TYPE_INSTANCE`, `BattlegroundPackets.cpp:367-384`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PvpMatchInitialize {
+    pub map_id: u32,
+    pub state: PvpMatchState,
+    pub start_time: i32,
+    pub duration_secs: i32,
+    pub arena_faction: u8,
+    pub battlemaster_list_id: u32,
+    pub registered: bool,
+    pub affects_rating: bool,
+    pub deserter_penalty: Option<RatedMatchDeserterPenalty>,
+}
+
+impl ServerPacket for PvpMatchInitialize {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PvpMatchInitialize;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.map_id);
+        pkt.write_uint8(self.state as u8);
+        pkt.write_int32(self.start_time);
+        pkt.write_int32(self.duration_secs);
+        pkt.write_uint8(self.arena_faction);
+        pkt.write_uint32(self.battlemaster_list_id);
+        pkt.write_bit(self.registered);
+        pkt.write_bit(self.affects_rating);
+        pkt.write_bit(self.deserter_penalty.is_some());
+        pkt.flush_bits();
+        if let Some(p) = self.deserter_penalty {
+            pkt.write_int32(p.personal_rating_change);
+            pkt.write_int32(p.queue_penalty_spell_id);
+            pkt.write_int32(p.queue_penalty_duration_ms);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,5 +432,40 @@ mod tests {
         assert_eq!(lr.read_int32().unwrap(), 11);
         assert!(lr.read_bit().unwrap());
         assert!(!lr.read_bit().unwrap());
+
+        let init = PvpMatchInitialize {
+            map_id: 489,
+            state: PvpMatchState::Engaged,
+            start_time: 1_700_000_000,
+            duration_secs: 45,
+            arena_faction: 1,
+            battlemaster_list_id: 2,
+            registered: false,
+            affects_rating: true,
+            deserter_penalty: Some(RatedMatchDeserterPenalty {
+                personal_rating_change: -15,
+                queue_penalty_spell_id: 26_013,
+                queue_penalty_duration_ms: 900_000,
+            }),
+        };
+        let ibytes = init.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([ibytes[0], ibytes[1]]),
+            ServerOpcodes::PvpMatchInitialize as u16
+        );
+        let mut ir = WorldPacket::from_bytes(&ibytes[2..]);
+        assert_eq!(ir.read_uint32().unwrap(), 489);
+        assert_eq!(ir.read_uint8().unwrap(), PvpMatchState::Engaged as u8);
+        assert_eq!(ir.read_int32().unwrap(), 1_700_000_000);
+        assert_eq!(ir.read_int32().unwrap(), 45);
+        assert_eq!(ir.read_uint8().unwrap(), 1);
+        assert_eq!(ir.read_uint32().unwrap(), 2);
+        assert!(!ir.read_bit().unwrap());
+        assert!(ir.read_bit().unwrap());
+        assert!(ir.read_bit().unwrap());
+        ir.reset_bits();
+        assert_eq!(ir.read_int32().unwrap(), -15);
+        assert_eq!(ir.read_int32().unwrap(), 26_013);
+        assert_eq!(ir.read_int32().unwrap(), 900_000);
     }
 }
