@@ -601,3 +601,21 @@ pub const SPELL_AURA_MOD_OVERRIDE_POWER_DISPLAY: i32 = 402;
 pub const SPELL_AURA_MOD_OVERRIDE_ZONE_PVP_TYPE: i32 = 431;
 /// C++ `AuraType::SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE` (`SpellAuraDefines.h:590`).
 pub const SPELL_AURA_TRIGGER_SPELL_ON_EXPIRE: i32 = 495;
+/// C++ `AuraType::SPELL_AURA_CHANNEL_DEATH_ITEM` (`SpellAuraDefines.h:181`).
+pub const SPELL_AURA_CHANNEL_DEATH_ITEM: i32 = 86;
+/// C++ `AuraType::SPELL_AURA_PHASE` (`SpellAuraDefines.h:356`).
+pub const SPELL_AURA_PHASE: i32 = 261;
+/// C++ `AuraType::SPELL_AURA_LINKED` (`SpellAuraDefines.h:379`).
+pub const SPELL_AURA_LINKED: i32 = 284;
+/// C++ `AuraType::SPELL_AURA_LINKED_2` (`SpellAuraDefines.h:380`).
+pub const SPELL_AURA_LINKED_2: i32 = 285;
+/// C++ `AuraType::SPELL_AURA_OVERRIDE_SPELLS` (`SpellAuraDefines.h:388`).
+pub const SPELL_AURA_OVERRIDE_SPELLS: i32 = 293;
+/// C++ `AuraType::SPELL_AURA_SET_VEHICLE_ID` (`SpellAuraDefines.h:391`).
+pub const SPELL_AURA_SET_VEHICLE_ID: i32 = 296;
+/// C++ `AuraType::SPELL_AURA_PHASE_GROUP` (`SpellAuraDefines.h:421`).
+pub const SPELL_AURA_PHASE_GROUP: i32 = 326;
+/// C++ `AuraType::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT` (`SpellAuraDefines.h:423`).
+pub const SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT: i32 = 328;
+/// C++ `AuraType::SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER` (`SpellAuraDefines.h:596`).
+pub const SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER: i32 = 501;

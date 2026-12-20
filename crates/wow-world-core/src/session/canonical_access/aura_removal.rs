@@ -748,6 +748,39 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
         let guid = self.core.player_guid()?;
         Some((guid, self.core.current_map_id, snapshot))
     }
+
+    /// Apply or remove `(faction_id, rank_raw)` forced reputation overrides on the owned canonical
+    /// `Player` (`AuraEffect::HandleForceReaction`, `SpellAuraEffects.cpp:4998-5018`) and return
+    /// the refreshed `SMSG_SET_FORCED_REACTIONS` packet snapshot after dropping `MapManager`.
+    pub fn apply_force_reactions_like_cpp(
+        &self,
+        changes: &[(u32, i32)],
+        apply: bool,
+    ) -> Option<wow_packet::packets::reputation::SetForcedReactions> {
+        if changes.is_empty() {
+            return None;
+        }
+        self.core.with_owned_player_mut_like_cpp(|player| {
+            let mut mgr = wow_progression::ReputationMgrMutLikeCpp::borrowing_mut_like_cpp(
+                player.reputation_mut_like_cpp(),
+            );
+            let mut mutated = false;
+            for &(faction_id, rank_raw) in changes {
+                if faction_id == 0 {
+                    continue;
+                }
+                let Some(rank) = u8::try_from(rank_raw)
+                    .ok()
+                    .and_then(wow_constants::reputation::ReputationRankLikeCpp::from_u8_like_cpp)
+                else {
+                    continue;
+                };
+                mgr.apply_force_reaction_like_cpp(faction_id, rank, apply);
+                mutated = true;
+            }
+            mutated.then(|| crate::session::set_forced_reactions_packet_like_cpp(&mgr))
+        })?
+    }
 }
 
 impl SessionCore {

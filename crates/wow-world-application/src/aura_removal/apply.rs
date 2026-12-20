@@ -372,6 +372,13 @@ impl AuraRemovalCxLikeCpp<'_> {
                 &represented_effect_amounts,
                 true,
             );
+            self.sync_force_reaction_phase_like_cpp(
+                spell_id,
+                aura_difficulty_id,
+                effect_mask,
+                &represented_effect_amounts,
+                true,
+            );
         }
 
         Ok(())

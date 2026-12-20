@@ -671,6 +671,43 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
         (true, true, true, true, true, true, true)
     );
 
+    // Batch 29 (P2.124): channel-death-item, phase/phase-group, linked/linked-2,
+    // override-spells, set-vehicle-id, and trigger-spell-on-power-pct active C++ handlers.
+    assert_eq!(
+        (
+            s.grants_channel_death_item,
+            s.modifies_phase,
+            s.has_linked_aura,
+            s.overrides_spells,
+            s.sets_vehicle_id,
+            s.triggers_spell_on_power_pct,
+        ),
+        (false, false, false, false, false, false)
+    );
+    for aura_type in [
+        aura_types::SPELL_AURA_CHANNEL_DEATH_ITEM,
+        aura_types::SPELL_AURA_PHASE,
+        aura_types::SPELL_AURA_LINKED,
+        aura_types::SPELL_AURA_LINKED_2,
+        aura_types::SPELL_AURA_OVERRIDE_SPELLS,
+        aura_types::SPELL_AURA_SET_VEHICLE_ID,
+        aura_types::SPELL_AURA_PHASE_GROUP,
+        aura_types::SPELL_AURA_TRIGGER_SPELL_ON_POWER_PCT,
+    ] {
+        s.observe_effect_like_cpp(aura_type, 0);
+    }
+    assert_eq!(
+        (
+            s.grants_channel_death_item,
+            s.modifies_phase,
+            s.has_linked_aura,
+            s.overrides_spells,
+            s.sets_vehicle_id,
+            s.triggers_spell_on_power_pct,
+        ),
+        (true, true, true, true, true, true)
+    );
+
     // Derived consumer calculations (XP, money, power cost, pushback, melee damage taken).
     assert_eq!(s.effective_xp_gain_like_cpp(1_000), 1_100);
     assert_eq!(s.effective_money_gain_like_cpp(2_000), 2_200);

@@ -85,6 +85,13 @@ impl AuraRemovalCxLikeCpp<'_> {
             &removed.aura.represented_effect_amounts,
             false,
         );
+        self.sync_force_reaction_phase_like_cpp(
+            removed.aura.spell_id,
+            removed.aura.difficulty_id,
+            removed.aura.effect_mask,
+            &removed.aura.represented_effect_amounts,
+            false,
+        );
         if removed.aura.spell_id == wow_world_core::session::SPELL_PVP_RULES_ENABLED_LIKE_CPP {
             let _ = self.item_scaling_phase_like_cpp();
         }
