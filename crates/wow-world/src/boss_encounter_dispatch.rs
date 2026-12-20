@@ -77,6 +77,7 @@
 
 
 mod achievements;
+mod bg_runtime;
 mod deliveries;
 mod driver;
 mod event_script_commands;
@@ -129,6 +130,7 @@ use self::achievements::{
     push_encounter_achievement_deliveries_like_cpp, push_guild_criteria_event_deliveries_like_cpp,
     push_timed_criteria_deliveries_like_cpp,
 };
+use self::bg_runtime::process_bg_match_and_outdoor_pvp_ticks_like_cpp;
 use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
     drain_smart_instance_data_events_like_cpp, drain_smart_pending_player_actions_like_cpp,
@@ -420,6 +422,14 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                         }
                     }
                 }
+                process_bg_match_and_outdoor_pvp_ticks_like_cpp(
+                    admitted_diff_ms,
+                    catalogs,
+                    &config,
+                    manager,
+                    || cached_recipients.get_or_init(snapshot_recipients),
+                    &mut deliveries,
+                );
             }
             // C++ wire order (`GameEventSender.cpp:54-67`, `InstanceScript.cpp:435-444`):
             // 1. Timed FailCriteria / StartCriteria

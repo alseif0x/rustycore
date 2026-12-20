@@ -50,6 +50,12 @@ pub const PVP_STAT_IC_BASES_DEFENDED_LIKE_CPP: i32 = 246;
 /// Default end-of-match bonus honor (WotLK 3.4.3 baseline).
 pub const BG_WINNER_BONUS_HONOR_LIKE_CPP: u32 = 124;
 pub const BG_LOSER_BONUS_HONOR_LIKE_CPP: u32 = 41;
+/// C++ `TIME_AUTOCLOSE_BATTLEGROUND` (`Battleground.h:132`, 2 minutes).
+pub const BG_TIME_AUTOCLOSE_MS_LIKE_CPP: u32 = 120_000;
+/// C++ `SOUND_HORDE_WINS` (`Battleground.h:67`).
+pub const BG_SOUND_HORDE_WINS_LIKE_CPP: u32 = 8_454;
+/// C++ `SOUND_ALLIANCE_WINS` (`Battleground.h:68`).
+pub const BG_SOUND_ALLIANCE_WINS_LIKE_CPP: u32 = 8_455;
 
 /// C++ `BattlegroundStatus` (`BattlegroundDefines.h`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -139,6 +145,9 @@ pub struct BgMatchStateLikeCpp {
     pub winner: Option<BgTeamLikeCpp>,
     pub team_scores: [u32; 2],
     pub players: HashMap<ObjectGuid, BgPlayerScoreLikeCpp>,
+    pub objectives: Option<crate::bg_match_runtime::BgObjectivesRuntimeLikeCpp>,
+    pub end_broadcast_dispatched: bool,
+    pub autoclose_remaining_ms: u32,
 }
 
 impl BgMatchStateLikeCpp {
@@ -164,6 +173,11 @@ impl BgMatchStateLikeCpp {
             winner: None,
             team_scores: initial_scores,
             players: HashMap::new(),
+            objectives: crate::bg_match_runtime::BgObjectivesRuntimeLikeCpp::for_map_id_like_cpp(
+                map_id,
+            ),
+            end_broadcast_dispatched: false,
+            autoclose_remaining_ms: BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
         }
     }
 
@@ -305,11 +319,11 @@ impl BgMatchStateLikeCpp {
 }
 
 #[derive(Debug, Default)]
-struct BgMatchRegistry {
-    matches: HashMap<(u16, u32), BgMatchStateLikeCpp>,
+pub(crate) struct BgMatchRegistry {
+    pub(crate) matches: HashMap<(u16, u32), BgMatchStateLikeCpp>,
 }
 
-static BG_MATCH_REGISTRY: LazyLock<Mutex<BgMatchRegistry>> =
+pub(crate) static BG_MATCH_REGISTRY: LazyLock<Mutex<BgMatchRegistry>> =
     LazyLock::new(|| Mutex::new(BgMatchRegistry::default()));
 
 /// Register a player and their assigned Battleground team in `BG_MATCH_REGISTRY`

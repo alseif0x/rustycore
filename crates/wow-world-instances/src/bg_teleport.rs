@@ -17,11 +17,12 @@ use wow_entities::{
 };
 use wow_packet::packets::battleground_status::{
     BattlefieldStatusActive, BattlefieldStatusFailed, BattlefieldStatusNone,
-    BattlegroundPlayerJoined, BattlegroundPlayerLeft, bg_join_result,
+    BattlegroundPlayerJoined, BattlegroundPlayerLeft, PvpMatchInitialize, PvpMatchState,
+    bg_join_result,
 };
 use wow_packet::packets::misc::{BattlefieldLeave, BattlefieldPort};
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
-use wow_world_core::session::connection_identity::unix_now_ms_like_cpp;
+use wow_world_core::session::connection_identity::{unix_now, unix_now_ms_like_cpp};
 use wow_world_core::session::directory::{
     online_who_players_from_core_like_cpp, send_online_packet_from_core_like_cpp,
 };
@@ -291,6 +292,18 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
             assigned_team,
         );
         session.core().send_packet_realm(&active_pkt);
+        session.core().send_packet(&PvpMatchInitialize {
+            map_id: bg_map_id,
+            state: PvpMatchState::Engaged,
+            start_time: unix_now() as i32,
+            duration_secs: 0,
+            arena_faction: u8::from(assigned_team == BgTeamLikeCpp::Alliance),
+            battlemaster_list_id: bg_type_id,
+            registered: false,
+            affects_rating: slot_info.queue_type_id.team_size != 0
+                && slot_info.queue_type_id.rated,
+            deserter_penalty: None,
+        });
         broadcast_bg_roster_packet_like_cpp(
             session.core(),
             player_guid,
