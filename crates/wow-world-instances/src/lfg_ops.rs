@@ -32,8 +32,8 @@ use crate::lfg_manager::{
     LFG_JOIN_NO_LFG_OBJECT_LIKE_CPP, LFG_JOIN_NO_SLOTS_LIKE_CPP, LFG_JOIN_OK_LIKE_CPP,
     LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP, LFG_JOIN_RANDOM_COOLDOWN_PLAYER_LIKE_CPP,
     LFG_PROPOSAL_SUCCESS_LIKE_CPP, LFG_ROLE_DAMAGE_LIKE_CPP, LFG_ROLE_HEALER_LIKE_CPP,
-    LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_ABORTED_LIKE_CPP,
-    LFG_ROLECHECK_FINISHED_LIKE_CPP, LFG_ROLECHECK_INITIALITING_LIKE_CPP,
+    LFG_ROLE_LEADER_LIKE_CPP, LFG_ROLE_TANK_LIKE_CPP, LFG_ROLECHECK_FINISHED_LIKE_CPP,
+    LFG_ROLECHECK_INITIALITING_LIKE_CPP,
     LFG_TELEPORTERROR_DEAD_LIKE_CPP, LFG_TELEPORTERROR_FALLING_LIKE_CPP,
     LFG_TELEPORTERROR_IMMUNE_TO_SUMMONS_LIKE_CPP, LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP,
     LFG_TELEPORTERROR_ON_TRANSPORT_LIKE_CPP, LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP,
@@ -686,17 +686,13 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             LfgRoleCheckOutcomeLikeCpp::Pending { slots, members, .. } => {
                 (LFG_ROLECHECK_INITIALITING_LIKE_CPP, slots, members, None)
             }
-            LfgRoleCheckOutcomeLikeCpp::Aborted {
+            LfgRoleCheckOutcomeLikeCpp::Failed {
+                status,
                 leader_guid,
                 slots,
                 members,
                 ..
-            } => (
-                LFG_ROLECHECK_ABORTED_LIKE_CPP,
-                slots,
-                members,
-                Some(leader_guid),
-            ),
+            } => (status, slots, members, Some(leader_guid)),
             LfgRoleCheckOutcomeLikeCpp::CompletedAndQueued { slots, members, .. } => {
                 (LFG_ROLECHECK_FINISHED_LIKE_CPP, slots, members, None)
             }
@@ -733,10 +729,22 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let mut mgr = GLOBAL_LFG_MANAGER
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        let _ = mgr.update_boot(player_guid, req.vote);
+        let resolved_boot = {
+            let mut mgr = GLOBAL_LFG_MANAGER
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            mgr.update_boot_with_snapshot_like_cpp(player_guid, req.vote).1
+        };
+        if let Some(snapshot) = resolved_boot {
+            let now_secs = wow_world_core::session::connection_identity::unix_now();
+            crate::lfg_fanout::fanout_boot_player_update_like_cpp(
+                self,
+                player_guid,
+                &snapshot,
+                now_secs,
+                false,
+            );
+        }
     }
 
     /// `CMSG_DF_TELEPORT` (`0x3619`, `LFGHandler.cpp:100-105`, `LFGMgr::TeleportPlayer` `LFGMgr.cpp:1357-1440`).

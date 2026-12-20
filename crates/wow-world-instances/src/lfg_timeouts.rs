@@ -19,15 +19,16 @@ use wow_packet::ServerPacket;
 use wow_packet::packets::lfg::{LfgJoinResult, LfgRoleCheckUpdate, LfgRoleCheckUpdateMember};
 
 use crate::lfg_fanout::{
-    LfgParticipantWireContextLikeCpp, build_lfg_proposal_update_for_recipient_like_cpp,
-    build_lfg_update_status_like_cpp, snapshot_participants_like_cpp,
-    wire_slot_for_dungeon_like_cpp,
+    LfgParticipantWireContextLikeCpp, build_lfg_boot_player_for_recipient_like_cpp,
+    build_lfg_proposal_update_for_recipient_like_cpp, build_lfg_update_status_like_cpp,
+    snapshot_participants_like_cpp, wire_slot_for_dungeon_like_cpp,
 };
 use crate::lfg_manager::{
     GLOBAL_LFG_MANAGER, LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_PROPOSAL_FAILED_LIKE_CPP,
-    LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP, LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP,
+    LFG_PROPOSAL_INITIATING_LIKE_CPP, LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP,
+    LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP,
     LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP, LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP,
-    LfgQueueManagerLikeCpp, LfgStateLikeCpp,
+    LfgBootSnapshotLikeCpp, LfgProposalState, LfgQueueManagerLikeCpp, LfgStateLikeCpp,
 };
 
 /// One pre-serialized `CONNECTION_TYPE_REALM` packet produced by LFG timeout expiry.
@@ -55,16 +56,33 @@ struct ExpiredProposalLikeCpp {
 struct DrainedLfgTimeoutsLikeCpp {
     role_checks: Vec<ExpiredRoleCheckLikeCpp>,
     proposals: Vec<ExpiredProposalLikeCpp>,
+    boots: Vec<LfgBootSnapshotLikeCpp>,
+    new_proposals: Vec<(LfgProposalState, HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>)>,
+}
+
+impl DrainedLfgTimeoutsLikeCpp {
+    fn is_empty(&self) -> bool {
+        self.role_checks.is_empty()
+            && self.proposals.is_empty()
+            && self.boots.is_empty()
+            && self.new_proposals.is_empty()
+    }
 }
 
 fn drain_expired_lfg_timeouts_locked_like_cpp(
     mgr: &mut LfgQueueManagerLikeCpp,
     now_secs: i64,
 ) -> DrainedLfgTimeoutsLikeCpp {
-    if mgr.role_checks.is_empty() && mgr.proposals.is_empty() && mgr.boots.is_empty() {
+    if mgr.role_checks.is_empty()
+        && mgr.proposals.is_empty()
+        && mgr.boots.is_empty()
+        && mgr.players.len() < 5
+    {
         return DrainedLfgTimeoutsLikeCpp {
             role_checks: Vec::new(),
             proposals: Vec::new(),
+            boots: Vec::new(),
+            new_proposals: Vec::new(),
         };
     }
 
@@ -157,16 +175,51 @@ fn drain_expired_lfg_timeouts_locked_like_cpp(
     }
 
     // 3. Expired boot votes (`LFGMgr.cpp:324-340`: `boot.cancelTime < currTime`).
-    mgr.boots.retain(|_, boot| boot.cancel_time_secs >= now_secs);
+    let expired_boot_keys: Vec<ObjectGuid> = mgr
+        .boots
+        .iter()
+        .filter(|(_, boot)| boot.cancel_time_secs < now_secs)
+        .map(|(&gguid, _)| gguid)
+        .collect();
+    let mut boots = Vec::with_capacity(expired_boot_keys.len());
+    for gguid in expired_boot_keys {
+        if let Some(boot) = mgr.boots.remove(&gguid) {
+            boots.push(LfgBootSnapshotLikeCpp {
+                group_guid: boot.group_guid,
+                victim_guid: boot.victim_guid,
+                members: boot.members,
+                votes: boot.votes,
+                votes_needed: boot.votes_needed,
+                reason: boot.reason,
+                cancel_time_secs: boot.cancel_time_secs,
+                in_progress: false,
+                passed: false,
+            });
+        }
+    }
+
+    // 4. Periodic `FindGroups` re-matching (`LFGMgr.cpp:342-375`): match newly re-queued players
+    // (e.g. non-declining acceptors returned to `Queued` after a prior proposal declined/expired).
+    let mut new_proposals = Vec::new();
+    while let Some(pid) = mgr.try_form_proposal(now_secs) {
+        if let Some(prop) = mgr.get_proposal(pid) {
+            let contexts =
+                snapshot_participants_like_cpp(mgr, prop.players.iter().map(|&(g, _, _)| g));
+            new_proposals.push((prop, contexts));
+        }
+    }
 
     DrainedLfgTimeoutsLikeCpp {
         role_checks,
         proposals,
+        boots,
+        new_proposals,
     }
 }
 
 fn encode_drained_lfg_timeouts_like_cpp(
     drained: DrainedLfgTimeoutsLikeCpp,
+    now_secs: i64,
     lfg_dungeons: Option<&LfgDungeonStoreLikeCpp>,
 ) -> Vec<LfgTimeoutDeliveryLikeCpp> {
     let mut out = Vec::new();
@@ -283,11 +336,68 @@ fn encode_drained_lfg_timeouts_like_cpp(
             });
         }
     }
+
+    // Emit `SMSG_LFG_BOOT_PLAYER` (`in_progress = false, vote_passed = false`) to all non-victim
+    // members on boot timeout (`LFGMgr.cpp:331-338`).
+    for boot in drained.boots {
+        for &guid in &boot.members {
+            if guid == boot.victim_guid {
+                continue;
+            }
+            let bytes =
+                build_lfg_boot_player_for_recipient_like_cpp(&boot, guid, now_secs).to_bytes();
+            out.push(LfgTimeoutDeliveryLikeCpp {
+                recipient_guid: guid,
+                packet_bytes: bytes,
+            });
+        }
+    }
+
+    // Emit `PROPOSAL_BEGIN` (`15`) + `LfgProposalUpdate(INITIATING = 0)` for every newly formed
+    // proposal from periodic `FindGroups` (`LFGMgr.cpp:342-375`).
+    for (prop, contexts) in drained.new_proposals {
+        for &(guid, roles, _) in &prop.players {
+            let ctx = contexts.get(&guid);
+            let ticket = ctx.map(|c| c.ticket).unwrap_or_default();
+            let is_party = ctx.and_then(|c| c.group_guid).is_some();
+            let selected_slots: &[u32] = ctx.map_or(&[][..], |c| c.selected_dungeons.as_slice());
+            let status_bytes = build_lfg_update_status_like_cpp(
+                lfg_dungeons,
+                ticket,
+                LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP,
+                selected_slots,
+                roles,
+                LfgStateLikeCpp::Proposal,
+                is_party,
+            )
+            .to_bytes();
+            out.push(LfgTimeoutDeliveryLikeCpp {
+                recipient_guid: guid,
+                packet_bytes: status_bytes,
+            });
+            let prop_bytes = build_lfg_proposal_update_for_recipient_like_cpp(
+                lfg_dungeons,
+                guid,
+                prop.proposal_id,
+                prop.slot,
+                LFG_PROPOSAL_INITIATING_LIKE_CPP,
+                &prop.players,
+                &contexts,
+                None,
+                0,
+            )
+            .to_bytes();
+            out.push(LfgTimeoutDeliveryLikeCpp {
+                recipient_guid: guid,
+                packet_bytes: prop_bytes,
+            });
+        }
+    }
     out
 }
 
-/// Expire role checks, proposals, and boot votes on an explicit `LfgQueueManagerLikeCpp`
-/// (used by deterministic tests and `BossEncounterLfgContextLikeCpp::lfg_manager_override`).
+/// Expire role checks, proposals, and boot votes and run periodic `FindGroups` re-matching on
+/// an explicit `LfgQueueManagerLikeCpp`.
 #[must_use]
 pub fn tick_lfg_timeouts_on_manager_like_cpp(
     mgr: &mut LfgQueueManagerLikeCpp,
@@ -295,14 +405,15 @@ pub fn tick_lfg_timeouts_on_manager_like_cpp(
     lfg_dungeons: Option<&LfgDungeonStoreLikeCpp>,
 ) -> Vec<LfgTimeoutDeliveryLikeCpp> {
     let drained = drain_expired_lfg_timeouts_locked_like_cpp(mgr, now_secs);
-    if drained.role_checks.is_empty() && drained.proposals.is_empty() {
+    if drained.is_empty() {
         return Vec::new();
     }
-    encode_drained_lfg_timeouts_like_cpp(drained, lfg_dungeons)
+    encode_drained_lfg_timeouts_like_cpp(drained, now_secs, lfg_dungeons)
 }
 
-/// Expire role checks, proposals, and boot votes on `GLOBAL_LFG_MANAGER`, dropping the lock
-/// before serializing any `CONNECTION_TYPE_REALM` packet (`LFGMgr::Update`, `LFGMgr.cpp:286-340`).
+/// Expire role checks, proposals, and boot votes and run periodic `FindGroups` re-matching on
+/// `GLOBAL_LFG_MANAGER`, dropping the lock before serializing any `CONNECTION_TYPE_REALM` packet
+/// (`LFGMgr::Update`, `LFGMgr.cpp:286-375`).
 #[must_use]
 pub fn tick_global_lfg_timeouts_like_cpp(
     now_secs: i64,
@@ -314,8 +425,8 @@ pub fn tick_global_lfg_timeouts_like_cpp(
             .unwrap_or_else(|p| p.into_inner());
         drain_expired_lfg_timeouts_locked_like_cpp(&mut mgr, now_secs)
     };
-    if drained.role_checks.is_empty() && drained.proposals.is_empty() {
+    if drained.is_empty() {
         return Vec::new();
     }
-    encode_drained_lfg_timeouts_like_cpp(drained, lfg_dungeons)
+    encode_drained_lfg_timeouts_like_cpp(drained, now_secs, lfg_dungeons)
 }

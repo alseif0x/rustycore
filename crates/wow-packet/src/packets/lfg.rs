@@ -339,6 +339,49 @@ impl ServerPacket for DailyQuestsReset {
     }
 }
 
+/// C++ `WorldPackets::LFG::LfgBootInfo` (`LFGPackets.h:348-362`, `LFGPackets.cpp:338-353`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LfgBootInfo {
+    pub vote_in_progress: bool,
+    pub vote_passed: bool,
+    pub my_vote_completed: bool,
+    pub my_vote: bool,
+    pub target: ObjectGuid,
+    pub total_votes: u32,
+    pub boot_votes: u32,
+    pub time_left: i32,
+    pub votes_needed: u32,
+    pub reason: String,
+}
+
+/// C++ `WorldPackets::LFG::LfgBootPlayer` (`SMSG_LFG_BOOT_PLAYER = 0x2A35`,
+/// `LFGPackets.h:364-371`, `LFGPackets.cpp:355-360`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LfgBootPlayer {
+    pub info: LfgBootInfo,
+}
+
+impl ServerPacket for LfgBootPlayer {
+    const OPCODE: ServerOpcodes = ServerOpcodes::LfgBootPlayer;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_bit(self.info.vote_in_progress);
+        pkt.write_bit(self.info.vote_passed);
+        pkt.write_bit(self.info.my_vote_completed);
+        pkt.write_bit(self.info.my_vote);
+        let reason_bytes = self.info.reason.as_bytes();
+        let reason_len = reason_bytes.len().min(255);
+        pkt.write_bits(reason_len as u32, 8);
+        pkt.flush_bits();
+        pkt.write_packed_guid(&self.info.target);
+        pkt.write_uint32(self.info.total_votes);
+        pkt.write_uint32(self.info.boot_votes);
+        pkt.write_int32(self.info.time_left);
+        pkt.write_uint32(self.info.votes_needed);
+        pkt.write_bytes(&reason_bytes[..reason_len]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -432,5 +475,38 @@ mod tests {
         assert_eq!(reader.read_packed_guid().unwrap(), chosen.player);
         assert_eq!(reader.read_uint8().unwrap(), 0x04);
         assert!(reader.read_bit().unwrap());
+
+        let boot = LfgBootPlayer {
+            info: LfgBootInfo {
+                vote_in_progress: true,
+                vote_passed: false,
+                my_vote_completed: true,
+                my_vote: true,
+                target: ObjectGuid::create_player(1, 77),
+                total_votes: 2,
+                boot_votes: 1,
+                time_left: 115,
+                votes_needed: 3,
+                reason: "AFK".to_string(),
+            },
+        };
+        let bbytes = boot.to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([bbytes[0], bbytes[1]]),
+            ServerOpcodes::LfgBootPlayer as u16
+        );
+        let mut breader = WorldPacket::from_bytes(&bbytes[2..]);
+        assert!(breader.read_bit().unwrap());
+        assert!(!breader.read_bit().unwrap());
+        assert!(breader.read_bit().unwrap());
+        assert!(breader.read_bit().unwrap());
+        let reason_len = breader.read_bits(8).unwrap() as usize;
+        assert_eq!(reason_len, 3);
+        assert_eq!(breader.read_packed_guid().unwrap(), boot.info.target);
+        assert_eq!(breader.read_uint32().unwrap(), 2);
+        assert_eq!(breader.read_uint32().unwrap(), 1);
+        assert_eq!(breader.read_int32().unwrap(), 115);
+        assert_eq!(breader.read_uint32().unwrap(), 3);
+        assert_eq!(breader.read_bytes(reason_len).unwrap(), b"AFK");
     }
 }

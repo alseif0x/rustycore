@@ -18,6 +18,12 @@ use wow_core::ObjectGuid;
 use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
 use wow_packet::packets::misc::LfgRideTicket;
 
+pub use crate::lfg_boot_and_roles::{
+    LfgBootSnapshotLikeCpp, LfgBootVoteOutcomeLikeCpp, LfgBootVoteState,
+    check_group_roles_like_cpp, init_global_lfg_boot_at_like_cpp,
+    leave_global_lfg_player_like_cpp,
+};
+
 pub const LFG_ROLE_LEADER_LIKE_CPP: u8 = 0x01;
 pub const LFG_ROLE_TANK_LIKE_CPP: u8 = 0x02;
 pub const LFG_ROLE_HEALER_LIKE_CPP: u8 = 0x04;
@@ -45,6 +51,8 @@ pub const LFG_JOIN_NO_ROLES_LIKE_CPP: u8 = 12;
 pub const LFG_TIME_ROLECHECK_SECS_LIKE_CPP: i64 = 45;
 pub const LFG_TIME_PROPOSAL_SECS_LIKE_CPP: i64 = 45;
 pub const LFG_TIME_BOOT_SECS_LIKE_CPP: i64 = 120;
+/// C++ `LFG_GROUP_KICK_VOTES_NEEDED = 3` (`LFGMgr.h:62`).
+pub const LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP: u32 = 3;
 
 /// C++ `lfg::LfgUpdateType` (`LFG.h:47-71`).
 pub const LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP: u8 = 4;
@@ -132,16 +140,6 @@ pub struct LfgProposalState {
     pub cancel_time_secs: i64,
 }
 
-#[derive(Debug, Clone)]
-pub struct LfgBootVoteState {
-    pub group_guid: ObjectGuid,
-    pub victim_guid: ObjectGuid,
-    pub votes: HashMap<ObjectGuid, bool>,
-    pub total_voters: usize,
-    /// Unix seconds after which `LFGMgr::Update` expires this boot vote (`LFGMgr.cpp:328, 1266`).
-    pub cancel_time_secs: i64,
-}
-
 /// Active LFG dungeon run tracked for end-of-dungeon reward payouts (`LFGMgr::RewardDungeonDoneFor`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LfgActiveDungeonRunLikeCpp {
@@ -183,7 +181,8 @@ pub enum LfgRoleCheckOutcomeLikeCpp {
         slots: Vec<u32>,
         members: Vec<(ObjectGuid, u8, bool)>,
     },
-    Aborted {
+    Failed {
+        status: u8,
         group_guid: ObjectGuid,
         leader_guid: ObjectGuid,
         slots: Vec<u32>,
@@ -206,12 +205,6 @@ pub enum LfgProposalOutcomeLikeCpp {
         state: i8,
         players: Vec<(ObjectGuid, u8, Option<bool>)>,
     },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LfgBootVoteOutcomeLikeCpp {
-    NoActiveBoot,
-    Recorded { yes_votes: usize, no_votes: usize, passed: Option<bool> },
 }
 
 #[derive(Debug, Default)]
@@ -418,6 +411,8 @@ impl LfgQueueManagerLikeCpp {
             return LfgRoleCheckOutcomeLikeCpp::NoActiveRoleCheck;
         }
         if (roles_desired & LFG_ROLE_ANY_COMBAT_LIKE_CPP) == 0 {
+            // C++ `LFGMgr::UpdateRoleCheck` (`LFGMgr.cpp:749-755`): `roles < PLAYER_ROLE_TANK`
+            // sets `LFG_ROLECHECK_NO_ROLE` (`6`), distinct from group-cancel `ABORTED` (`5`).
             let rc = self.role_checks.remove(&group_guid).expect("present");
             for &m in &rc.members {
                 self.players.remove(&m);
@@ -427,7 +422,8 @@ impl LfgQueueManagerLikeCpp {
                 .iter()
                 .map(|&m| (m, rc.roles.get(&m).copied().unwrap_or(0), rc.roles.contains_key(&m)))
                 .collect();
-            return LfgRoleCheckOutcomeLikeCpp::Aborted {
+            return LfgRoleCheckOutcomeLikeCpp::Failed {
+                status: LFG_ROLECHECK_NO_ROLE_LIKE_CPP,
                 group_guid,
                 leader_guid: rc.leader_guid,
                 slots: if rc.selected_dungeons.is_empty() { rc.slots } else { rc.selected_dungeons },
@@ -446,6 +442,22 @@ impl LfgQueueManagerLikeCpp {
             .collect();
         let slots = if rc.selected_dungeons.is_empty() { rc.slots.clone() } else { rc.selected_dungeons.clone() };
         if all_responded {
+            let mut role_vec: Vec<u8> = members.iter().map(|&(_, r, _)| r).collect();
+            if !check_group_roles_like_cpp(&mut role_vec) {
+                // C++ `LFGMgr::UpdateRoleCheck` (`LFGMgr.cpp:768-773`): invalid composition
+                // (e.g. 2 tanks, 2 healers, or 4 DPS) fails with `LFG_ROLECHECK_WRONG_ROLES` (`4`).
+                let rc = self.role_checks.remove(&group_guid).expect("present");
+                for &m in &rc.members {
+                    self.players.remove(&m);
+                }
+                return LfgRoleCheckOutcomeLikeCpp::Failed {
+                    status: LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP,
+                    group_guid,
+                    leader_guid: rc.leader_guid,
+                    slots,
+                    members,
+                };
+            }
             let rc = self.role_checks.remove(&group_guid).expect("present");
             for &m in &rc.members {
                 if let Some(p) = self.players.get_mut(&m) {
@@ -529,87 +541,8 @@ impl LfgQueueManagerLikeCpp {
         }
     }
 
-    pub fn start_boot_vote(
-        &mut self,
-        group_guid: ObjectGuid,
-        victim_guid: ObjectGuid,
-        initiator_guid: ObjectGuid,
-        total_voters: usize,
-    ) {
-        self.start_boot_vote_at_like_cpp(
-            group_guid,
-            victim_guid,
-            initiator_guid,
-            total_voters,
-            wow_world_core::session::connection_identity::unix_now(),
-        );
-    }
-
-    pub fn start_boot_vote_at_like_cpp(
-        &mut self,
-        group_guid: ObjectGuid,
-        victim_guid: ObjectGuid,
-        initiator_guid: ObjectGuid,
-        total_voters: usize,
-        now_unix: i64,
-    ) {
-        let mut votes = HashMap::new();
-        votes.insert(initiator_guid, true);
-        self.boots.insert(
-            group_guid,
-            LfgBootVoteState {
-                group_guid,
-                victim_guid,
-                votes,
-                total_voters: total_voters.max(1),
-                cancel_time_secs: now_unix.saturating_add(LFG_TIME_BOOT_SECS_LIKE_CPP),
-            },
-        );
-    }
-
-    pub fn update_boot(&mut self, player_guid: ObjectGuid, agree: bool) -> LfgBootVoteOutcomeLikeCpp {
-        let Some(group_guid) = self
-            .players
-            .get(&player_guid)
-            .and_then(|p| p.group_guid)
-            .or_else(|| {
-                self.boots
-                    .keys()
-                    .next()
-                    .copied()
-            })
-        else {
-            return LfgBootVoteOutcomeLikeCpp::NoActiveBoot;
-        };
-        let Some(boot) = self.boots.get_mut(&group_guid) else {
-            return LfgBootVoteOutcomeLikeCpp::NoActiveBoot;
-        };
-        if boot.victim_guid == player_guid {
-            return LfgBootVoteOutcomeLikeCpp::NoActiveBoot;
-        }
-        boot.votes.insert(player_guid, agree);
-        let yes_votes = boot.votes.values().filter(|&&v| v).count();
-        let no_votes = boot.votes.values().filter(|&&v| !v).count();
-        let needed = (boot.total_voters / 2) + 1;
-        let passed = if yes_votes >= needed {
-            Some(true)
-        } else if no_votes >= needed || boot.votes.len() >= boot.total_voters {
-            Some(false)
-        } else {
-            None
-        };
-        if passed.is_some() {
-            self.boots.remove(&group_guid);
-        }
-        LfgBootVoteOutcomeLikeCpp::Recorded {
-            yes_votes,
-            no_votes,
-            passed,
-        }
-    }
-
     /// Try to match 5 queued players (1 Tank, 1 Healer, 3 Damage) sharing a common dungeon slot.
-    fn try_form_proposal(&mut self, now_unix: i64) -> Option<u32> {
+    pub(crate) fn try_form_proposal(&mut self, now_unix: i64) -> Option<u32> {
         let mut by_slot: HashMap<u32, Vec<(ObjectGuid, u8)>> = HashMap::new();
         for (&guid, st) in &self.players {
             if st.state == LfgStateLikeCpp::Queued && st.proposal_id.is_none() {
@@ -618,10 +551,16 @@ impl LfgQueueManagerLikeCpp {
                 }
             }
         }
-        for (slot, candidates) in by_slot {
+        let mut slot_entries: Vec<(u32, Vec<(ObjectGuid, u8)>)> = by_slot.into_iter().collect();
+        slot_entries.sort_unstable_by_key(|(slot, _)| *slot);
+        for (slot, mut candidates) in slot_entries {
             if candidates.len() < 5 {
                 continue;
             }
+            // Prefer single-role specialists before multi-role hybrids for deterministic matching.
+            candidates.sort_unstable_by_key(|&(g, r)| {
+                ((r & LFG_ROLE_ANY_COMBAT_LIKE_CPP).count_ones(), g)
+            });
             let mut used = HashSet::new();
             let tank = candidates
                 .iter()
