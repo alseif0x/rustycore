@@ -121,6 +121,9 @@ pub fn lfg_lock_status_like_cpp<H: SocialSessionHostLikeCpp>(
     level: u8,
     expansion: u8,
 ) -> Option<u32> {
+    if !host.hub_ref().can_join_dungeon_finder_like_cpp() {
+        return Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP);
+    }
     if dungeon.expansion > expansion {
         return Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP);
     }

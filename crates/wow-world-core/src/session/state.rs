@@ -211,6 +211,8 @@ pub struct SessionAccountState {
     pub recent_player_guid_low_like_cpp: u64,
     pub mute_time_like_cpp: i64,
     pub instant_logout_permission: Option<bool>,
+    /// C++ `RBAC_PERM_JOIN_DUNGEON_FINDER` (`6`, default granted via `RBAC_ROLE_PLAYER = 199`).
+    pub can_join_dungeon_finder_permission: Option<bool>,
     pub cannot_earn_achievements: bool,
     pub timezone_offset_minutes: i32,
 }

@@ -122,7 +122,7 @@ impl AccountLookup for DbAccountLookup {
                     if !result.is_empty() {
                         loop {
                             let permission_id: u32 = result.read(0);
-                            if matches!(permission_id, 1 | 194) {
+                            if matches!(permission_id, 1 | 6 | 194 | 199) {
                                 let granted: bool = result.read(1);
                                 permissions.push((permission_id, granted));
                             }
@@ -145,6 +145,7 @@ impl AccountLookup for DbAccountLookup {
                     security,
                     &account_permissions,
                 );
+            let can_join_dungeon_finder = wow_world_core::session::effective_join_dungeon_finder_permission_like_cpp(&account_permissions);
 
             let mut achievement_permission = self
                 .login_db
@@ -177,6 +178,7 @@ impl AccountLookup for DbAccountLookup {
                 battlenet_account_id: bnet_id,
                 security,
                 instant_logout_permission,
+                can_join_dungeon_finder,
                 cannot_earn_achievements,
                 is_banned_bnet: is_banned_bnet != 0,
                 is_banned_account: is_banned_account != 0,

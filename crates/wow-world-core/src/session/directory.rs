@@ -368,6 +368,7 @@ pub struct PlayerLfgDirectorySnapshotLikeCpp {
     pub active_expansion: u8,
     pub level: u8,
     pub team: wow_constants::Team,
+    pub can_join_dungeon_finder: bool,
     pub map_id: u16,
     pub area_id: u32,
     pub is_alive: bool,

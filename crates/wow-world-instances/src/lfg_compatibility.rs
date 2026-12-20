@@ -35,6 +35,8 @@ pub struct LfgMemberLockSnapshotLikeCpp {
     pub expansion: u8,
     pub level: u8,
     pub team: Team,
+    /// C++ `WorldSession::HasPermission(RBAC_PERM_JOIN_DUNGEON_FINDER)` (`6`).
+    pub can_join_dungeon_finder: bool,
     pub map_id: u16,
     pub area_id: u32,
     pub in_battleground_or_arena: bool,
@@ -79,7 +81,9 @@ where
             is_battleground: member.in_battleground_or_arena,
             player_map_difficulty: Some(d.difficulty),
         };
-        let lock_status = if d.expansion > member.expansion {
+        let lock_status = if !member.can_join_dungeon_finder {
+            Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
+        } else if d.expansion > member.expansion {
             Some(LFG_LOCKSTATUS_INSUFFICIENT_EXPANSION_LIKE_CPP)
         } else if disable_mgr.is_some_and(|dm| {
             dm.is_disabled_for_like_cpp(DISABLE_TYPE_MAP, d.map, Some(disable_ref), 0, map_store)

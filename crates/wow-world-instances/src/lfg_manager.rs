@@ -26,6 +26,8 @@ pub const LFG_ROLE_ANY_COMBAT_LIKE_CPP: u8 =
     LFG_ROLE_TANK_LIKE_CPP | LFG_ROLE_HEALER_LIKE_CPP | LFG_ROLE_DAMAGE_LIKE_CPP;
 
 pub const LFG_JOIN_OK_LIKE_CPP: u8 = 0;
+/// C++ `LFG_JOIN_NO_LFG_OBJECT = 0x21` (`LFGMgr.h:117`).
+pub const LFG_JOIN_NO_LFG_OBJECT_LIKE_CPP: u8 = 0x21;
 /// C++ `LFG_JOIN_NO_SLOTS = 0x22` (`LFGMgr.h:118`).
 pub const LFG_JOIN_NO_SLOTS_LIKE_CPP: u8 = 0x22;
 pub const LFG_JOIN_MEMBERS_NOT_PRESENT_LIKE_CPP: u8 = 0x25;
@@ -37,14 +39,26 @@ pub const LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP: u8 = 0x2B;
 pub const LFG_JOIN_CANT_USE_DUNGEONS_LIKE_CPP: u8 = 0x2D;
 pub const LFG_JOIN_NO_ROLES_LIKE_CPP: u8 = 12;
 
-pub const LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP: u8 = 13;
-pub const LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP: u8 = 24;
+/// C++ `lfg::LfgUpdateType` (`LFG.h:47-71`).
+pub const LFG_UPDATETYPE_ROLECHECK_ABORTED_LIKE_CPP: u8 = 4;
+pub const LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP: u8 = 6;
+pub const LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP: u8 = 7;
 pub const LFG_UPDATETYPE_REMOVED_FROM_QUEUE_LIKE_CPP: u8 = 8;
-pub const LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP: u8 = 15;
+pub const LFG_UPDATETYPE_PROPOSAL_FAILED_LIKE_CPP: u8 = 9;
+pub const LFG_UPDATETYPE_PROPOSAL_DECLINED_LIKE_CPP: u8 = 10;
+pub const LFG_UPDATETYPE_GROUP_FOUND_LIKE_CPP: u8 = 11;
+pub const LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP: u8 = 13;
+pub const LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP: u8 = 15;
+pub const LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP: u8 = 16;
+pub const LFG_UPDATETYPE_JOIN_QUEUE_INITIAL_LIKE_CPP: u8 = 25;
 
-pub const LFG_ROLECHECK_INITIALITING_LIKE_CPP: u8 = 1;
-pub const LFG_ROLECHECK_FINISHED_LIKE_CPP: u8 = 6;
+/// C++ `lfg::LfgRoleCheckState` (`LFGMgr.h:142-151`).
+pub const LFG_ROLECHECK_FINISHED_LIKE_CPP: u8 = 1;
+pub const LFG_ROLECHECK_INITIALITING_LIKE_CPP: u8 = 2;
+pub const LFG_ROLECHECK_MISSING_ROLE_LIKE_CPP: u8 = 3;
+pub const LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP: u8 = 4;
 pub const LFG_ROLECHECK_ABORTED_LIKE_CPP: u8 = 5;
+pub const LFG_ROLECHECK_NO_ROLE_LIKE_CPP: u8 = 6;
 
 pub const LFG_PROPOSAL_INITIATING_LIKE_CPP: i8 = 0;
 pub const LFG_PROPOSAL_FAILED_LIKE_CPP: i8 = 1;
@@ -165,6 +179,7 @@ pub enum LfgRoleCheckOutcomeLikeCpp {
         group_guid: ObjectGuid,
         slots: Vec<u32>,
         members: Vec<(ObjectGuid, u8, bool)>,
+        matched_proposal_id: Option<u32>,
     },
 }
 
@@ -212,6 +227,11 @@ impl LfgQueueManagerLikeCpp {
     #[must_use]
     pub fn get_player_state(&self, guid: ObjectGuid) -> Option<LfgPlayerQueueState> {
         self.players.get(&guid).cloned()
+    }
+
+    #[must_use]
+    pub fn get_proposal(&self, proposal_id: u32) -> Option<LfgProposalState> {
+        self.proposals.get(&proposal_id).cloned()
     }
 
     /// C++ `LFGMgr::GetSelectedDungeons(guid)` (`LFGMgr.cpp:1704-1708`).
@@ -335,6 +355,20 @@ impl LfgQueueManagerLikeCpp {
         if let Some(removed) = self.players.remove(&requester_guid) {
             if let Some(gguid) = removed.group_guid {
                 self.role_checks.remove(&gguid);
+                if matches!(removed.state, LfgStateLikeCpp::Queued | LfgStateLikeCpp::Rolecheck) {
+                    let mut all = vec![requester_guid];
+                    let peers: Vec<ObjectGuid> = self
+                        .players
+                        .iter()
+                        .filter(|(_, s)| s.group_guid == Some(gguid))
+                        .map(|(&g, _)| g)
+                        .collect();
+                    for peer in peers {
+                        self.players.remove(&peer);
+                        all.push(peer);
+                    }
+                    return all;
+                }
             }
             return vec![requester_guid];
         }
@@ -387,11 +421,12 @@ impl LfgQueueManagerLikeCpp {
                     p.state = LfgStateLikeCpp::Queued;
                 }
             }
-            let _ = self.try_form_proposal();
+            let matched_proposal_id = self.try_form_proposal();
             LfgRoleCheckOutcomeLikeCpp::CompletedAndQueued {
                 group_guid,
                 slots,
                 members,
+                matched_proposal_id,
             }
         } else {
             LfgRoleCheckOutcomeLikeCpp::Pending {
@@ -419,8 +454,11 @@ impl LfgQueueManagerLikeCpp {
             prop.state = LFG_PROPOSAL_FAILED_LIKE_CPP;
             let snapshot = prop.clone();
             self.proposals.remove(&proposal_id);
+            let decliner_group = self.players.get(&player_guid).and_then(|p| p.group_guid);
             for (g, _, resp) in &snapshot.players {
-                if *g == player_guid || *resp == Some(false) {
+                let in_decliner_group = decliner_group
+                    .is_some_and(|gg| self.players.get(g).and_then(|p| p.group_guid) == Some(gg));
+                if *g == player_guid || *resp == Some(false) || in_decliner_group {
                     self.players.remove(g);
                 } else if let Some(p) = self.players.get_mut(g) {
                     p.state = LfgStateLikeCpp::Queued;

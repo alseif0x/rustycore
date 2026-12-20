@@ -48,6 +48,17 @@ pub fn effective_instant_logout_permission_like_cpp(
     !account_deny && (account_grant || security > 0)
 }
 
+/// C++ RBAC composition for `RBAC_PERM_JOIN_DUNGEON_FINDER` (`6`) and its default
+/// linked role `RBAC_ROLE_PLAYER` (`199`): default granted for all security levels,
+/// and any applicable account deny (`6` or `199`) wins last (`RBAC.cpp:150-240`).
+pub fn effective_join_dungeon_finder_permission_like_cpp(
+    account_permissions: &[(u32, bool)],
+) -> bool {
+    !account_permissions
+        .iter()
+        .any(|&(permission_id, granted)| !granted && matches!(permission_id, 6 | 199))
+}
+
 impl crate::session::HubRef<'_> {
     /// `None` when the session has no canonical Player.
     pub fn logout_admission_snapshot_like_cpp(&self) -> Option<LogoutAdmissionSnapshotLikeCpp> {
@@ -95,6 +106,15 @@ impl crate::session::HubRef<'_> {
             .account_state
             .instant_logout_permission
             .unwrap_or(self.core.security > 0)
+    }
+
+    /// C++ `WorldSession::HasPermission(RBAC_PERM_JOIN_DUNGEON_FINDER)` (`6`).
+    /// Defaults to `true` (`RBAC_ROLE_PLAYER = 199`) for isolated fixtures.
+    pub fn can_join_dungeon_finder_like_cpp(&self) -> bool {
+        self.core
+            .account_state
+            .can_join_dungeon_finder_permission
+            .unwrap_or(true)
     }
 }
 

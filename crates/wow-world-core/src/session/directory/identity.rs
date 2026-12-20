@@ -29,6 +29,9 @@ pub struct PlayerDirectoryIdentityLikeCpp {
     /// C++ `WorldSession::HasPermission(RBAC_PERM_COMMAND_GM)` (`security > 0`), used by
     /// `CONDITION_GAMEMASTER` (`ConditionMgr.cpp:632-640`).
     pub can_be_game_master: bool,
+    /// C++ `WorldSession::HasPermission(RBAC_PERM_JOIN_DUNGEON_FINDER)` (`6`), used by
+    /// `LFGMgr::JoinLfg` and `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:434, 457, 1740`).
+    pub can_join_dungeon_finder: bool,
 }
 
 impl PlayerDirectoryIdentityLikeCpp {
@@ -74,6 +77,7 @@ impl PlayerDirectoryIdentityLikeCpp {
             cannot_earn_achievements: false,
             timezone_offset_minutes: 0,
             can_be_game_master: false,
+            can_join_dungeon_finder: true,
             account_id,
             battlenet_account_id,
             recruiter_id,
