@@ -111,13 +111,32 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let (group_guid, group_members) = if req.queue_as_group {
+        // C++ `LFGMgr::JoinLfg` (`LFGMgr.cpp:416-423`, `LFGHandler.cpp:33-36`): an incomplete
+        // LFG group (`!FinishedDungeon && members < 5`) re-queues in `isContinue` mode,
+        // forcing the active dungeon slot and bypassing `71328` cooldown.
+        let lfg_group_snap = self
+            .hub
+            .shared()
+            .core
+            .player_group_owner_access_like_cpp()
+            .lfg_group_dungeon_entry_for_player_like_cpp(player_guid);
+        let continue_snap = lfg_group_snap.filter(|s| !s.dungeon_finished && s.members.len() < 5);
+        let is_continue = continue_snap.is_some();
+        let (group_guid, group_members) = if let Some(ref snap) = continue_snap {
+            (Some(ObjectGuid::create_group(snap.group_guid)), snap.members.clone())
+        } else if req.queue_as_group {
             self.group_context_for_player(player_guid)
         } else {
             (None, Vec::new())
         };
-        // C++ `LFGHandler.cpp:47`: strip `(type << 24)` tag byte before inserting into queue.
-        let selected_dungeons: Vec<u32> = req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect();
+        // C++ `LFGHandler.cpp:47` & `LFGMgr.cpp:419-423`: strip `(type << 24)` tag byte;
+        // `isContinue` forces the existing LFG group's active dungeon ID.
+        let selected_dungeons: Vec<u32> = if let Some(ref snap) = continue_snap {
+            let id = snap.dungeon_entry & 0x00FF_FFFF;
+            if id != 0 { vec![id] } else { req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect() }
+        } else {
+            req.slots.iter().map(|slot| slot & 0x00FF_FFFF).collect()
+        };
         let mut queue_slots = selected_dungeons.clone();
         let now = now_unix_secs();
         let is_party_join = group_guid.is_some() && group_members.len() > 1;
@@ -159,7 +178,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                             Vec::new(),
                         ));
                         break;
-                    } else if m.has_cooldown_aura {
+                    } else if !is_continue && m.has_cooldown_aura {
                         precheck_error = Some((
                             if is_party_join {
                                 LFG_JOIN_RANDOM_COOLDOWN_PARTY_LIKE_CPP
@@ -242,7 +261,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             let (lock_map, missing_names) = get_compatible_dungeons_like_cpp(
                 &mut candidates,
                 &players,
-                false,
+                is_continue,
                 |guid| {
                     if let Some(member) = member_snapshots.get(&guid) {
                         evaluate_member_locked_dungeons_like_cpp(
@@ -328,7 +347,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 req.roles,
                 queue_slots,
                 selected_dungeons,
-                false,
+                is_continue,
                 now,
             );
             let matched_proposal = match &outcome {
@@ -486,39 +505,58 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             let started_run = if let LfgProposalOutcomeLikeCpp::Updated {
                 slot,
                 state,
+                proposal_group_guid,
+                is_new,
                 ref players,
                 ..
             } = outcome
                 && state == LFG_PROPOSAL_SUCCESS_LIKE_CPP
                 && let Some(lfg_dungeons) = self.lfg_dungeons
             {
-                mgr.start_run_for_accepted_proposal_like_cpp(slot, players, lfg_dungeons).map(
-                    |run_group_guid| {
-                        let actual_dungeon_id = mgr
-                            .active_dungeon_run_like_cpp(run_group_guid)
-                            .map_or(slot & 0x00FF_FFFF, |run| run.actual_dungeon_id);
-                        let actual_dungeon = lfg_dungeons.get(actual_dungeon_id);
-                        let actual_dungeon_entry = actual_dungeon
-                            .map_or(actual_dungeon_id, |d| d.entry_like_cpp());
-                        let difficulty_id = actual_dungeon
-                            .map_or(0, |d| u32::from(d.difficulty));
-                        // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): players whose
-                        // `GetSelectedRandomDungeon` is non-zero receive `71328`.
-                        let random_cooldown_players: Vec<ObjectGuid> = players
-                            .iter()
-                            .filter_map(|&(g, _, _)| {
-                                mgr.get_selected_random_dungeon_like_cpp(g, lfg_dungeons)
-                                    .map(|_| g)
-                            })
-                            .collect();
-                        (
-                            run_group_guid,
-                            actual_dungeon_entry,
-                            difficulty_id,
-                            random_cooldown_players,
-                        )
-                    },
+                let teleport_players: Vec<ObjectGuid> = players
+                    .iter()
+                    .filter_map(|&(g, _, _)| {
+                        let already_in_group = !is_new
+                            && proposal_group_guid.is_some()
+                            && contexts.get(&g).and_then(|c| c.group_guid) == proposal_group_guid;
+                        (!already_in_group).then_some(g)
+                    })
+                    .collect();
+                mgr.start_run_for_accepted_proposal_ex_like_cpp(
+                    slot,
+                    proposal_group_guid,
+                    is_new,
+                    players,
+                    lfg_dungeons,
+                    |len| rand::Rng::gen_range(&mut rand::thread_rng(), 0..len),
                 )
+                .map(|run_group_guid| {
+                    let actual_dungeon_id = mgr
+                        .active_dungeon_run_like_cpp(run_group_guid)
+                        .map_or(slot & 0x00FF_FFFF, |run| run.actual_dungeon_id);
+                    let actual_dungeon = lfg_dungeons.get(actual_dungeon_id);
+                    let actual_dungeon_entry = actual_dungeon
+                        .map_or(actual_dungeon_id, |d| d.entry_like_cpp());
+                    let difficulty_id = actual_dungeon
+                        .map_or(0, |d| u32::from(d.difficulty));
+                    // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:1011-1018`): newcomers whose
+                    // `GetSelectedRandomDungeon` is non-zero receive `71328`.
+                    let random_cooldown_players: Vec<ObjectGuid> = teleport_players
+                        .iter()
+                        .copied()
+                        .filter(|&g| {
+                            mgr.get_selected_random_dungeon_like_cpp(g, lfg_dungeons)
+                                .is_some()
+                        })
+                        .collect();
+                    (
+                        run_group_guid,
+                        actual_dungeon_entry,
+                        difficulty_id,
+                        random_cooldown_players,
+                        teleport_players,
+                    )
+                })
             } else {
                 None
             };
@@ -529,6 +567,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             proposal_id,
             slot,
             state,
+            proposal_group_guid,
+            is_new,
             players,
         } = outcome
         {
@@ -537,6 +577,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 actual_dungeon_entry,
                 difficulty_id,
                 random_cooldown_players,
+                teleport_players,
             )) = started_run
             {
                 let ordered = order_lfg_proposal_members_like_cpp(&players);
@@ -551,7 +592,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                     )
                 };
                 if let Some(made) = made {
-                    should_teleport_local = made.group.members.contains(&player_guid);
+                    // C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:972-973`): teleport only newcomers
+                    // (not existing members already inside the backfilled LFG group).
+                    should_teleport_local = made.group.members.contains(&player_guid)
+                        && teleport_players.contains(&player_guid);
                     // C++ `Group::Create` / `ConvertToLFG` / `RemoveMember` + `LFGMgr::_SaveToDB`
                     // (`LFGMgr.cpp:98-116, 993-1027`): execute outside all registry/map locks.
                     if let Some(port) = self.group_persistence.as_ref() {
@@ -610,6 +654,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                     group_owner.sync_lfg_group_and_apply_cooldown_like_cpp(
                         &made,
                         &random_cooldown_players,
+                        &teleport_players,
                         LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
                     );
                     if let Some(registry) = core.player_registry() {
@@ -635,6 +680,8 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
                 proposal_id,
                 slot,
                 state,
+                proposal_group_guid,
+                is_new,
                 &players,
                 &contexts,
             );
@@ -789,7 +836,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let group_owner = core.player_group_owner_access_like_cpp();
         let lfg_dungeon_entry = group_owner
             .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
-            .map(|(entry, _)| entry);
+            .map(|snap| snap.dungeon_entry);
         let in_lfg_dungeon = {
             let mgr = GLOBAL_LFG_MANAGER
                 .lock()

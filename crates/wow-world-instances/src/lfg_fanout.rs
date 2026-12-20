@@ -186,6 +186,8 @@ pub(crate) fn build_lfg_proposal_update_for_recipient_like_cpp(
     proposal_id: u32,
     proposal_slot: u32,
     state: i8,
+    proposal_group: Option<ObjectGuid>,
+    is_new: bool,
     players: &[(ObjectGuid, u8, Option<bool>)],
     contexts: &HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>,
     fallback_ticket: Option<LfgRideTicket>,
@@ -198,8 +200,12 @@ pub(crate) fn build_lfg_proposal_update_for_recipient_like_cpp(
         .filter(|t| !t.requester_guid.is_empty() || t.id != 0)
         .or(fallback_ticket)
         .unwrap_or_default();
+    // C++ `LFGHandler.cpp:454-461`: existing members of a backfilling LFG group receive
+    // `ProposalSilent = true` and keep `proposal.dungeonId` instead of overriding with random.
+    let silent = !is_new && recipient_group.is_some() && recipient_group == proposal_group;
     let mut dungeon_id = proposal_slot & 0x00FF_FFFF;
-    if let Some(ctx) = recipient_ctx
+    if !silent
+        && let Some(ctx) = recipient_ctx
         && !ctx.selected_dungeons.is_empty()
         && !ctx
             .selected_dungeons
@@ -219,18 +225,23 @@ pub(crate) fn build_lfg_proposal_update_for_recipient_like_cpp(
         encounter_mask: 0,
         unused: 0,
         valid_completed_mask: true,
-        proposal_silent: false,
-        is_requeue: false,
+        proposal_silent: silent,
+        is_requeue: !is_new,
         players: players
             .iter()
             .map(|&(g, roles, resp)| {
                 let p_group = contexts.get(&g).and_then(|c| c.group_guid);
                 let same_party = recipient_group.is_some() && p_group == recipient_group;
+                let my_party = if proposal_group.is_some() {
+                    p_group == proposal_group
+                } else {
+                    g == recipient_guid || same_party
+                };
                 LfgProposalUpdatePlayer {
                     roles,
                     me: g == recipient_guid,
                     same_party,
-                    my_party: g == recipient_guid || same_party,
+                    my_party,
                     responded: resp.is_some(),
                     accepted: resp.unwrap_or(false),
                 }
@@ -269,6 +280,8 @@ pub(crate) fn fanout_proposal_begin_like_cpp(
             proposal.proposal_id,
             proposal.slot,
             LFG_PROPOSAL_INITIATING_LIKE_CPP,
+            proposal.group_guid,
+            proposal.is_new,
             &proposal.players,
             contexts,
             None,
@@ -289,6 +302,8 @@ pub(crate) fn fanout_proposal_response_like_cpp(
     proposal_id: u32,
     slot: u32,
     state: i8,
+    proposal_group: Option<ObjectGuid>,
+    is_new: bool,
     players: &[(ObjectGuid, u8, Option<bool>)],
     contexts: &HashMap<ObjectGuid, LfgParticipantWireContextLikeCpp>,
 ) {
@@ -310,6 +325,8 @@ pub(crate) fn fanout_proposal_response_like_cpp(
             proposal_id,
             slot,
             state,
+            proposal_group,
+            is_new,
             players,
             contexts,
             fallback,

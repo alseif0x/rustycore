@@ -385,7 +385,9 @@ fn reconcile_group_difficulty_like_cpp<H: GroupSessionHostLikeCpp>(
 /// World session's stats/loot/control and map providers, so the application
 /// owner returns the exact remaining sequence and the session runs it here,
 /// between the canonical transition and the final packets.
-pub async fn apply_group_publication_tail_like_cpp<H: GroupSessionHostLikeCpp>(
+pub async fn apply_group_publication_tail_like_cpp<
+    H: GroupSessionHostLikeCpp + wow_world_entities::PlayerTeleportHostLikeCpp,
+>(
     host: &mut H,
     tail: GroupPublicationTailLikeCpp,
 ) {
@@ -407,6 +409,16 @@ pub async fn apply_group_publication_tail_like_cpp<H: GroupSessionHostLikeCpp>(
             let _ = host.update_visible_gameobjects_or_spell_clicks_like_cpp();
             host.core()
                 .send_packet_realm(&wow_packet::packets::party::GroupUninvite);
+        }
+        GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninviteWithLfgTeleportOut {
+            dungeon_map_id,
+        } => {
+            host.sync_player_registry_state_like_cpp();
+            let _ = host.update_visible_gameobjects_or_spell_clicks_like_cpp();
+            host.core()
+                .send_packet_realm(&wow_packet::packets::party::GroupUninvite);
+            crate::lfg_teleport::teleport_player_out_of_lfg_dungeon_like_cpp(host, dungeon_map_id)
+                .await;
         }
         GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupDestroyed { group_guid } => {
             host.sync_player_registry_state_like_cpp();

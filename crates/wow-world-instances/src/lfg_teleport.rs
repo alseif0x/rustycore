@@ -70,6 +70,48 @@ where
     })
 }
 
+/// Teleport the local player back to `bg_entry_point` if they are currently on `dungeon_map_id`
+/// (`LFGScripts.cpp:198-199`, `LFGMgr.cpp:1373-1381`). Shared by LFG vote-kick and voluntary leave.
+pub(crate) async fn teleport_player_out_of_lfg_dungeon_like_cpp<H: PlayerTeleportHostLikeCpp>(
+    host: &mut H,
+    dungeon_map_id: u32,
+) {
+    if dungeon_map_id == u32::MAX || host.core().state != SessionState::LoggedIn {
+        return;
+    }
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+    let map_store = host.hub_ref().catalogs.maps.store.as_deref();
+    if let Some(prep) = host
+        .core()
+        .player_group_owner_access_like_cpp()
+        .prepare_lfg_teleport_like_cpp(
+            player_guid,
+            dungeon_map_id,
+            &[],
+            true,
+            false,
+            map_store,
+        )
+        && prep.gates.current_map_id == dungeon_map_id
+        && let Some(ret) = prep.return_location
+    {
+        let ok = teleport_to_with_options_checked(
+            host,
+            ret.map_id,
+            ret.position,
+            TELE_TO_NONE_LIKE_CPP,
+        )
+        .await;
+        if !ok {
+            host.core()
+                .player_group_owner_access_like_cpp()
+                .clear_delayed_bg_restore_operations_like_cpp();
+        }
+    }
+}
+
 /// Apply [`ApplyGroupRemovalLikeCppCommand`] and, when requested by
 /// `GROUP_REMOVEMETHOD_KICK_LFG` (`LFGScripts.cpp:198-199`), teleport the kicked player
 /// out of `dungeon_map_id` via `TeleportToBGEntryPoint` before detaching group state.
@@ -100,39 +142,8 @@ where
         // transitions `SessionState` away from `LoggedIn`). `prepare_lfg_teleport_like_cpp`
         // with `teleport_out = true` reads only `current_map_id` and `bg_entry_point`.
         handle_apply_group_removal_command_like_cpp(host, command);
-        if let Some(dungeon_map_id) = teleport_out_map
-            && dungeon_map_id != u32::MAX
-            && host.core().state == SessionState::LoggedIn
-            && let Some(player_guid) = host.player_guid()
-        {
-            let map_store = host.hub_ref().catalogs.maps.store.as_deref();
-            if let Some(prep) = host
-                .core()
-                .player_group_owner_access_like_cpp()
-                .prepare_lfg_teleport_like_cpp(
-                    player_guid,
-                    dungeon_map_id,
-                    &[],
-                    true,
-                    false,
-                    map_store,
-                )
-                && prep.gates.current_map_id == dungeon_map_id
-                && let Some(ret) = prep.return_location
-            {
-                let ok = teleport_to_with_options_checked(
-                    host,
-                    ret.map_id,
-                    ret.position,
-                    TELE_TO_NONE_LIKE_CPP,
-                )
-                .await;
-                if !ok {
-                    host.core()
-                        .player_group_owner_access_like_cpp()
-                        .clear_delayed_bg_restore_operations_like_cpp();
-                }
-            }
+        if let Some(dungeon_map_id) = teleport_out_map {
+            teleport_player_out_of_lfg_dungeon_like_cpp(host, dungeon_map_id).await;
         }
     })
 }
@@ -195,7 +206,7 @@ pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>
     let Some(player_guid) = host.player_guid() else {
         return false;
     };
-    let Some((dungeon_entry, members)) = host
+    let Some(snap) = host
         .core()
         .player_group_owner_access_like_cpp()
         .lfg_group_dungeon_entry_for_player_like_cpp(player_guid)
@@ -207,6 +218,7 @@ pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>
             });
         return false;
     };
+    let (dungeon_entry, members) = (snap.dungeon_entry, snap.members);
     let dungeon_id = dungeon_entry & 0x00FF_FFFF;
     let Some(dungeon) = lfg_dungeons.and_then(|s| s.get(dungeon_id)) else {
         host.core()

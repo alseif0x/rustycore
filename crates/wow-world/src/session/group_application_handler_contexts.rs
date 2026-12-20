@@ -30,6 +30,7 @@ impl GroupHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
             hub,
             cfg!(test),
         )
+        .with_lfg_dungeons(Some(catalogs.lfg_dungeons.as_ref()))
     }
 
     fn run_group_publication_tail_like_cpp<'a>(
