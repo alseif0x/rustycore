@@ -393,12 +393,27 @@ pub async fn handle_loot_money_with_generator_like_cpp<H: LootSessionHostLikeCpp
                                 new_money,
                             },
                         );
+                    if new_money > old_money {
+                        let _ = host.hub_ref().update_achievement_criteria_like_cpp(
+                            wow_world_core::session::CriteriaTypeLikeCpp::MostMoneyOwned,
+                            new_money,
+                        );
+                    }
                 }
             }
             if publish {
                 host.represented_notify_money_removed_like_cpp(*loot_guid);
                 if let Some(progress) = &notification.criteria {
                     host.hub_ref().apply_loot_money_criteria(progress);
+                }
+                let looted_copper = applied_delta.max(
+                    u64::from(notification.amount).saturating_add(u64::from(notification.money_mod)),
+                );
+                if looted_copper > 0 {
+                    let _ = host.hub_ref().update_loot_money_extra_criteria_like_cpp(
+                        looted_copper,
+                        notification.criteria.is_some(),
+                    );
                 }
                 host.send_packet(&LootMoneyNotify {
                     money: notification.amount,

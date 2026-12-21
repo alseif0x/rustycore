@@ -573,6 +573,33 @@ impl CriteriaTreeCatalogLikeCpp {
         is_alliance: bool,
         now_secs: u64,
     ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        self.evaluate_event_on_player_excluding_criteria_like_cpp(
+            player,
+            criteria_type,
+            asset,
+            value,
+            mode,
+            is_alliance,
+            now_secs,
+            None,
+        )
+    }
+
+    /// Evaluate a gameplay criteria event against canonical `Player` achievement state,
+    /// optionally skipping `exclude_criteria_id` (e.g. `LOOT_MONEY_CRITERION = 4093` when
+    /// already applied by the dedicated durable loot-money persistence path).
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_event_on_player_excluding_criteria_like_cpp(
+        &self,
+        player: &mut Player,
+        criteria_type: CriteriaTypeLikeCpp,
+        asset: u32,
+        value: u64,
+        mode: CriteriaProgressModeLikeCpp,
+        is_alliance: bool,
+        now_secs: u64,
+        exclude_criteria_id: Option<u32>,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
         let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
         let mut queue: Vec<(CriteriaTypeLikeCpp, u32, u64, CriteriaProgressModeLikeCpp)> =
             vec![(criteria_type, asset, value, mode)];
@@ -616,6 +643,9 @@ impl CriteriaTreeCatalogLikeCpp {
 
             let mut candidate_roots: Vec<u32> = Vec::new();
             for criteria_id in matched_ids {
+                if exclude_criteria_id == Some(criteria_id) {
+                    continue;
+                }
                 // C++ `CriteriaMgr::LoadCriteriaList` (`CriteriaHandler.cpp:4170-4174`):
                 // guild-only criteria live exclusively in `_guildCriteriasByType`, never in
                 // `PlayerAchievementMgr::_criteriasByType`.

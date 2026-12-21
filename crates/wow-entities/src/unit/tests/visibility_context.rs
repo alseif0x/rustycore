@@ -38,6 +38,7 @@ fn context(
         distance_allowed,
         corpse_visibility,
         player_group_visibility,
+        player_group_always_detectable: false,
     }
 }
 

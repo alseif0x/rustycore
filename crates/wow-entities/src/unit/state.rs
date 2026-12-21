@@ -388,6 +388,38 @@ pub struct UnitVisibilityContext {
     pub corpse_visibility: bool,
     /// The caller's group result; the predicate still requires Player↔Player objects.
     pub player_group_visibility: bool,
+    /// C++ `Player::IsAlwaysDetectableFor` (`Player.cpp:23066-23079`): true when both
+    /// seer and target are group-visible players NOT actively dueling each other.
+    pub player_group_always_detectable: bool,
+}
+
+/// Aggregated stealth/invisibility visibility-detection inputs synced from active auras
+/// (`SpellAuraEffects.cpp:1476-1656`, `Object.cpp:1704`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnitVisibilityAuraSyncInputLikeCpp {
+    pub invisibility_flags: u64,
+    pub invisibility: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+    pub invisibility_detect_flags: u64,
+    pub invisibility_detect: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+    pub stealth_flags: u64,
+    pub stealth: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+    pub stealth_detect: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+    pub stealth_detect_unconditional_flags: u64,
+}
+
+impl Default for UnitVisibilityAuraSyncInputLikeCpp {
+    fn default() -> Self {
+        Self {
+            invisibility_flags: 0,
+            invisibility: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+            invisibility_detect_flags: 0,
+            invisibility_detect: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+            stealth_flags: 0,
+            stealth: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+            stealth_detect: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+            stealth_detect_unconditional_flags: 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -415,6 +447,7 @@ pub struct UnitVisibilityDetectionStateLikeCpp {
     pub(super) stealth_flags: u64,
     pub(super) stealth: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
     pub(super) stealth_detect: [i32; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+    pub(super) stealth_detect_unconditional_flags: u64,
 }
 
 impl Default for UnitVisibilityDetectionStateLikeCpp {
@@ -443,6 +476,7 @@ impl Default for UnitVisibilityDetectionStateLikeCpp {
             stealth_flags: 0,
             stealth: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
             stealth_detect: [0; MAX_VISIBILITY_AURA_TYPES_LIKE_CPP],
+            stealth_detect_unconditional_flags: 0,
         }
     }
 }

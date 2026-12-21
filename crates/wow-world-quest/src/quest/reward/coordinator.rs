@@ -328,6 +328,14 @@ impl QuestRewardCx<'_> {
             use_quest_reward_currency: false,
         });
 
+        if let Some((_, money_after)) = committed_money_change
+            && money_after > 0
+        {
+            let _ = self.player.update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::MostMoneyOwned,
+                money_after,
+            );
+        }
         if money > 0 {
             let _ = self.player.update_achievement_criteria_like_cpp(
                 wow_world_core::session::CriteriaTypeLikeCpp::MoneyEarnedFromQuesting,
@@ -355,6 +363,10 @@ impl QuestRewardCx<'_> {
                     rewarded_count,
                 );
             }
+            let _ = self.player.update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CompleteQuestsCountForGuild,
+                1,
+            );
         }
         let _ = self.player.update_achievement_criteria_with_asset_like_cpp(
             wow_world_core::session::CriteriaTypeLikeCpp::CompleteQuest,

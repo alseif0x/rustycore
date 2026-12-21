@@ -413,6 +413,67 @@ impl Unit {
 
         gain
     }
+
+    /// Synchronize stealth & invisibility detection state from active aura effects
+    /// (`SpellAuraEffects.cpp:1476-1656`, `Object.cpp:1704`).
+    ///
+    /// - Preserves `INVISIBILITY_DRUNK` (`6`) in `invisibility_detect` when not explicitly
+    ///   driven by an aura (owned by `Player::SetDrunkValue`).
+    /// - Keeps `stealth_flags` decoupled from `stealth[type]` so `SPELL_AURA_MOD_STEALTH_LEVEL`
+    ///   (`154`) modifies stealth strength without flagging the unit as stealthed.
+    /// - Updates `UNIT_VIS_FLAGS_INVISIBLE` (`0x01`) and `UNIT_VIS_FLAGS_STEALTHED` (`0x02`)
+    ///   while preserving all other vis flags. Returns `true` if any visibility state changed.
+    pub fn sync_visibility_detection_auras_like_cpp(
+        &mut self,
+        input: &UnitVisibilityAuraSyncInputLikeCpp,
+    ) -> bool {
+        const INVISIBILITY_DRUNK: usize = 6;
+        const DRUNK_BIT: u64 = 1_u64 << INVISIBILITY_DRUNK;
+        const UNIT_VIS_FLAGS_INVISIBLE: u8 = 0x01;
+        const UNIT_VIS_FLAGS_STEALTHED: u8 = 0x02;
+
+        let mut next_invis_detect_flags = input.invisibility_detect_flags;
+        let mut next_invis_detect = input.invisibility_detect;
+        if (next_invis_detect_flags & DRUNK_BIT) == 0 {
+            next_invis_detect_flags |=
+                self.visibility_detection.invisibility_detect_flags & DRUNK_BIT;
+            next_invis_detect[INVISIBILITY_DRUNK] =
+                self.visibility_detection.invisibility_detect[INVISIBILITY_DRUNK];
+        }
+
+        let det = &mut self.visibility_detection;
+        let det_changed = det.invisibility_flags != input.invisibility_flags
+            || det.invisibility != input.invisibility
+            || det.invisibility_detect_flags != next_invis_detect_flags
+            || det.invisibility_detect != next_invis_detect
+            || det.stealth_flags != input.stealth_flags
+            || det.stealth != input.stealth
+            || det.stealth_detect != input.stealth_detect
+            || det.stealth_detect_unconditional_flags != input.stealth_detect_unconditional_flags;
+
+        det.invisibility_flags = input.invisibility_flags;
+        det.invisibility = input.invisibility;
+        det.invisibility_detect_flags = next_invis_detect_flags;
+        det.invisibility_detect = next_invis_detect;
+        det.stealth_flags = input.stealth_flags;
+        det.stealth = input.stealth;
+        det.stealth_detect = input.stealth_detect;
+        det.stealth_detect_unconditional_flags = input.stealth_detect_unconditional_flags;
+
+        let prev_vis = self.vis_flags_like_cpp();
+        let mut next_vis = prev_vis & !(UNIT_VIS_FLAGS_INVISIBLE | UNIT_VIS_FLAGS_STEALTHED);
+        if input.invisibility_flags != 0 {
+            next_vis |= UNIT_VIS_FLAGS_INVISIBLE;
+        }
+        if input.stealth_flags != 0 {
+            next_vis |= UNIT_VIS_FLAGS_STEALTHED;
+        }
+        let vis_changed = next_vis != prev_vis;
+        if vis_changed {
+            self.replace_all_vis_flags_like_cpp(next_vis);
+        }
+        det_changed || vis_changed
+    }
 }
 
 #[cfg(test)]

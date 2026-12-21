@@ -201,7 +201,7 @@ pub const PLAYER_FLAGS_AUTO_DECLINE_GUILD_LIKE_CPP: u32 = 0x0800_0000;
 pub const SPELL_DUEL_LIKE_CPP: u32 = 7266;
 
 /// C++ `DUEL_COUNTDOWN` before `SMSG_DUEL_COUNTDOWN`.
-pub use duel::DUEL_COUNTDOWN_MS_LIKE_CPP;
+pub use duel::{DUEL_COUNTDOWN_MS_LIKE_CPP, award_duel_won_criteria_like_cpp};
 pub const SPELL_MOUNTED_DUEL_LIKE_CPP: u32 = 62875;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub const SPELL_DUEL_BEG_LIKE_CPP: u32 = 7267;

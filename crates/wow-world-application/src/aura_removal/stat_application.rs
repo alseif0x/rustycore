@@ -123,6 +123,20 @@ fn select_aura_stat_application_from_effects<'a>(
         }
 
         let selected_mask = match effect.effect_aura {
+            wow_data::spell::aura_types::SPELL_AURA_MOD_STAT => match effect.effect_misc_value_1 {
+                -1 => {
+                    has_stat_aura = true;
+                    Some(0)
+                }
+                0..=4 => {
+                    has_stat_aura = true;
+                    Some(1_u8 << effect.effect_misc_value_1)
+                }
+                _ if required => {
+                    return Err("Selected flat-stat aura has invalid stat index");
+                }
+                _ => None,
+            },
             wow_data::spell::aura_types::SPELL_AURA_MOD_PERCENT_STAT => {
                 match effect.effect_misc_value_1 {
                     -1 => {
@@ -182,6 +196,28 @@ fn select_aura_stat_application_from_effects<'a>(
             | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_INTERRUPT
             | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_FROM_STAT
             | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_PCT => {
+                if damage_pct_operation.is_none() {
+                    damage_pct_operation = Some(PlayerDamagePctOperation::PreserveOffhand);
+                }
+                None
+            }
+            // C++ `SpellAuraEffects.cpp` stat-conversion, AP/SP/healing, and armor-from-stat
+            // handlers (`UpdateSpellDamageAndHealingBonus`, `UpdateAttackPowerAndDamage`,
+            // `UpdateArmor`): refresh derived `PlayerEffectiveCombatStatsLikeCpp` without
+            // mutating max HP or max mana.
+            wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_SPELL_HEALING_OF_STAT_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_ARMOR_PCT_FROM_STAT
+            | wow_data::spell::aura_types::SPELL_AURA_OVERRIDE_SPELL_POWER_BY_AP_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_OVERRIDE_ATTACK_POWER_BY_SP_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACK_POWER
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACK_POWER_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_RANGED_ATTACK_POWER_PCT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_HEALING_DONE_PERCENT => {
                 if damage_pct_operation.is_none() {
                     damage_pct_operation = Some(PlayerDamagePctOperation::PreserveOffhand);
                 }

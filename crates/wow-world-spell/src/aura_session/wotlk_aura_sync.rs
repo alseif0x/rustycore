@@ -10,12 +10,95 @@ use wow_constants::{
     ServerOpcodes, UnitFlags, UnitFlags2, UnitFlags3, UnitPvpFlags, movement::MovementFlag,
 };
 use wow_core::ObjectGuid;
+use wow_data::spell::aura_types::{
+    SPELL_AURA_MOD_INVISIBILITY, SPELL_AURA_MOD_INVISIBILITY_DETECT, SPELL_AURA_MOD_STEALTH,
+    SPELL_AURA_MOD_STEALTH_DETECT, SPELL_AURA_MOD_STEALTH_LEVEL,
+};
+use wow_entities::UnitVisibilityAuraSyncInputLikeCpp;
 use wow_packet::packets::movement::MoveSetFlag;
+
+/// C++ `AuraType::SPELL_AURA_DETECT_STEALTH` (`SpellAuraDefines.h:299`, `Object.cpp:1704`).
+const SPELL_AURA_DETECT_STEALTH_LIKE_CPP: i32 = 228;
 
 use super::wotlk_aura_effects::{
     WotlkAuraEffectSummaryLikeCpp, resolve_spell_effects_for_wotlk_aura,
 };
 use crate::SpellExecutionHostLikeCpp;
+
+fn observe_visibility_aura_effect_like_cpp(
+    vis: &mut UnitVisibilityAuraSyncInputLikeCpp,
+    effect: &wow_data::SpellEffectInfo,
+) {
+    let Ok(aura_type) = usize::try_from(effect.effect_misc_value_1) else {
+        return;
+    };
+    if aura_type >= vis.invisibility.len() {
+        return;
+    }
+    let bit = 1_u64 << aura_type;
+    let amount = effect.calc_value_no_caster_like_cpp();
+    match effect.effect_aura {
+        SPELL_AURA_MOD_STEALTH => {
+            vis.stealth_flags |= bit;
+            vis.stealth[aura_type] = vis.stealth[aura_type].saturating_add(amount);
+        }
+        SPELL_AURA_MOD_STEALTH_LEVEL => {
+            // C++ `HandleModStealthLevel` (`SpellAuraEffects.cpp:1640-1656`): modifies stealth
+            // strength without setting `stealth_flags`.
+            vis.stealth[aura_type] = vis.stealth[aura_type].saturating_add(amount);
+        }
+        SPELL_AURA_MOD_STEALTH_DETECT => {
+            vis.stealth_detect[aura_type] = vis.stealth_detect[aura_type].saturating_add(amount);
+        }
+        SPELL_AURA_DETECT_STEALTH_LIKE_CPP => {
+            // C++ `Object.cpp:1704`: unconditional detection for matching stealth type.
+            vis.stealth_detect_unconditional_flags |= bit;
+        }
+        SPELL_AURA_MOD_INVISIBILITY => {
+            vis.invisibility_flags |= bit;
+            vis.invisibility[aura_type] = vis.invisibility[aura_type].saturating_add(amount);
+        }
+        SPELL_AURA_MOD_INVISIBILITY_DETECT => {
+            vis.invisibility_detect_flags |= bit;
+            vis.invisibility_detect[aura_type] =
+                vis.invisibility_detect[aura_type].saturating_add(amount);
+        }
+        _ => {}
+    }
+}
+
+fn compute_player_visibility_aura_sync_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+) -> UnitVisibilityAuraSyncInputLikeCpp {
+    let mut vis = UnitVisibilityAuraSyncInputLikeCpp::default();
+    let hub = host.hub_ref();
+    let Some(store) = hub.catalogs.spell_store() else {
+        return vis;
+    };
+    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+    let Some(auras) = hub.resolved_player_visible_auras_like_cpp() else {
+        return vis;
+    };
+    for aura in auras.values() {
+        if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
+            store,
+            aura.spell_id,
+            aura.difficulty_id,
+            difficulties,
+        ) {
+            for eff in effects {
+                if 1u32
+                    .checked_shl(eff.effect_index)
+                    .is_none_or(|bit| aura.effect_mask & bit == 0)
+                {
+                    continue;
+                }
+                observe_visibility_aura_effect_like_cpp(&mut vis, eff);
+            }
+        }
+    }
+    vis
+}
 
 const AURA_EXTENDED_UNIT_FLAGS_MASK: UnitFlags = UnitFlags::DISARMED
     .union(UnitFlags::NON_ATTACKABLE_2)
@@ -42,8 +125,9 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
     else {
         return;
     };
+    let vis_input = compute_player_visibility_aura_sync_like_cpp(host);
 
-    let Some((mover_guid, flag_packets)) = host.core().mutate_canonical_player_like_cpp(|player| {
+    let Some((mover_guid, flag_packets, vis_changed)) = host.core().mutate_canonical_player_like_cpp(|player| {
         let mover_guid = player.guid();
         let unit = player.unit_mut();
 
@@ -115,7 +199,8 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         if next_mov != prev_mov {
             unit.set_movement_flags_like_cpp(next_mov);
         }
-        (mover_guid, packets)
+        let vis_changed = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
+        (mover_guid, packets, vis_changed)
     }) else {
         return;
     };
@@ -128,6 +213,9 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         }
         .to_bytes();
         host.core().send_raw_packet(&bytes);
+    }
+    if vis_changed {
+        crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
     }
 }
 
@@ -151,6 +239,7 @@ pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         .core_mut()
         .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
             let mut summary = WotlkAuraEffectSummaryLikeCpp::default();
+            let mut vis_input = UnitVisibilityAuraSyncInputLikeCpp::default();
             for applied in &creature.unit().subsystems().auras.applied_auras {
                 let spell_id = applied.spell_id as i32;
                 if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
@@ -164,10 +253,12 @@ pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                             continue;
                         }
                         summary.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
+                        observe_visibility_aura_effect_like_cpp(&mut vis_input, eff);
                     }
                 }
             }
             let unit = creature.unit_mut();
+            let _ = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
             let f1 = unit.unit_flags_like_cpp();
             unit.set_unit_flags_like_cpp(
                 (f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags,

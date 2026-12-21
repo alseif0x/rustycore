@@ -752,6 +752,7 @@ fn can_see_or_detect_unit_like_cpp_applies_ghost_despawn_and_always_detectable_g
                 distance_allowed: true,
                 corpse_visibility: false,
                 player_group_visibility: true,
+                player_group_always_detectable: false,
             },
         ),
         "a non-Player WorldObject cannot receive the Player-group ghost exception"
