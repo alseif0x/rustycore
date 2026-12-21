@@ -64,6 +64,7 @@ mod class_effects;
 mod completion;
 mod deferred_signals;
 mod deferred_signals_items_world;
+mod deferred_signals_scene_object;
 pub use deferred_signals_items_world::{
     PendingInsigniaLootLikeCpp, take_pending_insignia_loots_like_cpp,
 };

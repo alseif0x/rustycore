@@ -490,18 +490,29 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                 }
             }
             other => {
-                if !super::deferred_signals_items_world::consume_batch7_item_world_signal_like_cpp(
-                    host,
-                    item_guid_generator,
-                    creature_spawn_catalogs,
-                    caster_guid,
-                    target_data,
-                    metadata,
-                    player_guid,
-                    other,
-                )
-                .await
-                {
+                let handled =
+                    super::deferred_signals_scene_object::consume_batch7_scene_object_signal_like_cpp(
+                        host,
+                        creature_spawn_catalogs,
+                        caster_guid,
+                        cast_id,
+                        target_data,
+                        player_guid,
+                        &other,
+                    )
+                    .await
+                        || super::deferred_signals_items_world::consume_batch7_item_world_signal_like_cpp(
+                            host,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                            caster_guid,
+                            target_data,
+                            metadata,
+                            player_guid,
+                            other,
+                        )
+                        .await;
+                if !handled {
                     push_spell_batch7_signal_like_cpp(player_guid, other);
                 }
             }

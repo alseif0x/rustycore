@@ -397,6 +397,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 &represented_effect_amounts,
                 true,
             );
+            self.sync_force_weather_phase_like_cpp(spell_id, aura_difficulty_id, effect_mask, true);
         }
         self.sync_vital_trigger_on_apply_phase_like_cpp(
             spell_id,
