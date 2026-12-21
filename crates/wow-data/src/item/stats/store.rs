@@ -11,6 +11,8 @@ pub struct ItemStatsStore {
     sparse_templates: HashMap<u32, ItemSparseTemplateEntry>,
     duration_in_inventory: HashMap<u32, u32>,
     gem_properties: HashMap<u32, u16>,
+    socket_bonuses: HashMap<u32, u16>,
+    page_ids: HashMap<u32, u16>,
     socket_templates: HashMap<u32, ItemSocketTemplateEntry>,
     random_property_templates: HashMap<u32, ItemRandomPropertyTemplateEntry>,
     weapon_templates: HashMap<u32, ItemWeaponTemplateEntry>,
@@ -124,6 +126,8 @@ impl ItemStatsStore {
             sparse_templates: HashMap::new(),
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
@@ -145,6 +149,8 @@ impl ItemStatsStore {
             sparse_templates,
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
@@ -195,6 +201,8 @@ impl ItemStatsStore {
             self.sparse_templates.remove(&item_id);
             self.duration_in_inventory.remove(&item_id);
             self.gem_properties.remove(&item_id);
+            self.socket_bonuses.remove(&item_id);
+            self.page_ids.remove(&item_id);
             self.socket_templates.remove(&item_id);
             self.random_property_templates.remove(&item_id);
             self.weapon_templates.remove(&item_id);
@@ -207,6 +215,19 @@ impl ItemStatsStore {
         gem_properties: impl IntoIterator<Item = (u32, u16)>,
     ) -> Self {
         self.gem_properties = gem_properties.into_iter().collect();
+        self
+    }
+
+    pub fn with_socket_bonuses(
+        mut self,
+        socket_bonuses: impl IntoIterator<Item = (u32, u16)>,
+    ) -> Self {
+        self.socket_bonuses = socket_bonuses.into_iter().collect();
+        self
+    }
+
+    pub fn with_page_ids(mut self, page_ids: impl IntoIterator<Item = (u32, u16)>) -> Self {
+        self.page_ids = page_ids.into_iter().collect();
         self
     }
 
@@ -235,6 +256,8 @@ impl ItemStatsStore {
             sparse_templates: HashMap::new(),
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
@@ -257,6 +280,8 @@ impl ItemStatsStore {
             sparse_templates,
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
@@ -280,6 +305,8 @@ impl ItemStatsStore {
             sparse_templates,
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
@@ -296,6 +323,8 @@ impl ItemStatsStore {
             sparse_templates: HashMap::new(),
             duration_in_inventory: HashMap::new(),
             gem_properties: HashMap::new(),
+            socket_bonuses: HashMap::new(),
+            page_ids: HashMap::new(),
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: weapon_templates.into_iter().collect(),
@@ -319,6 +348,8 @@ impl ItemStatsStore {
         let mut sparse_templates = HashMap::with_capacity(reader.total_count());
         let mut duration_in_inventory = HashMap::with_capacity(reader.total_count());
         let mut gem_properties = HashMap::with_capacity(reader.total_count());
+        let mut socket_bonuses = HashMap::with_capacity(reader.total_count());
+        let mut page_ids = HashMap::with_capacity(reader.total_count());
         let mut socket_templates = HashMap::with_capacity(reader.total_count());
         let mut random_property_templates = HashMap::with_capacity(reader.total_count());
         let mut weapon_templates = HashMap::with_capacity(reader.total_count());
@@ -356,6 +387,8 @@ impl ItemStatsStore {
             let mut max_durability_offset: usize = 0;
             let mut limit_category_offset: usize = 0;
             let mut gem_properties_offset: usize = 0;
+            let mut socket_bonus_offset: usize = 0;
+            let mut page_id_offset: usize = 0;
             let mut required_skill_rank_offset: usize = 0;
             let mut required_skill_offset: usize = 0;
             let mut socket_types_offset: usize = 0;
@@ -437,6 +470,12 @@ impl ItemStatsStore {
                 }
                 if fi == 33 {
                     gem_properties_offset = pos;
+                }
+                if fi == 34 {
+                    socket_bonus_offset = pos;
+                }
+                if fi == 40 {
+                    page_id_offset = pos;
                 }
                 if fi == 43 {
                     required_skill_rank_offset = pos;
@@ -604,6 +643,18 @@ impl ItemStatsStore {
                     },
                 );
                 gem_properties.insert(id, read_u16(record, gem_properties_offset));
+                if socket_bonus_offset + 2 <= record.len() {
+                    let bonus = read_u16(record, socket_bonus_offset);
+                    if bonus != 0 {
+                        socket_bonuses.insert(id, bonus);
+                    }
+                }
+                if page_id_offset + 2 <= record.len() {
+                    let page_id = read_u16(record, page_id_offset);
+                    if page_id != 0 {
+                        page_ids.insert(id, page_id);
+                    }
+                }
                 if required_skill_rank_offset + 2 <= record.len()
                     && required_skill_offset + 2 <= record.len()
                     && socket_types_offset + 3 <= record.len()
@@ -708,6 +759,8 @@ impl ItemStatsStore {
             sparse_templates,
             duration_in_inventory,
             gem_properties,
+            socket_bonuses,
+            page_ids,
             socket_templates,
             random_property_templates,
             weapon_templates,
@@ -723,6 +776,16 @@ impl ItemStatsStore {
     /// C++ `ItemTemplate::GetGemProperties` (`ItemSparseEntry::GemProperties`).
     pub fn gem_properties(&self, item_id: u32) -> Option<u16> {
         self.gem_properties.get(&item_id).copied()
+    }
+
+    /// C++ `ItemTemplate::GetSocketBonus` (`ItemSparseEntry::SocketMatchEnchantmentId`, field 34).
+    pub fn socket_bonus(&self, item_id: u32) -> Option<u16> {
+        self.socket_bonuses.get(&item_id).copied()
+    }
+
+    /// C++ `ItemTemplate::GetPageText` (`ItemSparseEntry::PageID`, field 40).
+    pub fn page_id(&self, item_id: u32) -> Option<u16> {
+        self.page_ids.get(&item_id).copied()
     }
 
     pub fn socket_template(&self, item_id: u32) -> Option<&ItemSocketTemplateEntry> {

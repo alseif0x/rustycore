@@ -169,6 +169,36 @@ pub fn battle_pet_species_entry_like_cpp<H: BattlePetSessionHostLikeCpp>(
     None
 }
 
+/// C++ `BattlePetMgr::GetBattlePetSpeciesBySpell` (`ItemHandler.cpp:1177`).
+pub fn battle_pet_species_by_spell_like_cpp<H: BattlePetSessionHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+) -> Option<wow_data::BattlePetSpeciesEntry> {
+    if spell_id <= 0 {
+        return None;
+    }
+    if let Some(attachment) = host.lifecycle().battle_pet_account_attachment_like_cpp() {
+        return attachment
+            .owner_like_cpp()
+            .species_by_spell_like_cpp(spell_id);
+    }
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if let Some(fixtures) = host.test_fixtures_ref_like_cpp() {
+        return fixtures
+            .pets
+            .battle_pet_test_fixture_like_cpp
+            .battle_pet_species_store
+            .as_ref()
+            .and_then(|store| {
+                store
+                    .values()
+                    .find(|entry| entry.summon_spell_id == spell_id)
+            })
+            .cloned();
+    }
+    None
+}
+
 pub fn battle_pet_xp_per_level_like_cpp<H: BattlePetSessionHostLikeCpp>(
     host: &H,
     level: u16,

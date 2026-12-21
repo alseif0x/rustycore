@@ -114,7 +114,7 @@ fn bank_domain_registration_exact_set_preserves_slot_flag_metadata() {
     let mut builder = crate::session::registry::WorldPacketHandlerRegistryBuilder::new();
     wow_world_inventory::register_bank_handlers_like_cpp(&mut builder).unwrap();
     let registry = builder.build();
-    assert_eq!(registry.len(), 1);
+    assert_eq!(registry.len(), 7);
     let entry = registry.get(ClientOpcodes::ChangeBankBagSlotFlag).unwrap();
     assert_eq!(entry.status, SessionStatus::LoggedIn);
     assert_eq!(entry.processing, PacketProcessing::Inplace);

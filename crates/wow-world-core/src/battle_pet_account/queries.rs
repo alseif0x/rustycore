@@ -15,6 +15,17 @@ impl BattlePetAccountOwnerLikeCpp {
         self.species_store.get(species).cloned()
     }
 
+    /// C++ `BattlePetMgr::GetBattlePetSpeciesBySpell(spellId)`.
+    pub fn species_by_spell_like_cpp(&self, spell_id: i32) -> Option<wow_data::BattlePetSpeciesEntry> {
+        if spell_id <= 0 {
+            return None;
+        }
+        self.species_store
+            .values()
+            .find(|entry| entry.summon_spell_id == spell_id)
+            .cloned()
+    }
+
     pub fn species_has_flag_like_cpp(&self, species: u32, flag: i32) -> bool {
         self.species_store
             .get(species)
