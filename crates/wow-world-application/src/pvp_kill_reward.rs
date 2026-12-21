@@ -664,6 +664,30 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                 hit.final_damage,
             );
         }
+        // C++ `Unit::DealDamage` (`Unit.cpp:916-925`): `attacker != victim`, capped at pre-hit HP.
+        if target_guid != player_guid {
+            let effective_damage = u64::from(hit.final_damage).min(hit.pre_hit_health);
+            if effective_damage > 0 {
+                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                    effective_damage,
+                    true,
+                );
+            }
+        }
+    }
+
+    // C++ `Spell::DoSpellHitOnUnit` (`Spell.cpp:3105`): award `BeSpellTarget` (`28`) to the
+    // hit player strictly on a resolved hit (never on miss/immune/reflect).
+    if let Some(sid) = spell_id
+        && sid > 0
+    {
+        let _ = host.hub_ref().update_remote_player_criteria_with_asset_like_cpp(
+            target_guid,
+            wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
+            sid as u32,
+            1,
+        );
     }
 
     if let Some(spell_id) = spell_id {

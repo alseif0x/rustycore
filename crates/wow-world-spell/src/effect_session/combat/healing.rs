@@ -131,6 +131,14 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
                 .send_player_health_values_update_like_cpp(player_guid, u64::from(healed));
         }
         forward_heal_threat_like_cpp(host, spell_id, healer_guid, target_guid, effective_heal);
+        // C++ `Unit::DealHeal` (`Unit.cpp:6337-6338`): actual health gain only (no overheal).
+        if healer_guid == player_guid && effective_heal > 0 {
+            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+                u64::from(effective_heal),
+                true,
+            );
+        }
         return Ok(());
     }
 
@@ -176,6 +184,14 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         return Ok(());
     };
     forward_heal_threat_like_cpp(host, spell_id, healer_guid, target_guid, effective_heal);
+    // C++ `Unit::DealHeal` (`Unit.cpp:6337-6338`): actual health gain only (no overheal).
+    if healer_guid == player_guid && effective_heal > 0 {
+        let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+            u64::from(effective_heal),
+            false,
+        );
+    }
     publish_heal_spell_log_with_crit_like_cpp(
         host,
         spell_id,

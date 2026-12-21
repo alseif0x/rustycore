@@ -306,16 +306,34 @@ pub async fn kill_player_like_cpp<H: CorpseHostLikeCpp>(
     // C++ `Player::KillPlayer` roots before changing JUST_DIED to CORPSE.
     host.hub_mut().set_player_rooted_like_cpp(true);
     stop_mirror_timers_like_cpp(host);
-    let changed = host.core().with_owned_player_mut_like_cpp(|player| {
+    let was_just_died = host.core().with_owned_player_mut_like_cpp(|player| {
+        let was_just_died = player.unit().death_state() == wow_constants::DeathState::JustDied;
         player
             .unit_mut()
             .set_death_state(wow_constants::DeathState::Corpse);
+        was_just_died
     });
-    if changed.is_none()
+    if was_just_died.is_none()
         || host.finish_player_non_alive_state_like_cpp().is_err()
         || !crate::recovery_fences::owner_is_current(host, owner)
     {
         return false;
+    }
+    if was_just_died == Some(true) {
+        // C++ `Player::setDeathState(JUST_DIED)` (`Player.cpp:1186-1187`):
+        // fires `DieOnMap` (`16`, exact map ID including map `0`) and `DieAnywhere` (`17`)
+        // once per death transition outside map/entity locks.
+        let map_id = u32::from(host.core().player_map_id_like_cpp());
+        let hub = host.hub_ref();
+        let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::DieOnMap,
+            map_id,
+            1,
+        );
+        let _ = hub.update_achievement_criteria_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::DieAnywhere,
+            1,
+        );
     }
     let changed = host.core().with_owned_player_mut_like_cpp(|player| {
         let object = player.unit_mut().world_mut().object_mut();

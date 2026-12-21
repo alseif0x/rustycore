@@ -43,6 +43,8 @@ const ACHIEVEMENT_FACTION_HORDE_LIKE_CPP: i8 = 0;
 const ACHIEVEMENT_FACTION_ALLIANCE_LIKE_CPP: i8 = 1;
 /// C++ `CriteriaFlags::ResetOnStart` (`DBCEnums.h:454`).
 const CRITERIA_FLAG_RESET_ON_START_LIKE_CPP: i32 = 0x02;
+/// C++ `CriteriaFailEvent::LeaveBattleground` (`DBCEnums.h:414`).
+pub const CRITERIA_FAIL_EVENT_LEAVE_BATTLEGROUND_LIKE_CPP: u8 = 3;
 /// C++ `CriteriaFlagsCu` (`CriteriaHandler.h:47-51`).
 pub const CRITERIA_FLAG_CU_PLAYER_LIKE_CPP: u8 = 0x01;
 pub const CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP: u8 = 0x02;
@@ -80,6 +82,17 @@ impl CriteriaTreeOperatorLikeCpp {
             _ => None,
         }
     }
+}
+
+/// Additional evaluation filters for [`CriteriaTreeCatalogLikeCpp::evaluate_event_on_player_with_options_like_cpp`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CriteriaEventEvalOptionsLikeCpp {
+    /// Optional criterion ID to skip (e.g. `LOOT_MONEY_CRITERION = 4093` when already applied).
+    pub exclude_criteria_id: Option<u32>,
+    /// C++ `referencePlayer->InBattleground()` (`CriteriaHandler.cpp:1572`).
+    pub in_battleground: bool,
+    /// C++ `ref && ref->GetTypeId() == TYPEID_PLAYER` (`CriteriaHandler.cpp:1576`).
+    pub target_is_player: bool,
 }
 
 /// Canonical `Criteria.db2` row projection (`CriteriaEntry`).
@@ -600,6 +613,35 @@ impl CriteriaTreeCatalogLikeCpp {
         now_secs: u64,
         exclude_criteria_id: Option<u32>,
     ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        self.evaluate_event_on_player_with_options_like_cpp(
+            player,
+            criteria_type,
+            asset,
+            value,
+            mode,
+            is_alliance,
+            now_secs,
+            CriteriaEventEvalOptionsLikeCpp {
+                exclude_criteria_id,
+                ..Default::default()
+            },
+        )
+    }
+
+    /// Evaluate a gameplay criteria event against canonical `Player` achievement state with
+    /// explicit C++ `AdditionalRequirementsSatisfied` context (`CriteriaHandler.cpp:1400-1662`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_event_on_player_with_options_like_cpp(
+        &self,
+        player: &mut Player,
+        criteria_type: CriteriaTypeLikeCpp,
+        asset: u32,
+        value: u64,
+        mode: CriteriaProgressModeLikeCpp,
+        is_alliance: bool,
+        now_secs: u64,
+        options: CriteriaEventEvalOptionsLikeCpp,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
         let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
         let mut queue: Vec<(CriteriaTypeLikeCpp, u32, u64, CriteriaProgressModeLikeCpp)> =
             vec![(criteria_type, asset, value, mode)];
@@ -607,12 +649,15 @@ impl CriteriaTreeCatalogLikeCpp {
 
         while let Some((ctype, ev_asset, ev_val, ev_mode)) = queue.pop() {
             let mut matched_ids: Vec<u32> = Vec::new();
-            // C++ `CriteriaHandler.cpp:1590-1658`: exact-asset criteria types require a
-            // matching non-zero asset (no `asset == 0` wildcard).
+            // C++ `CriteriaHandler.cpp:1410-1658`: exact non-zero asset criteria types require
+            // a matching non-zero asset (no `asset == 0` wildcard).
             let exact_nonzero_asset = matches!(
                 ctype,
-                CriteriaTypeLikeCpp::CompleteQuestsInZone
+                CriteriaTypeLikeCpp::KillCreature
+                    | CriteriaTypeLikeCpp::CompleteQuestsInZone
                     | CriteriaTypeLikeCpp::CompleteQuest
+                    | CriteriaTypeLikeCpp::BeSpellTarget
+                    | CriteriaTypeLikeCpp::CastSpell
                     | CriteriaTypeLikeCpp::PVPKillInArea
                     | CriteriaTypeLikeCpp::WinArena
                     | CriteriaTypeLikeCpp::EarnTeamArenaRating
@@ -624,6 +669,9 @@ impl CriteriaTreeCatalogLikeCpp {
                     | CriteriaTypeLikeCpp::DefeatDungeonEncounter
                     | CriteriaTypeLikeCpp::DefeatDungeonEncounterWhileEligibleForLoot
             );
+            // C++ `CriteriaHandler.cpp:1406-1408`: `DieOnMap` compares `Asset.MapID == mapId`
+            // exactly without wildcard `0`, while `mapId == 0` (Eastern Kingdoms) is a valid map.
+            let exact_asset_allow_zero = matches!(ctype, CriteriaTypeLikeCpp::DieOnMap);
             if exact_nonzero_asset && ev_asset == 0 {
                 continue;
             }
@@ -633,6 +681,7 @@ impl CriteriaTreeCatalogLikeCpp {
             // Asset == 0 acts as wildcard ("any") when ev_asset != 0 (except exact-asset types above).
             if ev_asset != 0
                 && !exact_nonzero_asset
+                && !exact_asset_allow_zero
                 && let Some(wild) = self.criteria_by_type_asset.get(&(ctype as u16, 0))
             {
                 matched_ids.extend_from_slice(wild);
@@ -643,7 +692,19 @@ impl CriteriaTreeCatalogLikeCpp {
 
             let mut candidate_roots: Vec<u32> = Vec::new();
             for criteria_id in matched_ids {
-                if exclude_criteria_id == Some(criteria_id) {
+                if options.exclude_criteria_id == Some(criteria_id) {
+                    continue;
+                }
+                // C++ `CriteriaHandler.cpp:1565-1579`: BG-scoped DamageDealt / HealingDone
+                // criteria (`FailEvent == LeaveBattleground`) require `InBattleground()` and
+                // a player target.
+                if matches!(
+                    ctype,
+                    CriteriaTypeLikeCpp::DamageDealt | CriteriaTypeLikeCpp::HealingDone
+                ) && self.criteria.get(&criteria_id).is_some_and(|entry| {
+                    entry.fail_event == CRITERIA_FAIL_EVENT_LEAVE_BATTLEGROUND_LIKE_CPP
+                }) && (!options.in_battleground || !options.target_is_player)
+                {
                     continue;
                 }
                 // C++ `CriteriaMgr::LoadCriteriaList` (`CriteriaHandler.cpp:4170-4174`):

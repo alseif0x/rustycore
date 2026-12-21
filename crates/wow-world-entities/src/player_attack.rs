@@ -76,7 +76,14 @@ pub fn handle_apply_player_melee_result_like_cpp_command_like_cpp<H: WorldEntiti
     // verbatim (#1263 F6-8E); the
     // constants and field order are what make the bytes identical.
     if let Some(victim_guid) = command.victim_guid {
+        let mut effective_damage_total: u64 = 0;
         for swing in &command.swings {
+            if victim_guid != command.attacker_guid && swing.damage > 0 {
+                // C++ `Unit::DealDamage` (`Unit.cpp:925`): cap at pre-hit health (`damage - overkill`).
+                let overkill = u32::try_from(swing.over_damage.max(0)).unwrap_or(0);
+                effective_damage_total = effective_damage_total
+                    .saturating_add(u64::from(swing.damage.saturating_sub(overkill)));
+            }
             crate::melee_publication::publish_hit(
                 host.hub_ref(),
                 (command.map_id, command.instance_id),
@@ -92,6 +99,13 @@ pub fn handle_apply_player_melee_result_like_cpp_command_like_cpp<H: WorldEntiti
                     victim_state: swing.victim_state,
                     school_mask: 1,
                 },
+            );
+        }
+        if effective_damage_total > 0 {
+            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                effective_damage_total,
+                victim_guid.is_player(),
             );
         }
     }

@@ -351,6 +351,15 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                 triggered: metadata.trigger_cast_flags_like_cpp != 0,
             });
         }
+        // C++ `Spell::cast` (`Spell.cpp:3813`): fire `CriteriaType::CastSpell` (`29`) once per
+        // cast launch (outside delayed-impact reentry).
+        if caster_guid == player_guid && spell_id > 0 {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CastSpell,
+                spell_id as u32,
+                1,
+            );
+        }
 
         // C++ `Spell::cast` (`Spell.cpp:3854-3868`): projectile/delayed spells
         // enter `SPELL_STATE_DELAYED` after `SendSpellGo`, `TakeCastItem`, and
@@ -480,6 +489,43 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         effect_route_context,
     )?;
 
+    // C++ `Spell::DoSpellHitOnUnit` (`Spell.cpp:3105`): fire `CriteriaType::BeSpellTarget` (`28`)
+    // at spell impact. Remote hostile direct-damage spells award `BeSpellTarget` inside
+    // `apply_pvp_spell_damage_and_kill_like_cpp` strictly on resolved `Hit` (never on miss/immune).
+    if spell_id > 0 {
+        let effective_hit_target = if target_guid.is_empty() && caster_guid == player_guid {
+            player_guid
+        } else {
+            target_guid
+        };
+        if effective_hit_target == player_guid {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
+                spell_id as u32,
+                1,
+            );
+        } else if effective_hit_target.is_player() {
+            let has_pvp_damage_effect = if spell_info.effects().is_empty() {
+                is_direct_pvp_damage_effect_like_cpp(effect_type)
+            } else {
+                spell_info
+                    .effects()
+                    .iter()
+                    .any(|eff| is_direct_pvp_damage_effect_like_cpp(eff.effect))
+            };
+            if !has_pvp_damage_effect {
+                let _ = host
+                    .hub_ref()
+                    .update_remote_player_criteria_with_asset_like_cpp(
+                        effective_hit_target,
+                        wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
+                        spell_id as u32,
+                        1,
+                    );
+            }
+        }
+    }
+
     if deferred_server_normal_cast_item_use && !take_server_normal_cast_item_before_effects {
         metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
     }
@@ -587,6 +633,20 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
     .await;
 
     Ok(())
+}
+
+fn is_direct_pvp_damage_effect_like_cpp(effect: u32) -> bool {
+    use wow_data::spell::spell_effect_types as et;
+    matches!(
+        effect,
+        et::SPELL_EFFECT_SCHOOL_DAMAGE
+            | et::SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
+            | et::SPELL_EFFECT_WEAPON_DAMAGE
+            | et::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE
+            | et::SPELL_EFFECT_NORMALIZED_WEAPON_DMG
+            | et::SPELL_EFFECT_HEALTH_LEECH
+            | et::SPELL_EFFECT_POWER_BURN
+    )
 }
 
 fn server_normal_pre_go_failure_publication_like_cpp(
