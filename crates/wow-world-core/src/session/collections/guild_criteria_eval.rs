@@ -159,6 +159,125 @@ pub fn evaluate_event_on_guild_like_cpp(
     outcome
 }
 
+/// Evaluate one guild-scoped gameplay criteria event for the session's current player
+/// (`GuildAchievementMgr::UpdateCriteria`, `AchievementMgr.cpp:925-1015`), strictly
+/// outside `GuildRegistry` and canonical `MapManager` locks, and deliver
+/// `SMSG_GUILD_CRITERIA_UPDATE` / `SMSG_GUILD_ACHIEVEMENT_EARNED` over the Realm channel.
+pub fn evaluate_session_guild_criteria_like_cpp(
+    core: &crate::session::SessionCore,
+    criteria_type: CriteriaTypeLikeCpp,
+    asset: u32,
+    value: u64,
+) -> GuildCriteriaEvaluationOutcomeLikeCpp {
+    use wow_core::guid::HighGuid;
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::misc::{
+        GuildAchievementEarned, GuildCriteriaProgress, GuildCriteriaUpdate,
+    };
+
+    if value == 0
+        || core.account_state.cannot_earn_achievements
+        || core.player_is_game_master_canonical_like_cpp() != Some(false)
+    {
+        return GuildCriteriaEvaluationOutcomeLikeCpp::default();
+    }
+    let (Some(catalog), Some(guild_registry), Some(actor_guid)) = (
+        core.directory.criteria_tree_catalog.as_ref(),
+        core.directory.guild_registry.as_ref(),
+        core.player_guid(),
+    ) else {
+        return GuildCriteriaEvaluationOutcomeLikeCpp::default();
+    };
+    let Some((guild_id, online_members)) = guild_registry
+        .get_by_player(&actor_guid)
+        .map(|guild| (guild.id, guild.online_member_guids()))
+    else {
+        return GuildCriteriaEvaluationOutcomeLikeCpp::default();
+    };
+    let is_alliance = core
+        .with_owned_player_like_cpp(|player| {
+            matches!(
+                player.unit().data().race,
+                1 | 3 | 4 | 7 | 11 | 22 | 25 | 29 | 30 | 32 | 34 | 37 | 52
+            )
+        })
+        .unwrap_or(false);
+    let actor_low = u64::try_from(actor_guid.counter()).unwrap_or(0);
+    let eligible_lows = if actor_low != 0 {
+        vec![actor_low]
+    } else {
+        Vec::new()
+    };
+    let now_secs = crate::session::connection_identity::unix_now().max(0) as u64;
+    let now_i64 = now_secs.min(i64::MAX as u64) as i64;
+    let realm_id = actor_guid.realm_id();
+    let registry = super::guild_achievement_registry::global_guild_achievement_registry_like_cpp();
+    let Some(outcome) = registry.with_guild_state_mut_like_cpp(guild_id, realm_id, |state| {
+        evaluate_event_on_guild_like_cpp(
+            catalog,
+            state,
+            criteria_type,
+            asset,
+            value,
+            CriteriaProgressModeLikeCpp::Accumulate,
+            actor_guid,
+            &eligible_lows,
+            is_alliance,
+            now_secs,
+        )
+    }) else {
+        return GuildCriteriaEvaluationOutcomeLikeCpp::default();
+    };
+    if outcome.criteria_updated.is_empty() && outcome.achievements_earned.is_empty() {
+        return outcome;
+    }
+
+    let tz_offset = core.account_state.timezone_offset_minutes;
+    let packed_date = wow_core::pack_session_wow_time(now_i64, tz_offset);
+    for &(criteria_id, quantity, completed_guid_low) in &outcome.criteria_updated {
+        let tracking = registry.guild_members_tracking_criteria_like_cpp(criteria_id, &online_members);
+        if tracking.is_empty() {
+            continue;
+        }
+        let player_guid = if completed_guid_low == 0 {
+            ObjectGuid::EMPTY
+        } else {
+            ObjectGuid::create_player(realm_id, completed_guid_low as i64)
+        };
+        let bytes = GuildCriteriaUpdate {
+            progress: vec![GuildCriteriaProgress {
+                criteria_id: criteria_id as i32,
+                date_created: 0,
+                date_started: 0,
+                packed_date_updated: packed_date,
+                quantity,
+                player_guid,
+                unused_10_1_5: 0,
+                flags: 0,
+            }],
+        }
+        .to_bytes();
+        let _ = crate::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+            core, &tracking, &bytes,
+        );
+    }
+    let guild_guid = ObjectGuid::create_guild(HighGuid::Guild, realm_id, guild_id as i64);
+    for &achievement_id in &outcome.achievements_earned {
+        let bytes = GuildAchievementEarned {
+            guild_guid,
+            achievement_id,
+            packed_time_earned: packed_date,
+        }
+        .to_bytes();
+        let _ = crate::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+            core,
+            &online_members,
+            &bytes,
+        );
+    }
+    outcome
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

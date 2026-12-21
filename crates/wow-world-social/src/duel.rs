@@ -14,6 +14,96 @@ use wow_world_core::session::{HubMut, HubRef, mailbox::SessionCommand};
 /// C++ `DUEL_COUNTDOWN` before `SMSG_DUEL_COUNTDOWN`.
 pub const DUEL_COUNTDOWN_MS_LIKE_CPP: u32 = 3000;
 
+/// Award C++ 3.4.3 `CriteriaType::WinDuel` (`76`) to `winner_guid` and
+/// `CriteriaType::LoseDuel` (`77`) to `loser_guid` upon `DUEL_WON` (`Player.cpp:7588-7590`).
+///
+/// Lock discipline: mutates canonical `Player` achievement state under the short map lock
+/// and delivers `SMSG_CRITERIA_UPDATE` / `SMSG_ACHIEVEMENT_EARNED` strictly outside locks.
+pub fn award_duel_won_criteria_like_cpp(
+    hub: HubRef<'_>,
+    winner_guid: ObjectGuid,
+    loser_guid: ObjectGuid,
+) {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::misc::{
+        AchievementEarned, AchievementProgress, CriteriaUpdate, EarnedAchievement,
+    };
+    use wow_world_core::session::{CriteriaProgressModeLikeCpp, CriteriaTypeLikeCpp};
+
+    let local_guid = hub.core.player_guid();
+    let award_one = |target_guid: ObjectGuid, ctype: CriteriaTypeLikeCpp| {
+        if target_guid.is_empty() {
+            return;
+        }
+        if local_guid == Some(target_guid) {
+            let _ = hub.update_achievement_criteria_like_cpp(ctype, 1);
+            return;
+        }
+        let Some(catalog) = hub.core.directory.criteria_tree_catalog.as_ref() else {
+            return;
+        };
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let outcome = hub
+            .core
+            .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
+                if player.is_game_master_like_cpp() {
+                    return Default::default();
+                }
+                let is_alliance = matches!(
+                    player.unit().data().race,
+                    1 | 3 | 4 | 7 | 11 | 22 | 25 | 29 | 30 | 32 | 34 | 37 | 52
+                );
+                catalog.evaluate_event_on_player_like_cpp(
+                    player,
+                    ctype,
+                    0,
+                    1,
+                    CriteriaProgressModeLikeCpp::Accumulate,
+                    is_alliance,
+                    now_secs,
+                )
+            })
+            .unwrap_or_default();
+        if outcome.criteria_updated.is_empty() && outcome.achievements_earned.is_empty() {
+            return;
+        }
+        let offset = hub.core.account_state.timezone_offset_minutes;
+        let packed_date = wow_core::pack_session_wow_time(now_secs as i64, offset);
+        for &(criteria_id, quantity) in &outcome.criteria_updated {
+            let pkt = CriteriaUpdate(AchievementProgress {
+                id: criteria_id,
+                player: target_guid,
+                quantity,
+                packed_date,
+            });
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                hub.core,
+                target_guid,
+                pkt.to_bytes(),
+            );
+        }
+        let realm = hub.core.virtual_realm_address();
+        for &achievement_id in &outcome.achievements_earned {
+            let pkt = AchievementEarned(EarnedAchievement {
+                id: achievement_id,
+                packed_date,
+                owner: target_guid,
+                realm,
+            });
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                hub.core,
+                target_guid,
+                pkt.to_bytes(),
+            );
+        }
+    };
+
+    award_one(winner_guid, CriteriaTypeLikeCpp::WinDuel);
+    award_one(loser_guid, CriteriaTypeLikeCpp::LoseDuel);
+}
+
 impl SessionSocialLimits {
     pub fn canonical_player_duel_in_progress_like_cpp(
         &self,
@@ -190,8 +280,9 @@ impl SessionSocialLimits {
         }
 
         let opponent_guid = duel.opponent;
+        let was_in_progress = duel.state == wow_entities::PlayerDuelStateLikeCpp::InProgress;
         #[cfg(any(test, feature = "test-fixtures"))]
-        let outcome = if duel.state == wow_entities::PlayerDuelStateLikeCpp::InProgress {
+        let outcome = if was_in_progress {
             RepresentedDuelCancelOutcomeLikeCpp::Surrendered
         } else {
             RepresentedDuelCancelOutcomeLikeCpp::Interrupted
@@ -202,6 +293,9 @@ impl SessionSocialLimits {
 
         self.clear_represented_duel_like_cpp(hub, player_guid);
         self.clear_represented_duel_like_cpp(hub, opponent_guid);
+        if was_in_progress {
+            award_duel_won_criteria_like_cpp(hub.shared(), opponent_guid, player_guid);
+        }
         #[cfg(any(test, feature = "test-fixtures"))]
         self.duel_test_fixture_like_cpp
             .represented_duel_cancels_like_cpp

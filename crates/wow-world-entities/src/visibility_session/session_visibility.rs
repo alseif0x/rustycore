@@ -214,9 +214,14 @@ pub fn visible_other_players_from_registry_like_cpp<H: VisibilitySessionHostLike
                         .vehicle
                         .vehicle_guid
                         .is_none_or(|vehicle| committed_visible.contains(&vehicle));
+                    let dueling_opponent = target.duel_info_like_cpp().is_some_and(|duel| {
+                        duel.state != wow_entities::PlayerDuelStateLikeCpp::Challenged
+                            && duel.opponent == viewer.guid()
+                    });
                     let context = wow_entities::UnitVisibilityContext {
                         distance_allowed: context.distance_allowed && vehicle_visible,
                         player_group_visibility: group_visible,
+                        player_group_always_detectable: group_visible && !dueling_opponent,
                         ..context
                     };
                     viewer

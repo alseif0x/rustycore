@@ -122,6 +122,13 @@ pub enum CriteriaTypeLikeCpp {
     HonorableKills = 113,
     /// C++ `CriteriaType::CompletedLFGDungeonWithStrangers` (`DBCEnums.h:584`, `LFGMgr.cpp:1544`).
     CompletedLFGDungeonWithStrangers = 119,
+    /// C++ `CriteriaType::CompleteQuestsCountForGuild` (`DBCEnums.h:599`).
+    /// Contract note: TrinityCore 3.4.3 lists `134`/`135` as `FIXME: not triggered in code`;
+    /// RustyCore triggers them strictly under `CRITERIA_FLAG_CU_GUILD` via `GuildAchievementMgr`.
+    CompleteQuestsCountForGuild = 134,
+    /// C++ `CriteriaType::HonorableKillsForGuild` (`DBCEnums.h:600`).
+    /// Contract note: see [`Self::CompleteQuestsCountForGuild`].
+    HonorableKillsForGuild = 135,
     DefeatDungeonEncounter = 165,
 }
 
@@ -178,6 +185,8 @@ impl CriteriaTypeLikeCpp {
             97 => Some(Self::DefeatDungeonEncounterWhileEligibleForLoot),
             113 => Some(Self::HonorableKills),
             119 => Some(Self::CompletedLFGDungeonWithStrangers),
+            134 => Some(Self::CompleteQuestsCountForGuild),
+            135 => Some(Self::HonorableKillsForGuild),
             165 => Some(Self::DefeatDungeonEncounter),
             _ => None,
         }
@@ -291,6 +300,25 @@ pub fn update_achievement_criteria_with_asset_canonical_like_cpp(
     value: u64,
 ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
     let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
+    if matches!(
+        criteria_type,
+        CriteriaTypeLikeCpp::CompleteQuestsCountForGuild
+            | CriteriaTypeLikeCpp::HonorableKillsForGuild
+    ) {
+        let guild_out = super::guild_criteria_eval::evaluate_session_guild_criteria_like_cpp(
+            core,
+            criteria_type,
+            asset,
+            value,
+        );
+        outcome.criteria_updated = guild_out
+            .criteria_updated
+            .into_iter()
+            .map(|(cid, qty, _)| (cid, qty))
+            .collect();
+        outcome.achievements_earned = guild_out.achievements_earned;
+        return outcome;
+    }
     if core.account_state.cannot_earn_achievements
         || core.player_is_game_master_canonical_like_cpp() != Some(false)
         || value == 0
@@ -450,6 +478,26 @@ impl HubRef<'_> {
         asset: u32,
         value: u64,
     ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        if matches!(
+            criteria_type,
+            CriteriaTypeLikeCpp::CompleteQuestsCountForGuild
+                | CriteriaTypeLikeCpp::HonorableKillsForGuild
+        ) {
+            let guild_out = super::guild_criteria_eval::evaluate_session_guild_criteria_like_cpp(
+                self.core,
+                criteria_type,
+                asset,
+                value,
+            );
+            return AchievementCriteriaUpdateOutcomeLikeCpp {
+                criteria_updated: guild_out
+                    .criteria_updated
+                    .into_iter()
+                    .map(|(cid, qty, _)| (cid, qty))
+                    .collect(),
+                achievements_earned: guild_out.achievements_earned,
+            };
+        }
         if !self.can_earn_loot_money_criteria() || value == 0 {
             return AchievementCriteriaUpdateOutcomeLikeCpp::default();
         }
@@ -590,6 +638,70 @@ impl HubRef<'_> {
         }
         self.update_pvp_kill_in_area_criteria_like_cpp(killer_area_id, killer_zone_id);
         let _ = self.update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::KillPlayer, 1);
+        let _ = self
+            .update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::HonorableKillsForGuild, 1);
+    }
+
+    /// Evaluate `CriteriaType::MoneyLootedFromCreatures` (`67`, `LootHandler.cpp:178,192`)
+    /// across the DB2 `CriteriaTreeCatalogLikeCpp`, optionally skipping
+    /// `LOOT_MONEY_CRITERION` (`4093`) when the dedicated durable loot-money path already
+    /// applied it (preventing double-counting).
+    pub fn update_loot_money_extra_criteria_like_cpp(
+        &self,
+        copper_delta: u64,
+        skip_legacy_4093: bool,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        if !self.can_earn_loot_money_criteria() || copper_delta == 0 {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
+        let (Some(catalog), Some(guid)) = (
+            self.core.directory.criteria_tree_catalog.as_ref(),
+            self.core.player_guid(),
+        ) else {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        };
+        let exclude = skip_legacy_4093.then_some(wow_persistence::LOOT_MONEY_CRITERION);
+        let now_secs = unix_now().max(0) as u64;
+        let outcome = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                let is_alliance = player_is_alliance_race_like_cpp(player.unit().data().race);
+                catalog.evaluate_event_on_player_excluding_criteria_like_cpp(
+                    player,
+                    CriteriaTypeLikeCpp::MoneyLootedFromCreatures,
+                    0,
+                    copper_delta,
+                    CriteriaProgressModeLikeCpp::Accumulate,
+                    is_alliance,
+                    now_secs,
+                    exclude,
+                )
+            })
+            .unwrap_or_default();
+        if !outcome.criteria_updated.is_empty() || !outcome.achievements_earned.is_empty() {
+            let offset = self.core.account_state.timezone_offset_minutes;
+            let packed_date = pack_session_wow_time(now_secs as i64, offset);
+            for &(criteria_id, quantity) in &outcome.criteria_updated {
+                self.core.send_packet(&CriteriaUpdate(AchievementProgress {
+                    id: criteria_id,
+                    player: guid,
+                    quantity,
+                    packed_date,
+                }));
+            }
+            let realm = self.core.virtual_realm_address();
+            for &achievement_id in &outcome.achievements_earned {
+                let award = EarnedAchievement {
+                    id: achievement_id,
+                    packed_date,
+                    owner: guid,
+                    realm,
+                };
+                self.core.send_packet(&AchievementEarned(award));
+                self.broadcast_achievement_award_like_cpp(guid, award, now_secs);
+            }
+        }
+        outcome
     }
 
     /// C++ `Player::RewardHonor` honorable-kill progression (`Player.cpp:6604-6630`):

@@ -174,6 +174,12 @@ pub fn stage_player_money_change_like_cpp<H: VendorSessionHostLikeCpp>(
     }
     if old_money != new_money {
         host.enqueue_represented_quest_objective_money_changed_like_cpp(old_money, new_money);
+        if new_money > old_money {
+            let _ = host.hub_ref().update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::MostMoneyOwned,
+                new_money,
+            );
+        }
     }
     true
 }

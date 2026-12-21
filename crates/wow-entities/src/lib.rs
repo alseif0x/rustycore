@@ -406,7 +406,8 @@ pub use unit::{
     UnitAttackContextLikeCpp, UnitAttackStartOutcome, UnitAttackStopOutcome, UnitDataUpdate,
     UnitDataValues, UnitHealthRegenInputLikeCpp, UnitPowerRegenInputLikeCpp,
     UnitPowerRegenOutcomeLikeCpp, UnitPowerRegenStateLikeCpp, UnitRemoveFromWorldOutcomeLikeCpp,
-    UnitSharedVisionSetWorldObjectRequestLikeCpp, UnitValuesUpdate, UnitVisibilityContext,
+    UnitSharedVisionSetWorldObjectRequestLikeCpp, UnitValuesUpdate,
+    UnitVisibilityAuraSyncInputLikeCpp, UnitVisibilityContext,
     UnitVisibilityDetectionStateLikeCpp, represented_power_type_from_u8_like_cpp,
 };
 pub use unit_subsystems::{

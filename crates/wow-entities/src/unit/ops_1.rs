@@ -360,6 +360,9 @@ impl Unit {
             if target_flags & flag == 0 {
                 continue;
             }
+            if self.visibility_detection.stealth_detect_unconditional_flags & flag != 0 {
+                return true;
+            }
 
             let level = self.data.level.max(1);
             let detection_value =
@@ -455,6 +458,7 @@ impl Unit {
                 distance_allowed: true,
                 corpse_visibility: false,
                 player_group_visibility: false,
+                player_group_always_detectable: false,
             },
         )
     }
@@ -562,6 +566,10 @@ impl Unit {
             return false;
         }
         if target.visibility_detection.always_detectable_for_seer
+            || (context.player_group_always_detectable
+                && seer_is_player
+                && self.world.object().is_type(TypeMask::PLAYER)
+                && target.world.object().is_type(TypeMask::PLAYER))
             || target
                 .subsystems
                 .auras

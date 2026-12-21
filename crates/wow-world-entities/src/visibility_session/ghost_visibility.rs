@@ -47,6 +47,7 @@ pub(super) fn unit_context(
         distance_allowed,
         corpse_visibility,
         player_group_visibility: false,
+        player_group_always_detectable: false,
     }
 }
 
