@@ -254,6 +254,14 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
     let source_combat_reach =
         super::queries::represented_visibility_source_combat_reach_like_cpp(host);
     let viewer_phase_shift = host.represented_player_phase_shift_like_cpp();
+    // Snapshot viewer's authoritative party/raid member GUIDs before locking `MapManager`
+    // (`Object::CheckPrivateObjectOwnerVisibility`, `Object.cpp:1488-1506`).
+    let viewer_group_members: Vec<wow_core::ObjectGuid> = host
+        .core()
+        .player_group_owner_access_like_cpp()
+        .party_group_for_values_update_like_cpp()
+        .map(|(_, members)| members)
+        .unwrap_or_default();
     let manager = host.core().canonical_map_manager.as_ref()?;
     let Ok(manager) = manager.lock() else {
         return None;
@@ -331,12 +339,17 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
         }
     }
 
+    let viewer_guid = viewer_guid_opt.unwrap_or(wow_core::ObjectGuid::EMPTY);
     let mut scene_objects = Vec::new();
     for guid in nearby.grid.scene_objects {
         let Some(create_data) = map
             .map()
             .with_scene_object_like_cpp(guid, |scene_object| {
-                allows_world_object(scene_object.world()).then(|| {
+                let owner = scene_object.private_object_owner();
+                let visible_to_viewer = owner.is_empty()
+                    || owner == viewer_guid
+                    || viewer_group_members.contains(&owner);
+                (visible_to_viewer && allows_world_object(scene_object.world())).then(|| {
                     let mut create_data =
                         wow_world_core::entity_update_bridge::scene_object_create_data_from_entity_like_cpp(
                             scene_object,
@@ -355,7 +368,6 @@ pub(crate) fn visible_misc_objects_from_canonical_map_like_cpp<H: VisibilitySess
         scene_objects.push(create_data);
     }
 
-    let viewer_guid = viewer_guid_opt.unwrap_or(wow_core::ObjectGuid::EMPTY);
     let mut conversations = Vec::new();
     for guid in nearby.grid.conversations {
         let Some(create_data) = map

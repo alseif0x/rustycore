@@ -823,6 +823,35 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             }
         });
     }
+
+    /// Snapshot the current zone's restored `(weather_id, intensity)` after removing
+    /// `SPELL_AURA_FORCE_WEATHER` (`331`, `Map::SendZoneWeather`, `Map.cpp:3851-3861`).
+    /// Falls back to `(WEATHER_STATE_FINE, 0.0)` when the zone has no active weather override
+    /// so the client is never left stuck in forced weather.
+    pub fn zone_weather_restore_snapshot_like_cpp(&self) -> Option<(u32, f32)> {
+        let key = self.core.current_canonical_player_map_key_like_cpp()?;
+        let player_guid = self.core.player_guid()?;
+        let manager = self.core.canonical_map_manager.as_ref()?.lock().ok()?;
+        let map = manager.find_map(key.map_id, key.instance_id)?.map();
+        let zone_id = map
+            .get_typed_player(player_guid)
+            .map(|p| {
+                let local_zone = p.gameplay_state().world_local.zone_id_like_cpp();
+                if local_zone != 0 {
+                    local_zone
+                } else {
+                    p.unit().world().zone_id()
+                }
+            })
+            .unwrap_or(0);
+        if zone_id != 0
+            && let Some(info) = map.represented_zone_dynamic_info_like_cpp(zone_id)
+            && info.weather_id != 0
+        {
+            return Some((info.weather_id, info.intensity));
+        }
+        Some((wow_packet::packets::misc::WEATHER_STATE_FINE, 0.0))
+    }
 }
 
 impl SessionCore {

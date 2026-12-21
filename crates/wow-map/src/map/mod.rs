@@ -425,7 +425,7 @@ pub struct Map<Terrain = NoopTerrainGridLoader, Lifecycle = NoopGridLifecycle> {
     creatures_by_spawn_id: HashMap<SpawnId, HashSet<ObjectGuid>>,
     gameobjects_by_spawn_id: HashMap<SpawnId, HashSet<ObjectGuid>>,
     area_triggers_by_spawn_id: HashMap<SpawnId, HashSet<ObjectGuid>>,
-    entity_world: EntityWorld,
+    pub(crate) entity_world: EntityWorld,
     /// Map-owned membership order of this map's players, mirroring C++
     /// `Map::m_mapRefManager`. `MapReference::targetObjectBuildLink`
     /// (`Maps/MapReference.cpp:22-28`) links each Player with `insertFirst`, so

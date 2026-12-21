@@ -246,11 +246,67 @@ impl ManagedMap {
         } else {
             self.runtime.map.update_conversations_like_cpp(diff_ms)
         };
-        // Partial C++ ObjectUpdater seam: visit represented map-owned
-        // SceneObject records after Conversation for this Rust slice. Real
-        // ObjectAccessor::GetUnit and Aura lookup by spell/cast id are not present
-        // yet, so the live manager default is conservative and does not remove
-        // SceneObjects merely because that runtime is absent.
+        // C++ `SceneObject::Update` (`SceneObject.cpp:58-90`): live-created `SceneObject`s
+        // (`196`/`197`) resolve real creator presence and linked spell-cast aura presence on
+        // this map; legacy fixture-inserted `SceneObject`s keep the conservative default.
+        let mut live_scene_contexts: HashMap<ObjectGuid, SceneObjectUpdateContextLikeCpp> =
+            HashMap::new();
+        {
+            let map_ref = &self.runtime.map;
+            let resolve_ctx = |scene: &wow_entities::SceneObject| {
+                if !scene.enforce_live_lifecycle_like_cpp() {
+                    return None;
+                }
+                let creator_guid = scene.owner_guid();
+                let creator_unit = map_ref
+                    .get_typed_player(creator_guid)
+                    .map(wow_entities::Player::unit)
+                    .or_else(|| {
+                        map_ref
+                            .get_typed_creature(creator_guid)
+                            .map(wow_entities::Creature::unit)
+                    })
+                    .or_else(|| {
+                        map_ref
+                            .get_typed_pet(creator_guid)
+                            .map(|pet| pet.creature().unit())
+                    });
+                let cast_id = scene.created_by_spell_cast();
+                let linked_aura_exists = if cast_id.is_empty() {
+                    true
+                } else {
+                    creator_unit.is_some_and(|u| {
+                        let auras = &u.subsystems().auras;
+                        auras.runtime_applications_like_cpp().keys().any(|&slot| {
+                            auras.aura_cast_provenance_like_cpp(slot).cast_id == cast_id
+                        })
+                    })
+                };
+                Some(SceneObjectUpdateContextLikeCpp {
+                    creator_exists: creator_unit.is_some(),
+                    linked_aura_exists,
+                })
+            };
+            if let Some(plan) = &nearby_object_plan {
+                for &guid in &plan.update_guids {
+                    if let Some(scene) = map_ref
+                        .map_object_record(guid)
+                        .and_then(|r| r.scene_object())
+                        && let Some(ctx) = resolve_ctx(scene)
+                    {
+                        live_scene_contexts.insert(guid, ctx);
+                    }
+                }
+            } else {
+                for (&guid, record) in map_ref.entity_world.iter() {
+                    if let Some(scene) = record.scene_object()
+                        && let Some(ctx) = resolve_ctx(scene)
+                    {
+                        live_scene_contexts.insert(guid, ctx);
+                    }
+                }
+            }
+        }
         self.last_scene_objects_update_summary = if let Some(plan) = &nearby_object_plan {
             let guids = plan
                 .update_guids
@@ -269,15 +325,19 @@ impl ManagedMap {
             self.runtime.map.update_scene_objects_for_guids_like_cpp(
                 guids,
                 diff_ms,
-                |_guid, scene_object| {
-                    SceneObjectUpdateContextLikeCpp::represented_default_for(scene_object)
+                |guid, scene_object| {
+                    live_scene_contexts.get(&guid).copied().unwrap_or_else(|| {
+                        SceneObjectUpdateContextLikeCpp::represented_default_for(scene_object)
+                    })
                 },
             )
         } else {
             self.runtime
                 .map
-                .update_scene_objects_like_cpp(diff_ms, |_guid, scene_object| {
-                    SceneObjectUpdateContextLikeCpp::represented_default_for(scene_object)
+                .update_scene_objects_like_cpp(diff_ms, |guid, scene_object| {
+                    live_scene_contexts.get(&guid).copied().unwrap_or_else(|| {
+                        SceneObjectUpdateContextLikeCpp::represented_default_for(scene_object)
+                    })
                 })
         };
         // C++ calls `Map::SendObjectUpdates()` after ObjectUpdater/Transport/

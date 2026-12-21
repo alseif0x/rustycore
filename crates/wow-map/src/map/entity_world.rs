@@ -22,7 +22,7 @@ use wow_entities::{AccessorObjectKind, Creature, MapObjectRecord};
 use super::CreatureTransformVitalsSnapshotLikeCpp;
 
 #[derive(Debug, Default)]
-pub(super) struct EntityWorld {
+pub(crate) struct EntityWorld {
     records_by_guid: HashMap<ObjectGuid, MapObjectRecord>,
 }
 
@@ -82,7 +82,7 @@ impl EntityWorld {
         lookups
     }
 
-    pub(super) fn iter(&self) -> Iter<'_, ObjectGuid, MapObjectRecord> {
+    pub(crate) fn iter(&self) -> Iter<'_, ObjectGuid, MapObjectRecord> {
         self.records_by_guid.iter()
     }
 

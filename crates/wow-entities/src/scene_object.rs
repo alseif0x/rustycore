@@ -64,6 +64,11 @@ pub struct SceneObject {
     scene_object_data_changes: UpdateMask,
     stationary_position: Position,
     created_by_spell_cast: ObjectGuid,
+    /// C++ `WorldObject::_privateObjectOwner` (`Object.h:599`, `SceneObject.cpp:114`).
+    private_object_owner: ObjectGuid,
+    /// Enabled when created via live `SceneObject::CreateSceneObject` (`196`/`197`) so
+    /// `MapManager::update` resolves live creator & linked-aura presence (`SceneObject.cpp:58-90`).
+    enforce_live_lifecycle_like_cpp: bool,
     grid_unload_cleanup_before_delete_count: u32,
     grid_unload_delete_requested: bool,
 }
@@ -86,6 +91,8 @@ impl SceneObject {
             scene_object_data_changes: UpdateMask::new(SCENE_OBJECT_DATA_BITS),
             stationary_position: Position::new(0.0, 0.0, 0.0, 0.0),
             created_by_spell_cast: ObjectGuid::EMPTY,
+            private_object_owner: ObjectGuid::EMPTY,
+            enforce_live_lifecycle_like_cpp: false,
             grid_unload_cleanup_before_delete_count: 0,
             grid_unload_delete_requested: false,
         }
@@ -148,6 +155,22 @@ impl SceneObject {
 
     pub fn set_created_by_spell_cast(&mut self, cast_id: ObjectGuid) {
         self.created_by_spell_cast = cast_id;
+    }
+
+    pub const fn private_object_owner(&self) -> ObjectGuid {
+        self.private_object_owner
+    }
+
+    pub fn set_private_object_owner(&mut self, owner: ObjectGuid) {
+        self.private_object_owner = owner;
+    }
+
+    pub const fn enforce_live_lifecycle_like_cpp(&self) -> bool {
+        self.enforce_live_lifecycle_like_cpp
+    }
+
+    pub fn set_enforce_live_lifecycle_like_cpp(&mut self, enforce: bool) {
+        self.enforce_live_lifecycle_like_cpp = enforce;
     }
 
     pub const fn creator_guid(&self) -> ObjectGuid {
