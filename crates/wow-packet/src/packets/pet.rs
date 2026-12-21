@@ -157,6 +157,29 @@ impl ServerPacket for PetActionFeedback {
     }
 }
 
+/// C++ `WorldPackets::Spells::PetCastFailed` (`SMSG_PET_CAST_FAILED = 0x2C55`, `SpellPackets.cpp:526-535`).
+/// Sent on `CONNECTION_TYPE_REALM` (`Opcodes.cpp:1863`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PetCastFailed {
+    pub cast_id: ObjectGuid,
+    pub spell_id: i32,
+    pub reason: i32,
+    pub failed_arg1: i32,
+    pub failed_arg2: i32,
+}
+
+impl ServerPacket for PetCastFailed {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PetCastFailed;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.cast_id);
+        pkt.write_int32(self.spell_id);
+        pkt.write_int32(self.reason);
+        pkt.write_int32(self.failed_arg1);
+        pkt.write_int32(self.failed_arg2);
+    }
+}
+
 /// `CMSG_PET_ACTION` (`0x348B`, `PetPackets.cpp:123-131`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PetAction {
@@ -551,5 +574,26 @@ mod tests {
             u16::from_le_bytes([invalid[0], invalid[1]]),
             ServerOpcodes::PetNameInvalid as u16
         );
+
+        let cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 17253, 9);
+        let failed = PetCastFailed {
+            cast_id,
+            spell_id: 17253,
+            reason: 91,
+            failed_arg1: -1,
+            failed_arg2: -1,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([failed[0], failed[1]]),
+            ServerOpcodes::PetCastFailed as u16
+        );
+        let mut failed_pkt = WorldPacket::from_bytes(&failed[2..]);
+        assert_eq!(failed_pkt.read_packed_guid().unwrap(), cast_id);
+        assert_eq!(failed_pkt.read_int32().unwrap(), 17253);
+        assert_eq!(failed_pkt.read_int32().unwrap(), 91);
+        assert_eq!(failed_pkt.read_int32().unwrap(), -1);
+        assert_eq!(failed_pkt.read_int32().unwrap(), -1);
+        assert!(failed_pkt.is_empty());
     }
 }

@@ -268,6 +268,14 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
                 &mut dirty_maps,
             ),
         );
+        delivered += crate::pet_ai_world_tick::tick_live_pets_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            phases.admitted_diff_ms,
+            &mut dirty_maps,
+        );
     }
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);

@@ -6,12 +6,12 @@
 //! Canonical Pet control, action bar, rename, abandon, autocast, and pet-info
 //! handlers (`PetHandler.cpp`, Part-2 Wave P2.5 / #48).
 
-use tracing::{debug, warn};
+use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_entities::{
     ACT_COMMAND_LIKE_CPP, ACT_DISABLED_LIKE_CPP, ACT_ENABLED_LIKE_CPP, ACT_PASSIVE_LIKE_CPP,
     ACT_REACTION_LIKE_CPP, ReactState, make_unit_action_button_like_cpp,
-    unit_action_button_action_like_cpp,
+    unit_action_button_action_like_cpp, unit_action_button_type_like_cpp,
 };
 use wow_packet::packets::pet::{
     COMMAND_ABANDON_LIKE_CPP, COMMAND_ATTACK_LIKE_CPP, COMMAND_FOLLOW_LIKE_CPP,
@@ -105,8 +105,23 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if !self.owns_pet_guid(req.pet_guid) {
             return;
         }
-        let action_id = unit_action_button_action_like_cpp(req.action);
+        let action_id = req.action & 0x00FF_FFFF;
         let flag = unit_action_button_type_raw(req.action);
+        // C++ `PetHandler.cpp:290-404`: `ACT_DISABLED`/`ACT_PASSIVE`/`ACT_ENABLED` dispatch
+        // a manual pet spell cast directly and do NOT send `SMSG_PET_MODE`.
+        if matches!(
+            flag,
+            ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP | ACT_PASSIVE_LIKE_CPP
+        ) {
+            self.execute_pet_spell_cast_like_cpp(
+                req.pet_guid,
+                action_id,
+                req.target_guid,
+                None,
+                true,
+            );
+            return;
+        }
         // C++ `WorldSession::HandlePetActionHelper` (`PetHandler.cpp:183-188`):
         // read owner's `UNIT_FLAG_PACIFIED` before acquiring the pet map lock (never nest locks).
         let owner_pacified = self
@@ -185,14 +200,6 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         }
                         _ => {}
                     },
-                    ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP | ACT_PASSIVE_LIKE_CPP => {
-                        debug!(
-                            pet = %req.pet_guid,
-                            spell_id = action_id,
-                            target = %req.target_guid,
-                            "PetAction spell trigger"
-                        );
-                    }
                     _ => {}
                 }
                 let react = pet.creature().react_state() as u8;
@@ -209,7 +216,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
 
         match result {
             Some(Err(feedback)) => {
-                self.hub.shared().core.send_packet(&PetActionFeedback {
+                self.hub.shared().core.send_packet_realm(&PetActionFeedback {
                     spell_id: 0,
                     response: feedback,
                 });
@@ -372,6 +379,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
             .shared()
             .core
             .with_canonical_pet_mut_like_cpp(req.pet_guid, |pet| {
+                let _ = pet.toggle_autocast_like_cpp(req.spell_id, req.autocast_enabled, true);
                 let ci = pet
                     .creature_mut()
                     .unit_mut()
@@ -385,7 +393,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                     if action_id == req.spell_id {
                         *btn = make_unit_action_button_like_cpp(req.spell_id, new_state);
                     }
-                    let active = (*btn >> 24) as u8;
+                    let active = unit_action_button_type_like_cpp(*btn);
                     if action_id != 0
                         && matches!(active, ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP)
                     {
@@ -496,7 +504,7 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         }
     }
 
-    /// `CMSG_PET_CAST_SPELL` (`0x329B`, `PetHandler.cpp:668-750`).
+    /// `CMSG_PET_CAST_SPELL` (`0x329B`, `PetHandler.cpp:668-755`).
     pub async fn handle_pet_cast_spell(&mut self, mut pkt: WorldPacket) {
         let req = match PetCastSpell::read(&mut pkt) {
             Ok(req) => req,
@@ -511,23 +519,15 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if !self.owns_pet_guid(req.pet_guid) {
             return;
         }
-        let alive = self
-            .hub
-            .shared()
-            .core
-            .with_canonical_pet_mut_like_cpp(req.pet_guid, |pet| pet.creature().is_alive())
-            .unwrap_or(false);
-        if !alive {
-            self.hub.shared().core.send_packet(&PetActionFeedback {
-                spell_id: req.cast.spell_id,
-                response: PET_ACTION_FEEDBACK_DEAD_LIKE_CPP,
-            });
+        let Ok(spell_id) = u32::try_from(req.cast.spell_id) else {
             return;
-        }
-        debug!(
-            pet = %req.pet_guid,
-            spell_id = req.cast.spell_id,
-            "PetCastSpell accepted for live pet"
+        };
+        self.execute_pet_spell_cast_like_cpp(
+            req.pet_guid,
+            spell_id,
+            req.cast.target.unit,
+            Some(req.cast.cast_id),
+            false,
         );
     }
 

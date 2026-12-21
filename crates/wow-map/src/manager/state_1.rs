@@ -318,6 +318,21 @@ impl ManagedMap {
         }
     }
 
+    /// Snapshot every live canonical `AccessorObjectKind::Pet` as `(pet_guid, owner_guid)`.
+    pub fn typed_pet_guids_like_cpp(&self) -> Vec<(ObjectGuid, ObjectGuid)> {
+        self.map()
+            .entity_world
+            .iter()
+            .filter_map(|(&guid, record)| {
+                if record.kind() != wow_entities::AccessorObjectKind::Pet {
+                    return None;
+                }
+                let pet = record.pet()?;
+                Some((guid, pet.owner_guid()))
+            })
+            .collect()
+    }
+
     pub const fn map_id(&self) -> u32 {
         self.runtime.map.map_id()
     }
