@@ -328,25 +328,19 @@ pub(super) struct RuntimePersistenceAdaptersLikeCpp {
     pub(super) arena: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>,
     pub(super) pet_stable: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>,
     pub(super) bg_data: Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>,
+    pub(super) achievement_criteria: Arc<dyn wow_persistence::AchievementCriteriaPersistencePortLikeCpp>,
+    pub(super) glyph_and_pet_talent: Arc<dyn wow_persistence::GlyphAndPetTalentPersistencePortLikeCpp>,
 }
 
 impl RuntimePersistenceAdaptersLikeCpp {
     pub(super) fn from_char_db(char_db: &Arc<wow_database::CharacterDatabase>) -> Self {
         Self {
-            guild: Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(
-                Arc::clone(char_db),
-            )),
-            arena: Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(
-                Arc::clone(char_db),
-            )),
-            pet_stable: Arc::new(
-                wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(char_db)),
-            ),
-            bg_data: Arc::new(
-                wow_database::MariaDbBattlegroundDataPersistenceAdapterLikeCpp::new(Arc::clone(
-                    char_db,
-                )),
-            ),
+            guild: Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
+            arena: Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
+            pet_stable: Arc::new(wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
+            bg_data: Arc::new(wow_database::MariaDbBattlegroundDataPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
+            achievement_criteria: Arc::new(wow_database::MariaDbAchievementCriteriaAdapterLikeCpp::new(Arc::clone(char_db))),
+            glyph_and_pet_talent: Arc::new(wow_database::MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
         }
     }
 }
@@ -636,6 +630,8 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         dir.arena_persistence = Some(Arc::clone(&self.persistence.arena));
         dir.pet_stable_persistence = Some(Arc::clone(&self.persistence.pet_stable));
         dir.bg_data_persistence = Some(Arc::clone(&self.persistence.bg_data));
+        dir.achievement_criteria_persistence = Some(Arc::clone(&self.persistence.achievement_criteria));
+        dir.glyph_and_pet_talent_persistence = Some(Arc::clone(&self.persistence.glyph_and_pet_talent));
         dir.criteria_tree_catalog = Some(Arc::clone(&self.criteria_tree_catalog));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }

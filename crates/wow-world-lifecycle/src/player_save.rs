@@ -476,6 +476,32 @@ where
     };
     drop(money_mutation_lock);
     drop(money_save_fence);
+    if outcome == PlayerSaveOutcomeLikeCpp::Applied
+        && let Some((guid_low, ach_port, earned, progress)) = {
+            let PlayerSaveParticipantsLikeCpp { operation, .. } =
+                host.player_save_participants_like_cpp();
+            operation.snapshot_achievements_and_criteria_for_save_like_cpp()
+        }
+        && (!earned.is_empty() || !progress.is_empty())
+    {
+        match ach_port
+            .save_character_achievements_and_criteria_like_cpp(guid_low, &earned, &progress)
+            .await
+        {
+            wow_persistence::AchievementCriteriaPersistenceOutcomeLikeCpp::Committed => {}
+            wow_persistence::AchievementCriteriaPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                reason,
+            }
+            | wow_persistence::AchievementCriteriaPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                reason,
+            } => {
+                warn!(
+                    guid = guid_low,
+                    "Player::SaveToDB character_achievement/progress persistence warning: {reason}"
+                );
+            }
+        }
+    }
     host.drain_represented_quest_objective_progress_for_player_save_like_cpp(item_guid_generator)
         .await;
     outcome

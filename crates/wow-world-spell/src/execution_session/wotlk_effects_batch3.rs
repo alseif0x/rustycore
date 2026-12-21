@@ -172,6 +172,10 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 let mut rt = player.talent_runtime_like_cpp().clone();
                 if rt.set_glyph_like_cpp(active_group, slot, glyph_id) {
                     player.replace_talent_runtime_like_cpp(rt);
+                    super::wotlk_effects_batch5::push_spell_batch5_signal_like_cpp(
+                        player_guid,
+                        super::wotlk_effects_batch5::SpellBatch5SignalLikeCpp::PersistGlyphs,
+                    );
                     debug!(spell_id, slot, glyph_id, "SPELL_EFFECT_APPLY_GLYPH inscribed");
                 }
             });

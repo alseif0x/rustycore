@@ -58,6 +58,10 @@ class VerifyPart2DurabilityTests(unittest.TestCase):
                 f"{vpd.SENTINEL_BG_JOIN_MAP_ID}\t{vpd.SENTINEL_BG_TAXI_START}\t"
                 f"{vpd.SENTINEL_BG_TAXI_END}\t{vpd.SENTINEL_BG_MOUNT_SPELL}\t{vpd.SENTINEL_BG_QUEUE_ID}"
             ),
+            f"CA\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_ACHIEVEMENT_ID}\t{vpd.SENTINEL_UNIX_DATE}",
+            f"CAP\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_CRITERIA_ID}\t7\t{vpd.SENTINEL_UNIX_DATE}",
+            f"CGLYPH\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_GLYPH_TALENT_GROUP}\t{vpd.SENTINEL_GLYPH_SLOT}\t{vpd.SENTINEL_GLYPH_ID}",
+            f"PETSP\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_PET_SPELL_ID}\t{vpd.SENTINEL_PET_SPELL_ACTIVE}",
         ]
         calls = iter(["\n".join(schema_lines), "\n".join(roundtrip_lines)])
         ok = vpd.run_verification("qa_characters", runner=lambda _sql: next(calls))
