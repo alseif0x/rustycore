@@ -69,6 +69,141 @@ pub fn set_faction_standing_packet_like_cpp<S: BorrowMut<PlayerReputationStateLi
     }
 }
 
+/// Snapshot of post-mutation reputation achievement criteria values collected inside a
+/// canonical `ReputationMgr` mutation closure (`ReputationMgr.cpp:610-614`,
+/// `CriteriaHandler.cpp:684-693,714-719`) so criteria packets are emitted strictly outside
+/// `MapManager` locks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReputationCriteriaSnapshotLikeCpp {
+    /// `(faction_id, total_reputation)` pairs for every applied primary + spillover faction
+    /// whose total reputation (`base + standing`) is strictly positive.
+    pub faction_standings: Vec<(u32, u32)>,
+    pub exalted: u64,
+    pub revered: u64,
+    pub honored: u64,
+}
+
+/// Collect C++ `ReputationMgr::SetOneFactionReputation` criteria inputs (`ReputationGained`,
+/// `TotalExaltedFactions`, `TotalReveredFactions`, `TotalHonoredFactions`) immediately after
+/// `mgr.set_reputation_like_cpp(...)`.
+pub fn collect_reputation_criteria_snapshot_like_cpp<S: Borrow<PlayerReputationStateLikeCpp>>(
+    mgr: &ReputationMgrLikeCpp<S>,
+    outcome: &wow_progression::mgr::SetReputationOutcomeLikeCpp,
+    faction_store: &wow_data::progression_rewards::FactionStore,
+    player_race: u8,
+    player_class: u8,
+) -> ReputationCriteriaSnapshotLikeCpp {
+    use wow_progression::mgr::ReputationCriteriaProgressKindLikeCpp;
+    let mut faction_standings = Vec::new();
+    let mut push_faction = |faction_id: u32, applied: bool| {
+        if !applied || faction_id == 0 {
+            return;
+        }
+        if let Some(rep) = mgr.criteria_progress_like_cpp(
+            ReputationCriteriaProgressKindLikeCpp::ReputationGained { faction_id },
+            Some(faction_store),
+            player_race,
+            player_class,
+        ) && rep > 0
+            && !faction_standings.iter().any(|&(id, _)| id == faction_id)
+        {
+            faction_standings.push((faction_id, rep));
+        }
+    };
+    if let Some((faction_id, primary)) = outcome.primary_mutation {
+        push_faction(faction_id, primary.applied);
+    }
+    for &(faction_id, spill) in &outcome.spillover_mutations {
+        push_faction(faction_id, spill.applied);
+    }
+    let counters = mgr.rank_counters();
+    ReputationCriteriaSnapshotLikeCpp {
+        faction_standings,
+        exalted: u64::from(counters.exalted),
+        revered: u64::from(counters.revered),
+        honored: u64::from(counters.honored),
+    }
+}
+
+/// Dispatch `ReputationGained (46)`, `TotalExaltedFactions (47)`, `TotalReveredFactions (87)`,
+/// and `TotalHonoredFactions (88)` from a [`ReputationCriteriaSnapshotLikeCpp`] through
+/// `SessionCore` strictly outside `MapManager` locks.
+pub fn dispatch_reputation_criteria_snapshot_canonical_like_cpp(
+    core: &crate::session::SessionCore,
+    snapshot: &ReputationCriteriaSnapshotLikeCpp,
+) {
+    use crate::session::collections::{
+        CriteriaTypeLikeCpp, update_achievement_criteria_canonical_like_cpp,
+        update_achievement_criteria_with_asset_canonical_like_cpp,
+    };
+    for &(faction_id, total_rep) in &snapshot.faction_standings {
+        let _ = update_achievement_criteria_with_asset_canonical_like_cpp(
+            core,
+            CriteriaTypeLikeCpp::ReputationGained,
+            faction_id,
+            u64::from(total_rep),
+        );
+    }
+    if snapshot.exalted > 0 {
+        let _ = update_achievement_criteria_canonical_like_cpp(
+            core,
+            CriteriaTypeLikeCpp::TotalExaltedFactions,
+            snapshot.exalted,
+        );
+    }
+    if snapshot.revered > 0 {
+        let _ = update_achievement_criteria_canonical_like_cpp(
+            core,
+            CriteriaTypeLikeCpp::TotalReveredFactions,
+            snapshot.revered,
+        );
+    }
+    if snapshot.honored > 0 {
+        let _ = update_achievement_criteria_canonical_like_cpp(
+            core,
+            CriteriaTypeLikeCpp::TotalHonoredFactions,
+            snapshot.honored,
+        );
+    }
+}
+
+impl crate::session::HubRef<'_> {
+    /// Dispatch `ReputationGained (46)`, `TotalExaltedFactions (47)`, `TotalReveredFactions (87)`,
+    /// and `TotalHonoredFactions (88)` from a [`ReputationCriteriaSnapshotLikeCpp`] strictly
+    /// outside `MapManager` locks.
+    pub fn dispatch_reputation_criteria_snapshot_like_cpp(
+        &self,
+        snapshot: &ReputationCriteriaSnapshotLikeCpp,
+    ) {
+        use crate::session::CriteriaTypeLikeCpp;
+        for &(faction_id, total_rep) in &snapshot.faction_standings {
+            let _ = self.update_achievement_criteria_with_asset_like_cpp(
+                CriteriaTypeLikeCpp::ReputationGained,
+                faction_id,
+                u64::from(total_rep),
+            );
+        }
+        if snapshot.exalted > 0 {
+            let _ = self.update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::TotalExaltedFactions,
+                snapshot.exalted,
+            );
+        }
+        if snapshot.revered > 0 {
+            let _ = self.update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::TotalReveredFactions,
+                snapshot.revered,
+            );
+        }
+        if snapshot.honored > 0 {
+            let _ = self.update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::TotalHonoredFactions,
+                snapshot.honored,
+            );
+        }
+    }
+}
+
 const FIRST_LOGIN_START_REPUTATION_STANDING_LIKE_CPP: i32 = 42_999;
 pub const FIRST_LOGIN_START_REPUTATION_COMMON_FACTIONS_LIKE_CPP: &[u32] = &[
     942, 935, 936, 1011, 970, 967, 989, 932, 934, 1038, 1077, 1106, 1104, 1090, 1098, 1156, 1073,

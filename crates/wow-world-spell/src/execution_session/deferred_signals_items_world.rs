@@ -557,6 +557,13 @@ fn consume_summon_change_item_like_cpp<H: SpellExecutionHostLikeCpp>(
             display_text: ItemPushResultDisplayType::Normal,
             ..Default::default()
         });
+        if new_entry > 0 {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                new_entry,
+                1,
+            );
+        }
     }
 }
 

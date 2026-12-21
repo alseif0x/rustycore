@@ -152,6 +152,19 @@ impl CriteriaTreeCatalogLikeCpp {
         criteria: &CriteriaStore,
         trees: &CriteriaTreeStore,
     ) -> Self {
+        Self::from_db2_stores_with_overlays_like_cpp(achievements, criteria, trees, None)
+    }
+
+    /// Build a complete indexed [`CriteriaTreeCatalogLikeCpp`] from 3.4.3 DB2 stores, optionally
+    /// indexing `RevealWorldMapOverlay (43)` criteria by `WorldMapOverlay.db2` `AreaID[0..4]`
+    /// (`CriteriaHandler.cpp:4146-4166`).
+    #[must_use]
+    pub fn from_db2_stores_with_overlays_like_cpp(
+        achievements: &AchievementStore,
+        criteria: &CriteriaStore,
+        trees: &CriteriaTreeStore,
+        overlays: Option<&wow_data::WorldMapOverlayStore>,
+    ) -> Self {
         let mut catalog = Self::new();
 
         // Map root `CriteriaTree` ID -> `(achievement_id, faction)` for completable achievements
@@ -224,8 +237,55 @@ impl CriteriaTreeCatalogLikeCpp {
             });
         }
 
+        if let Some(overlays) = overlays {
+            catalog.index_world_map_overlays_like_cpp(overlays);
+        }
         catalog.recompute_criteria_flags_cu_like_cpp();
         catalog
+    }
+
+    /// Re-index `CriteriaTypeLikeCpp::RevealWorldMapOverlay` (`43`) criteria under every unique
+    /// non-zero `WorldMapOverlayEntry::area_id[0..4]` (`CriteriaHandler.cpp:4146-4166`).
+    /// Overlay criteria without matching non-zero area IDs retain their raw `asset` key.
+    pub fn index_world_map_overlays_like_cpp(&mut self, overlays: &wow_data::WorldMapOverlayStore) {
+        let overlay_criteria: Vec<(u32, u32)> = self
+            .criteria
+            .values()
+            .filter(|entry| entry.criteria_type == CriteriaTypeLikeCpp::RevealWorldMapOverlay)
+            .map(|entry| (entry.id, entry.asset))
+            .collect();
+        let ctype_u16 = CriteriaTypeLikeCpp::RevealWorldMapOverlay as u16;
+        for (criteria_id, overlay_id) in overlay_criteria {
+            let Some(overlay) = overlays.get(overlay_id) else {
+                continue;
+            };
+            let mut area_ids: Vec<u32> = overlay
+                .area_id
+                .iter()
+                .copied()
+                .filter(|&id| id != 0)
+                .collect();
+            area_ids.sort_unstable();
+            area_ids.dedup();
+            if area_ids.is_empty() {
+                continue;
+            }
+            if let Some(existing) = self.criteria_by_type_asset.get_mut(&(ctype_u16, overlay_id)) {
+                existing.retain(|&id| id != criteria_id);
+                if existing.is_empty() {
+                    self.criteria_by_type_asset.remove(&(ctype_u16, overlay_id));
+                }
+            }
+            for area_id in area_ids {
+                let bucket = self
+                    .criteria_by_type_asset
+                    .entry((ctype_u16, area_id))
+                    .or_default();
+                if !bucket.contains(&criteria_id) {
+                    bucket.push(criteria_id);
+                }
+            }
+        }
     }
 
     #[must_use]
@@ -496,12 +556,21 @@ impl CriteriaTreeCatalogLikeCpp {
             return false;
         }
         let required = node.amount.max(1);
+        // C++ `CriteriaHandler::IsCompletedCriteria` (`CriteriaHandler.cpp:1237-1238`):
+        // `AchieveSkillStep` stores `PureMaxSkillValue` (75..450) against step count `amount` (1..6).
+        let leaf_required = node
+            .criteria_id
+            .and_then(|cid| self.criteria.get(&cid))
+            .filter(|entry| entry.criteria_type == CriteriaTypeLikeCpp::AchieveSkillStep)
+            .map_or(required, |_| required.saturating_mul(75));
         match node.operator {
             CriteriaTreeOperatorLikeCpp::Complete => {
-                node.criteria_id.is_some_and(|cid| counter_for(cid) >= required)
+                node.criteria_id
+                    .is_some_and(|cid| counter_for(cid) >= leaf_required)
             }
             CriteriaTreeOperatorLikeCpp::NotComplete => {
-                node.criteria_id.is_none_or(|cid| counter_for(cid) < required)
+                node.criteria_id
+                    .is_none_or(|cid| counter_for(cid) < leaf_required)
             }
             CriteriaTreeOperatorLikeCpp::CompleteAll => {
                 let Some(children) = self.children_by_parent.get(&tree_id) else {
@@ -654,14 +723,23 @@ impl CriteriaTreeCatalogLikeCpp {
             let exact_nonzero_asset = matches!(
                 ctype,
                 CriteriaTypeLikeCpp::KillCreature
+                    | CriteriaTypeLikeCpp::SkillRaised
                     | CriteriaTypeLikeCpp::CompleteQuestsInZone
+                    | CriteriaTypeLikeCpp::CurrencyGained
                     | CriteriaTypeLikeCpp::CompleteQuest
                     | CriteriaTypeLikeCpp::BeSpellTarget
                     | CriteriaTypeLikeCpp::CastSpell
                     | CriteriaTypeLikeCpp::PVPKillInArea
                     | CriteriaTypeLikeCpp::WinArena
+                    | CriteriaTypeLikeCpp::LearnOrKnowSpell
+                    | CriteriaTypeLikeCpp::AcquireItem
                     | CriteriaTypeLikeCpp::EarnTeamArenaRating
                     | CriteriaTypeLikeCpp::EarnPersonalArenaRating
+                    | CriteriaTypeLikeCpp::AchieveSkillStep
+                    | CriteriaTypeLikeCpp::UseItem
+                    | CriteriaTypeLikeCpp::LootItem
+                    | CriteriaTypeLikeCpp::RevealWorldMapOverlay
+                    | CriteriaTypeLikeCpp::ReputationGained
                     | CriteriaTypeLikeCpp::DeliverKillingBlowToClass
                     | CriteriaTypeLikeCpp::DeliverKillingBlowToRace
                     | CriteriaTypeLikeCpp::PlayerTriggerGameEvent

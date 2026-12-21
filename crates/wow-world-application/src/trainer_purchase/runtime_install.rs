@@ -502,6 +502,19 @@ pub fn publish_spell_acquisition_action_like_cpp(
         SpellAcquisitionPostCommitActionLikeCpp::UnlearnedSpell { spell_id } => {
             publication.send_packet(&UnlearnedSpells::single(*spell_id, false));
         }
+        SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria { spell_id } => {
+            owner.update_learn_or_know_spell_criteria_like_cpp(*spell_id);
+        }
+        SpellAcquisitionPostCommitActionLikeCpp::UpdateSkillRaisedCriteria { skill_id } => {
+            if let Ok(skill_id) = u16::try_from(*skill_id) {
+                owner.update_skill_raised_criteria_like_cpp(skill_id);
+            }
+        }
+        SpellAcquisitionPostCommitActionLikeCpp::UpdateAchieveSkillStepCriteria { skill_id } => {
+            if let Ok(skill_id) = u16::try_from(*skill_id) {
+                owner.update_achieve_skill_step_criteria_like_cpp(skill_id);
+            }
+        }
         SpellAcquisitionPostCommitActionLikeCpp::GrantDualWield { .. }
         | SpellAcquisitionPostCommitActionLikeCpp::RefreshPassive { .. }
         | SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnSpellQuestObjective { .. }
@@ -511,9 +524,6 @@ pub fn publish_spell_acquisition_action_like_cpp(
         | SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnSpellFromSkillLineCriteria {
             ..
         }
-        | SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria { .. }
-        | SpellAcquisitionPostCommitActionLikeCpp::UpdateMountCapability { .. }
-        | SpellAcquisitionPostCommitActionLikeCpp::UpdateSkillRaisedCriteria { .. }
-        | SpellAcquisitionPostCommitActionLikeCpp::UpdateAchieveSkillStepCriteria { .. } => {}
+        | SpellAcquisitionPostCommitActionLikeCpp::UpdateMountCapability { .. } => {}
     }
 }

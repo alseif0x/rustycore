@@ -195,7 +195,14 @@ pub fn apply_player_choice_response_pre_xp_like_cpp(
                     player.update_skill_pro_quest_reward_like_cpp(skill_id, step)
                 })
                 .flatten();
-            if advanced.is_some() {
+            if let Some(new_value) = advanced {
+                if new_value > 0 {
+                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::SkillRaised,
+                        u32::from(skill_id),
+                        u64::from(new_value),
+                    );
+                }
                 rewarded_skill = Some((skill_id, step));
             }
         }
@@ -273,6 +280,13 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                     &item.bonus_list_ids,
                 )
             {
+                if item.id > 0 {
+                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                        item.id,
+                        u64::from(qty),
+                    );
+                }
                 rewarded_items += 1;
             }
         }
@@ -309,6 +323,13 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                     recharge_cycle_start_time: None,
                     overflown_currency_id: None,
                 });
+                if cur.quantity > 0 {
+                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::CurrencyGained,
+                        cur.id,
+                        cur.quantity as u64,
+                    );
+                }
                 rewarded_currencies += 1;
             }
         }
@@ -347,25 +368,36 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                     player_race,
                     player_class,
                 };
-                let packet = hub
-                    .mutate_reputation_mgr_like_cpp(|mgr| {
-                        let outcome = mgr.set_reputation_like_cpp(
-                            &faction_entry,
-                            fac.quantity,
-                            options,
+                let rep_update = hub.mutate_reputation_mgr_like_cpp(|mgr| {
+                    let outcome = mgr.set_reputation_like_cpp(
+                        &faction_entry,
+                        fac.quantity,
+                        options,
+                        faction_store,
+                        db_spillover,
+                        friendship_store.as_deref(),
+                        paragon_store.as_deref(),
+                        currency_store.as_deref(),
+                    );
+                    let packet = outcome.send_state_rep_list_id.map(|rep_list_id| {
+                        set_faction_standing_packet_like_cpp(mgr, Some(rep_list_id))
+                    });
+                    let rep_snapshot =
+                        wow_world_core::session::collect_reputation_criteria_snapshot_like_cpp(
+                            mgr,
+                            &outcome,
                             faction_store,
-                            db_spillover,
-                            friendship_store.as_deref(),
-                            paragon_store.as_deref(),
-                            currency_store.as_deref(),
+                            player_race,
+                            player_class,
                         );
-                        outcome
-                            .send_state_rep_list_id
-                            .map(|rep_list_id| set_faction_standing_packet_like_cpp(mgr, Some(rep_list_id)))
-                    })
-                    .flatten();
-                if let Some(pkt) = packet {
-                    hub.core.send_packet(&pkt);
+                    (packet, rep_snapshot)
+                });
+                if let Some((packet, rep_snapshot)) = rep_update {
+                    if let Some(pkt) = packet {
+                        hub.core.send_packet(&pkt);
+                    }
+                    hub.shared()
+                        .dispatch_reputation_criteria_snapshot_like_cpp(&rep_snapshot);
                 }
                 rewarded_factions += 1;
             }

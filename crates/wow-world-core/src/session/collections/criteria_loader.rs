@@ -65,7 +65,13 @@ pub fn load_criteria_tree_catalog_from_data_dir_like_cpp(
             return None;
         }
     };
-    let catalog = CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(&ach, &crit, &tree);
+    let overlays = wow_data::WorldMapOverlayStore::load(data_dir, locale).ok();
+    let catalog = CriteriaTreeCatalogLikeCpp::from_db2_stores_with_overlays_like_cpp(
+        &ach,
+        &crit,
+        &tree,
+        overlays.as_ref(),
+    );
     info!(
         criteria = catalog.criteria_count(),
         tree_nodes = catalog.node_count(),

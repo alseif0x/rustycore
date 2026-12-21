@@ -191,7 +191,7 @@ fn reward_creature_kill_reputation_branch_like_cpp<H: WorldEntitiesHostLikeCpp>(
         player_race: host.hub_ref().player_race_like_cpp(),
         player_class: host.hub_ref().player_class_like_cpp(),
     };
-    let Some((outcome, packet)) = host.hub_mut().mutate_reputation_mgr_like_cpp(|mgr| {
+    let Some((outcome, packet, rep_snapshot)) = host.hub_mut().mutate_reputation_mgr_like_cpp(|mgr| {
         let outcome = mgr.set_reputation_like_cpp(
             &faction_entry,
             reputation,
@@ -205,13 +205,22 @@ fn reward_creature_kill_reputation_branch_like_cpp<H: WorldEntitiesHostLikeCpp>(
         let packet = outcome.send_state_rep_list_id.map(|rep_list_id| {
             wow_world_core::session::set_faction_standing_packet_like_cpp(mgr, Some(rep_list_id))
         });
-        (outcome, packet)
+        let rep_snapshot = wow_world_core::session::collect_reputation_criteria_snapshot_like_cpp(
+            mgr,
+            &outcome,
+            &faction_store,
+            options.player_race,
+            options.player_class,
+        );
+        (outcome, packet, rep_snapshot)
     }) else {
         return;
     };
     if let Some(packet) = packet {
         host.send_packet(&packet);
     }
+    host.hub_ref()
+        .dispatch_reputation_criteria_snapshot_like_cpp(&rep_snapshot);
     #[cfg(not(any(test, feature = "test-fixtures")))]
     let _ = outcome;
     #[cfg(any(test, feature = "test-fixtures"))]

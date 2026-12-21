@@ -76,19 +76,20 @@ pub(crate) const fn skinning_required_skill_like_cpp(creature_level: i32) -> u16
 }
 
 /// C++ `Spell::EffectSkill` / `SKILL_STEP` tier max-value progression (`75` per tier).
+/// Returns `Some((current_value, max_value))` when the player's skill tier advanced.
 pub(crate) fn apply_skill_tier_to_player_like_cpp(
     player: &mut Player,
     skill_id: u32,
     tier_step: u16,
-) -> bool {
+) -> Option<(u16, u16)> {
     if skill_id == 0 || tier_step == 0 {
-        return false;
+        return None;
     }
     let max_val = tier_step.saturating_mul(75);
     let skills = &mut player.gameplay_state_mut().skills;
     if let Some(existing) = skills.iter_mut().find(|s| s.skill_line_id == skill_id) {
         if existing.step >= tier_step {
-            return false;
+            return None;
         }
         existing.step = tier_step;
         existing.max_value = existing.max_value.max(max_val);
@@ -96,7 +97,7 @@ pub(crate) fn apply_skill_tier_to_player_like_cpp(
         if existing.state != PlayerSkillLoadState::New {
             existing.state = PlayerSkillLoadState::Changed;
         }
-        return true;
+        return Some((existing.current_value, existing.max_value));
     }
     skills.push(PlayerSkillRecord {
         skill_line_id: skill_id,
@@ -106,7 +107,7 @@ pub(crate) fn apply_skill_tier_to_player_like_cpp(
         profession_slot: -1,
         state: PlayerSkillLoadState::New,
     });
-    true
+    Some((1, max_val))
 }
 
 /// Core C++ `Spell::EffectResurrectPet` state transition (`SpellEffects.cpp:4237-4265`).
@@ -181,9 +182,31 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
             }
             let skill_id = misc_value_1 as u32;
             let step = u16::try_from(base_points).unwrap_or(u16::MAX);
-            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
-                apply_skill_tier_to_player_like_cpp(player, skill_id, step)
-            });
+            let updated = host
+                .core()
+                .mutate_canonical_player_like_cpp(|player| {
+                    apply_skill_tier_to_player_like_cpp(player, skill_id, step)
+                })
+                .flatten();
+            if let Some((current_value, max_value)) = updated {
+                // C++ `Player::SetSkill` (`Player.cpp:5698-5699,5848-5849`):
+                // emit both `SkillRaised (7)` and `AchieveSkillStep (40)` outside locks.
+                let hub = host.hub_ref();
+                if current_value > 0 {
+                    let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::SkillRaised,
+                        skill_id,
+                        u64::from(current_value),
+                    );
+                }
+                if max_value > 0 {
+                    let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::AchieveSkillStep,
+                        skill_id,
+                        u64::from(max_value),
+                    );
+                }
+            }
         }
         effect_types::SPELL_EFFECT_LEARN_PET_SPELL => {
             let Ok(learn_spell_id) = u32::try_from(trigger_spell) else {

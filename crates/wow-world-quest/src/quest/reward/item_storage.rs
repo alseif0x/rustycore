@@ -398,6 +398,14 @@ impl QuestRewardCx<'_> {
         self.player
             .packet_publication_access_like_cpp()
             .send_packet_realm(&packet);
+        // C++ `Player::StoreNewItem` (`Player.cpp:11186`): fire `AcquireItem` (`36`) on quest item grant.
+        if entry_id > 0 && quantity > 0 {
+            let _ = self.player.update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                entry_id,
+                u64::from(quantity),
+            );
+        }
         true
     }
 

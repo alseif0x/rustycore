@@ -351,14 +351,29 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                 triggered: metadata.trigger_cast_flags_like_cpp != 0,
             });
         }
-        // C++ `Spell::cast` (`Spell.cpp:3813`): fire `CriteriaType::CastSpell` (`29`) once per
-        // cast launch (outside delayed-impact reentry).
-        if caster_guid == player_guid && spell_id > 0 {
-            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                wow_world_core::session::CriteriaTypeLikeCpp::CastSpell,
-                spell_id as u32,
-                1,
-            );
+        // C++ `Spell::cast` (`Spell.cpp:3803-3814`): fire `UseItem` (`41`, unless
+        // `TRIGGERED_IGNORE_CAST_ITEM`) and `CastSpell` (`29`) once per cast launch
+        // (outside delayed-impact reentry).
+        if caster_guid == player_guid {
+            if (metadata.trigger_cast_flags_like_cpp
+                & wow_entities::TRIGGERED_IGNORE_CAST_ITEM_LIKE_CPP)
+                == 0
+                && let Some(item_entry) = metadata.cast_item_entry
+                && item_entry > 0
+            {
+                let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::UseItem,
+                    item_entry,
+                    1,
+                );
+            }
+            if spell_id > 0 {
+                let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::CastSpell,
+                    spell_id as u32,
+                    1,
+                );
+            }
         }
 
         // C++ `Spell::cast` (`Spell.cpp:3854-3868`): projectile/delayed spells

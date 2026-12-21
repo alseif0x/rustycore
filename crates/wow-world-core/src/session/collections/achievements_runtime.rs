@@ -44,16 +44,17 @@ const fn default_progress_mode_for_criteria_type_like_cpp(
         | CriteriaTypeLikeCpp::WinAnyRankedArena
         | CriteriaTypeLikeCpp::EarnTeamArenaRating
         | CriteriaTypeLikeCpp::EarnPersonalArenaRating
+        | CriteriaTypeLikeCpp::MostMoneyOwned => CriteriaProgressModeLikeCpp::Highest,
+        CriteriaTypeLikeCpp::SkillRaised
+        | CriteriaTypeLikeCpp::EarnAchievement
+        | CriteriaTypeLikeCpp::CompleteQuest
+        | CriteriaTypeLikeCpp::LearnOrKnowSpell
+        | CriteriaTypeLikeCpp::AchieveSkillStep
+        | CriteriaTypeLikeCpp::RevealWorldMapOverlay
+        | CriteriaTypeLikeCpp::ReputationGained
         | CriteriaTypeLikeCpp::TotalExaltedFactions
         | CriteriaTypeLikeCpp::TotalReveredFactions
         | CriteriaTypeLikeCpp::TotalHonoredFactions
-        | CriteriaTypeLikeCpp::MostMoneyOwned
-        | CriteriaTypeLikeCpp::SkillRaised
-        | CriteriaTypeLikeCpp::AchieveSkillStep => CriteriaProgressModeLikeCpp::Highest,
-        CriteriaTypeLikeCpp::EarnAchievement
-        | CriteriaTypeLikeCpp::CompleteQuest
-        | CriteriaTypeLikeCpp::LearnOrKnowSpell
-        | CriteriaTypeLikeCpp::RevealWorldMapOverlay
         | CriteriaTypeLikeCpp::HonorableKills => CriteriaProgressModeLikeCpp::Set,
         _ => CriteriaProgressModeLikeCpp::Accumulate,
     }
