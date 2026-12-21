@@ -236,6 +236,20 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    if Some(tick.caster_guid) == host.player_guid()
+                        && tick.caster_guid != tick.target_guid
+                    {
+                        let effective = u64::from(
+                            (dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32),
+                        );
+                        if effective > 0 {
+                            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                                effective,
+                                true,
+                            );
+                        }
+                    }
                     dispatch_periodic_proc_like_cpp(
                         host,
                         tick,
@@ -296,6 +310,20 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    if Some(tick.caster_guid) == host.player_guid()
+                        && tick.caster_guid != tick.target_guid
+                    {
+                        let effective = u64::from(
+                            (dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32),
+                        );
+                        if effective > 0 {
+                            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                                effective,
+                                false,
+                            );
+                        }
+                    }
                     dispatch_periodic_proc_like_cpp(
                         host,
                         tick,
@@ -412,6 +440,18 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    if Some(tick.caster_guid) == host.player_guid() {
+                        let effective = u64::from(
+                            (amount.max(0) as u32).saturating_sub(overheal.max(0) as u32),
+                        );
+                        if effective > 0 {
+                            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+                                effective,
+                                true,
+                            );
+                        }
+                    }
                     // C++ `SpellAuraEffects.cpp:1051-1052`: %-based OBS_MOD_HEALTH does not proc auras.
                     if !is_obs_pct {
                         dispatch_periodic_proc_like_cpp(
@@ -464,6 +504,18 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    if Some(tick.caster_guid) == host.player_guid() {
+                        let effective = u64::from(
+                            (amount.max(0) as u32).saturating_sub(overheal.max(0) as u32),
+                        );
+                        if effective > 0 {
+                            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+                                effective,
+                                false,
+                            );
+                        }
+                    }
                     if !is_obs_pct {
                         dispatch_periodic_proc_like_cpp(
                             host,
@@ -559,28 +611,46 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                 if let Some((amount, overkill, target_after_hp)) = outcome {
                     host.core()
                         .send_player_health_update_like_cpp(tick.target_guid, target_after_hp);
-                    if leech_heal > 0 && Some(tick.caster_guid) == host.player_guid() {
-                        if let Some(caster_after_hp) = host
-                            .core()
-                            .mutate_canonical_player_like_cpp(|player| {
-                                if !player.unit().is_alive() {
-                                    return None;
-                                }
-                                let next = player
-                                    .unit()
-                                    .data()
-                                    .health
-                                    .saturating_add(leech_heal)
-                                    .min(player.unit().data().max_health);
-                                player.unit_mut().set_health(next);
-                                Some(next)
-                            })
-                            .flatten()
+                    if Some(tick.caster_guid) == host.player_guid() {
+                        if tick.caster_guid != tick.target_guid {
+                            let effective_dmg = u64::from(
+                                (amount.max(0) as u32).saturating_sub(overkill.max(0) as u32),
+                            );
+                            if effective_dmg > 0 {
+                                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                    wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                                    effective_dmg,
+                                    false,
+                                );
+                            }
+                        }
+                        if leech_heal > 0
+                            && let Some((caster_after_hp, effective_leech)) = host
+                                .core()
+                                .mutate_canonical_player_like_cpp(|player| {
+                                    if !player.unit().is_alive() {
+                                        return None;
+                                    }
+                                    let prev = player.unit().data().health;
+                                    let next = prev
+                                        .saturating_add(leech_heal)
+                                        .min(player.unit().data().max_health);
+                                    player.unit_mut().set_health(next);
+                                    Some((next, next.saturating_sub(prev)))
+                                })
+                                .flatten()
                         {
                             host.core().send_player_health_update_like_cpp(
                                 tick.caster_guid,
                                 caster_after_hp,
                             );
+                            if effective_leech > 0 {
+                                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                                    wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+                                    effective_leech,
+                                    true,
+                                );
+                            }
                         }
                     }
                     let pkt = SpellPeriodicAuraLogPkt {

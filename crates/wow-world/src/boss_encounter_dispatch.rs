@@ -371,6 +371,50 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                         catalogs.difficulty_store.as_deref(),
                         &mut deliveries,
                     );
+                    // C++ `Spell::DoSpellHitOnUnit` (`Spell.cpp:3105`): award `BeSpellTarget` (`28`)
+                    // to players hit by SmartAI/boss executed spell casts.
+                    if let Some(catalog) = catalogs.criteria_tree_catalog.as_deref()
+                        && catalog.criteria_count() > 0
+                    {
+                        let now_secs = unix_now().max(0) as u64;
+                        let mut spell_target_awarded = Vec::new();
+                        if let Ok(mut map_guard) = manager.lock() {
+                            for cast in &executed_casts {
+                                if cast.spell_id == 0 || !cast.target_guid.is_player() {
+                                    continue;
+                                }
+                                if let Some(entry) = map_guard
+                                    .find_map_mut(u32::from(cast.map_id), cast.instance_id)
+                                {
+                                    spell_target_awarded.extend(
+                                        wow_world_instances::instance_script_award_criteria_on_map_like_cpp(
+                                            entry.map_mut(),
+                                            &[cast.target_guid],
+                                            catalog,
+                                            CriteriaTypeLikeCpp::BeSpellTarget,
+                                            cast.spell_id,
+                                            now_secs,
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                        if !spell_target_awarded.is_empty() {
+                            push_encounter_achievement_deliveries_like_cpp(
+                                manager,
+                                Some(catalog),
+                                catalogs.broadcast_texts.as_deref(),
+                                catalogs.broadcast_text_locales.as_deref(),
+                                config.guild_registry.as_deref(),
+                                recipients,
+                                &spell_target_awarded,
+                                catalogs.virtual_realm,
+                                catalogs.listen_range_say,
+                                now_secs,
+                                &mut deliveries,
+                            );
+                        }
+                    }
                 }
             }
             if admitted_diff_ms > 0 {

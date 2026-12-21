@@ -314,14 +314,17 @@ pub async fn process_pending_creature_kills_with_generator_like_cpp<H: WorldEnti
                 )
             })
             .unwrap_or((false, 0));
+        let creature_type = {
+            let h = host.hub_ref();
+            crate::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
+                h,
+                reward.creature_entry,
+                meta_creature_type,
+            )
+        };
         let xp = can_give_experience
             .then(|| {
                 let (s, h) = host.split_world_entities_ref();
-                let creature_type = crate::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
-                    h,
-                    reward.creature_entry,
-                    meta_creature_type,
-                );
                 s.creature_kill_xp(h, reward.creature_level, creature_type)
             })
             .unwrap_or(0);
@@ -343,6 +346,26 @@ pub async fn process_pending_creature_kills_with_generator_like_cpp<H: WorldEnti
             reward.creature_level,
             reputation_rate,
         );
+        // C++ `KillRewarder::_RewardKillCredit` (`KillRewarder.cpp:186-187`, `Player.cpp:16136`):
+        // fires `KillCreature` (`0`, exact entry) and `KillAnyCreature` (`78`, creature type)
+        // outside battlegrounds even on gray kills.
+        let in_battleground = host
+            .core()
+            .with_owned_player_like_cpp(|p| p.battleground_instance_id_like_cpp().is_some())
+            .unwrap_or(false);
+        if !in_battleground {
+            let hub = host.hub_ref();
+            let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::KillCreature,
+                reward.creature_entry,
+                1,
+            );
+            let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::KillAnyCreature,
+                creature_type.and_then(|t| u32::try_from(t).ok()).unwrap_or(0),
+                1,
+            );
+        }
         host.on_creature_killed_with_generator_like_cpp(
             item_guid_generator,
             reward.creature_entry,

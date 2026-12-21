@@ -811,6 +811,15 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 final_damage,
             );
         }
+        // C++ `Unit::DealDamage` (`Unit.cpp:925`): cap effective damage at pre-hit health.
+        let effective_damage = u64::from(final_damage.min(pre_hit_health));
+        if effective_damage > 0 {
+            let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
+                effective_damage,
+                false,
+            );
+        }
     }
 
     // C++ `Unit::DealSpellDamage` sends the combat log for the hit before
@@ -896,14 +905,17 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 )
             })
             .unwrap_or((1, false, 0));
+        let creature_type = {
+            let h = host.hub_ref();
+            wow_world_entities::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
+                h,
+                entry,
+                meta_creature_type,
+            )
+        };
         let xp = can_give_experience
             .then(|| {
                 let (s, h) = WorldEntitiesHostLikeCpp::split_world_entities_ref(host);
-                let creature_type = wow_world_entities::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
-                    h,
-                    entry,
-                    meta_creature_type,
-                );
                 s.creature_kill_xp(h, mob_level, creature_type)
             })
             .unwrap_or(0);
@@ -927,6 +939,24 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 mob_level,
                 reputation_rate,
             );
+            // C++ `KillRewarder::_RewardKillCredit` (`KillRewarder.cpp:186-187`, `Player.cpp:16136`).
+            let in_battleground = host
+                .core()
+                .with_owned_player_like_cpp(|p| p.battleground_instance_id_like_cpp().is_some())
+                .unwrap_or(false);
+            if !in_battleground {
+                let hub = host.hub_ref();
+                let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::KillCreature,
+                    entry,
+                    1,
+                );
+                let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::KillAnyCreature,
+                    creature_type.and_then(|t| u32::try_from(t).ok()).unwrap_or(0),
+                    1,
+                );
+            }
             SpellEffectHostLikeCpp::on_creature_killed_with_generator_like_cpp(
                 host,
                 item_guid_generator,

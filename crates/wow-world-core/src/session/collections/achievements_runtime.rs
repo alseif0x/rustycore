@@ -642,6 +642,151 @@ impl HubRef<'_> {
             .update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::HonorableKillsForGuild, 1);
     }
 
+    /// Evaluate `CriteriaType::DamageDealt` (`13`) or `CriteriaType::HealingDone` (`55`)
+    /// (`Unit.cpp:925,6338`, `CriteriaHandler.cpp:571-572,1565-1579`), enforcing the C++
+    /// `CriteriaFailEvent::LeaveBattleground` (`3`) player-target + battleground filter
+    /// strictly outside `MapManager`.
+    pub fn update_damage_or_heal_criteria_like_cpp(
+        &self,
+        criteria_type: CriteriaTypeLikeCpp,
+        effective_amount: u64,
+        target_is_player: bool,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        if !self.can_earn_loot_money_criteria() || effective_amount == 0 {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
+        let (Some(catalog), Some(guid)) = (
+            self.core.directory.criteria_tree_catalog.as_ref(),
+            self.core.player_guid(),
+        ) else {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        };
+        let now_secs = unix_now().max(0) as u64;
+        let outcome = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                let is_alliance = player_is_alliance_race_like_cpp(player.unit().data().race);
+                let in_battleground = player.battleground_instance_id_like_cpp().is_some();
+                catalog.evaluate_event_on_player_with_options_like_cpp(
+                    player,
+                    criteria_type,
+                    0,
+                    effective_amount,
+                    CriteriaProgressModeLikeCpp::Accumulate,
+                    is_alliance,
+                    now_secs,
+                    super::criteria_tree::CriteriaEventEvalOptionsLikeCpp {
+                        exclude_criteria_id: None,
+                        in_battleground,
+                        target_is_player,
+                    },
+                )
+            })
+            .unwrap_or_default();
+        if !outcome.criteria_updated.is_empty() || !outcome.achievements_earned.is_empty() {
+            let offset = self.core.account_state.timezone_offset_minutes;
+            let packed_date = pack_session_wow_time(now_secs as i64, offset);
+            for &(criteria_id, quantity) in &outcome.criteria_updated {
+                self.core.send_packet(&CriteriaUpdate(AchievementProgress {
+                    id: criteria_id,
+                    player: guid,
+                    quantity,
+                    packed_date,
+                }));
+            }
+            let realm = self.core.virtual_realm_address();
+            for &achievement_id in &outcome.achievements_earned {
+                let award = EarnedAchievement {
+                    id: achievement_id,
+                    packed_date,
+                    owner: guid,
+                    realm,
+                };
+                self.core.send_packet(&AchievementEarned(award));
+                self.broadcast_achievement_award_like_cpp(guid, award, now_secs);
+            }
+        }
+        outcome
+    }
+
+    /// Evaluate a player criteria event on another online player (`target_guid`) via
+    /// canonical `MapManager` and deliver `SMSG_CRITERIA_UPDATE` + `SMSG_ACHIEVEMENT_EARNED`
+    /// over `PlayerRegistry` strictly outside `MapManager` (`Spell.cpp:3105`).
+    pub fn update_remote_player_criteria_with_asset_like_cpp(
+        &self,
+        target_guid: wow_core::ObjectGuid,
+        criteria_type: CriteriaTypeLikeCpp,
+        asset: u32,
+        value: u64,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        use wow_packet::ServerPacket;
+        if target_guid.is_empty() || !target_guid.is_player() || value == 0 {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
+        if self.core.player_guid() == Some(target_guid) {
+            return self.update_achievement_criteria_with_asset_like_cpp(
+                criteria_type,
+                asset,
+                value,
+            );
+        }
+        let Some(catalog) = self.core.directory.criteria_tree_catalog.as_ref() else {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        };
+        let now_secs = unix_now().max(0) as u64;
+        let mode = default_progress_mode_for_criteria_type_like_cpp(criteria_type);
+        let outcome = self
+            .core
+            .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
+                if player.is_game_master_like_cpp() {
+                    return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+                }
+                let is_alliance = player_is_alliance_race_like_cpp(player.unit().data().race);
+                catalog.evaluate_event_on_player_like_cpp(
+                    player,
+                    criteria_type,
+                    asset,
+                    value,
+                    mode,
+                    is_alliance,
+                    now_secs,
+                )
+            })
+            .unwrap_or_default();
+        if !outcome.criteria_updated.is_empty() || !outcome.achievements_earned.is_empty() {
+            let offset = self.core.account_state.timezone_offset_minutes;
+            let packed_date = pack_session_wow_time(now_secs as i64, offset);
+            for &(criteria_id, quantity) in &outcome.criteria_updated {
+                let pkt = CriteriaUpdate(AchievementProgress {
+                    id: criteria_id,
+                    player: target_guid,
+                    quantity,
+                    packed_date,
+                });
+                let _ = crate::session::directory::send_online_packet_from_core_like_cpp(
+                    self.core,
+                    target_guid,
+                    pkt.to_bytes(),
+                );
+            }
+            let realm = self.core.virtual_realm_address();
+            for &achievement_id in &outcome.achievements_earned {
+                let pkt = AchievementEarned(EarnedAchievement {
+                    id: achievement_id,
+                    packed_date,
+                    owner: target_guid,
+                    realm,
+                });
+                let _ = crate::session::directory::send_online_packet_from_core_like_cpp(
+                    self.core,
+                    target_guid,
+                    pkt.to_bytes(),
+                );
+            }
+        }
+        outcome
+    }
+
     /// Evaluate `CriteriaType::MoneyLootedFromCreatures` (`67`, `LootHandler.cpp:178,192`)
     /// across the DB2 `CriteriaTreeCatalogLikeCpp`, optionally skipping
     /// `LOOT_MONEY_CRITERION` (`4093`) when the dedicated durable loot-money path already
