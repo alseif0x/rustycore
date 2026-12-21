@@ -49,6 +49,7 @@ mod gameobject_use_types;
 mod melee_publication;
 mod module_hooks;
 mod pet_ops;
+mod pet_spell_cast;
 mod pet_stable_ops;
 mod world_combat_ops;
 mod movement_acks;

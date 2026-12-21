@@ -118,6 +118,7 @@ mod creature_threat;
 mod creature_tick;
 mod native_player_death;
 mod pet_ai_tick;
+mod pet_ai_world_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
@@ -182,6 +183,9 @@ pub use pet_ai_tick::{
     PetAutoCastOutcomeLikeCpp, compute_pet_follow_position_like_cpp,
     select_pet_autocast_spell_like_cpp, step_pet_ai_tick_like_cpp, step_position_toward_like_cpp,
     try_pet_autocast_spell_like_cpp,
+};
+pub use pet_ai_world_tick::{
+    tick_live_pets_on_maps_at_ms_like_cpp, tick_live_pets_on_maps_like_cpp,
 };
 
 // #1263 F6-8D2: the admitted creature execution seam. #1263 F6-8D3b-1: the

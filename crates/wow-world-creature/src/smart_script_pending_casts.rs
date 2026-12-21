@@ -94,7 +94,7 @@ pub struct SmartScriptExecutedCastLikeCpp {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn apply_smart_cast_aura_to_unit_state_like_cpp(
+pub(crate) fn apply_smart_cast_aura_to_unit_state_like_cpp(
     auras: &mut AuraSubsystem,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
