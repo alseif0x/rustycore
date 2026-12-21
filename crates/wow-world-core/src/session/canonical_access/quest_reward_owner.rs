@@ -876,15 +876,26 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
             .unwrap_or(false)
     }
 
-    /// C++ `Player::UpdateSkillPro(skill, 1000, step)` (`Player.cpp:14751-14752`).
+    /// C++ `Player::UpdateSkillPro(skill, 1000, step)` (`Player.cpp:14751-14752`, `5564`).
     pub fn apply_quest_reward_skill_like_cpp(&self, skill_id: u16, step: u16) -> bool {
-        self.core
+        let updated = self
+            .core
             .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .update_skill_pro_quest_reward_like_cpp(skill_id, step)
-                    .is_some()
+                player.update_skill_pro_quest_reward_like_cpp(skill_id, step)
             })
-            .unwrap_or(false)
+            .flatten();
+        if let Some(new_value) = updated {
+            if new_value > 0 {
+                let _ = self.update_achievement_criteria_with_asset_like_cpp(
+                    crate::session::CriteriaTypeLikeCpp::SkillRaised,
+                    u32::from(skill_id),
+                    u64::from(new_value),
+                );
+            }
+            true
+        } else {
+            false
+        }
     }
 
     /// C++ `Player::SetTitle` (`Player.cpp:14783-14787`, `25512-25535`): returns
@@ -995,5 +1006,15 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
             asset,
             value,
         )
+    }
+
+    pub fn dispatch_reputation_criteria_snapshot_like_cpp(
+        &self,
+        snapshot: &crate::session::ReputationCriteriaSnapshotLikeCpp,
+    ) {
+        crate::session::dispatch_reputation_criteria_snapshot_canonical_like_cpp(
+            self.core,
+            snapshot,
+        );
     }
 }

@@ -147,6 +147,20 @@ async fn grant_quest_reward_currency_like_cpp(
         };
         packet.suppress_chat_log = delta.suppress_chat_log;
         publication.send_packet(&packet);
+        // C++ `Player::ModifyCurrency` (`Player.cpp:7015-7016`): fire `CurrencyGained` (`12`)
+        // only when `!ignoreCaps` and `amount > 0`.
+        let ignore_caps = matches!(
+            gain_source,
+            CurrencyGainSourceLikeCpp::QuestRewardIgnoreCaps
+                | CurrencyGainSourceLikeCpp::WorldQuestRewardIgnoreCaps
+        );
+        if !ignore_caps && delta.currency_id > 0 && delta.amount > 0 {
+            let _ = player.update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CurrencyGained,
+                delta.currency_id,
+                u64::from(delta.amount),
+            );
+        }
     }
 
     true

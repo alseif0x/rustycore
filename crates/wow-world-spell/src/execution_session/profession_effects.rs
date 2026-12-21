@@ -287,6 +287,14 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             display_text: ItemPushResultDisplayType::Normal,
             ..Default::default()
         });
+        // C++ `Player::StoreNewItem` (`Player.cpp:11186`): fire `AcquireItem` (`36`) on spell item creation.
+        if entry > 0 && count > 0 {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                entry,
+                u64::from(count),
+            );
+        }
     }
 }
 

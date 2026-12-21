@@ -13,8 +13,9 @@ pub use reputation::{
     FIRST_LOGIN_START_REPUTATION_HORDE_FACTIONS_LIKE_CPP,
 };
 pub use reputation::{
-    initialize_factions_packet_like_cpp, set_faction_standing_packet_like_cpp,
-    set_forced_reactions_packet_like_cpp,
+    ReputationCriteriaSnapshotLikeCpp, collect_reputation_criteria_snapshot_like_cpp,
+    dispatch_reputation_criteria_snapshot_canonical_like_cpp, initialize_factions_packet_like_cpp,
+    set_faction_standing_packet_like_cpp, set_forced_reactions_packet_like_cpp,
 };
 
 #[cfg(any(test, feature = "test-fixtures"))]

@@ -386,6 +386,15 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
                 count,
                 client_loot_type,
             );
+        // C++ `Player::StoreLootItem` (`Player.cpp:25703`): quest-bound item objective branch
+        // fires `LootItem` (`42`) without `AcquireItem` (`StoreNewItem` returned early).
+        if item_id > 0 && count > 0 {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::LootItem,
+                item_id,
+                u64::from(count),
+            );
+        }
         host.apply_item_looted_spell_with_generator_like_cpp(item_guid_generator, item_id, None)
             .await;
         host.sync_player_registry_state_like_cpp();
@@ -854,6 +863,21 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
             count,
             client_loot_type,
         );
+    // C++ `Player::StoreNewItem` (`Player.cpp:11186`) & `StoreLootItem` / `LootHandler`
+    // (`Player.cpp:25703`, `LootHandler.cpp:133,483`): emit `AcquireItem` (`36`) & `LootItem` (`42`).
+    if item_id > 0 && count > 0 {
+        let hub = host.hub_ref();
+        let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+            item_id,
+            u64::from(count),
+        );
+        let _ = hub.update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::LootItem,
+            item_id,
+            u64::from(count),
+        );
+    }
     host.apply_item_looted_spell_with_generator_like_cpp(
         item_guid_generator,
         item_id,

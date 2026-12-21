@@ -79,6 +79,88 @@ impl PlayerAcquisitionOwnerAccessLikeCpp<'_> {
         self.core.owned_inventory_access_like_cpp()
     }
 
+    /// C++ `Player::AddSpell` (`Player.cpp:3129`, `CriteriaHandler.cpp:1484-1490`):
+    /// evaluate `LearnOrKnowSpell` (`34`) when the player owns `spell_id`.
+    pub fn update_learn_or_know_spell_criteria_like_cpp(&self, spell_id: u32) {
+        if spell_id == 0 {
+            return;
+        }
+        let Ok(sid) = i32::try_from(spell_id) else {
+            return;
+        };
+        let has_spell = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                let rt = player.spell_runtime_like_cpp();
+                rt.known_spells_like_cpp().contains(&sid) || rt.rows_like_cpp().contains_key(&sid)
+            })
+            .unwrap_or(false);
+        if has_spell {
+            let _ = crate::session::collections::update_achievement_criteria_with_asset_canonical_like_cpp(
+                self.core,
+                crate::session::CriteriaTypeLikeCpp::LearnOrKnowSpell,
+                spell_id,
+                1,
+            );
+        }
+    }
+
+    /// C++ `Player::SetSkill` / `UpdateSkillPro` (`Player.cpp:5564,5698,5848`,
+    /// `CriteriaHandler.cpp:598-601`): evaluate `SkillRaised` (`7`) with base skill value.
+    pub fn update_skill_raised_criteria_like_cpp(&self, skill_id: u16) {
+        if skill_id == 0 {
+            return;
+        }
+        let skill_value = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .gameplay_state()
+                    .skills
+                    .iter()
+                    .find(|s| s.skill_line_id == u32::from(skill_id))
+                    .map(|s| s.current_value)
+            })
+            .flatten()
+            .unwrap_or(0);
+        if skill_value > 0 {
+            let _ = crate::session::collections::update_achievement_criteria_with_asset_canonical_like_cpp(
+                self.core,
+                crate::session::CriteriaTypeLikeCpp::SkillRaised,
+                u32::from(skill_id),
+                u64::from(skill_value),
+            );
+        }
+    }
+
+    /// C++ `Player::SetSkill` (`Player.cpp:5699,5849`, `CriteriaHandler.cpp:602-605`):
+    /// evaluate `AchieveSkillStep` (`40`) with `PureMaxSkillValue` (`max_value`).
+    pub fn update_achieve_skill_step_criteria_like_cpp(&self, skill_id: u16) {
+        if skill_id == 0 {
+            return;
+        }
+        let max_value = self
+            .core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .gameplay_state()
+                    .skills
+                    .iter()
+                    .find(|s| s.skill_line_id == u32::from(skill_id))
+                    .map(|s| s.max_value)
+            })
+            .flatten()
+            .unwrap_or(0);
+        if max_value > 0 {
+            let _ = crate::session::collections::update_achievement_criteria_with_asset_canonical_like_cpp(
+                self.core,
+                crate::session::CriteriaTypeLikeCpp::AchieveSkillStep,
+                u32::from(skill_id),
+                u64::from(max_value),
+            );
+        }
+    }
+
     /// Reborrow the existing canonical spell-acquisition access for one operation.
     pub fn spell_acquisition(&self) -> OwnedSpellAcquisitionAccessLikeCpp<'_> {
         self.core.owned_spell_acquisition_access_like_cpp()

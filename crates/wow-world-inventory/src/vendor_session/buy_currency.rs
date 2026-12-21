@@ -275,6 +275,15 @@ pub(super) async fn handle_buy_currency_from_vendor_like_cpp<H: VendorSessionHos
             .and_then(|value| i32::try_from(value).ok());
         packet.suppress_chat_log = delta.suppress_chat_log;
         host.send_packet(&packet);
+        // C++ `Player::ModifyCurrency` (`Player.cpp:7015-7016`): fire `CurrencyGained` (`12`)
+        // strictly outside locks & post-COMMIT on non-refund currency gains.
+        if delta.currency_id > 0 && delta.amount > 0 {
+            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CurrencyGained,
+                delta.currency_id,
+                u64::from(delta.amount),
+            );
+        }
     }
     for &(currency_id, amount) in &extended_cost_currency_costs {
         let Some(quantity) = host
