@@ -200,6 +200,9 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
             unit.set_movement_flags_like_cpp(next_mov);
         }
         let vis_changed = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
+        unit.subsystems_mut()
+            .auras
+            .set_prevents_fleeing_like_cpp(summary.prevents_fleeing);
         (mover_guid, packets, vis_changed)
     }) else {
         return;
@@ -240,6 +243,7 @@ pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
             let mut summary = WotlkAuraEffectSummaryLikeCpp::default();
             let mut vis_input = UnitVisibilityAuraSyncInputLikeCpp::default();
+            let mut has_mod_fear = false;
             for applied in &creature.unit().subsystems().auras.applied_auras {
                 let spell_id = applied.spell_id as i32;
                 if let Some(effects) = resolve_spell_effects_for_wotlk_aura(
@@ -252,17 +256,28 @@ pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                         if applied.effect_mask & (1u32 << eff.effect_index) == 0 {
                             continue;
                         }
+                        if eff.effect_aura == wow_data::spell::aura_types::SPELL_AURA_MOD_FEAR {
+                            has_mod_fear = true;
+                        }
                         summary.observe_effect_like_cpp(eff.effect_aura, eff.effect_base_points);
                         observe_visibility_aura_effect_like_cpp(&mut vis_input, eff);
                     }
                 }
             }
             let unit = creature.unit_mut();
+            unit.subsystems_mut()
+                .auras
+                .set_prevents_fleeing_like_cpp(summary.prevents_fleeing);
             let _ = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
             let f1 = unit.unit_flags_like_cpp();
-            unit.set_unit_flags_like_cpp(
-                (f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags,
-            );
+            let mut next_f1 = (f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags;
+            // C++ `AuraEffect::HandlePreventFleeing` (`SpellAuraEffects.cpp:2946-2959`):
+            // since 3.0.2, `SPELL_AURA_PREVENTS_FLEEING (92)` cancels low-health fleeing
+            // without affecting `SPELL_AURA_MOD_FEAR (7)`.
+            if summary.prevents_fleeing && !has_mod_fear {
+                next_f1.remove(wow_constants::UnitFlags::FLEEING);
+            }
+            unit.set_unit_flags_like_cpp(next_f1);
             let f2 = unit.unit_flags2_like_cpp();
             unit.set_unit_flags2_like_cpp(
                 (f2 & !AURA_EXTENDED_UNIT_FLAGS2_MASK) | summary.unit_flags2,

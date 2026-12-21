@@ -107,6 +107,19 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         }
         let action_id = unit_action_button_action_like_cpp(req.action);
         let flag = unit_action_button_type_raw(req.action);
+        // C++ `WorldSession::HandlePetActionHelper` (`PetHandler.cpp:183-188`):
+        // read owner's `UNIT_FLAG_PACIFIED` before acquiring the pet map lock (never nest locks).
+        let owner_pacified = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .unit()
+                    .unit_flags_like_cpp()
+                    .contains(wow_constants::unit::UnitFlags::PACIFIED)
+            })
+            .unwrap_or(false);
 
         let result = self
             .hub
@@ -139,6 +152,10 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                             }
                         }
                         COMMAND_ATTACK_LIKE_CPP => {
+                            // C++ `PetHandler.cpp:183-188`: pacified owner silently cannot issue pet attack.
+                            if owner_pacified {
+                                return Ok((None, false));
+                            }
                             if req.target_guid.is_empty() {
                                 return Err(PET_ACTION_FEEDBACK_NO_TARGET_LIKE_CPP);
                             }

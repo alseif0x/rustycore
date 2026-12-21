@@ -101,6 +101,7 @@ pub struct AuraSubsystem {
     transform_spell_like_cpp: i32,
     watch_health_change_triggers_like_cpp: bool,
     watch_power_change_triggers_like_cpp: bool,
+    prevents_fleeing_like_cpp: bool,
     pending_health_change_transitions_like_cpp: Vec<(u64, u64)>,
     pending_power_change_transitions_like_cpp: Vec<(wow_constants::PowerType, i32, i32)>,
     pending_aura_trigger_spells_like_cpp: Vec<PendingAuraTriggerSpellLikeCpp>,
@@ -794,6 +795,17 @@ impl AuraSubsystem {
     ) {
         self.register_applied_aura_type_like_cpp(aura, aura_type);
         self.applied_aura_amounts.insert(aura, amount);
+    }
+
+    /// Cached `SPELL_AURA_PREVENTS_FLEEING (92)` presence synced by aura sync
+    /// (`SpellAuraEffects.cpp:2946-2959`, `Creature.cpp:998`).
+    #[must_use]
+    pub const fn prevents_fleeing_like_cpp(&self) -> bool {
+        self.prevents_fleeing_like_cpp
+    }
+
+    pub fn set_prevents_fleeing_like_cpp(&mut self, prevents: bool) {
+        self.prevents_fleeing_like_cpp = prevents;
     }
 
     pub fn register_applied_aura_effect_like_cpp(

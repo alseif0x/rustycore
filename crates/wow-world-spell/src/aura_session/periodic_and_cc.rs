@@ -233,12 +233,11 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
         {
             return true;
         }
-        if desired_cc_flags.contains(UnitFlags::SILENCED)
-            || desired_cc_flags.contains(UnitFlags::PACIFIED)
-        {
-            return true;
-        }
-        if has_no_actions {
+        // C++ `AuraEffect::HandleAuraModSilence` (`SpellAuraEffects.cpp:2358-2385`) interrupts
+        // ONLY spells with `SPELL_PREVENTION_TYPE_SILENCE`; `HandleAuraModPacify` (`:2387-2403`)
+        // does NOT interrupt active casts; `HandleAuraModNoActions` (`:2440-2450`) interrupts
+        // spells with `SPELL_PREVENTION_TYPE_NO_ACTIONS`.
+        if desired_cc_flags.contains(UnitFlags::SILENCED) || has_no_actions {
             let prevention = hub
                 .catalogs
                 .spell_store()
@@ -248,8 +247,16 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
                         .and_then(|id| s.prevention_type_at_difficulty_like_cpp(id, diff, difficulties).ok())
                 })
                 .unwrap_or(0);
-            if prevention & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS
-                != 0
+            if desired_cc_flags.contains(UnitFlags::SILENCED)
+                && prevention & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_SILENCE
+                    != 0
+            {
+                return true;
+            }
+            if has_no_actions
+                && prevention
+                    & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS
+                    != 0
             {
                 return true;
             }

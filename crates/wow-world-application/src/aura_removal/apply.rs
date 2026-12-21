@@ -399,6 +399,14 @@ impl AuraRemovalCxLikeCpp<'_> {
             );
             self.sync_force_weather_phase_like_cpp(spell_id, aura_difficulty_id, effect_mask, true);
         }
+        self.sync_secondary_combat_auras_phase_like_cpp(
+            spell_id,
+            caster_guid,
+            aura_difficulty_id,
+            effect_mask,
+            true,
+            refreshed_slot_and_stacks.is_none(),
+        );
         self.sync_vital_trigger_on_apply_phase_like_cpp(
             spell_id,
             aura_difficulty_id,

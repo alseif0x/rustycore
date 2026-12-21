@@ -65,6 +65,14 @@ impl AuraRemovalCxLikeCpp<'_> {
             self.publish_aura_removal_like_cpp(&removed, selected_update);
         }
         super::threat::remove_threat_phase_like_cpp(&mut self.player, &removed, self.consumer_test);
+        self.sync_secondary_combat_auras_phase_like_cpp(
+            removed.aura.spell_id,
+            removed.aura.caster_guid,
+            removed.aura.difficulty_id,
+            removed.aura.effect_mask,
+            false,
+            true,
+        );
         self.remove_ghost_wisp_effects(&removed, prepared_ghost_wisp)?;
         self.remove_mount_control_phase_like_cpp(&removed);
         self.remove_movement_speed_phase_like_cpp(&removed);

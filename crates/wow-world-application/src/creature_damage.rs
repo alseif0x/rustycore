@@ -211,18 +211,26 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             difficulties_for_crit.as_deref(),
         )
     });
-    let caster_detaunted_by_target = caster_is_session_player
-        && host
-            .core()
+    let (caster_detaunted_by_target, caster_total_threat_mod) = if caster_is_session_player {
+        host.core()
             .with_owned_player_like_cpp(|player| {
-                wow_world_spell::victim_has_detaunt_from_caster_like_cpp(
-                    &player.unit().subsystems().auras,
-                    spell_store_for_crit.as_deref(),
-                    difficulties_for_crit.as_deref(),
-                    target_guid,
+                let auras = &player.unit().subsystems().auras;
+                (
+                    wow_world_spell::victim_has_detaunt_from_caster_like_cpp(
+                        auras,
+                        spell_store_for_crit.as_deref(),
+                        difficulties_for_crit.as_deref(),
+                        target_guid,
+                    ),
+                    auras.total_aura_modifier_like_cpp(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_TOTAL_THREAT,
+                    ),
                 )
             })
-            .unwrap_or(false);
+            .unwrap_or((false, 0))
+    } else {
+        (false, 0)
+    };
     let spell_dmg_class = spell_id.and_then(|sid| {
         spell_store_for_crit
             .as_deref()
@@ -726,6 +734,13 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                         caster_guid,
                         wow_entities::ThreatTauntState::Detaunt,
                     );
+                }
+                if caster_total_threat_mod != 0 {
+                    let _ = creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .combat
+                        .set_threat_temp_modifier(caster_guid, caster_total_threat_mod);
                 }
                 creature
                     .unit()
