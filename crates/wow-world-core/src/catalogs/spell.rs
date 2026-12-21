@@ -47,6 +47,7 @@ pub struct SpellCatalogsLikeCpp {
     pub spell_item_enchantment_condition_store:
         Option<Arc<wow_data::SpellItemEnchantmentConditionStore>>,
     pub spell_item_enchantment_store: Option<Arc<wow_data::SpellItemEnchantmentStore>>,
+    pub spell_keybound_override_store: Option<Arc<wow_data::SpellKeyboundOverrideStore>>,
     pub spell_learn_skill_store: Option<Arc<wow_data::SpellLearnSkillStoreLikeCpp>>,
     pub spell_learn_spell_store: Option<Arc<wow_data::SpellLearnSpellStoreLikeCpp>>,
     pub spell_levels_store: Option<Arc<wow_data::SpellLevelsStore>>,

@@ -217,7 +217,7 @@ impl CreatureMovementLikeCpp<'_> {
                 .clear();
         }
 
-        let snapshot = self.chase_unit_snapshot_like_cpp(target);
+        let snapshot = self.chase_unit_snapshot_with_terrain_like_cpp(target, terrain);
         let action = match self
             .creature
             .runtime_like_cpp_mut()
@@ -418,13 +418,22 @@ impl CreatureMovementLikeCpp<'_> {
                 }
 
                 if plan.shorten_path {
-                    // C++ shortens against the target's exact position, using
-                    // line of sight from each candidate; VMap LOS is a stub, so
-                    // every candidate is treated as visible.
+                    // C++ `PathGenerator::ShortenPathUntilDist` shortens against the
+                    // target's exact position while verifying static VMap line of sight
+                    // from each candidate point to the target.
+                    let map_id = self.map_id();
                     path.shorten_path_until_dist_like_cpp(
                         target.position,
                         plan.desired_distance,
-                        |_| true,
+                        |candidate| {
+                            terrain.is_none_or(|t| {
+                                t.is_within_los_between_positions_like_cpp(
+                                    map_id,
+                                    candidate,
+                                    target.position,
+                                )
+                            })
+                        },
                     );
                 }
 

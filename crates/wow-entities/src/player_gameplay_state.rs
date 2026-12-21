@@ -15,6 +15,17 @@ use crate::{
     PlayerWorldLocalState,
 };
 
+/// C++ `Player::m_summon_*` pending summon request (`Player.cpp:24503-24577`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlayerPendingSummonLikeCpp {
+    pub summoner_guid: ObjectGuid,
+    pub map_id: u32,
+    pub instance_id: u32,
+    pub position: Position,
+    pub expire_unix_secs: i64,
+    pub spell_id: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlayerGameplayState {
     /// C++ `Player::m_createMode`.
@@ -115,6 +126,8 @@ pub struct PlayerGameplayState {
     pub damage_control: PlayerDamageControlStateLikeCpp,
     pub resurrection: PlayerResurrectionStateLikeCpp,
     pub teleport: PlayerTeleportStateLikeCpp,
+    /// C++ `Player::m_summon_expire`, `m_summon_location`, `m_summon_instanceId`.
+    pub pending_summon: Option<PlayerPendingSummonLikeCpp>,
     /// C++ `Player::m_DelayedOperations` bitmask (`Player.h:883-892`).
     pub delayed_operations: u32,
     /// C++ `Player::m_homebind` / `m_homebindAreaId`.

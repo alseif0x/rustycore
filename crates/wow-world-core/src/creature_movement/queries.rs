@@ -12,6 +12,11 @@ pub trait CreatureMovementQueriesLikeCpp {
         &self,
         target: ChaseTargetSnapshotLikeCpp,
     ) -> wow_movement::ChaseUnitSnapshot;
+    fn chase_unit_snapshot_with_terrain_like_cpp(
+        &self,
+        target: ChaseTargetSnapshotLikeCpp,
+        terrain: Option<&LiveTerrainHeights>,
+    ) -> wow_movement::ChaseUnitSnapshot;
     fn can_wander(&self) -> bool;
     fn waypoint_unit_snapshot_like_cpp(&self) -> WaypointUnitSnapshot;
     fn should_wander(&self) -> bool;
@@ -72,6 +77,14 @@ impl CreatureMovementQueriesLikeCpp for Creature {
         &self,
         target: ChaseTargetSnapshotLikeCpp,
     ) -> wow_movement::ChaseUnitSnapshot {
+        self.chase_unit_snapshot_with_terrain_like_cpp(target, None)
+    }
+
+    fn chase_unit_snapshot_with_terrain_like_cpp(
+        &self,
+        target: ChaseTargetSnapshotLikeCpp,
+        terrain: Option<&LiveTerrainHeights>,
+    ) -> wow_movement::ChaseUnitSnapshot {
         let unit = self.unit();
         let owner_combat_reach = unit.data().combat_reach.max(0.0);
         // C++ `Unit::GetMeleeRange`: reaches plus 4/3, floored at
@@ -81,6 +94,9 @@ impl CreatureMovementQueriesLikeCpp for Creature {
         let can_enter_water = self.can_enter_water_like_cpp();
         let can_walk = self.can_walk_like_cpp();
         let can_fly = self.can_fly_like_cpp();
+        let owner_has_los = terrain.is_none_or(|t| {
+            t.is_within_los_to_position_like_cpp(self.map_id(), unit.world(), target.position)
+        });
         wow_movement::ChaseUnitSnapshot {
             owner_position: self.position(),
             target_position: target.position,
@@ -103,8 +119,7 @@ impl CreatureMovementQueriesLikeCpp for Creature {
             // this step, so a mutual chase is never detected yet. That only ever
             // *keeps* the chase angle applied, never drops a real constraint.
             mutual_chase: false,
-            // VMap line of sight is a stub; C++ `PositionOkay` requires it.
-            owner_has_los: true,
+            owner_has_los,
             // C++ `Unit::isInAccessiblePlaceFor` picks exactly one branch from
             // the victim's real `IsInWater()`. With no liquid data for creature
             // victims, taking either branch would be a guess, and guessing
@@ -343,11 +358,8 @@ impl CreatureMovementQueriesLikeCpp for Creature {
     /// C++ `WorldObject::GetNearPoint2D` + `GetNearPoint`
     /// (`Object.cpp:3379-3441`): a point `distance_2d` beyond the combined
     /// combat reaches, at `absolute_angle` around the target, with Z snapped by
-    /// the searcher's `UpdateAllowedPositionZ`.
-    ///
-    /// Boundary: C++ also sweeps the angle in `M_PI/8` steps until the candidate
-    /// is in line of sight when `CONFIG_DETECT_POS_COLLISION` is on. VMap line of
-    /// sight is still a stub here, so the first candidate is taken.
+    /// the searcher's `UpdateAllowedPositionZ` and `M_PI/8` angle sweeping
+    /// until the candidate has static VMap line of sight from `target.position`.
     fn near_point_like_cpp(
         &self,
         target: ChaseTargetSnapshotLikeCpp,
@@ -357,13 +369,33 @@ impl CreatureMovementQueriesLikeCpp for Creature {
     ) -> Position {
         let effective_reach = target.combat_reach + self.unit().data().combat_reach.max(0.0);
         let radius = effective_reach + distance_2d;
-        let point = Position::new(
-            target.position.x + radius * absolute_angle.cos(),
-            target.position.y + radius * absolute_angle.sin(),
-            target.position.z,
-            0.0,
-        );
-        self.normalize_path_position_z_like_cpp(point, terrain)
+        let map_id = self.map_id();
+        let make_candidate = |angle: f32| {
+            let point = Position::new(
+                target.position.x + radius * angle.cos(),
+                target.position.y + radius * angle.sin(),
+                target.position.z,
+                0.0,
+            );
+            self.normalize_path_position_z_like_cpp(point, terrain)
+        };
+        let first = make_candidate(absolute_angle);
+        let Some(t) = terrain else {
+            return first;
+        };
+        if t.is_within_los_between_positions_like_cpp(map_id, target.position, first) {
+            return first;
+        }
+        for step in 1..16 {
+            let angle = wow_movement::normalize_orientation_like_cpp(
+                absolute_angle + (step as f32) * std::f32::consts::FRAC_PI_8,
+            );
+            let candidate = make_candidate(angle);
+            if t.is_within_los_between_positions_like_cpp(map_id, target.position, candidate) {
+                return candidate;
+            }
+        }
+        first
     }
 
     fn random_unit_snapshot_like_cpp(

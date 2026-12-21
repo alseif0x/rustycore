@@ -14,6 +14,23 @@ impl AuraSubsystem {
             .any(|aura| aura.spell_id == spell_id)
     }
 
+    /// C++ `Unit::GetAuraEffectsByType(auraType).front()->GetCaster()` (`SpellHandler.cpp:460`).
+    pub fn first_aura_caster_by_type_like_cpp(&self, aura_type: i32) -> Option<ObjectGuid> {
+        self.applied_aura_types
+            .get(&aura_type)
+            .and_then(|list| list.first())
+            .map(|aura| aura.caster_guid)
+    }
+
+    /// C++ `Unit::HasAuraTypeWithMiscvalue(auraType, miscvalue)` (`SpellHandler.cpp:561`).
+    pub fn has_aura_type_with_misc_value_like_cpp(&self, aura_type: i32, misc_value: i32) -> bool {
+        self.applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+            .any(|aura| self.applied_aura_misc_values.get(aura).copied() == Some(misc_value))
+    }
+
     pub fn add_self_cast_addon_aura_like_cpp(
         &mut self,
         spell_id: u32,

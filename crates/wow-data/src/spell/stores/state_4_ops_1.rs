@@ -45,7 +45,18 @@ impl SpellStore {
             spell_focus_requirements_like_cpp: HashMap::new(),
             spell_facing_caster_flags_like_cpp: HashMap::new(),
             spell_required_areas_id_like_cpp: HashMap::new(),
+            keybound_overrides_like_cpp: HashMap::new(),
         }
+    }
+
+    /// Insert a `SpellKeyboundOverride.db2` row (`override_id -> spell_id`).
+    pub fn insert_keybound_override_like_cpp(&mut self, override_id: u32, spell_id: i32) {
+        self.keybound_overrides_like_cpp.insert(override_id, spell_id);
+    }
+
+    /// Look up the target spell ID for `CMSG_KEYBOUND_OVERRIDE` (`SpellHandler.cpp:564`).
+    pub fn keybound_override_spell_id_like_cpp(&self, override_id: u32) -> Option<i32> {
+        self.keybound_overrides_like_cpp.get(&override_id).copied()
     }
     pub(super) fn make_pair64_like_cpp(low: i32, high: i32) -> u64 {
         u64::from(low as u32) | (u64::from(high as u32) << 32)
@@ -358,6 +369,11 @@ impl SpellStore {
             )?;
         let mut store = Self::new();
         store.spell_info_keys_like_cpp = spell_info_keys_like_cpp;
+        if let Ok(kb) = crate::spell_db2::SpellKeyboundOverrideStore::load(data_dir, locale) {
+            for entry in kb.entries_like_cpp() {
+                store.keybound_overrides_like_cpp.insert(entry.id, entry.data);
+            }
+        }
         Ok(store)
     }
     /// Hydrate the represented `SpellInfo` payload from already-effective DB2
@@ -373,6 +389,7 @@ impl SpellStore {
             &stores.spell_shapeshift,
         );
         store.spell_info_keys_like_cpp = self.spell_info_keys_like_cpp;
+        store.keybound_overrides_like_cpp = self.keybound_overrides_like_cpp;
         store.apply_db2_interrupts_like_cpp(&stores.spell_interrupts);
         store.apply_db2_cast_times_like_cpp(&stores.spell_misc, &stores.spell_cast_times);
         store.apply_db2_cooldowns_like_cpp(&stores.spell_cooldowns);

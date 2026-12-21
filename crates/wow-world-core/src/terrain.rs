@@ -530,4 +530,31 @@ impl LiveTerrainHeights {
             ),
         )
     }
+
+    /// C++ `Map::isInLineOfSight` static-VMAP portion between two world coordinates,
+    /// applying `DEFAULT_COLLISION_HEIGHT` (`2.0`) to both endpoints (`Object.cpp:3415`,
+    /// `PathGenerator.cpp:1022`).
+    #[must_use]
+    pub fn is_within_los_between_positions_like_cpp(
+        &self,
+        map_id: u32,
+        from: wow_core::Position,
+        to: wow_core::Position,
+    ) -> bool {
+        const DEFAULT_COLLISION_HEIGHT_LIKE_CPP: f32 = 2.0;
+        let from_eye = wow_core::Position::new(
+            from.x,
+            from.y,
+            from.z + DEFAULT_COLLISION_HEIGHT_LIKE_CPP,
+            from.orientation,
+        );
+        let to_eye = wow_core::Position::new(
+            to.x,
+            to.y,
+            to.z + DEFAULT_COLLISION_HEIGHT_LIKE_CPP,
+            to.orientation,
+        );
+        self.terrain_for_map(map_id)
+            .line_of_sight_between_positions_like_cpp(from_eye, to_eye)
+    }
 }
