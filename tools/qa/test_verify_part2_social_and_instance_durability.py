@@ -26,6 +26,7 @@ class VerifyPart2DurabilityTests(unittest.TestCase):
 
     def test_roundtrip_sql_contract_and_rollback(self) -> None:
         self.assertLessEqual(len(vpd.SENTINEL_TEAM_NAME), 24)
+        self.assertLessEqual(len(vpd.SENTINEL_GUILD_TAB_NAME), 16)
         sql = vpd.build_roundtrip_sql("qa_characters")
         self.assertIn("USE `qa_characters`;", sql)
         self.assertIn("START TRANSACTION;", sql)
@@ -49,6 +50,14 @@ class VerifyPart2DurabilityTests(unittest.TestCase):
             f"AT\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_TEAM_NAME}\t{vpd.SENTINEL_ID}\t2\t1500",
             f"ATM\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_ID}\t1500",
             f"INST\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_INSTANCE_DATA}\t{vpd.SENTINEL_INSTANCE_MASK}\t{vpd.SENTINEL_SAFE_LOC_ID}",
+            f"GBT\t{vpd.SENTINEL_ID}\t{vpd.SENTINEL_GUILD_TAB_ID}\t{vpd.SENTINEL_GUILD_TAB_NAME}\t{vpd.SENTINEL_GUILD_TAB_ICON}\t{vpd.SENTINEL_GUILD_TAB_TEXT}",
+            (
+                f"BGDATA\t{vpd.SENTINEL_ID}\t0\t{vpd.SENTINEL_BG_TEAM}\t"
+                f"{vpd.SENTINEL_BG_JOIN_X}\t{vpd.SENTINEL_BG_JOIN_Y}\t"
+                f"{vpd.SENTINEL_BG_JOIN_Z}\t{vpd.SENTINEL_BG_JOIN_O}\t"
+                f"{vpd.SENTINEL_BG_JOIN_MAP_ID}\t{vpd.SENTINEL_BG_TAXI_START}\t"
+                f"{vpd.SENTINEL_BG_TAXI_END}\t{vpd.SENTINEL_BG_MOUNT_SPELL}\t{vpd.SENTINEL_BG_QUEUE_ID}"
+            ),
         ]
         calls = iter(["\n".join(schema_lines), "\n".join(roundtrip_lines)])
         ok = vpd.run_verification("qa_characters", runner=lambda _sql: next(calls))

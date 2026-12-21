@@ -108,6 +108,10 @@ pub(crate) async fn teleport_player_out_of_lfg_dungeon_like_cpp<H: PlayerTelepor
             host.core()
                 .player_group_owner_access_like_cpp()
                 .clear_delayed_bg_restore_operations_like_cpp();
+        } else if let Some(port) = host.core().directory.bg_data_persistence.clone() {
+            let _ = port
+                .delete_player_bg_data_like_cpp(player_guid.counter() as u64)
+                .await;
         }
     }
 }
@@ -261,6 +265,10 @@ pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>
                 host.core()
                     .player_group_owner_access_like_cpp()
                     .clear_delayed_bg_restore_operations_like_cpp();
+            } else if let Some(port) = host.core().directory.bg_data_persistence.clone() {
+                let _ = port
+                    .delete_player_bg_data_like_cpp(player_guid.counter() as u64)
+                    .await;
             }
             return ok;
         }
@@ -308,6 +316,30 @@ pub async fn execute_lfg_teleport_on_host_like_cpp<H: PlayerTeleportHostLikeCpp>
                 reason: LFG_TELEPORTERROR_NO_RETURN_LOCATION_LIKE_CPP,
             });
         return false;
+    }
+    // Persist LFG dungeon return entry point in `character_battleground_data`
+    // (`Player::SetBattlegroundEntryPoint` + `SaveToDB`, `Player.cpp:16979-17000, 22863-22904`)
+    // strictly outside `MapManager` and `GLOBAL_LFG_MANAGER` locks.
+    if let (Some(port), Some(ep)) = (
+        host.core().directory.bg_data_persistence.clone(),
+        prep.captured_entry_point,
+    ) {
+        let _ = port
+            .save_player_bg_data_like_cpp(wow_persistence::CharacterBgDataPersistRowLikeCpp {
+                guid_low: player_guid.counter() as u64,
+                instance_id: 0,
+                team: 0,
+                join_x: ep.position.x,
+                join_y: ep.position.y,
+                join_z: ep.position.z,
+                join_o: ep.position.orientation,
+                join_map_id: ep.map_id.min(u32::from(u16::MAX)) as u16,
+                taxi_start: ep.taxi_path[0],
+                taxi_end: ep.taxi_path[1],
+                mount_spell: ep.mount_spell,
+                queue_id: 0,
+            })
+            .await;
     }
     true
 }

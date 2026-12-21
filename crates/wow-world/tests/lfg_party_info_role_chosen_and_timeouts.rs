@@ -790,6 +790,7 @@ fn lfg_timeout_ticker_expires_role_checks_proposals_and_wires_into_map_tick_hook
             lfg_manager_override: Some(Arc::clone(&override_mgr)),
         }),
         guild_registry: None,
+        arena_persistence: None,
     });
     let mut dirty = Vec::new();
     let deliveries = hook(

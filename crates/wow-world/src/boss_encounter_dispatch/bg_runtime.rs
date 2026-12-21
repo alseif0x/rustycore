@@ -243,7 +243,8 @@ fn dispatch_bg_match_end_like_cpp(
                         combined.criteria_updated.extend(win_arena_out.criteria_updated);
                         combined.achievements_earned.extend(win_arena_out.achievements_earned);
                     }
-                    // `ArenaTeam::FinishGame` (`ArenaTeam.cpp:608`): `EarnTeamArenaRating (38)`.
+                    // `ArenaTeam::FinishGame` (`ArenaTeam.cpp:608`): `EarnTeamArenaRating (38)`,
+                    // and `ArenaTeam::MemberWon/Lost` (`ArenaTeam.cpp:448`): `EarnPersonalArenaRating (39)`.
                     if let Some(team_stats) = arena_resolution
                         .as_ref()
                         .and_then(|res| res.teams[player_team.index()].as_ref())
@@ -259,6 +260,26 @@ fn dispatch_bg_match_end_like_cpp(
                         );
                         combined.criteria_updated.extend(rating_out.criteria_updated);
                         combined.achievements_earned.extend(rating_out.achievements_earned);
+                        if let Some(delta) = team_stats.member_deltas.get(&pg) {
+                            let post_personal =
+                                (i32::from(delta.pre_match_rating) + delta.rating_change).max(0)
+                                    as u64;
+                            let personal_out = cat.evaluate_event_on_player_like_cpp(
+                                player,
+                                CriteriaTypeLikeCpp::EarnPersonalArenaRating,
+                                u32::from(team_stats.bracket_type),
+                                post_personal,
+                                CriteriaProgressModeLikeCpp::Highest,
+                                is_alliance_race,
+                                now_secs,
+                            );
+                            combined
+                                .criteria_updated
+                                .extend(personal_out.criteria_updated);
+                            combined
+                                .achievements_earned
+                                .extend(personal_out.achievements_earned);
+                        }
                     }
                 } else if is_winner {
                     let win_out = cat.evaluate_event_on_player_like_cpp(

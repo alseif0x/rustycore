@@ -105,6 +105,10 @@ pub struct PlayerGameplayState {
     pub battleground: PlayerBattlegroundState,
     /// C++ `Player::m_bgData.{joinPos,taxiPath,mountSpell}` (`Player.cpp:22863-22904`).
     pub bg_entry_point: Option<crate::PlayerBattlegroundEntryPointLikeCpp>,
+    /// C++ `UF::ActivePlayerData::TodayHonorableKills` (`Player.cpp:6607`).
+    pub today_honorable_kills: u16,
+    /// C++ `UF::ActivePlayerData::LifetimeHonorableKills` (`Player.cpp:6609`).
+    pub lifetime_honorable_kills: u32,
     /// C++ `Player::_usePvpItemLevels`.
     pub using_pvp_item_levels: bool,
     pub movement_control: PlayerMovementControlStateLikeCpp,

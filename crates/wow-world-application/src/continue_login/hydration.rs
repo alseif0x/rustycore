@@ -140,3 +140,56 @@ pub fn loaded_inventory_slot_count_with_legacy_rust_compat(saved_slots: u8) -> u
         saved_slots
     }
 }
+
+/// Unconditionally load `character_battleground_data` on login (`Player::_LoadBGData`,
+/// `Player.cpp:17376`) via `SessionDirectory::bg_data_persistence` strictly outside
+/// `MapManager`, hydrating `PlayerGameplayState::bg_entry_point` (for both battleground
+/// and LFG dungeon relogs) and returning fallback login coordinates when valid.
+pub async fn hydrate_persisted_battleground_data_for_login_like_cpp<
+    H: CharacterLoginHostLikeCpp,
+>(
+    host: &H,
+    guid: wow_core::ObjectGuid,
+) -> Option<wow_world_character::character_login_support::CharacterBattlegroundLoginDataLikeCpp> {
+    let port = host.core().directory.bg_data_persistence.clone()?;
+    let row = match port.load_player_bg_data_like_cpp(guid.counter() as u64).await {
+        Ok(Some(row)) => row,
+        Ok(None) => return None,
+        Err(reason) => {
+            tracing::warn!(
+                player_guid = guid.counter(),
+                %reason,
+                "failed to hydrate character_battleground_data on login"
+            );
+            return None;
+        }
+    };
+    if row.join_map_id == u16::MAX
+        || !row.join_x.is_finite()
+        || !row.join_y.is_finite()
+        || !row.join_z.is_finite()
+        || !row.join_o.is_finite()
+    {
+        return None;
+    }
+    let pos = wow_core::Position::new(row.join_x, row.join_y, row.join_z, row.join_o);
+    let entry_point = wow_entities::PlayerBattlegroundEntryPointLikeCpp {
+        map_id: u32::from(row.join_map_id),
+        position: pos,
+        taxi_path: [row.taxi_start, row.taxi_end],
+        mount_spell: row.mount_spell,
+    };
+    let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+        player.gameplay_state_mut().bg_entry_point = Some(entry_point);
+    });
+    Some(
+        wow_world_character::character_login_support::CharacterBattlegroundLoginDataLikeCpp {
+            entry_point:
+                wow_world_character::character_login_support::CharacterLoginLocationLikeCpp {
+                    map_id: u32::from(row.join_map_id),
+                    bind_area_id: None,
+                    position: pos,
+                },
+        },
+    )
+}

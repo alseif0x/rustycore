@@ -185,8 +185,12 @@ struct PvpHitOutcome {
     killer_team: Team,
     killer_alive: bool,
     killer_inactive: bool,
+    killer_area_id: u32,
+    killer_zone_id: u32,
     victim_level: u8,
     victim_team: Team,
+    victim_class: u8,
+    victim_race: u8,
     victim_no_pvp_credit: bool,
     victim_title: i32,
 }
@@ -295,6 +299,8 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
             killer_team,
             killer_alive,
             killer_inactive,
+            killer_area_id,
+            killer_zone_id,
             caster_pos,
             caster_ignore_target_resist_effects,
             caster_spell_hit_aura,
@@ -329,18 +335,21 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                     wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
                     None,
                 );
+                let (k_zone, k_area) = p.gameplay_state().world_local.zone_area_like_cpp();
                 (
                     unit.data().level.clamp(0, i32::from(u8::MAX)) as u8,
                     team_for_race_like_cpp(unit.data().race),
                     unit.is_alive(),
                     inactive,
+                    if k_area != 0 { k_area } else { unit.world().area_id() },
+                    if k_zone != 0 { k_zone } else { unit.world().zone_id() },
                     Some(unit.world().position()),
                     ignore_resist,
                     spell_hit,
                     hit_aura,
                 )
             })
-            .unwrap_or((1, Team::Other, false, false, None, Vec::new(), 0, 0));
+            .unwrap_or((1, Team::Other, false, false, 0, 0, None, Vec::new(), 0, 0));
 
         let Some(victim) = map_entry.map_mut().get_typed_player_mut(target_guid) else {
             return Ok(());
@@ -471,7 +480,9 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                     reflect_removed_slots: Vec::new(),
                 })
             } else {
-                let victim_team = team_for_race_like_cpp(victim.unit().data().race);
+                let victim_race = victim.unit().data().race;
+                let victim_class = victim.unit().data().class_id;
+                let victim_team = team_for_race_like_cpp(victim_race);
                 let victim_title = victim.data().player_title;
                 let victim_no_pvp_credit = victim
                     .unit()
@@ -604,8 +615,12 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                     killer_team,
                     killer_alive,
                     killer_inactive,
+                    killer_area_id,
+                    killer_zone_id,
                     victim_level,
                     victim_team,
+                    victim_class,
+                    victim_race,
                     victim_no_pvp_credit,
                     victim_title,
                 }))
@@ -694,8 +709,12 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
         hit.killer_team,
         hit.killer_alive,
         hit.killer_inactive,
+        hit.killer_area_id,
+        hit.killer_zone_id,
         hit.victim_level,
         hit.victim_team,
+        hit.victim_class,
+        hit.victim_race,
         hit.victim_no_pvp_credit,
         hit.victim_title,
         (tap_group_guids.len() + 1) as u32,
@@ -717,8 +736,12 @@ fn reward_pvp_kill_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp>(
     killer_team: Team,
     killer_alive: bool,
     killer_inactive: bool,
+    killer_area_id: u32,
+    killer_zone_id: u32,
     victim_level: u8,
     victim_team: Team,
+    victim_class: u8,
+    victim_race: u8,
     victim_no_pvp_credit: bool,
     victim_title: i32,
     group_size: u32,
@@ -758,6 +781,13 @@ fn reward_pvp_kill_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp>(
             });
         }
     }
+    host.hub_ref().reward_pvp_kill_criteria_like_cpp(
+        awarded_honor > 0,
+        victim_class,
+        victim_race,
+        killer_area_id,
+        killer_zone_id,
+    );
 
     if wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
         wow_world_instances::bg_match_record_kill_like_cpp(
@@ -805,7 +835,15 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
         let Some(map_entry) = mgr.find_map_mut(u32::from(map_id), instance_id) else {
             return;
         };
-        let (killer_level, killer_team, killer_alive, killer_inactive, stopped_attack) = map_entry
+        let (
+            killer_level,
+            killer_team,
+            killer_alive,
+            killer_inactive,
+            killer_area_id,
+            killer_zone_id,
+            stopped_attack,
+        ) = map_entry
             .map_mut()
             .get_typed_player_mut(attacker_guid)
             .map(|p| {
@@ -819,6 +857,9 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                 let lvl = unit.data().level.clamp(0, i32::from(u8::MAX)) as u8;
                 let team = team_for_race_like_cpp(unit.data().race);
                 let alive = unit.is_alive();
+                let (k_zone, k_area) = p.gameplay_state().world_local.zone_area_like_cpp();
+                let area_id = if k_area != 0 { k_area } else { unit.world().area_id() };
+                let zone_id = if k_zone != 0 { k_zone } else { unit.world().zone_id() };
                 let mut stopped = false;
                 if killed {
                     let u = p.unit_mut();
@@ -829,15 +870,17 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                     );
                     let _ = u.subsystems_mut().combat.purge_combat_ref_like_cpp(victim_guid);
                 }
-                (lvl, team, alive, inactive, stopped)
+                (lvl, team, alive, inactive, area_id, zone_id, stopped)
             })
-            .unwrap_or((1, Team::Other, false, false, false));
+            .unwrap_or((1, Team::Other, false, false, 0, 0, false));
 
         let Some(victim) = map_entry.map_mut().get_typed_player_mut(victim_guid) else {
             return;
         };
         let victim_level = victim.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8;
-        let victim_team = team_for_race_like_cpp(victim.unit().data().race);
+        let victim_race = victim.unit().data().race;
+        let victim_class = victim.unit().data().class_id;
+        let victim_team = team_for_race_like_cpp(victim_race);
         let victim_title = victim.data().player_title;
         let victim_no_pvp_credit = victim
             .unit()
@@ -873,28 +916,18 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
                 .purge_combat_ref_like_cpp(attacker_guid);
         }
         (
-            killer_level,
-            killer_team,
-            killer_alive,
-            killer_inactive,
-            stopped_attack,
-            victim_level,
-            victim_team,
-            victim_no_pvp_credit,
-            victim_title,
+            killer_level, killer_team, killer_alive, killer_inactive,
+            killer_area_id, killer_zone_id, stopped_attack,
+            victim_level, victim_team, victim_class, victim_race,
+            victim_no_pvp_credit, victim_title,
         )
     };
 
     let (
-        killer_level,
-        killer_team,
-        killer_alive,
-        killer_inactive,
-        stopped_attack,
-        victim_level,
-        victim_team,
-        victim_no_pvp_credit,
-        victim_title,
+        killer_level, killer_team, killer_alive, killer_inactive,
+        killer_area_id, killer_zone_id, stopped_attack,
+        victim_level, victim_team, victim_class, victim_race,
+        victim_no_pvp_credit, victim_title,
     ) = snapshot;
 
     if total_damage > 0 && wow_world_instances::is_battleground_or_arena_map_like_cpp(map_id) {
@@ -921,19 +954,10 @@ pub fn apply_pvp_melee_result_honor_and_bg_like_cpp<H: CreatureDamageHostLikeCpp
 
     let group_size = (host.current_group_member_guids_for_tap_like_cpp(attacker_guid).len() + 1) as u32;
     reward_pvp_kill_honor_and_bg_like_cpp(
-        host,
-        attacker_guid,
-        victim_guid,
-        map_id,
-        instance_id,
-        killer_level,
-        killer_team,
-        killer_alive,
-        killer_inactive,
-        victim_level,
-        victim_team,
-        victim_no_pvp_credit,
-        victim_title,
-        group_size,
+        host, attacker_guid, victim_guid, map_id, instance_id,
+        killer_level, killer_team, killer_alive, killer_inactive,
+        killer_area_id, killer_zone_id,
+        victim_level, victim_team, victim_class, victim_race,
+        victim_no_pvp_credit, victim_title, group_size,
     );
 }

@@ -545,6 +545,7 @@ fn p2_96_encounter_loot_eligibility_wildcard_rejection_and_lfg_realm_reward() {
             lfg_manager_override: Some(Arc::clone(&lfg_override)),
         }),
         guild_registry: None,
+        arena_persistence: None,
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
@@ -699,6 +700,7 @@ fn p2_99_strangers_criteria_fallback_lfg_and_at_end_of_encounter() {
             lfg_manager_override: Some(Arc::new(Mutex::new(lfg_mgr))),
         }),
         guild_registry: None,
+        arena_persistence: None,
     };
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)))

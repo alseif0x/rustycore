@@ -645,6 +645,7 @@ fn periodic_find_groups_rematches_requeued_acceptors_and_emits_proposal_begin_ov
             lfg_manager_override: Some(Arc::clone(&lfg_mgr)),
         }),
         guild_registry: None,
+        arena_persistence: None,
     });
     let recipients = registry.creature_text_recipients(&|_| None);
     let mut dirty_maps = Vec::new();

@@ -253,37 +253,72 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
         // Under brief MapManager lock: capture entry point, resurrect if dead,
         // stop taxi flight, and install active BG state (keeping queue slot until Leave).
         let map_store = session.hub_ref().catalogs.maps.store.clone();
-        let _ = session.core().with_owned_player_mut_like_cpp(|player| {
-            let in_bg = player.battleground_state_like_cpp().in_battleground_like_cpp();
-            if !in_bg {
-                let current_map = player.unit().world().map_id();
-                let (is_dungeon, is_bg_or_arena) = map_store
-                    .as_deref()
-                    .and_then(|s| s.get(current_map).copied())
-                    .map_or((false, false), |entry| {
-                        (entry.is_dungeon(), entry.is_battleground_or_arena())
-                    });
-                if let Some(entry_point) =
-                    capture_battleground_entry_point_like_cpp(player, is_dungeon, is_bg_or_arena)
-                {
-                    player.gameplay_state_mut().bg_entry_point = Some(entry_point);
+        let captured_entry_point = session
+            .core()
+            .with_owned_player_mut_like_cpp(|player| {
+                let in_bg = player.battleground_state_like_cpp().in_battleground_like_cpp();
+                if !in_bg {
+                    let current_map = player.unit().world().map_id();
+                    let (is_dungeon, is_bg_or_arena) = map_store
+                        .as_deref()
+                        .and_then(|s| s.get(current_map).copied())
+                        .map_or((false, false), |entry| {
+                            (entry.is_dungeon(), entry.is_battleground_or_arena())
+                        });
+                    if let Some(entry_point) = capture_battleground_entry_point_like_cpp(
+                        player,
+                        is_dungeon,
+                        is_bg_or_arena,
+                    ) {
+                        player.gameplay_state_mut().bg_entry_point = Some(entry_point);
+                    }
                 }
-            }
-            if !player.unit().is_alive() {
-                let max_hp = player.unit().data().max_health.max(1);
-                player.unit_mut().set_death_state(DeathState::Alive);
-                player.unit_mut().set_health(max_hp);
-            }
-            if player.gameplay_state().taxi.is_in_flight_like_cpp()
-                || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
-            {
-                let taxi_flags = (UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI).bits();
-                player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
-            }
-            player.set_battleground_context_like_cpp(bg_type_id, bg_map_id);
-            player.set_battleground_instance_id_like_cpp(invited_instance_id);
-            player.set_battleground_status_like_cpp(Some(2));
-        });
+                if !player.unit().is_alive() {
+                    let max_hp = player.unit().data().max_health.max(1);
+                    player.unit_mut().set_death_state(DeathState::Alive);
+                    player.unit_mut().set_health(max_hp);
+                }
+                if player.gameplay_state().taxi.is_in_flight_like_cpp()
+                    || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
+                {
+                    let taxi_flags = (UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI).bits();
+                    player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
+                }
+                player.set_battleground_context_like_cpp(bg_type_id, bg_map_id);
+                player.set_battleground_instance_id_like_cpp(invited_instance_id);
+                player.set_battleground_status_like_cpp(Some(2));
+                player.gameplay_state().bg_entry_point
+            })
+            .flatten();
+
+        // Persist `character_battleground_data` strictly outside `MapManager` and
+        // `GLOBAL_BG_MATCHMAKER` locks (`Player::SaveBattlegroundData`, `Player.cpp:16979-17000`).
+        if let (Some(port), Some(ep)) = (
+            session.core().directory.bg_data_persistence.clone(),
+            captured_entry_point,
+        ) {
+            let team_id: u16 = if assigned_team == BgTeamLikeCpp::Alliance {
+                469
+            } else {
+                67
+            };
+            let _ = port
+                .save_player_bg_data_like_cpp(wow_persistence::CharacterBgDataPersistRowLikeCpp {
+                    guid_low: player_guid.counter() as u64,
+                    instance_id: invited_instance_id,
+                    team: team_id,
+                    join_x: ep.position.x,
+                    join_y: ep.position.y,
+                    join_z: ep.position.z,
+                    join_o: ep.position.orientation,
+                    join_map_id: ep.map_id.min(u32::from(u16::MAX)) as u16,
+                    taxi_start: ep.taxi_path[0],
+                    taxi_end: ep.taxi_path[1],
+                    mount_spell: ep.mount_spell,
+                    queue_id: slot_info.packed_queue_id,
+                })
+                .await;
+        }
 
         if crate::is_arena_map_like_cpp(bg_map_id as u16) {
             let is_rated = slot_info.queue_type_id.team_size != 0 && slot_info.queue_type_id.rated;
@@ -506,5 +541,13 @@ pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
                 .player_group_owner_access_like_cpp()
                 .clear_delayed_bg_restore_operations_like_cpp();
         }
+    }
+
+    // Clear durable `character_battleground_data` row strictly outside locks
+    // (`Battleground::RemovePlayerAtLeave`, `Battleground.cpp:932-934`).
+    if let Some(port) = session.core().directory.bg_data_persistence.clone() {
+        let _ = port
+            .delete_player_bg_data_like_cpp(player_guid.counter() as u64)
+            .await;
     }
 }

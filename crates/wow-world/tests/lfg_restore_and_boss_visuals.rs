@@ -903,6 +903,7 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
             lfg_manager_override: Some(lfg_mgr),
         }),
         guild_registry: None,
+        arena_persistence: None,
     });
 
     let lfg_lookup = |pg: ObjectGuid| {

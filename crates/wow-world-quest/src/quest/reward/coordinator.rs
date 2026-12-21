@@ -328,6 +328,25 @@ impl QuestRewardCx<'_> {
             use_quest_reward_currency: false,
         });
 
+        if money > 0 {
+            let _ = self.player.update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::MoneyEarnedFromQuesting,
+                money as u64,
+            );
+        }
+        if quest.is_daily_like_cpp() {
+            let _ = self.player.update_achievement_criteria_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CompleteDailyQuest,
+                1,
+            );
+        }
+        if quest.quest_sort_id > 0 {
+            let _ = self.player.update_achievement_criteria_with_asset_like_cpp(
+                wow_world_core::session::CriteriaTypeLikeCpp::CompleteQuestsInZone,
+                quest.quest_sort_id as u32,
+                1,
+            );
+        }
         if !quest.is_repeatable() {
             let rewarded_count = self.player.rewarded_quest_count_like_cpp();
             if rewarded_count > 0 {
@@ -337,6 +356,11 @@ impl QuestRewardCx<'_> {
                 );
             }
         }
+        let _ = self.player.update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::CompleteQuest,
+            quest_id,
+            1,
+        );
 
         self.record_represented_quest_reward_reputation_like_cpp(
             quest,

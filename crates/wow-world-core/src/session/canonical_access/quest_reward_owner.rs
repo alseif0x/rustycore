@@ -982,4 +982,18 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
             value,
         )
     }
+
+    pub fn update_achievement_criteria_with_asset_like_cpp(
+        &self,
+        criteria_type: crate::session::CriteriaTypeLikeCpp,
+        asset: u32,
+        value: u64,
+    ) -> crate::session::AchievementCriteriaUpdateOutcomeLikeCpp {
+        crate::session::collections::update_achievement_criteria_with_asset_canonical_like_cpp(
+            self.core,
+            criteria_type,
+            asset,
+            value,
+        )
+    }
 }

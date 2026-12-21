@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Schema and rollback-safe round-trip QA verifier for Part-2 durability tables (P2.66).
+"""Schema and rollback-safe round-trip QA verifier for Part-2 durability tables (P2.66/P2.150).
 
-Checks the five Part-2 MariaDB tables in the isolated `qa_*` characters schema against the
+Checks the seven Part-2 MariaDB tables in the isolated `qa_*` characters schema against the
 exact WoW 3.4.3 (`woltk-trinity-legacy/sql/base/characters_database.sql`) and `wow-database`
 contracts:
   - `guild_achievement` (trailing-comma `guids` CSV)
   - `guild_achievement_progress` (unconditional `counter = 0` row retention)
+  - `guild_bank_tab` (`TabName <= 16` chars, `TabIcon`, `TabText`)
   - `arena_team` (`varchar(24)` name, emblem/rating/stats columns)
   - `arena_team_member`
   - `instance` (`data`, `completedEncountersMask`, `entranceWorldSafeLocId`)
+  - `character_battleground_data` (`guid`, `instanceId`, `team`, `joinX..joinO`, `joinMapId`, `taxiStart`, `taxiEnd`, `mountSpell`, `queueId`)
 
 All round-trip writes run inside `START TRANSACTION; ... ROLLBACK;` using high sentinel IDs
 (`999900001`) so the QA database is left unmodified. Live schemas (`auth`, `characters`,
@@ -40,10 +42,25 @@ SENTINEL_TEAM_NAME = "QA_SENTINEL_P266"  # <= 24 chars (`arena_team.name` varcha
 SENTINEL_INSTANCE_DATA = "IC 2 0 2 0"
 SENTINEL_INSTANCE_MASK = 5
 SENTINEL_SAFE_LOC_ID = 1_700
+SENTINEL_GUILD_TAB_ID = 0
+SENTINEL_GUILD_TAB_NAME = "QA_TAB_P2150"  # <= 16 chars (`guild_bank_tab.TabName` varchar(16))
+SENTINEL_GUILD_TAB_ICON = "INV_Misc_Bag_08"
+SENTINEL_GUILD_TAB_TEXT = "QA rollback sentinel"
+SENTINEL_BG_TEAM = 469
+SENTINEL_BG_JOIN_X = "123.5"
+SENTINEL_BG_JOIN_Y = "-45.25"
+SENTINEL_BG_JOIN_Z = "10"
+SENTINEL_BG_JOIN_O = "1.5"
+SENTINEL_BG_JOIN_MAP_ID = 1
+SENTINEL_BG_TAXI_START = 11
+SENTINEL_BG_TAXI_END = 22
+SENTINEL_BG_MOUNT_SPELL = 32_242
+SENTINEL_BG_QUEUE_ID = 555
 
 EXPECTED_TABLE_COLUMNS: Mapping[str, tuple[str, ...]] = {
     "guild_achievement": ("guildId", "achievement", "date", "guids"),
     "guild_achievement_progress": ("guildId", "criteria", "counter", "date", "completedGuid"),
+    "guild_bank_tab": ("guildid", "TabId", "TabName", "TabIcon", "TabText"),
     "arena_team": (
         "arenaTeamId",
         "name",
@@ -71,6 +88,20 @@ EXPECTED_TABLE_COLUMNS: Mapping[str, tuple[str, ...]] = {
         "personalRating",
     ),
     "instance": ("instanceId", "data", "completedEncountersMask", "entranceWorldSafeLocId"),
+    "character_battleground_data": (
+        "guid",
+        "instanceId",
+        "team",
+        "joinX",
+        "joinY",
+        "joinZ",
+        "joinO",
+        "joinMapId",
+        "taxiStart",
+        "taxiEnd",
+        "mountSpell",
+        "queueId",
+    ),
 }
 
 SqlRunner = Callable[[str], str]
@@ -121,7 +152,9 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
             f"(SELECT COUNT(*) FROM guild_achievement_progress WHERE guildId = {sentinel_id}) + "
             f"(SELECT COUNT(*) FROM arena_team WHERE arenaTeamId = {sentinel_id}) + "
             f"(SELECT COUNT(*) FROM arena_team_member WHERE arenaTeamId = {sentinel_id}) + "
-            f"(SELECT COUNT(*) FROM instance WHERE instanceId = {sentinel_id});"
+            f"(SELECT COUNT(*) FROM instance WHERE instanceId = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM guild_bank_tab WHERE guildid = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM character_battleground_data WHERE guid = {sentinel_id});"
         ),
         (
             "INSERT INTO guild_achievement (guildId, achievement, date, guids) "
@@ -146,6 +179,18 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
             f"{SENTINEL_INSTANCE_MASK}, {SENTINEL_SAFE_LOC_ID});"
         ),
         (
+            "INSERT INTO guild_bank_tab (guildid, TabId, TabName, TabIcon, TabText) "
+            f"VALUES ({sentinel_id}, {SENTINEL_GUILD_TAB_ID}, '{SENTINEL_GUILD_TAB_NAME}', "
+            f"'{SENTINEL_GUILD_TAB_ICON}', '{SENTINEL_GUILD_TAB_TEXT}');"
+        ),
+        (
+            "INSERT INTO character_battleground_data "
+            "(guid, instanceId, team, joinX, joinY, joinZ, joinO, joinMapId, taxiStart, taxiEnd, mountSpell, queueId) "
+            f"VALUES ({sentinel_id}, 0, {SENTINEL_BG_TEAM}, {SENTINEL_BG_JOIN_X}, {SENTINEL_BG_JOIN_Y}, "
+            f"{SENTINEL_BG_JOIN_Z}, {SENTINEL_BG_JOIN_O}, {SENTINEL_BG_JOIN_MAP_ID}, "
+            f"{SENTINEL_BG_TAXI_START}, {SENTINEL_BG_TAXI_END}, {SENTINEL_BG_MOUNT_SPELL}, {SENTINEL_BG_QUEUE_ID});"
+        ),
+        (
             "SELECT 'GA', guildId, achievement, date, guids FROM guild_achievement "
             f"WHERE guildId = {sentinel_id} AND achievement = {SENTINEL_ACHIEVEMENT_ID};"
         ),
@@ -165,6 +210,15 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
         (
             "SELECT 'INST', instanceId, data, completedEncountersMask, entranceWorldSafeLocId "
             f"FROM instance WHERE instanceId = {sentinel_id};"
+        ),
+        (
+            "SELECT 'GBT', guildid, TabId, TabName, TabIcon, TabText "
+            f"FROM guild_bank_tab WHERE guildid = {sentinel_id} AND TabId = {SENTINEL_GUILD_TAB_ID};"
+        ),
+        (
+            "SELECT 'BGDATA', guid, instanceId, team, joinX, joinY, joinZ, joinO, "
+            "joinMapId, taxiStart, taxiEnd, mountSpell, queueId "
+            f"FROM character_battleground_data WHERE guid = {sentinel_id};"
         ),
         "ROLLBACK;",
     ]
@@ -206,6 +260,27 @@ def evaluate_roundtrip_output(stdout: str, sentinel_id: int = SENTINEL_ID) -> li
             SENTINEL_INSTANCE_DATA,
             str(SENTINEL_INSTANCE_MASK),
             str(SENTINEL_SAFE_LOC_ID),
+        ],
+        "GBT": [
+            str(sentinel_id),
+            str(SENTINEL_GUILD_TAB_ID),
+            SENTINEL_GUILD_TAB_NAME,
+            SENTINEL_GUILD_TAB_ICON,
+            SENTINEL_GUILD_TAB_TEXT,
+        ],
+        "BGDATA": [
+            str(sentinel_id),
+            "0",
+            str(SENTINEL_BG_TEAM),
+            SENTINEL_BG_JOIN_X,
+            SENTINEL_BG_JOIN_Y,
+            SENTINEL_BG_JOIN_Z,
+            SENTINEL_BG_JOIN_O,
+            str(SENTINEL_BG_JOIN_MAP_ID),
+            str(SENTINEL_BG_TAXI_START),
+            str(SENTINEL_BG_TAXI_END),
+            str(SENTINEL_BG_MOUNT_SPELL),
+            str(SENTINEL_BG_QUEUE_ID),
         ],
     }
     mismatches: list[str] = []
