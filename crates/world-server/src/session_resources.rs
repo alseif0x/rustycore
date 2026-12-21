@@ -287,7 +287,7 @@ pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) phase_group_store: Arc<wow_data::PhaseGroupStore>,
     pub(super) player_area_phases: Arc<wow_world_core::phasing::PlayerAreaPhaseCatalogLikeCpp>,
     pub(super) taxi_network_catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>,
-    pub(super) cinematic_sequences_store: Arc<wow_data::CinematicSequencesStore>, pub(super) scene_template_store: Arc<wow_data::SceneTemplateStoreLikeCpp>, pub(super) scene_script_package_store: Arc<wow_data::Db2IdStore>,
+    pub(super) cinematic_sequences_store: Arc<wow_data::CinematicSequencesStore>, pub(super) scene_template_store: Arc<wow_data::SceneTemplateStoreLikeCpp>, pub(super) scene_script_package_store: Arc<wow_data::Db2IdStore>, pub(super) broadcast_text_store: Option<Arc<wow_data::BroadcastTextStore>>, pub(super) broadcast_text_locale_store: Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>,
 }
 
 /// Immutable quest and reputation catalogs not yet borrowed by their owning
@@ -565,7 +565,7 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_phase_group_store(Arc::clone(&self.phase_group_store));
         session.set_player_area_phases_like_cpp(Arc::clone(&self.player_area_phases));
         wow_world::session::install_taxi_network_catalog(session, Arc::clone(&self.taxi_network_catalog));
-        wow_world::session::install_cinematic_sequences_store(session, Arc::clone(&self.cinematic_sequences_store)); wow_world::install_scene_stores_like_cpp(session, Arc::clone(&self.scene_template_store), Arc::clone(&self.scene_script_package_store));
+        wow_world::session::install_cinematic_sequences_store(session, Arc::clone(&self.cinematic_sequences_store)); wow_world::install_scene_stores_like_cpp(session, Arc::clone(&self.scene_template_store), Arc::clone(&self.scene_script_package_store)); wow_world::install_broadcast_text_stores_like_cpp(session, self.broadcast_text_store.clone(), Arc::clone(&self.broadcast_text_locale_store));
     }
 }
 

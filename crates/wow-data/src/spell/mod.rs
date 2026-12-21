@@ -241,6 +241,8 @@ pub mod cast_prerequisites {
     pub const SPELL_PREVENTION_TYPE_SILENCE: u32 = 1;
     /// C++ `SPELL_PREVENTION_TYPE_PACIFY` (`SharedDefines.h`).
     pub const SPELL_PREVENTION_TYPE_PACIFY: u32 = 2;
+    /// C++ `SPELL_PREVENTION_TYPE_NO_ACTIONS` (`SharedDefines.h`).
+    pub const SPELL_PREVENTION_TYPE_NO_ACTIONS: u32 = 4;
 }
 
 /// C++ `DispelType` & `SpellInfo::GetDispelMask` (`SharedDefines.h:2590-2606`).

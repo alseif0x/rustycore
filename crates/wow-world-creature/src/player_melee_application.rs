@@ -63,15 +63,26 @@ pub(crate) fn take_canonical_player_attack_swings_with_block_like_cpp(
     // product, written by the owning session and read here by both owners.
     let autoattack_damage_multiplier = player.unit().mod_autoattack_damage_pct_like_cpp();
     // C++ `DoMeleeAttackIfReady` reads the `UnitData` ranges recalculated by
-    // `UpdateDamagePhysical`; the Player-owned snapshot is the Rust equivalent.
-    let base_weapon_damage = player.weapon_damage_like_cpp(WeaponAttackType::BaseAttack);
+    // `UpdateDamagePhysical`; when `UNIT_FLAG_DISARMED` is active outside feral
+    // form (`HandleAuraModDisarm` -> `_ApplyWeaponDamage`, `SpellAuraEffects.cpp:2342`),
+    // fall back to unarmed base damage even before a full stat rebuild runs.
+    let is_in_feral_form = player.is_in_feral_form_like_cpp();
+    let mainhand_disarmed = !is_in_feral_form
+        && player
+            .unit()
+            .unit_flags_like_cpp()
+            .contains(wow_constants::UnitFlags::DISARMED);
+    let base_weapon_damage = if mainhand_disarmed {
+        player.unit().weapon_damage(WeaponAttackType::BaseAttack)
+    } else {
+        player.weapon_damage_like_cpp(WeaponAttackType::BaseAttack)
+    };
     let offhand_weapon_damage = player.weapon_damage_like_cpp(WeaponAttackType::OffAttack);
     // C++ `Unit::DoMeleeAttackIfReady` admits the offhand branch only when
     // `!IsInFeralForm() && haveOffhandWeapon()` (Unit.cpp:2140). Resolve both
     // predicates before borrowing the mutable Unit; dual-wield capability by
     // itself is not an equipped weapon.
     let has_offhand_weapon = player.has_offhand_weapon_for_attack_like_cpp();
-    let is_in_feral_form = player.is_in_feral_form_like_cpp();
     let unit = player.unit_mut();
     let spell_pauses_combat_timer = [
         wow_entities::CurrentSpellSlot::Generic,

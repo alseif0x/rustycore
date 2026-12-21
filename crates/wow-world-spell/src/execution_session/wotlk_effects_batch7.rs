@@ -495,6 +495,8 @@ mod tests {
             player,
             SpellBatch5SignalLikeCpp::SendChatBroadcastText {
                 broadcast_text_id: 42,
+                chat_type: 12,
+                target_guid: target,
                 spell_id: 4,
             },
         );

@@ -11,7 +11,9 @@
 //! (`GetMeleeRange` :664-668, `IsWithinBoundaryRadius` :670-678,
 //! `CanCastSpellWhileMoving` :3131-3144).
 
-use wow_constants::{SpellCastResult, UnitFlags, movement::MovementFlag};
+use wow_constants::{
+    InventoryType, ItemClass, SpellCastResult, UnitFlags, UnitFlags2, movement::MovementFlag,
+};
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::{attributes, aura_types, cast_prerequisites, spell_effect_types};
 use wow_entities::{LineOfSightOptions, SpellCastMetadata, WorldObject};
@@ -29,6 +31,101 @@ const MAX_SPELL_RANGE_TOLERANCE: f32 = 5.0;
 const MELEE_RANGE_EXTRA: f32 = 4.0 / 3.0;
 /// C++ moving caster+target range bonus (`Spell.cpp:7155`: `8.0f / 3.0f`).
 const MOVING_RANGE_BONUS: f32 = 8.0 / 3.0;
+
+/// C++ `TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT` (`SpellDefines.h:269`).
+const TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP: u32 = 0x0001_0000;
+/// C++ `SPELL_ATTR8_REQUIRES_EQUIPPED_INV_TYPES` (`SharedDefines.h`).
+const SPELL_ATTR8_REQUIRES_EQUIPPED_INV_TYPES_LIKE_CPP: u32 = 0x0010_0000;
+const EQUIPMENT_SLOT_HEAD_LIKE_CPP: u8 = 0;
+const EQUIPMENT_SLOT_SHOULDERS_LIKE_CPP: u8 = 2;
+const EQUIPMENT_SLOT_CHEST_LIKE_CPP: u8 = 4;
+const EQUIPMENT_SLOT_WAIST_LIKE_CPP: u8 = 5;
+const EQUIPMENT_SLOT_LEGS_LIKE_CPP: u8 = 6;
+const EQUIPMENT_SLOT_FEET_LIKE_CPP: u8 = 7;
+const EQUIPMENT_SLOT_WRISTS_LIKE_CPP: u8 = 8;
+const EQUIPMENT_SLOT_HANDS_LIKE_CPP: u8 = 9;
+const EQUIPMENT_SLOT_MAINHAND_LIKE_CPP: u8 = 15;
+const EQUIPMENT_SLOT_OFFHAND_LIKE_CPP: u8 = 16;
+
+/// C++ `Player::HasItemFitToSpellRequirements` (`Player.cpp:24641-24704`) +
+/// `Player::GetUseableItemByPos` (`Player.cpp:9199-9209`) for `Spell::CheckItems`
+/// (`Spell.cpp:7305-7307`).
+fn player_has_usable_equipped_item_for_spell_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    equipped: &wow_data::SpellEquippedItemsEntry,
+    attributes8: u32,
+    unit_flags: UnitFlags,
+    unit_flags2: UnitFlags2,
+) -> bool {
+    if equipped.equipped_item_class < 0 {
+        return true;
+    }
+    let hub = host.hub_ref();
+    let catalogs = hub.catalogs;
+    let slot_fits = |player: &wow_entities::Player, slot: u8| -> bool {
+        let inv = player.inventory_runtime_like_cpp();
+        let Some(slot_item) = inv.inventory_items().get(&slot) else {
+            return false;
+        };
+        let Some(obj) = inv.item_objects().get(&slot_item.guid) else {
+            return false;
+        };
+        if obj.is_broken() || !obj.container_guid().is_empty() || obj.slot() != slot {
+            return false;
+        }
+        let inv_type = hub
+            .item_template_inventory_type(slot_item.entry_id)
+            .or(slot_item.inventory_type);
+        let can_use = match slot {
+            EQUIPMENT_SLOT_MAINHAND_LIKE_CPP => {
+                let is_ranged = inv_type.is_some_and(|t| {
+                    t == InventoryType::Ranged as u8 || t == InventoryType::RangedRight as u8
+                });
+                if is_ranged {
+                    !unit_flags2.contains(UnitFlags2::DISARM_RANGED)
+                } else {
+                    !unit_flags.contains(UnitFlags::DISARMED)
+                }
+            }
+            EQUIPMENT_SLOT_OFFHAND_LIKE_CPP => !unit_flags2.contains(UnitFlags2::DISARM_OFFHAND),
+            _ => true,
+        };
+        can_use
+            && catalogs.represented_item_fits_spell_requirements_like_cpp(
+                slot_item.entry_id,
+                equipped,
+            )
+    };
+    host.core()
+        .with_owned_player_like_cpp(|player| match equipped.equipped_item_class {
+            c if c == ItemClass::Weapon as i8 => {
+                slot_fits(player, EQUIPMENT_SLOT_MAINHAND_LIKE_CPP)
+                    || slot_fits(player, EQUIPMENT_SLOT_OFFHAND_LIKE_CPP)
+            }
+            c if c == ItemClass::Armor as i8 => {
+                if attributes8 & SPELL_ATTR8_REQUIRES_EQUIPPED_INV_TYPES_LIKE_CPP != 0 {
+                    [
+                        EQUIPMENT_SLOT_HEAD_LIKE_CPP,
+                        EQUIPMENT_SLOT_SHOULDERS_LIKE_CPP,
+                        EQUIPMENT_SLOT_CHEST_LIKE_CPP,
+                        EQUIPMENT_SLOT_WAIST_LIKE_CPP,
+                        EQUIPMENT_SLOT_LEGS_LIKE_CPP,
+                        EQUIPMENT_SLOT_FEET_LIKE_CPP,
+                        EQUIPMENT_SLOT_WRISTS_LIKE_CPP,
+                        EQUIPMENT_SLOT_HANDS_LIKE_CPP,
+                    ]
+                    .into_iter()
+                    .all(|slot| slot_fits(player, slot))
+                } else {
+                    slot_fits(player, EQUIPMENT_SLOT_OFFHAND_LIKE_CPP)
+                        || (EQUIPMENT_SLOT_HEAD_LIKE_CPP..EQUIPMENT_SLOT_MAINHAND_LIKE_CPP)
+                            .any(|slot| slot_fits(player, slot))
+                }
+            }
+            _ => false,
+        })
+        .unwrap_or(true)
+}
 
 #[inline]
 fn get_melee_range_like_cpp(caster_reach: f32, target_reach: f32) -> f32 {
@@ -273,7 +370,7 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 
     // 1. Caster CC flags, school lockout, and movement state from canonical Player.
-    let Some((unit_flags, movement_flags, school_locked)) =
+    let Some((unit_flags, unit_flags2, movement_flags, school_locked)) =
         host.core().with_owned_player_like_cpp(|player| {
             let unit = player.unit();
             let check_school_lock = school_mask != 0
@@ -285,6 +382,7 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
                 );
             (
                 unit.unit_flags_like_cpp(),
+                unit.unit_flags2_like_cpp(),
                 unit.movement_flags_like_cpp(),
                 locked,
             )
@@ -361,6 +459,47 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
             spell_info.spell_id,
             visual,
             SpellCastResult::Pacified,
+        );
+        return false;
+    }
+    if unit_flags2.contains(UnitFlags2::NO_ACTIONS)
+        && prevention_type & cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS != 0
+    {
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::NoActions,
+        );
+        return false;
+    }
+
+    // 1b. Equipped item & disarm gate (C++ `Spell::CheckItems`, `Spell.cpp:7305-7307`).
+    if !target_guid.is_item()
+        && metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP
+            == 0
+        && let Some(equipped) = host
+            .hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_equipped_items_store
+            .as_deref()
+            .and_then(|store| store.entry_for_spell_id_like_cpp(spell_info.spell_id).cloned())
+        && !player_has_usable_equipped_item_for_spell_like_cpp(
+            host,
+            &equipped,
+            attributes[8],
+            unit_flags,
+            unit_flags2,
+        )
+    {
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::EquippedItemClass,
         );
         return false;
     }
