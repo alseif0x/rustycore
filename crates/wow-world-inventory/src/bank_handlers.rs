@@ -43,6 +43,7 @@ pub struct BankSlotFlagApplicationCxLikeCpp<'a> {
     pub(crate) publication: PacketPublicationAccessLikeCpp<'a>,
     pub(crate) item_store: Option<&'a std::sync::Arc<wow_data::ItemStore>>,
     pub(crate) item_stats_store: Option<&'a std::sync::Arc<wow_data::ItemStatsStore>>,
+    pub(crate) item_guid_generator: Option<std::sync::Arc<wow_core::ObjectGuidGenerator>>,
 }
 
 impl<'a> BankSlotFlagApplicationCxLikeCpp<'a> {
@@ -63,7 +64,16 @@ impl<'a> BankSlotFlagApplicationCxLikeCpp<'a> {
             publication,
             item_store,
             item_stats_store,
+            item_guid_generator: None,
         }
+    }
+
+    pub fn with_item_gen(
+        mut self,
+        generator: &std::sync::Arc<wow_core::ObjectGuidGenerator>,
+    ) -> Self {
+        self.item_guid_generator = Some(std::sync::Arc::clone(generator));
+        self
     }
 
     /// Existing Rust behavior only: target Opcodes.cpp:289 registers this
@@ -129,7 +139,9 @@ impl<'a> BankSlotFlagApplicationCxLikeCpp<'a> {
     }
 }
 
-pub trait BankHandlerHostLikeCpp<C> {
+pub trait BankHandlerHostLikeCpp<C>:
+    crate::ItemSessionHostLikeCpp + crate::BattlePetSessionHostLikeCpp
+{
     fn bank_slot_flag_handler_cx_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
@@ -161,69 +173,66 @@ fn handle_split_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
+        let item_guid_generator = session
             .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_split_item_like_cpp(pkt);
+            .item_guid_generator;
+        if let Some(item_guid_generator) = item_guid_generator {
+            crate::item_misc_ops::handle_split_item_like_cpp(
+                session,
+                item_guid_generator.as_ref(),
+                pkt,
+            );
+        }
     })
 }
 
 fn handle_socket_gems_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_socket_gems_like_cpp(pkt);
+        crate::item_misc_ops::handle_socket_gems_like_cpp(session, pkt);
     })
 }
 
 fn handle_read_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_read_item_like_cpp(pkt);
+        crate::item_misc_ops::handle_read_item_like_cpp(session, pkt);
     })
 }
 
 fn handle_remove_new_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_remove_new_item_like_cpp(pkt);
+        crate::item_misc_ops::handle_remove_new_item_like_cpp(session, pkt);
     })
 }
 
 fn handle_wrap_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_wrap_item_like_cpp(pkt);
+        crate::item_misc_ops::handle_wrap_item_like_cpp(session, pkt);
     })
 }
 
 fn handle_use_critter_item_thunk<'a, S: BankHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .bank_slot_flag_handler_cx_like_cpp(catalogs)
-            .handle_use_critter_item_like_cpp(pkt);
+        crate::item_misc_ops::handle_use_critter_item_like_cpp(session, pkt).await;
     })
 }
 

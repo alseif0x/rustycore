@@ -61,6 +61,9 @@ pub enum ItemObjectUpdateLikeCpp {
     BindIfStored(bool),
     SetNotRefundable,
     ReplaceAllItemFlags(ItemFieldFlags),
+    RemoveItemFlag(ItemFieldFlags),
+    ClearSoulboundTradeable,
+    SetEntry(u32),
     SetEquipped(bool),
     ClearEnchantment(EnchantmentSlot),
     SetEnchantmentDuration {
@@ -348,6 +351,13 @@ impl PlayerInventoryRuntime {
                 ItemObjectUpdateLikeCpp::SetNotRefundable => item.set_not_refundable(),
                 ItemObjectUpdateLikeCpp::ReplaceAllItemFlags(flags) => {
                     item.replace_all_item_flags(*flags)
+                }
+                ItemObjectUpdateLikeCpp::RemoveItemFlag(flags) => item.remove_item_flag(*flags),
+                ItemObjectUpdateLikeCpp::ClearSoulboundTradeable => {
+                    let _ = item.clear_soulbound_tradeable();
+                }
+                ItemObjectUpdateLikeCpp::SetEntry(entry) => {
+                    item.object_mut().set_entry(*entry);
                 }
                 ItemObjectUpdateLikeCpp::SetEquipped(equipped) => {
                     if *equipped {

@@ -42,9 +42,9 @@ pub use journal::{
     battle_pet_account_owner_lease_like_cpp, battle_pet_add_request_committed_like_cpp,
     battle_pet_calculate_stats_like_cpp, battle_pet_has_max_pet_count_like_cpp,
     battle_pet_max_pet_level_like_cpp, battle_pet_purchase_store_like_cpp,
-    battle_pet_species_entry_like_cpp, battle_pet_species_has_flag_like_cpp,
-    battle_pet_try_acquire_journal_lease_like_cpp, battle_pet_xp_per_level_like_cpp,
-    record_battle_pet_trainer_purchase_criteria_like_cpp,
+    battle_pet_species_by_spell_like_cpp, battle_pet_species_entry_like_cpp,
+    battle_pet_species_has_flag_like_cpp, battle_pet_try_acquire_journal_lease_like_cpp,
+    battle_pet_xp_per_level_like_cpp, record_battle_pet_trainer_purchase_criteria_like_cpp,
 };
 pub use uncage::{
     apply_grant_battle_pet_experience_effect_like_cpp,

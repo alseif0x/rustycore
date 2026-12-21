@@ -13,7 +13,7 @@ impl wow_world_inventory::BankHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> 
         &'a mut self,
         _catalogs: &'a SessionHandlerCatalogsLikeCpp,
     ) -> wow_world_inventory::BankSlotFlagApplicationCxLikeCpp<'a> {
-        self.build_bank_slot_flag_handler_cx_like_cpp()
+        self.build_bank_slot_flag_handler_cx_like_cpp().with_item_gen(&_catalogs.id_generators.item)
     }
 }
 

@@ -266,7 +266,7 @@ impl BattlePetAccountOwnerLikeCpp {
         }
     }
 
-    pub(super) async fn try_acquire_lease_like_cpp(
+    pub async fn try_acquire_lease_like_cpp(
         self: &Arc<Self>,
         lease_id: BattlePetLeaseIdLikeCpp,
     ) -> bool {

@@ -125,8 +125,8 @@ pub use battle_pet_session::{
     battle_pet_calculate_stats_like_cpp, battle_pet_grant_experience_durable_like_cpp,
     battle_pet_grant_level_durable_like_cpp, battle_pet_has_max_pet_count_like_cpp,
     battle_pet_max_pet_level_like_cpp, battle_pet_purchase_store_like_cpp,
-    battle_pet_species_entry_like_cpp, battle_pet_species_has_flag_like_cpp,
-    battle_pet_try_acquire_journal_lease_like_cpp, battle_pet_try_add_pet_durable_like_cpp,
+    battle_pet_species_by_spell_like_cpp, battle_pet_species_entry_like_cpp,
+    battle_pet_species_has_flag_like_cpp, battle_pet_try_acquire_journal_lease_like_cpp, battle_pet_try_add_pet_durable_like_cpp,
     battle_pet_xp_per_level_like_cpp, destroy_uncaged_battle_pet_item_durable_like_cpp,
     record_battle_pet_trainer_purchase_criteria_like_cpp, uncage_item_state_like_cpp,
 };
