@@ -13,10 +13,12 @@ mod duration;
 mod healing_mods;
 mod periodic;
 mod proc_state;
+mod trigger_on_change;
 
 pub use duration::legacy_aura_duration_pair;
 pub use periodic::PeriodicAuraTickStateLikeCpp;
 pub use proc_state::AuraProcRuntimeStateLikeCpp;
+pub use trigger_on_change::PendingAuraTriggerSpellLikeCpp;
 
 mod queries_and_diminishing;
 
@@ -97,6 +99,11 @@ pub struct AuraSubsystem {
     /// Kept private so the aura apply/remove paths below stay the only writers;
     /// `Player::IsPolymorphed`/`Player::IsInDisallowedMountForm` are readers.
     transform_spell_like_cpp: i32,
+    watch_health_change_triggers_like_cpp: bool,
+    watch_power_change_triggers_like_cpp: bool,
+    pending_health_change_transitions_like_cpp: Vec<(u64, u64)>,
+    pending_power_change_transitions_like_cpp: Vec<(wow_constants::PowerType, i32, i32)>,
+    pending_aura_trigger_spells_like_cpp: Vec<PendingAuraTriggerSpellLikeCpp>,
 }
 
 /// Represented C++ aura effect families consumed by Player/Unit rules that

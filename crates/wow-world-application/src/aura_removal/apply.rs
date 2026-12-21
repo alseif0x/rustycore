@@ -398,6 +398,13 @@ impl AuraRemovalCxLikeCpp<'_> {
                 true,
             );
         }
+        self.sync_vital_trigger_on_apply_phase_like_cpp(
+            spell_id,
+            aura_difficulty_id,
+            effect_mask,
+            &represented_effect_amounts,
+            refreshed_slot_and_stacks.is_none(),
+        );
 
         Ok(())
     }

@@ -212,6 +212,12 @@ pub async fn handle_spell_cast_entry_with_catalogs_like_cpp<H: PlayerCastHostLik
             .await
         }
     }
+    let _ = crate::aura_session::drain_and_execute_aura_trigger_spells_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
 }
 
 /// Handle `CMSG_USE_ITEM` (`0x3298`).

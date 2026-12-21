@@ -25,6 +25,7 @@ mod ghost_wisp;
 mod item_scaling;
 mod remove;
 mod trainer_views;
+mod trigger_on_change;
 pub use context::AuraApplicationCatalogsLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use context::AuraApplicationFixtureRefsLikeCpp;

@@ -346,9 +346,34 @@ pub fn tick_auras_expiry_only<H: AuraHostLikeCpp>(host: &mut H) {
         .map(|a| a.slot)
         .collect();
 
+    let player_guid = host.player_guid().unwrap_or(ObjectGuid::EMPTY);
+    let spell_store = host.hub_ref().catalogs.spell_store().cloned();
+    let difficulty_store = host.hub_ref().catalogs.difficulty_store().cloned();
+
     for slot in expired {
-        let spell_id = visible_auras.get(&slot).map(|a| a.spell_id).unwrap_or(0);
-        let _ = host.remove_aura(slot);
+        let expiring_aura = visible_auras.get(&slot).cloned();
+        let spell_id = expiring_aura.as_ref().map(|a| a.spell_id).unwrap_or(0);
+        // C++ `AuraEffect::HandleTriggerSpellOnExpire` (`SpellAuraEffects.cpp:5208-5224`):
+        // fires strictly on `AURA_REMOVE_BY_EXPIRE` (never on cancel, dispel, or replace).
+        let expire_triggers = match (expiring_aura.as_ref(), spell_store.as_deref()) {
+            (Some(aura), Some(store)) if !player_guid.is_empty() => {
+                super::collect_expire_triggered_spells_like_cpp(
+                    aura,
+                    player_guid,
+                    store,
+                    difficulty_store.as_deref(),
+                )
+            }
+            _ => Vec::new(),
+        };
+        if host.remove_aura(slot).is_ok() && !expire_triggers.is_empty() {
+            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
+                let auras = &mut player.unit_mut().subsystems_mut().auras;
+                for trigger in expire_triggers {
+                    auras.push_pending_aura_trigger_spell_like_cpp(trigger);
+                }
+            });
+        }
         debug!(
             account = host.core().account_id,
             slot = slot,
