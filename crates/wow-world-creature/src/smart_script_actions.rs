@@ -452,6 +452,14 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             None
         }
         SmartActionOutput::FleeForAssist { .. } => {
+            // C++ `Creature::DoFleeToGetAssistance` (`Creature.cpp:998`):
+            // `SPELL_AURA_PREVENTS_FLEEING (92)` prevents low-health fleeing for assistance.
+            let auras = &creature.unit().subsystems().auras;
+            if auras.prevents_fleeing_like_cpp()
+                || auras.has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_PREVENTS_FLEEING)
+            {
+                return None;
+            }
             let unit = creature.unit_mut();
             let flags = unit.unit_flags_like_cpp() | UnitFlags::FLEEING;
             unit.set_unit_flags_like_cpp(flags);

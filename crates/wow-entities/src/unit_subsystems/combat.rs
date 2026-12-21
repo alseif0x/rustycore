@@ -361,6 +361,19 @@ impl CombatSubsystem {
         true
     }
 
+    /// C++ `ThreatManager::UpdateMyTempModifiers` (`ThreatManager.cpp:755-774`):
+    /// updates `ThreatReferenceState::temp_modifier` (e.g. `SPELL_AURA_MOD_TOTAL_THREAT`)
+    /// and refreshes the effective threat mirror (`max(base_amount + temp_modifier, 0.0)`).
+    pub fn set_threat_temp_modifier(&mut self, target: ObjectGuid, temp_modifier: i32) -> bool {
+        let Some(threat_ref) = self.threat_refs.get_mut(&target) else {
+            return false;
+        };
+        threat_ref.temp_modifier = temp_modifier;
+        self.threat.insert(target, threat_ref.threat());
+        self.need_client_update = true;
+        true
+    }
+
     pub fn fixate_target(&mut self, target: Option<ObjectGuid>) -> bool {
         if let Some(target) = target {
             if !self.threat_refs.contains_key(&target) {
@@ -378,10 +391,12 @@ impl CombatSubsystem {
         melee_candidate_guids: &HashSet<ObjectGuid>,
     ) -> Option<ObjectGuid> {
         if let Some(fixate) = self.fixate_guid {
+            // C++ `ThreatManager::ReselectVictim` (`ThreatManager.cpp:594-596`):
+            // fixate holds while `IsAvailable()` (`Online` or `Suppressed`).
             if self
                 .threat_refs
                 .get(&fixate)
-                .is_some_and(ThreatReferenceState::is_online)
+                .is_some_and(ThreatReferenceState::is_available)
             {
                 self.current_victim_guid = Some(fixate);
                 return Some(fixate);

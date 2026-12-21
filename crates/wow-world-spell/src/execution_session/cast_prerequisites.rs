@@ -672,6 +672,14 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
 ) -> Option<SpellCastResult> {
     let core = host.core();
     let handle = core.player_handle_like_cpp?;
+    // Read difficulty and catalog handles BEFORE acquiring `canonical_map_manager`
+    // (`current_map_difficulty_id_like_cpp` locks `canonical_map_manager`).
+    let difficulty_id = metadata
+        .actual_spell_difficulty_id_like_cpp
+        .unwrap_or_else(|| core.current_map_difficulty_id_like_cpp());
+    let spell_store = host.hub_ref().catalogs.spell_store();
+    let difficulty_store = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+
     let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
     let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
     else {
@@ -683,6 +691,34 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
     let caster_world = caster_unit.world();
     let caster_mov = caster_unit.movement_flags_like_cpp();
 
+    let player_has_prevent_resurrection = |player: &wow_entities::Player| -> bool {
+        let auras = &player.unit().subsystems().auras;
+        if auras.has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION) {
+            return true;
+        }
+        spell_store.is_some_and(|store| {
+            auras.runtime_applications_like_cpp().values().any(|app| {
+                let eff_diff = if app.difficulty_id != 0 {
+                    app.difficulty_id
+                } else {
+                    difficulty_id
+                };
+                store
+                    .effects_for_difficulty_like_cpp(app.spell_id, eff_diff, difficulty_store)
+                    .is_some_and(|effs| {
+                        effs.iter().any(|eff| {
+                            1_u32
+                                .checked_shl(eff.effect_index)
+                                .is_some_and(|bit| app.effect_mask & bit != 0)
+                                && eff.effect_aura
+                                    == wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION
+                        })
+                    })
+            })
+        })
+    };
+    let caster_prevents_resurrection = player_has_prevent_resurrection(caster_player);
+
     struct TargetUnitView<'a> {
         world: &'a WorldObject,
         alive: bool,
@@ -690,6 +726,7 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
         moving: bool,
         walking: bool,
         is_player: bool,
+        prevents_resurrection: bool,
     }
 
     let target_unit: Option<TargetUnitView<'_>> =
@@ -705,6 +742,7 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
                         moving: flags.intersects(MovementFlag::MASK_MOVING),
                         walking: flags.contains(MovementFlag::WALKING),
                         is_player: true,
+                        prevents_resurrection: player_has_prevent_resurrection(player),
                     }
                 })
             } else if target_guid.is_creature_or_vehicle() {
@@ -718,6 +756,7 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
                         moving: flags.intersects(MovementFlag::MASK_MOVING),
                         walking: flags.contains(MovementFlag::WALKING),
                         is_player: false,
+                        prevents_resurrection: false,
                     }
                 })
             } else if target_guid.is_pet() {
@@ -731,6 +770,7 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
                         moving: flags.intersects(MovementFlag::MASK_MOVING),
                         walking: flags.contains(MovementFlag::WALKING),
                         is_player: false,
+                        prevents_resurrection: false,
                     }
                 })
             } else {
@@ -747,6 +787,19 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
             && !is_resurrection_spell_like_cpp(spell_info)
         {
             return Some(SpellCastResult::TargetsDead);
+        }
+    }
+    // C++ `SpellInfo::CheckTarget` (`SpellInfo.cpp:2316-2318`):
+    // `SPELL_AURA_PREVENT_RESURRECTION (314)` blocks resurrection spells unless
+    // `SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA` is set.
+    if is_resurrection_spell_like_cpp(spell_info)
+        && attributes[7] & attributes::SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA == 0
+    {
+        let target_blocked = target_unit
+            .as_ref()
+            .map_or(caster_prevents_resurrection, |t| t.prevents_resurrection);
+        if target_blocked {
+            return Some(SpellCastResult::TargetCannotBeResurrected);
         }
     }
 

@@ -70,6 +70,11 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                                         | wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_SWIM_SPEED
                                         | wow_data::spell::aura_types::SPELL_AURA_TRANSFORM
                                         | wow_data::spell::aura_types::SPELL_AURA_MOD_SHAPESHIFT
+                                        | wow_data::spell::aura_types::SPELL_AURA_PREVENTS_FLEEING
+                                        | wow_data::spell::aura_types::SPELL_AURA_MOD_TOTAL_THREAT
+                                        | wow_data::spell::aura_types::SPELL_AURA_MOD_FIXATE
+                                        | wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION
+                                        | wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION
                                 )))
                         .then(|| {
                             let amount = represented_effect_amounts
@@ -187,5 +192,148 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
         }
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = consumer_test;
+    }
+
+    /// Synchronize C++ `AuraEffect::HandleAuraModFixate` (`128`, `SpellAuraEffects.cpp:2881-2896`)
+    /// and `HandleAuraModTotalThreat` (`103`, `SpellAuraEffects.cpp:2839-2852`,
+    /// `ThreatManager.cpp:755-774`) across creatures on the player's current map under ONE
+    /// single brief `MapManager` lock (never nesting locks).
+    pub fn sync_player_fixate_and_total_threat_on_map_like_cpp(
+        &self,
+        caster_guid: ObjectGuid,
+        has_fixate_effect: bool,
+        apply: bool,
+        has_total_threat_effect: bool,
+    ) {
+        if !has_fixate_effect && !has_total_threat_effect {
+            return;
+        }
+        let Some(player_guid) = self.core.player_guid() else {
+            return;
+        };
+        let Some(handle) = self.core.player_handle_like_cpp else {
+            return;
+        };
+        let Some(manager) = self.core.canonical_map_manager.as_ref() else {
+            return;
+        };
+        let Ok(mut guard) = manager.lock() else {
+            return;
+        };
+        let Some(wow_map::PlayerResidenceLikeCpp::Active(key)) =
+            guard.player_residence_like_cpp(handle)
+        else {
+            return;
+        };
+        let Some(map_entry) = guard.find_map_mut(key.map_id, key.instance_id) else {
+            return;
+        };
+        let map = map_entry.map_mut();
+        let (player_alive, total_threat_mod) = match map.get_typed_player(player_guid) {
+            Some(player) => (
+                player.unit().is_alive(),
+                player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .total_aura_modifier_like_cpp(
+                        wow_data::spell::aura_types::SPELL_AURA_MOD_TOTAL_THREAT,
+                    ),
+            ),
+            None => return,
+        };
+        if has_fixate_effect && caster_guid.is_creature() {
+            if let Some(creature) = map.get_typed_creature_mut(caster_guid) {
+                let creature_alive = creature.is_alive();
+                let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                if apply {
+                    if creature_alive && player_alive {
+                        let _ = combat.fixate_target(Some(player_guid));
+                    }
+                } else if combat.fixate_guid == Some(player_guid) {
+                    let _ = combat.fixate_target(None);
+                }
+            }
+        }
+        if has_total_threat_effect && (player_alive || !apply) {
+            let creature_guids: Vec<ObjectGuid> = map
+                .typed_combat_unit_guids_like_cpp()
+                .into_iter()
+                .filter(ObjectGuid::is_creature)
+                .collect();
+            for cguid in creature_guids {
+                if let Some(creature) = map.get_typed_creature_mut(cguid) {
+                    let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                    if combat.threat_ref(player_guid).is_some() {
+                        let _ = combat.set_threat_temp_modifier(player_guid, total_threat_mod);
+                    }
+                }
+            }
+        }
+    }
+
+    /// C++ `AuraEffect::HandleSpiritOfRedemption` (`176`, `SpellAuraEffects.cpp:1692-1716`):
+    /// - Apply: forces standing (`UNIT_STAND_STATE_STAND = 0`) if alive and not standing.
+    /// - Remove: transitions alive player to `DeathState::JustDied` when no other `176` aura remains.
+    pub fn handle_spirit_of_redemption_aura_like_cpp(&self, apply: bool) {
+        let send_stand = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                if !player.unit().is_alive() {
+                    return false;
+                }
+                if apply {
+                    if player.unit().stand_state_like_cpp()
+                        != wow_constants::unit::UnitStandStateType::Stand
+                    {
+                        player
+                            .unit_mut()
+                            .set_stand_state_like_cpp(wow_constants::unit::UnitStandStateType::Stand);
+                        return true;
+                    }
+                } else if !player.unit().subsystems().auras.has_aura_type_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION,
+                ) {
+                    player
+                        .unit_mut()
+                        .set_death_state(wow_constants::DeathState::JustDied);
+                }
+                false
+            })
+            .unwrap_or(false);
+        if send_stand {
+            self.core
+                .send_packet_realm(&wow_packet::packets::misc::StandStateUpdate {
+                    anim_kit_id: 0,
+                    stand_state: 0,
+                });
+        }
+    }
+
+    /// C++ `AuraEffect::HandlePreventResurrection` (`314`, `SpellAuraEffects.cpp:5338-5351`):
+    /// dynamically clears `PLAYER_LOCAL_FLAG_RELEASE_TIMER (0x08)` on apply and restores it
+    /// on remove when dead on a non-instanceable map and no other `314` aura remains.
+    pub fn handle_prevent_resurrection_local_flag_like_cpp(
+        &self,
+        apply: bool,
+        map_store: Option<&wow_data::map::MapStore>,
+    ) {
+        const PLAYER_LOCAL_FLAG_RELEASE_TIMER: u32 = 0x0000_0008;
+        let map_id = u32::from(self.core.player_map_id_like_cpp());
+        let non_instanceable = map_store
+            .and_then(|s| s.get(map_id))
+            .is_some_and(|entry| !entry.is_instanceable_like_cpp());
+        let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+            if apply {
+                player.remove_player_local_flags_like_cpp(PLAYER_LOCAL_FLAG_RELEASE_TIMER);
+            } else if !player.unit().is_alive()
+                && non_instanceable
+                && !player.unit().subsystems().auras.has_aura_type_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION,
+                )
+            {
+                player.set_player_local_flags_like_cpp(PLAYER_LOCAL_FLAG_RELEASE_TIMER);
+            }
+        });
     }
 }

@@ -44,17 +44,22 @@ pub(super) async fn release_dead_player_before_logout_like_cpp<H: SessionLifecyc
     mode: FinalizationMode,
     catalogs: Option<ResurrectionOperationCatalogs<'_>>,
 ) -> FinalizationOutcome {
-    let Some(timer) = host.core().with_owned_player_like_cpp(|player| {
-        player
-            .resurrection_state_like_cpp()
-            .death_timer_remaining_ms
+    let Some((timer, has_spirit_of_redemption)) = host.core().with_owned_player_like_cpp(|player| {
+        (
+            player
+                .resurrection_state_like_cpp()
+                .death_timer_remaining_ms,
+            player.unit().subsystems().auras.has_aura_type_like_cpp(
+                wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION,
+            ),
+        )
     }) else {
         return FinalizationOutcome::Unavailable;
     };
     if has_unresolved_native_operation(host) {
         return FinalizationOutcome::Deferred;
     }
-    if timer == 0 {
+    if timer == 0 && !has_spirit_of_redemption {
         return FinalizationOutcome::NoWork;
     }
     if host
@@ -86,8 +91,22 @@ pub(super) async fn release_dead_player_before_logout_like_cpp<H: SessionLifecyc
     if !host.player_logout_with_save_like_cpp() || !host.is_logging_out_for_repop() {
         return FinalizationOutcome::Unavailable;
     }
-    // WorldSession.cpp:558-565: no client repop/countdown admission gates.
+    // WorldSession.cpp:558-572: no client repop/countdown admission gates.
+    // Spirit of Redemption (`176`) players logging out while still alive must run
+    // `KillPlayer()` before `BuildPlayerRepop()` (`WorldSession.cpp:565-572`).
     host.stop_combat_for_logout_death_release_like_cpp();
+    if timer == 0 && has_spirit_of_redemption {
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            if player.unit().is_alive() {
+                player
+                    .unit_mut()
+                    .set_death_state(wow_constants::DeathState::JustDied);
+            }
+        });
+        if !wow_world_entities::kill_player_like_cpp(host, catalogs.creature_spawns).await {
+            return FinalizationOutcome::Deferred;
+        }
+    }
     if !wow_world_entities::build_player_repop_like_cpp(
         host,
         CorpseLifecycleCatalogsLikeCpp {
