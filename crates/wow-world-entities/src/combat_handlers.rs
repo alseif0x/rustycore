@@ -72,7 +72,9 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
 }
 
 /// Builds a combat handler context from a host's hub.
-pub trait CombatHandlerHostLikeCpp<C> {
+pub trait CombatHandlerHostLikeCpp<C>:
+    crate::PlayerTeleportHostLikeCpp + crate::PlayerMovementHostLikeCpp
+{
     fn combat_handler_cx_like_cpp<'a>(&'a mut self, catalogs: &'a C) -> CombatHandlerCxLikeCpp<'a>;
 
     /// C++ `CombatHandler.cpp` `WorldSession::HandleAttackSwingOpcode`.
@@ -247,14 +249,11 @@ fn handle_keybound_override_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: 
 
 fn handle_summon_response_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .combat_handler_cx_like_cpp(catalogs)
-            .handle_summon_response(pkt)
-            .await;
+        crate::world_combat_ops::handle_summon_response_host_like_cpp(session, pkt).await;
     })
 }
 
@@ -286,14 +285,11 @@ fn handle_missile_trajectory_collision_thunk<'a, S: CombatHandlerHostLikeCpp<C> 
 
 fn handle_update_missile_trajectory_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move {
-        session
-            .combat_handler_cx_like_cpp(catalogs)
-            .handle_update_missile_trajectory(pkt)
-            .await;
+        crate::world_combat_ops::handle_update_missile_trajectory_host_like_cpp(session, pkt).await;
     })
 }
 

@@ -357,10 +357,11 @@ pub use player_gameplay_state::{
     PlayerCurrencyState, PlayerDamageControlStateLikeCpp, PlayerFavoriteAppearanceStateLikeCpp,
     PlayerGameplayState, PlayerGossipOptionLikeCpp, PlayerHomebindLikeCpp,
     PlayerInteractionDataLikeCpp, PlayerMenuStateLikeCpp, PlayerMovementControlStateLikeCpp,
-    PlayerPetLifecycleStateLikeCpp, PlayerResurrectionContinuation, PlayerResurrectionOperation,
-    PlayerResurrectionPhase, PlayerResurrectionRequestLikeCpp, PlayerResurrectionStateLikeCpp,
-    PlayerTeleportStateLikeCpp, PlayerTransferRecovery, PlayerWorldportPostAddLikeCpp,
-    PlayerWorldportPostAddPhaseLikeCpp, plan_remove_currency_like_cpp,
+    PlayerPendingSummonLikeCpp, PlayerPetLifecycleStateLikeCpp, PlayerResurrectionContinuation,
+    PlayerResurrectionOperation, PlayerResurrectionPhase, PlayerResurrectionRequestLikeCpp,
+    PlayerResurrectionStateLikeCpp, PlayerTeleportStateLikeCpp, PlayerTransferRecovery,
+    PlayerWorldportPostAddLikeCpp, PlayerWorldportPostAddPhaseLikeCpp,
+    plan_remove_currency_like_cpp,
 };
 pub use scene_object::{
     SCENE_OBJECT_DATA_CREATED_BY_BIT, SCENE_OBJECT_DATA_PARENT_BIT,

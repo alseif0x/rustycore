@@ -127,6 +127,8 @@ pub const SPELL_AURA_ARENA_PREPARATION: i32 = 215;
 pub const SPELL_AURA_MOD_SCALE_2: i32 = 239;
 /// C++ `AuraType::SPELL_AURA_CLONE_CASTER` (`SpellAuraDefines.h:342`).
 pub const SPELL_AURA_CLONE_CASTER: i32 = 247;
+/// C++ `AuraType::SPELL_AURA_KEYBOUND_OVERRIDE` (`SpellAuraDefines.h:501`).
+pub const SPELL_AURA_KEYBOUND_OVERRIDE: i32 = 406;
 /// C++ `AuraType::SPELL_AURA_MOD_DISARM_OFFHAND` (`SpellAuraDefines.h:349`).
 pub const SPELL_AURA_MOD_DISARM_OFFHAND: i32 = 254;
 /// C++ `AuraType::SPELL_AURA_MOD_DISARM_RANGED` (`SpellAuraDefines.h:373`).

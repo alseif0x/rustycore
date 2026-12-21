@@ -160,12 +160,82 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             if !target_guid.is_player() || target_guid == caster_guid {
                 return;
             }
-            let caster_loc = host
-                .core()
-                .mutate_canonical_player_like_cpp(|player| {
+            const EVIL_TWIN_AURA_SPELL_ID_LIKE_CPP: u32 = 23_445;
+            const MAX_PLAYER_SUMMON_DELAY_SECS_LIKE_CPP: i64 = 120;
+            let now_secs = wow_world_core::session::connection_identity::unix_now() as i64;
+            let virtual_realm = host.core().virtual_realm_address();
+
+            let mut summon_packet: Option<wow_packet::packets::world_services::SummonRequest> =
+                None;
+            let mut legacy_record: Option<(u32, Position)> = None;
+
+            if let Some(lock) = host.core().canonical_map_manager.as_ref()
+                && let Ok(mut mgr) = lock.lock()
+            {
+                let caster_loc = host
+                    .core()
+                    .player_handle_like_cpp
+                    .and_then(|h| {
+                        mgr.with_player_like_cpp(h, |p| {
+                            (
+                                p.unit().world().map_id(),
+                                p.unit().world().instance_id(),
+                                p.unit().world().zone_id(),
+                                p.unit().world().position(),
+                            )
+                        })
+                    });
+                if let Some((map_id, instance_id, zone_id, position)) = caster_loc {
+                    legacy_record = Some((map_id, position));
+                    let mut installed = false;
+                    mgr.do_for_all_maps_mut(|managed| {
+                        if installed {
+                            return;
+                        }
+                        if let Some(target) = managed.map_mut().get_typed_player_mut(target_guid) {
+                            installed = true;
+                            let already_pending = target
+                                .gameplay_state()
+                                .pending_summon
+                                .is_some_and(|p| p.expire_unix_secs >= now_secs);
+                            let has_evil_twin = target
+                                .unit()
+                                .subsystems()
+                                .auras
+                                .has_aura_spell_like_cpp(EVIL_TWIN_AURA_SPELL_ID_LIKE_CPP);
+                            if already_pending || has_evil_twin {
+                                return;
+                            }
+                            target.gameplay_state_mut().pending_summon =
+                                Some(wow_entities::PlayerPendingSummonLikeCpp {
+                                    summoner_guid: caster_guid,
+                                    map_id,
+                                    instance_id,
+                                    position,
+                                    expire_unix_secs: now_secs
+                                        + MAX_PLAYER_SUMMON_DELAY_SECS_LIKE_CPP,
+                                    spell_id,
+                                });
+                            summon_packet =
+                                Some(wow_packet::packets::world_services::SummonRequest {
+                                    summoner_guid: caster_guid,
+                                    summoner_virtual_realm_address: virtual_realm,
+                                    area_id: zone_id as i32,
+                                    reason: 0,
+                                    skip_starting_area: false,
+                                });
+                        }
+                    });
+                }
+            } else if let Some((map_id, position)) =
+                host.core().mutate_canonical_player_like_cpp(|player| {
                     (player.unit().world().map_id(), player.unit().world().position())
-                });
-            if let Some((map_id, position)) = caster_loc {
+                })
+            {
+                legacy_record = Some((map_id, position));
+            }
+
+            if let Some((map_id, position)) = legacy_record {
                 register_pending_spell_summon_like_cpp(
                     target_guid,
                     PendingSpellSummonRequestLikeCpp {
@@ -175,7 +245,20 @@ pub(super) fn dispatch_batch4_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                         spell_id,
                     },
                 );
-                debug!(spell_id, %caster_guid, %target_guid, map_id, "SPELL_EFFECT_SUMMON_PLAYER queued");
+            }
+            if let Some(req_pkt) = summon_packet {
+                use wow_packet::ServerPacket;
+                let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                    host.core(),
+                    target_guid,
+                    req_pkt.to_bytes(),
+                );
+                debug!(
+                    spell_id,
+                    %caster_guid,
+                    %target_guid,
+                    "SPELL_EFFECT_SUMMON_PLAYER sent SMSG_SUMMON_REQUEST"
+                );
             }
         }
         effect_types::SPELL_EFFECT_TELEPORT_GRAVEYARD => {

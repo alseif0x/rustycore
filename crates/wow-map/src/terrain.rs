@@ -252,6 +252,22 @@ impl MapWorldObjectEnvironment for GridMapTerrain {
     }
 }
 
+impl GridMapTerrain {
+    /// C++ `Map::isInLineOfSight(x1, y1, z1, x2, y2, z2)` static-VMAP portion between
+    /// two already-offset world positions (`Object.cpp:3415`, `PathGenerator.cpp:1022`).
+    #[must_use]
+    pub fn line_of_sight_between_positions_like_cpp(&self, from: Position, to: Position) -> bool {
+        let Some(static_vmap_los) = &self.static_vmap_los else {
+            return true;
+        };
+        let vmap_query = VMapLineOfSightQuery::from_world(self.map_id, from, to);
+        if vmap_query.same_internal_position_like_cpp() {
+            return true;
+        }
+        static_vmap_los.is_in_line_of_sight(vmap_query)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

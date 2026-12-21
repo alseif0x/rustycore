@@ -668,6 +668,8 @@ pub struct SpellStore {
     pub(super) spell_focus_requirements_like_cpp: HashMap<i32, u32>,
     pub(super) spell_facing_caster_flags_like_cpp: HashMap<i32, u8>,
     pub(super) spell_required_areas_id_like_cpp: HashMap<i32, u16>,
+    /// C++ `sSpellKeyboundOverrideStore` (`SpellKeyboundOverride.db2`: `ID -> Data` spell ID).
+    pub(super) keybound_overrides_like_cpp: HashMap<u32, i32>,
 }
 
 /// Effective DB2 authorities consumed together by C++

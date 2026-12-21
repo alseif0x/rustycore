@@ -21,6 +21,7 @@ use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::ObjectGuid;
 
 use crate::packets::character::ChrCustomizationChoice;
+use crate::packets::movement::MovementInfo;
 use crate::{ClientPacket, PacketError, ServerPacket, WorldPacket};
 
 /// `CMSG_SCENE_PLAYBACK_COMPLETE` (`0x321F`, `ScenePackets.cpp:48-51`).
@@ -175,6 +176,29 @@ impl ClientPacket for SummonResponse {
     }
 }
 
+/// `SMSG_SUMMON_REQUEST` (`0x2721`, `MovementPackets.cpp:993-1003`, `CONNECTION_TYPE_INSTANCE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SummonRequest {
+    pub summoner_guid: ObjectGuid,
+    pub summoner_virtual_realm_address: u32,
+    pub area_id: i32,
+    pub reason: u8,
+    pub skip_starting_area: bool,
+}
+
+impl ServerPacket for SummonRequest {
+    const OPCODE: ServerOpcodes = ServerOpcodes::SummonRequest;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.summoner_guid);
+        pkt.write_uint32(self.summoner_virtual_realm_address);
+        pkt.write_int32(self.area_id);
+        pkt.write_uint8(self.reason);
+        pkt.write_bit(self.skip_starting_area);
+        pkt.flush_bits();
+    }
+}
+
 /// `CMSG_GET_MIRROR_IMAGE_DATA` (`0x3297`, `SpellPackets.cpp:878-881`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GetMirrorImageData {
@@ -293,7 +317,7 @@ impl ServerPacket for NotifyMissileTrajectoryCollision {
 }
 
 /// `CMSG_UPDATE_MISSILE_TRAJECTORY` (`0x3A43`, `SpellPackets.cpp:957-972`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct UpdateMissileTrajectory {
     pub guid: ObjectGuid,
     pub cast_id: ObjectGuid,
@@ -304,6 +328,7 @@ pub struct UpdateMissileTrajectory {
     pub fire_pos: [f32; 3],
     pub impact_pos: [f32; 3],
     pub has_status: bool,
+    pub status: Option<MovementInfo>,
 }
 
 impl ClientPacket for UpdateMissileTrajectory {
@@ -320,6 +345,11 @@ impl ClientPacket for UpdateMissileTrajectory {
         let impact_pos = [pkt.read_float()?, pkt.read_float()?, pkt.read_float()?];
         let has_status = pkt.read_bit()?;
         pkt.reset_bits();
+        let status = if has_status {
+            Some(MovementInfo::read(pkt)?)
+        } else {
+            None
+        };
         Ok(Self {
             guid,
             cast_id,
@@ -330,6 +360,7 @@ impl ClientPacket for UpdateMissileTrajectory {
             fire_pos,
             impact_pos,
             has_status,
+            status,
         })
     }
 }
@@ -440,6 +471,46 @@ mod tests {
         let traj = UpdateMissileTrajectory::read(&mut umt).unwrap();
         assert_eq!(traj.move_msg_id, 12);
         assert!(!traj.has_status);
+        assert!(traj.status.is_none());
+
+        let mut umt_with_status = WorldPacket::new_empty();
+        umt_with_status.write_packed_guid(&guid);
+        umt_with_status.write_packed_guid(&guid);
+        umt_with_status.write_uint16(12);
+        umt_with_status.write_int32(133);
+        umt_with_status.write_float(0.5);
+        umt_with_status.write_float(25.0);
+        for v in [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0] {
+            umt_with_status.write_float(v);
+        }
+        umt_with_status.write_bit(true);
+        umt_with_status.flush_bits();
+        MovementInfo {
+            guid,
+            position: wow_core::Position::new(10.0, 20.0, 30.0, 1.5),
+            ..Default::default()
+        }
+        .write(&mut umt_with_status);
+        umt_with_status.reset_read();
+        let traj2 = UpdateMissileTrajectory::read(&mut umt_with_status).unwrap();
+        assert!(traj2.has_status);
+        assert_eq!(
+            traj2.status.unwrap().position,
+            wow_core::Position::new(10.0, 20.0, 30.0, 1.5)
+        );
+
+        let sr_bytes = SummonRequest {
+            summoner_guid: guid,
+            summoner_virtual_realm_address: 1,
+            area_id: 12,
+            reason: 0,
+            skip_starting_area: false,
+        }
+        .to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([sr_bytes[0], sr_bytes[1]]),
+            ServerOpcodes::SummonRequest as u16
+        );
 
         let tok_bytes = CommerceTokenGetMarketPriceResponse {
             current_market_price: 300_000_000,
