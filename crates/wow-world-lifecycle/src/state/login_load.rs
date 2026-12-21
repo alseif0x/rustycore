@@ -28,63 +28,126 @@ impl SessionLifecycleState {
             );
             return false;
         };
-        let Some(port) = self.player_lifecycle_port_like_cpp().map(Arc::clone) else {
+        let guid_low = player_guid.counter() as u64;
+        let ach_port = hub.core.directory.achievement_criteria_persistence.as_ref().map(Arc::clone);
+
+        let mut seen = std::collections::HashSet::new();
+        let mut achievements: Vec<wow_entities::PlayerAchievementRecord> = Vec::new();
+        let mut criteria_by_id: std::collections::BTreeMap<
+            u32,
+            wow_entities::PlayerAchievementCriteriaRecord,
+        > = std::collections::BTreeMap::new();
+
+        if let Some(port) = self.player_lifecycle_port_like_cpp().map(Arc::clone) {
+            let data = match port
+                .load_login_auxiliary_like_cpp(
+                    wow_persistence::PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData {
+                        player_guid: guid_low,
+                    },
+                )
+                .await
+            {
+                wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
+                    wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::AchievementData(data),
+                ) => data,
+                wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed { reason } => {
+                    warn!(
+                        account = hub.core.account_id,
+                        guid = player_guid.counter(),
+                        "LoadCompletedAchievements query failed: {reason}"
+                    );
+                    return false;
+                }
+                wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(_) => {
+                    warn!(
+                        account = hub.core.account_id,
+                        guid = player_guid.counter(),
+                        "Player lifecycle port returned the wrong auxiliary login data for completed achievements"
+                    );
+                    return false;
+                }
+            };
+            for row in data.completed_achievements {
+                if row.achievement_id != 0 && seen.insert(row.achievement_id) {
+                    achievements.push(wow_entities::PlayerAchievementRecord {
+                        achievement_id: row.achievement_id,
+                        completed_at: Some(row.date),
+                    });
+                }
+            }
+            if let Some(row) = data.loot_money_criteria_progress {
+                criteria_by_id.insert(
+                    row.criteria_id,
+                    wow_entities::PlayerAchievementCriteriaRecord {
+                        criteria_id: row.criteria_id,
+                        counter: row.counter,
+                        completed_at: Some(row.date),
+                    },
+                );
+            }
+        } else if let Some(ref extra_port) = ach_port {
+            match extra_port.load_character_achievements_like_cpp(guid_low).await {
+                Ok(rows) => {
+                    for row in rows {
+                        if row.achievement_id != 0 && seen.insert(row.achievement_id) {
+                            achievements.push(wow_entities::PlayerAchievementRecord {
+                                achievement_id: row.achievement_id,
+                                completed_at: u64::try_from(row.date).ok(),
+                            });
+                        }
+                    }
+                }
+                Err(reason) => {
+                    warn!(
+                        account = hub.core.account_id,
+                        guid = player_guid.counter(),
+                        "LoadCompletedAchievements fallback query failed: {reason}"
+                    );
+                    return false;
+                }
+            }
+        } else {
             warn!(
                 account = hub.core.account_id,
                 guid = player_guid.counter(),
                 "LoadCompletedAchievements skipped: Player lifecycle port unavailable"
             );
             return false;
-        };
+        }
 
-        let data = match port
-            .load_login_auxiliary_like_cpp(
-                wow_persistence::PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData {
-                    player_guid: player_guid.counter() as u64,
-                },
-            )
-            .await
-        {
-            wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
-                wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::AchievementData(data),
-            ) => data,
-            wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed { reason } => {
-                warn!(
-                    account = hub.core.account_id,
-                    guid = player_guid.counter(),
-                    "LoadCompletedAchievements query failed: {reason}"
-                );
-                return false;
+        // Hydrate full `character_achievement_progress` rows beyond the single legacy
+        // `LOOT_MONEY_CRITERION` (`4093`) row loaded by `PlayerLifecyclePortLikeCpp`.
+        if let Some(extra_port) = ach_port {
+            match extra_port.load_character_criteria_progress_like_cpp(guid_low).await {
+                Ok(rows) => {
+                    for row in rows {
+                        let date_u64 = u64::try_from(row.date).ok();
+                        criteria_by_id
+                            .entry(row.criteria_id)
+                            .and_modify(|existing| {
+                                if row.counter > existing.counter {
+                                    existing.counter = row.counter;
+                                    existing.completed_at = date_u64;
+                                }
+                            })
+                            .or_insert(wow_entities::PlayerAchievementCriteriaRecord {
+                                criteria_id: row.criteria_id,
+                                counter: row.counter,
+                                completed_at: date_u64,
+                            });
+                    }
+                }
+                Err(reason) => {
+                    warn!(
+                        account = hub.core.account_id,
+                        guid = player_guid.counter(),
+                        "LoadCompletedAchievements criteria progress query failed: {reason}"
+                    );
+                }
             }
-            wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(_) => {
-                warn!(
-                    account = hub.core.account_id,
-                    guid = player_guid.counter(),
-                    "Player lifecycle port returned the wrong auxiliary login data for completed achievements"
-                );
-                return false;
-            }
-        };
+        }
 
-        let mut seen = std::collections::HashSet::new();
-        let achievements = data
-            .completed_achievements
-            .into_iter()
-            .filter(|row| row.achievement_id != 0 && seen.insert(row.achievement_id))
-            .map(|row| wow_entities::PlayerAchievementRecord {
-                achievement_id: row.achievement_id,
-                completed_at: Some(row.date),
-            })
-            .collect();
-        let criteria = data
-            .loot_money_criteria_progress
-            .into_iter()
-            .map(|row| wow_entities::PlayerAchievementCriteriaRecord {
-                criteria_id: row.criteria_id,
-                counter: row.counter,
-                completed_at: Some(row.date),
-            })
-            .collect();
+        let criteria: Vec<_> = criteria_by_id.into_values().collect();
         hub.replace_achievement_data(achievements, criteria)
     }
 

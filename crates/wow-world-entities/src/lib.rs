@@ -332,6 +332,7 @@ pub use pet_stable_ops::{
     PET_STABLE_TOTAL_SLOTS_LIKE_CPP, PetTalentStateLikeCpp,
     hydrate_player_pet_stable_from_db_like_cpp, persist_row_to_stable_row_like_cpp,
     pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
-    set_pet_slot_durable_like_cpp, set_pet_slot_with_port_like_cpp,
+    reset_pet_talents_and_persist_like_cpp, set_pet_slot_durable_like_cpp,
+    set_pet_slot_with_port_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

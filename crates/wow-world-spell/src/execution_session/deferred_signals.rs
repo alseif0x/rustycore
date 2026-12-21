@@ -449,6 +449,47 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                     target_guid,
                 );
             }
+            SpellBatch5SignalLikeCpp::PersistGlyphs => {
+                if let Some(port) = host
+                    .core()
+                    .directory
+                    .glyph_and_pet_talent_persistence
+                    .as_ref()
+                    .map(std::sync::Arc::clone)
+                    && let Ok(guid_low) = u64::try_from(player_guid.counter())
+                    && let Some(groups) = host
+                        .core()
+                        .with_owned_player_like_cpp(|p| p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp())
+                {
+                    let mut rows = Vec::new();
+                    for (group_idx, slots) in groups.iter().enumerate() {
+                        for (slot_idx, &glyph_id) in slots.iter().enumerate() {
+                            if glyph_id != 0 {
+                                rows.push(wow_persistence::CharacterGlyphPersistRowLikeCpp {
+                                    guid_low,
+                                    talent_group: group_idx as u8,
+                                    glyph_slot: slot_idx as u8,
+                                    glyph_id,
+                                });
+                            }
+                        }
+                    }
+                    match port.save_character_glyphs_like_cpp(guid_low, rows).await {
+                        wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed => {}
+                        wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                            reason,
+                        }
+                        | wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                            reason,
+                        } => {
+                            tracing::warn!(
+                                guid = guid_low,
+                                "ApplyGlyph character_glyphs write-through warning: {reason}"
+                            );
+                        }
+                    }
+                }
+            }
             other => push_spell_batch5_signal_like_cpp(player_guid, other),
         }
     }

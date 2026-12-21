@@ -353,6 +353,40 @@ impl PetTalentStateLikeCpp {
     }
 }
 
+/// Reset all learned pet talents on `talent_state` and persist the retained spell list via
+/// `GlyphAndPetTalentPersistencePortLikeCpp::reset_pet_talents_db_like_cpp` strictly outside
+/// any entity/map lock (`Pet::resetTalents`, `Pet.cpp`).
+///
+/// Honors the COMMIT fence: if the persistence port returns `DefinitelyRolledBack`,
+/// `talent_state` is left unchanged and no removed talent spells are reported.
+pub async fn reset_pet_talents_and_persist_like_cpp(
+    pet_number: u32,
+    talent_state: &mut PetTalentStateLikeCpp,
+    retained_spells: Vec<wow_persistence::PetSpellPersistRowLikeCpp>,
+    increment_reset_cost: bool,
+    port: Option<&std::sync::Arc<dyn wow_persistence::GlyphAndPetTalentPersistencePortLikeCpp>>,
+) -> (
+    Vec<u32>,
+    Option<wow_persistence::ArenaPetPersistenceOutcomeLikeCpp>,
+) {
+    let outcome = if let Some(port) = port {
+        let outcome = port
+            .reset_pet_talents_db_like_cpp(pet_number, retained_spells)
+            .await;
+        if matches!(
+            outcome,
+            wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. }
+        ) {
+            return (Vec::new(), Some(outcome));
+        }
+        Some(outcome)
+    } else {
+        None
+    };
+    let removed = talent_state.reset_talents_like_cpp(increment_reset_cost);
+    (removed, outcome)
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;

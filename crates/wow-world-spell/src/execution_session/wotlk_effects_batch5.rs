@@ -46,6 +46,8 @@ pub enum SpellBatch5SignalLikeCpp {
         target_guid: ObjectGuid,
         spell_id: i32,
     },
+    /// Deferred `character_glyphs` write-through queued by `SPELL_EFFECT_APPLY_GLYPH` (`74`).
+    PersistGlyphs,
 }
 
 static PENDING_BATCH5_SIGNALS: LazyLock<Mutex<HashMap<ObjectGuid, Vec<SpellBatch5SignalLikeCpp>>>> =

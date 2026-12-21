@@ -112,6 +112,12 @@ pub struct SessionDirectory {
     pub pet_stable_persistence: Option<Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>>,
     /// Shared durable `character_battleground_data` persistence port (#48 P2.150).
     pub bg_data_persistence: Option<Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>>,
+    /// Shared durable `character_achievement` / `character_achievement_progress` port (#48 P2.152).
+    pub achievement_criteria_persistence:
+        Option<Arc<dyn wow_persistence::AchievementCriteriaPersistencePortLikeCpp>>,
+    /// Shared durable `character_glyphs` / `pet_spell` talent reset port (#48 P2.152).
+    pub glyph_and_pet_talent_persistence:
+        Option<Arc<dyn wow_persistence::GlyphAndPetTalentPersistencePortLikeCpp>>,
     /// Shared canonical Auction House manager (#39).
     pub auction_house: Option<Arc<crate::auction::AuctionHouseMgrLikeCpp>>,
     /// Shared indexed 3.4.3 `Achievement`/`Criteria`/`CriteriaTree` DB2 catalog (#48 P2.47).

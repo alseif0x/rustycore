@@ -56,6 +56,11 @@ SENTINEL_BG_TAXI_START = 11
 SENTINEL_BG_TAXI_END = 22
 SENTINEL_BG_MOUNT_SPELL = 32_242
 SENTINEL_BG_QUEUE_ID = 555
+SENTINEL_GLYPH_TALENT_GROUP = 0
+SENTINEL_GLYPH_SLOT = 1
+SENTINEL_GLYPH_ID = 412
+SENTINEL_PET_SPELL_ID = 17_253
+SENTINEL_PET_SPELL_ACTIVE = 129
 
 EXPECTED_TABLE_COLUMNS: Mapping[str, tuple[str, ...]] = {
     "guild_achievement": ("guildId", "achievement", "date", "guids"),
@@ -102,6 +107,10 @@ EXPECTED_TABLE_COLUMNS: Mapping[str, tuple[str, ...]] = {
         "mountSpell",
         "queueId",
     ),
+    "character_achievement": ("guid", "achievement", "date"),
+    "character_achievement_progress": ("guid", "criteria", "counter", "date"),
+    "character_glyphs": ("guid", "talentGroup", "glyphSlot", "glyphId"),
+    "pet_spell": ("guid", "spell", "active"),
 }
 
 SqlRunner = Callable[[str], str]
@@ -154,7 +163,11 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
             f"(SELECT COUNT(*) FROM arena_team_member WHERE arenaTeamId = {sentinel_id}) + "
             f"(SELECT COUNT(*) FROM instance WHERE instanceId = {sentinel_id}) + "
             f"(SELECT COUNT(*) FROM guild_bank_tab WHERE guildid = {sentinel_id}) + "
-            f"(SELECT COUNT(*) FROM character_battleground_data WHERE guid = {sentinel_id});"
+            f"(SELECT COUNT(*) FROM character_battleground_data WHERE guid = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM character_achievement WHERE guid = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM character_achievement_progress WHERE guid = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM character_glyphs WHERE guid = {sentinel_id}) + "
+            f"(SELECT COUNT(*) FROM pet_spell WHERE guid = {sentinel_id});"
         ),
         (
             "INSERT INTO guild_achievement (guildId, achievement, date, guids) "
@@ -191,6 +204,22 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
             f"{SENTINEL_BG_TAXI_START}, {SENTINEL_BG_TAXI_END}, {SENTINEL_BG_MOUNT_SPELL}, {SENTINEL_BG_QUEUE_ID});"
         ),
         (
+            "INSERT INTO character_achievement (guid, achievement, date) "
+            f"VALUES ({sentinel_id}, {SENTINEL_ACHIEVEMENT_ID}, {SENTINEL_UNIX_DATE});"
+        ),
+        (
+            "INSERT INTO character_achievement_progress (guid, criteria, counter, date) "
+            f"VALUES ({sentinel_id}, {SENTINEL_CRITERIA_ID}, 7, {SENTINEL_UNIX_DATE});"
+        ),
+        (
+            "INSERT INTO character_glyphs (guid, talentGroup, glyphSlot, glyphId) "
+            f"VALUES ({sentinel_id}, {SENTINEL_GLYPH_TALENT_GROUP}, {SENTINEL_GLYPH_SLOT}, {SENTINEL_GLYPH_ID});"
+        ),
+        (
+            "INSERT INTO pet_spell (guid, spell, active) "
+            f"VALUES ({sentinel_id}, {SENTINEL_PET_SPELL_ID}, {SENTINEL_PET_SPELL_ACTIVE});"
+        ),
+        (
             "SELECT 'GA', guildId, achievement, date, guids FROM guild_achievement "
             f"WHERE guildId = {sentinel_id} AND achievement = {SENTINEL_ACHIEVEMENT_ID};"
         ),
@@ -219,6 +248,23 @@ def build_roundtrip_sql(schema: str, sentinel_id: int = SENTINEL_ID) -> str:
             "SELECT 'BGDATA', guid, instanceId, team, joinX, joinY, joinZ, joinO, "
             "joinMapId, taxiStart, taxiEnd, mountSpell, queueId "
             f"FROM character_battleground_data WHERE guid = {sentinel_id};"
+        ),
+        (
+            "SELECT 'CA', guid, achievement, date FROM character_achievement "
+            f"WHERE guid = {sentinel_id} AND achievement = {SENTINEL_ACHIEVEMENT_ID};"
+        ),
+        (
+            "SELECT 'CAP', guid, criteria, counter, date FROM character_achievement_progress "
+            f"WHERE guid = {sentinel_id} AND criteria = {SENTINEL_CRITERIA_ID};"
+        ),
+        (
+            "SELECT 'CGLYPH', guid, talentGroup, glyphSlot, glyphId FROM character_glyphs "
+            f"WHERE guid = {sentinel_id} AND talentGroup = {SENTINEL_GLYPH_TALENT_GROUP} "
+            f"AND glyphSlot = {SENTINEL_GLYPH_SLOT};"
+        ),
+        (
+            "SELECT 'PETSP', guid, spell, active FROM pet_spell "
+            f"WHERE guid = {sentinel_id} AND spell = {SENTINEL_PET_SPELL_ID};"
         ),
         "ROLLBACK;",
     ]
@@ -281,6 +327,19 @@ def evaluate_roundtrip_output(stdout: str, sentinel_id: int = SENTINEL_ID) -> li
             str(SENTINEL_BG_TAXI_END),
             str(SENTINEL_BG_MOUNT_SPELL),
             str(SENTINEL_BG_QUEUE_ID),
+        ],
+        "CA": [str(sentinel_id), str(SENTINEL_ACHIEVEMENT_ID), str(SENTINEL_UNIX_DATE)],
+        "CAP": [str(sentinel_id), str(SENTINEL_CRITERIA_ID), "7", str(SENTINEL_UNIX_DATE)],
+        "CGLYPH": [
+            str(sentinel_id),
+            str(SENTINEL_GLYPH_TALENT_GROUP),
+            str(SENTINEL_GLYPH_SLOT),
+            str(SENTINEL_GLYPH_ID),
+        ],
+        "PETSP": [
+            str(sentinel_id),
+            str(SENTINEL_PET_SPELL_ID),
+            str(SENTINEL_PET_SPELL_ACTIVE),
         ],
     }
     mismatches: list[str] = []

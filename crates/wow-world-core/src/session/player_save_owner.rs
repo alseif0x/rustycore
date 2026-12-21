@@ -554,6 +554,43 @@ impl PlayerSaveOperationAccessLikeCpp<'_> {
         self.core.packet_publication_access_like_cpp()
     }
 
+    /// Snapshot the player's completed achievements and criteria progress alongside the
+    /// configured durability port so `Player::SaveToDB` can persist them strictly outside
+    /// any canonical map lock (`PlayerAchievementMgr::SaveToDB`, `AchievementMgr.cpp:307-356`).
+    pub fn snapshot_achievements_and_criteria_for_save_like_cpp(
+        &self,
+    ) -> Option<(
+        u64,
+        std::sync::Arc<dyn wow_persistence::AchievementCriteriaPersistencePortLikeCpp>,
+        Vec<wow_persistence::CharacterAchievementPersistRowLikeCpp>,
+        Vec<wow_persistence::CharacterCriteriaProgressPersistRowLikeCpp>,
+    )> {
+        let port = std::sync::Arc::clone(self.core.directory.achievement_criteria_persistence.as_ref()?);
+        let guid_low = u64::try_from(self.core.player_guid()?.counter()).ok()?;
+        let (earned, progress) = self.core.with_owned_player_like_cpp(|player| {
+            let state = player.gameplay_state();
+            let earned = state
+                .achievements
+                .iter()
+                .map(|rec| wow_persistence::CharacterAchievementPersistRowLikeCpp {
+                    achievement_id: rec.achievement_id,
+                    date: rec.completed_at.unwrap_or(0) as i64,
+                })
+                .collect();
+            let progress = state
+                .achievement_criteria
+                .iter()
+                .map(|rec| wow_persistence::CharacterCriteriaProgressPersistRowLikeCpp {
+                    criteria_id: rec.criteria_id,
+                    counter: rec.counter,
+                    date: rec.completed_at.unwrap_or(0) as i64,
+                })
+                .collect();
+            (earned, progress)
+        })?;
+        Some((guid_low, port, earned, progress))
+    }
+
     /// Whether this operation currently has no selected Player handle.
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn owner_handle_absent_like_cpp(&self) -> bool {
