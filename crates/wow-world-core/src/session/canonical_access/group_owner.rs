@@ -51,6 +51,7 @@ pub struct LfgTeleportPlayerGateSnapshotLikeCpp {
 pub struct LfgTeleportPrepLikeCpp {
     pub gates: LfgTeleportPlayerGateSnapshotLikeCpp,
     pub return_location: Option<PlayerBattlegroundEntryPointLikeCpp>,
+    pub captured_entry_point: Option<PlayerBattlegroundEntryPointLikeCpp>,
     pub member_pos_in_dungeon: Option<Position>,
 }
 
@@ -341,9 +342,15 @@ impl PlayerGroupOwnerAccessLikeCpp<'_> {
                     player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
                 }
             }
+            let captured_entry_point = if !teleport_out {
+                player.gameplay_state().bg_entry_point
+            } else {
+                None
+            };
             LfgTeleportPrepLikeCpp {
                 gates,
                 return_location,
+                captured_entry_point,
                 member_pos_in_dungeon,
             }
         })

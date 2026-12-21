@@ -354,6 +354,7 @@ fn p2_104_achievement_broadcast_guild_local_and_realm_first_with_gender_text() {
         encounter_lock: None,
         lfg: None,
         guild_registry: Some(guild_registry),
+        arena_persistence: None,
     });
     let snapshot = || registry.creature_text_recipients(|_| None);
     let mut dirty = Vec::new();

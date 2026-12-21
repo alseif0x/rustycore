@@ -41,12 +41,20 @@ const fn default_progress_mode_for_criteria_type_like_cpp(
     match criteria_type {
         CriteriaTypeLikeCpp::ReachLevel
         | CriteriaTypeLikeCpp::CompleteQuestsCount
+        | CriteriaTypeLikeCpp::WinAnyRankedArena
+        | CriteriaTypeLikeCpp::EarnTeamArenaRating
+        | CriteriaTypeLikeCpp::EarnPersonalArenaRating
         | CriteriaTypeLikeCpp::TotalExaltedFactions
         | CriteriaTypeLikeCpp::TotalReveredFactions
         | CriteriaTypeLikeCpp::TotalHonoredFactions
         | CriteriaTypeLikeCpp::MostMoneyOwned
         | CriteriaTypeLikeCpp::SkillRaised
         | CriteriaTypeLikeCpp::AchieveSkillStep => CriteriaProgressModeLikeCpp::Highest,
+        CriteriaTypeLikeCpp::EarnAchievement
+        | CriteriaTypeLikeCpp::CompleteQuest
+        | CriteriaTypeLikeCpp::LearnOrKnowSpell
+        | CriteriaTypeLikeCpp::RevealWorldMapOverlay
+        | CriteriaTypeLikeCpp::HonorableKills => CriteriaProgressModeLikeCpp::Set,
         _ => CriteriaProgressModeLikeCpp::Accumulate,
     }
 }
@@ -71,6 +79,8 @@ pub enum CriteriaTypeLikeCpp {
     CompleteQuest = 27,
     BeSpellTarget = 28,
     CastSpell = 29,
+    /// C++ `CriteriaType::PVPKillInArea` (`DBCEnums.h:493`, `Player.cpp:6613`).
+    PVPKillInArea = 31,
     WinArena = 32,
     LearnOrKnowSpell = 34,
     EarnHonorableKill = 35,
@@ -79,15 +89,25 @@ pub enum CriteriaTypeLikeCpp {
     WinAnyRankedArena = 37,
     /// C++ `CriteriaType::EarnTeamArenaRating` (`DBCEnums.h:500`, `ArenaTeam.cpp:608`).
     EarnTeamArenaRating = 38,
+    /// C++ `CriteriaType::EarnPersonalArenaRating` (`DBCEnums.h:501`, `ArenaTeam.cpp:448`).
+    EarnPersonalArenaRating = 39,
     AchieveSkillStep = 40,
     UseItem = 41,
     LootItem = 42,
     RevealWorldMapOverlay = 43,
     ReputationGained = 46,
     TotalExaltedFactions = 47,
+    /// C++ `CriteriaType::DeliverKillingBlowToClass` (`DBCEnums.h:517`, `Player.cpp:6611`).
+    DeliverKillingBlowToClass = 52,
+    /// C++ `CriteriaType::DeliverKillingBlowToRace` (`DBCEnums.h:518`, `Player.cpp:6612`).
+    DeliverKillingBlowToRace = 53,
     HealingDone = 55,
     DeliveredKillingBlow = 56,
+    /// C++ `CriteriaType::MoneyEarnedFromQuesting` (`DBCEnums.h:527`, `Player.cpp:14773`).
+    MoneyEarnedFromQuesting = 62,
     MoneyLootedFromCreatures = 67,
+    /// C++ `CriteriaType::KillPlayer` (`DBCEnums.h:535`, `Player.cpp:6615`).
+    KillPlayer = 70,
     PlayerTriggerGameEvent = 73,
     WinDuel = 76,
     LoseDuel = 77,
@@ -98,6 +118,8 @@ pub enum CriteriaTypeLikeCpp {
     /// C++ `CriteriaType::AnyoneTriggerGameEventScenario` (`DBCEnums.h:554`, `GameEventSender.cpp:66`).
     AnyoneTriggerGameEventScenario = 92,
     DefeatDungeonEncounterWhileEligibleForLoot = 97,
+    /// C++ `CriteriaType::HonorableKills` (`DBCEnums.h:578`, `Player.cpp:6610`).
+    HonorableKills = 113,
     /// C++ `CriteriaType::CompletedLFGDungeonWithStrangers` (`DBCEnums.h:584`, `LFGMgr.cpp:1544`).
     CompletedLFGDungeonWithStrangers = 119,
     DefeatDungeonEncounter = 165,
@@ -124,21 +146,27 @@ impl CriteriaTypeLikeCpp {
             27 => Some(Self::CompleteQuest),
             28 => Some(Self::BeSpellTarget),
             29 => Some(Self::CastSpell),
+            31 => Some(Self::PVPKillInArea),
             32 => Some(Self::WinArena),
             34 => Some(Self::LearnOrKnowSpell),
             35 => Some(Self::EarnHonorableKill),
             36 => Some(Self::AcquireItem),
             37 => Some(Self::WinAnyRankedArena),
             38 => Some(Self::EarnTeamArenaRating),
+            39 => Some(Self::EarnPersonalArenaRating),
             40 => Some(Self::AchieveSkillStep),
             41 => Some(Self::UseItem),
             42 => Some(Self::LootItem),
             43 => Some(Self::RevealWorldMapOverlay),
             46 => Some(Self::ReputationGained),
             47 => Some(Self::TotalExaltedFactions),
+            52 => Some(Self::DeliverKillingBlowToClass),
+            53 => Some(Self::DeliverKillingBlowToRace),
             55 => Some(Self::HealingDone),
             56 => Some(Self::DeliveredKillingBlow),
+            62 => Some(Self::MoneyEarnedFromQuesting),
             67 => Some(Self::MoneyLootedFromCreatures),
+            70 => Some(Self::KillPlayer),
             73 => Some(Self::PlayerTriggerGameEvent),
             76 => Some(Self::WinDuel),
             77 => Some(Self::LoseDuel),
@@ -148,6 +176,7 @@ impl CriteriaTypeLikeCpp {
             88 => Some(Self::TotalHonoredFactions),
             92 => Some(Self::AnyoneTriggerGameEventScenario),
             97 => Some(Self::DefeatDungeonEncounterWhileEligibleForLoot),
+            113 => Some(Self::HonorableKills),
             119 => Some(Self::CompletedLFGDungeonWithStrangers),
             165 => Some(Self::DefeatDungeonEncounter),
             _ => None,
@@ -250,6 +279,17 @@ pub fn update_achievement_criteria_canonical_like_cpp(
     criteria_type: CriteriaTypeLikeCpp,
     value: u64,
 ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+    update_achievement_criteria_with_asset_canonical_like_cpp(core, criteria_type, 0, value)
+}
+
+/// Canonical `SessionCore` achievement criteria evaluation with explicit DB2 `asset`
+/// (`CriteriaHandler::UpdateCriteria`, `CriteriaHandler.cpp:515-745`).
+pub fn update_achievement_criteria_with_asset_canonical_like_cpp(
+    core: &SessionCore,
+    criteria_type: CriteriaTypeLikeCpp,
+    asset: u32,
+    value: u64,
+) -> AchievementCriteriaUpdateOutcomeLikeCpp {
     let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
     if core.account_state.cannot_earn_achievements
         || core.player_is_game_master_canonical_like_cpp() != Some(false)
@@ -269,7 +309,7 @@ pub fn update_achievement_criteria_canonical_like_cpp(
                 catalog.evaluate_event_on_player_like_cpp(
                     player,
                     criteria_type,
-                    0,
+                    asset,
                     value,
                     mode,
                     is_alliance,
@@ -299,6 +339,9 @@ pub fn update_achievement_criteria_canonical_like_cpp(
             }
             return db2_outcome;
         }
+    }
+    if asset != 0 {
+        return outcome;
     }
     let Some((criteria_id, mode, rules)) =
         builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)
@@ -396,6 +439,17 @@ impl HubRef<'_> {
         criteria_type: CriteriaTypeLikeCpp,
         value: u64,
     ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        self.update_achievement_criteria_with_asset_like_cpp(criteria_type, 0, value)
+    }
+
+    /// C++ `AchievementMgr::UpdateCriteria` with explicit DB2 `asset` (`AchievementMgr.cpp`,
+    /// `CriteriaHandler.cpp:1590-1658`).
+    pub fn update_achievement_criteria_with_asset_like_cpp(
+        &self,
+        criteria_type: CriteriaTypeLikeCpp,
+        asset: u32,
+        value: u64,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
         if !self.can_earn_loot_money_criteria() || value == 0 {
             return AchievementCriteriaUpdateOutcomeLikeCpp::default();
         }
@@ -412,7 +466,7 @@ impl HubRef<'_> {
                     catalog.evaluate_event_on_player_like_cpp(
                         player,
                         criteria_type,
-                        0,
+                        asset,
                         value,
                         mode,
                         is_alliance,
@@ -447,12 +501,95 @@ impl HubRef<'_> {
                 return db2_outcome;
             }
         }
+        if asset != 0 {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
         let Some((criteria_id, mode, rules)) =
             builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)
         else {
             return AchievementCriteriaUpdateOutcomeLikeCpp::default();
         };
         self.apply_criteria_progress_and_rules_like_cpp(criteria_id, value, mode, rules)
+    }
+
+    /// Evaluate `CriteriaTypeLikeCpp::PVPKillInArea` (`31`) across `area_id` and its
+    /// `AreaTableStore` ancestor chain (C++ `DB2Manager::IsInArea(areaId, criteriaAreaId)`,
+    /// `CriteriaHandler.cpp:1602-1606`), falling back to `zone_id` when `area_id == 0`.
+    pub fn update_pvp_kill_in_area_criteria_like_cpp(&self, area_id: u32, zone_id: u32) {
+        let mut candidate_areas: Vec<u32> = Vec::new();
+        let primary = if area_id != 0 { area_id } else { zone_id };
+        if primary != 0 {
+            candidate_areas.push(primary);
+            if let Some(area_store) = self.catalogs.area_table_store.as_deref() {
+                for parent in area_store.parent_area_ids_like_cpp(primary) {
+                    if !candidate_areas.contains(&parent) {
+                        candidate_areas.push(parent);
+                    }
+                }
+            }
+            if zone_id != 0 && !candidate_areas.contains(&zone_id) {
+                candidate_areas.push(zone_id);
+            }
+        }
+        for candidate in candidate_areas {
+            let _ = self.update_achievement_criteria_with_asset_like_cpp(
+                CriteriaTypeLikeCpp::PVPKillInArea,
+                candidate,
+                1,
+            );
+        }
+    }
+
+    /// Dispatch C++ 3.4.3 PvP killing-blow & honorable-kill achievement criteria
+    /// (`Unit.cpp:10609`, `Player.cpp:6607-6615`) strictly outside `MapManager`.
+    pub fn reward_pvp_kill_criteria_like_cpp(
+        &self,
+        honorable: bool,
+        victim_class: u8,
+        victim_race: u8,
+        killer_area_id: u32,
+        killer_zone_id: u32,
+    ) {
+        // C++ `Unit::Kill` (`Unit.cpp:10609`): fires on any player killing blow.
+        let _ = self.update_achievement_criteria_like_cpp(
+            CriteriaTypeLikeCpp::DeliveredKillingBlow,
+            1,
+        );
+        if !honorable {
+            return;
+        }
+        // C++ `Player::RewardHonor` (`Player.cpp:6607-6615`).
+        let lifetime_hks = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                let gs = player.gameplay_state_mut();
+                gs.today_honorable_kills = gs.today_honorable_kills.saturating_add(1);
+                gs.lifetime_honorable_kills = gs.lifetime_honorable_kills.saturating_add(1);
+                u64::from(gs.lifetime_honorable_kills)
+            })
+            .unwrap_or(0);
+        if lifetime_hks > 0 {
+            let _ = self.update_achievement_criteria_like_cpp(
+                CriteriaTypeLikeCpp::HonorableKills,
+                lifetime_hks,
+            );
+        }
+        if victim_class != 0 {
+            let _ = self.update_achievement_criteria_with_asset_like_cpp(
+                CriteriaTypeLikeCpp::DeliverKillingBlowToClass,
+                u32::from(victim_class),
+                1,
+            );
+        }
+        if victim_race != 0 {
+            let _ = self.update_achievement_criteria_with_asset_like_cpp(
+                CriteriaTypeLikeCpp::DeliverKillingBlowToRace,
+                u32::from(victim_race),
+                1,
+            );
+        }
+        self.update_pvp_kill_in_area_criteria_like_cpp(killer_area_id, killer_zone_id);
+        let _ = self.update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::KillPlayer, 1);
     }
 
     /// C++ `Player::RewardHonor` honorable-kill progression (`Player.cpp:6604-6630`):

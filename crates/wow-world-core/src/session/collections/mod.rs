@@ -12,7 +12,7 @@ pub use achievements_runtime::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp, CriteriaTypeLikeCpp,
     calculate_honorable_kill_honor_like_cpp, compute_next_criteria_counter_like_cpp,
     hk_honor_at_level_f_like_cpp, update_achievement_criteria_canonical_like_cpp,
-    xp_gray_level_like_cpp,
+    update_achievement_criteria_with_asset_canonical_like_cpp, xp_gray_level_like_cpp,
 };
 pub use wotlk_achievement_rules::{
     AchievementThresholdRuleLikeCpp, WOTLK_EXALTED_FACTIONS_CRITERION_ID,

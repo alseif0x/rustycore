@@ -322,6 +322,35 @@ pub(super) struct SessionProgressionCapabilitiesLikeCpp {
     pub(super) max_recruit_a_friend_bonus_player_level_difference: u32,
 }
 
+/// Bundled Character-DB runtime persistence ports installed on every `SessionDirectory`.
+pub(super) struct RuntimePersistenceAdaptersLikeCpp {
+    pub(super) guild: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
+    pub(super) arena: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>,
+    pub(super) pet_stable: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>,
+    pub(super) bg_data: Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>,
+}
+
+impl RuntimePersistenceAdaptersLikeCpp {
+    pub(super) fn from_char_db(char_db: &Arc<wow_database::CharacterDatabase>) -> Self {
+        Self {
+            guild: Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(
+                Arc::clone(char_db),
+            )),
+            arena: Arc::new(wow_database::MariaDbArenaTeamPersistenceAdapterLikeCpp::new(
+                Arc::clone(char_db),
+            )),
+            pet_stable: Arc::new(
+                wow_database::MariaDbPetStablePersistenceAdapterLikeCpp::new(Arc::clone(char_db)),
+            ),
+            bg_data: Arc::new(
+                wow_database::MariaDbBattlegroundDataPersistenceAdapterLikeCpp::new(Arc::clone(
+                    char_db,
+                )),
+            ),
+        }
+    }
+}
+
 /// Runtime registries, module seams and immutable world/session policy.
 pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     /// Shared registry of all active player sessions (for broadcast).
@@ -333,9 +362,7 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) pending_invites: Arc<PendingInvites>,
     pub(super) guild_registry: Arc<wow_social::guild::GuildRegistry>,
     pub(super) channel_registry: Arc<wow_social::channel::ChannelRegistry>,
-    pub(super) guild_persistence: Arc<dyn wow_persistence::GuildPersistencePortLikeCpp>,
-    pub(super) arena_persistence: Arc<dyn wow_persistence::ArenaTeamPersistencePortLikeCpp>,
-    pub(super) pet_stable_persistence: Arc<dyn wow_persistence::PetStablePersistencePortLikeCpp>,
+    pub(super) persistence: RuntimePersistenceAdaptersLikeCpp,
     pub(super) criteria_tree_catalog: Arc<wow_world_core::session::CriteriaTreeCatalogLikeCpp>,
     pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
@@ -605,9 +632,10 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         let dir = &mut wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory;
         dir.guild_registry = Some(Arc::clone(&self.guild_registry));
         dir.channel_registry = Some(Arc::clone(&self.channel_registry));
-        dir.guild_persistence = Some(Arc::clone(&self.guild_persistence));
-        dir.arena_persistence = Some(Arc::clone(&self.arena_persistence));
-        dir.pet_stable_persistence = Some(Arc::clone(&self.pet_stable_persistence));
+        dir.guild_persistence = Some(Arc::clone(&self.persistence.guild));
+        dir.arena_persistence = Some(Arc::clone(&self.persistence.arena));
+        dir.pet_stable_persistence = Some(Arc::clone(&self.persistence.pet_stable));
+        dir.bg_data_persistence = Some(Arc::clone(&self.persistence.bg_data));
         dir.criteria_tree_catalog = Some(Arc::clone(&self.criteria_tree_catalog));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }

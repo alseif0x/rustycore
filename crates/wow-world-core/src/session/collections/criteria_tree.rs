@@ -580,11 +580,19 @@ impl CriteriaTreeCatalogLikeCpp {
 
         while let Some((ctype, ev_asset, ev_val, ev_mode)) = queue.pop() {
             let mut matched_ids: Vec<u32> = Vec::new();
-            // C++ `CriteriaHandler.cpp:1622-1626, 1654-1658`: encounter-defeat (`97`, `165`) and
-            // `PlayerTriggerGameEvent` (`73`) require an exact non-zero asset (no `asset == 0` wildcard).
+            // C++ `CriteriaHandler.cpp:1590-1658`: exact-asset criteria types require a
+            // matching non-zero asset (no `asset == 0` wildcard).
             let exact_nonzero_asset = matches!(
                 ctype,
-                CriteriaTypeLikeCpp::PlayerTriggerGameEvent
+                CriteriaTypeLikeCpp::CompleteQuestsInZone
+                    | CriteriaTypeLikeCpp::CompleteQuest
+                    | CriteriaTypeLikeCpp::PVPKillInArea
+                    | CriteriaTypeLikeCpp::WinArena
+                    | CriteriaTypeLikeCpp::EarnTeamArenaRating
+                    | CriteriaTypeLikeCpp::EarnPersonalArenaRating
+                    | CriteriaTypeLikeCpp::DeliverKillingBlowToClass
+                    | CriteriaTypeLikeCpp::DeliverKillingBlowToRace
+                    | CriteriaTypeLikeCpp::PlayerTriggerGameEvent
                     | CriteriaTypeLikeCpp::AnyoneTriggerGameEventScenario
                     | CriteriaTypeLikeCpp::DefeatDungeonEncounter
                     | CriteriaTypeLikeCpp::DefeatDungeonEncounterWhileEligibleForLoot

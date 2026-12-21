@@ -48,6 +48,7 @@ pub use continue_login::{
     apply_login_passive_known_spell_auras_like_cpp, apply_represented_group_leader_flag_like_cpp,
     apply_represented_login_spell_reset_if_needed_like_cpp, gender_from_u8,
     handle_continue_player_login_with_catalogs_like_cpp,
+    hydrate_persisted_battleground_data_for_login_like_cpp,
     load_represented_character_titles_like_cpp,
     loaded_inventory_slot_count_with_legacy_rust_compat,
     login_known_spells_after_account_collections_like_cpp, set_loaded_player_identity_like_cpp,
