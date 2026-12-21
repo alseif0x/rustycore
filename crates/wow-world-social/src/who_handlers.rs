@@ -257,6 +257,7 @@ mod tests {
             account_id: low as u32,
             battlenet_account_id: 0,
             name: name.into(),
+            locale: "enUS".into(),
             race,
             sex: 0,
             class,
@@ -264,6 +265,7 @@ mod tests {
             map_id: 0,
             instance_id: 0,
             zone_id,
+            position: wow_core::Position::default(),
             is_gm,
             is_in_world: true,
         }

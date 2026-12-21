@@ -94,6 +94,17 @@ pub fn install_scene_stores_like_cpp(
     session.catalogs.scene_script_package_store = Some(packages);
 }
 
+/// Install immutable `BroadcastText.db2` and sibling locale overlay stores onto
+/// `session` for `SPELL_EFFECT_SEND_CHAT_MESSAGE` (`284`) -> `Unit::Talk`.
+pub fn install_broadcast_text_stores_like_cpp(
+    session: &mut WorldSession,
+    texts: Option<std::sync::Arc<wow_data::BroadcastTextStore>>,
+    locales: std::sync::Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>,
+) {
+    session.catalogs.broadcast_text_store = texts;
+    session.catalogs.broadcast_text_locale_store = Some(locales);
+}
+
 pub use player_choice::{
     handle_player_choice_response_for_session_like_cpp,
     install_global_player_choice_store_like_cpp, install_player_choice_store_like_cpp,

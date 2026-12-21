@@ -19,34 +19,24 @@ impl Player {
     /// item object, so this check deliberately does not infer an equipped
     /// weapon from `can_dual_wield` or from the cached damage bounds alone.
     pub fn has_offhand_weapon_for_attack_like_cpp(&self) -> bool {
-        let Some(slot_item) = self
-            .inventory_runtime_like_cpp()
-            .inventory_items()
-            .get(&EQUIPMENT_SLOT_OFFHAND)
-        else {
-            return false;
-        };
-
-        let Some(inventory_type) = slot_item.inventory_type else {
-            return false;
-        };
-        let is_weapon_inventory_type = matches!(
-            inventory_type,
-            value if value == InventoryType::Weapon as u8
-                || value == InventoryType::WeaponMainhand as u8
-                || value == InventoryType::WeaponOffhand as u8
-                || value == InventoryType::Weapon2Hand as u8
-                || value == InventoryType::Ranged as u8
-                || value == InventoryType::RangedRight as u8
-        );
-        if !is_weapon_inventory_type {
+        // C++ `Player::GetWeaponForAttack(OFF_ATTACK, true)` -> `GetUseableItemByPos` -> `CanUseAttackType`.
+        if self.unit().unit_flags2_like_cpp().contains(wow_constants::UnitFlags2::DISARM_OFFHAND) {
             return false;
         }
-
-        self.inventory_runtime_like_cpp()
-            .item_objects()
-            .get(&slot_item.guid)
-            .is_some_and(|item| !item.is_broken())
+        let inv = self.inventory_runtime_like_cpp();
+        let Some(slot_item) = inv.inventory_items().get(&EQUIPMENT_SLOT_OFFHAND) else {
+            return false;
+        };
+        let Some(t) = slot_item.inventory_type else {
+            return false;
+        };
+        let is_weapon = t == InventoryType::Weapon as u8
+            || t == InventoryType::WeaponMainhand as u8
+            || t == InventoryType::WeaponOffhand as u8
+            || t == InventoryType::Weapon2Hand as u8
+            || t == InventoryType::Ranged as u8
+            || t == InventoryType::RangedRight as u8;
+        is_weapon && inv.item_objects().get(&slot_item.guid).is_some_and(|item| !item.is_broken())
     }
 
     /// C++ `Unit::IsInFeralForm` (`Unit.cpp:8807-8812`) for the Player-owned

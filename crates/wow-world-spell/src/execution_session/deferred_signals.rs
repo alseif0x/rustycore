@@ -28,10 +28,11 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use wow_constants::ItemModifier;
+use wow_constants::{ChatMsg, ItemModifier};
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{DelayedPlaySceneLikeCpp, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP, SpellCastMetadata};
 use wow_packet::ServerPacket;
+use wow_packet::packets::chat::{ChatMsg as PacketChatMsg, ChatPkt};
 use wow_packet::packets::misc::{BattlePetUpdates, PetBattleSlotUpdates};
 use wow_packet::packets::movement::MonsterMove;
 use wow_packet::packets::spell::SpellTargetData;
@@ -61,6 +62,184 @@ const SPELL_ATTR7_CAN_BE_MULTI_CAST_LIKE_CPP: u32 = 0x0000_0020;
 const ACTION_BUTTON_SPELL_LIKE_CPP: u8 = 0;
 
 static NEXT_JUMP_CHARGE_SPLINE_ID: AtomicU32 = AtomicU32::new(700_000);
+
+fn to_packet_chat_msg_like_cpp(msg: ChatMsg) -> PacketChatMsg {
+    match msg {
+        ChatMsg::System => PacketChatMsg::System,
+        ChatMsg::Say => PacketChatMsg::Say,
+        ChatMsg::Party => PacketChatMsg::Party,
+        ChatMsg::Raid => PacketChatMsg::Raid,
+        ChatMsg::Guild => PacketChatMsg::Guild,
+        ChatMsg::Officer => PacketChatMsg::Officer,
+        ChatMsg::Yell => PacketChatMsg::Yell,
+        ChatMsg::Whisper => PacketChatMsg::Whisper,
+        ChatMsg::WhisperForeign => PacketChatMsg::WhisperForeign,
+        ChatMsg::WhisperInform => PacketChatMsg::WhisperInform,
+        ChatMsg::Emote => PacketChatMsg::Emote,
+        ChatMsg::TextEmote => PacketChatMsg::TextEmote,
+        ChatMsg::MonsterSay => PacketChatMsg::MonsterSay,
+        ChatMsg::MonsterParty => PacketChatMsg::MonsterParty,
+        ChatMsg::MonsterYell => PacketChatMsg::MonsterYell,
+        ChatMsg::MonsterWhisper => PacketChatMsg::MonsterWhisper,
+        ChatMsg::MonsterEmote => PacketChatMsg::MonsterEmote,
+        ChatMsg::Channel => PacketChatMsg::Channel,
+        ChatMsg::RaidLeader => PacketChatMsg::RaidLeader,
+        ChatMsg::RaidWarning => PacketChatMsg::RaidWarning,
+        ChatMsg::RaidBossEmote => PacketChatMsg::RaidBossEmote,
+        ChatMsg::RaidBossWhisper => PacketChatMsg::RaidBossWhisper,
+        _ => PacketChatMsg::MonsterSay,
+    }
+}
+
+/// C++ `Spell::EffectSendChatMessage` (`SpellEffects.cpp:5798-5813`) ->
+/// `Unit::Talk` (`Unit.cpp:13470-13481`) with `CreatureTextMgr::GetRangeForChatType`.
+/// Runs strictly outside `MapManager` and batch-signal queue locks.
+fn consume_send_chat_broadcast_text_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    caster_guid: ObjectGuid,
+    player_guid: ObjectGuid,
+    broadcast_text_id: u32,
+    chat_type: u8,
+    target_guid: ObjectGuid,
+) {
+    let Some(bct_store) = host.hub_ref().catalogs.broadcast_text_store.as_deref() else {
+        return;
+    };
+    let Some(bct) = bct_store.get(broadcast_text_id) else {
+        return;
+    };
+    let bct_locales = host.hub_ref().catalogs.broadcast_text_locale_store.as_deref();
+    let msg_type = ChatMsg::from_u8_like_cpp(chat_type).unwrap_or(ChatMsg::Say);
+    let packet_msg_type = to_packet_chat_msg_like_cpp(msg_type);
+    let language = u32::try_from(bct.language_id).unwrap_or(0);
+    let range = wow_data::CreatureTextStoreLikeCpp::range_for_chat_type_like_cpp(
+        msg_type,
+        25.0,
+        300.0,
+        25.0,
+    );
+
+    let sender_name = host.hub_ref().player_name_like_cpp().unwrap_or_default();
+    let Some((sender_gender, sender_pos)) = host.core().with_owned_player_like_cpp(|player| {
+        (player.gender_like_cpp(), player.unit().world().position())
+    }) else {
+        return;
+    };
+    let map_key = host.core().current_canonical_player_map_key_like_cpp();
+    let virtual_realm = host.core().virtual_realm_address();
+    let self_locale = host.core().session_locale_name_like_cpp();
+
+    let resolve_text = |locale: &str| {
+        let loc = if locale.is_empty() { "enUS" } else { locale };
+        wow_data::resolve_broadcast_text_value_like_cpp(
+            broadcast_text_id,
+            loc,
+            sender_gender,
+            Some(bct_store),
+            bct_locales,
+        )
+    };
+
+    let recipients =
+        wow_world_core::session::directory::online_who_players_from_core_like_cpp(host.core());
+
+    let is_whisper = matches!(
+        msg_type,
+        ChatMsg::MonsterWhisper | ChatMsg::RaidBossWhisper | ChatMsg::Whisper
+    );
+    if is_whisper {
+        if target_guid == player_guid || target_guid.is_empty() {
+            host.core().send_packet(&ChatPkt {
+                msg_type: packet_msg_type,
+                language,
+                sender_guid: caster_guid,
+                sender_name: sender_name.clone(),
+                target_guid: player_guid,
+                target_name: sender_name,
+                prefix: String::new(),
+                channel: String::new(),
+                text: resolve_text(self_locale),
+                virtual_realm,
+            });
+        } else if let Some(recipient) = recipients.iter().find(|r| r.guid == target_guid) {
+            let pkt = ChatPkt {
+                msg_type: packet_msg_type,
+                language,
+                sender_guid: caster_guid,
+                sender_name,
+                target_guid: recipient.guid,
+                target_name: recipient.name.clone(),
+                prefix: String::new(),
+                channel: String::new(),
+                text: resolve_text(&recipient.locale),
+                virtual_realm,
+            };
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                host.core(),
+                recipient.guid,
+                pkt.to_bytes(),
+            );
+        }
+        return;
+    }
+
+    let target_name = if target_guid == player_guid {
+        sender_name.clone()
+    } else {
+        recipients
+            .iter()
+            .find(|r| r.guid == target_guid)
+            .map(|r| r.name.clone())
+            .unwrap_or_default()
+    };
+    host.core().send_packet(&ChatPkt {
+        msg_type: packet_msg_type,
+        language,
+        sender_guid: caster_guid,
+        sender_name: sender_name.clone(),
+        target_guid,
+        target_name: target_name.clone(),
+        prefix: String::new(),
+        channel: String::new(),
+        text: resolve_text(self_locale),
+        virtual_realm,
+    });
+
+    let Some(key) = map_key else {
+        return;
+    };
+    let Ok(map_id) = u16::try_from(key.map_id) else {
+        return;
+    };
+    let range_sq = range * range;
+    for recipient in &recipients {
+        if !recipient.is_in_world
+            || recipient.guid == player_guid
+            || recipient.map_id != map_id
+            || recipient.instance_id != key.instance_id
+            || recipient.position.distance_sq(&sender_pos) > range_sq
+        {
+            continue;
+        }
+        let pkt = ChatPkt {
+            msg_type: packet_msg_type,
+            language,
+            sender_guid: caster_guid,
+            sender_name: sender_name.clone(),
+            target_guid,
+            target_name: target_name.clone(),
+            prefix: String::new(),
+            channel: String::new(),
+            text: resolve_text(&recipient.locale),
+            virtual_realm,
+        };
+        let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+            host.core(),
+            recipient.guid,
+            pkt.to_bytes(),
+        );
+    }
+}
 
 fn next_jump_charge_spline_id() -> u32 {
     NEXT_JUMP_CHARGE_SPLINE_ID.fetch_add(1, Ordering::Relaxed)
@@ -224,7 +403,7 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
         }
     }
 
-    // 4. Remaining Batch 5 signals (`ApplyEnchantIllusion`).
+    // 4. Remaining Batch 5 signals (`ApplyEnchantIllusion`, `SendChatBroadcastText`).
     for sig in plan.remaining_batch5 {
         match sig {
             SpellBatch5SignalLikeCpp::ApplyEnchantIllusion {
@@ -254,6 +433,21 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                         }
                     });
                 }
+            }
+            SpellBatch5SignalLikeCpp::SendChatBroadcastText {
+                broadcast_text_id,
+                chat_type,
+                target_guid,
+                ..
+            } => {
+                consume_send_chat_broadcast_text_like_cpp(
+                    host,
+                    caster_guid,
+                    player_guid,
+                    broadcast_text_id,
+                    chat_type,
+                    target_guid,
+                );
             }
             other => push_spell_batch5_signal_like_cpp(player_guid, other),
         }

@@ -282,6 +282,10 @@ pub struct SessionCatalogs {
     /// C++ `ObjectMgr::_playerChoices` (`playerchoice*`) per-session override for
     /// `Player::SendPlayerChoice` / `HandlePlayerChoiceResponse` (falls back to global store).
     pub player_choice_store: Option<Arc<PlayerChoiceStoreLikeCpp>>,
+    /// C++ `sBroadcastTextStore` (`BroadcastText.db2`) + sibling locale overlay for
+    /// `SPELL_EFFECT_SEND_CHAT_MESSAGE` (`284`) -> `Unit::Talk`.
+    pub broadcast_text_store: Option<Arc<wow_data::BroadcastTextStore>>,
+    pub broadcast_text_locale_store: Option<Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>>,
     pub script_name_interner: Option<Arc<ScriptNameInternerLikeCpp>>,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub object_mgr_catalogs_like_cpp: Option<Arc<ObjectMgrCatalogsLikeCpp>>,
@@ -427,6 +431,8 @@ impl Default for SessionCatalogs {
             scene_script_package_store: None,
             conversation_store: None,
             player_choice_store: None,
+            broadcast_text_store: None,
+            broadcast_text_locale_store: None,
             script_name_interner: None,
             #[cfg(any(test, feature = "test-fixtures"))]
             object_mgr_catalogs_like_cpp: None,

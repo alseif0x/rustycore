@@ -195,11 +195,21 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
 
     super::wotlk_aura_sync::sync_player_wotlk_aura_effects_like_cpp(host);
 
-    if desired_cc_flags.is_empty() {
+    let has_no_actions = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            player
+                .unit()
+                .unit_flags2_like_cpp()
+                .contains(wow_constants::UnitFlags2::NO_ACTIONS)
+        })
+        .unwrap_or(false);
+    if desired_cc_flags.is_empty() && !has_no_actions {
         return;
     }
 
-    // Interrupt active preparing cast or channel if blocked by new CC flags.
+    // Interrupt active preparing cast or channel if blocked by new CC flags or
+    // `UNIT_FLAG2_NO_ACTIONS` (`SpellAuraEffects.cpp:2440-2450`).
     let cast_blocked = |host: &H, spell_id: i32, diff: u8| -> bool {
         let hub = host.hub_ref();
         let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
@@ -227,6 +237,22 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
             || desired_cc_flags.contains(UnitFlags::PACIFIED)
         {
             return true;
+        }
+        if has_no_actions {
+            let prevention = hub
+                .catalogs
+                .spell_store()
+                .and_then(|s| {
+                    u32::try_from(spell_id)
+                        .ok()
+                        .and_then(|id| s.prevention_type_at_difficulty_like_cpp(id, diff, difficulties).ok())
+                })
+                .unwrap_or(0);
+            if prevention & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS
+                != 0
+            {
+                return true;
+            }
         }
         false
     };

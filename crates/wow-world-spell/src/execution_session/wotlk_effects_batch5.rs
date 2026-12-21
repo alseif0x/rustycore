@@ -42,6 +42,8 @@ pub enum SpellBatch5SignalLikeCpp {
     },
     SendChatBroadcastText {
         broadcast_text_id: u32,
+        chat_type: u8,
+        target_guid: ObjectGuid,
         spell_id: i32,
     },
 }
@@ -209,14 +211,17 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             if broadcast_text_id == 0 {
                 return;
             }
+            let chat_type = u8::try_from(misc_value_2).unwrap_or(0);
             push_spell_batch5_signal_like_cpp(
                 player_guid,
                 SpellBatch5SignalLikeCpp::SendChatBroadcastText {
                     broadcast_text_id,
+                    chat_type,
+                    target_guid,
                     spell_id,
                 },
             );
-            debug!(spell_id, broadcast_text_id, "SPELL_EFFECT_SEND_CHAT_MESSAGE queued");
+            debug!(spell_id, broadcast_text_id, chat_type, "SPELL_EFFECT_SEND_CHAT_MESSAGE queued");
         }
         effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY => {
             let category_id = u32::try_from(misc_value_1).unwrap_or(0);

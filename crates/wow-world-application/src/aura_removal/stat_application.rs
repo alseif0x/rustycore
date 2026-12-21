@@ -172,6 +172,21 @@ fn select_aura_stat_application_from_effects<'a>(
                 }
                 None
             }
+            // C++ `AuraEffect::HandleAuraModPowerRegen` / `ModPowerRegenPercent` /
+            // `ModManaRegenInterrupt` / `ModManaRegenFromStat` / `ModManaRegenPct`
+            // call `Player::UpdateManaRegen()` (`SpellAuraEffects.cpp`). Refreshing
+            // derived stats via `PreserveOffhand` updates `mana_regen` / `mana_regen_combat`
+            // without altering max HP or max mana.
+            wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_REGEN
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_REGEN_PERCENT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_INTERRUPT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_FROM_STAT
+            | wow_data::spell::aura_types::SPELL_AURA_MOD_MANA_REGEN_PCT => {
+                if damage_pct_operation.is_none() {
+                    damage_pct_operation = Some(PlayerDamagePctOperation::PreserveOffhand);
+                }
+                None
+            }
             wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH
             | wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_HEALTH
             | wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2 => {

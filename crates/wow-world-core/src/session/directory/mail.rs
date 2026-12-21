@@ -36,12 +36,13 @@ pub struct OnlineGuildTargetLikeCpp {
 }
 
 /// Owned projection for an online player returned to `/who`, `/whois`, and PvP log/AFK handlers.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct OnlineWhoPlayerSnapshotLikeCpp {
     pub guid: ObjectGuid,
     pub account_id: u32,
     pub battlenet_account_id: u32,
     pub name: String,
+    pub locale: String,
     pub race: u8,
     pub sex: u8,
     pub class: u8,
@@ -49,6 +50,7 @@ pub struct OnlineWhoPlayerSnapshotLikeCpp {
     pub map_id: u16,
     pub instance_id: u32,
     pub zone_id: u32,
+    pub position: Position,
     pub is_gm: bool,
     pub is_in_world: bool,
 }
@@ -115,12 +117,14 @@ impl PlayerRegistry {
                     entry.identity.account_id,
                     entry.identity.battlenet_account_id,
                     entry.identity.player_name.clone(),
+                    entry.identity.locale.clone(),
                     entry.identity.race,
                     entry.identity.sex,
                     entry.identity.class,
                     entry.placement.level,
                     entry.placement.map_id,
                     entry.placement.instance_id,
+                    entry.placement.position,
                     entry.placement.is_in_world,
                 )
             })
@@ -132,12 +136,14 @@ impl PlayerRegistry {
                     account_id,
                     battlenet_account_id,
                     name,
+                    locale,
                     race,
                     sex,
                     class,
                     level,
                     map_id,
                     instance_id,
+                    position,
                     is_in_world,
                 )| {
                     let (zone_id, is_gm) = self
@@ -153,6 +159,7 @@ impl PlayerRegistry {
                         account_id,
                         battlenet_account_id,
                         name,
+                        locale,
                         race,
                         sex,
                         class,
@@ -160,6 +167,7 @@ impl PlayerRegistry {
                         map_id,
                         instance_id,
                         zone_id,
+                        position,
                         is_gm,
                         is_in_world,
                     }
