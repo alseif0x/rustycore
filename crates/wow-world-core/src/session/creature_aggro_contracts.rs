@@ -129,6 +129,8 @@ pub struct CreatureAggroConfigLikeCpp {
     pub visibility_distance_arenas: f32,
     pub family_assistance_radius: f32,
     pub family_assistance_delay_ms: u32,
+    /// C++ `RATE_POWER_RAGE_INCOME` (`Rate.Rage.Gain`, `World.cpp:617`).
+    pub rate_power_rage_income: f32,
 }
 
 impl Default for CreatureAggroConfigLikeCpp {
@@ -171,6 +173,7 @@ impl Default for CreatureAggroConfigLikeCpp {
             visibility_distance_arenas: DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,
             family_assistance_radius: 10.0,
             family_assistance_delay_ms: 1_500,
+            rate_power_rage_income: 1.0,
         }
     }
 }

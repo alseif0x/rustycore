@@ -92,6 +92,7 @@ impl AuraRemovalCxLikeCpp<'_> {
             &removed.aura.represented_effect_amounts,
             false,
         );
+        self.sync_vital_trigger_watches_phase_like_cpp();
         if removed.aura.spell_id == wow_world_core::session::SPELL_PVP_RULES_ENABLED_LIKE_CPP {
             let _ = self.item_scaling_phase_like_cpp();
         }

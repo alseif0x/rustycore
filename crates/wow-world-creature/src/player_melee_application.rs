@@ -27,6 +27,38 @@ pub fn take_canonical_player_attack_swings_like_cpp(
     ),
     damage_taken: wow_world_spell::melee_rules::RepresentedMeleeDamageTakenLikeCpp,
 ) -> Option<(Vec<RepresentedMeleeSwingLikeCpp>, Option<Option<u8>>)> {
+    take_canonical_player_attack_swings_with_block_like_cpp(
+        player,
+        diff_ms,
+        in_melee_range,
+        facing_target,
+        within_los,
+        melee_damage_bonus,
+        armor_mitigation,
+        outcome_facts,
+        damage_taken,
+        wow_world_spell::melee_rules::CREATURE_BLOCK_PERCENT_LIKE_CPP,
+        0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn take_canonical_player_attack_swings_with_block_like_cpp(
+    player: &mut wow_entities::Player,
+    diff_ms: u32,
+    in_melee_range: bool,
+    facing_target: bool,
+    within_los: bool,
+    melee_damage_bonus: [RepresentedMeleeDamageBonusLikeCpp; 2],
+    armor_mitigation: RepresentedArmorMitigationLikeCpp,
+    outcome_facts: (
+        wow_world_spell::melee_rules::RepresentedMeleeAttackerFactsLikeCpp,
+        wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp,
+    ),
+    damage_taken: wow_world_spell::melee_rules::RepresentedMeleeDamageTakenLikeCpp,
+    victim_block_percent: f32,
+    victim_block_crit_pct: i32,
+) -> Option<(Vec<RepresentedMeleeSwingLikeCpp>, Option<Option<u8>>)> {
     // C++ `Unit::MeleeDamageBonusDone`'s `SPELL_AURA_MOD_AUTOATTACK_DAMAGE`
     // product, written by the owning session and read here by both owners.
     let autoattack_damage_multiplier = player.unit().mod_autoattack_damage_pct_like_cpp();
@@ -109,6 +141,8 @@ pub fn take_canonical_player_attack_swings_like_cpp(
                         armor_mitigation,
                         outcome_facts,
                         damage_taken,
+                        victim_block_percent,
+                        victim_block_crit_pct,
                         false,
                     ));
                 }
@@ -142,6 +176,8 @@ pub fn take_canonical_player_attack_swings_like_cpp(
                     armor_mitigation,
                     outcome_facts,
                     damage_taken,
+                    victim_block_percent,
+                    victim_block_crit_pct,
                     true,
                 ));
             }
@@ -253,6 +289,8 @@ pub(crate) fn represented_white_swing_damage_like_cpp(
         wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp,
     ),
     damage_taken: wow_world_spell::melee_rules::RepresentedMeleeDamageTakenLikeCpp,
+    victim_block_percent: f32,
+    victim_block_crit_pct: i32,
     offhand: bool,
 ) -> RepresentedMeleeSwingLikeCpp {
     let rolled =
@@ -287,14 +325,17 @@ pub(crate) fn represented_white_swing_damage_like_cpp(
     let outcome = wow_world_spell::melee_rules::rolled_melee_outcome_like_cpp(
         &outcome_inputs[usize::from(offhand)],
     );
+    let block_critical = victim_block_crit_pct > 0
+        && wow_core::urand_like_cpp(0, 99) < (victim_block_crit_pct.clamp(0, 100) as u32);
     let (damage, blocked, original_damage) =
-        wow_world_spell::melee_rules::melee_outcome_damage_like_cpp(
+        wow_world_spell::melee_rules::melee_outcome_damage_with_block_crit_like_cpp(
             outcome,
             damage,
             armor_mitigation.attacker_level,
             armor_mitigation.victim_level,
             outcome_facts.0.crit_damage_multiplier,
-            wow_world_spell::melee_rules::CREATURE_BLOCK_PERCENT_LIKE_CPP,
+            victim_block_percent,
+            block_critical,
         );
     let (hit_info, victim_state) =
         wow_world_spell::melee_rules::melee_outcome_presentation_like_cpp(outcome, offhand);
@@ -439,6 +480,12 @@ impl RepresentedMeleeSwingLikeCpp {
             hit_info,
             victim_state,
         }
+    }
+
+    /// Whether this white swing originated from `OFF_ATTACK` (`HITINFO_OFFHAND`).
+    #[must_use]
+    pub const fn is_offhand_like_cpp(&self) -> bool {
+        (self.hit_info & wow_packet::packets::combat::HIT_INFO_OFFHAND) != 0
     }
 }
 

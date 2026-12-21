@@ -45,6 +45,7 @@ mod selected_refresh;
 mod selected_visual;
 mod sources;
 mod spell_damage_auras;
+mod trigger_on_change;
 mod wotlk_aura_effects;
 mod wotlk_aura_observe;
 mod wotlk_aura_sync;
@@ -67,8 +68,16 @@ pub use power_cost_auras::{
 pub use combat_aura_rules::{
     ReflectChargeDropOutcomeLikeCpp, attacker_rage_from_damage_dealt_pct_like_cpp,
     consume_spell_reflect_charge_like_cpp, spell_is_area_of_effect_like_cpp,
-    victim_aoe_damage_avoidance_multiplier_like_cpp, victim_block_crit_chance_like_cpp,
-    victim_has_detaunt_from_caster_like_cpp,
+    unit_power_gain_multiplier_like_cpp, victim_aoe_damage_avoidance_multiplier_like_cpp,
+    victim_block_crit_chance_like_cpp, victim_has_detaunt_from_caster_like_cpp,
+};
+pub use trigger_on_change::{
+    AURA_TRIGGER_HEALTH_ABOVE_LIKE_CPP, AURA_TRIGGER_HEALTH_BELOW_LIKE_CPP,
+    AURA_TRIGGER_POWER_GAIN_LIKE_CPP, AURA_TRIGGER_POWER_LOSS_LIKE_CPP,
+    collect_expire_triggered_spells_like_cpp, count_pct_from_max_health_like_cpp,
+    drain_and_execute_aura_trigger_spells_like_cpp, power_pct_of_like_cpp,
+    should_trigger_on_health_apply_like_cpp, should_trigger_on_health_change_like_cpp,
+    should_trigger_on_power_apply_like_cpp, should_trigger_on_power_change_like_cpp,
 };
 pub use spell_damage_auras::{
     SpellHitCheckInputsLikeCpp, apply_melee_damage_bonus_taken_like_cpp,

@@ -247,3 +247,165 @@ pub(crate) fn player_melee_creature_victim_facts_like_cpp(
         bounding_radius: unit_data.bounding_radius,
     })
 }
+
+/// The player-victim terms one player melee swing reads before resolving PvP combat
+/// (`Unit::CalculateMeleeDamage`, `Player::GetBlockPercent`, `Unit::isBlockCritical`,
+/// `Unit::MeleeDamageBonusTaken`, `Unit::CalcArmorReducedDamage`).
+pub(crate) struct PlayerMeleePlayerVictimFactsLikeCpp {
+    pub(crate) armor: i32,
+    pub(crate) level: u8,
+    pub(crate) bypass_armor_pct_by_caster: f32,
+    pub(crate) taken_effects: Vec<wow_world_spell::aura_effects::AppliedAuraEffectLikeCpp>,
+    pub(crate) block_percent: f32,
+    pub(crate) block_crit_pct: i32,
+    pub(crate) outcome_facts: wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp,
+    pub(crate) position: Position,
+    pub(crate) combat_reach: f32,
+    pub(crate) bounding_radius: f32,
+}
+
+/// Read one canonical player victim for a PvP player melee swing. `None` when dead.
+pub(crate) fn player_melee_player_victim_facts_like_cpp(
+    victim: &wow_entities::Player,
+    config: &CreatureAggroConfigLikeCpp,
+    attacker_guid: ObjectGuid,
+    attacker_level: u8,
+) -> Option<PlayerMeleePlayerVictimFactsLikeCpp> {
+    if !victim.unit().is_alive() || victim.unit().data().health == 0 {
+        return None;
+    }
+    let stats = victim.effective_combat_stats_like_cpp();
+    let unit_data = victim.unit().data();
+    let auras = victim
+        .unit()
+        .subsystems()
+        .auras
+        .runtime_applications_like_cpp();
+    let player_block_percent = wow_world_spell::melee_rules::player_block_percent_like_cpp(
+        stats.shield_block,
+        config.expected_stat_store.as_ref().map_or(1.0, |store| {
+            store.armor_constant_like_cpp(u32::from(attacker_level), -2)
+        }),
+    );
+    let victim_aura_sum = |aura_type: i32| -> f32 {
+        config.spell_store.as_deref().map_or(0.0, |spell_store| {
+            wow_world_spell::aura_effects::player_aura_effects_by_spell_aura_type_like_cpp(
+                auras,
+                spell_store,
+                aura_type,
+            )
+            .into_iter()
+            .map(|(_, amount)| amount as f32)
+            .sum()
+        })
+    };
+    let health_pct = if unit_data.max_health == 0 {
+        100.0
+    } else {
+        100.0 * unit_data.health as f32 / unit_data.max_health as f32
+    };
+    let (
+        crit_chance_vs_target_health_pct,
+        crit_chance_for_caster_pct,
+        is_immune_to_damage,
+        bypass_armor_pct_by_caster,
+        taken_effects,
+    ) = config.spell_store.as_deref().map_or_else(
+        || (0.0, 0.0, false, 0.0, Vec::new()),
+        |spell_store| {
+            let crit_vs_hp = wow_world_spell::aura_effects::player_aura_effects_full_by_spell_aura_type_like_cpp(
+                auras,
+                spell_store,
+                wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH,
+            )
+            .into_iter()
+            .filter(|effect| health_pct >= effect.misc_value_b as f32)
+            .map(|effect| effect.amount as f32)
+            .sum();
+            let crit_for_caster = wow_world_spell::aura_effects::player_aura_effects_full_by_spell_aura_type_like_cpp(
+                auras,
+                spell_store,
+                wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER,
+            )
+            .into_iter()
+            .filter(|effect| effect.caster_guid == attacker_guid)
+            .map(|effect| effect.amount as f32)
+            .sum();
+            let immune = [
+                wow_data::spell::aura_types::SPELL_AURA_SCHOOL_IMMUNITY,
+                wow_data::spell::aura_types::SPELL_AURA_DAMAGE_IMMUNITY,
+            ]
+            .into_iter()
+            .any(|aura_type| {
+                wow_world_spell::aura_effects::player_aura_effects_full_by_spell_aura_type_like_cpp(
+                    auras,
+                    spell_store,
+                    aura_type,
+                )
+                .into_iter()
+                .any(|effect| effect.misc_value & 0x01 != 0)
+            });
+            let bypass_armor = wow_world_spell::aura_effects::player_aura_effects_full_by_spell_aura_type_like_cpp(
+                auras,
+                spell_store,
+                wow_data::spell::aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER,
+            )
+            .into_iter()
+            .filter(|effect| effect.caster_guid == attacker_guid)
+            .map(|effect| effect.amount as f32)
+            .sum();
+            let taken =
+                wow_world_spell::aura_effects::player_aura_effects_all_like_cpp(auras, spell_store)
+                    .into_iter()
+                    .map(|effect| effect.as_applied_like_cpp())
+                    .collect();
+            (crit_vs_hp, crit_for_caster, immune, bypass_armor, taken)
+        },
+    );
+    let block_crit_pct = wow_world_spell::victim_block_crit_chance_like_cpp(
+        &victim.unit().subsystems().auras,
+        config.spell_store.as_deref(),
+        config.difficulty_store.as_deref(),
+    );
+    let outcome_facts = wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp {
+        level: victim.level_like_cpp(),
+        is_creature: false,
+        is_player: true,
+        is_stand_state: victim.unit().is_stand_state_like_cpp(),
+        is_immune_to_damage,
+        is_totem: false,
+        is_evading_attacks: false,
+        dodge_pct: stats.dodge_pct,
+        parry_pct: stats.parry_pct,
+        block_pct: stats.block_pct,
+        dodge_aura_pct: victim_aura_sum(wow_data::spell::aura_types::SPELL_AURA_MOD_DODGE_PERCENT),
+        parry_aura_pct: victim_aura_sum(wow_data::spell::aura_types::SPELL_AURA_MOD_PARRY_PERCENT),
+        block_aura_pct: victim_aura_sum(wow_data::spell::aura_types::SPELL_AURA_MOD_BLOCK_PERCENT),
+        attacker_melee_hit_chance_pct: victim_aura_sum(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE,
+        ),
+        attacker_melee_crit_chance_pct: victim_aura_sum(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_CRIT_CHANCE,
+        ) + victim_aura_sum(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE,
+        ),
+        crit_chance_vs_target_health_pct,
+        crit_chance_for_caster_pct,
+        faces_attacker: false,
+        is_controlled: victim
+            .unit()
+            .has_unit_state(wow_constants::unit::UnitState::CONTROLLED.bits()),
+    };
+    Some(PlayerMeleePlayerVictimFactsLikeCpp {
+        armor: stats.armor,
+        level: victim.level_like_cpp(),
+        bypass_armor_pct_by_caster,
+        taken_effects,
+        block_percent: player_block_percent,
+        block_crit_pct,
+        outcome_facts,
+        position: victim.unit().world().position(),
+        combat_reach: unit_data.combat_reach,
+        bounding_radius: unit_data.bounding_radius,
+    })
+}

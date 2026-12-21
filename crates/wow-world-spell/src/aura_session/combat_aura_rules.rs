@@ -419,3 +419,45 @@ pub fn attacker_rage_from_damage_dealt_pct_like_cpp(
         None,
     )
 }
+
+/// C++ `Unit::ModifyPower` (`Unit.cpp:8218`): multiplicative `SPELL_AURA_MOD_POWER_GAIN_PCT` (`329`)
+/// filtered by exact `MiscValue == power_type`.
+#[must_use]
+pub fn unit_power_gain_multiplier_like_cpp(
+    auras: &wow_entities::AuraSubsystem,
+    store: Option<&SpellStore>,
+    difficulties: Option<&DifficultyStore>,
+    power_type: i32,
+) -> f32 {
+    let mut multiplier = 1.0_f32;
+    for app in auras.runtime_applications_like_cpp().values() {
+        let Some(store) = store else { continue };
+        let Some(effects) =
+            resolve_spell_effects_for_wotlk_aura(store, app.spell_id, app.difficulty_id, difficulties)
+        else {
+            continue;
+        };
+        let stacks = i32::from(app.stack_count.max(1));
+        for eff in effects {
+            if eff.effect_aura != aura_types::SPELL_AURA_MOD_POWER_GAIN_PCT {
+                continue;
+            }
+            if !1u32
+                .checked_shl(eff.effect_index)
+                .is_some_and(|bit| app.effect_mask & bit != 0)
+            {
+                continue;
+            }
+            if eff.effect_misc_value_1 != power_type {
+                continue;
+            }
+            let amount = app
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points.saturating_mul(stacks), |r| r.amount);
+            multiplier *= 1.0 + (amount as f32) / 100.0;
+        }
+    }
+    multiplier.max(0.0)
+}

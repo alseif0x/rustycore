@@ -156,6 +156,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         return;
     }
     let attacker_unit_data = player.unit().data();
+    let attacker_level = player.level_like_cpp();
     let attacker_position = player.unit().world().position();
     let attacker_combat_reach = attacker_unit_data.combat_reach;
 
@@ -168,15 +169,15 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     let mut victim_creature_type_mask = 0_u32;
     let mut victim_aura_state_mask = 0_u32;
     let mut victim_mechanic_mask = 0_u64;
-    // A canonical-player victim's own snapshot belongs to that player's
-    // session, so only a creature victim contributes `GetArmor()` here; the
-    // session owner applies the same creature-only rule.
-    let mut victim_armor = 0_i32;
-    let mut victim_level = 0_u8;
-    // C++ `Unit::MeleeDamageBonusTaken` reads the victim's applied auras.
+    let victim_armor;
+    let victim_level;
+    let mut victim_bypass_armor_pct_by_caster = 0.0_f32;
+    let mut victim_block_percent = wow_world_spell::melee_rules::CREATURE_BLOCK_PERCENT_LIKE_CPP;
+    let mut victim_block_crit_pct = 0_i32;
+    // C++ `Unit::MeleeDamageBonusTaken` reads the victim's applied auras (creature or player).
     let mut creature_applied_auras = Vec::new();
-    let mut victim_outcome_facts =
-        wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp::default();
+    let mut player_victim_taken_effects = Vec::new();
+    let mut victim_outcome_facts;
     let victim_runtime = match victims.read_creature_victim_like_cpp(
         map,
         attacker.map_id,
@@ -211,15 +212,32 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             ))
         }
         CreatureVictimReadLikeCpp::NotACreature => {
-            map.get_typed_player(swing.victim_guid).map(|victim| {
-                let unit_data = victim.unit().data();
-                (
-                    false,
-                    victim.unit().world().position(),
-                    unit_data.combat_reach,
-                    unit_data.bounding_radius,
-                )
-            })
+            let Some(victim) = map.get_typed_player(swing.victim_guid) else {
+                outcome.victim_missing += 1;
+                return;
+            };
+            let Some(facts) = player_melee_player_victim_facts_like_cpp(
+                victim,
+                config,
+                attacker.player_guid,
+                attacker_level,
+            ) else {
+                outcome.victim_not_alive += 1;
+                return;
+            };
+            victim_armor = facts.armor;
+            victim_level = facts.level;
+            victim_bypass_armor_pct_by_caster = facts.bypass_armor_pct_by_caster;
+            player_victim_taken_effects = facts.taken_effects;
+            victim_block_percent = facts.block_percent;
+            victim_block_crit_pct = facts.block_crit_pct;
+            victim_outcome_facts = facts.outcome_facts;
+            Some((
+                false,
+                facts.position,
+                facts.combat_reach,
+                facts.bounding_radius,
+            ))
         }
     };
     let Some((victim_is_creature, victim_position, victim_combat_reach, victim_bounding_radius)) =
@@ -303,9 +321,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
                     .armor_penetration_pct,
                 target_resistance_normal_aura,
                 ignore_target_resist_normal_pct,
-                // `SPELL_AURA_BYPASS_ARMOR_FOR_CASTER` is a victim aura; a
-                // creature victim's auras have no represented producer.
-                bypass_armor_pct_by_caster: 0.0,
+                bypass_armor_pct_by_caster: victim_bypass_armor_pct_by_caster,
             };
             let bonus = std::array::from_fn(|index| {
                 let (flat, pct) = wow_world_spell::melee_damage::melee_damage_bonus_done_like_cpp(
@@ -382,17 +398,22 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
                         .sum::<f32>()
                             + aura_sum(wow_data::spell::aura_types::SPELL_AURA_MOD_ENEMY_DODGE),
                 };
+            let victim_taken_effects = if victim_is_creature {
+                wow_world_spell::aura_effects::creature_aura_effects_like_cpp(
+                    &creature_applied_auras,
+                    spell_store,
+                    map_difficulty_id,
+                    config.difficulty_store.as_deref(),
+                )
+            } else {
+                player_victim_taken_effects
+            };
             (
                 bonus,
                 armor_mitigation,
                 (attacker_outcome_facts, victim_outcome_facts),
                 wow_world_spell::melee_rules::melee_damage_taken_flat_pct_like_cpp(
-                    &wow_world_spell::aura_effects::creature_aura_effects_like_cpp(
-                        &creature_applied_auras,
-                        spell_store,
-                        map_difficulty_id,
-                        config.difficulty_store.as_deref(),
-                    ),
+                    &victim_taken_effects,
                     &wow_world_spell::aura_effects::player_aura_effects_by_spell_aura_type_like_cpp(
                         auras,
                         spell_store,
@@ -414,7 +435,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         outcome.attacker_unavailable += 1;
         return;
     };
-    let swing_result = take_canonical_player_attack_swings_like_cpp(
+    let swing_result = super::player_melee_application::take_canonical_player_attack_swings_with_block_like_cpp(
         player,
         diff_ms,
         in_melee_range,
@@ -424,6 +445,8 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         armor_mitigation,
         outcome_facts,
         damage_taken,
+        victim_block_percent,
+        victim_block_crit_pct,
     );
     let Some((damages, swing_error_update)) = swing_result else {
         return;
@@ -542,6 +565,17 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             })
             .collect();
     }
+    // C++ `Unit::DealDamage` (`Unit.cpp:858-866`) -> `Unit::RewardRage` (`Unit.cpp:12324-12334`):
+    // grant Rage for direct main-hand/off-hand melee weapon swings on Rage attackers (`POWER_RAGE`),
+    // scaled by `SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT` (`213`), `RATE_POWER_RAGE_INCOME`, and
+    // `Unit::ModifyPower`'s `SPELL_AURA_MOD_POWER_GAIN_PCT` (`329`).
+    reward_attacker_melee_rage_like_cpp(
+        map,
+        attacker.player_guid,
+        swing.victim_guid,
+        &damages,
+        config,
+    );
     outcome.commands.push(command);
     if needs_native_death && let Some(native_death) = native_death {
         *native_death = Some(super::native_player_death::admit_map_player_death(
@@ -551,5 +585,57 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             attacker.player_guid,
             true,
         ));
+    }
+}
+
+fn reward_attacker_melee_rage_like_cpp(
+    map: &mut wow_map::ManagedMapInnerLikeCpp,
+    attacker_guid: ObjectGuid,
+    victim_guid: ObjectGuid,
+    swings: &[RepresentedMeleeSwingLikeCpp],
+    config: &CreatureAggroConfigLikeCpp,
+) {
+    if attacker_guid == victim_guid || swings.is_empty() {
+        return;
+    }
+    let Some(attacker) = map.get_typed_player_mut(attacker_guid) else {
+        return;
+    };
+    if !attacker.unit().is_alive()
+        || attacker.unit().data().display_power != (wow_constants::PowerType::Rage as u8)
+    {
+        return;
+    }
+    let base_attack_speed = attacker.unit().base_attack_speed();
+    let rage_bonus_pct = wow_world_spell::attacker_rage_from_damage_dealt_pct_like_cpp(
+        &attacker.unit().subsystems().auras,
+        config.spell_store.as_deref(),
+        config.difficulty_store.as_deref(),
+    );
+    let power_gain_mult = wow_world_spell::unit_power_gain_multiplier_like_cpp(
+        &attacker.unit().subsystems().auras,
+        config.spell_store.as_deref(),
+        config.difficulty_store.as_deref(),
+        i32::from(wow_constants::PowerType::Rage as i8),
+    );
+    for swing in swings {
+        let offhand = swing.is_offhand_like_cpp();
+        let attack_ms = base_attack_speed[usize::from(offhand)];
+        let mut base_rage = (attack_ms as f32 / 1000.0 * 1.75) as u32;
+        if offhand {
+            base_rage /= 2;
+        }
+        let raw_gain = wow_world_spell::melee_rules::reward_rage_from_damage_dealt_like_cpp(
+            base_rage,
+            rage_bonus_pct,
+            config.rate_power_rage_income,
+        );
+        let final_gain = ((raw_gain as f32) * power_gain_mult).max(0.0) as i32;
+        if final_gain > 0 {
+            let cur = attacker.unit().get_power(wow_constants::PowerType::Rage);
+            attacker
+                .unit_mut()
+                .set_power(wow_constants::PowerType::Rage, cur.saturating_add(final_gain));
+        }
     }
 }

@@ -416,6 +416,7 @@ pub use unit_subsystems::{
     AURA_STATE_RAID_ENCOUNTER_2, AURA_STATE_ROGUE_POISONED, AURA_STATE_WOUNDED_20_PERCENT,
     AiSubsystem, AppliedAuraRef, AssistanceDistractFinalize, AssistanceMovementFinalize,
     AuraApplicationLikeCpp, AuraCastProvenanceLikeCpp, AuraPersistenceMetadata, AuraRef,
+    PendingAuraTriggerSpellLikeCpp,
     AuraSubsystem, AuraThreatSnapshotLikeCpp, COMMAND_ATTACK_LIKE_CPP, COMMAND_FOLLOW_LIKE_CPP,
     COMMAND_STAY_LIKE_CPP, CREATURE_FAMILY_ASSISTANCE_DELAY_MS_LIKE_CPP,
     CURRENT_FIRST_NON_MELEE_SPELL, CURRENT_MAX_SPELL, CharmInfoState, CharmType,

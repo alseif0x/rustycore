@@ -34,6 +34,9 @@ impl Unit {
         self.set_u64_field(UNIT_DATA_HEALTH_BIT, value, |data| &mut data.health);
         if self.data.health != health_before {
             self.advance_health_state_revision_like_cpp();
+            self.subsystems
+                .auras
+                .record_health_change_transition_like_cpp(health_before, self.data.health);
         }
     }
     pub fn set_max_health(&mut self, mut value: u64) {
@@ -89,9 +92,13 @@ impl Unit {
         if value > max {
             value = max;
         }
-        if self.data.power[index] != value {
+        let power_before = self.data.power[index];
+        if power_before != value {
             self.data.power[index] = value;
             self.mark_unit_data_array(UNIT_DATA_POWER_PARENT_BIT, UNIT_DATA_POWER_FIRST_BIT, index);
+            self.subsystems
+                .auras
+                .record_power_change_transition_like_cpp(power, power_before, value);
         }
     }
     /// Unit.cpp:9287-9306 marks supported power even when unchanged; its
@@ -103,7 +110,8 @@ impl Unit {
         };
         let max = self.data.max_power[index];
         let value = value.min(max);
-        let changed = self.data.power[index] != value;
+        let power_before = self.data.power[index];
+        let changed = power_before != value;
         self.data.power[index] = value;
         self.unit_data_changes.set(UNIT_DATA_POWER_PARENT_BIT);
         self.unit_data_changes
@@ -112,6 +120,9 @@ impl Unit {
             self.world_mut()
                 .object_mut()
                 .add_to_object_update_if_needed();
+            self.subsystems
+                .auras
+                .record_power_change_transition_like_cpp(power, power_before, value);
         }
     }
     /// C++ `Player::Regenerate` throttled write: `SetUpdateFieldValue` for
@@ -133,7 +144,13 @@ impl Unit {
         if value > max {
             value = max;
         }
+        let power_before = self.data.power[index];
         self.data.power[index] = value;
+        if power_before != value {
+            self.subsystems
+                .auras
+                .record_power_change_transition_like_cpp(power, power_before, value);
+        }
     }
     pub fn set_max_power(&mut self, power: PowerType, value: i32) {
         let Some(index) = self.get_power_index(power) else {

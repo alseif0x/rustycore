@@ -781,6 +781,48 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             mutated.then(|| crate::session::set_forced_reactions_packet_like_cpp(&mgr))
         })?
     }
+
+    /// Snapshot current canonical player GUID, health/max_health, and primary powers for
+    /// initial `468`/`328`/`396` `AURA_EFFECT_HANDLE_REAL` evaluation.
+    pub fn current_player_vitals_snapshot_like_cpp(
+        &self,
+    ) -> Option<(
+        wow_core::ObjectGuid,
+        u64,
+        u64,
+        [(wow_constants::PowerType, i32, i32); 5],
+    )> {
+        let guid = self.core.player_guid()?;
+        self.core.with_owned_player_mut_like_cpp(|player| {
+            let unit = player.unit();
+            let powers = [
+                wow_constants::PowerType::Mana,
+                wow_constants::PowerType::Rage,
+                wow_constants::PowerType::Focus,
+                wow_constants::PowerType::Energy,
+                wow_constants::PowerType::RunicPower,
+            ]
+            .map(|p| (p, unit.get_power(p), unit.get_max_power(p)));
+            (guid, unit.data().health, unit.data().max_health, powers)
+        })
+    }
+
+    /// Update canonical health/power trigger watch booleans and enqueue any initial
+    /// `468`/`328`/`396` apply triggers (`PendingAuraTriggerSpellLikeCpp`).
+    pub fn sync_vital_trigger_watches_and_queue_initial_like_cpp(
+        &self,
+        watch_health: bool,
+        watch_power: bool,
+        initial_triggers: Vec<wow_entities::PendingAuraTriggerSpellLikeCpp>,
+    ) {
+        let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+            let auras = &mut player.unit_mut().subsystems_mut().auras;
+            auras.set_vital_trigger_watches_like_cpp(watch_health, watch_power);
+            for item in initial_triggers {
+                auras.push_pending_aura_trigger_spell_like_cpp(item);
+            }
+        });
+    }
 }
 
 impl SessionCore {

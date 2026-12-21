@@ -601,6 +601,15 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
             .await;
         }
     }
+
+    // 4. Drain queued `495` expire triggers, `468`/`328`/`396` initial triggers, and
+    // recorded `SetHealth`/`SetPower` threshold crossings strictly outside any lock.
+    let _ = super::drain_and_execute_aura_trigger_spells_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
 }
 
 async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
