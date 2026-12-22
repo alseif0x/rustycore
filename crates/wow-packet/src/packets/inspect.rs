@@ -5,7 +5,8 @@
 
 //! Inspect packet definitions: inspect request/response packets.
 
-use crate::packets::misc::UpdateTalentData;
+use crate::packets::character::ChrCustomizationChoice;
+use crate::packets::misc::{AllAchievementData, UpdateTalentData};
 use crate::{ClientPacket, PacketError, ServerPacket, WorldPacket};
 use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::ObjectGuid;
@@ -48,10 +49,65 @@ impl ClientPacket for QueryInspectAchievements {
     }
 }
 
-/// An equipped item for the inspect result.
+/// One enchantment entry inside `InspectItemData` (`InspectPackets.h:46-52`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InspectEnchantData {
+    pub id: u32,
+    pub index: u8,
+}
+
+/// An equipped item for the inspect result (`InspectPackets.h:62-74`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct InspectItem {
     pub slot: u8,
     pub item_id: i32,
+    pub creator_guid: ObjectGuid,
+    pub random_properties_seed: i32,
+    pub random_properties_id: i32,
+    pub enchants: Vec<InspectEnchantData>,
+}
+
+/// Optional guild summary embedded in `SMSG_INSPECT_RESULT` (`InspectPackets.h:90-95`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InspectGuildData {
+    pub guild_guid: ObjectGuid,
+    pub num_guild_members: i32,
+    pub achievement_points: i32,
+}
+
+/// One of the 7 PvP brackets embedded in `SMSG_INSPECT_RESULT` (`InspectPackets.h:97-118`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InspectPvpBracketData {
+    pub bracket: u8,
+    pub unused3: i32,
+    pub rating: i32,
+    pub rank: i32,
+    pub weekly_played: i32,
+    pub weekly_won: i32,
+    pub season_played: i32,
+    pub season_won: i32,
+    pub weekly_best_rating: i32,
+    pub season_best_rating: i32,
+    pub pvp_tier_id: i32,
+    pub weekly_best_win_pvp_tier_id: i32,
+    pub unused1: i32,
+    pub unused2: i32,
+    pub rounds_season_played: i32,
+    pub rounds_season_won: i32,
+    pub rounds_weekly_played: i32,
+    pub rounds_weekly_won: i32,
+    pub disqualified: bool,
+}
+
+impl InspectPvpBracketData {
+    /// Construct the 7 default zeroed brackets indexed `0..7` like C++ `InspectResult::Bracket`.
+    #[must_use]
+    pub fn default_brackets_like_cpp() -> [Self; 7] {
+        std::array::from_fn(|idx| Self {
+            bracket: idx as u8,
+            ..Self::default()
+        })
+    }
 }
 
 /// SMSG_INSPECT_RESULT (0x2631)
@@ -66,13 +122,52 @@ pub struct InspectItem {
 pub struct InspectResult {
     pub target_guid: ObjectGuid,
     pub target_name: String,
+    pub specialization_id: i32,
     pub race: u8,
     pub class_id: u8,
     pub gender: u8,
     pub level: u32,
+    pub customizations: Vec<ChrCustomizationChoice>,
     pub items: Vec<InspectItem>,
+    pub glyphs: Vec<u16>,
+    pub item_level: i32,
+    pub lifetime_max_rank: u8,
+    pub today_hk: u16,
+    pub yesterday_hk: u16,
+    pub lifetime_hk: u32,
+    pub honor_level: u32,
     /// `TalentInfoUpdate` body, written exactly like SMSG_UPDATE_TALENT_DATA.
     pub talents: UpdateTalentData,
+    pub guild_data: Option<InspectGuildData>,
+    pub azerite_level: Option<i32>,
+    pub pvp_brackets: [InspectPvpBracketData; 7],
+}
+
+impl Default for InspectResult {
+    fn default() -> Self {
+        Self {
+            target_guid: ObjectGuid::EMPTY,
+            target_name: String::new(),
+            specialization_id: 0,
+            race: 0,
+            class_id: 0,
+            gender: 0,
+            level: 0,
+            customizations: Vec::new(),
+            items: Vec::new(),
+            glyphs: Vec::new(),
+            item_level: 0,
+            lifetime_max_rank: 0,
+            today_hk: 0,
+            yesterday_hk: 0,
+            lifetime_hk: 0,
+            honor_level: 0,
+            talents: UpdateTalentData::default(),
+            guild_data: None,
+            azerite_level: None,
+            pvp_brackets: InspectPvpBracketData::default_brackets_like_cpp(),
+        }
+    }
 }
 
 impl ServerPacket for InspectResult {
@@ -81,28 +176,31 @@ impl ServerPacket for InspectResult {
     fn write(&self, w: &mut WorldPacket) {
         // ── PlayerModelDisplayInfo.Write() ──
         w.write_packed_guid(&self.target_guid);
-        w.write_int32(0); // SpecializationID
+        w.write_int32(self.specialization_id); // SpecializationID
         w.write_int32(self.items.len() as i32); // Items.Count
         let name_bytes = self.target_name.as_bytes();
         w.write_bits(name_bytes.len() as u32, 6);
         w.write_uint8(self.gender);
         w.write_uint8(self.race);
         w.write_uint8(self.class_id);
-        w.write_int32(0); // Customizations.Count = 0
+        w.write_uint32(self.customizations.len() as u32); // Customizations.Count
         // No FlushBits here — Name string follows immediately after the bits
         w.write_bytes(name_bytes);
-        // (no customizations — loop is empty)
+        for choice in &self.customizations {
+            w.write_int32(choice.option_id);
+            w.write_int32(choice.choice_id);
+        }
 
         // ── InspectItemData.Write() for each equipped item ──
         for item in &self.items {
-            w.write_packed_guid(&ObjectGuid::EMPTY); // CreatorGUID
+            w.write_packed_guid(&item.creator_guid); // CreatorGUID
             w.write_uint8(item.slot); // Index
             w.write_int32(0); // AzeritePowers.Count
             w.write_int32(0); // AzeriteEssences.Count
             // ItemInstance.Write():
             w.write_int32(item.item_id); // ItemID
-            w.write_int32(0); // RandomPropertiesSeed
-            w.write_int32(0); // RandomPropertiesID
+            w.write_int32(item.random_properties_seed); // RandomPropertiesSeed
+            w.write_int32(item.random_properties_id); // RandomPropertiesID
             w.write_bit(false); // ItemBonus != null → false
             w.flush_bits();
             // ItemModList.Write() — empty:
@@ -110,57 +208,74 @@ impl ServerPacket for InspectResult {
             w.flush_bits();
             // Back to InspectItemData:
             w.write_bit(true); // Usable = true
-            w.write_bits(0u32, 4); // Enchants.Count = 0
+            let enchant_count = item.enchants.len().min(15);
+            w.write_bits(enchant_count as u32, 4); // Enchants.Count
             w.write_bits(0u32, 2); // Gems.Count = 0
             w.flush_bits();
-            // (no AzeriteEssences, no Enchants, no Gems)
+            // (no AzeriteEssences)
+            for ench in item.enchants.iter().take(enchant_count) {
+                w.write_uint32(ench.id);
+                w.write_uint8(ench.index);
+            }
+            // (no Gems)
         }
 
         // ── InspectResult.Write() continues ──
-        w.write_int32(0); // Glyphs.Count
+        w.write_uint32(self.glyphs.len() as u32); // Glyphs.Count
         // No Talents.Count here: the 54261 client reads ItemLevel next.
-        w.write_int32(0); // ItemLevel
-        w.write_uint8(0); // LifetimeMaxRank
-        w.write_uint16(0); // TodayHK
-        w.write_uint16(0); // YesterdayHK
-        w.write_int32(0); // LifetimeHK
-        w.write_int32(0); // HonorLevel
-        // (no glyphs — loop empty)
+        w.write_int32(self.item_level); // ItemLevel
+        w.write_uint8(self.lifetime_max_rank); // LifetimeMaxRank
+        w.write_uint16(self.today_hk); // TodayHK
+        w.write_uint16(self.yesterday_hk); // YesterdayHK
+        w.write_uint32(self.lifetime_hk); // LifetimeHK
+        w.write_uint32(self.honor_level); // HonorLevel
+        for &glyph_id in &self.glyphs {
+            w.write_uint16(glyph_id);
+        }
         // Talents: TalentInfoUpdate, ending with the IsPetTalents bit, which
         // shares no byte with the following HasGuildData/HasAzeriteLevel bits.
         self.talents.write(w);
         w.flush_bits();
-        w.write_bit(false); // GuildData.HasValue = false
-        w.write_bit(false); // AzeriteLevel.HasValue = false
+        w.write_bit(self.guild_data.is_some()); // GuildData.HasValue
+        w.write_bit(self.azerite_level.is_some()); // AzeriteLevel.HasValue
         w.flush_bits();
 
-        // 7x PVPBracketData (all empty, bracket index 0..7)
-        for bracket in 0u8..7 {
-            w.write_uint8(bracket); // Bracket
-            w.write_int32(0); // Unused3
-            w.write_int32(0); // Rating
-            w.write_int32(0); // Rank
-            w.write_int32(0); // WeeklyPlayed
-            w.write_int32(0); // WeeklyWon
-            w.write_int32(0); // SeasonPlayed
-            w.write_int32(0); // SeasonWon
-            w.write_int32(0); // WeeklyBestRating
-            w.write_int32(0); // SeasonBestRating
-            w.write_int32(0); // PvpTierID
-            w.write_int32(0); // WeeklyBestWinPvpTierID
-            w.write_int32(0); // Unused1
-            w.write_int32(0); // Unused2
-            w.write_int32(0); // RoundsSeasonPlayed
-            w.write_int32(0); // RoundsSeasonWon
-            w.write_int32(0); // RoundsWeeklyPlayed
-            w.write_int32(0); // RoundsWeeklyWon
-            w.write_bit(false); // Disqualified
+        // 7x PVPBracketData (bracket indices 0..7)
+        for bracket in &self.pvp_brackets {
+            w.write_uint8(bracket.bracket); // Bracket
+            w.write_int32(bracket.unused3); // Unused3
+            w.write_int32(bracket.rating); // Rating
+            w.write_int32(bracket.rank); // Rank
+            w.write_int32(bracket.weekly_played); // WeeklyPlayed
+            w.write_int32(bracket.weekly_won); // WeeklyWon
+            w.write_int32(bracket.season_played); // SeasonPlayed
+            w.write_int32(bracket.season_won); // SeasonWon
+            w.write_int32(bracket.weekly_best_rating); // WeeklyBestRating
+            w.write_int32(bracket.season_best_rating); // SeasonBestRating
+            w.write_int32(bracket.pvp_tier_id); // PvpTierID
+            w.write_int32(bracket.weekly_best_win_pvp_tier_id); // WeeklyBestWinPvpTierID
+            w.write_int32(bracket.unused1); // Unused1
+            w.write_int32(bracket.unused2); // Unused2
+            w.write_int32(bracket.rounds_season_played); // RoundsSeasonPlayed
+            w.write_int32(bracket.rounds_season_won); // RoundsSeasonWon
+            w.write_int32(bracket.rounds_weekly_played); // RoundsWeeklyPlayed
+            w.write_int32(bracket.rounds_weekly_won); // RoundsWeeklyWon
+            w.write_bit(bracket.disqualified); // Disqualified
             w.flush_bits();
+        }
+
+        if let Some(guild) = &self.guild_data {
+            w.write_packed_guid(&guild.guild_guid);
+            w.write_int32(guild.num_guild_members);
+            w.write_int32(guild.achievement_points);
+        }
+        if let Some(azerite_level) = self.azerite_level {
+            w.write_int32(azerite_level);
         }
 
         // TraitInspectInfo.Write():
         w.write_int32(self.level as i32); // Level
-        w.write_int32(0); // ChrSpecializationID
+        w.write_int32(self.specialization_id); // ChrSpecializationID
         // TraitConfigPacket.Write() — empty (ID=0, Type=0):
         w.write_int32(0); // ID
         w.write_int32(0); // Type = 0 (None — no switch case fires)
@@ -205,11 +320,13 @@ impl ServerPacket for InspectHonorStatsResponse {
 
 /// SMSG_RESPOND_INSPECT_ACHIEVEMENTS.
 ///
-/// C++ writes `Player` followed by `AllAchievements`: earned count, progress
-/// count, then both arrays. Rust represents the empty achievement-manager
-/// branch until `PlayerAchievementMgr` is ported.
+/// C++ `WorldPackets::Achievement::RespondInspectAchievements::Write`
+/// (`AchievementPackets.cpp:81-87`) writes `Player` followed by `AllAchievements`
+/// (`Earned.Count`, `Progress.Count`, `Earned[]`, `Progress[]`).
+#[derive(Default)]
 pub struct RespondInspectAchievements {
     pub player: ObjectGuid,
+    pub data: AllAchievementData,
 }
 
 impl ServerPacket for RespondInspectAchievements {
@@ -217,8 +334,7 @@ impl ServerPacket for RespondInspectAchievements {
 
     fn write(&self, w: &mut WorldPacket) {
         w.write_packed_guid(&self.player);
-        w.write_uint32(0); // Earned.Count
-        w.write_uint32(0); // Progress.Count
+        self.data.write(w);
     }
 }
 
@@ -312,6 +428,7 @@ mod tests {
             items: vec![InspectItem {
                 slot: 4,
                 item_id: 12345,
+                ..InspectItem::default()
             }],
             talents: UpdateTalentData {
                 unspent_talent_points: 7,
@@ -319,6 +436,7 @@ mod tests {
                 groups: vec![group],
                 is_pet_talents: false,
             },
+            ..InspectResult::default()
         }
         .to_bytes();
 
@@ -419,6 +537,7 @@ mod tests {
             level: 1,
             items: Vec::new(),
             talents: UpdateTalentData::default(),
+            ..InspectResult::default()
         }
         .to_bytes();
 
@@ -434,9 +553,15 @@ mod tests {
     }
 
     #[test]
-    fn respond_inspect_achievements_writes_empty_all_achievements_like_cpp() {
+    fn respond_inspect_achievements_writes_all_achievements_like_cpp() {
+        use crate::packets::misc::{AchievementProgress, EarnedAchievement};
+
         let guid = ObjectGuid::create_player(1, 0x99);
-        let bytes = RespondInspectAchievements { player: guid }.to_bytes();
+        let bytes = RespondInspectAchievements {
+            player: guid,
+            data: AllAchievementData::default(),
+        }
+        .to_bytes();
 
         let mut packet = WorldPacket::from_bytes(&bytes);
         assert_eq!(
@@ -446,5 +571,184 @@ mod tests {
         assert_eq!(packet.read_packed_guid().expect("player"), guid);
         assert_eq!(packet.read_uint32().expect("Earned.Count"), 0);
         assert_eq!(packet.read_uint32().expect("Progress.Count"), 0);
+        assert_eq!(packet.remaining(), 0);
+
+        let hydrated = RespondInspectAchievements {
+            player: guid,
+            data: AllAchievementData {
+                earned: vec![EarnedAchievement {
+                    id: 6,
+                    packed_date: 0x1A2B_3C4D,
+                    owner: guid,
+                    realm: 0x0100_0001,
+                }],
+                progress: vec![AchievementProgress {
+                    id: 901,
+                    quantity: 42,
+                    player: guid,
+                    packed_date: 0x1A2B_3C4E,
+                }],
+            },
+        }
+        .to_bytes();
+        let mut p = WorldPacket::from_bytes(&hydrated);
+        assert_eq!(
+            p.read_uint16().expect("opcode"),
+            ServerOpcodes::RespondInspectAchievements as u16
+        );
+        assert_eq!(p.read_packed_guid().expect("player"), guid);
+        assert_eq!(p.read_uint32().expect("Earned.Count"), 1);
+        assert_eq!(p.read_uint32().expect("Progress.Count"), 1);
+        assert_eq!(p.read_uint32().expect("Earned.Id"), 6);
+        assert_eq!(p.read_uint32().expect("Earned.Date"), 0x1A2B_3C4D);
+        assert_eq!(p.read_packed_guid().expect("Earned.Owner"), guid);
+        assert_eq!(p.read_uint32().expect("Earned.VirtualRealm"), 0x0100_0001);
+        assert_eq!(p.read_uint32().expect("Earned.NativeRealm"), 0x0100_0001);
+        assert_eq!(p.read_uint32().expect("Progress.Id"), 901);
+        assert_eq!(p.read_uint64().expect("Progress.Quantity"), 42);
+        assert_eq!(p.read_packed_guid().expect("Progress.Player"), guid);
+        assert_eq!(p.read_uint32().expect("Progress.Unused"), 0);
+        assert_eq!(p.read_uint32().expect("Progress.Flags"), 0);
+        assert_eq!(p.read_uint32().expect("Progress.Date"), 0x1A2B_3C4E);
+        assert_eq!(p.read_int64().expect("Progress.TimeFromStart"), 0);
+        assert_eq!(p.read_int64().expect("Progress.TimeFromCreate"), 0);
+        assert!(!p.read_bit().expect("Progress.HasRafAcceptanceID"));
+        p.reset_bits();
+        assert_eq!(p.remaining(), 0);
+    }
+
+    #[test]
+    fn inspect_result_writes_hydrated_customizations_enchants_glyphs_guild_and_brackets() {
+        let target = ObjectGuid::create_player(1, 0x42);
+        let creator = ObjectGuid::create_player(1, 0x77);
+        let guild_guid = ObjectGuid::create_guild(wow_core::guid::HighGuid::Guild, 1, 55);
+        let mut brackets = InspectPvpBracketData::default_brackets_like_cpp();
+        brackets[0].rating = 2150;
+        brackets[0].rank = 4;
+        brackets[0].season_played = 30;
+        brackets[0].season_won = 22;
+
+        let bytes = InspectResult {
+            target_guid: target,
+            target_name: "Arthas".to_string(),
+            specialization_id: 250,
+            race: 1,
+            class_id: 6,
+            gender: 0,
+            level: 80,
+            customizations: vec![ChrCustomizationChoice {
+                option_id: 10,
+                choice_id: 20,
+            }],
+            items: vec![InspectItem {
+                slot: 15,
+                item_id: 49623,
+                creator_guid: creator,
+                random_properties_seed: 11,
+                random_properties_id: 22,
+                enchants: vec![InspectEnchantData { id: 3368, index: 0 }],
+            }],
+            glyphs: vec![43542, 43533],
+            item_level: 264,
+            lifetime_max_rank: 14,
+            today_hk: 12,
+            yesterday_hk: 8,
+            lifetime_hk: 9999,
+            honor_level: 5,
+            talents: UpdateTalentData::default(),
+            guild_data: Some(InspectGuildData {
+                guild_guid,
+                num_guild_members: 48,
+                achievement_points: 1250,
+            }),
+            azerite_level: None,
+            pvp_brackets: brackets,
+        }
+        .to_bytes();
+
+        let mut p = WorldPacket::from_bytes(&bytes);
+        assert_eq!(
+            p.read_uint16().expect("opcode"),
+            ServerOpcodes::InspectResult as u16
+        );
+        assert_eq!(p.read_packed_guid().expect("GUID"), target);
+        assert_eq!(p.read_int32().expect("SpecID"), 250);
+        assert_eq!(p.read_uint32().expect("Items.size"), 1);
+        assert_eq!(p.read_bits(6).expect("name len"), 6);
+        assert_eq!(p.read_uint8().expect("Gender"), 0);
+        assert_eq!(p.read_uint8().expect("Race"), 1);
+        assert_eq!(p.read_uint8().expect("Class"), 6);
+        assert_eq!(p.read_uint32().expect("Customizations.size"), 1);
+        assert_eq!(p.read_string(6).expect("name"), "Arthas");
+        assert_eq!(p.read_int32().expect("opt"), 10);
+        assert_eq!(p.read_int32().expect("choice"), 20);
+
+        assert_eq!(p.read_packed_guid().expect("Creator"), creator);
+        assert_eq!(p.read_uint8().expect("Index"), 15);
+        assert_eq!(p.read_uint32().expect("AzeritePowers"), 0);
+        assert_eq!(p.read_uint32().expect("AzeriteEssences"), 0);
+        assert_eq!(p.read_int32().expect("ItemID"), 49623);
+        assert_eq!(p.read_int32().expect("Seed"), 11);
+        assert_eq!(p.read_int32().expect("RandProp"), 22);
+        assert!(!p.read_bit().expect("HasBonus"));
+        p.reset_bits();
+        assert_eq!(p.read_bits(6).expect("ItemModList"), 0);
+        p.reset_bits();
+        assert!(p.read_bit().expect("Usable"));
+        assert_eq!(p.read_bits(4).expect("Enchants.size"), 1);
+        assert_eq!(p.read_bits(2).expect("Gems.size"), 0);
+        p.reset_bits();
+        assert_eq!(p.read_uint32().expect("Enchant.Id"), 3368);
+        assert_eq!(p.read_uint8().expect("Enchant.Index"), 0);
+
+        assert_eq!(p.read_uint32().expect("Glyphs.size"), 2);
+        assert_eq!(p.read_int32().expect("ItemLevel"), 264);
+        assert_eq!(p.read_uint8().expect("LifetimeMaxRank"), 14);
+        assert_eq!(p.read_uint16().expect("TodayHK"), 12);
+        assert_eq!(p.read_uint16().expect("YesterdayHK"), 8);
+        assert_eq!(p.read_uint32().expect("LifetimeHK"), 9999);
+        assert_eq!(p.read_uint32().expect("HonorLevel"), 5);
+        assert_eq!(p.read_uint16().expect("Glyph[0]"), 43542);
+        assert_eq!(p.read_uint16().expect("Glyph[1]"), 43533);
+
+        // Skip default UpdateTalentData (33 bytes)
+        let _ = p.read_bytes(33).expect("default talents");
+        assert!(p.read_bit().expect("HasGuildData"));
+        assert!(!p.read_bit().expect("HasAzeriteLevel"));
+        p.reset_bits();
+
+        for idx in 0u8..7 {
+            assert_eq!(p.read_uint8().expect("Bracket"), idx);
+            let _unused3 = p.read_int32().expect("Unused3");
+            let rating = p.read_int32().expect("Rating");
+            let rank = p.read_int32().expect("Rank");
+            let _wp = p.read_int32().expect("WeeklyPlayed");
+            let _ww = p.read_int32().expect("WeeklyWon");
+            let sp = p.read_int32().expect("SeasonPlayed");
+            let sw = p.read_int32().expect("SeasonWon");
+            for _ in 0..10 {
+                let _ = p.read_int32().expect("bracket tail");
+            }
+            assert!(!p.read_bit().expect("Disqualified"));
+            p.reset_bits();
+            if idx == 0 {
+                assert_eq!((rating, rank, sp, sw), (2150, 4, 30, 22));
+            } else {
+                assert_eq!((rating, rank, sp, sw), (0, 0, 0, 0));
+            }
+        }
+
+        assert_eq!(p.read_packed_guid().expect("GuildGUID"), guild_guid);
+        assert_eq!(p.read_int32().expect("NumGuildMembers"), 48);
+        assert_eq!(p.read_int32().expect("AchievementPoints"), 1250);
+
+        assert_eq!(p.read_int32().expect("Trait.Level"), 80);
+        assert_eq!(p.read_int32().expect("Trait.SpecID"), 250);
+        assert_eq!(p.read_int32().expect("TraitConfig.ID"), 0);
+        assert_eq!(p.read_int32().expect("TraitConfig.Type"), 0);
+        assert_eq!(p.read_uint32().expect("Entries.size"), 0);
+        assert_eq!(p.read_bits(9).expect("Name.len"), 0);
+        p.reset_bits();
+        assert_eq!(p.remaining(), 0);
     }
 }

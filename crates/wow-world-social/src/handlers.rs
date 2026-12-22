@@ -17,16 +17,18 @@ use std::sync::Arc;
 use tracing::warn;
 use wow_constants::ClientOpcodes;
 use wow_core::Position;
+use wow_data::ItemStatsStore;
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
 use wow_packet::packets::inspect::{
-    InspectHonorStatsResponse, InspectItem, InspectResult, QueryInspectAchievements,
+    InspectGuildData, InspectHonorStatsResponse, InspectResult, QueryInspectAchievements,
     RequestHonorStats, RespondInspectAchievements,
 };
-use wow_packet::packets::misc::UpdateTalentData;
 use wow_packet::{ClientPacket, WorldPacket};
+use wow_world_core::canonical_player_access::inspect_pvp_brackets_like_cpp;
+use wow_world_core::session::directory::PlayerInspectSnapshot;
 use wow_world_core::session::directory::PlayerRegistry;
 use wow_world_core::session::{PacketPublicationAccessLikeCpp, SharedCanonicalMapManager};
 
@@ -66,9 +68,35 @@ impl<'a> InspectHandlerCxLikeCpp<'a> {
         }
     }
 
+    fn can_inspect_target_like_cpp(&self, target: &PlayerInspectSnapshot) -> bool {
+        let Some(self_position) = self.player_position else {
+            return false;
+        };
+        if target.map_id != self.player_map_id
+            || !target
+                .position
+                .is_within_dist_2d(&self_position, INSPECT_DISTANCE_LIKE_CPP)
+        {
+            return false;
+        }
+        // Conservative represented `IsValidAttackTarget` guard (`InspectHandler.cpp:42, 95`).
+        let self_faction = self.player_faction_template_id.unwrap_or(0);
+        if self_faction != 0
+            && target.faction_template_id != 0
+            && self_faction != target.faction_template_id
+        {
+            return false;
+        }
+        true
+    }
+
     /// CMSG_INSPECT (0x3529)
     ///
-    /// Parse: packed_guid
+    /// C++ `WorldSession::HandleInspectOpcode` (`InspectHandler.cpp:28-79`):
+    /// checks `INSPECT_DISTANCE` (28 yd 2D) and `IsValidAttackTarget`, then
+    /// hydrates display info, customizations, equipped items/enchants, average
+    /// item level, glyphs, talents, honor stats, guild summary, and 7x PvP
+    /// bracket data from the canonical target `Player` and live registries.
     pub fn handle_inspect(&self, mut pkt: WorldPacket) {
         let target_guid = match pkt.read_packed_guid() {
             Ok(g) => g,
@@ -90,28 +118,53 @@ impl<'a> InspectHandlerCxLikeCpp<'a> {
             }
         };
 
-        // Build item list from visible_items: [(item_id, enchant_display, subclass); 19]
-        let mut items: Vec<InspectItem> = Vec::new();
-        for (slot, (item_id, _, _)) in entry.visible_items.iter().enumerate() {
-            if *item_id != 0 {
-                items.push(InspectItem {
-                    slot: slot as u8,
-                    item_id: *item_id,
-                });
-            }
+        if !self.can_inspect_target_like_cpp(&entry) {
+            return;
         }
+
+        let item_stats_store = ItemStatsStore::global_live_store_like_cpp();
+        let Some(details) = registry.inspect_canonical_details(
+            target_guid,
+            self.canonical_map_manager,
+            item_stats_store.as_deref(),
+        ) else {
+            return;
+        };
+
+        let guild_data = self
+            .publication
+            .inspect_guild_summary_like_cpp(target_guid)
+            .map(|(guild_guid, num_guild_members, achievement_points)| InspectGuildData {
+                guild_guid,
+                num_guild_members,
+                achievement_points,
+            });
+
+        let pvp_brackets = inspect_pvp_brackets_like_cpp(target_guid);
+        let (lifetime_hk, _, _, today_hk, yesterday_hk, lifetime_max_rank, honor_level) =
+            details.honor;
 
         let result = InspectResult {
             target_guid,
-            target_name: entry.player_name.clone(),
+            target_name: entry.player_name,
+            specialization_id: details.specialization_id,
             race: entry.race,
             class_id: entry.class,
             gender: entry.sex,
-            level: entry.level as u32,
-            items,
-            // The inspect snapshot carries no talent data yet; send the same
-            // empty single-group block used by SMSG_UPDATE_TALENT_DATA.
-            talents: UpdateTalentData::default(),
+            level: u32::from(entry.level),
+            customizations: details.customizations,
+            items: details.items,
+            glyphs: details.glyphs,
+            item_level: details.item_level,
+            lifetime_max_rank: lifetime_max_rank.min(u32::from(u8::MAX)) as u8,
+            today_hk,
+            yesterday_hk,
+            lifetime_hk,
+            honor_level,
+            talents: details.talents,
+            guild_data,
+            azerite_level: None,
+            pvp_brackets,
         };
 
         self.publication.send_packet(&result);
@@ -169,11 +222,11 @@ impl<'a> InspectHandlerCxLikeCpp<'a> {
 
     /// CMSG_QUERY_INSPECT_ACHIEVEMENTS (0x3500)
     ///
-    /// C++ `HandleQueryInspectAchievements` returns silently if the target is
-    /// missing, out of inspect range (`INSPECT_DISTANCE`, 2D), or a valid
-    /// attack target. Rust currently has no `PlayerAchievementMgr`, so the
-    /// success branch sends a structurally correct empty
-    /// `SMSG_RESPOND_INSPECT_ACHIEVEMENTS`.
+    /// C++ `HandleQueryInspectAchievements` (`InspectHandler.cpp:81-99`) returns
+    /// silently if the target is missing, out of inspect range (`INSPECT_DISTANCE`,
+    /// 2D), or a valid attack target; otherwise sends `SMSG_RESPOND_INSPECT_ACHIEVEMENTS`
+    /// populated from the canonical target `Player`'s earned achievements and
+    /// criteria progress.
     pub fn handle_query_inspect_achievements(&self, mut pkt: WorldPacket) {
         let request = match QueryInspectAchievements::read(&mut pkt) {
             Ok(request) => request,
@@ -192,31 +245,24 @@ impl<'a> InspectHandlerCxLikeCpp<'a> {
             None => return,
         };
 
-        let Some(self_position) = self.player_position else {
+        if !self.can_inspect_target_like_cpp(&target) {
+            return;
+        }
+
+        let (virtual_realm_address, timezone_offset_minutes) =
+            self.publication.inspect_realm_and_tz_like_cpp();
+        let Some(data) = registry.inspect_achievements(
+            request.guid,
+            self.canonical_map_manager,
+            virtual_realm_address,
+            timezone_offset_minutes,
+        ) else {
             return;
         };
 
-        if target.map_id != self.player_map_id
-            || !target
-                .position
-                .is_within_dist_2d(&self_position, INSPECT_DISTANCE_LIKE_CPP)
-        {
-            return;
-        }
-
-        // Conservative represented `IsValidAttackTarget` guard: without the
-        // full faction/PvP combat targetability graph, reject clearly different
-        // non-zero faction-template pairs rather than leaking inspect data.
-        let self_faction = self.player_faction_template_id.unwrap_or(0);
-        if self_faction != 0
-            && target.faction_template_id != 0
-            && self_faction != target.faction_template_id
-        {
-            return;
-        }
-
         self.publication.send_packet(&RespondInspectAchievements {
             player: request.guid,
+            data,
         });
     }
 }

@@ -9,8 +9,17 @@
 //! the canonical map lock before returning.
 
 use wow_constants::{PowerType, UnitPvpFlags};
-use wow_core::ObjectGuid;
-use wow_entities::{Player, VisibleItemValues};
+use wow_core::{ObjectGuid, pack_session_wow_time};
+use wow_entities::{
+    EQUIPMENT_SLOT_BODY, EQUIPMENT_SLOT_END, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
+    EQUIPMENT_SLOT_TABARD, Player, VisibleItemValues,
+};
+use wow_packet::packets::character::ChrCustomizationChoice;
+use wow_packet::packets::inspect::{InspectEnchantData, InspectItem};
+use wow_packet::packets::misc::{
+    AchievementProgress, AllAchievementData, EarnedAchievement, TalentGroupInfoLikeCpp,
+    TalentInfoLikeCpp, UpdateTalentData,
+};
 
 use crate::session::SharedCanonicalMapManager;
 
@@ -289,18 +298,223 @@ pub type HonorStatsLikeCpp = (u32, u32, u32, u16, u16, u32, u32);
 /// every registry sync; both copies are gone, so an inspect response can no
 /// longer show a stale honor level.
 pub(crate) fn canonical_player_honor_stats_like_cpp(player: &Player) -> HonorStatsLikeCpp {
+    let gs = player.gameplay_state();
     (
-        // C++ reads these six values from `m_activePlayerData`, but Rust's
-        // canonical `ActivePlayerDataValues` does not model the historic honor
-        // counters yet. Keep the packet field order represented and leave the
-        // counters zero until that L4/PvP state is ported.
+        gs.lifetime_honorable_kills,
         0,
         0,
-        0,
-        0,
+        gs.today_honorable_kills,
         0,
         0,
         player.data().honor_level.max(0) as u32,
+    )
+}
+
+/// Complete canonical player projection for `SMSG_INSPECT_RESULT`
+/// (`InspectHandler.cpp:45-78`, `InspectPackets.cpp:76-91, 158-183`).
+#[derive(Clone, Debug)]
+pub struct CanonicalInspectDetailsLikeCpp {
+    pub specialization_id: i32,
+    pub customizations: Vec<ChrCustomizationChoice>,
+    pub items: Vec<InspectItem>,
+    pub item_level: i32,
+    pub glyphs: Vec<u16>,
+    pub talents: UpdateTalentData,
+    pub honor: HonorStatsLikeCpp,
+}
+
+/// Project `SMSG_INSPECT_RESULT` fields from one locked canonical `Player`.
+#[must_use]
+pub(crate) fn canonical_player_inspect_details_like_cpp(
+    player: &Player,
+    item_stats_store: Option<&wow_data::ItemStatsStore>,
+) -> CanonicalInspectDetailsLikeCpp {
+    let gs = player.gameplay_state();
+    let customizations = gs
+        .customizations
+        .iter()
+        .map(|choice| ChrCustomizationChoice {
+            option_id: choice.option_id as i32,
+            choice_id: choice.choice_id as i32,
+        })
+        .collect();
+
+    let inv = player.inventory_runtime_like_cpp();
+    let visible = player.data().visible_items;
+    let mut items = Vec::new();
+    let mut ilvl_sum = 0.0_f32;
+    let mut ilvl_count = 0_u32;
+    for slot in 0..EQUIPMENT_SLOT_END {
+        let equipped = inv.inventory_items().get(&slot);
+        let item_obj = equipped.and_then(|rec| inv.item_objects().get(&rec.guid));
+        let item_id = item_obj
+            .map(|item| item.object().entry() as i32)
+            .or_else(|| equipped.map(|rec| rec.entry_id as i32))
+            .unwrap_or_else(|| visible[usize::from(slot)].item_id);
+
+        if item_id != 0 {
+            let (creator_guid, random_properties_seed, random_properties_id, enchants) =
+                if let Some(item) = item_obj {
+                    let data = item.data();
+                    let enchants = data
+                        .enchantments
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(idx, ench)| {
+                            (ench.id > 0).then_some(InspectEnchantData {
+                                id: ench.id as u32,
+                                index: idx as u8,
+                            })
+                        })
+                        .collect();
+                    (
+                        data.creator,
+                        data.property_seed,
+                        data.random_properties_id,
+                        enchants,
+                    )
+                } else {
+                    (ObjectGuid::EMPTY, 0, 0, Vec::new())
+                };
+            items.push(InspectItem {
+                slot,
+                item_id,
+                creator_guid,
+                random_properties_seed,
+                random_properties_id,
+                enchants,
+            });
+        }
+
+        // C++ `Player::GetAverageItemLevel` (`Player.cpp:27909-27927`): 15 slots
+        // (0..19 excluding BODY=3, OFFHAND=16, RANGED=17, TABARD=18).
+        if !matches!(
+            slot,
+            EQUIPMENT_SLOT_BODY
+                | EQUIPMENT_SLOT_OFFHAND
+                | EQUIPMENT_SLOT_RANGED
+                | EQUIPMENT_SLOT_TABARD
+        ) {
+            if let Some(stats) = item_stats_store
+                && item_id > 0
+                && let Some(entry) = stats.random_property_template(item_id as u32)
+            {
+                ilvl_sum += f32::from(entry.item_level);
+            }
+            ilvl_count += 1;
+        }
+    }
+    let item_level = if item_stats_store.is_some() && ilvl_count > 0 {
+        (ilvl_sum / (ilvl_count as f32)) as i32
+    } else {
+        0
+    };
+
+    let runtime = player.talent_runtime_like_cpp();
+    let group_count = (1 + usize::from(runtime.bonus_groups_like_cpp())).min(2);
+    let mut groups = Vec::with_capacity(group_count);
+    for (group_index, glyph_ids) in runtime
+        .glyph_groups_like_cpp()
+        .take(group_count)
+        .copied()
+        .enumerate()
+    {
+        let mut talents: Vec<TalentInfoLikeCpp> = runtime
+            .talent_group_like_cpp(group_index as u8)
+            .map(|map| {
+                map.iter()
+                    .map(|(&talent_id, &rank)| TalentInfoLikeCpp { talent_id, rank })
+                    .collect()
+            })
+            .unwrap_or_default();
+        talents.sort_by_key(|t| t.talent_id);
+        groups.push(TalentGroupInfoLikeCpp {
+            spec_id: 2,
+            talents,
+            glyph_ids,
+        });
+    }
+    let active_group = runtime.active_group_like_cpp();
+    let glyphs: Vec<u16> = groups
+        .get(usize::from(active_group))
+        .map(|g| g.glyph_ids.iter().copied().filter(|&id| id != 0).collect())
+        .unwrap_or_default();
+    let talents = UpdateTalentData {
+        unspent_talent_points: player.active_data().character_points.max(0) as u32,
+        active_group,
+        groups,
+        is_pet_talents: false,
+    };
+
+    CanonicalInspectDetailsLikeCpp {
+        specialization_id: player.data().current_spec_id as i32,
+        customizations,
+        items,
+        item_level,
+        glyphs,
+        talents,
+        honor: canonical_player_honor_stats_like_cpp(player),
+    }
+}
+
+/// Project `SMSG_RESPOND_INSPECT_ACHIEVEMENTS` (`AllAchievements`) from one
+/// locked canonical `Player` (`AchievementMgr::SendRespondInspectAchievements`).
+#[must_use]
+pub(crate) fn canonical_player_inspect_achievements_like_cpp(
+    player: &Player,
+    owner: ObjectGuid,
+    virtual_realm_address: u32,
+    timezone_offset_minutes: i32,
+) -> AllAchievementData {
+    let state = player.gameplay_state();
+    let earned = state
+        .achievements
+        .iter()
+        .filter_map(|row| {
+            Some(EarnedAchievement {
+                id: row.achievement_id,
+                owner,
+                packed_date: pack_session_wow_time(row.completed_at? as i64, timezone_offset_minutes),
+                realm: virtual_realm_address,
+            })
+        })
+        .collect();
+    let progress = state
+        .achievement_criteria
+        .iter()
+        .filter_map(|row| {
+            Some(AchievementProgress {
+                id: row.criteria_id,
+                player: owner,
+                quantity: row.counter,
+                packed_date: pack_session_wow_time(row.completed_at? as i64, timezone_offset_minutes),
+            })
+        })
+        .collect();
+    AllAchievementData { earned, progress }
+}
+
+type InspectPvpBracketsProviderFn =
+    fn(ObjectGuid) -> [wow_packet::packets::inspect::InspectPvpBracketData; 7];
+
+static INSPECT_PVP_BRACKETS_PROVIDER: std::sync::OnceLock<InspectPvpBracketsProviderFn> =
+    std::sync::OnceLock::new();
+
+/// Register the process-wide arena-bracket projection callback used by
+/// `SMSG_INSPECT_RESULT` (`InspectPackets.h:97-118`).
+pub fn register_inspect_pvp_brackets_provider_like_cpp(provider: InspectPvpBracketsProviderFn) {
+    let _ = INSPECT_PVP_BRACKETS_PROVIDER.set(provider);
+}
+
+/// Read the 7 PvP brackets for `target_guid` through the registered provider,
+/// or zeroed defaults if no arena registry has been initialized yet.
+#[must_use]
+pub fn inspect_pvp_brackets_like_cpp(
+    target_guid: ObjectGuid,
+) -> [wow_packet::packets::inspect::InspectPvpBracketData; 7] {
+    INSPECT_PVP_BRACKETS_PROVIDER.get().map_or_else(
+        wow_packet::packets::inspect::InspectPvpBracketData::default_brackets_like_cpp,
+        |provider| provider(target_guid),
     )
 }
 

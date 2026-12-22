@@ -130,10 +130,8 @@ pub(super) async fn load_like_cpp(
                 &core.db2_hotfix_removals,
             )?,
     );
-    info!(
-        "Loaded {} items with stat modifiers from ItemSparse.db2",
-        item_stats_store.len()
-    );
+    wow_data::ItemStatsStore::install_global_live_store_like_cpp(Some(Arc::clone(&item_stats_store)));
+    info!("Loaded {} items with stat modifiers from ItemSparse.db2", item_stats_store.len());
     let character_loadout_store = load_db2_arc!(
         wow_data::character_progression::CharacterLoadoutStore,
         d,

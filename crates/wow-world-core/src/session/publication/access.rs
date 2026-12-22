@@ -67,6 +67,36 @@ impl PacketPublicationAccessLikeCpp<'_> {
         self.core.send_packet(packet)
     }
 
+    /// Read one inspected player's guild summary `(guild_guid, member_count,
+    /// guild_achievement_points)` for `SMSG_INSPECT_RESULT` (`InspectHandler.cpp:63-69`).
+    #[must_use]
+    pub fn inspect_guild_summary_like_cpp(&self, target_guid: ObjectGuid) -> Option<(ObjectGuid, i32, i32)> {
+        let guild = self
+            .core
+            .directory
+            .guild_registry
+            .as_ref()?
+            .get_by_player(&target_guid)?;
+        let achievement_points = crate::session::global_guild_achievement_registry_like_cpp()
+            .with_guild_state_like_cpp(guild.id, |state| state.achievement_points as i32)
+            .unwrap_or(0);
+        Some((
+            guild.guid(self.core.realm_id),
+            guild.members.len() as i32,
+            achievement_points,
+        ))
+    }
+
+    /// Read `(virtual_realm_address, timezone_offset_minutes)` for inspect
+    /// achievement timestamp & realm serialization (`AchievementPackets.cpp:22-49`).
+    #[must_use]
+    pub fn inspect_realm_and_tz_like_cpp(&self) -> (u32, i32) {
+        (
+            self.core.virtual_realm_address(),
+            self.core.account_state.timezone_offset_minutes,
+        )
+    }
+
     /// C++ `ChatHandler::SendSysMessage` to this session's own player, through
     /// the session's established send operation. The trusted-module adapter
     /// applies validated self-message effects through this capability (#1444).

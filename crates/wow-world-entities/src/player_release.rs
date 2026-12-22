@@ -522,6 +522,20 @@ fn build_corpse_from_player(
         .set_map(key.map_id, key.instance_id)
         .ok()?;
     corpse.world_mut().relocate(position);
+    if let Some(transport) = player
+        .gameplay_state()
+        .transport
+        .as_ref()
+        .filter(|transport| !transport.guid.is_empty())
+    {
+        corpse.set_transport_guid(transport.guid);
+        corpse.set_transport_offset(wow_core::Position::new(
+            transport.x,
+            transport.y,
+            transport.z,
+            transport.orientation,
+        ));
+    }
     corpse.world_mut().object_mut().set_scale(1.0);
     corpse.set_owner_guid(owner);
     *corpse.world_mut().phase_shift_mut() = world.phase_shift().clone();
