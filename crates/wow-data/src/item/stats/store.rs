@@ -844,7 +844,27 @@ impl ItemStatsStore {
     pub fn is_empty(&self) -> bool {
         self.stats.is_empty()
     }
+
+    /// Install or clear the process-wide live [`ItemStatsStore`] for read-only
+    /// consumers (such as `SMSG_INSPECT_RESULT` average item level).
+    pub fn install_global_live_store_like_cpp(store: Option<std::sync::Arc<Self>>) {
+        if let Ok(mut guard) = GLOBAL_LIVE_ITEM_STATS_STORE.write() {
+            *guard = store;
+        }
+    }
+
+    /// Read the process-wide live [`ItemStatsStore`], if installed.
+    #[must_use]
+    pub fn global_live_store_like_cpp() -> Option<std::sync::Arc<Self>> {
+        GLOBAL_LIVE_ITEM_STATS_STORE
+            .read()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
 }
+
+static GLOBAL_LIVE_ITEM_STATS_STORE: std::sync::RwLock<Option<std::sync::Arc<ItemStatsStore>>> =
+    std::sync::RwLock::new(None);
 
 fn read_u32(record: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([

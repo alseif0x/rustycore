@@ -485,12 +485,63 @@ impl ArenaTeamRegistryLikeCpp {
 }
 
 static GLOBAL_ARENA_TEAM_REGISTRY: LazyLock<Arc<Mutex<ArenaTeamRegistryLikeCpp>>> =
-    LazyLock::new(|| Arc::new(Mutex::new(ArenaTeamRegistryLikeCpp::new())));
+    LazyLock::new(|| {
+        wow_world_core::canonical_player_access::register_inspect_pvp_brackets_provider_like_cpp(
+            inspect_pvp_brackets_for_player_like_cpp,
+        );
+        Arc::new(Mutex::new(ArenaTeamRegistryLikeCpp::new()))
+    });
 
 /// Access the shared process-wide canonical [`ArenaTeamRegistryLikeCpp`] (`sArenaTeamMgr`).
 #[must_use]
 pub fn global_arena_team_registry_like_cpp() -> &'static Arc<Mutex<ArenaTeamRegistryLikeCpp>> {
     &GLOBAL_ARENA_TEAM_REGISTRY
+}
+
+/// Project one player's 7 WotLK 3.4.3 PvP brackets (`InspectPackets.h:97-118`,
+/// `ArenaTeamSlot` 0 = 2v2, 1 = 3v3, 2 = 5v5) from [`global_arena_team_registry_like_cpp`].
+#[must_use]
+pub fn inspect_pvp_brackets_for_player_like_cpp(
+    player_guid: ObjectGuid,
+) -> [wow_packet::packets::inspect::InspectPvpBracketData; 7] {
+    let mut brackets =
+        wow_packet::packets::inspect::InspectPvpBracketData::default_brackets_like_cpp();
+    let Ok(guard) = global_arena_team_registry_like_cpp().lock() else {
+        return brackets;
+    };
+    for (idx, arena_bracket) in [
+        (0usize, ArenaTeamBracketLikeCpp::TwoVsTwo),
+        (1usize, ArenaTeamBracketLikeCpp::ThreeVsThree),
+        (2usize, ArenaTeamBracketLikeCpp::FiveVsFive),
+    ] {
+        let Some(entry) = guard.find_player_team_like_cpp(player_guid, arena_bracket) else {
+            continue;
+        };
+        let member = entry
+            .record
+            .members
+            .iter()
+            .find(|m| m.guid == player_guid);
+        let b = &mut brackets[idx];
+        b.rating = i32::from(entry.record.rating);
+        b.rank = entry.record.rank as i32;
+        if let Some(m) = member {
+            b.weekly_played = i32::from(m.week_games);
+            b.weekly_won = i32::from(m.week_wins);
+            b.season_played = i32::from(m.season_games);
+            b.season_won = i32::from(m.season_wins);
+            b.weekly_best_rating = i32::from(entry.record.rating.max(m.personal_rating));
+            b.season_best_rating = i32::from(m.personal_rating.max(entry.record.rating));
+        } else {
+            b.weekly_played = i32::from(entry.record.week_games);
+            b.weekly_won = i32::from(entry.record.week_wins);
+            b.season_played = i32::from(entry.record.season_games);
+            b.season_won = i32::from(entry.record.season_wins);
+            b.weekly_best_rating = i32::from(entry.record.rating);
+            b.season_best_rating = i32::from(entry.record.rating);
+        }
+    }
+    brackets
 }
 
 /// Hydrate a shared `ArenaTeamRegistryLikeCpp` from `ArenaTeamPersistencePortLikeCpp`

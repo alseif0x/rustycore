@@ -115,7 +115,7 @@ pub use arena_team_registry::{
     ArenaMatchResolutionLikeCpp, ArenaMemberMatchDeltaLikeCpp, ArenaResolvedTeamStatsLikeCpp,
     ArenaTeamEntryLikeCpp, ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp,
     global_arena_team_registry_like_cpp, hydrate_arena_team_registry_from_port_like_cpp,
-    resolve_and_persist_arena_match_like_cpp,
+    inspect_pvp_brackets_for_player_like_cpp, resolve_and_persist_arena_match_like_cpp,
 };
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,

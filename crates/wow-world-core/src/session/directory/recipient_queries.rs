@@ -687,6 +687,69 @@ impl PlayerRegistry {
         )
     }
 
+    /// Read full canonical inspect details (`InspectHandler.cpp:45-78`) for one
+    /// target player without holding the directory guard across the map lock.
+    pub fn inspect_canonical_details(
+        &self,
+        guid: ObjectGuid,
+        canonical_map_manager: Option<&SharedCanonicalMapManager>,
+        item_stats_store: Option<&wow_data::ItemStatsStore>,
+    ) -> Option<crate::canonical_player_access::CanonicalInspectDetailsLikeCpp> {
+        let (map_id, instance_id) = {
+            let entry = self.entries.get(&guid)?;
+            (entry.placement.map_id, entry.placement.instance_id)
+        };
+        if let Some(mgr) = canonical_map_manager {
+            with_canonical_player_at_like_cpp(mgr, guid, u32::from(map_id), instance_id, |player| {
+                crate::canonical_player_access::canonical_player_inspect_details_like_cpp(
+                    player,
+                    item_stats_store,
+                )
+            })
+        } else {
+            self.canonical_at(guid, map_id, instance_id, |player| {
+                crate::canonical_player_access::canonical_player_inspect_details_like_cpp(
+                    player,
+                    item_stats_store,
+                )
+            })
+        }
+    }
+
+    /// Read one target's canonical earned achievements & criteria progress for
+    /// `SMSG_RESPOND_INSPECT_ACHIEVEMENTS` (`InspectHandler.cpp:98`).
+    pub fn inspect_achievements(
+        &self,
+        guid: ObjectGuid,
+        canonical_map_manager: Option<&SharedCanonicalMapManager>,
+        virtual_realm_address: u32,
+        timezone_offset_minutes: i32,
+    ) -> Option<wow_packet::packets::misc::AllAchievementData> {
+        let (map_id, instance_id) = {
+            let entry = self.entries.get(&guid)?;
+            (entry.placement.map_id, entry.placement.instance_id)
+        };
+        if let Some(mgr) = canonical_map_manager {
+            with_canonical_player_at_like_cpp(mgr, guid, u32::from(map_id), instance_id, |player| {
+                crate::canonical_player_access::canonical_player_inspect_achievements_like_cpp(
+                    player,
+                    guid,
+                    virtual_realm_address,
+                    timezone_offset_minutes,
+                )
+            })
+        } else {
+            self.canonical_at(guid, map_id, instance_id, |player| {
+                crate::canonical_player_access::canonical_player_inspect_achievements_like_cpp(
+                    player,
+                    guid,
+                    virtual_realm_address,
+                    timezone_offset_minutes,
+                )
+            })
+        }
+    }
+
     /// Resolve in-world recipients inside one exact map-instance radius.
     #[must_use]
     pub fn movement_recipients_within_range(

@@ -254,6 +254,50 @@ fn remove_if(
     }
 }
 
+/// C++ `WorldSession::HandleWardenData` (`Warden.cpp:268-274`) boundary state.
+///
+/// Tracks whether a Warden session is active (`_warden != nullptr` in C++) and
+/// counts framed inbound payloads handled or silently dropped.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WardenBoundaryStateLikeCpp {
+    pub active: bool,
+    pub packets_received: u64,
+    pub bytes_received: u64,
+    pub dropped_inactive: u64,
+    pub dropped_empty: u64,
+}
+
+/// Outcome of `handle_warden_data_like_cpp` (`Warden.cpp:268-274`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WardenDataDispatchOutcomeLikeCpp {
+    IgnoredInactive,
+    IgnoredEmptyPayload,
+    Dispatched { payload_len: usize },
+}
+
+/// Evaluate one decoded `CMSG_WARDEN3_DATA` payload against C++
+/// `WorldSession::HandleWardenData` (`Warden.cpp:268-274`): silently ignores
+/// packets when Warden is inactive or `Data.empty()`, otherwise dispatches the
+/// payload without disconnecting the session.
+pub fn handle_warden_data_like_cpp(
+    state: &mut WardenBoundaryStateLikeCpp,
+    payload: &[u8],
+) -> WardenDataDispatchOutcomeLikeCpp {
+    if !state.active {
+        state.dropped_inactive = state.dropped_inactive.saturating_add(1);
+        return WardenDataDispatchOutcomeLikeCpp::IgnoredInactive;
+    }
+    if payload.is_empty() {
+        state.dropped_empty = state.dropped_empty.saturating_add(1);
+        return WardenDataDispatchOutcomeLikeCpp::IgnoredEmptyPayload;
+    }
+    state.packets_received = state.packets_received.saturating_add(1);
+    state.bytes_received = state.bytes_received.saturating_add(payload.len() as u64);
+    WardenDataDispatchOutcomeLikeCpp::Dispatched {
+        payload_len: payload.len(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -453,5 +497,31 @@ mod tests {
             non_zero_result.stripped_rules,
             vec![MovementSanitizerRule::SplineElevationAddedForNonZeroStep]
         );
+    }
+
+    #[test]
+    fn warden_boundary_matches_cpp_inactive_empty_and_active_dispatch() {
+        let mut state = WardenBoundaryStateLikeCpp::default();
+        assert_eq!(
+            handle_warden_data_like_cpp(&mut state, &[0x01, 0x02]),
+            WardenDataDispatchOutcomeLikeCpp::IgnoredInactive
+        );
+        assert_eq!(state.dropped_inactive, 1);
+        assert_eq!(state.packets_received, 0);
+
+        state.active = true;
+        assert_eq!(
+            handle_warden_data_like_cpp(&mut state, &[]),
+            WardenDataDispatchOutcomeLikeCpp::IgnoredEmptyPayload
+        );
+        assert_eq!(state.dropped_empty, 1);
+        assert_eq!(state.packets_received, 0);
+
+        assert_eq!(
+            handle_warden_data_like_cpp(&mut state, &[0xAA, 0xBB, 0xCC]),
+            WardenDataDispatchOutcomeLikeCpp::Dispatched { payload_len: 3 }
+        );
+        assert_eq!(state.packets_received, 1);
+        assert_eq!(state.bytes_received, 3);
     }
 }
