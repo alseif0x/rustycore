@@ -3,7 +3,66 @@
 
 //! Planned proc batch execution, melee/jump triggers, and unit tests.
 
+use std::sync::atomic::{AtomicI64, Ordering};
+
 use super::*;
+
+static NEXT_PROC_FALLBACK_CAST_COUNTER: AtomicI64 = AtomicI64::new(1);
+
+/// C++ `Spell::Spell()` (`Spell.cpp:580-583`): every triggered/proc spell must
+/// carry a non-empty `HighGuid::Cast` `m_castId` and resolved `SpellCastVisual`;
+/// emitting `ObjectGuid::EMPTY` in `SMSG_SPELL_GO` crashes the 3.4.3.54261 client
+/// with `ERROR #132 ACCESS_VIOLATION`.
+fn proc_cast_id_and_visual_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+) -> (ObjectGuid, SpellCastVisual) {
+    let cast_id = host
+        .next_represented_spell_cast_guid_like_cpp(spell_id)
+        .unwrap_or_else(|| {
+            let counter = NEXT_PROC_FALLBACK_CAST_COUNTER.fetch_add(1, Ordering::Relaxed);
+            crate::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp(
+                0,
+                host.core().current_map_id,
+                spell_id,
+                counter,
+            )
+        });
+    let hub = host.hub_ref();
+    let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
+    let spell_visual_id = u32::try_from(spell_id)
+        .ok()
+        .and_then(|id| {
+            let store = hub
+                .config
+                .creature_aggro_config_like_cpp
+                .spell_x_spell_visual_store
+                .as_deref()?;
+            let rows = wow_data::spell::resolve_spell_visual_rows(
+                store,
+                id,
+                difficulty_id,
+                hub.catalogs.difficulty_store().map(AsRef::as_ref),
+            )
+            .ok()?;
+            rows.into_iter()
+                .find(|row| {
+                    row.caster_player_condition_id == 0
+                        && row.caster_unit_condition_id == 0
+                        && row.viewer_player_condition_id == 0
+                        && row.viewer_unit_condition_id == 0
+                })
+                .map(|row| row.id)
+        })
+        .unwrap_or(0);
+    (
+        cast_id,
+        SpellCastVisual {
+            spell_visual_id,
+            script_visual_id: 0,
+        },
+    )
+}
 
 pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
@@ -57,6 +116,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                             metadata.triggered_effect_base_points_override_like_cpp =
                                 Some(eff.base_amount);
                         }
+                        let (cast_id, visual) =
+                            proc_cast_id_and_visual_like_cpp(host, eff.trigger_spell_id);
                         let cast_res = Box::pin(
                             crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
                                 host,
@@ -64,8 +125,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                                 creature_spawn_catalogs,
                                 eff.trigger_spell_id,
                                 item.proc_target_guid,
-                                ObjectGuid::EMPTY,
-                                SpellCastVisual::default(),
+                                cast_id,
+                                visual,
                                 SpellTargetData::default(),
                                 metadata,
                             ),
@@ -80,7 +141,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                             && damage > 0
                             && !item.proc_target_guid.is_empty()
                         {
-                            let cast_id = ObjectGuid::EMPTY;
+                            let (cast_id, visual) =
+                                proc_cast_id_and_visual_like_cpp(host, item.aura_spell_id);
                             if host
                                 .apply_damage_from_caster_like_cpp(
                                     item_guid_generator,
@@ -89,7 +151,7 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                                     item.proc_target_guid,
                                     damage,
                                     cast_id,
-                                    0,
+                                    visual.spell_visual_id,
                                 )
                                 .await
                                 .is_ok()
@@ -188,6 +250,7 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
         metadata.caster_guid_override = Some(player_guid);
         metadata.trigger_cast_flags_like_cpp = TRIGGERED_FULL_MASK_LIKE_CPP;
         metadata.proc_chain_length_like_cpp = next_chain_length;
+        let (cast_id, visual) = proc_cast_id_and_visual_like_cpp(host, spell_id);
         let cast_res = Box::pin(
             crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
                 host,
@@ -195,8 +258,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                 creature_spawn_catalogs,
                 spell_id,
                 target_guid,
-                ObjectGuid::EMPTY,
-                SpellCastVisual::default(),
+                cast_id,
+                visual,
                 SpellTargetData::default(),
                 metadata,
             ),
@@ -413,6 +476,47 @@ pub async fn trigger_creature_melee_taken_proc_like_cpp<H: SpellExecutionHostLik
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deep_freeze_immunity_state_71761_rejects_fireball_and_matches_deep_freeze_immune() {
+        let catalogs = wow_world_core::session::SessionCatalogs::default();
+        let proc_entry =
+            resolve_spell_proc_entry_like_cpp(&catalogs, 71_761, 0).expect("71761 proc entry");
+        // Fireball (133): Mage family 3, mask [1, 0, 8, 0], normal hit -> must NOT proc 71761.
+        let fireball_event = SpellProcEventInfoLikeCpp {
+            type_mask: [PROC_FLAG_DEAL_HARMFUL_SPELL_LIKE_CPP, 0],
+            actor_is_player: true,
+            action_target_exists: true,
+            action_target_is_honor_or_xp: true,
+            proc_spell_has_positive_power_cost: Some(true),
+            school_mask: 0x04,
+            spell_info: Some(SpellProcEventSpellInfoLikeCpp {
+                spell_family_name: 3,
+                spell_family_mask: [1, 0, 8, 0],
+            }),
+            spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_DAMAGE_LIKE_CPP,
+            spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,
+            hit_mask: wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP,
+        };
+        assert!(!can_spell_trigger_proc_on_event_like_cpp(
+            &proc_entry,
+            &fireball_event
+        ));
+        // Deep Freeze (44572): Mage family 3, mask [0, 0x0010_0000, 0, 0], immune hit -> procs!
+        let deep_freeze_immune = SpellProcEventInfoLikeCpp {
+            spell_info: Some(SpellProcEventSpellInfoLikeCpp {
+                spell_family_name: 3,
+                spell_family_mask: [0, 0x0010_0000, 0, 0],
+            }),
+            spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_NO_DMG_HEAL_LIKE_CPP,
+            hit_mask: PROC_HIT_IMMUNE_LIKE_CPP,
+            ..fireball_event
+        };
+        assert!(can_spell_trigger_proc_on_event_like_cpp(
+            &proc_entry,
+            &deep_freeze_immune
+        ));
+    }
 
     #[test]
     fn ppm_real_ppm_level60_and_hit_mask_match_cpp() {

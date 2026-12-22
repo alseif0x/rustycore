@@ -357,6 +357,8 @@ pub struct PlayerCreatureTextRecipientLikeCpp {
     pub group_guid: Option<ObjectGuid>,
     /// C++ `Player::IsAdvancedCombatLoggingEnabled` (`CombatLogPacketsCommon.cpp:42-59`).
     pub advanced_combat_logging: bool,
+    /// Committed client object visibility set (`Player::m_clientGUIDs` / `HaveAtClient`).
+    pub committed_visibility: SharedClientVisibleGuidsLikeCpp,
 }
 
 /// Owned connected-player snapshot used by C++ `LFGMgr::JoinLfg` and `LFGMgr::GetLockedDungeons`

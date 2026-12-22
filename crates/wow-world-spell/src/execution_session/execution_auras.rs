@@ -6,10 +6,42 @@
 
 use super::*;
 
-/// Represented aura duration for a creature target: the same bounded 30-second
-/// convention the player self-cast chain uses until `SpellDuration.db2` is
-/// consumed for every represented aura.
+/// Represented aura duration fallback when `SpellDuration.db2` is absent or
+/// has `duration_index == 0` in lightweight unit tests.
 const REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP: u32 = 30_000;
+
+/// Resolve positive player/creature aura duration from `SpellDuration.db2`
+/// (`SpellMisc.DurationIndex` via difficulty chain), falling back to 30 s only
+/// when the duration store or index is absent.
+fn resolve_db2_aura_duration_ms_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+    spell_difficulty_id: u8,
+) -> u32 {
+    let hub = host.hub_ref();
+    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+    let duration_index = hub
+        .catalogs
+        .spell_store()
+        .and_then(|store| {
+            store.duration_index_for_difficulty_like_cpp(
+                spell_id,
+                spell_difficulty_id,
+                difficulties,
+            )
+        })
+        .unwrap_or(0);
+    if duration_index != 0 {
+        let db2_ms = wow_data::spell_duration_ms_like_cpp(
+            u32::from(duration_index),
+            hub.catalogs.spell_catalogs.spell_duration_store.as_deref(),
+        );
+        if db2_ms > 0 {
+            return db2_ms as u32;
+        }
+    }
+    REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP
+}
 
 fn unit_is_in_world_on_map(map: &wow_map::Map, guid: ObjectGuid) -> bool {
     if guid.is_player() {
@@ -173,10 +205,12 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     aura_caster_guid == player_guid,
                 )
             };
+            let player_aura_duration_ms =
+                resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
             host.apply_aura_with_effect_mask_and_provenance_like_cpp(
                 spell_id,
                 aura_caster_guid,
-                30000,
+                player_aura_duration_ms,
                 aura_flags,
                 combined_effect_mask,
                 wow_entities::AuraCastProvenanceLikeCpp {
@@ -585,10 +619,12 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                             aura_caster_guid == player_guid,
                         )
                     };
+                    let player_aura_duration_ms =
+                        resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
                     host.apply_aura_with_effect_mask_and_provenance_like_cpp(
                         spell_id,
                         aura_caster_guid,
-                        30000,
+                        player_aura_duration_ms,
                         aura_flags,
                         combined_effect_mask,
                         wow_entities::AuraCastProvenanceLikeCpp {
@@ -602,7 +638,9 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     generic_player_aura_applied = true;
                 }
             } else {
-                return Err("represented mixed explicit and generic multi-effect aura grouping is unavailable");
+                return Err(
+                    "represented mixed explicit and generic multi-effect aura grouping is unavailable",
+                );
             }
         }
     }
@@ -631,9 +669,11 @@ fn sync_mixed_explicit_player_aura_side_effects_like_cpp<H: SpellExecutionHostLi
     let mut recompute_flight = false;
     let mut enable_flight_flags = false;
 
-    for effect in spell_info.effects().iter().filter(|e| {
-        e.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
-    }) {
+    for effect in spell_info
+        .effects()
+        .iter()
+        .filter(|e| e.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA)
+    {
         let mapped = match effect.effect_aura {
             at::SPELL_AURA_MOD_DETECT_RANGE => Some(Eff::ModDetectRange),
             at::SPELL_AURA_MOD_DETECTED_RANGE => Some(Eff::ModDetectedRange),

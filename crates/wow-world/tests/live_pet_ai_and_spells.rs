@@ -40,9 +40,7 @@ use wow_world_core::session::mailbox::{
     SharedClientVisibleTransportsLikeCpp,
 };
 use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
-use wow_world_creature::{
-    CreatureTextCatalogsLikeCpp, tick_live_pets_on_maps_at_ms_like_cpp,
-};
+use wow_world_creature::{CreatureTextCatalogsLikeCpp, tick_live_pets_on_maps_at_ms_like_cpp};
 
 fn make_spell(
     spell_id: i32,
@@ -204,8 +202,14 @@ fn setup_world_and_session(
     owner.unit_mut().set_max_health(2_000);
     owner.unit_mut().set_health(2_000);
     owner.unit_mut().set_death_state(DeathState::Alive);
-    owner.unit_mut().subsystems_mut().control.set_pet_guid(pet_guid);
-    let handle = mgr.install_detached_player_like_cpp(Box::new(owner)).unwrap();
+    owner
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .set_pet_guid(pet_guid);
+    let handle = mgr
+        .install_detached_player_like_cpp(Box::new(owner))
+        .unwrap();
     mgr.attach_player_like_cpp(handle, MapKey::new(0, 0), owner_pos)
         .unwrap();
 
@@ -216,27 +220,49 @@ fn setup_world_and_session(
         .world_mut()
         .object_mut()
         .create(pet_guid);
-    pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+    pet.creature_mut()
+        .unit_mut()
+        .world_mut()
+        .set_map(0, 0)
+        .unwrap();
     pet.creature_mut().unit_mut().set_level(20);
     pet.creature_mut().unit_mut().set_max_health(1_000);
     pet.creature_mut().unit_mut().set_health(1_000);
-    pet.creature_mut().unit_mut().set_death_state(DeathState::Alive);
+    pet.creature_mut()
+        .unit_mut()
+        .set_death_state(DeathState::Alive);
     pet.creature_mut().set_power_type(PowerType::Focus);
     pet.creature_mut()
         .unit_mut()
         .set_max_power(PowerType::Focus, 100);
-    pet.creature_mut().unit_mut().set_power(PowerType::Focus, 50);
+    pet.creature_mut()
+        .unit_mut()
+        .set_power(PowerType::Focus, 50);
     pet.creature_mut().set_react_state(ReactState::Defensive);
     pet.creature_mut()
         .unit_mut()
         .world_mut()
         .relocate(Position::new(80.0, 100.0, 0.0, 0.0));
-    pet.add_spell(17253, ActiveState::Disabled, PetSpellState::Unchanged, PetSpellType::Normal);
-    pet.add_spell(99001, ActiveState::Disabled, PetSpellState::Unchanged, PetSpellType::Normal);
+    pet.add_spell(
+        17253,
+        ActiveState::Disabled,
+        PetSpellState::Unchanged,
+        PetSpellType::Normal,
+    );
+    pet.add_spell(
+        99001,
+        ActiveState::Disabled,
+        PetSpellState::Unchanged,
+        PetSpellType::Normal,
+    );
     let mut ci = CharmInfoState::default();
     ci.command_state = wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP;
     ci.action_bar[3] = make_unit_action_button_like_cpp(17253, ACT_DISABLED_LIKE_CPP);
-    pet.creature_mut().unit_mut().subsystems_mut().control.charm_info = Some(ci);
+    pet.creature_mut()
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .charm_info = Some(ci);
     map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_pet(pet).unwrap())
         .unwrap();
 
@@ -266,6 +292,9 @@ fn setup_world_and_session(
         "enUS",
         Some(handle),
     );
+    let visible = SharedClientVisibleGuidsLikeCpp::default();
+    visible.insert(pet_guid);
+    visible.insert(mob_guid);
     let _ = registry.register_or_replace(
         owner_guid,
         PlayerSessionRegistrationLikeCpp {
@@ -286,7 +315,7 @@ fn setup_world_and_session(
             durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
                 DurableCreatureRuntimeCommandsLikeCpp::default(),
             )),
-            client_visible_guids_like_cpp: SharedClientVisibleGuidsLikeCpp::default(),
+            client_visible_guids_like_cpp: visible,
             client_visible_transports_like_cpp: SharedClientVisibleTransportsLikeCpp::default(),
             advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
             visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
@@ -324,7 +353,9 @@ fn setup_world_and_session(
     }
     session.set_state(SessionState::LoggedIn);
 
-    (session, srx, rrx, canonical, registry, owner_guid, pet_guid, mob_guid)
+    (
+        session, srx, rrx, canonical, registry, owner_guid, pet_guid, mob_guid,
+    )
 }
 
 #[tokio::test]
@@ -353,7 +384,10 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
     );
     assert!(delivered > 0);
     let ops = drain_opcodes(&srx);
-    assert!(ops.iter().any(|(op, _)| *op == ServerOpcodes::OnMonsterMove as u16));
+    assert!(
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::OnMonsterMove as u16)
+    );
 
     // 2. Enable autocast via real CMSG_PET_SPELL_AUTOCAST handler -> syncs both action_bar and pet.autospells().
     let mut auto_pkt = WorldPacket::new_empty();
@@ -403,19 +437,23 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
     assert!(delivered >= 4);
     let ops = drain_opcodes(&srx);
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::AttackerStateUpdate as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::AttackerStateUpdate as u16),
         "Pet melee hit must emit AttackerStateUpdate"
     );
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellStart as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellStart as u16),
         "Pet autocast must emit SpellStart"
     );
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellGo as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellGo as u16),
         "Pet autocast must emit SpellGo"
     );
     assert!(
-        ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16),
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16),
         "Pet autocast must emit SpellNonMeleeDamageLog"
     );
 
@@ -430,9 +468,16 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
             pet.creature().ai_ownership().swing_timer_ms,
         )
     };
-    assert_eq!(mob_hp_after_first, 1_000 - 60 - 65, "60 melee (lvl20*3) + 65 Bite");
+    assert_eq!(
+        mob_hp_after_first,
+        1_000 - 60 - 65,
+        "60 melee (lvl20*3) + 65 Bite"
+    );
     assert_eq!(pet_focus_after_first, 25, "50 - 25 Bite Focus cost");
-    assert_eq!(swing_after_first, 2_000, "Single-authority swing timer reset to 2000ms");
+    assert_eq!(
+        swing_after_first, 2_000,
+        "Single-authority swing timer reset to 2000ms"
+    );
 
     // 4. Next tick 500ms later: Bite is on 4s cooldown and swing timer has 1500ms left -> no duplicate cast/swing.
     let _ = tick_live_pets_on_maps_at_ms_like_cpp(
@@ -460,7 +505,10 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
         &mut dirty_maps,
     );
     let ops = drain_opcodes(&srx);
-    assert!(ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellGo as u16));
+    assert!(
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellGo as u16)
+    );
 
     // 6. Temporary pet duration expiry despawns pet, clears owner pet_guid, marks dirty_maps, and sends ClearPetSpells.
     {
@@ -485,7 +533,10 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
     );
     assert!(dirty_maps.contains(&(0, 0)));
     let ops = drain_opcodes(&srx);
-    assert!(ops.iter().any(|(op, _)| *op == ServerOpcodes::PetSpellsMessage as u16));
+    assert!(
+        ops.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PetSpellsMessage as u16)
+    );
     let guard = canonical.lock().unwrap();
     let map = guard.find_map(0, 0).unwrap().map();
     assert!(map.get_typed_pet(pet_guid).is_none());
@@ -520,7 +571,11 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
     let inst_ops = drain_opcodes(&srx);
     let realm_ops = drain_opcodes(&rrx);
     assert!(realm_ops.is_empty());
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::AiReaction as u16));
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AiReaction as u16)
+    );
     let prepare_raw = inst_ops
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::SpellPrepare as u16)
@@ -529,9 +584,21 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
         .clone();
     let mut prepare_pkt = WorldPacket::from_bytes(&prepare_raw[2..]);
     assert_eq!(prepare_pkt.read_packed_guid().unwrap(), client_cast_id);
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellStart as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellGo as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16));
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellStart as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellGo as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellNonMeleeDamageLog as u16)
+    );
     let mob_hp = canonical
         .lock()
         .unwrap()
@@ -557,7 +624,10 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
     let mut fail_pkt = WorldPacket::from_bytes(&fail_raw[2..]);
     assert_eq!(fail_pkt.read_packed_guid().unwrap(), client_cast_id);
     assert_eq!(fail_pkt.read_int32().unwrap(), bite_id as i32);
-    assert_eq!(fail_pkt.read_int32().unwrap(), SpellCastResult::NotReady as i32);
+    assert_eq!(
+        fail_pkt.read_int32().unwrap(),
+        SpellCastResult::NotReady as i32
+    );
 
     // 3. Clear cooldown but keep focus at 20 (< 30 cost) -> PetCastFailed(NoPower) on REALM socket.
     {
@@ -587,7 +657,10 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
     let mut fail_pkt = WorldPacket::from_bytes(&fail_raw[2..]);
     let _ = fail_pkt.read_packed_guid().unwrap();
     let _ = fail_pkt.read_int32().unwrap();
-    assert_eq!(fail_pkt.read_int32().unwrap(), SpellCastResult::NoPower as i32);
+    assert_eq!(
+        fail_pkt.read_int32().unwrap(),
+        SpellCastResult::NoPower as i32
+    );
 
     // 4. CMSG_PET_ACTION with area-enemy TargetA (15) is silently rejected (`PetHandler.cpp:307-311`).
     let aoe_act = build_pet_action_wire(pet_guid, ACT_ENABLED_LIKE_CPP, aoe_id, mob_guid);
@@ -611,16 +684,36 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
     let bite_act = build_pet_action_wire(pet_guid, ACT_DISABLED_LIKE_CPP, bite_id, mob_guid);
     dispatch(&mut session, &catalogs, ClientOpcodes::PetAction, bite_act).await;
     let inst_ops = drain_opcodes(&srx);
-    assert!(!inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::PetMode as u16));
-    assert!(!inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellPrepare as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::AiReaction as u16));
-    assert!(inst_ops.iter().any(|(op, _)| *op == ServerOpcodes::SpellGo as u16));
+    assert!(
+        !inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PetMode as u16)
+    );
+    assert!(
+        !inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellPrepare as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::AiReaction as u16)
+    );
+    assert!(
+        inst_ops
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::SpellGo as u16)
+    );
     let (mob_hp2, pet_attacking) = {
         let guard = canonical.lock().unwrap();
         let map = guard.find_map(0, 0).unwrap().map();
         (
             map.get_typed_creature(mob_guid).unwrap().current_health(),
-            map.get_typed_pet(pet_guid).unwrap().creature().unit().attacking(),
+            map.get_typed_pet(pet_guid)
+                .unwrap()
+                .creature()
+                .unit()
+                .attacking(),
         )
     };
     assert_eq!(mob_hp2, 840);
@@ -641,7 +734,13 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
             .set_death_state(DeathState::Dead);
     }
     let dead_cast = build_pet_cast_spell_wire(pet_guid, client_cast_id, bite_id as i32, mob_guid);
-    dispatch(&mut session, &catalogs, ClientOpcodes::PetCastSpell, dead_cast).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::PetCastSpell,
+        dead_cast,
+    )
+    .await;
     let realm_ops = drain_opcodes(&rrx);
     let fail_raw = realm_ops
         .iter()
@@ -652,7 +751,10 @@ async fn pet_cast_spell_and_pet_action_enforce_cooldown_power_dead_and_area_targ
     let mut fail_pkt = WorldPacket::from_bytes(&fail_raw[2..]);
     let _ = fail_pkt.read_packed_guid().unwrap();
     let _ = fail_pkt.read_int32().unwrap();
-    assert_eq!(fail_pkt.read_int32().unwrap(), SpellCastResult::CasterDead as i32);
+    assert_eq!(
+        fail_pkt.read_int32().unwrap(),
+        SpellCastResult::CasterDead as i32
+    );
 
     let dead_act = build_pet_action_wire(pet_guid, ACT_ENABLED_LIKE_CPP, bite_id, mob_guid);
     dispatch(&mut session, &catalogs, ClientOpcodes::PetAction, dead_act).await;

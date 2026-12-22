@@ -24,15 +24,15 @@ use rand::Rng;
 use wow_core::ObjectGuid;
 use wow_data::spell::{
     PROC_ATTR_REDUCE_PROC_60_LIKE_CPP, PROC_ATTR_TRIGGERED_CAN_PROC_LIKE_CPP,
-    PROC_ATTR_USE_STACKS_FOR_CHARGES_LIKE_CPP, PROC_FLAG_DEAL_MELEE_SWING_LIKE_CPP,
-    PROC_FLAG_DEAL_RANGED_ATTACK_LIKE_CPP, PROC_FLAG_MAIN_HAND_WEAPON_SWING_LIKE_CPP,
-    PROC_FLAG_OFF_HAND_WEAPON_SWING_LIKE_CPP, PROC_FLAG_TAKE_ANY_DAMAGE_LIKE_CPP,
-    PROC_FLAG_TAKE_HARMFUL_ABILITY_LIKE_CPP, PROC_FLAG_TAKE_HARMFUL_PERIODIC_LIKE_CPP,
-    PROC_FLAG_TAKE_HARMFUL_SPELL_LIKE_CPP, PROC_FLAG_TAKE_MELEE_ABILITY_LIKE_CPP,
-    PROC_FLAG_TAKE_MELEE_SWING_LIKE_CPP, PROC_FLAG_TAKE_RANGED_ABILITY_LIKE_CPP,
-    PROC_FLAG_TAKE_RANGED_ATTACK_LIKE_CPP, SpellProcEntryLikeCpp, SpellProcEventInfoLikeCpp,
-    SpellProcEventSpellInfoLikeCpp, attributes, aura_types,
-    can_spell_trigger_proc_on_event_like_cpp, resolve_spell_family,
+    PROC_ATTR_USE_STACKS_FOR_CHARGES_LIKE_CPP, PROC_FLAG_DEAL_HARMFUL_SPELL_LIKE_CPP,
+    PROC_FLAG_DEAL_MELEE_SWING_LIKE_CPP, PROC_FLAG_DEAL_RANGED_ATTACK_LIKE_CPP,
+    PROC_FLAG_MAIN_HAND_WEAPON_SWING_LIKE_CPP, PROC_FLAG_OFF_HAND_WEAPON_SWING_LIKE_CPP,
+    PROC_FLAG_TAKE_ANY_DAMAGE_LIKE_CPP, PROC_FLAG_TAKE_HARMFUL_ABILITY_LIKE_CPP,
+    PROC_FLAG_TAKE_HARMFUL_PERIODIC_LIKE_CPP, PROC_FLAG_TAKE_HARMFUL_SPELL_LIKE_CPP,
+    PROC_FLAG_TAKE_MELEE_ABILITY_LIKE_CPP, PROC_FLAG_TAKE_MELEE_SWING_LIKE_CPP,
+    PROC_FLAG_TAKE_RANGED_ABILITY_LIKE_CPP, PROC_FLAG_TAKE_RANGED_ATTACK_LIKE_CPP,
+    SpellProcEntryLikeCpp, SpellProcEventInfoLikeCpp, SpellProcEventSpellInfoLikeCpp, attributes,
+    aura_types, can_spell_trigger_proc_on_event_like_cpp, resolve_spell_family,
 };
 use wow_entities::{
     EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, INVENTORY_SLOT_BAG_0, SpellCastMetadata,
@@ -165,11 +165,42 @@ fn is_breakable_cc_aura_type(aura_type: i32) -> bool {
     )
 }
 
-fn resolve_spell_proc_entry_like_cpp(
+/// WotLK Mage passive `Deep Freeze Immunity State` (`71761`): C++ `spell_proc`
+/// restricts it to Mage `Deep Freeze` (`44572`, `SpellFamilyName = 3`,
+/// `SpellFamilyMask[1] = 0x0010_0000`) on `PROC_HIT_IMMUNE`, and
+/// `spell_mage_deep_freeze_immunity_state::CheckEffectProc` additionally requires
+/// a stun-immune creature target. Without this filter, DB2's empty class mask on
+/// `71761` causes every Mage harmful spell (e.g. Level-1 Fireball) to trigger
+/// `71757` (`Deep Freeze`, ~1468 Frost damage).
+const SPELL_MAGE_DEEP_FREEZE_IMMUNITY_STATE_LIKE_CPP: i32 = 71_761;
+const SPELLFAMILY_MAGE_LIKE_CPP: u32 = 3;
+const MAGE_DEEP_FREEZE_FAMILY_MASK1_LIKE_CPP: u32 = 0x0010_0000;
+/// C++ `PROC_HIT_IMMUNE` (`SpellMgr.h`).
+pub(super) const PROC_HIT_IMMUNE_LIKE_CPP: u32 = 0x0000_0100;
+
+pub(super) fn resolve_spell_proc_entry_like_cpp(
     catalogs: &wow_world_core::session::SessionCatalogs,
     spell_id: i32,
     difficulty_id: u8,
 ) -> Option<SpellProcEntryLikeCpp> {
+    if spell_id == SPELL_MAGE_DEEP_FREEZE_IMMUNITY_STATE_LIKE_CPP {
+        return Some(SpellProcEntryLikeCpp {
+            school_mask: 0,
+            spell_family_name: SPELLFAMILY_MAGE_LIKE_CPP,
+            spell_family_mask: [0, MAGE_DEEP_FREEZE_FAMILY_MASK1_LIKE_CPP, 0, 0],
+            proc_flags: [PROC_FLAG_DEAL_HARMFUL_SPELL_LIKE_CPP, 0],
+            spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_DAMAGE_LIKE_CPP
+                | wow_data::spell::PROC_SPELL_TYPE_NO_DMG_HEAL_LIKE_CPP,
+            spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,
+            hit_mask: PROC_HIT_IMMUNE_LIKE_CPP,
+            attributes_mask: 0,
+            disable_effects_mask: 0,
+            procs_per_minute: 0.0,
+            chance: 100.0,
+            cooldown_ms: 0,
+            charges: 0,
+        });
+    }
     let Ok(spell_id_u32) = u32::try_from(spell_id) else {
         return None;
     };
@@ -193,8 +224,9 @@ fn resolve_spell_proc_entry_like_cpp(
         return Some(entry.clone());
     }
 
-    // Fallback to DB2 `SpellAuraOptions` implicit proc fields when no explicit
-    // `spell_proc` override row is installed.
+    // Fallback to DB2 `SpellAuraOptions` + `SpellEffect` class masks when no
+    // explicit `spell_proc` store entry is installed (matching C++
+    // `SpellMgr::LoadSpellProcs`).
     let aura_options = catalogs
         .spell_catalogs
         .spell_aura_options_store
@@ -216,10 +248,36 @@ fn resolve_spell_proc_entry_like_cpp(
     } else {
         100.0
     };
+    let mut spell_family_mask = [0u32; 4];
+    if let Some(effects) = catalogs
+        .spell_store()
+        .and_then(|s| s.effects_for_difficulty_like_cpp(spell_id, difficulty_id, difficulty_store))
+    {
+        for eff in effects {
+            if eff.effect != 0 && eff.effect_aura != 0 {
+                for (dst, src) in spell_family_mask
+                    .iter_mut()
+                    .zip(eff.effect_spell_class_mask.iter())
+                {
+                    *dst |= *src;
+                }
+            }
+        }
+    }
+    let spell_family_name = if spell_family_mask.iter().any(|&m| m != 0) {
+        catalogs
+            .spell_class_options_store()
+            .and_then(|store| {
+                resolve_spell_family(store.as_ref(), spell_id, difficulty_id, difficulty_store).ok()
+            })
+            .map_or(0, |(family, _)| u32::from(family))
+    } else {
+        0
+    };
     Some(SpellProcEntryLikeCpp {
         school_mask: 0,
-        spell_family_name: 0,
-        spell_family_mask: [0; 4],
+        spell_family_name,
+        spell_family_mask,
         proc_flags,
         spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_MASK_ALL_LIKE_CPP,
         spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,

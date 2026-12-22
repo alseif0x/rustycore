@@ -18,12 +18,15 @@
 //! frozen Player-lifecycle order is documented in
 //! `docs/migration/player-lifecycle-persistence-contract.md` (#187).
 
+#[cfg(test)]
+#[path = "../unit_tests/account_collections_tests.rs"]
+mod account_collections_tests;
 mod achievement_criteria;
 mod arena_and_pet;
 mod auction;
-mod guild;
 mod catalogs;
 mod character_administration;
+mod guild;
 mod hotfix;
 mod hotfix_delivery_metadata;
 mod instance_lock;
@@ -38,9 +41,6 @@ mod static_data_overlay;
 mod stored_item;
 mod vendor_trade;
 mod world;
-#[cfg(test)]
-#[path = "../unit_tests/account_collections_tests.rs"]
-mod account_collections_tests;
 
 pub use achievement_criteria::{
     AchievementCriteriaPersistenceOutcomeLikeCpp, AchievementCriteriaPersistencePortLikeCpp,
@@ -206,7 +206,7 @@ pub use character_administration::{
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
     CharacterCustomizationPersistenceLikeCpp, CharacterCustomizeCandidateLikeCpp,
     CharacterDeletedInfoLikeCpp, CharacterRaceOrFactionChangeCommitLikeCpp,
-    CharacterRenameCandidateLikeCpp,
+    CharacterRenameCandidateLikeCpp, CharacterStartingItemPersistenceLikeCpp,
 };
 pub use hotfix::{
     ChrSpecializationHotfixLoadOutcomeLikeCpp, ChrSpecializationHotfixPersistencePortLikeCpp,
@@ -517,21 +517,19 @@ pub use player::{
     PlayerActionButtonSaveLikeCpp, PlayerActionButtonsSaveLikeCpp,
     PlayerCharacterCommittedGroupsLikeCpp, PlayerCharacterSaveRequestLikeCpp,
     PlayerCharacterSaveResultLikeCpp, PlayerCharacterSnapshotSaveLikeCpp,
-    PlayerCufProfileSaveLikeCpp, PlayerCufProfileSlotSaveLikeCpp, PlayerEquipmentSetSaveLikeCpp,
-    PlayerEquipmentSetStateLikeCpp, PlayerEquipmentSetTypeLikeCpp, PlayerFallbackSpellSaveLikeCpp,
-    PlayerGlyphSaveLikeCpp, PlayerInstanceLockTimeSaveLikeCpp, PlayerItemDurabilitySave,
-    PlayerItemGemSaveLikeCpp, PlayerItemSaveLikeCpp, PlayerItemSaveStateLikeCpp,
-    PlayerLifecycleAuraEffectSave, PlayerLifecycleAuraFamilySave, PlayerLifecycleAuraSave,
-    PlayerLifecycleAuraSpellSave, PlayerPlayedTimeSaveLikeCpp, PlayerPositionSaveLikeCpp,
-    PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp, PlayerSpellChargeSaveLikeCpp,
-    PlayerSpellCooldownSaveLikeCpp, PlayerSpellSaveGroupLikeCpp, PlayerSpellSaveLikeCpp,
-    PlayerSpellStateLikeCpp, PlayerTalentResetPersistenceRequestLikeCpp,
-    PlayerTalentResetSaveRowLikeCpp, PlayerTalentSaveLikeCpp,
-    PlayerCharacterStatsSaveLikeCpp, PlayerTraitConfigSaveMutationLikeCpp,
-    PlayerTraitEntrySaveLikeCpp,
-    PlayerTutorialsSaveLikeCpp,
-    PlayerVoidStorageSaveLikeCpp, PlayerVoidStorageSlotSaveLikeCpp,
-    PlayerXpPersistenceRequestLikeCpp, PlayerXpRestStateSaveLikeCpp,
+    PlayerCharacterStatsSaveLikeCpp, PlayerCufProfileSaveLikeCpp, PlayerCufProfileSlotSaveLikeCpp,
+    PlayerEquipmentSetSaveLikeCpp, PlayerEquipmentSetStateLikeCpp, PlayerEquipmentSetTypeLikeCpp,
+    PlayerFallbackSpellSaveLikeCpp, PlayerGlyphSaveLikeCpp, PlayerInstanceLockTimeSaveLikeCpp,
+    PlayerItemDurabilitySave, PlayerItemGemSaveLikeCpp, PlayerItemSaveLikeCpp,
+    PlayerItemSaveStateLikeCpp, PlayerLifecycleAuraEffectSave, PlayerLifecycleAuraFamilySave,
+    PlayerLifecycleAuraSave, PlayerLifecycleAuraSpellSave, PlayerPlayedTimeSaveLikeCpp,
+    PlayerPositionSaveLikeCpp, PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp,
+    PlayerSpellChargeSaveLikeCpp, PlayerSpellCooldownSaveLikeCpp, PlayerSpellSaveGroupLikeCpp,
+    PlayerSpellSaveLikeCpp, PlayerSpellStateLikeCpp, PlayerTalentResetPersistenceRequestLikeCpp,
+    PlayerTalentResetSaveRowLikeCpp, PlayerTalentSaveLikeCpp, PlayerTraitConfigSaveMutationLikeCpp,
+    PlayerTraitEntrySaveLikeCpp, PlayerTutorialsSaveLikeCpp, PlayerVoidStorageSaveLikeCpp,
+    PlayerVoidStorageSlotSaveLikeCpp, PlayerXpPersistenceRequestLikeCpp,
+    PlayerXpRestStateSaveLikeCpp,
 };
 
 mod character_enumeration;

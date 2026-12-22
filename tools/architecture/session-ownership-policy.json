@@ -1399,9 +1399,9 @@
           "module": "crate::handlers::character::character_handler_host",
           "trait_path": "CharacterHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
-          "name": "character_guid_generator_like_cpp",
+          "name": "character_guid_generators_like_cpp",
           "visibility": "private",
-          "signature": "fn character_guid_generator_like_cpp (catalogs : & SessionHandlerCatalogsLikeCpp ,) -> & ObjectGuidGenerator",
+          "signature": "fn character_guid_generators_like_cpp (c : & SessionHandlerCatalogsLikeCpp ,) -> (& ObjectGuidGenerator , & ObjectGuidGenerator)",
           "cfg": [],
           "source_class": "production",
           "guards": [

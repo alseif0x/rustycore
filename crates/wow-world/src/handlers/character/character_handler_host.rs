@@ -72,10 +72,10 @@ impl CharacterHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession
         catalogs.support_feature_policy.as_ref()
     }
 
-    fn character_guid_generator_like_cpp(
-        catalogs: &SessionHandlerCatalogsLikeCpp,
-    ) -> &ObjectGuidGenerator {
-        catalogs.id_generators.player.as_ref()
+    fn character_guid_generators_like_cpp(
+        c: &SessionHandlerCatalogsLikeCpp,
+    ) -> (&ObjectGuidGenerator, &ObjectGuidGenerator) {
+        (&c.id_generators.player, &c.id_generators.item)
     }
 
     fn session_player_loading_like_cpp(&self) -> Option<ObjectGuid> {

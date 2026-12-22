@@ -84,7 +84,12 @@ pub fn player_lfg_canonical_facts_like_cpp(
     };
 
     let achievements: HashSet<u32> = gs.achievements.iter().map(|a| a.achievement_id).collect();
-    let rewarded_quests: HashSet<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
+    let rewarded_quests: HashSet<u32> = gs
+        .quests
+        .rewarded_quest_ids_like_cpp()
+        .iter()
+        .copied()
+        .collect();
     let mut item_ids: HashSet<u32> = HashSet::new();
     if let Some(counts) = player.item_counts_for_location_like_cpp(ItemSearchLocation::DEFAULT) {
         for (id, qty) in counts {
@@ -267,6 +272,7 @@ impl PlayerRegistry {
                     can_be_game_master,
                     active_expansion,
                     advanced_combat_logging,
+                    committed_visibility,
                 ) = {
                     let entry = self.entries.get(&guid)?;
                     if !entry.placement.is_in_world {
@@ -289,6 +295,7 @@ impl PlayerRegistry {
                         entry
                             .advanced_combat_logging_enabled_like_cpp
                             .load(Ordering::Relaxed),
+                        entry.client_visible_guids_like_cpp.clone(),
                     )
                 };
                 let (zone_id, area_id, is_game_master) = self
@@ -321,6 +328,7 @@ impl PlayerRegistry {
                     is_in_world: placement.is_in_world,
                     group_guid,
                     advanced_combat_logging,
+                    committed_visibility,
                 })
             })
             .collect()
