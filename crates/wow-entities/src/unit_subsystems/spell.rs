@@ -453,6 +453,26 @@ impl SpellHistory {
                 .is_none_or(|charges| charges.len() < max_charges as usize)
     }
 
+    /// Time-aware read-only C++ `SpellHistory::HasCharge` check (`SpellHistory.cpp:242, 892-904`):
+    /// ignores charges whose `recharge_end_ms <= now_ms`, matching `SpellHistory::Update`.
+    pub fn has_charge_at_like_cpp(
+        &self,
+        charge_category_id: u32,
+        max_charges: i32,
+        now_ms: u64,
+    ) -> bool {
+        if charge_category_id == 0 || max_charges <= 0 {
+            return true;
+        }
+        let active_consumed = self.charges.get(&charge_category_id).map_or(0, |charges| {
+            charges
+                .iter()
+                .filter(|charge| charge.recharge_end_ms > now_ms)
+                .count()
+        });
+        active_consumed < max_charges as usize
+    }
+
     pub fn consume_charge(
         &mut self,
         charge_category_id: u32,

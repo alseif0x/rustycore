@@ -110,7 +110,8 @@ fn creature_spell_runtime_blocks_required_area_and_aura_restrictions_like_cpp() 
         ]),
     ));
     let aura = run_canonical_creature_spell_phase_for_test_like_cpp(&aura_canonical, &aura_config);
-    assert_eq!(aura.spell_effects_unrepresented, 1);
+    assert_eq!(aura.spell_effects_unrepresented, 0);
+    assert_eq!(aura.canonical_cast_target_rejections, 1);
     assert_eq!(aura.casts_ready, 0);
     assert!(aura.plan.events.is_empty());
 }
