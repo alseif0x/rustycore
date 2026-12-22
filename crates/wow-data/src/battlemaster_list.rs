@@ -171,6 +171,8 @@ pub enum HolidayWorldStateLookupLikeCpp {
 pub struct BattlemasterListStore {
     entries: HashMap<u32, BattlemasterListEntry>,
     queue_meta: HashMap<u32, BattlemasterListQueueMetaLikeCpp>,
+    /// C++ `BattlegroundMgr::mBattleMastersMap` (`battlemaster_entry`: creature entry -> bg_template).
+    npc_entries: HashMap<u32, u32>,
 }
 
 impl BattlemasterListStore {
@@ -231,14 +233,39 @@ impl BattlemasterListStore {
         }
 
         info!("Loaded {} rows from {}", entries.len(), path.display());
-        Ok(Self { entries, queue_meta })
+        Ok(Self {
+            entries,
+            queue_meta,
+            npc_entries: HashMap::new(),
+        })
     }
 
     pub fn from_entries(entries: impl IntoIterator<Item = BattlemasterListEntry>) -> Self {
         Self {
             entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
             queue_meta: HashMap::new(),
+            npc_entries: HashMap::new(),
         }
+    }
+
+    /// Record one `battlemaster_entry` (`creature_entry -> bg_template`) mapping.
+    pub fn insert_battlemaster_npc_entry_like_cpp(&mut self, creature_entry: u32, bg_template: u32) {
+        self.npc_entries.insert(creature_entry, bg_template);
+    }
+
+    /// Replace all `battlemaster_entry` (`creature_entry -> bg_template`) mappings.
+    pub fn set_battlemaster_npc_entries_like_cpp(&mut self, entries: HashMap<u32, u32>) {
+        self.npc_entries = entries;
+    }
+
+    /// C++ `BattlegroundMgr::GetBattleMasterBG(uint32 entry)` (`BattlegroundMgr.h:168`).
+    /// Returns `BATTLEGROUND_TYPE_NONE_LIKE_CPP` (`0`) when `creature_entry` is not mapped.
+    #[must_use]
+    pub fn battlemaster_bg_for_entry_like_cpp(&self, creature_entry: u32) -> u32 {
+        self.npc_entries
+            .get(&creature_entry)
+            .copied()
+            .unwrap_or(BATTLEGROUND_TYPE_NONE_LIKE_CPP)
     }
 
     /// Resolve DB2 queue metadata (`MinLevel`, `MaxLevel`, `MinPlayers`, `MaxPlayers`, `MapIDs`),

@@ -367,6 +367,20 @@ pub async fn load_spell_script_rows_like_cpp(
     })
 }
 
+/// Load `battlemaster_entry` (`entry -> bg_template`, C++ `BattlegroundMgr::LoadBattleMastersEntry`,
+/// `BattlegroundMgr.cpp:598-634`).
+pub async fn load_battlemaster_npc_entries_like_cpp(
+    world_db: &WorldDatabase,
+) -> Result<std::collections::HashMap<u32, u32>> {
+    let stmt = world_db.prepare(WorldStatements::SEL_BATTLEMASTER_ENTRIES);
+    let rows = collect_rows_like_cpp(world_db.query(&stmt).await?, "battlemaster_entry", |row| {
+        let entry: u32 = row.get_like_cpp(0, "battlemaster_entry.entry")?;
+        let bg_template: u32 = row.get_like_cpp(1, "battlemaster_entry.bg_template")?;
+        Ok((entry, bg_template))
+    })?;
+    Ok(rows.into_iter().collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -523,6 +537,10 @@ mod tests {
                 "o",
                 "effIndex"
             ]
+        );
+        assert_eq!(
+            cols(WorldStatements::SEL_BATTLEMASTER_ENTRIES),
+            ["entry", "bg_template"]
         );
     }
 }

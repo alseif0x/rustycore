@@ -326,6 +326,61 @@ fn build_queue_bracket_cfg_like_cpp(
     Some((map_id, meta.min_level, meta.max_level, cfg))
 }
 
+/// Live `CMSG_BATTLEMASTER_HELLO` (`BattleGroundHandler.cpp:43-64`, `Player::GetBGAccessByLevel`
+/// `Player.cpp:24343-24359`, `BattlegroundMgr::SendBattlegroundList` `BattlegroundMgr.cpp:466-480`).
+pub(crate) fn handle_live_battlemaster_hello_like_cpp(
+    cx: &mut BattlegroundHandlerCxLikeCpp<'_>,
+    battlemaster_lists: &BattlemasterListStore,
+    unit_guid: ObjectGuid,
+) {
+    // Pause NPC movement and update home position to current position, returning its creature entry.
+    let Some(creature_entry) = cx.hub.core.mutate_world_creature(unit_guid, |creature| {
+        creature.unit_mut().subsystems_mut().motion.pause_movement();
+        let current_pos = creature.unit().world().position();
+        creature.set_ai_home_position(current_pos);
+        creature.entry()
+    }) else {
+        return;
+    };
+
+    let bg_type_id = battlemaster_lists.battlemaster_bg_for_entry_like_cpp(creature_entry);
+    if bg_type_id == wow_data::BATTLEGROUND_TYPE_NONE_LIKE_CPP {
+        return;
+    }
+
+    // `Player::GetBGAccessByLevel`: check template existence and `[min_level, max_level]`
+    // with level capped at WotLK `DEFAULT_MAX_LEVEL` (80).
+    let Some(player_level) = cx
+        .hub
+        .core
+        .with_owned_player_like_cpp(|player| player.unit().data().level.min(80) as u8)
+    else {
+        return;
+    };
+    let meta = battlemaster_lists.queue_meta_for_like_cpp(bg_type_id);
+    if battlemaster_lists.get(bg_type_id).is_none()
+        || player_level < meta.min_level
+        || player_level > meta.max_level
+    {
+        // C++ `LANG_YOUR_BG_LEVEL_REQ_ERROR = 715`
+        cx.hub
+            .core
+            .send_notification_like_cpp("You don't meet Battleground level requirements".to_string());
+        return;
+    }
+
+    let pkt = BattlefieldList {
+        battlemaster_guid: unit_guid,
+        battlemaster_list_id: bg_type_id as i32,
+        min_level: meta.min_level,
+        max_level: meta.max_level,
+        battlefields: Vec::new(),
+        pvp_anywhere: unit_guid.is_empty(),
+        has_random_win_today: false,
+    };
+    cx.hub.core.send_packet_realm(&pkt);
+}
+
 /// Live `CMSG_BATTLEFIELD_LIST` -> `SMSG_BATTLEFIELD_LIST` (`CONNECTION_TYPE_REALM`).
 pub(crate) fn handle_live_battlefield_list_like_cpp(
     cx: &mut BattlegroundHandlerCxLikeCpp<'_>,
