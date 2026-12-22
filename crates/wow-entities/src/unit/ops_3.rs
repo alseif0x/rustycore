@@ -474,6 +474,144 @@ impl Unit {
         }
         det_changed || vis_changed
     }
+
+    /// Build a [`UnitVisibilityAuraSyncInputLikeCpp`] from applied visibility/detection
+    /// auras (`16`/`17`/`18`/`19`/`154`/`228`) in `self.subsystems.auras`.
+    /// Returns `None` when none of those 6 aura types are present.
+    pub fn visibility_detection_aura_input_from_applied_auras_like_cpp(
+        &self,
+    ) -> Option<UnitVisibilityAuraSyncInputLikeCpp> {
+        const SPELL_AURA_MOD_STEALTH: i32 = 16;
+        const SPELL_AURA_MOD_STEALTH_DETECT: i32 = 17;
+        const SPELL_AURA_MOD_INVISIBILITY: i32 = 18;
+        const SPELL_AURA_MOD_INVISIBILITY_DETECT: i32 = 19;
+        const SPELL_AURA_MOD_STEALTH_LEVEL: i32 = 154;
+        const SPELL_AURA_DETECT_STEALTH: i32 = 228;
+
+        let auras = &self.subsystems.auras;
+        let mut vis = UnitVisibilityAuraSyncInputLikeCpp::default();
+        let mut any = false;
+        for aura_type in [
+            SPELL_AURA_MOD_STEALTH,
+            SPELL_AURA_MOD_STEALTH_DETECT,
+            SPELL_AURA_MOD_INVISIBILITY,
+            SPELL_AURA_MOD_INVISIBILITY_DETECT,
+            SPELL_AURA_MOD_STEALTH_LEVEL,
+            SPELL_AURA_DETECT_STEALTH,
+        ] {
+            let Some(refs) = auras.applied_aura_types.get(&aura_type) else {
+                continue;
+            };
+            for aura_ref in refs {
+                let misc = auras
+                    .applied_aura_misc_values
+                    .get(aura_ref)
+                    .copied()
+                    .unwrap_or(0);
+                let Ok(vis_type) = usize::try_from(misc) else {
+                    continue;
+                };
+                if vis_type >= MAX_VISIBILITY_AURA_TYPES_LIKE_CPP {
+                    continue;
+                }
+                any = true;
+                let bit = 1_u64 << vis_type;
+                let amount = auras
+                    .applied_aura_amounts
+                    .get(aura_ref)
+                    .copied()
+                    .unwrap_or(0);
+                match aura_type {
+                    SPELL_AURA_MOD_STEALTH => {
+                        vis.stealth_flags |= bit;
+                        vis.stealth[vis_type] = vis.stealth[vis_type].saturating_add(amount);
+                    }
+                    SPELL_AURA_MOD_STEALTH_LEVEL => {
+                        vis.stealth[vis_type] = vis.stealth[vis_type].saturating_add(amount);
+                    }
+                    SPELL_AURA_MOD_STEALTH_DETECT => {
+                        vis.stealth_detect[vis_type] =
+                            vis.stealth_detect[vis_type].saturating_add(amount);
+                    }
+                    SPELL_AURA_DETECT_STEALTH => {
+                        vis.stealth_detect_unconditional_flags |= bit;
+                    }
+                    SPELL_AURA_MOD_INVISIBILITY => {
+                        vis.invisibility_flags |= bit;
+                        vis.invisibility[vis_type] =
+                            vis.invisibility[vis_type].saturating_add(amount);
+                    }
+                    SPELL_AURA_MOD_INVISIBILITY_DETECT => {
+                        vis.invisibility_detect_flags |= bit;
+                        vis.invisibility_detect[vis_type] =
+                            vis.invisibility_detect[vis_type].saturating_add(amount);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        any.then_some(vis)
+    }
+
+    /// Synchronize `self.visibility_detection` from `self.subsystems.auras` when
+    /// any stealth/invisibility/detection aura (`16`/`17`/`18`/`19`/`154`/`228`) is applied.
+    pub fn sync_visibility_detection_from_applied_auras_like_cpp(&mut self) -> bool {
+        let Some(vis) = self.visibility_detection_aura_input_from_applied_auras_like_cpp() else {
+            return false;
+        };
+        self.sync_visibility_detection_auras_like_cpp(&vis)
+    }
+
+    /// C++ `WorldObject::CanSeeOrDetect` (`Object.cpp:1670-1744`) with the creature
+    /// stealth-alert aggro-distance suppression cap (`Object.cpp:1735-1737`):
+    /// when `check_alert` is true and a creature's computed alert `visibilityRange`
+    /// is `>= GetAttackDistance(target) + m_CombatDistance`, C++ returns `false`.
+    pub fn can_see_or_detect_unit_with_alert_cap_like_cpp(
+        &self,
+        target: &Self,
+        implicit_detect: bool,
+        seer_is_player: bool,
+        check_alert: bool,
+        creature_aggro_distance_cap: Option<f32>,
+    ) -> bool {
+        if !self.can_see_or_detect_unit_like_cpp(target, implicit_detect, seer_is_player, check_alert)
+        {
+            return false;
+        }
+        if !check_alert || implicit_detect || seer_is_player {
+            return true;
+        }
+        let Some(aggro_cap) = creature_aggro_distance_cap else {
+            return true;
+        };
+        let target_flags = target.visibility_detection.stealth_flags;
+        if target_flags == 0 {
+            return true;
+        }
+        let combat_reach = self.data.combat_reach.max(0.0);
+        if self.world.exact_distance(&target.world) < combat_reach {
+            return true;
+        }
+        let level = self.data.level.max(1);
+        for aura_type in 0..MAX_VISIBILITY_AURA_TYPES_LIKE_CPP {
+            let flag = 1_u64 << aura_type;
+            if target_flags & flag == 0 {
+                continue;
+            }
+            if self.visibility_detection.stealth_detect_unconditional_flags & flag != 0 {
+                return true;
+            }
+            let detection_value =
+                30 + (level - 1) * 5 + self.visibility_detection.stealth_detect[aura_type]
+                    - target.visibility_detection.stealth[aura_type];
+            let mut visibility_range = detection_value as f32 * 0.3 + combat_reach;
+            visibility_range += visibility_range * 0.08 + 1.5;
+            if visibility_range >= aggro_cap {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 #[cfg(test)]

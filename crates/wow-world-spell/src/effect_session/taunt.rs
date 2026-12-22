@@ -7,10 +7,57 @@
 
 use super::{SpellEffectHostLikeCpp, sync_represented_creature_threat_to_canonical_like_cpp};
 use std::time::Instant;
-use tracing::debug;
 use wow_core::ObjectGuid;
 use wow_data::spell_duration_ms_like_cpp;
 use wow_entities::{AuraApplicationLikeCpp as AuraApplication, legacy_aura_duration_pair};
+
+/// Paladin Hand of Reckoning taunt spell (`SpellEffects.cpp:2716`).
+pub const SPELL_HAND_OF_RECKONING_LIKE_CPP: i32 = 62_124;
+/// Triggered Holy damage spell cast by Hand of Reckoning (`SpellEffects.cpp:2718`).
+pub const SPELL_HAND_OF_RECKONING_DAMAGE_LIKE_CPP: i32 = 67_485;
+
+/// C++ `Spell::EffectTaunt` Hand of Reckoning (`62124` -> `67485`) pre-check
+/// (`SpellEffects.cpp:2709-2719`): triggers on non-player, non-totem targets
+/// (including targets without a threat list such as players' pets) whose
+/// current target is not the caster.
+pub fn should_trigger_hand_of_reckoning_damage_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+    target_guid: ObjectGuid,
+) -> bool {
+    if spell_id != SPELL_HAND_OF_RECKONING_LIKE_CPP
+        || target_guid.is_empty()
+        || target_guid.is_player()
+    {
+        return false;
+    }
+    let Some(caster_guid) = host.player_guid() else {
+        return false;
+    };
+    if let Some(triggers) = host
+        .core()
+        .with_represented_creature_like_cpp(target_guid, |creature| {
+            !creature.is_totem_unit_type_like_cpp()
+                && creature.unit().data().target != caster_guid
+                && creature.unit().subsystems().combat.current_victim_guid != Some(caster_guid)
+        })
+    {
+        return triggers;
+    }
+    if target_guid.is_pet()
+        && let Some(key) = host.core().current_canonical_player_map_key_like_cpp()
+        && let Some(manager) = host.core().canonical_map_manager.as_ref()
+        && let Ok(guard) = manager.lock()
+        && let Some(managed) = guard.find_map(key.map_id, key.instance_id)
+        && let Some(pet) = managed.map().get_typed_pet(target_guid)
+    {
+        let creature = pet.creature();
+        return !creature.is_totem_unit_type_like_cpp()
+            && creature.unit().data().target != caster_guid
+            && creature.unit().subsystems().combat.current_victim_guid != Some(caster_guid);
+    }
+    false
+}
 
 /// C++ `Spell::EffectTaunt` / `SPELL_EFFECT_ATTACK_ME`.
 pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
@@ -79,6 +126,9 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some((threat_value, taunt_slot)) = host
         .core_mut()
         .mutate_world_creature(target_guid, |creature| {
+            if creature.is_totem_unit_type_like_cpp() {
+                return None;
+            }
             let combat = &mut creature.unit_mut().subsystems_mut().combat;
             if !combat.owner_can_have_threat_list
                 || (enforce_effect_taunt_current_victim_gate
@@ -165,18 +215,6 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
         };
         host.send_packet(&packet);
         host.broadcast_creature_packet_to_visible_set_like_cpp(target_guid, packet.to_bytes());
-    }
-
-    // C++ special-cases Hand of Reckoning (62124) by casting 67485 on
-    // non-player targets outside the threat-list path. That triggered spell
-    // requires broader spell/aura runtime and is intentionally outside this
-    // represented threat-list slice.
-    if spell_id == 62124 {
-        debug!(
-            account = host.core().account_id,
-            target = ?target_guid,
-            "represented EffectTaunt does not yet cast Hand of Reckoning damage spell 67485"
-        );
     }
 
     Ok(())

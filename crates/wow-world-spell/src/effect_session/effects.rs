@@ -9,6 +9,7 @@ use super::{
     SpellEffectHostLikeCpp, add_honor_xp_to_current_player_like_cpp,
     apply_damage_with_generator_like_cpp, canonical_threatened_by_me_owner_guids_like_cpp,
     record_spell_execute_log_extra_attacks_like_cpp,
+    record_spell_execute_log_unsummon_object_like_cpp,
     scale_canonical_owner_threat_to_target_zero_like_cpp,
     stop_represented_player_pve_combat_like_cpp,
 };
@@ -325,13 +326,40 @@ pub fn apply_add_extra_attacks_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     queued
 }
 
-/// C++ `Spell::EffectInebriate`.
+/// Triggered Drunken Vomit spell cast by `Spell::EffectInebriate` (`SpellEffects.cpp:3478`).
+pub const SPELL_DRUNKEN_VOMIT_LIKE_CPP: i32 = 67_468;
+
+/// C++ `Spell::EffectInebriate` Drunken Vomit (`67468`) gate (`SpellEffects.cpp:3474-3479`):
+/// fires with a 25% roll when `current == 100` and clamped `current + damage == 100`.
+pub fn should_trigger_drunken_vomit_like_cpp(
+    current_drunk_value: u8,
+    damage: i32,
+    roll_0_to_99: u8,
+) -> bool {
+    let clamped = i32::from(current_drunk_value)
+        .saturating_add(damage)
+        .clamp(0, 100) as u8;
+    current_drunk_value == 100 && clamped == 100 && roll_0_to_99 < 25
+}
+
+/// Read the canonical target player's current `inebriation` value before `SetDrunkValue`.
+pub fn player_drunk_value_before_inebriate_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &H,
+    target_guid: ObjectGuid,
+) -> Option<u8> {
+    if host.player_guid() != Some(target_guid) {
+        return None;
+    }
+    host.core()
+        .with_owned_player_like_cpp(|player| player.inebriation_like_cpp())
+}
+
+/// C++ `Spell::EffectInebriate` (`SpellEffects.cpp:3464-3482`).
 ///
-/// Represented boundary: current canonical player target only. The owning
-/// application computes the C++ clamped delta and applies the complete native
-/// `SetDrunkValue` transition. Its boolean reports only whether the drunken
-/// threshold changed, not whether the stored value changed. Drunken Vomit
-/// (`67468`) remains unimplemented.
+/// The owning application computes the C++ clamped delta and applies the
+/// complete native `SetDrunkValue` transition; Drunken Vomit (`67468`) is
+/// triggered before `SetDrunkValue` in `execution_effects.rs` when already
+/// maxed at 100 (`roll_chance_f(25.0f)`).
 pub fn apply_inebriate_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &mut H,
     damage: i32,
@@ -349,18 +377,94 @@ pub fn apply_inebriate_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     host.set_player_drunk_value_like_cpp(target_guid, damage, cast_item_guid, cast_item_entry)
 }
 
-/// C++ `Spell::EffectDismissPet`.
+/// C++ `Spell::EffectDismissPet` (`SpellEffects.cpp:3527-3539`).
 ///
-/// Represented boundary: current represented pet target only. Full C++
-/// `Unit::IsPet` / `Pet::Remove(PET_SAVE_NOT_IN_SLOT)` requires the live
-/// pet runtime; this slice preserves the hit-target no-op semantics and
-/// clears the represented active pet state when the target is that pet.
+/// Unifies represented pet state clearing with canonical live `Pet` despawn on
+/// `Map` (`ExecuteLogEffectUnsummonObject`, `stop_pet_combat_like_cpp`,
+/// `pet.set_removed(true)`, `add_object_to_remove_list_like_cpp`, canonical
+/// `Player` control/stable cleanup, `ClearPetSpells`, and out-of-range
+/// `UpdateObject`).
 pub fn apply_dismiss_pet_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &mut H,
     target_guid: ObjectGuid,
 ) -> bool {
-    if host.hub_ref().player_pet_guid_state_like_cpp().flatten() != Some(target_guid) {
+    let matches_represented =
+        host.hub_ref().player_pet_guid_state_like_cpp().flatten() == Some(target_guid);
+    let matches_canonical_owner = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            player.gameplay_state().pet_guid == Some(target_guid)
+                || player.unit().subsystems().control.pet_guid() == target_guid
+        })
+        .unwrap_or(false);
+    if !matches_represented && !matches_canonical_owner {
         return false;
+    }
+
+    let despawned_map_id = if target_guid.is_pet()
+        && let Some(owner_guid) = host.player_guid()
+        && let Some(key) = host.core().current_canonical_player_map_key_like_cpp()
+        && let Some(manager) = host.core().canonical_map_manager.as_ref().cloned()
+        && let Ok(mut guard) = manager.lock()
+        && let Some(managed) = guard.find_map_mut(key.map_id, key.instance_id)
+    {
+        let map = managed.map_mut();
+        let has_live_pet = map
+            .get_typed_pet(target_guid)
+            .is_some_and(|pet| !pet.is_removed() && pet.owner_guid() == owner_guid);
+        if has_live_pet {
+            let _ = map.stop_pet_combat_like_cpp(target_guid);
+            if let Some(pet) = map.get_typed_pet_mut(target_guid) {
+                pet.creature_mut().combat_stop();
+                pet.set_removed(true);
+            }
+            let _ = map.add_object_to_remove_list_like_cpp(target_guid);
+            if let Some(player) = map.get_typed_player_mut(owner_guid) {
+                player
+                    .pet_lifecycle_state_mut_like_cpp()
+                    .stable
+                    .current_pet_index = None;
+                player.set_pet_guid_like_cpp(None);
+                let unit = player.unit_mut();
+                let clear_minion = unit.minion_guid_like_cpp() == Some(target_guid);
+                {
+                    let control = &mut unit.subsystems_mut().control;
+                    control.controlled_guids.remove(&target_guid);
+                    if control.pet_guid() == target_guid {
+                        control.set_pet_guid(ObjectGuid::EMPTY);
+                    }
+                    if control.charmed_guid == Some(target_guid) {
+                        control.charmed_guid = None;
+                    }
+                }
+                if clear_minion {
+                    unit.set_minion_guid_like_cpp(None);
+                }
+                let mut flags = unit.unit_flags_like_cpp();
+                flags.remove(wow_constants::UnitFlags::PET_IN_COMBAT);
+                unit.set_unit_flags_like_cpp(flags);
+            }
+            u16::try_from(key.map_id).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    if let Some(map_id) = despawned_map_id {
+        record_spell_execute_log_unsummon_object_like_cpp(
+            host,
+            wow_data::spell::spell_effect_types::SPELL_EFFECT_DISMISS_PET as i32,
+            target_guid,
+        );
+        host.send_packet(&wow_packet::packets::pet::ClearPetSpells);
+        host.send_packet(
+            &wow_packet::packets::update::UpdateObject::out_of_range_objects(
+                vec![target_guid],
+                map_id,
+            ),
+        );
     }
 
     host.hub_mut()

@@ -238,6 +238,19 @@ pub fn record_spell_execute_log_durability_damage_like_cpp<H: SpellEffectHostLik
         );
 }
 
+/// C++ `Spell::ExecuteLogEffectUnsummonObject` (`Spell.cpp:5150-5156`).
+pub fn record_spell_execute_log_unsummon_object_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &mut H,
+    effect: i32,
+    victim: ObjectGuid,
+) {
+    represented_spell_execute_log_effect_like_cpp(host, effect)
+        .generic_victim_targets
+        .push(
+            wow_packet::packets::combat::SpellLogEffectGenericVictimParams { victim },
+        );
+}
+
 /// C++ `Spell::SendSpellExecuteLog` (`Spell.cpp:5048-5060`), called from
 /// `FinishTargetProcessing` (`Spell.cpp:8493-8496`) once every effect has
 /// resolved. The cast's accumulator is taken, so a later cast starts clean.

@@ -252,6 +252,10 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 );
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_INEBRIATE => {
+                super::class_effects::maybe_trigger_drunken_vomit_like_cpp(
+                    host, item_guid_generator, creature_spawn_catalogs, player_guid,
+                    target_guid, direct_effect_base_points, cast_id, metadata,
+                ).await;
                 apply_inebriate_effect_like_cpp(
                     host,
                     direct_effect_base_points,
@@ -405,6 +409,10 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 )?;
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_ATTACK_ME => {
+                super::class_effects::maybe_trigger_hand_of_reckoning_damage_like_cpp(
+                    host, item_guid_generator, creature_spawn_catalogs, spell_id,
+                    caster_guid, target_guid, cast_id, direct_effect_target_data, metadata,
+                ).await;
                 apply_taunt_effect_like_cpp(
                     host,
                     spell_id,

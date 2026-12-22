@@ -450,6 +450,29 @@ pub struct UnitVisibilityDetectionStateLikeCpp {
     pub(super) stealth_detect_unconditional_flags: u64,
 }
 
+impl UnitVisibilityDetectionStateLikeCpp {
+    pub fn has_no_aura_visibility_state_like_cpp(&self) -> bool {
+        self.invisibility_flags == 0
+            && self.invisibility_detect_flags == 0
+            && self.stealth_flags == 0
+            && self.stealth_detect_unconditional_flags == 0
+            && self.stealth_detect.iter().all(|&v| v == 0)
+            && self.stealth.iter().all(|&v| v == 0)
+    }
+
+    pub const fn invisibility_detect_value_like_cpp(&self, aura_type: usize) -> i32 {
+        if aura_type < MAX_VISIBILITY_AURA_TYPES_LIKE_CPP {
+            self.invisibility_detect[aura_type]
+        } else {
+            0
+        }
+    }
+
+    pub const fn stealth_detect_unconditional_flags_like_cpp(&self) -> u64 {
+        self.stealth_detect_unconditional_flags
+    }
+}
+
 impl Default for UnitVisibilityDetectionStateLikeCpp {
     fn default() -> Self {
         Self {
