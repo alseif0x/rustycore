@@ -1662,3 +1662,6 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
         "expired charge 1 must be popped before consuming the recovered charge"
     );
 }
+
+#[path = "creature_spell_rules_tests_p2_171.rs"]
+mod p2_171;

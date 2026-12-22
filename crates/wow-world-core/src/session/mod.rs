@@ -179,7 +179,8 @@ pub use taxi_contracts::{PLAYER_FLAGS_TAXI_BENCHMARK_LIKE_CPP, RepresentedActiva
 mod creature_aggro_contracts;
 pub use creature_aggro_contracts::{
     CreatureAggroConfigLikeCpp, CreatureSpellAuraRestrictionDecisionLikeCpp,
-    CreatureSpellShapeshiftDecisionLikeCpp, DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,
+    CreatureSpellLocationRequirementDecisionLikeCpp, CreatureSpellShapeshiftDecisionLikeCpp,
+    CreatureSpellTargetRestrictionDecisionLikeCpp, DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,
     spell_has_no_unrepresented_runtime_hooks_from_authority_like_cpp,
 };
 

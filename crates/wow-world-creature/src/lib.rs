@@ -62,7 +62,7 @@ use wow_world_entities::creature_spell_metadata::{
     creature_ai_has_temporally_unrepresented_noninstant_spell_like_cpp,
     creature_ai_spell_condition_like_cpp, creature_ai_spell_cooldown_profile_like_cpp,
     creature_ai_spell_has_represented_cooldown_semantics_like_cpp,
-    creature_ai_spell_has_unrepresented_target_restrictions_like_cpp,
+    creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp,
     creature_ai_spell_initial_cooldown_like_cpp, creature_ai_spell_is_combat_forbidden_like_cpp,
     creature_ai_spell_repeat_cooldown_like_cpp, creature_ai_spell_target_like_cpp,
 };

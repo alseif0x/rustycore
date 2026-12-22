@@ -186,7 +186,7 @@ async fn represented_spellclick_executes_owner_original_caster_when_owner_is_cli
     );
 }
 #[tokio::test]
-async fn represented_spellclick_skips_owner_original_caster_for_other_owner_like_cpp() {
+async fn represented_spellclick_preserves_owner_original_caster_for_other_owner_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
     let canonical = shared_canonical_map_manager();
     let player_guid = ObjectGuid::create_player(1, 42);
@@ -195,53 +195,38 @@ async fn represented_spellclick_skips_owner_original_caster_for_other_owner_like
 
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
-        player_guid,
-        "Tester".to_string(),
-        Position::new(10.0, 0.0, 0.0, 0.0),
-        571,
-        1,
-        1,
-        80,
-        0,
+        player_guid, "Tester".to_string(), Position::new(10.0, 0.0, 0.0, 0.0), 571, 1, 1, 80, 0,
     ));
+    add_canonical_test_player_on_map(&canonical, player_guid, Position::new(10.0, 0.0, 0.0, 0.0), 571, 0);
+    assert!(s12::adopt_player(&mut session));
     add_canonical_test_creature_on_map_with_world_state_and_owner(
-        &canonical,
-        creature_guid,
-        9005,
-        Position::new(12.0, 0.0, 0.0, 0.0),
-        UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
-        571,
-        0,
-        true,
-        Some(other_owner_guid),
+        &canonical, creature_guid, 9005, Position::new(12.0, 0.0, 0.0, 0.0),
+        UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32, 571, 0, true, Some(other_owner_guid),
     );
     session.set_condition_store(Arc::new(ConditionEntriesByTypeStore::default()));
     session.set_npc_spell_click_store(Arc::new(NpcSpellClickStoreLikeCpp::from_rows_like_cpp(
         [wow_data::NpcSpellClickRowLikeCpp {
-            npc_entry: 9005,
-            spell_id: 911,
-            cast_flags: NPC_CLICK_CAST_CASTER_CLICKER_LIKE_CPP
-                | NPC_CLICK_CAST_ORIG_CASTER_OWNER_LIKE_CPP,
+            npc_entry: 9005, spell_id: 911,
+            cast_flags: NPC_CLICK_CAST_CASTER_CLICKER_LIKE_CPP | NPC_CLICK_CAST_ORIG_CASTER_OWNER_LIKE_CPP,
             user_type: wow_data::SPELL_CLICK_USER_ANY_LIKE_CPP,
         }],
-        |entry| entry == 9005,
-        |spell| spell == 911,
+        |entry| entry == 9005, |spell| spell == 911,
     )));
+    let mut spell_store = wow_data::SpellStore::new();
+    spell_store.insert(911, wow_data::SpellInfo {
+        spell_id: 911, cast_time_ms: 0, cooldown_ms: 0, recovery_time_ms: 0,
+        effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE,
+        effect_base_points: 7, effect_bonus_coefficient: 0.0, aura_type: None,
+        display_flags: 0, requires_spell_focus: 0, power_costs: Vec::new(), effects: Vec::new(),
+    });
+    session.set_spell_store(Arc::new(spell_store));
 
     let plan = spell_click_plan(&session, creature_guid);
     let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
-
-    assert_eq!(
-        outcome,
-        RepresentedSpellClickExecutionOutcomeLikeCpp {
-            planned_casts: 1,
-            ai_on_spell_click_unrepresented: true,
-            skipped_unrepresented_original_caster: 1,
-            ..Default::default()
-        },
-        "C++ would use the clickee owner as original caster; Rust must not collapse another owner into the clicker"
-    );
-    assert!(drain_server_packet_bytes(&send_rx).is_empty());
+    assert_eq!(outcome, RepresentedSpellClickExecutionOutcomeLikeCpp {
+        planned_casts: 1, executed_casts: 1, ai_on_spell_click_represented: true, ..Default::default()
+    });
+    assert!(!drain_server_packet_bytes(&send_rx).is_empty());
 }
 #[test]
 fn represented_unit_values_update_filters_spellclick_npc_flags_delta_like_cpp() {

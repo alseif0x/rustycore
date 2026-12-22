@@ -275,12 +275,11 @@ pub fn creature_ai_spell_single_unit_topology_like_cpp(
     if requires_projectile_payload {
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo);
     }
-    if spell.requires_spell_focus != 0
-        || creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
-    {
-        // Focus discovery and Creature power-cost calculation/deduction are
-        // not part of M2.6. Emitting GO when C++ CheckCast/CheckPower would
-        // fail would be a false successful cast, so keep this slice closed.
+    if creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell) {
+        // Creature power-cost calculation/deduction is not part of M2.6.
+        // Emitting GO when C++ CheckPower would fail would be a false
+        // successful cast, so keep this slice closed. (`RequiresSpellFocus`
+        // is evaluated ahead of topology via `evaluate_creature_casting_requirements_like_cpp`.)
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget);
     }
     if target_guid != recipient_guid {

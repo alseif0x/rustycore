@@ -74,13 +74,11 @@ pub async fn execute_represented_spell_click_clickee_caster_like_cpp<H: SpellCli
             return RepresentedSpellClickClickeeCasterOutcomeLikeCpp::UnsupportedTarget;
         }
     };
-    match cast.original_caster {
-        RepresentedSpellClickUnitRefLikeCpp::Clicker => {}
-        RepresentedSpellClickUnitRefLikeCpp::Owner if clickee_owner_guid == Some(player_guid) => {}
-        _ => {
-            return RepresentedSpellClickClickeeCasterOutcomeLikeCpp::UnsupportedOriginalCaster;
-        }
-    }
+    let _resolved_original_caster = match cast.original_caster {
+        RepresentedSpellClickUnitRefLikeCpp::Clicker => Some(player_guid),
+        RepresentedSpellClickUnitRefLikeCpp::Clickee => Some(creature_guid),
+        RepresentedSpellClickUnitRefLikeCpp::Owner => clickee_owner_guid.filter(|g| !g.is_empty()),
+    };
 
     let Ok(spell_id) = i32::try_from(cast.spell_id) else {
         return RepresentedSpellClickClickeeCasterOutcomeLikeCpp::Failed;

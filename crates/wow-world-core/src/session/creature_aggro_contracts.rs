@@ -25,6 +25,26 @@ pub enum CreatureSpellAuraRestrictionDecisionLikeCpp {
     Rejected,
     Unrepresented,
 }
+
+/// Outcome of evaluating C++ `SpellInfo::CheckTargetCreatureType` and
+/// `SpellTargetRestrictions::Targets` (`SpellInfo.cpp:2269-2275, 2416-2434`)
+/// for a creature spell cast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatureSpellTargetRestrictionDecisionLikeCpp {
+    Allowed,
+    Rejected,
+    Unrepresented,
+}
+
+/// Outcome of evaluating C++ `SpellInfo::CheckLocation` (`RequiredAreasID`)
+/// and `Spell::CheckCast` (`RequiresSpellFocus` / `FacingCasterFlags`)
+/// (`SpellInfo.cpp:1970-1988`, `Spell.cpp:5928-5959`) for a creature spell cast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatureSpellLocationRequirementDecisionLikeCpp {
+    Allowed,
+    Rejected,
+    Unrepresented,
+}
 use wow_data::character_progression::ChrRacesStore;
 use wow_data::progression_rewards::{FactionStore, FactionTemplateStore};
 use wow_data::{
@@ -139,8 +159,14 @@ pub struct CreatureAggroConfigLikeCpp {
     pub creature_template_lifecycle_store:
         Option<Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>>,
     /// C++ `sChrRacesStore` source for a player victim's `GetCreatureTypeMask`
-    /// in the creature-attacker melee path.
+    /// in the creature-attacker melee and spell-target paths.
     pub chr_races_store: Option<Arc<ChrRacesStore>>,
+    /// C++ `sAreaTableStore` + `AreaGroupMember` source for `SpellInfo::CheckLocation`
+    /// (`RequiredAreasID`, `SpellInfo.cpp:1973-1988`).
+    pub area_table_store: Option<Arc<wow_data::AreaTableStore>>,
+    /// C++ `sSpellShapeshiftFormStore` source for shifted player `Unit::GetCreatureType`
+    /// (`Unit.cpp:8782-8785`).
+    pub spell_shapeshift_form_store: Option<Arc<wow_data::SpellShapeshiftFormStore>>,
     pub visibility_distance_continents: f32,
     pub visibility_distance_instances: f32,
     pub visibility_distance_battlegrounds: f32,
@@ -185,6 +211,8 @@ impl Default for CreatureAggroConfigLikeCpp {
             expected_stat_store: None,
             creature_template_lifecycle_store: None,
             chr_races_store: None,
+            area_table_store: None,
+            spell_shapeshift_form_store: None,
             visibility_distance_continents: wow_entities::DEFAULT_VISIBILITY_DISTANCE,
             visibility_distance_instances: wow_entities::DEFAULT_VISIBILITY_INSTANCE,
             visibility_distance_battlegrounds: DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,
@@ -290,6 +318,136 @@ impl CreatureAggroConfigLikeCpp {
                     & wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT
                     != 0
             })
+    }
+
+    /// Live C++ `SpellInfo::CheckLocation` (`RequiredAreasID`, `SpellInfo.cpp:1973-1988`)
+    /// and `Spell::CheckCast` (`RequiresSpellFocus` via `SPELL_AURA_PROVIDE_SPELL_FOCUS`,
+    /// `Spell.cpp:5951-5959`) for a canonical creature caster.
+    ///
+    /// Fails closed as `Unrepresented` when required DB2 stores or the creature's
+    /// canonical `area_id` are absent, or when `RequiresSpellFocus` is not satisfied
+    /// by a caster aura (keeping nearby-GameObject focus scans fail-closed).
+    pub fn evaluate_creature_casting_requirements_like_cpp(
+        &self,
+        spell_id: u32,
+        caster_area_id: u32,
+        has_provide_spell_focus_aura: impl Fn(u16) -> bool,
+    ) -> CreatureSpellLocationRequirementDecisionLikeCpp {
+        let Some(store) = self.spell_casting_requirements_store.as_deref() else {
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+        };
+        let Ok(spell_id) = i32::try_from(spell_id) else {
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+        };
+        let Some(requirement) = store.entry_for_spell_id_like_cpp(spell_id) else {
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Allowed;
+        };
+        if requirement.facing_caster_flags != 0
+            && requirement.facing_caster_flags
+                != wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT
+        {
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+        }
+        if requirement.required_areas_id > 0 {
+            let Some(area_store) = self.area_table_store.as_deref() else {
+                return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+            };
+            if caster_area_id == 0 {
+                return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+            }
+            if !area_store.is_in_area_group_like_cpp(requirement.required_areas_id, caster_area_id)
+            {
+                return CreatureSpellLocationRequirementDecisionLikeCpp::Rejected;
+            }
+        }
+        if requirement.requires_spell_focus > 0
+            && !has_provide_spell_focus_aura(requirement.requires_spell_focus)
+        {
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+        }
+        CreatureSpellLocationRequirementDecisionLikeCpp::Allowed
+    }
+
+    /// Live C++ `SpellInfo::CheckTargetCreatureType` (`SpellInfo.cpp:2416-2434`)
+    /// and `SpellTargetRestrictions::Targets` validation against a living hostile
+    /// canonical player target.
+    pub fn evaluate_creature_target_restrictions_like_cpp(
+        &self,
+        spell_id: u32,
+        difficulty_id: u8,
+        target_race: u8,
+        target_shapeshift_form: u8,
+        target_ignores_creature_type: bool,
+    ) -> CreatureSpellTargetRestrictionDecisionLikeCpp {
+        const REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP: u32 = 0x0000_0002 | 0x0000_0080;
+        // TARGET_FLAG_UNIT_ALLY (0x100) | TARGET_FLAG_CORPSE_ENEMY (0x200)
+        // | TARGET_FLAG_CORPSE_ALLY (0x8000): always rejected on a living hostile enemy.
+        const LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP: u32 =
+            0x0000_0100 | 0x0000_0200 | 0x0000_8000;
+
+        let Some(store) = self.spell_target_restrictions_store.as_deref() else {
+            return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
+        };
+        let Some(restriction) = store.resolved_for_difficulty_chain_like_cpp(
+            spell_id,
+            creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, self)
+                .into_iter()
+                .map(u32::from),
+        ) else {
+            return CreatureSpellTargetRestrictionDecisionLikeCpp::Allowed;
+        };
+
+        let targets = restriction.targets as u32;
+        if targets
+            & !(REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP
+                | LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP)
+            != 0
+        {
+            return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
+        }
+        if targets & LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP != 0 {
+            return CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected;
+        }
+
+        let required_mask = restriction.target_creature_type_mask_like_cpp();
+        if required_mask == 0 || target_ignores_creature_type {
+            return CreatureSpellTargetRestrictionDecisionLikeCpp::Allowed;
+        }
+
+        // C++ `Unit::GetCreatureType()` (`Unit.cpp:8778-8794`): check shapeshift
+        // form override first, then fall back to `sChrRacesStore`.
+        let mut creature_type: Option<u32> = None;
+        if target_shapeshift_form > 0 {
+            let Some(form_store) = self.spell_shapeshift_form_store.as_deref() else {
+                return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
+            };
+            if let Some(entry) = form_store.get(u32::from(target_shapeshift_form))
+                && entry.creature_type > 0
+            {
+                creature_type = u32::try_from(entry.creature_type).ok();
+            }
+        }
+        let creature_type = match creature_type {
+            Some(ct) => ct,
+            None => {
+                let Some(races) = self.chr_races_store.as_deref() else {
+                    return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
+                };
+                let Some(race_entry) = races.get(u32::from(target_race)) else {
+                    return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
+                };
+                u32::try_from(race_entry.creature_type).unwrap_or(0)
+            }
+        };
+        let target_mask = creature_type
+            .checked_sub(1)
+            .and_then(|shift| 1_u32.checked_shl(shift))
+            .unwrap_or(0);
+        if target_mask == 0 || (target_mask & required_mask) != 0 {
+            CreatureSpellTargetRestrictionDecisionLikeCpp::Allowed
+        } else {
+            CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected
+        }
     }
 
     /// This bounded creature-cast slice does not yet own the complete

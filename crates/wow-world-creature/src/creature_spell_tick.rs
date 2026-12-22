@@ -21,6 +21,59 @@ pub(crate) fn unit_has_aura_spell_like_cpp(unit: &wow_entities::Unit, spell_id: 
         })
 }
 
+/// Live C++ `Unit::HasAuraType(auraType)` check across `applied_auras` and
+/// `runtime_applications` (when `SpellStore` is available).
+pub(crate) fn unit_has_aura_type_like_cpp(
+    unit: &wow_entities::Unit,
+    aura_type: i32,
+    spell_store: Option<&wow_data::SpellStore>,
+) -> bool {
+    let auras = &unit.subsystems().auras;
+    if auras.has_aura_type_like_cpp(aura_type) {
+        return true;
+    }
+    let Some(spell_store) = spell_store else {
+        return false;
+    };
+    auras.runtime_applications_like_cpp().values().any(|aura| {
+        spell_store.get(aura.spell_id).is_some_and(|spell| {
+            spell.effects().iter().any(|effect| {
+                effect.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                    && effect.effect_aura == aura_type
+            })
+        })
+    })
+}
+
+/// Live C++ `Unit::HasAuraTypeWithMiscvalue(SPELL_AURA_PROVIDE_SPELL_FOCUS, focusId)`.
+pub(crate) fn unit_has_provide_spell_focus_aura_like_cpp(
+    unit: &wow_entities::Unit,
+    focus_id: u16,
+    spell_store: Option<&wow_data::SpellStore>,
+) -> bool {
+    let focus_misc = i32::from(focus_id);
+    let auras = &unit.subsystems().auras;
+    if auras.has_aura_type_with_misc_value_like_cpp(
+        wow_data::spell::aura_types::SPELL_AURA_PROVIDE_SPELL_FOCUS,
+        focus_misc,
+    ) {
+        return true;
+    }
+    let Some(spell_store) = spell_store else {
+        return false;
+    };
+    auras.runtime_applications_like_cpp().values().any(|aura| {
+        spell_store.get(aura.spell_id).is_some_and(|spell| {
+            spell.effects().iter().any(|effect| {
+                effect.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                    && effect.effect_aura
+                        == wow_data::spell::aura_types::SPELL_AURA_PROVIDE_SPELL_FOCUS
+                    && effect.effect_misc_value_1 == focus_misc
+            })
+        })
+    })
+}
+
 /// Live C++ `Unit::HasAuraState(flag, spellProto, caster)` check combining
 /// per-caster aura states (`build_aura_state_update_for_target`) and
 /// health-derived aura state bits (`Creature::health_aura_state_like_cpp`).
@@ -335,14 +388,26 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                         creature.record_swing();
                                         break 'spell_slots;
                                     }
-                                    if !config
-                                        .creature_spell_casting_requirements_supported_like_cpp(
-                                            spell_id,
-                                        )
-                                    {
-                                        outcome.spell_casting_requirements_unrepresented += 1;
-                                        creature.record_swing();
-                                        break 'spell_slots;
+                                    match config.evaluate_creature_casting_requirements_like_cpp(
+                                        spell_id,
+                                        creature.unit().world().area_id(),
+                                        |focus| {
+                                            unit_has_provide_spell_focus_aura_like_cpp(
+                                                creature.unit(),
+                                                focus,
+                                                config.spell_store.as_deref(),
+                                            )
+                                        },
+                                    ) {
+                                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Allowed => {}
+                                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Rejected => {
+                                            continue;
+                                        }
+                                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented => {
+                                            outcome.spell_casting_requirements_unrepresented += 1;
+                                            creature.record_swing();
+                                            break 'spell_slots;
+                                        }
                                     }
                                     match config.evaluate_creature_shapeshift_like_cpp(
                                         creature.unit().shapeshift_form_id_like_cpp(),
@@ -414,7 +479,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                         creature.record_swing();
                                         break 'spell_slots;
                                     }
-                                    if creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(
+                                    if creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
                                         spell_id,
                                         difficulty_id,
                                         config,
@@ -647,13 +712,29 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                 .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
                             continue;
                         }
-                        if !config
-                            .creature_spell_casting_requirements_supported_like_cpp(spell_id)
-                        {
-                            outcome.spell_casting_requirements_unrepresented += 1;
-                            pending_actions
-                                .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
-                            continue;
+                        match config.evaluate_creature_casting_requirements_like_cpp(
+                            spell_id,
+                            creature.unit().world().area_id(),
+                            |focus| {
+                                unit_has_provide_spell_focus_aura_like_cpp(
+                                    creature.unit(),
+                                    focus,
+                                    config.spell_store.as_deref(),
+                                )
+                            },
+                        ) {
+                            wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Allowed => {}
+                            wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Rejected => {
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
+                            wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented => {
+                                outcome.spell_casting_requirements_unrepresented += 1;
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
                         }
                         match config.evaluate_creature_shapeshift_like_cpp(
                             creature.unit().shapeshift_form_id_like_cpp(),
@@ -725,7 +806,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                 .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
                             continue;
                         }
-                        if creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(
+                        if creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
                             spell_id,
                             difficulty_id,
                             config,
@@ -870,9 +951,28 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                         outcome.spell_runtime_hooks_unrepresented += 1;
                         continue;
                     }
-                    if !config.creature_spell_casting_requirements_supported_like_cpp(spell_id) {
-                        outcome.spell_casting_requirements_unrepresented += 1;
-                        continue;
+                    match config.evaluate_creature_casting_requirements_like_cpp(
+                        spell_id,
+                        creature.unit().world().area_id(),
+                        |focus| {
+                            unit_has_provide_spell_focus_aura_like_cpp(
+                                creature.unit(),
+                                focus,
+                                config.spell_store.as_deref(),
+                            )
+                        },
+                    ) {
+                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Allowed => {}
+                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Rejected => {
+                            // TurretAI resets BASE_ATTACK after its CastSpell attempt even when
+                            // SpellInfo::CheckLocation rejects the cast (`CombatAI.cpp:222`).
+                            creature.record_swing();
+                            continue;
+                        }
+                        wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented => {
+                            outcome.spell_casting_requirements_unrepresented += 1;
+                            continue;
+                        }
                     }
                     match config.evaluate_creature_shapeshift_like_cpp(
                         creature.unit().shapeshift_form_id_like_cpp(),
@@ -938,7 +1038,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                         outcome.spell_effects_unrepresented += 1;
                         continue;
                     }
-                    if creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(
+                    if creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
                         spell_id,
                         difficulty_id,
                         config,

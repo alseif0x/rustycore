@@ -15,7 +15,7 @@ fn unit_is_in_world_on_map(map: &wow_map::Map, guid: ObjectGuid) -> bool {
     if guid.is_player() {
         map.get_typed_player(guid)
             .is_some_and(|player| player.unit().world().object().is_in_world())
-    } else if guid.is_creature() {
+    } else if guid.is_any_type_creature() {
         map.get_typed_creature(guid)
             .is_some_and(|creature| creature.unit().world().object().is_in_world())
     } else if guid.is_pet() {
@@ -147,7 +147,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         // application), then syncs the explicit side-effects onto that same slot without
         // allocating a second slot or duplicate `AuraUpdate`.
         if is_mixed_player_aura {
-            let aura_caster_guid = original_aura_caster_guid.unwrap_or(player_guid);
+            let aura_caster_guid = original_aura_caster_guid.unwrap_or(caster_guid);
             let combined_effect_mask = spell_info
                 .effects()
                 .iter()
@@ -202,7 +202,7 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
             // original caster when present. Keep the spell's visible caster
             // above for `SMSG_SPELL_GO`; this scoped value reaches only Aura
             // application caster fields and C++ `Aura::GenerateKey` identity.
-            let aura_caster_guid = original_aura_caster_guid.unwrap_or(player_guid);
+            let aura_caster_guid = original_aura_caster_guid.unwrap_or(caster_guid);
             if player_resurrection_sickness || server_triggered_player_ghost_wisp {
                 continue;
             }
