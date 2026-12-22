@@ -7,7 +7,6 @@
 //! and `session/spell_state/catalog.rs`.
 
 use super::SpellEffectHostLikeCpp;
-use crate::SpellbookHostLikeCpp;
 use tracing::debug;
 use wow_core::ObjectGuid;
 use wow_packet::packets::spell::SpellTargetData;
@@ -64,11 +63,7 @@ pub async fn apply_kill_credit_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     }
 
     if group_reward_like_cpp {
-        debug!(
-            account = host.core().account_id,
-            creature_entry,
-            "Represented SPELL_EFFECT_KILL_CREDIT2 applies current-session credit only; C++ group fanout remains unrepresented"
-        );
+        fanout_group_kill_credit_like_cpp(host, player_guid, creature_entry);
     }
     host.on_creature_killed_with_generator_like_cpp(
         item_guid_generator,
@@ -79,11 +74,226 @@ pub async fn apply_kill_credit_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     Ok(())
 }
 
-/// C++ `Spell::EffectModifySpellCharges`.
+const QUEST_STATUS_COMPLETE_LIKE_CPP: u8 = 1;
+const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
+const QUEST_OBJECTIVE_MONSTER_LIKE_CPP: u8 = 0;
+const KILL_CREDIT_GROUP_XP_DISTANCE_LIKE_CPP: f32 = 74.0;
+
+/// C++ `Spell::EffectKillCredit` -> `Player::RewardPlayerAndGroupAtEvent`
+/// (`SpellEffects.cpp:4777-4787`, `Player.cpp:24842-24883`):
+/// awards monster kill credit to every OTHER online same-map group member who is
+/// alive (or dead without a released ghost/corpse) and either in a dungeon or
+/// within `CONFIG_GROUP_XP_DISTANCE` (`74.0` yards). Mutates canonical players
+/// under one non-nested `MapManager` lock and delivers packets strictly outside.
+fn fanout_group_kill_credit_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &H,
+    source_player_guid: ObjectGuid,
+    creature_entry: u32,
+) {
+    let Some(group_guid) = host.resolved_group_guid_like_cpp() else {
+        return;
+    };
+    let Some(map_key) = host.core().current_canonical_player_map_key_like_cpp() else {
+        return;
+    };
+    let Some(manager) = host.core().canonical_map_manager.as_ref().cloned() else {
+        return;
+    };
+    let Some(group) = host
+        .core()
+        .group_difficulty_access_like_cpp()
+        .group_snapshot_like_cpp(group_guid)
+    else {
+        return;
+    };
+    let other_members: Vec<ObjectGuid> = group
+        .members
+        .into_iter()
+        .filter(|&guid| guid != source_player_guid)
+        .collect();
+    if other_members.is_empty() {
+        return;
+    }
+
+    let is_dungeon = host
+        .hub_ref()
+        .catalogs
+        .maps
+        .store
+        .as_deref()
+        .and_then(|store| store.get(map_key.map_id))
+        .is_some_and(|entry| entry.is_dungeon());
+    let quest_store = host.hub_ref().catalogs.quests.store.clone();
+
+    let mut queued_packets: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+    if let Ok(mut guard) = manager.lock()
+        && let Some(managed) = guard.find_map_mut(map_key.map_id, map_key.instance_id)
+    {
+        let map = managed.map_mut();
+        let Some(source_pos) = map
+            .get_typed_player(source_player_guid)
+            .map(|p| p.unit().world().position())
+        else {
+            return;
+        };
+
+        let eligible_members: Vec<ObjectGuid> = other_members
+            .into_iter()
+            .filter(|&member_guid| {
+                let Some(member) = map.get_typed_player(member_guid) else {
+                    return false;
+                };
+                // C++ `Player.cpp:24862`: `if (player->IsAlive() || !player->GetCorpse())`
+                let alive_or_unreleased = member.unit().is_alive()
+                    || !member.has_player_flag(
+                        wow_world_core::session::PLAYER_FLAGS_GHOST_LIKE_CPP,
+                    );
+                if !alive_or_unreleased {
+                    return false;
+                }
+                if is_dungeon {
+                    return true;
+                }
+                let pos = member.unit().world().position();
+                let dx = pos.x - source_pos.x;
+                let dy = pos.y - source_pos.y;
+                let dz = pos.z - source_pos.z;
+                (dx * dx + dy * dy + dz * dz).sqrt() <= KILL_CREDIT_GROUP_XP_DISTANCE_LIKE_CPP
+            })
+            .collect();
+
+        use wow_packet::ServerPacket;
+        use wow_packet::packets::quest::{
+            QuestUpdateAddCredit, QuestUpdateAddCreditSimple, QuestUpdateComplete,
+        };
+        for member_guid in eligible_members {
+            let Some(member) = map.get_typed_player_mut(member_guid) else {
+                continue;
+            };
+            let active_quests: Vec<u32> = member
+                .gameplay_state()
+                .quests
+                .statuses_like_cpp()
+                .iter()
+                .filter_map(|(&qid, record)| {
+                    (record.status == QUEST_STATUS_INCOMPLETE_LIKE_CPP).then_some(qid)
+                })
+                .collect();
+
+            if let Some(quest_store) = quest_store.as_deref() {
+                for quest_id in active_quests {
+                    let Some(template) = quest_store.get(quest_id) else {
+                        continue;
+                    };
+                    let mut counts = member
+                        .gameplay_state()
+                        .quests
+                        .objective_counts_by_quest_like_cpp()
+                        .iter()
+                        .find(|(qid, _)| *qid == quest_id)
+                        .map(|(_, v)| v.clone())
+                        .or_else(|| {
+                            member
+                                .gameplay_state()
+                                .quests
+                                .status_like_cpp(quest_id)
+                                .map(|r| r.objective_counts.clone())
+                        })
+                        .unwrap_or_default();
+                    let mut updated = false;
+                    for (idx, obj) in template.objectives.iter().enumerate() {
+                        if obj.obj_type != QUEST_OBJECTIVE_MONSTER_LIKE_CPP
+                            || obj.object_id != creature_entry as i32
+                        {
+                            continue;
+                        }
+                        let slot = if obj.storage_index >= 0 {
+                            obj.storage_index as usize
+                        } else {
+                            idx
+                        };
+                        if counts.len() <= slot {
+                            counts.resize(slot + 1, 0);
+                        }
+                        let required = obj.amount.max(0);
+                        if counts[slot] < required {
+                            counts[slot] = counts[slot].saturating_add(1).min(required);
+                            updated = true;
+                            queued_packets.push((
+                                member_guid,
+                                QuestUpdateAddCredit {
+                                    victim_guid: ObjectGuid::EMPTY,
+                                    quest_id,
+                                    object_id: obj.object_id,
+                                    count: counts[slot].clamp(0, i32::from(u16::MAX)) as u16,
+                                    required: required.clamp(0, i32::from(u16::MAX)) as u16,
+                                    objective_type: QUEST_OBJECTIVE_MONSTER_LIKE_CPP,
+                                }
+                                .to_bytes(),
+                            ));
+                        }
+                    }
+                    if updated {
+                        let all_complete = !template.objectives.is_empty()
+                            && template.objectives.iter().enumerate().all(|(idx, obj)| {
+                                let slot = if obj.storage_index >= 0 {
+                                    obj.storage_index as usize
+                                } else {
+                                    idx
+                                };
+                                counts.get(slot).copied().unwrap_or(0) >= obj.amount.max(0)
+                            });
+                        if let Some(record) = member
+                            .gameplay_state_mut()
+                            .quests
+                            .status_mut_like_cpp(quest_id)
+                        {
+                            record.objective_counts = counts.clone();
+                            if all_complete {
+                                record.status = QUEST_STATUS_COMPLETE_LIKE_CPP;
+                            }
+                        }
+                        member
+                            .gameplay_state_mut()
+                            .quests
+                            .set_objective_counts_for_quest_like_cpp(quest_id, counts);
+                        if all_complete {
+                            queued_packets
+                                .push((member_guid, QuestUpdateComplete { quest_id }.to_bytes()));
+                        }
+                    }
+                }
+            } else {
+                for quest_id in active_quests {
+                    queued_packets.push((
+                        member_guid,
+                        QuestUpdateAddCreditSimple {
+                            quest_id,
+                            object_id: creature_entry as i32,
+                            objective_type: QUEST_OBJECTIVE_MONSTER_LIKE_CPP,
+                        }
+                        .to_bytes(),
+                    ));
+                }
+            }
+        }
+    }
+
+    for (member_guid, bytes) in queued_packets {
+        let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+            host.core(),
+            member_guid,
+            bytes,
+        );
+    }
+}
+
+/// C++ `Spell::EffectModifySpellCharges` (`SpellEffects.cpp:5896-5903`,
+/// `SpellHistory.cpp:852-861, 986-998`).
 ///
-/// C++ restores one consumed charge per positive `damage` step on
-/// `effectInfo->MiscValue`. Packet fanout for `SendSetSpellCharges` is
-/// still outside this represented seam.
+/// Restores one consumed charge per positive `damage` step on
+/// `effectInfo->MiscValue` and emits `SMSG_SET_SPELL_CHARGES` (`0x2C26`)
+/// strictly outside any map lock for each restored charge.
 pub fn apply_modify_spell_charges_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &mut H,
     damage: i32,
@@ -103,36 +313,55 @@ pub fn apply_modify_spell_charges_effect_like_cpp<H: SpellEffectHostLikeCpp>(
         return 0;
     }
 
-    let restored = host
-        .core()
-        .mutate_canonical_player_like_cpp(|player| {
-            let history = &mut player.unit_mut().subsystems_mut().spells.history;
-            let mut restored = 0;
-            for _ in 0..damage {
-                if history.restore_charge(charge_category_id) {
-                    restored += 1;
+    let snapshots: Vec<(u8, u32)> = if host.core().player_handle_like_cpp.is_some() {
+        host.core()
+            .mutate_canonical_player_like_cpp(|player| {
+                let history = &mut player.unit_mut().subsystems_mut().spells.history;
+                let mut out = Vec::new();
+                for _ in 0..damage {
+                    if history.restore_charge(charge_category_id) {
+                        let now_ms = history
+                            .charges
+                            .get(&charge_category_id)
+                            .and_then(std::collections::VecDeque::front)
+                            .map_or(0, |front| {
+                                crate::session::spell_state::catalog::charge_clock_now_ms_like_cpp(
+                                    front.recharge_end_ms,
+                                )
+                            });
+                        out.push(history.charge_packet_snapshot_like_cpp(charge_category_id, now_ms));
+                    }
                 }
+                out
+            })
+            .unwrap_or_default()
+    } else {
+        let mut out = Vec::new();
+        for _ in 0..damage {
+            let (state, mut hub) = host.split_spell_state_mut();
+            if let Some(snapshot) = state
+                .restore_represented_character_spell_charge_with_snapshot_like_cpp(
+                    &mut hub,
+                    charge_category_id,
+                )
+            {
+                out.push(snapshot);
             }
-            restored
-        })
-        .unwrap_or(0);
-
-    let mut represented_restored = 0;
-    for _ in 0..damage {
-        if restore_represented_character_spell_charge_like_cpp(host, charge_category_id) {
-            represented_restored += 1;
         }
+        out
+    };
+
+    for &(consumed_charges, next_recovery_time) in &snapshots {
+        host.send_packet(&wow_packet::packets::spell::SetSpellCharges {
+            category: charge_category_id as i32,
+            next_recovery_time,
+            consumed_charges,
+            charge_mod_rate: 1.0,
+            is_pet: false,
+        });
     }
 
-    restored.max(represented_restored)
-}
-
-pub fn restore_represented_character_spell_charge_like_cpp<H: SpellbookHostLikeCpp>(
-    host: &mut H,
-    category_id: u32,
-) -> bool {
-    let (state, mut hub) = host.split_spell_state_mut();
-    state.restore_represented_character_spell_charge_like_cpp(&mut hub, category_id)
+    snapshots.len() as u32
 }
 
 /// C++ `Spell::EffectChangeRaidMarker`.

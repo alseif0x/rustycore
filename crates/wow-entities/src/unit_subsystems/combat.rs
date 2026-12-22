@@ -654,6 +654,25 @@ impl CombatSubsystem {
             .copied()
             .unwrap_or_default()
     }
+
+    pub fn has_extra_attacks_like_cpp(&self) -> bool {
+        self.extra_attacks_targets.values().any(|&count| count > 0)
+    }
+
+    /// C++ `Unit::Update` (`Unit.cpp:439-447`): drain queued extra-attack targets
+    /// in deterministic GUID order so each entry runs `HandleProcExtraAttackFor`.
+    pub fn take_extra_attacks_targets_like_cpp(&mut self) -> Vec<(ObjectGuid, u32)> {
+        if self.extra_attacks_targets.is_empty() {
+            return Vec::new();
+        }
+        let mut drained: Vec<(ObjectGuid, u32)> = self
+            .extra_attacks_targets
+            .drain()
+            .filter(|(_, count)| *count > 0)
+            .collect();
+        drained.sort_unstable_by_key(|(guid, _)| *guid);
+        drained
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

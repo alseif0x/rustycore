@@ -57,12 +57,31 @@ pub(crate) fn collect_player_melee_swings_on_manager_like_cpp(
             outcome.attacker_unavailable += 1;
             continue;
         };
-        let Some(player) = managed.map().get_typed_player(attacker.player_guid) else {
+        let Some(player) = managed.map_mut().get_typed_player_mut(attacker.player_guid) else {
             outcome.attacker_unavailable += 1;
             continue;
         };
+        let extra_targets = if player.unit().is_alive() {
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .combat
+                .take_extra_attacks_targets_like_cpp()
+        } else {
+            Vec::new()
+        };
         let victim = player.unit().attacking();
         let has_combat = player.unit().subsystems().combat.has_combat();
+
+        // C++ `Unit::Update` (`Unit.cpp:437-449`) drains `extraAttacksTargets`
+        // before `DoMeleeAttackIfReady` runs auto-attack swings.
+        for (target_guid, count) in extra_targets {
+            pending.push(PendingPlayerSwingLikeCpp {
+                attacker: attacker.clone(),
+                victim_guid: target_guid,
+                extra_attack_count: Some(count),
+            });
+        }
 
         // The session used to reconcile its mirror on every combat tick,
         // including the branch that found no victim. Without this the
@@ -93,6 +112,7 @@ pub(crate) fn collect_player_melee_swings_on_manager_like_cpp(
         pending.push(PendingPlayerSwingLikeCpp {
             attacker: attacker.clone(),
             victim_guid,
+            extra_attack_count: None,
         });
     }
     (pending, map_difficulties)
@@ -151,7 +171,10 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         outcome.attacker_unavailable += 1;
         return;
     };
-    if !player.unit().is_alive() || player.unit().attacking() != Some(swing.victim_guid) {
+    if !player.unit().is_alive()
+        || (swing.extra_attack_count.is_none()
+            && player.unit().attacking() != Some(swing.victim_guid))
+    {
         outcome.attacker_unavailable += 1;
         return;
     }
@@ -435,19 +458,34 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         outcome.attacker_unavailable += 1;
         return;
     };
-    let swing_result = super::player_melee_application::take_canonical_player_attack_swings_with_block_like_cpp(
-        player,
-        diff_ms,
-        in_melee_range,
-        facing_target,
-        true,
-        melee_damage_bonus,
-        armor_mitigation,
-        outcome_facts,
-        damage_taken,
-        victim_block_percent,
-        victim_block_crit_pct,
-    );
+    let swing_result = if let Some(extra_count) = swing.extra_attack_count {
+        super::player_melee_application::take_canonical_player_extra_attack_swings_with_block_like_cpp(
+            player,
+            extra_count,
+            true,
+            melee_damage_bonus,
+            armor_mitigation,
+            outcome_facts,
+            damage_taken,
+            victim_block_percent,
+            victim_block_crit_pct,
+        )
+        .map(|swings| (swings, None))
+    } else {
+        super::player_melee_application::take_canonical_player_attack_swings_with_block_like_cpp(
+            player,
+            diff_ms,
+            in_melee_range,
+            facing_target,
+            true,
+            melee_damage_bonus,
+            armor_mitigation,
+            outcome_facts,
+            damage_taken,
+            victim_block_percent,
+            victim_block_crit_pct,
+        )
+    };
     let Some((damages, swing_error_update)) = swing_result else {
         return;
     };

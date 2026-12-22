@@ -1,4 +1,4 @@
-mod spell_state;
+pub(crate) mod spell_state;
 
 pub use spell_state::{
     AREA_FLAG_FREE_FOR_ALL_PVP_LIKE_CPP, RepresentedShapeshiftMutationLikeCpp,

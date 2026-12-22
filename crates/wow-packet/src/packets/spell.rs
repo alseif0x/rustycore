@@ -42,7 +42,8 @@ mod cast_types;
 mod cooldown_and_failed;
 mod resurrection;
 pub use cooldown_and_failed::{
-    CastFailed, ClearCooldowns, CooldownEvent, SpellCooldownEntry, SpellCooldownPkt,
+    CastFailed, ClearCooldowns, CooldownEvent, SetSpellCharges, SpellCooldownEntry,
+    SpellCooldownPkt,
 };
 
 pub use resurrection::ResurrectRequest;

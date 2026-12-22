@@ -305,7 +305,10 @@ async fn spell_modify_charges_effect_restores_consumed_charges_like_cpp() {
     })
     .unwrap();
     assert_eq!(consumed, 1);
-    assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
+    assert_eq!(
+        drain_server_opcodes(&send_rx),
+        vec![ServerOpcodes::SpellGo, ServerOpcodes::SetSpellCharges]
+    );
 }
 #[tokio::test]
 async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() {
