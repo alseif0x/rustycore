@@ -147,24 +147,29 @@ pub(super) fn record_player_spell_cooldowns_like_cpp<H: SpellExecutionHostLikeCp
 
 /// C++ `Player::RewardQuest` (`Player.cpp:14833-14858`): cast `RewardSpell` (or
 /// fallback `RewardDisplaySpell[0..3]`) with `TRIGGERED_FULL_MASK` after the
-/// quest reward commits. Only casts spells present in `SpellStore`, keeping
-/// synthetic quest-reward fixtures untouched.
+/// C++ `Player::RewardQuest` (`Player.cpp:14833-14858`):
+/// casts `RewardSpell` (if > 0) or each non-zero `RewardDisplaySpell` onto the
+/// player after quest reward commits. Selects `questGiver` as caster only when
+/// `questGiver` is a Unit, `QUEST_FLAGS_PLAYER_CAST_COMPLETE` is unset, and
+/// `spellInfo` does not carry `TARGET_UNIT_CASTER` (`1`). Only casts spells
+/// present in `SpellStore`, keeping synthetic quest-reward fixtures untouched.
 pub async fn execute_quest_reward_spells_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     quest: &wow_data::quest::QuestTemplate,
     quest_giver_guid: ObjectGuid,
 ) {
-    let Some(creature_spawn_catalogs) = host.split_spell_state_ref().0.creature_spawns.clone()
-    else {
-        return;
-    };
+    const TARGET_UNIT_CASTER_LIKE_CPP: u32 = 1;
+
     let Some(player_guid) = host.player_guid() else {
         return;
     };
     let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
         return;
     };
+    let default_spawns = wow_world_entities::CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
+    let owned_spawns = host.split_spell_state_ref().0.creature_spawns.clone();
+    let creature_spawn_catalogs = owned_spawns.as_deref().unwrap_or(&default_spawns);
 
     let spell_ids: Vec<i32> = if quest.reward_spell > 0 {
         i32::try_from(quest.reward_spell).into_iter().collect()
@@ -182,28 +187,45 @@ pub async fn execute_quest_reward_spells_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     let player_cast_complete =
         (quest.flags & wow_constants::quest::QUEST_FLAGS_PLAYER_CAST_COMPLETE_LIKE_CPP) != 0;
+    let quest_giver_is_unit =
+        quest_giver_guid.is_any_type_creature() || quest_giver_guid.is_player();
+    let map_difficulty_id = host.core().current_map_difficulty_id_like_cpp();
     for spell_id in spell_ids {
-        if spell_store.get(spell_id).is_none() {
+        let Some(spell_info) = spell_store.get(spell_id) else {
             continue;
-        }
-        let caster_guid = if !player_cast_complete && quest_giver_guid.is_creature() {
-            quest_giver_guid
-        } else {
-            player_guid
         };
+        let has_target_unit_caster = spell_info.effects().iter().any(|effect| {
+            effect.implicit_target_1 == TARGET_UNIT_CASTER_LIKE_CPP
+                || effect.implicit_target_2 == TARGET_UNIT_CASTER_LIKE_CPP
+        });
+        let caster_guid =
+            if !player_cast_complete && quest_giver_is_unit && !has_target_unit_caster {
+                quest_giver_guid
+            } else {
+                player_guid
+            };
         let mut metadata = wow_entities::SpellCastMetadata::default();
         metadata.caster_guid_override = Some(caster_guid);
         metadata.trigger_cast_flags_like_cpp = wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP;
+        if u32::try_from(spell_id)
+            .ok()
+            .is_some_and(|id| spell_store.contains_spell_info_exact_like_cpp(id, map_difficulty_id))
+        {
+            metadata.actual_spell_difficulty_id_like_cpp = Some(map_difficulty_id);
+        }
         let _ =
             crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
                 host,
                 item_guid_generator,
-                creature_spawn_catalogs.as_ref(),
+                creature_spawn_catalogs,
                 spell_id,
                 player_guid,
                 ObjectGuid::EMPTY,
                 wow_packet::packets::spell::SpellCastVisual::default(),
-                wow_packet::packets::spell::SpellTargetData::default(),
+                wow_packet::packets::spell::SpellTargetData {
+                    unit: player_guid,
+                    ..Default::default()
+                },
                 metadata,
             )
             .await;

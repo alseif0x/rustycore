@@ -65,7 +65,7 @@ impl WorldSession {
             )
             .await;
         if rewarded {
-            wow_world_spell::execute_quest_reward_spells_like_cpp(
+            wow_world_application::finish_quest_reward_spells_and_update_like_cpp(
                 self,
                 item_guid_generator,
                 quest,

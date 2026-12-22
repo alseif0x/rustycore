@@ -154,6 +154,10 @@ impl QuestRewardCx<'_> {
         }
     }
 
+    /// Test-fixture observer for `Player::RewardQuest` (`Player.cpp:14833-14858`).
+    /// Live `RewardSpell` and `RewardDisplaySpell` execution runs immediately
+    /// after reward COMMIT through `wow_world_application::finish_quest_reward_spells_and_update_like_cpp`
+    /// -> `wow_world_spell::execute_quest_reward_spells_like_cpp`.
     pub fn record_represented_quest_reward_spell_casts_like_cpp(
         &mut self,
         quest: &wow_data::quest::QuestTemplate,

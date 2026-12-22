@@ -28,6 +28,8 @@ pub struct SessionQuestState {
     represented_quest_objective_conversation_triggers_like_cpp:
         Vec<contracts::RepresentedQuestObjectiveConversationTriggerLikeCpp>,
     movement_visibility_refresh_requests_like_cpp: u32,
+    pending_completed_quest_update_ids_like_cpp: Vec<u32>,
+    pending_auto_rewarded_quests_like_cpp: Vec<(QuestTemplate, wow_core::ObjectGuid)>,
     #[cfg(any(test, feature = "test-fixtures"))]
     fixtures: fixtures::QuestTestFixtureLikeCpp,
 }
@@ -44,9 +46,40 @@ impl SessionQuestState {
             represented_quest_objective_game_event_triggers_like_cpp: Vec::new(),
             represented_quest_objective_conversation_triggers_like_cpp: Vec::new(),
             movement_visibility_refresh_requests_like_cpp: 0,
+            pending_completed_quest_update_ids_like_cpp: Vec::new(),
+            pending_auto_rewarded_quests_like_cpp: Vec::new(),
             #[cfg(any(test, feature = "test-fixtures"))]
             fixtures: fixtures::QuestTestFixtureLikeCpp::default(),
         }
+    }
+
+    pub fn push_pending_completed_quest_update_id_like_cpp(&mut self, quest_id: u32) {
+        if !self
+            .pending_completed_quest_update_ids_like_cpp
+            .contains(&quest_id)
+        {
+            self.pending_completed_quest_update_ids_like_cpp
+                .push(quest_id);
+        }
+    }
+
+    pub fn take_pending_completed_quest_update_ids_like_cpp(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.pending_completed_quest_update_ids_like_cpp)
+    }
+
+    pub fn push_pending_auto_rewarded_quest_like_cpp(
+        &mut self,
+        quest: QuestTemplate,
+        quest_giver_guid: wow_core::ObjectGuid,
+    ) {
+        self.pending_auto_rewarded_quests_like_cpp
+            .push((quest, quest_giver_guid));
+    }
+
+    pub fn take_pending_auto_rewarded_quests_like_cpp(
+        &mut self,
+    ) -> Vec<(QuestTemplate, wow_core::ObjectGuid)> {
+        std::mem::take(&mut self.pending_auto_rewarded_quests_like_cpp)
     }
 
     pub fn min_quest_scaled_xp_ratio_like_cpp(&self) -> u32 {
