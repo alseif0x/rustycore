@@ -366,6 +366,35 @@ impl AuraSubsystem {
         false
     }
 
+    /// C++ `Unit::GetMechanicImmunityMask` (`Unit.cpp:7485-7493`): returns the
+    /// bitmask `(1u64 << mechanic)` across active `SPELL_AURA_MECHANIC_IMMUNITY`
+    /// (`77`) and `SPELL_AURA_MECHANIC_IMMUNITY_MASK` (`147`) auras.
+    pub fn mechanic_immunity_mask_like_cpp(&self) -> u64 {
+        const SPELL_AURA_MECHANIC_IMMUNITY: i32 = 77;
+        const SPELL_AURA_MECHANIC_IMMUNITY_MASK: i32 = 147;
+        let mut mask = 0u64;
+        for aura in self
+            .applied_aura_types
+            .get(&SPELL_AURA_MECHANIC_IMMUNITY)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(&mech) = self.applied_aura_misc_values.get(aura)
+                && let Ok(mech_u32) = u32::try_from(mech)
+                && mech_u32 > 0
+                && mech_u32 < u64::BITS
+            {
+                mask |= 1u64 << mech_u32;
+            }
+        }
+        // `SPELL_AURA_MECHANIC_IMMUNITY_MASK` stores 0-indexed bits `(1 << (mech - 1))`
+        // matching `is_immuned_to_mechanic_like_cpp`; shift left by 1 into C++
+        // `Unit::GetMechanicImmunityMask` `(1 << mech)` bit positions.
+        let raw_mask = self.aura_school_mask_like_cpp(SPELL_AURA_MECHANIC_IMMUNITY_MASK);
+        mask |= u64::from(raw_mask) << 1;
+        mask
+    }
+
     /// C++ `Unit::SpellHealingBonusTaken` percentage multiplier combining
     /// `SPELL_AURA_MOD_HEALING_PCT` (`118`, max-positive * min-negative) and
     /// multiplicative `SPELL_AURA_MOD_HEALING_RECEIVED` (`283`), clamped `>= 0.0`.

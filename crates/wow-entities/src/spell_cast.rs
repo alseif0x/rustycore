@@ -102,6 +102,9 @@ pub struct SpellCastMetadata {
     pub triggered_effect_base_points_override_like_cpp: Option<i32>,
     /// Recursion guard for `SPELL_EFFECT_TRIGGER_SPELL*` chains (#34).
     pub trigger_depth_like_cpp: u8,
+    /// C++ `Spell::m_runesState` (`Spell.cpp:4841, 5486`): Death Knight ready-rune
+    /// bitmask captured immediately prior to `TakePower` / `EffectActivateRune`.
+    pub start_runes_state_like_cpp: Option<u8>,
 }
 
 impl Default for SpellCastMetadata {
@@ -139,6 +142,7 @@ impl Default for SpellCastMetadata {
             proc_chain_length_like_cpp: 0,
             triggered_effect_base_points_override_like_cpp: None,
             trigger_depth_like_cpp: 0,
+            start_runes_state_like_cpp: None,
         }
     }
 }

@@ -158,6 +158,14 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         }
     }
 
+    // Capture C++ `Spell::m_runesState` before `TakePower` / `EffectActivateRune`
+    // so `SendSpellGo` publishes `RemainingRunes { start, count }`.
+    if !is_delayed_impact && metadata.start_runes_state_like_cpp.is_none() {
+        metadata.start_runes_state_like_cpp = host
+            .core()
+            .with_owned_player_like_cpp(crate::player_cast::player_runes_state_mask_like_cpp);
+    }
+
     let represented_focus_object = if is_delayed_impact {
         None
     } else {
@@ -270,6 +278,17 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             0
         };
         metadata.missile_travel_time_ms_like_cpp = travel_time_ms;
+
+        // C++ `Spell::HandleLaunchPhase` (`Spell.cpp:3835`) runs before
+        // `SendSpellGo` (`Spell.cpp:3843`); `Spell::EffectActivateRune` executes
+        // strictly in `SPELL_EFFECT_HANDLE_LAUNCH` (`SpellEffects.cpp:4829`) so
+        // `RemainingRunes.Count` reflects post-activation runes.
+        super::summon_and_world_effects::apply_activate_rune_launch_effects_like_cpp(
+            host,
+            &spell_info,
+            caster_guid,
+            player_guid,
+        );
 
         // Send SMSG_SPELL_GO
         use wow_packet::packets::spell::SpellGoPkt;

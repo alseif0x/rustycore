@@ -424,14 +424,17 @@ pub(super) fn start_channeled_spell_like_cpp<H: SpellExecutionHostLikeCpp>(
         );
     });
 
-    let school_immunities = {
+    let (school_immunities, mechanic_immunities) = {
         let (spell_state, hub) = host.split_spell_state_ref();
-        spell_state.represented_school_immunity_mask_like_cpp(hub) as i32
+        (
+            spell_state.represented_school_immunity_mask_like_cpp(hub) as i32,
+            spell_state.represented_mechanic_immunity_mask_like_cpp(hub, spell_id) as i32,
+        )
     };
-    let interrupt_immunities =
-        (school_immunities != 0).then_some(SpellChannelStartInterruptImmunities {
+    let interrupt_immunities = (school_immunities != 0 || mechanic_immunities != 0)
+        .then_some(SpellChannelStartInterruptImmunities {
             school_immunities,
-            immunities: 0,
+            immunities: mechanic_immunities,
         });
     let pkt = SpellChannelStartPkt {
         caster_guid,

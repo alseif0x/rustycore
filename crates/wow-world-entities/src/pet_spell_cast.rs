@@ -223,6 +223,11 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         }
 
         let difficulty_store = shared.catalogs.difficulty_store().map(AsRef::as_ref);
+        let spell_class_options_store = shared
+            .catalogs
+            .spell_catalogs
+            .spell_class_options_store()
+            .map(AsRef::as_ref);
         let spell_duration_store = shared
             .catalogs
             .spell_catalogs
@@ -443,6 +448,52 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                     };
                     return;
                 };
+
+                // C++ `Unit::SpellDamagePctDone` (`Unit.cpp:6759-6764`):
+                // Warlock Felhunter Shadow Bite (`SPELLFAMILY_WARLOCK` &&
+                // `SpellFamilyFlags[1] & 0x0040_0000`, `IsPet()`) gains +30%
+                // damage per active periodic-damage DoT on the victim cast by
+                // the pet's owner (`victim->GetDoTsByCaster(GetOwnerGUID())`).
+                if damage_amt > 0
+                    && is_warlock_shadow_bite_like_cpp(spell_id, spell_class_options_store)
+                {
+                    let owner_guid = managed
+                        .map()
+                        .get_typed_pet(pet_guid)
+                        .map(|pet| pet.owner_guid())
+                        .filter(|guid| !guid.is_empty())
+                        .unwrap_or(player_guid);
+                    let victim_dots = if target_guid.is_creature() {
+                        managed
+                            .map()
+                            .get_typed_creature(target_guid)
+                            .map_or(0, |c| {
+                                unit_dots_by_caster_like_cpp(
+                                    &c.unit().subsystems().auras,
+                                    owner_guid,
+                                    spell_store,
+                                )
+                            })
+                    } else if target_guid.is_player() {
+                        managed
+                            .map()
+                            .get_typed_player(target_guid)
+                            .map_or(0, |p| {
+                                unit_dots_by_caster_like_cpp(
+                                    &p.unit().subsystems().auras,
+                                    owner_guid,
+                                    spell_store,
+                                )
+                            })
+                    } else {
+                        0
+                    };
+                    if victim_dots > 0 {
+                        let pct = 100_u64.saturating_add(30_u64.saturating_mul(u64::from(victim_dots)));
+                        damage_amt = (u64::from(damage_amt).saturating_mul(pct) / 100)
+                            .min(u64::from(u32::MAX)) as u32;
+                    }
+                }
 
                 // Mutate pet: deduct power, start CD/GCD, and for `ACT_*` auto-turn & engage target.
                 if let Some(pet) = managed.map_mut().get_typed_pet_mut(pet_guid) {
@@ -761,4 +812,81 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
             }
         }
     }
+}
+
+/// C++ `SPELLFAMILY_WARLOCK` (`5`) + `SpellFamilyFlags[1] & 0x0040_0000`
+/// (`Unit.cpp:6759-6764`) identifying Felhunter Shadow Bite, with fallback to
+/// canonical WotLK Shadow Bite spell IDs when `SpellClassOptionsStore` lacks
+/// an entry for `spell_id`.
+fn is_warlock_shadow_bite_like_cpp(
+    spell_id: u32,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+) -> bool {
+    const SPELLFAMILY_WARLOCK_LIKE_CPP: u8 = 5;
+    const SHADOW_BITE_FAMILY_FLAG1_LIKE_CPP: u32 = 0x0040_0000;
+    if let Some(opts) = class_options.and_then(|store| store.entry_for_spell_like_cpp(spell_id)) {
+        return opts.spell_class_set == SPELLFAMILY_WARLOCK_LIKE_CPP
+            && (opts.spell_class_mask[1] & SHADOW_BITE_FAMILY_FLAG1_LIKE_CPP) != 0;
+    }
+    matches!(spell_id, 54049 | 54050 | 54051 | 54052 | 54053)
+}
+
+/// C++ `Unit::GetDoTsByCaster(ObjectGuid casterGUID)` (`Unit.cpp:4795-4816`):
+/// counts active `SPELL_AURA_PERIODIC_DAMAGE` (`3`) and
+/// `SPELL_AURA_PERIODIC_DAMAGE_PERCENT` (`89`) effects on `auras` cast by
+/// `caster_guid`, deduplicated across `applied_aura_types` and DB2-backed
+/// `runtime_applications_like_cpp()`.
+fn unit_dots_by_caster_like_cpp(
+    auras: &wow_entities::AuraSubsystem,
+    caster_guid: ObjectGuid,
+    spell_store: &wow_data::SpellStore,
+) -> u32 {
+    const DOT_AURA_TYPES_LIKE_CPP: [i32; 2] = [
+        wow_data::spell::aura_types::SPELL_AURA_PERIODIC_DAMAGE,
+        wow_data::spell::aura_types::SPELL_AURA_PERIODIC_DAMAGE_PERCENT,
+    ];
+    let mut dots = 0_u32;
+    let mut seen_slots: Vec<(u8, u32)> = Vec::new();
+    for aura_type in DOT_AURA_TYPES_LIKE_CPP {
+        for applied in auras
+            .applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+        {
+            if applied.caster_guid == caster_guid {
+                dots = dots.saturating_add(1);
+                seen_slots.push((applied.slot, applied.spell_id));
+            }
+        }
+    }
+    for (&slot, app) in auras.runtime_applications_like_cpp() {
+        if app.caster_guid != caster_guid {
+            continue;
+        }
+        let Ok(spell_id_u32) = u32::try_from(app.spell_id) else {
+            continue;
+        };
+        if seen_slots.contains(&(slot, spell_id_u32)) {
+            continue;
+        }
+        let Some(spell) = spell_store.get(app.spell_id) else {
+            continue;
+        };
+        for effect in spell.effects() {
+            if !DOT_AURA_TYPES_LIKE_CPP.contains(&effect.effect_aura) {
+                continue;
+            }
+            if app.effect_mask != 0 {
+                let Some(bit) = 1_u32.checked_shl(effect.effect_index) else {
+                    continue;
+                };
+                if app.effect_mask & bit == 0 {
+                    continue;
+                }
+            }
+            dots = dots.saturating_add(1);
+        }
+    }
+    dots
 }

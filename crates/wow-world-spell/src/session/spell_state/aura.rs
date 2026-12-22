@@ -172,6 +172,147 @@ impl SessionSpellState {
             .is_some_and(|bit| mask & bit != 0)
     }
 
+    /// C++ `Unit::HasAuraState(flag, spellProto, caster)` (`Unit.cpp:5927-5950`):
+    /// short-circuits to `true` when the caster carries an active
+    /// `SPELL_AURA_ABILITY_IGNORE_AURASTATE` (`262`) aura whose `SpellClassOptions`
+    /// affect `spell_id` (`Unit::HasAuraTypeWithAffectMask`).
+    pub fn represented_has_aura_state_for_spell_like_cpp(
+        &self,
+        hub: HubRef<'_>,
+        aura_state: u32,
+        spell_id: i32,
+    ) -> bool {
+        if self.represented_has_aura_type_with_affect_mask_like_cpp(
+            hub,
+            wow_data::spell::aura_types::SPELL_AURA_ABILITY_IGNORE_AURASTATE,
+            spell_id,
+        ) {
+            return true;
+        }
+        self.represented_has_aura_state_like_cpp(hub, aura_state)
+    }
+
+    /// C++ `Unit::HasAuraTypeWithAffectMask(auraType, affectedSpell)`
+    /// (`Unit.cpp:4671-4678`, `SpellAuraEffects.cpp:1112-1122`,
+    /// `SpellInfo.cpp:1770-1782`).
+    ///
+    /// Matches both `runtime_applications_like_cpp()` and `applied_aura_types`
+    /// against `SpellInfo::IsAffected(source_family, effect_spell_class_mask)`.
+    pub fn represented_has_aura_type_with_affect_mask_like_cpp(
+        &self,
+        hub: HubRef<'_>,
+        aura_type: i32,
+        affected_spell_id: i32,
+    ) -> bool {
+        let Ok(target_spell_id_u32) = u32::try_from(affected_spell_id) else {
+            return false;
+        };
+        let spell_store = hub
+            .config
+            .creature_aggro_config_like_cpp
+            .spell_store
+            .as_deref()
+            .or_else(|| hub.catalogs.spell_store().map(AsRef::as_ref));
+        let class_options = hub.catalogs.spell_catalogs.spell_class_options_store();
+        let target_opts = class_options
+            .and_then(|co| co.entry_for_spell_like_cpp(target_spell_id_u32));
+        let target_family = target_opts.map_or(0, |o| o.spell_class_set);
+        let target_mask = target_opts.map_or([0_u32; 4], |o| o.spell_class_mask);
+
+        let effect_affects_target = |source_spell_id: u32, effect_mask: [u32; 4]| -> bool {
+            let source_family = class_options
+                .and_then(|co| co.entry_for_spell_like_cpp(source_spell_id))
+                .map_or(0, |o| o.spell_class_set);
+            if source_family == 0 {
+                return true;
+            }
+            if source_family != target_family {
+                return false;
+            }
+            if effect_mask != [0, 0, 0, 0]
+                && !effect_mask
+                    .iter()
+                    .zip(target_mask.iter())
+                    .any(|(src, tgt)| *src & *tgt != 0)
+            {
+                return false;
+            }
+            true
+        };
+
+        hub.core
+            .canonical_player_snapshot_like_cpp(|player| {
+                let auras = &player.unit().subsystems().auras;
+                if let Some(store) = spell_store {
+                    for aura in auras.runtime_applications_like_cpp().values() {
+                        let Ok(source_id) = u32::try_from(aura.spell_id) else {
+                            continue;
+                        };
+                        let Some(source_spell) = store.get(aura.spell_id) else {
+                            continue;
+                        };
+                        for effect in source_spell.effects() {
+                            if effect.effect_aura != aura_type {
+                                continue;
+                            }
+                            if aura.effect_mask != 0 {
+                                let Some(bit) = 1_u32.checked_shl(effect.effect_index) else {
+                                    continue;
+                                };
+                                if aura.effect_mask & bit == 0 {
+                                    continue;
+                                }
+                            }
+                            if effect_affects_target(source_id, effect.effect_spell_class_mask) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                for applied in auras
+                    .applied_aura_types
+                    .get(&aura_type)
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(store) = spell_store
+                        && let Ok(source_id_i32) = i32::try_from(applied.spell_id)
+                        && let Some(source_spell) = store.get(source_id_i32)
+                    {
+                        let mut matched_effect = false;
+                        for effect in source_spell.effects() {
+                            if effect.effect_aura != aura_type {
+                                continue;
+                            }
+                            matched_effect = true;
+                            if applied.effect_mask != 0 {
+                                let Some(bit) = 1_u32.checked_shl(effect.effect_index) else {
+                                    continue;
+                                };
+                                if applied.effect_mask & bit == 0 {
+                                    continue;
+                                }
+                            }
+                            if effect_affects_target(
+                                applied.spell_id,
+                                effect.effect_spell_class_mask,
+                            ) {
+                                return true;
+                            }
+                        }
+                        if matched_effect {
+                            continue;
+                        }
+                    }
+                    if effect_affects_target(applied.spell_id, [0, 0, 0, 0]) {
+                        return true;
+                    }
+                }
+                false
+            })
+            .unwrap_or(false)
+    }
+
     /// C++ `Unit::m_unitData->AuraState` for the canonical session player: the
     /// aura subsystem includes the health bits maintained by `Unit::Update`.
     ///

@@ -36,8 +36,6 @@ use super::SpellExecutionHostLikeCpp;
 const CLASS_HUNTER_LIKE_CPP: u8 = 3;
 /// C++ `CLASS_DEATH_KNIGHT` (`SharedDefines.h`).
 const CLASS_DEATH_KNIGHT_LIKE_CPP: u8 = 6;
-/// C++ `POWER_RUNES` (`SharedDefines.h`).
-const POWER_RUNES_INDEX_LIKE_CPP: usize = 5;
 /// C++ `QUEST_STATUS_INCOMPLETE` (`QuestDef.h`).
 const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
 /// C++ `GO_FLAG_LOCKED` (`SharedDefines.h`).
@@ -121,6 +119,43 @@ pub fn take_triggered_spell_events_like_cpp() -> Vec<TriggeredSpellEventLikeCpp>
         .lock()
         .map(|mut events| std::mem::take(&mut *events))
         .unwrap_or_default()
+}
+
+/// C++ `Spell::EffectActivateRune` (`SpellEffects.cpp:4827-4865`): executes in
+/// `SPELL_EFFECT_HANDLE_LAUNCH` before `Spell::SendSpellGo` so `RemainingRunes.Count`
+/// reports the activated rune mask.
+pub(super) fn apply_activate_rune_launch_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    spell_info: &wow_data::SpellInfo,
+    caster_guid: ObjectGuid,
+    player_guid: ObjectGuid,
+) {
+    if caster_guid != player_guid {
+        return;
+    }
+    let mut total_count = 0_i32;
+    for effect in spell_info.effects() {
+        if effect.effect == effect_types::SPELL_EFFECT_ACTIVATE_RUNE {
+            total_count = total_count.saturating_add(effect.effect_base_points.max(1));
+        }
+    }
+    if total_count == 0 && spell_info.effect_type == effect_types::SPELL_EFFECT_ACTIVATE_RUNE {
+        total_count = spell_info.effect_base_points.max(1);
+    }
+    if total_count == 0 {
+        return;
+    }
+    let _ = host.core().mutate_canonical_player_like_cpp(|player| {
+        if player.unit().data().class_id != CLASS_DEATH_KNIGHT_LIKE_CPP {
+            return;
+        }
+        let max_runes = player.get_max_power(PowerType::Runes);
+        let cur_runes = player.get_power(PowerType::Runes);
+        if max_runes > 0 {
+            let next = cur_runes.saturating_add(total_count).min(max_runes);
+            player.unit_mut().set_power(PowerType::Runes, next);
+        }
+    });
 }
 
 /// Returns whether `effect` is handled by the Wave P2.28 summon/object/world dispatcher.
@@ -537,21 +572,8 @@ pub(super) fn dispatch_summon_or_world_effect_like_cpp<H: SpellExecutionHostLike
             register_redirect_threat_like_cpp(caster_guid, spell_id, target_guid, pct);
         }
         effect_types::SPELL_EFFECT_ACTIVATE_RUNE => {
-            if caster_guid != player_guid {
-                return;
-            }
-            let count = base_points.max(1);
-            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
-                if player.unit().data().class_id != CLASS_DEATH_KNIGHT_LIKE_CPP {
-                    return;
-                }
-                let max_runes = player.unit().data().max_power[POWER_RUNES_INDEX_LIKE_CPP];
-                let cur_runes = player.unit().data().power[POWER_RUNES_INDEX_LIKE_CPP];
-                if max_runes > 0 {
-                    let next = cur_runes.saturating_add(count).min(max_runes);
-                    player.unit_mut().set_power(PowerType::Runes, next);
-                }
-            });
+            // Executed in pre-Go `apply_activate_rune_launch_effects_like_cpp`
+            // matching C++ `SPELL_EFFECT_HANDLE_LAUNCH` (`SpellEffects.cpp:4829`).
         }
         effect_types::SPELL_EFFECT_SEND_EVENT => {
             if misc_value_1 <= 0 {
