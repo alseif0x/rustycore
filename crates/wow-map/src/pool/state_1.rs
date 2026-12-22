@@ -864,3 +864,35 @@ pub struct PoolGroupLikeCpp {
     pub(super) explicitly_chanced: Vec<PoolObjectLikeCpp>,
     pub(super) equal_chanced: Vec<PoolObjectLikeCpp>,
 }
+
+/// Live C++ `rand_chance()` explicit pool roll in `[0.0, 100.0)`
+/// (`PoolMgr.cpp:307`, `Random.cpp`).
+#[must_use]
+pub fn pool_explicit_roll_like_cpp(_kind: PoolMemberKindLikeCpp, _pool_id: u32) -> f32 {
+    use rand::Rng;
+    rand::thread_rng().gen_range(0.0_f32..100.0_f32)
+}
+
+/// Live C++ `Trinity::Containers::RandomResize(rolledObjects, count)` equal-chanced
+/// pool index selection (`PoolMgr.cpp:329`).
+#[must_use]
+pub fn pool_choose_equal_indices_like_cpp(
+    candidates: &[PoolObjectLikeCpp],
+    count: usize,
+) -> Vec<usize> {
+    use rand::seq::SliceRandom;
+    let take = count.min(candidates.len());
+    let mut indices: Vec<usize> = (0..candidates.len()).collect();
+    if take < indices.len() {
+        indices.shuffle(&mut rand::thread_rng());
+        indices.truncate(take);
+    }
+    indices
+}
+
+/// Live C++ `urand(5, 15)` linked-respawn reschedule jitter (`Map.cpp:2018`).
+#[must_use]
+pub fn linked_respawn_jitter_secs_like_cpp() -> u32 {
+    use rand::Rng;
+    rand::thread_rng().gen_range(5..=15)
+}

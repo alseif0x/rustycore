@@ -481,8 +481,8 @@ pub(crate) fn install_canonical_spawn_group_initializer_like_cpp(
 
         let pool_init_report = managed_map.map_mut().init_pools_for_map_like_cpp(
             canonical_spawn_metadata.pool_mgr_like_cpp(),
-            |_kind, _pool_id| 0.0,
-            |_candidates, count| (0..count).collect(),
+            wow_map::pool_explicit_roll_like_cpp,
+            wow_map::pool_choose_equal_indices_like_cpp,
         );
         if pool_init_report.attempted() > 0 || pool_init_report.error_count() > 0 {
             debug!(

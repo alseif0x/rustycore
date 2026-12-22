@@ -15,6 +15,7 @@ use super::super::map_tick::{
     continue_map_recovery_prelude, player_recovery_pass_maps, prepare_map_recovery_prelude,
 };
 use super::super::{deferred_visibility, map_session_pass, world_session_pass};
+#[allow(unused_imports)]
 use super::{
     CanonicalGameEventSchedulerLikeCpp, CanonicalRespawnConditionSchedulerLikeCpp,
     LoadedGridCreatureRespawnCachesLikeCpp, PlayerRegistry, RespawnDbMutationAckLikeCpp,
@@ -972,11 +973,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         );
                         break;
                     };
-                    let outcome = canonical_spawn_metadata.update_game_events_like_cpp(
-                        current_time_secs,
-                        true,
-                        represented_game_event_world_conditions_met_like_cpp,
-                    );
+                    let outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, true);
                     game_event_scheduler
                         .set_interval_and_reset(event_now, outcome.next_update_delay_millis);
                     let db_bridge_summary =
@@ -1017,15 +1014,10 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         break;
                     };
                     let summary = consume_game_event_live_update_side_effects_like_cpp(
-                        &mut manager,
-                        &mut canonical_spawn_metadata,
-                        &loaded_grid_creature_respawn_caches,
-                        Some(battlemaster_list_store.as_ref()),
-                        Some(&mut world_state_mgr),
+                        &mut manager, &mut canonical_spawn_metadata, &loaded_grid_creature_respawn_caches,
+                        Some(battlemaster_list_store.as_ref()), Some(&mut world_state_mgr),
                         Some(player_registry.as_ref()),
-                        &active_event_ids,
-                        &game_event_outcome,
-                        false,
+                        &active_event_ids, &game_event_outcome, game_event_scheduler.config_event_announce_like_cpp(),
                     );
                     creature_module_events.extend(manager.drain_creature_lifecycle_events_like_cpp());
                     summary

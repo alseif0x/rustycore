@@ -2,29 +2,18 @@ use super::super::*;
 use wow_persistence::GameEventPersistencePortLikeCpp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct CanonicalGameEventSchedulerLikeCpp {
-    next_check: Instant,
-}
+pub(crate) struct CanonicalGameEventSchedulerLikeCpp { next_check: Instant, config_event_announce: bool }
 
 impl CanonicalGameEventSchedulerLikeCpp {
     pub(crate) fn start_system(now: Instant, next_delay_ms: u64) -> Self {
-        let delay_ms = clamp_game_event_delay_ms_like_cpp(next_delay_ms).max(1);
-        Self {
-            next_check: now + Duration::from_millis(u64::from(delay_ms)),
-        }
+        Self { next_check: now + Duration::from_millis(u64::from(clamp_game_event_delay_ms_like_cpp(next_delay_ms).max(1))), config_event_announce: false }
     }
-
-    // World time still elapses when the coordinator cannot admit a map tick.
-    pub(crate) fn is_due(&self, now: Instant) -> bool {
-        now >= self.next_check
-    }
-
-    pub(crate) fn due_lag(&self, now: Instant) -> Duration {
-        now.saturating_duration_since(self.next_check)
-    }
-
+    pub(crate) fn with_event_announce_like_cpp(mut self, enabled: bool) -> Self { self.config_event_announce = enabled; self }
+    pub(crate) fn config_event_announce_like_cpp(&self) -> bool { self.config_event_announce }
+    pub(crate) fn is_due(&self, now: Instant) -> bool { now >= self.next_check }
+    pub(crate) fn due_lag(&self, now: Instant) -> Duration { now.saturating_duration_since(self.next_check) }
     pub(crate) fn set_interval_and_reset(&mut self, now: Instant, next_delay_ms: u64) {
-        *self = Self::start_system(now, next_delay_ms);
+        self.next_check = now + Duration::from_millis(u64::from(clamp_game_event_delay_ms_like_cpp(next_delay_ms).max(1)));
     }
 }
 
@@ -118,6 +107,5 @@ pub(crate) async fn run_game_event_quest_complete_processor_like_cpp(
     }
 }
 
-pub(crate) fn represented_game_event_world_conditions_met_like_cpp(_event_id: u16) -> bool {
-    false
-}
+#[allow(dead_code)]
+pub(crate) fn represented_game_event_world_conditions_met_like_cpp(_event_id: u16) -> bool { false }

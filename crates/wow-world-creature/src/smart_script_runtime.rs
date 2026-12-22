@@ -213,6 +213,28 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
             .insert(key, SmartScriptRuntime::new(rows, seed));
         self.runtimes.get_mut(&key).map(|rt| (rt, true))
     }
+
+    /// Ensure a GameObject has an initialized `SmartScriptRuntime` if the store
+    /// defines scripts for its `-spawn_id` or `entry`.
+    pub(crate) fn ensure_gameobject_runtime(
+        &mut self,
+        key: (u16, u32, ObjectGuid),
+        entry: u32,
+        spawn_id: u64,
+        store: &SmartScriptStore,
+    ) -> Option<(&mut SmartScriptRuntime, bool)> {
+        if self.runtimes.contains_key(&key) {
+            return self.runtimes.get_mut(&key).map(|rt| (rt, false));
+        }
+        let rows = store.get_script_for_gameobject(entry, spawn_id);
+        if rows.is_empty() {
+            return None;
+        }
+        let seed = Self::seed_for(key.2, entry, spawn_id);
+        self.runtimes
+            .insert(key, SmartScriptRuntime::new(rows, seed));
+        self.runtimes.get_mut(&key).map(|rt| (rt, true))
+    }
 }
 
 /// Deferred spell cast emitted by a creature's SmartAI script during a tick.
@@ -266,6 +288,9 @@ pub struct SmartScriptTickSummaryLikeCpp {
     pub pending_player_actions:
         Vec<crate::smart_script_go_and_world_actions::SmartScriptPendingPlayerActionLikeCpp>,
     pub pending_spawn_group_actions: Vec<SmartScriptSpawnGroupActionLikeCpp>,
+    /// Deferred `SMART_ACTION_GAME_EVENT_START` (`112`) / `STOP` (`111`) requests
+    /// drained outside `MapManager` and `smart_runtime_state` locks (`SmartScript.cpp:2029-2050`).
+    pub pending_game_event_controls: Vec<(bool, u16)>,
     /// Deduplicated `(map_id, instance_id)` maps needing coalesced visibility refresh outside locks.
     pub visibility_dirty_maps: Vec<(u16, u32)>,
     /// Deferred `ConversationScript` `OnConversationCreate`/`Start` events dispatched strictly
@@ -931,6 +956,15 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
     }
 
     summary.packets_delivered = deliver_creature_text_packets_like_cpp(&deliveries, registry);
+    if !summary.pending_game_event_controls.is_empty()
+        && let Some(hook) = catalogs.game_event_control_hook.as_deref()
+    {
+        for &(start, event_id) in &summary.pending_game_event_controls {
+            if hook(start, event_id) {
+                summary.state_mutations += 1;
+            }
+        }
+    }
     if !summary.pending_conversation_script_events.is_empty() {
         let conv_registry = wow_world_core::session::global_conversation_script_registry_like_cpp();
         for ev in &summary.pending_conversation_script_events {

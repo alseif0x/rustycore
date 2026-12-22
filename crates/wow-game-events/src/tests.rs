@@ -192,3 +192,68 @@ fn quest_relations_vendor_cache_and_npc_flags_activate_and_clean_up() {
     assert_eq!(mgr.game_event_npc_flag_mask_like_cpp(10, &[1]), 0x80);
     assert_eq!(mgr.game_event_npc_flag_mask_like_cpp(10, &[]), 0);
 }
+
+#[test]
+fn update_game_events_with_catalog_conditions_evaluates_real_thresholds_like_cpp() {
+    let mut mgr = GameEventMgrLikeCpp::default();
+    let mut unmet_conditions = BTreeMap::new();
+    unmet_conditions.insert(
+        1,
+        GameEventConditionLikeCpp {
+            req_num: 10.0,
+            done: 4.0,
+            max_world_state: 0,
+            done_world_state: 0,
+        },
+    );
+    let mut met_conditions = BTreeMap::new();
+    met_conditions.insert(
+        2,
+        GameEventConditionLikeCpp {
+            req_num: 5.0,
+            done: 5.0,
+            max_world_state: 0,
+            done_world_state: 0,
+        },
+    );
+
+    let unmet_event = GameEventDataLikeCpp {
+        event_id: 1,
+        start: 0,
+        end: u64::MAX,
+        length: 30,
+        state_raw: GameEventStateLikeCpp::WorldConditions as u8,
+        conditions: unmet_conditions,
+        ..GameEventDataLikeCpp::default()
+    };
+    let met_event = GameEventDataLikeCpp {
+        event_id: 2,
+        start: 0,
+        end: u64::MAX,
+        length: 10,
+        state_raw: GameEventStateLikeCpp::WorldConditions as u8,
+        conditions: met_conditions,
+        ..GameEventDataLikeCpp::default()
+    };
+    mgr.set_game_events_like_cpp(
+        GameEventDataStoreLikeCpp::from_game_event_max_entry_like_cpp(Some(2))
+            .with_event_like_cpp(unmet_event)
+            .with_event_like_cpp(met_event),
+    );
+
+    assert!(!mgr.are_world_event_conditions_met_like_cpp(1));
+    assert!(mgr.are_world_event_conditions_met_like_cpp(2));
+    assert!(!mgr.are_world_event_conditions_met_like_cpp(99));
+
+    let outcome = mgr.update_game_events_with_catalog_conditions_like_cpp(1_000, true);
+    // Unmet event stays in WorldConditions; met event advances to WorldNextPhase with next_start = 1000 + 10*60.
+    assert_eq!(
+        mgr.game_event_like_cpp(1).unwrap().state_raw,
+        GameEventStateLikeCpp::WorldConditions as u8
+    );
+    let advanced = mgr.game_event_like_cpp(2).unwrap();
+    assert_eq!(advanced.state_raw, GameEventStateLikeCpp::WorldNextPhase as u8);
+    assert_eq!(advanced.next_start, 1_600);
+    assert_eq!(outcome.world_conditions_save_requested.len(), 1);
+    assert_eq!(outcome.world_conditions_save_requested[0].event_id, 2);
+}

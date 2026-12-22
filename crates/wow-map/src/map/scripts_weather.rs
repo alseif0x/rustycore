@@ -253,46 +253,38 @@ where
         summary
     }
 
-    /// Count exact typed in-world Creature/GameObject candidates for represented
-    /// C++ `GameEventMgr::RunSmartAIScripts` evidence.
-    ///
-    /// This intentionally reads only canonical `Map::entity_world`. Generic
-    /// fallback records are ignored because C++ uses typed object stores. Transport
-    /// records are also ignored even though they can expose a GameObject view; the
-    /// C++ hook worker's switch has no transport branch in this slice.
-    pub fn game_event_smart_ai_script_candidates_like_cpp(
-        &self,
-    ) -> GameEventSmartAiScriptCandidateSummaryLikeCpp {
-        let mut summary = GameEventSmartAiScriptCandidateSummaryLikeCpp {
-            maps_visited: 1,
-            ..GameEventSmartAiScriptCandidateSummaryLikeCpp::default()
-        };
-
-        for record in self.entity_world.values() {
+    /// Snapshot exact typed in-world Creature and GameObject GUIDs on this map
+    /// for C++ `GameEventMgr::RunSmartAIScripts` (`GameEventMgr.cpp:1618-1655`).
+    pub fn game_event_smart_ai_target_guids_like_cpp(&self) -> (Vec<ObjectGuid>, Vec<ObjectGuid>) {
+        let (mut creatures, mut gameobjects) = (Vec::new(), Vec::new());
+        for (&guid, record) in self.entity_world.iter() {
             match record.kind() {
-                AccessorObjectKind::Creature => {
-                    if record
-                        .creature()
-                        .is_some_and(|creature| creature.unit().world().object().is_in_world())
-                    {
-                        summary.in_world_creature_candidates += 1;
-                        summary.creature_ai_enabled_unrepresented += 1;
-                        summary.script_dispatch_unrepresented += 1;
-                    }
+                AccessorObjectKind::Creature
+                    if record.creature().is_some_and(|c| c.unit().world().object().is_in_world()) =>
+                {
+                    creatures.push(guid);
                 }
-                AccessorObjectKind::GameObject => {
-                    if record
-                        .game_object()
-                        .is_some_and(|game_object| game_object.world().object().is_in_world())
-                    {
-                        summary.in_world_gameobject_candidates += 1;
-                        summary.script_dispatch_unrepresented += 1;
-                    }
+                AccessorObjectKind::GameObject
+                    if record.game_object().is_some_and(|g| g.world().object().is_in_world()) =>
+                {
+                    gameobjects.push(guid);
                 }
                 _ => {}
             }
         }
+        (creatures, gameobjects)
+    }
 
-        summary
+    pub fn game_event_smart_ai_script_candidates_like_cpp(
+        &self,
+    ) -> GameEventSmartAiScriptCandidateSummaryLikeCpp {
+        let (creatures, gameobjects) = self.game_event_smart_ai_target_guids_like_cpp();
+        GameEventSmartAiScriptCandidateSummaryLikeCpp {
+            maps_visited: 1,
+            in_world_creature_candidates: creatures.len(),
+            in_world_gameobject_candidates: gameobjects.len(),
+            creature_ai_enabled_unrepresented: creatures.len(),
+            script_dispatch_unrepresented: creatures.len() + gameobjects.len(),
+        }
     }
 }

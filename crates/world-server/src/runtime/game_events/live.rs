@@ -781,22 +781,25 @@ pub(crate) fn game_event_update_quests_like_cpp(
 }
 
 pub(crate) fn game_event_run_smart_ai_scripts_like_cpp(
-    manager: &wow_map::MapManager,
-    _event_id: u16,
-    _activate: bool,
+    manager: &mut wow_map::MapManager,
+    event_id: u16,
+    activate: bool,
 ) -> GameEventLiveUpdateSideEffectSummaryLikeCpp {
     let mut summary = GameEventLiveUpdateSideEffectSummaryLikeCpp::default();
+    if let Some(catalogs) = wow_world::session::live_creature_text_catalogs_like_cpp() {
+        let d = wow_world::session::dispatch_game_event_smart_ai_scripts_like_cpp(manager, event_id, activate, catalogs, None);
+        summary.run_smart_ai_maps_visited += d.maps_visited;
+        summary.run_smart_ai_creature_candidates += d.creature_candidates;
+        summary.run_smart_ai_gameobject_candidates += d.gameobject_candidates;
+        return summary;
+    }
     manager.do_for_all_maps(|managed_map| {
-        let candidates = managed_map
-            .map()
-            .game_event_smart_ai_script_candidates_like_cpp();
+        let candidates = managed_map.map().game_event_smart_ai_script_candidates_like_cpp();
         summary.run_smart_ai_maps_visited += candidates.maps_visited;
         summary.run_smart_ai_creature_candidates += candidates.in_world_creature_candidates;
         summary.run_smart_ai_gameobject_candidates += candidates.in_world_gameobject_candidates;
-        summary.run_smart_ai_creature_ai_enabled_unrepresented +=
-            candidates.creature_ai_enabled_unrepresented;
-        summary.run_smart_ai_script_dispatch_unrepresented +=
-            candidates.script_dispatch_unrepresented;
+        summary.run_smart_ai_creature_ai_enabled_unrepresented += candidates.creature_ai_enabled_unrepresented;
+        summary.run_smart_ai_script_dispatch_unrepresented += candidates.script_dispatch_unrepresented;
     });
     summary
 }

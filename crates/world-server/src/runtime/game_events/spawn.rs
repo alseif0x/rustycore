@@ -291,8 +291,8 @@ pub(crate) fn game_event_spawn_pools_like_cpp(
                     pool_mgr,
                     pool_id,
                     canonical_spawn_metadata.spawn_store(),
-                    |_kind, _pool_id| 0.0,
-                    |_candidates, count| (0..count).collect(),
+                    wow_map::pool_explicit_roll_like_cpp,
+                    wow_map::pool_choose_equal_indices_like_cpp,
                     |map, object_type, spawn_id| match object_type {
                         wow_map::SpawnObjectType::Creature => {
                             build_loaded_grid_creature_spawn_group_spawn_record_like_cpp(

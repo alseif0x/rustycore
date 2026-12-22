@@ -91,14 +91,30 @@ pub enum SmartScriptPendingPlayerActionLikeCpp {
     },
 }
 
+fn source_object_pos_like_cpp(map: &wow_map::Map, guid: ObjectGuid) -> Position {
+    if let Some(c) = map.get_typed_creature(guid) {
+        return c.position();
+    }
+    if let Some(go) = map.get_typed_game_object(guid) {
+        return go.world().position();
+    }
+    Position::new(0.0, 0.0, 0.0, 0.0)
+}
+
 /// Resolve target GameObject GUIDs on `map` from a SmartAI `SmartTargetSpec`.
 pub(crate) fn resolve_gameobject_targets_like_cpp(
     map: &wow_map::Map,
+    source_guid: ObjectGuid,
     source_pos: Position,
     target: &SmartTargetSpec,
 ) -> Vec<ObjectGuid> {
     let mut out = Vec::new();
     match target.target_type {
+        SmartTargetType::Self_ | SmartTargetType::None => {
+            if source_guid.is_game_object() {
+                out.push(source_guid);
+            }
+        }
         SmartTargetType::Stored => {
             for &g in &target.stored {
                 if g.is_game_object() && !out.contains(&g) {
@@ -321,10 +337,7 @@ pub(crate) fn resolve_world_object_targets_like_cpp(
     target: &SmartTargetSpec,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
 ) -> Vec<ObjectGuid> {
-    let source_pos = || {
-        map.get_typed_creature(source_guid)
-            .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position())
-    };
+    let source_pos = || source_object_pos_like_cpp(map, source_guid);
     if matches!(
         target.target_type,
         SmartTargetType::ClosestGameObject
@@ -332,7 +345,7 @@ pub(crate) fn resolve_world_object_targets_like_cpp(
             | SmartTargetType::GameObjectRange
             | SmartTargetType::GameObjectDistance
     ) {
-        resolve_gameobject_targets_like_cpp(map, source_pos(), target)
+        resolve_gameobject_targets_like_cpp(map, source_guid, source_pos(), target)
     } else if matches!(
         target.target_type,
         SmartTargetType::ClosestCreature
@@ -471,11 +484,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             else {
                 return None;
             };
-            let source_pos = map_entry
-                .map()
-                .get_typed_creature(guid)
-                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 if map_entry
@@ -503,11 +513,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             else {
                 return None;
             };
-            let source_pos = map_entry
-                .map()
-                .get_typed_creature(guid)
-                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             for go_guid in go_guids {
                 if map_entry
                     .map_mut()
@@ -524,11 +531,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
             };
-            let source_pos = map_entry
-                .map()
-                .get_typed_creature(guid)
-                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 // C++ SmartScript.cpp:714-715: SetLootState(GO_READY); UseDoorOrButton(0, false, unit);
@@ -559,11 +563,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
             };
-            let source_pos = map_entry
-                .map()
-                .get_typed_creature(guid)
-                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 let needs_reset = map_entry
@@ -848,11 +849,8 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                 return None;
             };
-            let source_pos = map_entry
-                .map()
-                .get_typed_creature(guid)
-                .map_or(Position::new(0.0, 0.0, 0.0, 0.0), |c| c.position());
-            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), source_pos, &target);
+            let source_pos = source_object_pos_like_cpp(map_entry.map(), guid);
+            let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
                 if let Some(go) = map_entry.map_mut().get_typed_game_object_mut(go_guid)

@@ -733,6 +733,20 @@ impl GameEventDataStoreLikeCpp {
         }
     }
 
+    /// Read-only predicate matching the condition loop of C++
+    /// `GameEventMgr::CheckOneGameEventConditions` (`GameEventMgr.cpp:1573-1578`).
+    /// Returns `true` iff the event exists and every condition has `done >= req_num`.
+    #[must_use]
+    pub fn are_world_event_conditions_met_like_cpp(&self, event_id: u16) -> bool {
+        let Some(event) = self.event_like_cpp(event_id) else {
+            return false;
+        };
+        event
+            .conditions
+            .values()
+            .all(|condition| condition.done >= condition.req_num)
+    }
+
     pub fn check_one_game_event_conditions_like_cpp(
         &mut self,
         event_id: u16,

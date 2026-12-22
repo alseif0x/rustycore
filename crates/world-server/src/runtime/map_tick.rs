@@ -383,11 +383,11 @@ fn canonical_map_tick_respawn_phase_like_cpp(
                 canonical_spawn_metadata.spawn_store(),
                 canonical_spawn_metadata.linked_respawns_like_cpp(),
                 canonical_spawn_metadata.pool_mgr_like_cpp(),
-                5,
+                wow_map::linked_respawn_jitter_secs_like_cpp(),
                 false,
                 |_, _| false,
-                |_, _| 0.0,
-                |_candidates, count| (0..count).collect(),
+                wow_map::pool_explicit_roll_like_cpp,
+                wow_map::pool_choose_equal_indices_like_cpp,
                 true,
                 |map, object_type, spawn_id| match object_type {
                     wow_map::SpawnObjectType::Creature => {

@@ -603,11 +603,7 @@ async fn run_inner(
                 )
             })?;
             canonical_spawn_metadata.clear_active_game_events_like_cpp();
-            let outcome = canonical_spawn_metadata.update_game_events_like_cpp(
-                current_time_secs,
-                false,
-                represented_game_event_world_conditions_met_like_cpp,
-            );
+            let outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, false);
             let db_bridge_summary = materialize_game_event_world_event_state_db_bridge_like_cpp(
                 &outcome,
                 &canonical_spawn_metadata,
@@ -644,7 +640,7 @@ async fn run_inner(
                 Some(player_registry.as_ref()),
                 &active_event_ids,
                 &game_event_outcome,
-                false,
+                wc_bool!(world_configs, "CONFIG_EVENT_ANNOUNCE", false),
             )
         };
         execute_game_event_seasonal_quest_db_deletes_like_cpp(
@@ -796,6 +792,7 @@ async fn run_inner(
             event_now,
             game_event_outcome.next_update_delay_millis,
         )
+        .with_event_announce_like_cpp(wc_bool!(world_configs, "CONFIG_EVENT_ANNOUNCE", false))
     };
     let (game_event_quest_complete_tx, game_event_quest_complete_rx) = flume::bounded(1024);
     let game_event_quest_complete_handle =
