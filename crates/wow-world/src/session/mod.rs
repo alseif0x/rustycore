@@ -63,7 +63,7 @@ pub use wow_world_creature::{
     SmartScriptPendingCastLikeCpp, SmartScriptStore, SmartScriptTickSummaryLikeCpp,
     capture_admitted_creature_execution_like_cpp, capture_admitted_creature_execution_on_manager_like_cpp,
     deliver_admitted_creature_lifecycle_talks_like_cpp, run_admitted_creature_combat_phases_isolated_like_cpp,
-    run_admitted_creature_combat_phases_on_locked_manager_like_cpp, run_admitted_creature_execution_isolated_like_cpp, run_admitted_creature_smart_scripts_like_cpp,
+    run_admitted_creature_combat_phases_on_locked_manager_like_cpp, run_admitted_creature_execution_isolated_like_cpp, run_admitted_creature_smart_scripts_like_cpp, GameEventSmartAiDispatchSummaryLikeCpp, dispatch_game_event_smart_ai_scripts_like_cpp, live_creature_text_catalogs_like_cpp, register_live_creature_text_catalogs_like_cpp,
 };
 pub use crate::boss_encounter_dispatch::{BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp, BossEncounterPostLifecycleConfigLikeCpp, boss_encounter_post_lifecycle_hook_like_cpp, run_admitted_creature_combat_phases_with_native_death};
 // #1363 slice 3: the runtime decisions the unit tests still call; the

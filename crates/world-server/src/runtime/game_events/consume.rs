@@ -84,18 +84,13 @@ pub(crate) fn consume_game_event_live_update_side_effects_like_cpp(
                     change_summary.change_equip_or_model_model_validation_unavailable;
             }
             GameEventLiveUpdateActionLikeCpp::RunSmartAIScripts { event_id, activate } => {
-                let smart_ai_summary =
-                    game_event_run_smart_ai_scripts_like_cpp(manager, event_id, activate);
+                let smart_ai_summary = game_event_run_smart_ai_scripts_like_cpp(manager, event_id, activate);
                 summary.run_smart_ai_actions += 1;
                 summary.run_smart_ai_maps_visited += smart_ai_summary.run_smart_ai_maps_visited;
-                summary.run_smart_ai_creature_candidates +=
-                    smart_ai_summary.run_smart_ai_creature_candidates;
-                summary.run_smart_ai_gameobject_candidates +=
-                    smart_ai_summary.run_smart_ai_gameobject_candidates;
-                summary.run_smart_ai_creature_ai_enabled_unrepresented +=
-                    smart_ai_summary.run_smart_ai_creature_ai_enabled_unrepresented;
-                summary.run_smart_ai_script_dispatch_unrepresented +=
-                    smart_ai_summary.run_smart_ai_script_dispatch_unrepresented;
+                summary.run_smart_ai_creature_candidates += smart_ai_summary.run_smart_ai_creature_candidates;
+                summary.run_smart_ai_gameobject_candidates += smart_ai_summary.run_smart_ai_gameobject_candidates;
+                summary.run_smart_ai_creature_ai_enabled_unrepresented += smart_ai_summary.run_smart_ai_creature_ai_enabled_unrepresented;
+                summary.run_smart_ai_script_dispatch_unrepresented += smart_ai_summary.run_smart_ai_script_dispatch_unrepresented;
             }
             GameEventLiveUpdateActionLikeCpp::ResetEventSeasonalQuests {
                 event_id,

@@ -124,6 +124,7 @@ mod player_tick;
 mod smart_script_actions;
 mod smart_script_conversations_and_clones;
 mod smart_script_follow_and_scenes;
+mod smart_script_game_event;
 mod smart_script_go_and_world_actions;
 mod smart_script_pending_casts;
 mod smart_script_runtime;
@@ -133,7 +134,12 @@ mod smart_script_world_actions;
 mod smart_script_world_effects;
 pub use creature_text_catalogs::{
     CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,
-    EventTriggerScriptHookLikeCpp, PostLifecycleTalksHookLikeCpp, SmartSpawnGroupHookLikeCpp,
+    EventTriggerScriptHookLikeCpp, PostLifecycleTalksHookLikeCpp,
+    SmartGameEventControlHookLikeCpp, SmartSpawnGroupHookLikeCpp,
+};
+pub use smart_script_game_event::{
+    GameEventSmartAiDispatchSummaryLikeCpp, dispatch_game_event_smart_ai_scripts_like_cpp,
+    live_creature_text_catalogs_like_cpp, register_live_creature_text_catalogs_like_cpp,
 };
 pub use creature_text_lifecycle::{
     CreatureLifecycleTalkEventLikeCpp, deliver_admitted_creature_lifecycle_talks_like_cpp,

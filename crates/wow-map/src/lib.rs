@@ -83,7 +83,8 @@ pub use pool::{
     PoolMemberKindLikeCpp, PoolMgrLikeCpp, PoolMgrPlanErrorLikeCpp, PoolMgrPlanSkipReasonLikeCpp,
     PoolObjectLikeCpp, PoolRelationRemovalLikeCpp, PoolSpawnObjectActionLikeCpp,
     PoolSpawnObjectPlanLikeCpp, PoolSpawnPoolPlanLikeCpp, PoolTemplateDataLikeCpp,
-    PoolTypedDespawnPlanLikeCpp, PoolTypedSpawnPlanLikeCpp,
+    PoolTypedDespawnPlanLikeCpp, PoolTypedSpawnPlanLikeCpp, linked_respawn_jitter_secs_like_cpp,
+    pool_choose_equal_indices_like_cpp, pool_explicit_roll_like_cpp,
 };
 pub use spawn::{
     AddRespawnInfoOutcomeLikeCpp, CellSpawnGuids, CheckRespawnOutcomeLikeCpp,

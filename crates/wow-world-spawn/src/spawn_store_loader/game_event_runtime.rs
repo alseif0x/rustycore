@@ -74,6 +74,21 @@ impl CanonicalSpawnMetadataLikeCpp {
         )
     }
 
+    #[must_use]
+    pub fn are_world_event_conditions_met_like_cpp(&self, event_id: u16) -> bool {
+        self.game_event_mgr
+            .are_world_event_conditions_met_like_cpp(event_id)
+    }
+
+    pub fn update_game_events_with_catalog_conditions_like_cpp(
+        &mut self,
+        current_time_secs: u64,
+        is_system_init: bool,
+    ) -> GameEventUpdateOutcomeLikeCpp {
+        self.game_event_mgr
+            .update_game_events_with_catalog_conditions_like_cpp(current_time_secs, is_system_init)
+    }
+
     #[allow(dead_code)]
     pub fn game_event_like_cpp(&self, event_id: u16) -> Option<&GameEventDataLikeCpp> {
         self.game_event_mgr.game_event_like_cpp(event_id)

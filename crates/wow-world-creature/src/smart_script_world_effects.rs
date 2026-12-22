@@ -359,6 +359,15 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
             }
             None
         }
+        SmartActionOutput::GameEventControl { start, event_id } => {
+            if let Ok(id) = u16::try_from(event_id)
+                && id != 0
+            {
+                summary.pending_game_event_controls.push((start, id));
+                summary.state_mutations += 1;
+            }
+            None
+        }
         other => Some(other),
     }
 }

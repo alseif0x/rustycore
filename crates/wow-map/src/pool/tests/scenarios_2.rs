@@ -500,3 +500,30 @@ fn pool_mgr_autospawn_tracks_top_level_non_child_only_like_cpp() {
     assert_eq!(mgr.auto_spawn_pools_for_map_like_cpp(530), &[20]);
     assert!(mgr.auto_spawn_pools_for_map_like_cpp(-1).is_empty());
 }
+
+#[test]
+fn pool_live_rng_helpers_respect_bounds_and_rotate_equal_chanced_members_like_cpp() {
+    for _ in 0..64 {
+        let roll = pool_explicit_roll_like_cpp(PoolMemberKindLikeCpp::Creature, 1);
+        assert!((0.0..100.0).contains(&roll));
+        let jitter = linked_respawn_jitter_secs_like_cpp();
+        assert!((5..=15).contains(&jitter));
+    }
+
+    let candidates: Vec<PoolObjectLikeCpp> = (1..=8)
+        .map(|guid| PoolObjectLikeCpp::new(guid, 0.0))
+        .collect();
+    let mut seen_first = HashSet::new();
+    for _ in 0..64 {
+        let chosen = pool_choose_equal_indices_like_cpp(&candidates, 3);
+        assert_eq!(chosen.len(), 3);
+        let unique: HashSet<usize> = chosen.iter().copied().collect();
+        assert_eq!(unique.len(), 3);
+        assert!(unique.iter().all(|&i| i < candidates.len()));
+        seen_first.insert(chosen[0]);
+    }
+    assert!(
+        seen_first.len() > 1,
+        "equal-chanced pool selection must rotate across candidates instead of pinning index 0"
+    );
+}

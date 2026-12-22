@@ -618,3 +618,49 @@ fn p2_135_summon_lifecycle_events_repeat_and_respect_cooldown_timers() {
             .is_empty()
     );
 }
+
+#[test]
+fn on_game_event_matches_start_end_and_event_id_like_cpp() {
+    let mut on_start = row(
+        801,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::GameEventStart,
+        SmartActionType::SetFaction,
+    );
+    on_start.event_params = [42, 0, 0, 0, 0];
+    on_start.action_params = [35, 0, 0, 0, 0, 0, 0];
+
+    let mut on_end = row(
+        801,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::GameEventEnd,
+        SmartActionType::SetFaction,
+    );
+    on_end.event_params = [42, 0, 0, 0, 0];
+    on_end.action_params = [14, 0, 0, 0, 0, 0, 0];
+
+    let store = SmartScriptStore::from_rows(vec![on_start, on_end]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(801, SmartScriptType::Creature), 7);
+    let ctx = SmartEventContext::default();
+
+    // Wrong event id does not fire.
+    assert!(rt.on_game_event_like_cpp(true, 99, &ctx, Some(&store)).is_empty());
+    assert!(rt.on_game_event_like_cpp(false, 99, &ctx, Some(&store)).is_empty());
+
+    // Matching start/end fire their exact actions.
+    let start_actions = rt.on_game_event_like_cpp(true, 42, &ctx, Some(&store));
+    assert_eq!(start_actions.len(), 1);
+    assert!(matches!(
+        start_actions[0],
+        SmartActionOutput::SetFaction { faction_id: 35, .. }
+    ));
+
+    let end_actions = rt.on_game_event_like_cpp(false, 42, &ctx, Some(&store));
+    assert_eq!(end_actions.len(), 1);
+    assert!(matches!(
+        end_actions[0],
+        SmartActionOutput::SetFaction { faction_id: 14, .. }
+    ));
+}

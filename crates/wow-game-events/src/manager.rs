@@ -508,6 +508,30 @@ impl GameEventMgrLikeCpp {
         }
     }
 
+    /// Read-only predicate matching C++ `GameEventMgr::CheckOneGameEventConditions`
+    /// (`GameEventMgr.cpp:1573-1578`).
+    #[must_use]
+    pub fn are_world_event_conditions_met_like_cpp(&self, event_id: u16) -> bool {
+        self.game_events
+            .are_world_event_conditions_met_like_cpp(event_id)
+    }
+
+    /// Production `GameEventMgr::Update` entry point evaluating each event's
+    /// real `game_event_condition` thresholds (`GameEventMgr.cpp:1021, 1573-1588`).
+    pub fn update_game_events_with_catalog_conditions_like_cpp(
+        &mut self,
+        current_time_secs: u64,
+        is_system_init: bool,
+    ) -> GameEventUpdateOutcomeLikeCpp {
+        let met_ids: BTreeSet<u16> = (1..self.game_events.len_like_cpp())
+            .filter_map(|idx| u16::try_from(idx).ok())
+            .filter(|&event_id| self.game_events.are_world_event_conditions_met_like_cpp(event_id))
+            .collect();
+        self.update_game_events_like_cpp(current_time_secs, is_system_init, |event_id| {
+            met_ids.contains(&event_id)
+        })
+    }
+
     #[allow(dead_code)]
     pub fn game_event_like_cpp(&self, event_id: u16) -> Option<&GameEventDataLikeCpp> {
         self.game_events.event_like_cpp(event_id)

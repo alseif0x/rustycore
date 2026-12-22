@@ -193,6 +193,27 @@ impl SmartScriptRuntime {
         out
     }
 
+    /// C++ `SmartAI::OnGameEvent` (`SmartAI.cpp:864-867`) &
+    /// `SmartGameObjectAI::OnGameEvent` (`SmartAI.cpp:1073-1076`): fires
+    /// `SMART_EVENT_GAME_EVENT_START` (`68`) or `SMART_EVENT_GAME_EVENT_END` (`69`)
+    /// with `var0 = event_id`.
+    pub fn on_game_event_like_cpp(
+        &mut self,
+        activate: bool,
+        event_id: u16,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.var0 = u32::from(event_id);
+        let event_type = if activate {
+            SmartEventType::GameEventStart
+        } else {
+            SmartEventType::GameEventEnd
+        };
+        self.process_events_for(event_type, &event_ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
