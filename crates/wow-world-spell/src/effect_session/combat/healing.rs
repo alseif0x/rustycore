@@ -33,6 +33,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
     let heal_amount = if spell_id.is_some() {
         represented_spell_healing_bonus_taken_like_cpp(
             host,
+            spell_id,
             target_guid,
             Some(healer_guid),
             heal_amount,
@@ -260,9 +261,9 @@ pub fn publish_heal_spell_log_with_crit_like_cpp<H: SpellEffectHostLikeCpp>(
 /// publishes one `SMSG_SPELL_HEAL_ABSORB_LOG` per consuming shield and is
 /// removed once spent. Returns `(remaining heal, absorbed)`.
 ///
-/// Boundary: a creature heal target keeps its auras with no represented
-/// mutable amount, so its heal absorb stays open, exactly like the damage
-/// absorb for creature victims.
+/// Creature heal targets are handled identically via
+/// [`apply_creature_heal_absorb_like_cpp`] across both `applied_auras` and
+/// DB2-backed `runtime_applications_like_cpp`.
 pub fn apply_owned_player_heal_absorb_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &mut H,
     spell_id: Option<i32>,
