@@ -394,8 +394,8 @@ impl CreatureAggroConfigLikeCpp {
     ///
     /// Evaluates `caster_aura_state`, `exclude_caster_aura_state`, `caster_aura_spell`,
     /// and `exclude_caster_aura_spell` against the canonical creature's aura subsystem.
-    /// Any non-zero target-side restriction remains `Unrepresented` (fail-closed) until
-    /// full target-side restriction plumbing is migrated.
+    /// Target-side restrictions are evaluated against the live canonical target in
+    /// [`Self::evaluate_creature_target_aura_restrictions_like_cpp`].
     pub fn evaluate_creature_caster_aura_restrictions_like_cpp(
         &self,
         spell_id: u32,
@@ -440,12 +440,59 @@ impl CreatureAggroConfigLikeCpp {
             return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
         }
 
-        if restriction.target_aura_state != 0
-            || restriction.exclude_target_aura_state != 0
-            || restriction.target_aura_spell != 0
-            || restriction.exclude_target_aura_spell != 0
-        {
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
+    }
+
+    /// Live C++ `SpellInfo::CheckTarget` target aura restriction check (`SpellInfo.cpp:2298-2315`).
+    ///
+    /// Evaluates `target_aura_state`, `exclude_target_aura_state` (skipped when the
+    /// caster is a vehicle or the target is the caster's charmer/owner, matching C++),
+    /// `target_aura_spell`, and `exclude_target_aura_spell` against the canonical target.
+    pub fn evaluate_creature_target_aura_restrictions_like_cpp(
+        &self,
+        spell_id: u32,
+        difficulty_id: u8,
+        caster_is_vehicle_or_target_is_charmer_or_owner: bool,
+        has_target_aura_spell: impl Fn(u32) -> bool,
+        has_target_aura_state: impl Fn(u8) -> bool,
+    ) -> CreatureSpellAuraRestrictionDecisionLikeCpp {
+        let Some(store) = self.spell_aura_restrictions_store.as_deref() else {
             return CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented;
+        };
+        let Some(restriction) = store.resolved_for_difficulty_chain_like_cpp(
+            spell_id,
+            creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, self)
+                .into_iter()
+                .map(u32::from),
+        ) else {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed;
+        };
+
+        if !caster_is_vehicle_or_target_is_charmer_or_owner {
+            if restriction.target_aura_state != 0
+                && !has_target_aura_state(restriction.target_aura_state)
+            {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            }
+            if restriction.exclude_target_aura_state != 0
+                && has_target_aura_state(restriction.exclude_target_aura_state)
+            {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            }
+        }
+        if restriction.target_aura_spell != 0 {
+            let Ok(req_spell) = u32::try_from(restriction.target_aura_spell) else {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            };
+            if !has_target_aura_spell(req_spell) {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            }
+        }
+        if restriction.exclude_target_aura_spell != 0
+            && let Ok(excl_spell) = u32::try_from(restriction.exclude_target_aura_spell)
+            && has_target_aura_spell(excl_spell)
+        {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
         }
 
         CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed

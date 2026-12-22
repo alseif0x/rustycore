@@ -517,6 +517,31 @@ impl Creature {
             })
     }
 
+    /// C++ `Trinity::Containers::SelectRandomContainerElement` (`Containers.h:109-114`):
+    /// draws `urand(0, len - 1)` from the creature's represented runtime RNG,
+    /// including the `urand(0, 0)` draw when `len == 1`.
+    pub fn random_creature_spell_target_index_like_cpp(&mut self, len: usize) -> Option<usize> {
+        if len == 0
+            || !self
+                .runtime_like_cpp()
+                .runtime_rng_authority_complete_like_cpp()
+        {
+            return None;
+        }
+        if len == 1 {
+            let _ = self
+                .runtime_like_cpp_mut()
+                .runtime_rng_like_cpp_mut()
+                .next_u32();
+            return Some(0);
+        }
+        Some(
+            self.runtime_like_cpp_mut()
+                .runtime_rng_like_cpp_mut()
+                .gen_range(0..len),
+        )
+    }
+
     /// C++ `Unit::CalculateMeleeDamage`'s creature weapon damage roll.
     ///
     /// The draw order is the legacy order: an invalid range tombstones exact

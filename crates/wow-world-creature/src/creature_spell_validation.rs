@@ -43,9 +43,17 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         command.instance_id,
         command.caster_guid,
         |caster| {
+            let target_is_combat_or_threat = caster.ai_ownership().combat_target
+                == Some(command.target_guid)
+                || caster
+                    .unit()
+                    .subsystems()
+                    .combat
+                    .threat_ref(command.target_guid)
+                    .is_some_and(|reference| !reference.is_offline());
             if !caster.is_alive()
                 || caster.state() != wow_entities::CreatureAiState::InCombat
-                || caster.ai_ownership().combat_target != Some(command.target_guid)
+                || !target_is_combat_or_threat
                 || caster.creature_spell_engagement_epoch_like_cpp() != command.engagement_epoch
             {
                 return Err(CreatureSpellCastValidationResultLikeCpp::MissingTarget);
@@ -175,13 +183,23 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
             }
             if cooldown_profile.is_some_and(|profile| {
                 !profile.passive
-                    && caster.unit().subsystems().spells.history.has_cooldown(
+                    && (caster.unit().subsystems().spells.history.has_cooldown(
                         profile.spell_id,
                         profile.category_id,
                         cooldown_now_ms,
-                    )
+                    ) || !caster
+                        .unit()
+                        .subsystems()
+                        .spells
+                        .history
+                        .has_charge_at_like_cpp(
+                            profile.charge_category_id,
+                            profile.max_charges,
+                            cooldown_now_ms,
+                        ))
             }) {
-                // C++ Spell::CheckCast rejects this attempt before hit resolution.
+                // C++ Spell::CheckCast (`SpellHistory::IsReady`) rejects this
+                // attempt before hit resolution when on cooldown or out of charges.
                 // CombatAI still executes its following ScheduleEvent, and
                 // TurretAI has already reset BASE_ATTACK after calling CastSpell.
                 return Err(CreatureSpellCastValidationResultLikeCpp::CooldownRejected);
@@ -231,6 +249,39 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 // C++ Spell::CheckCast rejects this before melee hit resolution.
                 // Preserve the queued CombatAI repeat and exact RNG authority so
                 // its following ScheduleEvent can draw the next delay.
+                return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
+            }
+
+            let caster_is_vehicle_or_target_is_charmer_or_owner = caster
+                .unit()
+                .subsystems()
+                .vehicle
+                .kit
+                .is_some()
+                || caster
+                    .unit()
+                    .subsystems()
+                    .control
+                    .charmer_or_owner_guid()
+                    == Some(command.target_guid);
+            if !matches!(
+                config.evaluate_creature_target_aura_restrictions_like_cpp(
+                    spell_id_u32,
+                    difficulty_id,
+                    caster_is_vehicle_or_target_is_charmer_or_owner,
+                    |id| creature_spell_tick::unit_has_aura_spell_like_cpp(victim.unit(), id),
+                    |state| {
+                        creature_spell_tick::unit_has_aura_state_like_cpp(
+                            victim.unit(),
+                            state,
+                            command.caster_guid,
+                        )
+                    },
+                ),
+                wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
+            ) {
+                // C++ `SpellInfo::CheckTarget` (`SpellInfo.cpp:2298-2315`) returns
+                // `SPELL_FAILED_TARGET_AURASTATE` before hit resolution.
                 return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
             }
 
@@ -370,7 +421,11 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
     };
     if let Some(profile) = cooldown_profile
         && !profile.passive
-        && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
+        && ((profile.charge_category_id != 0
+            && profile.max_charges > 0
+            && profile.charge_recovery_time_ms > 0)
+            || profile.recovery_time_ms != 0
+            || profile.category_recovery_time_ms != 0)
     {
         let Some(managed) = manager.find_map_mut(u32::from(command.map_id), command.instance_id)
         else {
@@ -382,15 +437,22 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         else {
             return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
         };
-        // C++ SendSpellCooldown runs before SendSpellGo and starts both the
-        // spell and shared-category deadlines for any successful cast,
-        // regardless of whether its target later hits or misses.
-        canonical_caster
-            .unit_mut()
-            .subsystems_mut()
-            .spells
-            .history
-            .start_cooldown(
+        let history = &mut canonical_caster.unit_mut().subsystems_mut().spells.history;
+        // C++ `Unit::Update` runs `SpellHistory::Update()` before AI cast
+        // execution so expired charges are popped before `ConsumeCharge`
+        // appends to the tail of the recharge queue (`SpellHistory.cpp:242, 819`).
+        history.update(cooldown_now_ms);
+        // C++ `SpellHistory::HandleCooldowns` (`SpellHistory.cpp:257-276`):
+        // if `ConsumeCharge` succeeds it returns early without starting normal
+        // spell/category cooldowns.
+        if !history.consume_charge(
+            profile.charge_category_id,
+            cooldown_now_ms,
+            profile.charge_recovery_time_ms,
+            profile.max_charges,
+        ) && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
+        {
+            history.start_cooldown(
                 cooldown_now_ms,
                 profile.spell_id,
                 0,
@@ -399,6 +461,7 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 profile.category_recovery_time_ms,
                 false,
             );
+        }
     }
     // Validation and allocation share the already-held canonical manager guard.
     // Player and creature casts use one Map sequence, never process-local IDs.

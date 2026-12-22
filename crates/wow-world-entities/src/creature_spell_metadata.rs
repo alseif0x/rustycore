@@ -195,6 +195,9 @@ pub struct CreatureSpellCooldownProfileLikeCpp {
     pub category_id: u32,
     pub recovery_time_ms: u64,
     pub category_recovery_time_ms: u64,
+    pub charge_category_id: u32,
+    pub max_charges: i32,
+    pub charge_recovery_time_ms: u32,
     pub passive: bool,
 }
 
@@ -211,6 +214,20 @@ pub fn creature_ai_spell_cooldown_profile_like_cpp(
         config.difficulty_store.as_deref(),
     )?;
     let cooldowns = creature_ai_spell_cooldowns_entry_like_cpp(spell_id, difficulty_id, config);
+    let (max_charges, charge_recovery_time_ms) = if metadata.charge_category_id != 0 {
+        config
+            .spell_category_store
+            .as_deref()
+            .and_then(|store| store.get(metadata.charge_category_id))
+            .map_or((0, 0), |category| {
+                (
+                    i32::from(category.max_charges),
+                    u32::try_from(category.charge_recovery_time).unwrap_or(0),
+                )
+            })
+    } else {
+        (0, 0)
+    };
     Some(CreatureSpellCooldownProfileLikeCpp {
         spell_id,
         category_id: metadata.category_id,
@@ -220,6 +237,9 @@ pub fn creature_ai_spell_cooldown_profile_like_cpp(
         category_recovery_time_ms: cooldowns
             .and_then(|entry| u64::try_from(entry.category_recovery_time).ok())
             .unwrap_or(0),
+        charge_category_id: metadata.charge_category_id,
+        max_charges,
+        charge_recovery_time_ms,
         passive: spell_store.is_passive_like_cpp(signed_spell_id),
     })
 }
@@ -248,10 +268,20 @@ pub fn creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
     if spell_store.is_passive_like_cpp(signed_spell_id) {
         return true;
     }
-    // C++ consumes charges instead of starting the normal spell/category
-    // cooldown. M2.6 does not yet own creature charge recovery.
+    // C++ `SpellHistory::HandleCooldowns` / `HasCharge` (`SpellHistory.cpp:257, 288, 806-904`):
+    // require the `SpellCategory` entry for `charge_category_id` and reject
+    // event-gated charge categories until event-start cooldowns are represented.
     if metadata.charge_category_id != 0 {
-        return false;
+        let Some(charge_category) = config
+            .spell_category_store
+            .as_deref()
+            .and_then(|store| store.get(metadata.charge_category_id))
+        else {
+            return false;
+        };
+        if charge_category.flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT_LIKE_CPP != 0 {
+            return false;
+        }
     }
     if spell_store.has_attribute_for_difficulty_like_cpp(
         signed_spell_id,

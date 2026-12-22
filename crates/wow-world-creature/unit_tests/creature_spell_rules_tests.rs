@@ -1177,3 +1177,488 @@ fn p2_164_creature_spell_facing_infront_and_peaceful_only_enforce_cpp_rules() {
     assert_eq!(out_peaceful.casts_ready, 0);
     assert_eq!(out_peaceful.spell_effects_unrepresented, 0);
 }
+
+#[test]
+fn p2_167_creature_spell_target_aura_restrictions_evaluate_live_player_auras_and_health_states() {
+    use wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp;
+
+    const SPELL_ID: u32 = 67_100;
+    const REQ_TARGET_AURA: u32 = 67_901;
+    const EXCL_TARGET_AURA: u32 = 67_902;
+    const AURA_STATE_WOUNDED_20_PCT: u8 = 2;
+    const AURA_STATE_HEALTHY_75_PCT: u8 = 23;
+
+    let mut config = p2_164_spell_config(SPELL_ID);
+    config.spell_aura_restrictions_store = Some(Arc::new(
+        wow_data::SpellAuraRestrictionsStore::from_entries([
+            wow_data::SpellAuraRestrictionsEntry {
+                id: 1,
+                difficulty_id: 0,
+                caster_aura_state: 0,
+                target_aura_state: AURA_STATE_WOUNDED_20_PCT,
+                exclude_caster_aura_state: 0,
+                exclude_target_aura_state: AURA_STATE_HEALTHY_75_PCT,
+                caster_aura_spell: 0,
+                target_aura_spell: REQ_TARGET_AURA as i32,
+                exclude_caster_aura_spell: 0,
+                exclude_target_aura_spell: EXCL_TARGET_AURA as i32,
+                spell_id: SPELL_ID,
+            },
+        ]),
+    ));
+
+    // Direct evaluator checks: target aura state skipped when caster is vehicle / target is charmer-or-owner.
+    assert_eq!(
+        config.evaluate_creature_target_aura_restrictions_like_cpp(
+            SPELL_ID,
+            0,
+            false,
+            |id| id == REQ_TARGET_AURA,
+            |state| state == AURA_STATE_WOUNDED_20_PCT,
+        ),
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
+    );
+    assert_eq!(
+        config.evaluate_creature_target_aura_restrictions_like_cpp(
+            SPELL_ID,
+            0,
+            false,
+            |id| id == REQ_TARGET_AURA || id == EXCL_TARGET_AURA,
+            |state| state == AURA_STATE_WOUNDED_20_PCT,
+        ),
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected
+    );
+    assert_eq!(
+        config.evaluate_creature_target_aura_restrictions_like_cpp(
+            SPELL_ID,
+            0,
+            true,
+            |id| id == REQ_TARGET_AURA,
+            |_| false,
+        ),
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
+    );
+
+    // Healthy player without REQ_TARGET_AURA -> live TargetRejected (not unrepresented).
+    let (mut mgr_fail, _, _) = spawn_p2_164_combat_pair(
+        67_001,
+        67_002,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    let out_fail = run_p2_164_spell_tick(&mut mgr_fail, &config);
+    assert_eq!(out_fail.spell_effects_unrepresented, 0);
+    assert_eq!(out_fail.canonical_cast_target_rejections, 1);
+    assert_eq!(out_fail.casts_ready, 0);
+
+    // Wounded (<20%) player WITH REQ_TARGET_AURA -> passes target aura gate and enters cast validation.
+    let (mut mgr_pass, c_guid, p_guid) = spawn_p2_164_combat_pair(
+        67_003,
+        67_004,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    {
+        let player = mgr_pass
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(p_guid)
+            .unwrap();
+        player.unit_mut().set_health(500);
+        player.insert_player_visible_aura_like_cpp(wow_entities::AuraApplicationLikeCpp {
+            spell_id: REQ_TARGET_AURA as i32,
+            difficulty_id: 0,
+            caster_guid: c_guid,
+            slot: 0,
+            duration_total: 10_000,
+            duration_remaining: 10_000,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: Vec::new(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: std::time::Instant::now(),
+        });
+    }
+    let out_pass = run_p2_164_spell_tick(&mut mgr_pass, &config);
+    assert_eq!(out_pass.spell_effects_unrepresented, 0);
+    assert_eq!(out_pass.canonical_cast_target_rejections, 0);
+    assert_eq!(
+        out_pass.casts_ready + out_pass.spell_hit_results_unrepresented,
+        1,
+        "wounded player with required aura must pass TargetAuraRestrictions: out_pass={out_pass:?}"
+    );
+}
+
+#[test]
+fn p2_167_combat_ai_select_target_filters_enemy_and_debuff_threat_candidates_like_cpp() {
+    const SPELL_ID: u32 = 67_110;
+    const SPELL_ATTR3_ONLY_ON_PLAYER: u32 = 0x0000_0100;
+    const SPELL_ATTR5_NOT_ON_PLAYER: u32 = 0x0000_0080;
+
+    let mut debuff_spell = creature_ai_test_spell_info_like_cpp(SPELL_ID as i32, 6, 0);
+    debuff_spell.effect_type = wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
+    debuff_spell.effects[0].effect = wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
+    let mut config = creature_ai_spell_test_config_like_cpp(debuff_spell, false, 30.0);
+
+    let (mut manager, creature_guid, victim_guid) = spawn_p2_164_combat_pair(
+        67_010,
+        67_011,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(15.0, 10.0, 0.0, 0.0),
+    );
+    let second_player_guid = ObjectGuid::create_player(1, 67_012);
+    let mut second_player = wow_entities::Player::new(Some(67_012), false);
+    second_player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(second_player_guid);
+    second_player.unit_mut().set_faction(1);
+    second_player.unit_mut().set_level(80);
+    second_player.unit_mut().set_max_health(5_000);
+    second_player.unit_mut().set_health(5_000);
+    second_player
+        .unit_mut()
+        .set_death_state(wow_constants::DeathState::Alive);
+    second_player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .add_to_world();
+    let handle2 = manager
+        .install_detached_player_like_cpp(Box::new(second_player))
+        .unwrap();
+    manager
+        .attach_player_like_cpp(
+            handle2,
+            wow_map::MapKey::new(0, 0),
+            wow_core::Position::new(20.0, 10.0, 0.0, 0.0),
+        )
+        .unwrap();
+
+    // Add second player + a third far-away NPC to threat list.
+    let npc_guid = test_creature_guid(67_013);
+    let mut npc = wow_entities::Creature::new(false);
+    npc.unit_mut().world_mut().object_mut().create(npc_guid);
+    npc.unit_mut().world_mut().set_map(0, 0).unwrap();
+    npc.unit_mut()
+        .world_mut()
+        .relocate(wow_core::Position::new(25.0, 10.0, 0.0, 0.0));
+    npc.unit_mut().world_mut().object_mut().add_to_world();
+    {
+        let map = manager.find_map_mut(0, 0).unwrap().map_mut();
+        let _ = map.insert_map_object_record(wow_entities::MapObjectRecord::new_creature(npc).unwrap());
+        map.with_creature_mut_like_cpp(creature_guid, |c| {
+            let combat = &mut c.unit_mut().subsystems_mut().combat;
+            combat.add_threat(second_player_guid, 80.0);
+            combat.add_threat(npc_guid, 60.0);
+        });
+    }
+
+    // 1. Debuff without NOT_VICTIM picks victim directly without RNG draw.
+    let map = manager.find_map(0, 0).unwrap().map();
+    assert_eq!(
+        crate::creature_spell_tick::collect_combat_ai_threat_candidates_on_map_like_cpp(
+            map,
+            creature_guid,
+            victim_guid,
+            CreatureAiSpellTargetLikeCpp::Debuff,
+            SPELL_ID,
+            0,
+            &config,
+        ),
+        crate::creature_spell_tick::CombatAiThreatCandidatesLikeCpp::DirectVictim(victim_guid)
+    );
+
+    // 2. Give victim the debuff aura -> Debuff selector skips victim and pools [second_player, npc].
+    {
+        let victim = manager
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(victim_guid)
+            .unwrap();
+        victim.insert_player_visible_aura_like_cpp(wow_entities::AuraApplicationLikeCpp {
+            spell_id: SPELL_ID as i32,
+            difficulty_id: 0,
+            caster_guid: creature_guid,
+            slot: 0,
+            duration_total: 10_000,
+            duration_remaining: 10_000,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: Vec::new(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: std::time::Instant::now(),
+        });
+    }
+    let map = manager.find_map(0, 0).unwrap().map();
+    assert_eq!(
+        crate::creature_spell_tick::collect_combat_ai_threat_candidates_on_map_like_cpp(
+            map,
+            creature_guid,
+            victim_guid,
+            CreatureAiSpellTargetLikeCpp::Debuff,
+            SPELL_ID,
+            0,
+            &config,
+        ),
+        crate::creature_spell_tick::CombatAiThreatCandidatesLikeCpp::RandomPool(vec![
+            second_player_guid,
+            npc_guid,
+        ])
+    );
+
+    // 3. SPELL_ATTR3_ONLY_ON_PLAYER filters out the NPC candidate.
+    let mut only_player_attrs = represented_creature_spell_test_attributes_like_cpp(true);
+    only_player_attrs[3] |= SPELL_ATTR3_ONLY_ON_PLAYER;
+    Arc::get_mut(config.spell_store.as_mut().unwrap())
+        .unwrap()
+        .insert_spell_misc_attributes_like_cpp(SPELL_ID as i32, only_player_attrs);
+    let map = manager.find_map(0, 0).unwrap().map();
+    assert_eq!(
+        crate::creature_spell_tick::collect_combat_ai_threat_candidates_on_map_like_cpp(
+            map,
+            creature_guid,
+            victim_guid,
+            CreatureAiSpellTargetLikeCpp::Debuff,
+            SPELL_ID,
+            0,
+            &config,
+        ),
+        crate::creature_spell_tick::CombatAiThreatCandidatesLikeCpp::RandomPool(vec![
+            second_player_guid,
+        ])
+    );
+
+    // 4. SPELL_ATTR5_NOT_ON_PLAYER filters out all players -> Enemy pool has only NPC;
+    //    when NPC is offline, CombatAI tick returns NoEligibleTarget without invalidating RNG!
+    let mut not_on_player_attrs = represented_creature_spell_test_attributes_like_cpp(true);
+    not_on_player_attrs[5] |= SPELL_ATTR5_NOT_ON_PLAYER;
+    Arc::get_mut(config.spell_store.as_mut().unwrap())
+        .unwrap()
+        .insert_spell_misc_attributes_like_cpp(SPELL_ID as i32, not_on_player_attrs);
+    {
+        let map = manager.find_map_mut(0, 0).unwrap().map_mut();
+        map.with_creature_mut_like_cpp(creature_guid, |c| {
+            c.unit_mut()
+                .subsystems_mut()
+                .combat
+                .set_threat_online_state(npc_guid, wow_entities::ThreatOnlineState::Offline);
+        });
+    }
+    let init = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(init.schedules_initialized, 1);
+    manager
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(creature_guid, |c| {
+            c.advance_runtime_clock_like_cpp(60_000);
+        });
+    let no_target = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(no_target.spell_effects_unrepresented, 0);
+    assert_eq!(no_target.casts_ready, 0);
+    let (rng_ok, rearmed) = manager
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .with_creature_like_cpp(creature_guid, |c| {
+            (
+                c.runtime_rng_authority_complete_like_cpp(),
+                c.runtime_like_cpp().creature_spell_due_at_ms_like_cpp[0].is_some(),
+            )
+        })
+        .unwrap();
+    assert!(rng_ok, "empty SelectTarget must preserve exact RNG authority");
+    assert!(rearmed, "CombatAI must rearm EventMap after empty SelectTarget");
+}
+
+#[test]
+fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
+    const SPELL_ID: u32 = 67_120;
+    const CHARGE_CAT: u32 = 91;
+
+    let mut config = p2_164_spell_config(SPELL_ID);
+    let miss_attrs = represented_creature_spell_test_attributes_like_cpp(false);
+    let spell_store = Arc::get_mut(config.spell_store.as_mut().unwrap()).unwrap();
+    spell_store.insert_spell_misc_attributes_like_cpp(SPELL_ID as i32, miss_attrs);
+    spell_store.insert_spell_hit_metadata_for_difficulty_like_cpp(
+        SPELL_ID as i32,
+        0,
+        wow_data::SpellHitMetadataLikeCpp {
+            category_id: 0,
+            charge_category_id: CHARGE_CAT,
+            defense_type: 2,
+            spell_mechanic: 0,
+            school_mask: 0x01,
+            effect_mechanics: BTreeMap::from([(0, 0)]),
+        },
+    );
+    config.spell_cooldowns_store = Some(Arc::new(wow_data::SpellCooldownsStore::from_entries([
+        wow_data::SpellCooldownsEntry {
+            id: 67_121,
+            difficulty_id: 0,
+            recovery_time: 60_000,
+            category_recovery_time: 0,
+            start_recovery_time: 0,
+            spell_id: SPELL_ID,
+        },
+    ])));
+
+    // Missing SpellCategory row fails closed.
+    config.spell_category_store = Some(Arc::new(wow_data::SpellCategoryStore::from_entries([])));
+    assert!(
+        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
+            SPELL_ID, 0, &config
+        )
+    );
+
+    // Event-gated charge category fails closed.
+    config.spell_category_store = Some(Arc::new(wow_data::SpellCategoryStore::from_entries([
+        wow_data::SpellCategoryEntry {
+            id: CHARGE_CAT,
+            name: String::new(),
+            flags: 0x04,
+            uses_per_week: 0,
+            max_charges: 2,
+            charge_recovery_time: 15_000,
+            type_mask: 0,
+        },
+    ])));
+    assert!(
+        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
+            SPELL_ID, 0, &config
+        )
+    );
+
+    // Normal 2-charge category with 15s recharge time is fully represented.
+    config.spell_category_store = Some(Arc::new(wow_data::SpellCategoryStore::from_entries([
+        wow_data::SpellCategoryEntry {
+            id: CHARGE_CAT,
+            name: String::new(),
+            flags: 0,
+            uses_per_week: 0,
+            max_charges: 2,
+            charge_recovery_time: 15_000,
+            type_mask: 0,
+        },
+    ])));
+    assert!(
+        crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(SPELL_ID, 0, &config)
+    );
+
+    // Find a deterministic seed where all 3 casts roll Miss (< 500), preserving RNG authority.
+    let miss_seed = (0_u64..100_000)
+        .find(|&seed| {
+            let mut probe = wow_entities::Creature::new(false);
+            probe.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(seed);
+            probe.random_creature_spell_hit_roll_like_cpp() < Some(500)
+                && probe.random_creature_spell_hit_roll_like_cpp() < Some(500)
+                && probe.random_creature_spell_hit_roll_like_cpp() < Some(500)
+        })
+        .unwrap();
+
+    let (mut manager, creature_guid, _) = spawn_p2_164_combat_pair(
+        67_020,
+        67_021,
+        "TurretAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(15.0, 10.0, 0.0, 0.0),
+    );
+    let prep_turret_ready = |mgr: &mut wow_map::MapManager, advance_ms: u32| {
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .with_creature_mut_like_cpp(creature_guid, |c| {
+                if advance_ms > 0 {
+                    c.advance_runtime_clock_like_cpp(advance_ms);
+                }
+                c.ai_ownership_mut().last_swing_ms = 0;
+                c.ai_ownership_mut().swing_timer_ms = 0;
+            });
+    };
+    manager
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(creature_guid, |c| {
+            c.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(miss_seed);
+        });
+
+    // Cast 1: consumes charge 1; does NOT start normal 60s spell cooldown (C++ HandleCooldowns early return).
+    prep_turret_ready(&mut manager, 1_000);
+    let cast1 = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(cast1.casts_ready, 1, "cast1={cast1:?}");
+    assert_eq!(cast1.spell_misses, 1);
+    assert_eq!(cast1.canonical_cast_cooldown_rejections, 0);
+    let (consumed_after_1, has_normal_cd) = manager
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .with_creature_like_cpp(creature_guid, |c| {
+            let h = &c.unit().subsystems().spells.history;
+            (h.consumed_charges(CHARGE_CAT), h.cooldown(SPELL_ID).is_some())
+        })
+        .unwrap();
+    assert_eq!(consumed_after_1, 1);
+    assert!(
+        !has_normal_cd,
+        "ConsumeCharge must return early without starting normal 60s cooldown"
+    );
+
+    // Cast 2 (+3s): consumes charge 2 chained off charge 1's recharge_end_ms.
+    prep_turret_ready(&mut manager, 3_000);
+    let cast2 = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(cast2.casts_ready, 1, "cast2={cast2:?}");
+    assert_eq!(cast2.spell_misses, 1);
+
+    // Attempt 3 (+5s -> elapsed ~9s < 16s): both charges recharging -> CooldownRejected!
+    prep_turret_ready(&mut manager, 5_000);
+    let blocked = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(blocked.casts_ready, 0, "blocked={blocked:?}");
+    assert_eq!(blocked.canonical_cast_cooldown_rejections, 1);
+
+    // Attempt 4 (+10s -> elapsed ~19s >= 16s): charge 1 recovered -> succeeds and chains charge 3!
+    prep_turret_ready(&mut manager, 10_000);
+    let cast3 = run_p2_164_spell_tick(&mut manager, &config);
+    assert_eq!(cast3.casts_ready, 1, "cast3={cast3:?}");
+    assert_eq!(cast3.spell_misses, 1);
+    assert_eq!(cast3.canonical_cast_cooldown_rejections, 0);
+    let consumed_after_3 = manager
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .with_creature_like_cpp(creature_guid, |c| {
+            c.unit()
+                .subsystems()
+                .spells
+                .history
+                .consumed_charges(CHARGE_CAT)
+        })
+        .unwrap();
+    assert_eq!(
+        consumed_after_3, 2,
+        "expired charge 1 must be popped before consuming the recovered charge"
+    );
+}
