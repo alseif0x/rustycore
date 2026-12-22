@@ -39,8 +39,11 @@ use crate::effect_session::{
     apply_parry_effect_like_cpp, apply_play_movie_effect_like_cpp,
     apply_power_drain_effect_like_cpp, apply_sanctuary_effect_like_cpp,
     apply_taunt_effect_like_cpp, apply_threat_effect_like_cpp, apply_titan_grip_effect_like_cpp,
-    apply_upgrade_heirloom_effect_like_cpp, power_drain_pre_scaled_damage_like_cpp,
-    represented_spell_damage_bonus_done_like_cpp, represented_spell_healing_bonus_done_like_cpp,
+    apply_upgrade_heirloom_effect_like_cpp, player_drunk_value_before_inebriate_like_cpp,
+    power_drain_pre_scaled_damage_like_cpp, represented_spell_damage_bonus_done_like_cpp,
+    represented_spell_healing_bonus_done_like_cpp, should_trigger_drunken_vomit_like_cpp,
+    should_trigger_hand_of_reckoning_damage_like_cpp, SPELL_DRUNKEN_VOMIT_LIKE_CPP,
+    SPELL_HAND_OF_RECKONING_DAMAGE_LIKE_CPP,
 };
 use completion::complete_spell_execution_like_cpp;
 use post_spell_go::{

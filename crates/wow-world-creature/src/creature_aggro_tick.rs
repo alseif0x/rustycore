@@ -76,6 +76,13 @@ fn creature_aggro_creature_unit_snapshot_like_cpp(
     unit.set_unit_flags2_like_cpp(source.unit_flags2_like_cpp());
     unit.add_unit_state(source.unit_state());
     unit.replace_visibility_detection_like_cpp(source.visibility_detection_like_cpp().clone());
+    if let Some(vis) = source.visibility_detection_aura_input_from_applied_auras_like_cpp()
+        && unit
+            .visibility_detection_like_cpp()
+            .has_no_aura_visibility_state_like_cpp()
+    {
+        let _ = unit.sync_visibility_detection_auras_like_cpp(&vis);
+    }
     let _ = unit.add_to_world_like_cpp();
     unit
 }
@@ -86,17 +93,61 @@ pub(crate) fn creature_aggro_candidate_visibility_decision_like_cpp(
     candidate: &CreatureAggroCandidateLikeCpp,
     check_alert: bool,
 ) -> CreatureAggroVisibilityDecisionLikeCpp {
+    creature_aggro_candidate_visibility_decision_with_alert_cap_like_cpp(
+        creature,
+        map_id,
+        instance_id,
+        candidate,
+        check_alert,
+        None,
+    )
+}
+pub(crate) fn creature_aggro_candidate_visibility_decision_with_alert_cap_like_cpp(
+    creature: &wow_entities::Creature,
+    map_id: u16,
+    instance_id: u32,
+    candidate: &CreatureAggroCandidateLikeCpp,
+    check_alert: bool,
+    alert_aggro_distance_cap: Option<f32>,
+) -> CreatureAggroVisibilityDecisionLikeCpp {
     if !candidate.player_visibility_represented {
         return CreatureAggroVisibilityDecisionLikeCpp::Unrepresented;
     }
 
     let seer = creature_aggro_creature_unit_snapshot_like_cpp(creature, map_id, instance_id);
     let target = creature_aggro_candidate_unit_snapshot_like_cpp(candidate);
-    if seer.can_see_or_detect_unit_like_cpp(&target, false, false, check_alert) {
+    if seer.can_see_or_detect_unit_with_alert_cap_like_cpp(
+        &target,
+        false,
+        false,
+        check_alert,
+        alert_aggro_distance_cap,
+    ) {
         CreatureAggroVisibilityDecisionLikeCpp::Allowed
     } else {
         CreatureAggroVisibilityDecisionLikeCpp::Rejected
     }
+}
+fn creature_aggro_effective_attack_distance_like_cpp(
+    creature: &wow_entities::Creature,
+    candidate: &CreatureAggroCandidateLikeCpp,
+    config: &CreatureAggroConfigLikeCpp,
+) -> f32 {
+    creature_attack_distance_like_cpp(CreatureAttackDistanceInputLikeCpp {
+        aggro_rate: config.creature_aggro_rate,
+        creature_combat_reach: creature.unit().world().combat_reach(),
+        expansion_max_level: max_level_for_expansion_like_cpp(
+            creature.lifecycle_metadata().required_expansion,
+        ),
+        max_player_level_config: config.max_player_level_config,
+        player_level_for_target: candidate.player_level,
+        creature_level_for_target: creature.level(),
+        creature_detect_range_aura_mod: creature
+            .unit()
+            .total_aura_modifier_like_cpp(wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE)
+            as f32,
+        player_detected_range_aura_mod: candidate.player_detected_range_aura_mod,
+    }) + creature.combat_distance()
 }
 pub(crate) fn creature_aggro_candidate_has_stealth_aura_like_cpp(
     candidate: &CreatureAggroCandidateLikeCpp,
@@ -646,6 +697,8 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     outcome.targetability_rejections += 1;
                     continue;
                 }
+                let effective_aggro_range =
+                    creature_aggro_effective_attack_distance_like_cpp(creature, candidate, config);
                 match creature_aggro_candidate_visibility_decision_like_cpp(
                     creature,
                     map_id,
@@ -656,12 +709,13 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     CreatureAggroVisibilityDecisionLikeCpp::Allowed => {}
                     CreatureAggroVisibilityDecisionLikeCpp::Rejected => {
                         if matches!(
-                            creature_aggro_candidate_visibility_decision_like_cpp(
+                            creature_aggro_candidate_visibility_decision_with_alert_cap_like_cpp(
                                 creature,
                                 map_id,
                                 instance_id,
                                 candidate,
                                 true,
+                                Some(effective_aggro_range),
                             ),
                             CreatureAggroVisibilityDecisionLikeCpp::Allowed
                         ) {
@@ -768,24 +822,6 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     outcome.gray_aggro_rejections += 1;
                     continue;
                 }
-                let effective_aggro_range =
-                    creature_attack_distance_like_cpp(CreatureAttackDistanceInputLikeCpp {
-                        aggro_rate: config.creature_aggro_rate,
-                        creature_combat_reach: creature.unit().world().combat_reach(),
-                        expansion_max_level: max_level_for_expansion_like_cpp(
-                            creature.lifecycle_metadata().required_expansion,
-                        ),
-                        max_player_level_config: config.max_player_level_config,
-                        player_level_for_target: candidate.player_level,
-                        creature_level_for_target: creature.level(),
-                        creature_detect_range_aura_mod: creature
-                            .unit()
-                            .total_aura_modifier_like_cpp(
-                                wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE,
-                            ) as f32,
-                        player_detected_range_aura_mod: candidate.player_detected_range_aura_mod,
-                    }) + creature.combat_distance();
-
                 if creature.try_ai_aggro_with_effective_range_like_cpp(
                     candidate.player_guid,
                     &candidate.position,

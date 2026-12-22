@@ -613,6 +613,76 @@ pub(super) async fn apply_trigger_spell_effect_like_cpp<H: SpellExecutionHostLik
     .await
 }
 
+/// C++ `Spell::EffectInebriate` Drunken Vomit (`67468`) trigger (`SpellEffects.cpp:3474-3479`).
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn maybe_trigger_drunken_vomit_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    player_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    damage: i32,
+    cast_id: ObjectGuid,
+    metadata: SpellCastMetadata,
+) {
+    let Some(cur) = super::player_drunk_value_before_inebriate_like_cpp(host, target_guid) else {
+        return;
+    };
+    if super::should_trigger_drunken_vomit_like_cpp(
+        cur,
+        damage,
+        rand::Rng::gen_range(&mut rand::thread_rng(), 0_u8..100),
+    ) {
+        let self_target = SpellTargetData {
+            unit: player_guid,
+            ..SpellTargetData::default()
+        };
+        let _ = apply_trigger_spell_effect_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            super::SPELL_DRUNKEN_VOMIT_LIKE_CPP,
+            None,
+            player_guid,
+            player_guid,
+            cast_id,
+            &self_target,
+            metadata,
+        )
+        .await;
+    }
+}
+
+/// C++ `Spell::EffectTaunt` Hand of Reckoning (`62124` -> `67485`) trigger (`SpellEffects.cpp:2716-2718`).
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn maybe_trigger_hand_of_reckoning_damage_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    cast_id: ObjectGuid,
+    target_data: &SpellTargetData,
+    metadata: SpellCastMetadata,
+) {
+    if super::should_trigger_hand_of_reckoning_damage_like_cpp(host, spell_id, target_guid) {
+        let _ = apply_trigger_spell_effect_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            super::SPELL_HAND_OF_RECKONING_DAMAGE_LIKE_CPP,
+            None,
+            caster_guid,
+            target_guid,
+            cast_id,
+            target_data,
+            metadata,
+        )
+        .await;
+    }
+}
+
 #[path = "class_effects_mobility.rs"]
 mod mobility;
 pub(super) use mobility::{
