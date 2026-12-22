@@ -934,6 +934,7 @@ impl StatementDef for WorldStatements {
             Self::SEL_EVENT_SCRIPTS => "SELECT id, delay, command, datalong, datalong2, dataint, x, y, z, o FROM event_scripts",
             Self::SEL_EVENT_SCRIPT_NAMES => "SELECT Id, ScriptName FROM event_script_names",
             Self::SEL_SPELL_SCRIPTS => "SELECT id, delay, command, datalong, datalong2, dataint, x, y, z, o, effIndex FROM spell_scripts",
+            Self::SEL_BATTLEMASTER_ENTRIES => "SELECT entry, bg_template FROM battlemaster_entry",
         }
     }
 }

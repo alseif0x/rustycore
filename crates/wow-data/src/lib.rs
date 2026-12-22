@@ -441,6 +441,7 @@ pub use skill::{
     PetLevelupSpellInfoLikeCpp, PetLevelupSpellSetLikeCpp, PetLevelupSpellStoreLikeCpp,
     SKILL_CATEGORY_ARMOR_LIKE_CPP, SKILL_CATEGORY_CLASS_LIKE_CPP,
     SKILL_CATEGORY_LANGUAGES_LIKE_CPP, SKILL_FLAG_ALWAYS_MAX_VALUE_LIKE_CPP,
+    SKILL_FLAG_UNLEARNABLE_LIKE_CPP,
     SKILL_RUNEFORGING_LIKE_CPP, SkillInfoEntry, SkillLineAbilityCoverageLikeCpp,
     SkillLineAbilityRankRowLikeCpp, SkillLineAbilityRecord, SkillLineAbilitySourceRecordLikeCpp,
     SkillRaceClassInfoCoverageLikeCpp, SkillRaceClassInfoMatchCoverageLikeCpp,

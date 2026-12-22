@@ -341,12 +341,10 @@ pub use spellbook_session::{
     take_represented_trait_definition_id_like_cpp, with_player_spell_runtime_like_cpp,
 };
 pub use state::SessionSpellState;
-#[cfg(any(test, feature = "test-fixtures"))]
-pub use talent_session::learn_represented_talent_like_cpp;
 pub use talent_session::{
     TalentHostLikeCpp, apply_represented_login_talent_reset_if_needed_like_cpp,
-    handle_learn_talent, remove_represented_active_talent_side_effects_like_cpp,
-    reset_represented_talents_like_cpp,
+    handle_learn_talent, learn_represented_talent_like_cpp,
+    remove_represented_active_talent_side_effects_like_cpp, reset_represented_talents_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use test_support::PlayerSpellAndTraitTestFixtureLikeCpp;

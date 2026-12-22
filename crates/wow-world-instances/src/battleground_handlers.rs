@@ -103,8 +103,12 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
         }
     }
     /// CMSG_BATTLEMASTER_HELLO — player asks a battlemaster NPC for its queue list.
-    /// C++ ref: `WorldSession::HandleBattlemasterHelloOpcode`.
-    pub async fn handle_battlemaster_hello(&mut self, mut pkt: WorldPacket) {
+    /// C++ ref: `WorldSession::HandleBattlemasterHelloOpcode` (`BattleGroundHandler.cpp:43-64`).
+    pub async fn handle_battlemaster_hello(
+        &mut self,
+        battlemaster_lists: &wow_data::BattlemasterListStore,
+        mut pkt: WorldPacket,
+    ) {
         let hello = match Hello::read(&mut pkt) {
             Ok(hello) => hello,
             Err(error) => {
@@ -116,10 +120,14 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             }
         };
 
-        // C++ returns silently when the target cannot be interacted with as a
-        // battlemaster. The accepted branch records the list intent until
-        // BattlegroundMgr::SendBattlegroundList is live in Rust.
-        let _accepted = self.hub.battlemaster_hello_like_cpp(hello.unit);
+        let accepted = self.hub.battlemaster_hello_like_cpp(hello.unit);
+        if accepted && self.hub.core.player_handle_like_cpp.is_some() {
+            crate::bg_queue_live::handle_live_battlemaster_hello_like_cpp(
+                self,
+                battlemaster_lists,
+                hello.unit,
+            );
+        }
     }
     /// CMSG_BATTLEFIELD_LIST — player asks for the queue list of a battleground type.
     /// C++ ref: `WorldSession::HandleBattlefieldListOpcode`.
@@ -616,7 +624,7 @@ where
     Box::pin(async move {
         session
             .battleground_handler_cx_like_cpp(catalogs)
-            .handle_battlemaster_hello(pkt)
+            .handle_battlemaster_hello(S::battlemaster_lists_like_cpp(catalogs), pkt)
             .await;
     })
 }

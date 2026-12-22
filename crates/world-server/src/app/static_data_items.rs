@@ -329,12 +329,12 @@ pub(super) async fn load_like_cpp(
     let achievement_store = load_db2_id!(d, l, "Achievement.db2");
     let criteria_store = load_db2_id!(d, l, "Criteria.db2");
     let battlemaster_list_store = load_db2_id!(d, l, "BattlemasterList.db2");
-    let battlemaster_list_typed_store = load_db2_ctx!(
-        wow_data::BattlemasterListStore,
-        d,
-        l,
-        "Failed to load typed BattlemasterList.db2 HolidayWorldState store"
-    );
+    let mut battlemaster_list_typed_store = wow_data::BattlemasterListStore::load(d, l)
+        .context("Failed to load typed BattlemasterList.db2 HolidayWorldState store")?;
+    if let Ok(entries) = wow_database::world::load_battlemaster_npc_entries_like_cpp(&db.world_db).await {
+        battlemaster_list_typed_store.set_battlemaster_npc_entries_like_cpp(entries);
+    }
+    let battlemaster_list_typed_store = Arc::new(battlemaster_list_typed_store);
     let char_titles_store = load_db2_id!(d, l, "CharTitles.db2");
     let battle_pet_species_store = load_db2_id!(d, l, "BattlePetSpecies.db2");
     let scenario_step_store = load_db2_id!(d, l, "ScenarioStep.db2");

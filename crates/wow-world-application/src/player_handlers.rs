@@ -12,6 +12,8 @@
 //! they call shell-owned seams (far sight visibility, live-intent stand state,
 //! title persistence, item purchase data).
 
+use std::sync::Arc;
+
 use tracing::info;
 use wow_constants::{ClientOpcodes, UnitStandStateType};
 use wow_core::{GameTime, ObjectGuid};
@@ -48,6 +50,7 @@ pub struct PlayerHandlerCxLikeCpp<'a> {
     visibility: &'a mut VisibilityState,
     instances: &'a InstanceState,
     item_guid_generator: Option<&'a wow_core::ObjectGuidGenerator>,
+    player_bootstrap: Option<&'a wow_world_core::session::PlayerBootstrapCatalogsLikeCpp>,
 }
 
 impl<'a> PlayerHandlerCxLikeCpp<'a> {
@@ -67,6 +70,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             visibility,
             instances,
             item_guid_generator: None,
+            player_bootstrap: None,
         }
     }
 
@@ -77,6 +81,27 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
     ) -> Self {
         self.item_guid_generator = Some(generator);
         self
+    }
+
+    #[must_use]
+    pub fn with_player_bootstrap_like_cpp(
+        mut self,
+        bootstrap: &'a wow_world_core::session::PlayerBootstrapCatalogsLikeCpp,
+    ) -> Self {
+        self.player_bootstrap = Some(bootstrap);
+        self
+    }
+
+    pub(crate) fn talent_tabs_arc_like_cpp(&self) -> Option<Arc<wow_data::TalentTabStore>> {
+        self.player_bootstrap
+            .map(|b| Arc::clone(&b.talent_tabs))
+    }
+
+    pub(crate) fn glyph_properties_arc_like_cpp(
+        &self,
+    ) -> Option<Arc<wow_data::GlyphPropertiesStore>> {
+        self.player_bootstrap
+            .map(|b| Arc::clone(&b.glyph_properties))
     }
 
     pub(crate) fn item_guid_generator_like_cpp(&self) -> Option<&'a wow_core::ObjectGuidGenerator> {
@@ -383,7 +408,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
 }
 
 /// Builds a player query handler context from a host's hub.
-pub trait PlayerHandlerHostLikeCpp<C> {
+pub trait PlayerHandlerHostLikeCpp<C>: wow_world_spell::TalentHostLikeCpp {
     fn player_handler_cx_like_cpp<'a>(&'a mut self, catalogs: &'a C) -> PlayerHandlerCxLikeCpp<'a>;
 
     /// Runs the forced visibility refresh after a far-sight switch; the World
@@ -681,7 +706,7 @@ where
 
 fn handle_unlearn_skill_thunk<'a, S, C>(
     session: &'a mut S,
-    catalogs: &'a C,
+    _catalogs: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()>
 where
@@ -689,10 +714,7 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
-            .player_handler_cx_like_cpp(catalogs)
-            .handle_unlearn_skill(pkt)
-            .await;
+        crate::skill_talent_ops::handle_unlearn_skill_host_like_cpp(session, pkt).await;
     })
 }
 
@@ -706,10 +728,15 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
+        let glyph_properties = session
             .player_handler_cx_like_cpp(catalogs)
-            .handle_remove_glyph(pkt)
-            .await;
+            .glyph_properties_arc_like_cpp();
+        crate::skill_talent_ops::handle_remove_glyph_host_like_cpp(
+            session,
+            glyph_properties.as_deref(),
+            pkt,
+        )
+        .await;
     })
 }
 
@@ -723,10 +750,15 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
+        let talent_tabs = session
             .player_handler_cx_like_cpp(catalogs)
-            .handle_learn_preview_talents(pkt)
-            .await;
+            .talent_tabs_arc_like_cpp();
+        crate::skill_talent_ops::handle_learn_preview_talents_host_like_cpp(
+            session,
+            talent_tabs.as_deref(),
+            pkt,
+        )
+        .await;
     })
 }
 
