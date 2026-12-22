@@ -43,10 +43,11 @@ use wow_packet::packets::mail::{
 use wow_packet::packets::update::{ItemCreateData, ItemEnchantmentValuesUpdate, UpdateObject};
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_persistence::{
-    MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp, MailReturnPersistenceRequestLikeCpp,
-    MailSendItemTransferLikeCpp, MailSendPersistenceRequestLikeCpp,
-    MailStateUpdatePersistenceRequestLikeCpp, MailTakeItemPersistenceRequestLikeCpp,
-    MailTakeMoneyPersistenceRequestLikeCpp, PlayerMailPersistencePortLikeCpp,
+    MailCreatedItemInstanceLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,
+    MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,
+    MailSendPersistenceRequestLikeCpp, MailStateUpdatePersistenceRequestLikeCpp,
+    MailTakeItemPersistenceRequestLikeCpp, MailTakeMoneyPersistenceRequestLikeCpp,
+    PlayerMailPersistencePortLikeCpp,
 };
 use wow_world_inventory::{
     TradeStoreActionLikeCpp, TradeStoreCatalogsLikeCpp, TradeStorePlanLikeCpp,
@@ -126,11 +127,13 @@ impl MailSenderLikeCpp {
 #[derive(Debug, Clone)]
 pub struct MailDraftLikeCpp {
     pub mail_template_id: u16,
+    pub need_template_items: bool,
     pub subject: String,
     pub body: String,
     pub money: u64,
     pub cod: u64,
     pub items: Vec<Item>,
+    created_item_guids: HashSet<ObjectGuid>,
 }
 
 impl MailDraftLikeCpp {
@@ -138,11 +141,13 @@ impl MailDraftLikeCpp {
     pub fn new(subject: impl Into<String>, body: impl Into<String>) -> Self {
         Self {
             mail_template_id: 0,
+            need_template_items: false,
             subject: subject.into(),
             body: body.into(),
             money: 0,
             cod: 0,
             items: Vec::new(),
+            created_item_guids: HashSet::new(),
         }
     }
 
@@ -150,11 +155,13 @@ impl MailDraftLikeCpp {
     pub fn from_template(mail_template_id: u16) -> Self {
         Self {
             mail_template_id,
+            need_template_items: true,
             subject: String::new(),
             body: String::new(),
             money: 0,
             cod: 0,
             items: Vec::new(),
+            created_item_guids: HashSet::new(),
         }
     }
 
@@ -174,6 +181,58 @@ impl MailDraftLikeCpp {
     pub fn add_item(mut self, item: Item) -> Self {
         self.items.push(item);
         self
+    }
+
+    /// C++ `MailDraft::prepareItems` (`Mail.cpp:105-132`): generates up to
+    /// `MAX_CLIENT_MAIL_ITEMS_LIKE_CPP` (`12`) items from `LootTemplates_Mail`
+    /// (`LootStoreKind::Mail`) and applies the C++ template `123` 100g grant.
+    pub fn prepare_items_like_cpp(
+        &mut self,
+        catalogs: &wow_world_core::session::SessionCatalogs,
+        realm_id: u16,
+        receiver_guid: ObjectGuid,
+        item_guid_generator: &wow_core::ObjectGuidGenerator,
+    ) {
+        if self.mail_template_id == 0 || !self.need_template_items {
+            return;
+        }
+        self.need_template_items = false;
+
+        // C++ Mail.cpp:112-114: The Good News and The Bad News contains 100g.
+        if self.mail_template_id == 123 {
+            self.money = 1_000_000;
+        }
+
+        let rolled = catalogs.roll_mail_template_loot_items_like_cpp(self.mail_template_id);
+        let now = GameTime::now().as_secs() as i64;
+        for (item_id, count, random_properties_id, random_properties_seed) in rolled {
+            if self.items.len() >= MAX_CLIENT_MAIL_ITEMS_LIKE_CPP {
+                break;
+            }
+            let Some(template) = catalogs.item_storage_template(item_id) else {
+                continue;
+            };
+            let item_guid = ObjectGuid::create_item(realm_id, item_guid_generator.generate());
+            let mut item = Item::new(now);
+            let max_durability = catalogs.item_template_max_durability(item_id);
+            item.initialize_created_state(ItemCreateInfo {
+                guid: item_guid,
+                item_id,
+                context: ItemContext::None,
+                owner: Some(receiver_guid),
+                max_durability,
+                expiration: 0,
+                spell_charges: [0; 5],
+            });
+            item.set_count(count.max(1));
+            item.set_bonding(template.bonding);
+            if random_properties_id != 0 || random_properties_seed != 0 {
+                item.set_random_properties_id(random_properties_id);
+                item.set_property_seed(random_properties_seed);
+            }
+            self.created_item_guids.insert(item_guid);
+            self.items.push(item);
+        }
     }
 
     /// Commits the mail (when `port` is installed) and delivers it onto the
@@ -231,11 +290,29 @@ impl MailDraftLikeCpp {
             let item_transfers = self
                 .items
                 .iter()
-                .map(|item| MailSendItemTransferLikeCpp {
-                    item_guid: item.object().guid().counter() as u64,
-                    from_owner_guid: item.data().owner.counter() as u64,
-                    to_owner_guid: receiver_low,
-                    delete_from_sender_inventory: false,
+                .map(|item| {
+                    let guid = item.object().guid();
+                    let create_instance = self.created_item_guids.contains(&guid).then(|| {
+                        let data = item.data();
+                        MailCreatedItemInstanceLikeCpp {
+                            item_guid: guid.counter() as u64,
+                            item_entry: item.object().entry(),
+                            owner_guid: receiver_low,
+                            count: data.stack_count.max(1),
+                            durability: data.durability,
+                            flags: data.dynamic_flags,
+                            random_properties_id: data.random_properties_id,
+                            random_properties_seed: data.property_seed as i32,
+                            context: data.context as u8,
+                        }
+                    });
+                    MailSendItemTransferLikeCpp {
+                        item_guid: guid.counter() as u64,
+                        from_owner_guid: item.data().owner.counter() as u64,
+                        to_owner_guid: receiver_low,
+                        delete_from_sender_inventory: false,
+                        create_instance,
+                    }
                 })
                 .collect();
             let req = MailSendPersistenceRequestLikeCpp {

@@ -663,10 +663,107 @@ pub async fn send_quest_update_for_status_change_like_cpp<H>(
     }
 }
 
-/// C++ `Player::RewardQuest` post-commit spell & quest-update sequence
-/// (`Player.cpp:14833-14880`): casts `RewardSpell` / `RewardDisplaySpell`,
-/// then runs `SendQuestUpdate(quest.id)` (`spell_area` quest-status aura
-/// re-evaluation + `UpdateVisibleGameobjectsOrSpellClicks`).
+/// C++ `Player::RewardQuest` `RewardMailTemplateId` (`Player.cpp:14796-14805` ->
+/// `MailDraft::SendMailTo`, `Mail.cpp:105-285`): generates template items from
+/// `LootTemplates_Mail`, persists atomically through
+/// `PlayerMailPersistencePortLikeCpp` when installed (commit-before-apply),
+/// attaches the mail + items onto the canonical `Player`, and sends
+/// `SMSG_NOTIFY_RECEIVED_MAIL` on the realm socket.
+async fn send_quest_reward_mail_like_cpp<H>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    quest: &wow_data::quest::QuestTemplate,
+    quest_giver_guid: wow_core::ObjectGuid,
+) where
+    H: QuestSessionHostLikeCpp,
+{
+    if quest.reward_mail_template_id == 0 {
+        return;
+    }
+    let Ok(mail_template_id) = u16::try_from(quest.reward_mail_template_id) else {
+        tracing::warn!(
+            quest_id = quest.id,
+            mail_template_id = quest.reward_mail_template_id,
+            "Quest reward mail template id exceeds u16 range"
+        );
+        return;
+    };
+    let Some(receiver_guid) = host.player_guid() else {
+        return;
+    };
+
+    let sender = if quest.reward_mail_sender_entry != 0 {
+        crate::MailSenderLikeCpp::from_creature(quest.reward_mail_sender_entry)
+    } else if quest_giver_guid.is_game_object() {
+        crate::MailSenderLikeCpp::from_gameobject(quest_giver_guid.entry())
+    } else if quest_giver_guid.is_player() {
+        crate::MailSenderLikeCpp::from_player(
+            quest_giver_guid.counter().max(0) as u64,
+            wow_constants::mail::mail_stationery::MAIL_STATIONERY_DEFAULT,
+        )
+    } else if quest_giver_guid.is_any_type_creature() {
+        crate::MailSenderLikeCpp::from_creature(quest_giver_guid.entry())
+    } else {
+        crate::MailSenderLikeCpp::from_player(
+            0,
+            wow_constants::mail::mail_stationery::MAIL_STATIONERY_DEFAULT,
+        )
+    };
+
+    let mut draft = crate::MailDraftLikeCpp::from_template(mail_template_id);
+    draft.prepare_items_like_cpp(
+        host.hub_ref().catalogs,
+        host.core().realm_id(),
+        receiver_guid,
+        item_guid_generator,
+    );
+
+    let mail_port = host.lifecycle().player_mail_persistence_port_like_cpp();
+    if let Err(reason) = draft
+        .send_mail_to_like_cpp(
+            receiver_guid,
+            sender,
+            wow_constants::mail::mail_check_mask::MAIL_CHECK_MASK_HAS_BODY,
+            u64::from(quest.reward_mail_delay_secs),
+            mail_port.as_ref(),
+            |_receiver_guid, record, items, notify_delay_secs| {
+                let delivered = host
+                    .core()
+                    .with_owned_player_mut_like_cpp(|player| {
+                        for item in items {
+                            let item_guid = item.object().guid().counter() as u64;
+                            player.add_mail_item_like_cpp(item_guid, item);
+                        }
+                        player.add_mail_like_cpp(record);
+                    })
+                    .is_some();
+                if delivered {
+                    host.core()
+                        .packet_publication_access_like_cpp()
+                        .send_packet_realm(&wow_packet::packets::mail::NotifyReceivedMail {
+                            delay: notify_delay_secs,
+                        });
+                }
+                delivered
+            },
+        )
+        .await
+    {
+        tracing::warn!(
+            account = host.core().account_id,
+            quest_id = quest.id,
+            mail_template_id,
+            reason,
+            "Quest reward mail persistence failed; canonical inbox left unchanged"
+        );
+    }
+}
+
+/// C++ `Player::RewardQuest` post-commit mail, spell & quest-update sequence
+/// (`Player.cpp:14796-14880`): dispatches `RewardMailTemplateId`, casts
+/// `RewardSpell` / `RewardDisplaySpell`, then runs `SendQuestUpdate(quest.id)`
+/// (`spell_area` quest-status aura re-evaluation +
+/// `UpdateVisibleGameobjectsOrSpellClicks`).
 pub async fn finish_quest_reward_spells_and_update_like_cpp<H>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
@@ -675,6 +772,7 @@ pub async fn finish_quest_reward_spells_and_update_like_cpp<H>(
 ) where
     H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
 {
+    send_quest_reward_mail_like_cpp(host, item_guid_generator, quest, quest_giver_guid).await;
     wow_world_spell::execute_quest_reward_spells_like_cpp(
         host,
         item_guid_generator,

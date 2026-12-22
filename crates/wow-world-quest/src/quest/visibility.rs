@@ -291,45 +291,64 @@ pub fn represented_can_see_spell_click_on_like_cpp(
     for click_info in click_bounds {
         match click_info.user_type {
             wow_data::SPELL_CLICK_USER_FRIEND_LIKE_CPP => {
-                let player_faction_template = npc_access.player_faction_template_id_like_cpp();
-                if creature.is_summon
-                    || !npc_access.has_faction_template_store_like_cpp()
-                    || player_faction_template.is_none()
+                let player_guid = owner.player_guid_like_cpp();
+                if !(creature.is_summon && player_guid.is_some() && creature.owner_guid == player_guid)
                 {
-                    return Outcome::ExactContextUnrepresented;
-                }
-                let reaction = npc_access.represented_get_reaction_to_like_cpp(
-                    RepresentedGetReactionInputLikeCpp {
-                        self_faction_template_id: player_faction_template.unwrap_or(0),
-                        target_faction_template_id: creature.faction_template_id,
-                        same_object: false,
-                        attackable_by_summoner: false,
-                        same_charmer_or_owner_or_self: false,
-                        self_has_player_owner: true,
-                        target_has_player_owner: false,
-                        target_player_owner_is_current_session: false,
-                        target_owner_forced_rank_for_self: None,
-                        same_player_owner: false,
-                        duel_in_progress: false,
-                        same_raid: false,
-                        self_unit_player_controlled: true,
-                        target_unit_player_controlled: false,
-                        self_ffa_pvp: false,
-                        target_ffa_pvp: false,
-                        self_ignores_reputation: false,
-                        target_ignores_reputation: false,
-                        target_is_unit: true,
-                        self_player_contested_pvp: false,
-                        target_player_contested_pvp: false,
-                    },
-                );
-                if reaction < wow_data::reputation::ReputationRankLikeCpp::Friendly {
-                    return Outcome::Hidden;
+                    let player_faction_template = npc_access.player_faction_template_id_like_cpp();
+                    if creature.is_summon
+                        || !npc_access.has_faction_template_store_like_cpp()
+                        || player_faction_template.is_none()
+                    {
+                        return Outcome::ExactContextUnrepresented;
+                    }
+                    let reaction = npc_access.represented_get_reaction_to_like_cpp(
+                        RepresentedGetReactionInputLikeCpp {
+                            self_faction_template_id: player_faction_template.unwrap_or(0),
+                            target_faction_template_id: creature.faction_template_id,
+                            same_object: false,
+                            attackable_by_summoner: false,
+                            same_charmer_or_owner_or_self: false,
+                            self_has_player_owner: true,
+                            target_has_player_owner: false,
+                            target_player_owner_is_current_session: false,
+                            target_owner_forced_rank_for_self: None,
+                            same_player_owner: false,
+                            duel_in_progress: false,
+                            same_raid: false,
+                            self_unit_player_controlled: true,
+                            target_unit_player_controlled: false,
+                            self_ffa_pvp: false,
+                            target_ffa_pvp: false,
+                            self_ignores_reputation: false,
+                            target_ignores_reputation: false,
+                            target_is_unit: true,
+                            self_player_contested_pvp: false,
+                            target_player_contested_pvp: false,
+                        },
+                    );
+                    if reaction < wow_data::reputation::ReputationRankLikeCpp::Friendly {
+                        return Outcome::Hidden;
+                    }
                 }
             }
             wow_data::SPELL_CLICK_USER_PARTY_LIKE_CPP
             | wow_data::SPELL_CLICK_USER_RAID_LIKE_CPP => {
-                return Outcome::ExactContextUnrepresented;
+                // C++ `SpellClickInfo::IsFitToRequirements` (`ObjectMgr.cpp:190-211`) +
+                // `Player::CanSeeSpellClickOn` (`Player.cpp:26298-26301`):
+                // resolve summoner/owner GUID when present, otherwise clickee itself.
+                let effective_target_guid = creature
+                    .owner_guid
+                    .filter(|guid| !guid.is_empty())
+                    .unwrap_or(creature.guid);
+                let require_same_subgroup =
+                    click_info.user_type == wow_data::SPELL_CLICK_USER_PARTY_LIKE_CPP;
+                match owner
+                    .spell_click_group_relation_like_cpp(effective_target_guid, require_same_subgroup)
+                {
+                    Some(true) => {}
+                    Some(false) => return Outcome::Hidden,
+                    None => return Outcome::ExactContextUnrepresented,
+                }
             }
             _ => {}
         }
