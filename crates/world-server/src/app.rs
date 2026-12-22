@@ -1317,15 +1317,8 @@ async fn run_inner(
     let instance_port = world_config_u16(&world_configs, "CONFIG_PORT_INSTANCE", 8086);
     let max_expansion = world_config_u8(&world_configs, "CONFIG_EXPANSION", 2);
     let mmap_runtime_config = mmap_runtime_config_like_cpp(&world_configs, world.mmap_disabled_map_ids);
-    info!(
-        "WORLD: MMap pathfinding: {}, data directory: {}/mmaps",
-        if mmap_runtime_config.enabled {
-            "enabled"
-        } else {
-            "disabled"
-        },
-        mmap_runtime_config.data_dir
-    );
+    let mmap_status = if mmap_runtime_config.enabled { "enabled" } else { "disabled" };
+    info!("WORLD: MMap pathfinding: {mmap_status}, data directory: {}/mmaps", mmap_runtime_config.data_dir);
     let mmap_pathfinder = mmap_runtime_config.enabled.then(|| {
         Arc::new(
             WorldMMapPathfinderWorkerLikeCpp::spawn_with_parent_map_data_like_cpp(
@@ -1373,6 +1366,8 @@ async fn run_inner(
     creature_aggro_config.difficulty_store = Some(Arc::clone(&core.difficulty_store));
     creature_aggro_config.creature_template_lifecycle_store = Some(Arc::clone(&core.creature_template_lifecycle_store));
     creature_aggro_config.chr_races_store = Some(Arc::clone(&skills.chr_races_store));
+    creature_aggro_config.area_table_store = Some(Arc::clone(&core.area_table_store));
+    creature_aggro_config.spell_shapeshift_form_store = Some(Arc::clone(&skills.spell_shapeshift_form_store));
     let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();
     let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
     // Spawn realm listener (existing world listener)

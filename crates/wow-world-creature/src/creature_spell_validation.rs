@@ -252,6 +252,31 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
             }
 
+            // C++ `SpellInfo::CheckTargetCreatureType` & `CheckExplicitTarget`
+            // (`SpellInfo.cpp:2269-2275, 2416-2434`) run before target aura
+            // restrictions.
+            let target_ignores_creature_type = creature_spell_tick::unit_has_aura_type_like_cpp(
+                victim.unit(),
+                wow_data::spell::aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS,
+                config.spell_store.as_deref(),
+            );
+            match config.evaluate_creature_target_restrictions_like_cpp(
+                spell_id_u32,
+                difficulty_id,
+                victim.race_like_cpp(),
+                victim.unit().shapeshift_form_id_like_cpp(),
+                target_ignores_creature_type,
+            ) {
+                wow_world_core::session::CreatureSpellTargetRestrictionDecisionLikeCpp::Allowed => {
+                }
+                wow_world_core::session::CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected => {
+                    return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
+                }
+                wow_world_core::session::CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented => {
+                    return Err(CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented);
+                }
+            }
+
             let caster_is_vehicle_or_target_is_charmer_or_owner = caster
                 .unit()
                 .subsystems()

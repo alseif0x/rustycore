@@ -173,6 +173,41 @@ pub fn creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(
         })
 }
 
+/// Companion to [`creature_ai_spell_has_unrepresented_target_restrictions_like_cpp`]
+/// for the live creature-spell runtime that evaluates
+/// `SpellInfo::CheckTargetCreatureType` and living-enemy `Targets` mismatches
+/// against canonical player targets when `chr_races_store` is installed.
+pub fn creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
+    spell_id: u32,
+    difficulty_id: u8,
+    config: &CreatureAggroConfigLikeCpp,
+) -> bool {
+    let Some(store) = config.spell_target_restrictions_store.as_ref() else {
+        return true;
+    };
+    const REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP: u32 = 0x0000_0002 | 0x0000_0080;
+    const LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP: u32 =
+        0x0000_0100 | 0x0000_0200 | 0x0000_8000;
+
+    store
+        .resolved_for_difficulty_chain_like_cpp(
+            spell_id,
+            creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, config)
+                .into_iter()
+                .map(u32::from),
+        )
+        .is_some_and(|restriction| {
+            let creature_type_unrepresented =
+                restriction.target_creature_type_mask_like_cpp() != 0
+                    && config.chr_races_store.is_none();
+            let targets_unrepresented = (restriction.targets as u32
+                & !(REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP
+                    | LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP))
+                != 0;
+            creature_type_unrepresented || targets_unrepresented
+        })
+}
+
 pub fn creature_ai_spell_cooldowns_entry_like_cpp(
     spell_id: u32,
     difficulty_id: u8,
