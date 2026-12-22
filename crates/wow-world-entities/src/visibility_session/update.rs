@@ -714,6 +714,15 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                     )
                 };
             }
+            {
+                let (state, mut hub) = host.split_world_entities_mut();
+                state.record_represented_gameobject_parent_rotation_like_cpp(
+                    &mut hub,
+                    map_id,
+                    guid,
+                    [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
+                );
+            }
             host.world_entities_mut()
                 .record_represented_gameobject_override_like_cpp(
                     guid,

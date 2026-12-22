@@ -203,4 +203,22 @@ pub trait CharacterAdministrationPersistencePortLikeCpp: Send + Sync {
     ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp> {
         Box::pin(async { CharacterAdministrationMutationOutcomeLikeCpp::Applied })
     }
+
+    /// C++ `sCharacterCache->GetCharacterNameByGuid` (`CharacterHandler.cpp:1615`).
+    fn load_character_name_by_guid_like_cpp(
+        &self,
+        _guid: u64,
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationLoadOutcomeLikeCpp<String>> {
+        Box::pin(async { CharacterAdministrationLoadOutcomeLikeCpp::NotFound })
+    }
+
+    /// C++ `HandleSetPlayerDeclinedNames` (`CharacterHandler.cpp:1652-1666`):
+    /// atomic `CHAR_DEL_CHAR_DECLINED_NAME` + `CHAR_INS_CHAR_DECLINED_NAME`.
+    fn save_player_declined_names_like_cpp(
+        &self,
+        _guid: u64,
+        _declined_names: [String; 5],
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp> {
+        Box::pin(async { CharacterAdministrationMutationOutcomeLikeCpp::Applied })
+    }
 }

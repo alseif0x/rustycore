@@ -20,11 +20,9 @@ use super::self_create::prepare_player_self_create_for_teleport_like_cpp;
 
 /// C++ `Map::SendInitSelf` (Map.cpp:1826), invoked by `Map::AddPlayerToMap(initPlayer=true)`
 /// on a non-seamless far teleport (HandleMoveWorldportAck -> AddPlayerToMap, Map.cpp:427-463).
-/// Re-sends the player's OWN object (ActivePlayer create block) so the client finishes the
-/// loading screen and enters the destination map. Sourced from session state; combat stats
-/// are placeholders here (health from the live value, the rest defaulted) and corrected by
-/// the `send_stat_update` that follows. Inventory item objects are not yet re-sent on
-/// teleport, unlike Player.cpp:3586-3608 — an open #NEXT.R8.ENTITIES.1229 parity gap.
+/// Re-sends the player's OWN object (ActivePlayer create block) together with physical
+/// Item/Bag CREATE blocks (`Player.cpp:3586-3608`), live canonical visible items
+/// (transmog/enchant visuals), live display ID, and canonical effective combat stats.
 /// None means unavailable Player projection; Some reports channel acceptance only.
 /// A rejected send must not suppress the remaining native worldport effects.
 pub async fn send_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>(

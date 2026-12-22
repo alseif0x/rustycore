@@ -467,6 +467,15 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
                 &mut hub, map_id, guid, entry, go_pos, go_type,
             )
         };
+        {
+            let (state, mut hub) = host.split_world_entities_mut();
+            state.record_represented_gameobject_parent_rotation_like_cpp(
+                &mut hub,
+                map_id,
+                guid,
+                [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
+            );
+        }
         host.world_entities_mut()
             .record_represented_gameobject_override_like_cpp(
                 guid,

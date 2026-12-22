@@ -167,9 +167,13 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
                 world_effect_id: 0,
                 scale: state.scale,
                 level: 0, // non-transport GameObject: Level unused (period via AnimationData)
-                // Canonical state path does not yet record per-spawn ParentRotation;
-                // identity until state population is added (#NEXT.R8.ENTITIES.1216 follow-up).
-                parent_rotation: [0.0, 0.0, 0.0, 1.0],
+                parent_rotation: if state.parent_rotation.map(f32::to_bits)
+                    != [0.0_f32, 0.0, 0.0, 1.0].map(f32::to_bits)
+                {
+                    state.parent_rotation
+                } else {
+                    gameobject.parent_rotation()
+                },
                 smooth_phasing: super::canonical_objects::smooth_phasing_info_for_viewer_like_cpp(
                     object,
                     viewer_guid,
@@ -237,9 +241,7 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
         world_effect_id: 0,
         scale: object.object().scale(),
         level: 0, // non-transport GameObject: Level unused (period via AnimationData)
-        // Canonical GameObject entity does not yet carry per-spawn ParentRotation;
-        // identity until the entity stores it (#NEXT.R8.ENTITIES.1216 follow-up).
-        parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        parent_rotation: gameobject.parent_rotation(),
         smooth_phasing: super::canonical_objects::smooth_phasing_info_for_viewer_like_cpp(
             object,
             viewer_guid,
