@@ -205,7 +205,7 @@ pub use character_administration::{
     CharacterAdministrationLoadOutcomeLikeCpp, CharacterAdministrationMutationOutcomeLikeCpp,
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
     CharacterCustomizationPersistenceLikeCpp, CharacterCustomizeCandidateLikeCpp,
-    CharacterRenameCandidateLikeCpp,
+    CharacterDeletedInfoLikeCpp, CharacterRenameCandidateLikeCpp,
 };
 pub use hotfix::{
     ChrSpecializationHotfixLoadOutcomeLikeCpp, ChrSpecializationHotfixPersistencePortLikeCpp,

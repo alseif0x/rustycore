@@ -20,11 +20,14 @@ use wow_constants::character::{
 use wow_core::ObjectGuid;
 use wow_packet::packets::character_lobby::{
     CharFactionChangeDisplayInfo, CharFactionChangeResult, CharRaceOrFactionChange,
-    CharacterUndeleteResult, EnumDeletedCharactersEmptyResult, GenerateRandomCharacterName,
-    GenerateRandomCharacterNameResult, ReorderCharacters, UndeleteCharacter,
-    UndeleteCharacterResponse,
+    CharacterUndeleteResult, GenerateRandomCharacterName, GenerateRandomCharacterNameResult,
+    ReorderCharacters, UndeleteCharacter, UndeleteCharacterResponse,
 };
-use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
+use wow_persistence::{
+    CharacterAdministrationLoadOutcomeLikeCpp, CharacterAdministrationMutationOutcomeLikeCpp,
+    CharacterAdministrationPersistencePortLikeCpp,
+};
+use wow_world_core::session::SupportFeaturePolicyLikeCpp;
 
 use crate::character_handlers::{
     CHAR_CREATE_ERROR_LIKE_CPP, CHAR_CREATE_NAME_IN_USE_LIKE_CPP, CharacterHandlerCxLikeCpp,
@@ -78,7 +81,14 @@ impl CharacterHandlerCxLikeCpp<'_> {
             );
             return;
         }
-        let name = pick_random_character_name_like_cpp(request.race, request.sex).to_string();
+        let seed = RANDOM_NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let name = match self.hub.shared().catalogs.chr.races_store.as_deref() {
+            Some(races) if races.has_name_gen_entries_like_cpp() => races
+                .random_name_gen_entry_like_cpp(request.race, request.sex, seed)
+                .unwrap_or_default()
+                .to_string(),
+            _ => pick_random_character_name_like_cpp(request.race, request.sex).to_string(),
+        };
         self.publication_like_cpp()
             .send_packet(&GenerateRandomCharacterNameResult {
                 success: true,
@@ -87,35 +97,147 @@ impl CharacterHandlerCxLikeCpp<'_> {
     }
 
     /// `CMSG_REORDER_CHARACTERS` (`0x35EA`, `CharacterHandler.cpp:2581-2595`).
-    pub async fn handle_reorder_characters(&mut self, request: ReorderCharacters) {
-        let mut accepted = 0usize;
-        for entry in &request.entries {
-            if self.hub.shared().core.is_legit_character(&entry.player_guid) {
-                accepted += 1;
+    pub async fn handle_reorder_characters(
+        &mut self,
+        port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
+        request: ReorderCharacters,
+    ) {
+        let account_id = self.hub.shared().core.account_id;
+        let updates: Vec<(u64, u8)> = request
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                let guid = u64::try_from(entry.player_guid.counter()).ok()?;
+                Some((guid, entry.new_position))
+            })
+            .collect();
+        if let Some(port) = port
+            && !updates.is_empty()
+        {
+            match port.reorder_characters_like_cpp(account_id, updates.clone()).await {
+                CharacterAdministrationMutationOutcomeLikeCpp::Applied => {}
+                CharacterAdministrationMutationOutcomeLikeCpp::Failed { reason } => {
+                    warn!(
+                        account = account_id,
+                        "ReorderCharacters DB commit failed: {reason}"
+                    );
+                }
             }
         }
         debug!(
-            account = self.hub.shared().core.account_id,
+            account = account_id,
             total = request.entries.len(),
-            accepted,
+            persisted = updates.len(),
             "ReorderCharacters processed"
         );
     }
 
-    /// `CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT` (`0x36E5`, `CharacterHandler.cpp:427-441`).
-    pub async fn handle_enum_characters_deleted_by_client(&mut self) {
-        self.publication_like_cpp()
-            .send_packet(&EnumDeletedCharactersEmptyResult { success: true });
-    }
+    /// `CMSG_UNDELETE_CHARACTER` (`0x36E6`, `CharacterHandler.cpp:2638-2735`).
+    pub async fn handle_undelete_character(
+        &mut self,
+        port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
+        policy: &SupportFeaturePolicyLikeCpp,
+        request: UndeleteCharacter,
+    ) {
+        let send_result = |this: &Self, result: CharacterUndeleteResult| {
+            this.publication_like_cpp()
+                .send_packet(&UndeleteCharacterResponse {
+                    client_token: request.client_token,
+                    result,
+                    character_guid: request.character_guid,
+                });
+        };
 
-    /// `CMSG_UNDELETE_CHARACTER` (`0x36E6`, `CharacterHandler.cpp:2638-2740`).
-    pub async fn handle_undelete_character(&mut self, request: UndeleteCharacter) {
-        self.publication_like_cpp()
-            .send_packet(&UndeleteCharacterResponse {
-                client_token: request.client_token,
-                result: CharacterUndeleteResult::CharCreate,
-                character_guid: request.character_guid,
-            });
+        // 1. C++ `CharacterHandler.cpp:2640-2644`: feature switch check.
+        if !policy.character_undelete_enabled {
+            send_result(self, CharacterUndeleteResult::Disabled);
+            return;
+        }
+
+        let Some(port) = port else {
+            send_result(self, CharacterUndeleteResult::CharCreate);
+            return;
+        };
+
+        let account_id = self.hub.shared().core.account_id;
+        let bnet_id = self.hub.shared().core.battlenet_account_id();
+
+        // 2. C++ `CharacterHandler.cpp:2646-2662`: cooldown check via LOGIN_SEL_LAST_CHAR_UNDELETE.
+        if let CharacterAdministrationLoadOutcomeLikeCpp::Loaded(last_undelete) =
+            port.load_last_char_undelete_like_cpp(bnet_id).await
+            && last_undelete > 0
+        {
+            let now = wow_world_core::session::connection_identity::unix_now() as u32;
+            if last_undelete.saturating_add(policy.character_undelete_cooldown_secs) > now {
+                send_result(self, CharacterUndeleteResult::Cooldown);
+                return;
+            }
+        }
+
+        // 3. C++ `CharacterHandler.cpp:2664-2684`: lookup deleted character & verify owning account.
+        let Ok(guid_low) = u64::try_from(request.character_guid.counter()) else {
+            send_result(self, CharacterUndeleteResult::CharCreate);
+            return;
+        };
+        let del_info = match port.load_deleted_character_info_like_cpp(guid_low).await {
+            CharacterAdministrationLoadOutcomeLikeCpp::Loaded(info) => info,
+            CharacterAdministrationLoadOutcomeLikeCpp::NotFound
+            | CharacterAdministrationLoadOutcomeLikeCpp::Failed { .. } => {
+                send_result(self, CharacterUndeleteResult::CharCreate);
+                return;
+            }
+        };
+        if del_info.account_id != account_id {
+            send_result(self, CharacterUndeleteResult::Unknown);
+            return;
+        }
+
+        // 4. C++ `CharacterHandler.cpp:2686-2696`: ensure original name is not currently taken.
+        match port.find_character_name_like_cpp(&del_info.name).await {
+            CharacterAdministrationLoadOutcomeLikeCpp::Loaded(()) => {
+                send_result(self, CharacterUndeleteResult::NameTakenByThisAccount);
+                return;
+            }
+            CharacterAdministrationLoadOutcomeLikeCpp::NotFound => {}
+            CharacterAdministrationLoadOutcomeLikeCpp::Failed { .. } => {
+                send_result(self, CharacterUndeleteResult::Unknown);
+                return;
+            }
+        }
+
+        // 5. C++ `CharacterHandler.cpp:2704-2719`: realm character count cap.
+        match port.load_account_character_count_like_cpp(account_id).await {
+            CharacterAdministrationLoadOutcomeLikeCpp::Loaded(count)
+                if count >= u64::from(policy.max_characters_per_realm) =>
+            {
+                send_result(self, CharacterUndeleteResult::CharCreate);
+                return;
+            }
+            CharacterAdministrationLoadOutcomeLikeCpp::Loaded(_)
+            | CharacterAdministrationLoadOutcomeLikeCpp::NotFound => {}
+            CharacterAdministrationLoadOutcomeLikeCpp::Failed { .. } => {
+                send_result(self, CharacterUndeleteResult::CharCreate);
+                return;
+            }
+        }
+
+        // 6. C++ `CharacterHandler.cpp:2721-2733`: restore character + update last_char_undelete.
+        match port
+            .restore_deleted_character_like_cpp(guid_low, account_id, bnet_id, &del_info.name)
+            .await
+        {
+            CharacterAdministrationMutationOutcomeLikeCpp::Applied => {
+                send_result(self, CharacterUndeleteResult::Ok);
+            }
+            CharacterAdministrationMutationOutcomeLikeCpp::Failed { reason } => {
+                warn!(
+                    account = account_id,
+                    guid = guid_low,
+                    "UndeleteCharacter DB restore failed: {reason}"
+                );
+                send_result(self, CharacterUndeleteResult::Unknown);
+            }
+        }
     }
 
     fn send_char_faction_change_result_like_cpp(

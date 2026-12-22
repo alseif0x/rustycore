@@ -7,15 +7,19 @@ use wow_persistence::{
     CharacterAdministrationMutationOutcomeLikeCpp as MutationOutcome,
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
     CharacterCustomizationPersistenceLikeCpp, CharacterCustomizeCandidateLikeCpp,
-    CharacterRenameCandidateLikeCpp, PersistenceFutureLikeCpp,
+    CharacterDeletedInfoLikeCpp, CharacterRenameCandidateLikeCpp, PersistenceFutureLikeCpp,
 };
 
-use crate::{CharStatements, CharacterDatabase, SqlTransaction, WorldDatabase, WorldStatements};
+use crate::{
+    CharStatements, CharacterDatabase, LoginDatabase, LoginStatements, SqlTransaction,
+    WorldDatabase, WorldStatements,
+};
 use crate::{CharacterIdentityCacheEntryLikeCpp, CharacterIdentityCacheLikeCpp};
 
 pub struct MariaDbCharacterAdministrationPersistenceAdapterLikeCpp {
     character_db: Arc<CharacterDatabase>,
     world_db: Arc<WorldDatabase>,
+    login_db: Option<Arc<LoginDatabase>>,
     identity_cache: Arc<CharacterIdentityCacheLikeCpp>,
 }
 
@@ -28,8 +32,15 @@ impl MariaDbCharacterAdministrationPersistenceAdapterLikeCpp {
         Self {
             character_db,
             world_db,
+            login_db: None,
             identity_cache,
         }
+    }
+
+    #[must_use]
+    pub fn with_login_db_like_cpp(mut self, login_db: Arc<LoginDatabase>) -> Self {
+        self.login_db = Some(login_db);
+        self
     }
 }
 
@@ -356,6 +367,108 @@ impl CharacterAdministrationPersistencePortLikeCpp
                     reason: error.to_string(),
                 },
             }
+        })
+    }
+
+    fn reorder_characters_like_cpp(
+        &self,
+        account_id: u32,
+        entries: Vec<(u64, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, MutationOutcome> {
+        Box::pin(async move {
+            if entries.is_empty() {
+                return MutationOutcome::Applied;
+            }
+            let mut transaction = SqlTransaction::new();
+            for (guid, new_position) in entries {
+                let mut stmt = self
+                    .character_db
+                    .prepare(CharStatements::UPD_CHAR_LIST_SLOT);
+                stmt.set_u8(0, new_position);
+                stmt.set_u64(1, guid);
+                stmt.set_u32(2, account_id);
+                transaction.append(stmt);
+            }
+            match self.character_db.commit_transaction(transaction).await {
+                Ok(_) => MutationOutcome::Applied,
+                Err(error) => MutationOutcome::Failed {
+                    reason: error.to_string(),
+                },
+            }
+        })
+    }
+
+    fn load_last_char_undelete_like_cpp(
+        &self,
+        battlenet_account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, LoadOutcome<u32>> {
+        Box::pin(async move {
+            let Some(login_db) = self.login_db.as_ref() else {
+                return LoadOutcome::NotFound;
+            };
+            let mut stmt = login_db.prepare(LoginStatements::SEL_LAST_CHAR_UNDELETE);
+            stmt.set_u32(0, battlenet_account_id);
+            match login_db.query(&stmt).await {
+                Ok(result) if result.is_empty() => LoadOutcome::NotFound,
+                Ok(result) => LoadOutcome::Loaded(result.try_read::<u32>(0).unwrap_or(0)),
+                Err(error) => LoadOutcome::Failed {
+                    reason: error.to_string(),
+                },
+            }
+        })
+    }
+
+    fn load_deleted_character_info_like_cpp(
+        &self,
+        guid: u64,
+    ) -> PersistenceFutureLikeCpp<'_, LoadOutcome<CharacterDeletedInfoLikeCpp>> {
+        Box::pin(async move {
+            let mut stmt = self
+                .character_db
+                .prepare(CharStatements::SEL_CHAR_DEL_INFO_BY_GUID);
+            stmt.set_u64(0, guid);
+            match self.character_db.query(&stmt).await {
+                Ok(result) if result.is_empty() => LoadOutcome::NotFound,
+                Ok(result) => LoadOutcome::Loaded(CharacterDeletedInfoLikeCpp {
+                    guid: result.try_read(0).unwrap_or(guid),
+                    name: result.try_read(1).unwrap_or_default(),
+                    account_id: result.try_read(2).unwrap_or(0),
+                    delete_date: result.try_read(3).unwrap_or(0),
+                }),
+                Err(error) => LoadOutcome::Failed {
+                    reason: error.to_string(),
+                },
+            }
+        })
+    }
+
+    fn restore_deleted_character_like_cpp(
+        &self,
+        guid: u64,
+        account_id: u32,
+        battlenet_account_id: u32,
+        name: &str,
+    ) -> PersistenceFutureLikeCpp<'_, MutationOutcome> {
+        let name = name.to_owned();
+        Box::pin(async move {
+            let mut stmt = self
+                .character_db
+                .prepare(CharStatements::UPD_RESTORE_DELETE_INFO);
+            stmt.set_string(0, &name);
+            stmt.set_u32(1, account_id);
+            stmt.set_u64(2, guid);
+            if let Err(error) = self.character_db.execute(&stmt).await {
+                return MutationOutcome::Failed {
+                    reason: error.to_string(),
+                };
+            }
+            if let Some(login_db) = self.login_db.as_ref() {
+                let mut login_stmt = login_db.prepare(LoginStatements::UPD_LAST_CHAR_UNDELETE);
+                login_stmt.set_u32(0, battlenet_account_id);
+                let _ = login_db.execute(&login_stmt).await;
+            }
+            self.identity_cache.update_deleted(guid, false, &name);
+            MutationOutcome::Applied
         })
     }
 }

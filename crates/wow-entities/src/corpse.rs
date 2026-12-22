@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use wow_constants::{TypeId, TypeMask};
-use wow_core::ObjectGuid;
+use wow_core::{ObjectGuid, Position};
 
 use crate::{
     CreateObjectFlags, ObjectDataUpdate, UpdateMask, WorldObject,
@@ -105,6 +105,8 @@ pub struct Corpse {
     corpse_type: CorpseType,
     ghost_time: i64,
     cell_coord: Option<(u32, u32)>,
+    transport_guid: ObjectGuid,
+    transport_offset: Position,
     grid_unload_cleanup_before_delete_count: u32,
     grid_unload_delete_requested: bool,
 }
@@ -132,6 +134,8 @@ impl Corpse {
             corpse_type,
             ghost_time,
             cell_coord: None,
+            transport_guid: ObjectGuid::EMPTY,
+            transport_offset: Position::ZERO,
             grid_unload_cleanup_before_delete_count: 0,
             grid_unload_delete_requested: false,
         }
@@ -175,6 +179,24 @@ impl Corpse {
 
     pub fn set_cell_coord(&mut self, x: u32, y: u32) {
         self.cell_coord = Some((x, y));
+    }
+
+    /// C++ `WorldObject::GetTransGUID()` for a corpse resting on a transport.
+    pub const fn transport_guid(&self) -> ObjectGuid {
+        self.transport_guid
+    }
+
+    pub fn set_transport_guid(&mut self, transport_guid: ObjectGuid) {
+        self.transport_guid = transport_guid;
+    }
+
+    /// C++ `WorldObject::GetTransOffset()` + `GetTransOffsetO()` for a corpse resting on a transport.
+    pub const fn transport_offset(&self) -> Position {
+        self.transport_offset
+    }
+
+    pub fn set_transport_offset(&mut self, transport_offset: Position) {
+        self.transport_offset = transport_offset;
     }
 
     pub const fn cleanup_before_delete_count(&self) -> u32 {

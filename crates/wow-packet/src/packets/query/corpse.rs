@@ -17,7 +17,7 @@ impl ClientPacket for QueryCorpseLocationFromClient {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            player: packet.read_guid()?,
+            player: packet.read_packed_guid()?,
         })
     }
 }
@@ -55,13 +55,13 @@ impl ServerPacket for CorpseLocation {
         pkt.write_bit(self.valid);
         pkt.flush_bits();
 
-        pkt.write_guid(&self.player);
+        pkt.write_packed_guid(&self.player);
         pkt.write_int32(self.actual_map_id);
         pkt.write_float(self.position.x);
         pkt.write_float(self.position.y);
         pkt.write_float(self.position.z);
         pkt.write_int32(self.map_id);
-        pkt.write_guid(&self.transport);
+        pkt.write_packed_guid(&self.transport);
     }
 }
 
@@ -79,8 +79,8 @@ impl ClientPacket for QueryCorpseTransport {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            player: packet.read_guid()?,
-            transport: packet.read_guid()?,
+            player: packet.read_packed_guid()?,
+            transport: packet.read_packed_guid()?,
         })
     }
 }
@@ -109,7 +109,7 @@ impl ServerPacket for CorpseTransportQuery {
     const OPCODE: ServerOpcodes = ServerOpcodes::CorpseTransportQuery;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_guid(&self.player);
+        pkt.write_packed_guid(&self.player);
         pkt.write_float(self.position.x);
         pkt.write_float(self.position.y);
         pkt.write_float(self.position.z);

@@ -16,11 +16,23 @@ use wow_persistence::{
 
 use crate::{CharStatements, CharacterDatabase, SqlResult};
 
-fn character_enumeration_select_statement_like_cpp(declined_names_used: bool) -> CharStatements {
-    if declined_names_used {
-        CharStatements::SEL_ENUM_DECLINED_NAME
+fn character_enumeration_select_statement_like_cpp(
+    declined_names_used: bool,
+    deleted: bool,
+) -> CharStatements {
+    match (deleted, declined_names_used) {
+        (false, false) => CharStatements::SEL_ENUM,
+        (false, true) => CharStatements::SEL_ENUM_DECLINED_NAME,
+        (true, false) => CharStatements::SEL_UNDELETE_ENUM,
+        (true, true) => CharStatements::SEL_UNDELETE_ENUM_DECLINED_NAME,
+    }
+}
+
+fn character_enumeration_customizations_statement_like_cpp(deleted: bool) -> CharStatements {
+    if deleted {
+        CharStatements::SEL_UNDELETE_ENUM_CUSTOMIZATIONS
     } else {
-        CharStatements::SEL_ENUM
+        CharStatements::SEL_ENUM_CUSTOMIZATIONS
     }
 }
 
@@ -68,6 +80,82 @@ impl MariaDbCharacterEnumerationPersistenceAdapterLikeCpp {
     pub fn new(character_db: Arc<CharacterDatabase>) -> Self {
         Self { character_db }
     }
+
+    async fn load_enumeration_rows_like_cpp(
+        &self,
+        request: CharacterEnumerationRequestLikeCpp,
+        deleted: bool,
+    ) -> CharacterEnumerationLoadOutcomeLikeCpp {
+        let expired_ban_cleanup_error = if deleted {
+            None
+        } else {
+            let cleanup = self.character_db.prepare(CharStatements::DEL_EXPIRED_BANS);
+            self.character_db
+                .execute(&cleanup)
+                .await
+                .err()
+                .map(|error| error.to_string())
+        };
+
+        let mut statement =
+            self.character_db
+                .prepare(character_enumeration_select_statement_like_cpp(
+                    request.declined_names_used,
+                    deleted,
+                ));
+        statement.set_u32(0, request.account_id);
+
+        let mut result = match self.character_db.query(&statement).await {
+            Ok(result) => result,
+            Err(error) => {
+                return CharacterEnumerationLoadOutcomeLikeCpp::Failed {
+                    reason: error.to_string(),
+                    expired_ban_cleanup_error,
+                };
+            }
+        };
+
+        let mut rows = Vec::new();
+        if !result.is_empty() {
+            loop {
+                rows.push(character_enumeration_row_like_cpp(
+                    &result,
+                    rows.len() as u8,
+                    request.declined_names_used,
+                ));
+                if !result.next_row() {
+                    break;
+                }
+            }
+        }
+
+        // C++ `HandleCharEnumOpcode` runs `CHAR_SEL_ENUM_CUSTOMIZATIONS` /
+        // `CHAR_SEL_UNDELETE_ENUM_CUSTOMIZATIONS` and groups pairs per GUID.
+        let mut customization_statement = self
+            .character_db
+            .prepare(character_enumeration_customizations_statement_like_cpp(deleted));
+        customization_statement.set_u32(0, request.account_id);
+        if let Ok(mut customizations) = self.character_db.query(&customization_statement).await {
+            if !customizations.is_empty() {
+                loop {
+                    let guid: u64 = customizations.read(0);
+                    let option_id = customizations.read::<u32>(1) as i32;
+                    let choice_id = customizations.read::<u32>(2) as i32;
+                    if let Some(row) = rows.iter_mut().find(|row| row.guid_low == guid) {
+                        row.customizations.push((option_id, choice_id));
+                    }
+                    if !customizations.next_row() {
+                        break;
+                    }
+                }
+            }
+        }
+
+        CharacterEnumerationLoadOutcomeLikeCpp::Loaded {
+            rows,
+            expired_ban_cleanup_error,
+        }
+    }
 }
 
 impl CharacterEnumerationPersistencePortLikeCpp
@@ -77,76 +165,14 @@ impl CharacterEnumerationPersistencePortLikeCpp
         &'a self,
         request: CharacterEnumerationRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, CharacterEnumerationLoadOutcomeLikeCpp> {
-        Box::pin(async move {
-            let cleanup = self.character_db.prepare(CharStatements::DEL_EXPIRED_BANS);
-            let expired_ban_cleanup_error = self
-                .character_db
-                .execute(&cleanup)
-                .await
-                .err()
-                .map(|error| error.to_string());
+        Box::pin(async move { self.load_enumeration_rows_like_cpp(request, false).await })
+    }
 
-            let mut statement =
-                self.character_db
-                    .prepare(character_enumeration_select_statement_like_cpp(
-                        request.declined_names_used,
-                    ));
-            statement.set_u32(0, request.account_id);
-
-            let mut result = match self.character_db.query(&statement).await {
-                Ok(result) => result,
-                Err(error) => {
-                    return CharacterEnumerationLoadOutcomeLikeCpp::Failed {
-                        reason: error.to_string(),
-                        expired_ban_cleanup_error,
-                    };
-                }
-            };
-
-            let mut rows = Vec::new();
-            if !result.is_empty() {
-                loop {
-                    rows.push(character_enumeration_row_like_cpp(
-                        &result,
-                        rows.len() as u8,
-                        request.declined_names_used,
-                    ));
-                    if !result.next_row() {
-                        break;
-                    }
-                }
-            }
-
-            // C++ `HandleCharEnumOpcode` runs `CHAR_SEL_ENUM_CUSTOMIZATIONS`
-            // after `CHAR_SEL_ENUM` and groups the pairs per GUID; a query
-            // failure degrades to the pre-customization list (empty entries).
-            let mut customization_statement = self
-                .character_db
-                .prepare(CharStatements::SEL_ENUM_CUSTOMIZATIONS);
-            customization_statement.set_u32(0, request.account_id);
-            if let Ok(mut customizations) = self.character_db.query(&customization_statement).await
-            {
-                if !customizations.is_empty() {
-                    loop {
-                        let guid: u64 = customizations.read(0);
-                        // columns are INT UNSIGNED; decode as u32 then widen
-                        let option_id = customizations.read::<u32>(1) as i32;
-                        let choice_id = customizations.read::<u32>(2) as i32;
-                        if let Some(row) = rows.iter_mut().find(|row| row.guid_low == guid) {
-                            row.customizations.push((option_id, choice_id));
-                        }
-                        if !customizations.next_row() {
-                            break;
-                        }
-                    }
-                }
-            }
-
-            CharacterEnumerationLoadOutcomeLikeCpp::Loaded {
-                rows,
-                expired_ban_cleanup_error,
-            }
-        })
+    fn load_deleted_character_enumeration_like_cpp<'a>(
+        &'a self,
+        request: CharacterEnumerationRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, CharacterEnumerationLoadOutcomeLikeCpp> {
+        Box::pin(async move { self.load_enumeration_rows_like_cpp(request, true).await })
     }
 }
 
@@ -157,12 +183,28 @@ mod tests {
     #[test]
     fn declined_name_configuration_selects_the_exact_cpp_projection() {
         assert_eq!(
-            character_enumeration_select_statement_like_cpp(false),
+            character_enumeration_select_statement_like_cpp(false, false),
             CharStatements::SEL_ENUM
         );
         assert_eq!(
-            character_enumeration_select_statement_like_cpp(true),
+            character_enumeration_select_statement_like_cpp(true, false),
             CharStatements::SEL_ENUM_DECLINED_NAME
+        );
+        assert_eq!(
+            character_enumeration_select_statement_like_cpp(false, true),
+            CharStatements::SEL_UNDELETE_ENUM
+        );
+        assert_eq!(
+            character_enumeration_select_statement_like_cpp(true, true),
+            CharStatements::SEL_UNDELETE_ENUM_DECLINED_NAME
+        );
+        assert_eq!(
+            character_enumeration_customizations_statement_like_cpp(false),
+            CharStatements::SEL_ENUM_CUSTOMIZATIONS
+        );
+        assert_eq!(
+            character_enumeration_customizations_statement_like_cpp(true),
+            CharStatements::SEL_UNDELETE_ENUM_CUSTOMIZATIONS
         );
     }
 }

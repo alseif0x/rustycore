@@ -59,10 +59,26 @@ pub enum CharacterEnumerationLoadOutcomeLikeCpp {
     },
 }
 
-/// Narrow Characters-database capability for `CMSG_ENUM_CHARACTERS`.
+/// Narrow Characters-database capability for `CMSG_ENUM_CHARACTERS` and
+/// `CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT`.
 pub trait CharacterEnumerationPersistencePortLikeCpp: Send + Sync {
     fn load_character_enumeration_like_cpp<'a>(
         &'a self,
         request: CharacterEnumerationRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, CharacterEnumerationLoadOutcomeLikeCpp>;
+
+    /// C++ `HandleCharUndeleteEnumOpcode` (`CharacterHandler.cpp:427-441`):
+    /// runs `CHAR_SEL_UNDELETE_ENUM` / `CHAR_SEL_UNDELETE_ENUM_DECLINED_NAME` +
+    /// `CHAR_SEL_UNDELETE_ENUM_CUSTOMIZATIONS`.
+    fn load_deleted_character_enumeration_like_cpp<'a>(
+        &'a self,
+        _request: CharacterEnumerationRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, CharacterEnumerationLoadOutcomeLikeCpp> {
+        Box::pin(async {
+            CharacterEnumerationLoadOutcomeLikeCpp::Loaded {
+                rows: Vec::new(),
+                expired_ban_cleanup_error: None,
+            }
+        })
+    }
 }

@@ -132,14 +132,36 @@ pub struct EnumCharactersResult {
     pub race_unlock_data: Vec<RaceUnlock>,
 }
 
+/// Response to `CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT` (`IsDeletedCharacters = true`,
+/// `CharacterPackets.cpp:39`).
+pub struct DeletedEnumCharactersResultLikeCpp(pub EnumCharactersResult);
+
+impl ServerPacket for DeletedEnumCharactersResultLikeCpp {
+    const OPCODE: ServerOpcodes = ServerOpcodes::EnumCharactersResult;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        self.0.write_with_deleted_flag_like_cpp(pkt, true);
+    }
+}
+
 impl ServerPacket for EnumCharactersResult {
     const OPCODE: ServerOpcodes = ServerOpcodes::EnumCharactersResult;
 
     fn write(&self, pkt: &mut WorldPacket) {
+        self.write_with_deleted_flag_like_cpp(pkt, false);
+    }
+}
+
+impl EnumCharactersResult {
+    pub fn write_with_deleted_flag_like_cpp(
+        &self,
+        pkt: &mut WorldPacket,
+        is_deleted_characters: bool,
+    ) {
         // C++ `WorldPackets::Character::EnumCharactersResult::Write`
         // writes these presence/status bits before the fixed count block.
         pkt.write_bit(self.success);
-        pkt.write_bit(false); // IsDeletedCharacters
+        pkt.write_bit(is_deleted_characters); // IsDeletedCharacters
         pkt.write_bit(false); // IsNewPlayerRestrictionSkipped
         pkt.write_bit(false); // IsNewPlayerRestricted
         pkt.write_bit(false); // IsNewPlayer

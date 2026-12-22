@@ -50,6 +50,15 @@ pub struct CharacterCustomizeCandidateLikeCpp {
     pub at_login_flags: u16,
 }
 
+/// Row from C++ `CHAR_SEL_CHAR_DEL_INFO_BY_GUID` (`CharacterHandler.cpp:2664-2684`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterDeletedInfoLikeCpp {
+    pub guid: u64,
+    pub name: String,
+    pub account_id: u32,
+    pub delete_date: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CharacterAdministrationLoadOutcomeLikeCpp<T> {
     Loaded(T),
@@ -119,4 +128,45 @@ pub trait CharacterAdministrationPersistencePortLikeCpp: Send + Sync {
         at_login_flags: u16,
         customizations: Vec<CharacterCustomizationPersistenceLikeCpp>,
     ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp>;
+
+    /// C++ `HandleReorderCharacters` (`CharacterHandler.cpp:2581-2595`):
+    /// transaction updating `characters.slot` for each `(guid, new_position)` pair.
+    fn reorder_characters_like_cpp(
+        &self,
+        _account_id: u32,
+        _entries: Vec<(u64, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp> {
+        Box::pin(async { CharacterAdministrationMutationOutcomeLikeCpp::Applied })
+    }
+
+    /// C++ `LOGIN_SEL_LAST_CHAR_UNDELETE` (`CharacterHandler.cpp:2614, 2646`).
+    fn load_last_char_undelete_like_cpp(
+        &self,
+        _battlenet_account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationLoadOutcomeLikeCpp<u32>> {
+        Box::pin(async { CharacterAdministrationLoadOutcomeLikeCpp::NotFound })
+    }
+
+    /// C++ `CHAR_SEL_CHAR_DEL_INFO_BY_GUID` (`CharacterHandler.cpp:2664-2684`).
+    fn load_deleted_character_info_like_cpp(
+        &self,
+        _guid: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        CharacterAdministrationLoadOutcomeLikeCpp<CharacterDeletedInfoLikeCpp>,
+    > {
+        Box::pin(async { CharacterAdministrationLoadOutcomeLikeCpp::NotFound })
+    }
+
+    /// C++ `CHAR_UPD_RESTORE_DELETE_INFO` + `LOGIN_UPD_LAST_CHAR_UNDELETE` +
+    /// `CharacterCache::UpdateCharacterInfoDeleted` (`CharacterHandler.cpp:2721-2731`).
+    fn restore_deleted_character_like_cpp(
+        &self,
+        _guid: u64,
+        _account_id: u32,
+        _battlenet_account_id: u32,
+        _name: &str,
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp> {
+        Box::pin(async { CharacterAdministrationMutationOutcomeLikeCpp::Applied })
+    }
 }

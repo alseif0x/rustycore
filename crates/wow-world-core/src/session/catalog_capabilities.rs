@@ -104,6 +104,8 @@ pub struct SupportFeaturePolicyLikeCpp {
     pub complaints_enabled: bool,
     pub suggestions_enabled: bool,
     pub character_undelete_enabled: bool,
+    /// C++ `CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_COOLDOWN` (default 30 days = `2_592_000`s).
+    pub character_undelete_cooldown_secs: u32,
     pub bpay_store_enabled: bool,
     pub max_characters_per_realm: u32,
     pub declined_names_used: bool,
@@ -118,6 +120,7 @@ impl Default for SupportFeaturePolicyLikeCpp {
             complaints_enabled: false,
             suggestions_enabled: false,
             character_undelete_enabled: false,
+            character_undelete_cooldown_secs: 2_592_000,
             bpay_store_enabled: false,
             max_characters_per_realm: 60,
             declined_names_used: false,

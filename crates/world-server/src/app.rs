@@ -833,7 +833,7 @@ async fn run_inner(
             Arc::clone(&char_db),
             Arc::clone(&world_db),
             Arc::clone(&character_identity_cache),
-        ),
+        ).with_login_db_like_cpp(Arc::clone(&login_db)),
     );
     let character_enumeration_persistence_port = Arc::new(wow_database::MariaDbCharacterEnumerationPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::CharacterEnumerationPersistencePortLikeCpp>;
     let item_template_addon_catalog_persistence_port = Arc::new(wow_database::MariaDbItemTemplateAddonCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::ItemTemplateAddonCatalogPersistencePortLikeCpp>;
@@ -1055,12 +1055,10 @@ async fn run_inner(
                     complaints_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_COMPLAINTS_ENABLED", false),
                     suggestions_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_SUGGESTIONS_ENABLED", false),
                     character_undelete_enabled: wc_bool!(world_configs, "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_ENABLED", false),
+                    character_undelete_cooldown_secs: wc_u32!(world_configs, "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_COOLDOWN", 2_592_000),
                     bpay_store_enabled: wc_bool!(world_configs, "CONFIG_FEATURE_SYSTEM_BPAY_STORE_ENABLED", false),
                     max_characters_per_realm: wc_u32!(world_configs, "CONFIG_CHARACTERS_PER_REALM", 60),
-                    declined_names_used: declined_names_used_like_cpp(
-                        &world_configs,
-                        &core.cfg_categories_store,
-                    ),
+                    declined_names_used: declined_names_used_like_cpp(&world_configs, &core.cfg_categories_store),
                 }),
                 player_regeneration_rates: Arc::new(player_regeneration_rates_like_cpp(
                     &world_configs,

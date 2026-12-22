@@ -464,10 +464,32 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
         {
             actual_map_id = entrance;
         }
+        let corpse_transport = self
+            .hub
+            .shared()
+            .core
+            .canonical_map_manager
+            .as_ref()
+            .and_then(|mgr| mgr.lock().ok())
+            .and_then(|mgr| {
+                let mut found = ObjectGuid::EMPTY;
+                mgr.do_for_all_maps(|managed| {
+                    if found.is_empty()
+                        && let Some(corpse_guid) =
+                            managed.map().corpse_guid_by_player_like_cpp(query.player)
+                        && let Some(corpse) = managed.map().get_typed_corpse(corpse_guid)
+                    {
+                        found = corpse.transport_guid();
+                    }
+                });
+                (!found.is_empty()).then_some(found)
+            })
+            .unwrap_or(ObjectGuid::EMPTY);
+
         self.publication_like_cpp()
             .send_packet_realm(&CorpseLocation {
                 player: query.player,
-                transport: ObjectGuid::EMPTY,
+                transport: corpse_transport,
                 position: wow_core::Position::new(position.x, position.y, position.z, 0.0),
                 actual_map_id: actual_map_id as i32,
                 map_id: corpse_map_id as i32,
@@ -475,13 +497,47 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
             });
     }
 
-    /// CMSG_QUERY_CORPSE_TRANSPORT — answer an invalid corpse transport while
-    /// the transport corpse lookup is not represented.
+    /// `CMSG_QUERY_CORPSE_TRANSPORT` (`0x3663`, `QueryHandler.cpp:235-250`).
+    ///
+    /// Resolves the queried player's canonical `Corpse` when `_player->IsInSameRaidWith(player)`
+    /// (self or same party/raid group) and `!corpse->GetTransGUID().IsEmpty() &&
+    /// corpse->GetTransGUID() == query.transport`, returning `corpse->GetTransOffset()` and
+    /// `corpse->GetTransOffsetO()`; otherwise sends the C++ default zero response.
     pub async fn handle_query_corpse_transport(&mut self, query: QueryCorpseTransport) {
-        // C++ always sends CorpseTransportQuery. Position/facing remain default
-        // unless the queried player is in raid and has a corpse on this transport.
-        self.publication_like_cpp()
-            .send_packet(&CorpseTransportQuery::not_found_like_cpp(query.player));
+        let mut response = CorpseTransportQuery::not_found_like_cpp(query.player);
+        let self_guid = self.hub.shared().core.player_guid();
+        let same_raid = self_guid == Some(query.player)
+            || self
+                .hub
+                .shared()
+                .core
+                .player_group_owner_access_like_cpp()
+                .party_group_for_values_update_like_cpp()
+                .is_some_and(|(_, members)| members.contains(&query.player));
+        if same_raid
+            && !query.transport.is_empty()
+            && let Some(mgr_arc) = self.hub.shared().core.canonical_map_manager.as_ref()
+            && let Ok(mgr) = mgr_arc.lock()
+        {
+            let mut resolved = None;
+            mgr.do_for_all_maps(|managed| {
+                if resolved.is_none()
+                    && let Some(corpse_guid) =
+                        managed.map().corpse_guid_by_player_like_cpp(query.player)
+                    && let Some(corpse) = managed.map().get_typed_corpse(corpse_guid)
+                    && !corpse.transport_guid().is_empty()
+                    && corpse.transport_guid() == query.transport
+                {
+                    let offset = corpse.transport_offset();
+                    resolved = Some((offset, offset.orientation));
+                }
+            });
+            if let Some((position, facing)) = resolved {
+                response.position = position;
+                response.facing = facing;
+            }
+        }
+        self.publication_like_cpp().send_packet(&response);
     }
 }
 
