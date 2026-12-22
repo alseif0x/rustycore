@@ -134,7 +134,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                         break 'spell_slots;
                                     }
                                     if !config
-                                        .spell_has_no_unrepresented_casting_requirements_like_cpp(
+                                        .creature_spell_casting_requirements_supported_like_cpp(
                                             spell_id,
                                         )
                                     {
@@ -142,24 +142,48 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                         creature.record_swing();
                                         break 'spell_slots;
                                     }
-                                    if !config
-                                        .spell_has_no_unrepresented_shapeshift_requirements_like_cpp(
-                                            spell_id,
-                                        )
-                                    {
-                                        outcome.spell_casting_requirements_unrepresented += 1;
-                                        creature.record_swing();
-                                        break 'spell_slots;
+                                    match config.evaluate_creature_shapeshift_like_cpp(
+                                        creature.unit().shapeshift_form_id_like_cpp(),
+                                        spell_id,
+                                        difficulty_id,
+                                    ) {
+                                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Allowed => {}
+                                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Rejected => {
+                                            continue;
+                                        }
+                                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Unrepresented => {
+                                            outcome.spell_casting_requirements_unrepresented += 1;
+                                            creature.record_swing();
+                                            break 'spell_slots;
+                                        }
                                     }
-                                    if !config
-                                        .spell_has_no_unrepresented_aura_restrictions_like_cpp(
-                                            spell_id,
-                                            difficulty_id,
-                                        )
-                                    {
-                                        outcome.spell_effects_unrepresented += 1;
-                                        creature.record_swing();
-                                        break 'spell_slots;
+                                    match config.evaluate_creature_caster_aura_restrictions_like_cpp(
+                                        spell_id,
+                                        difficulty_id,
+                                        |id| {
+                                            creature
+                                                .unit()
+                                                .subsystems()
+                                                .auras
+                                                .has_aura_spell_like_cpp(id)
+                                        },
+                                        |state| {
+                                            creature
+                                                .unit()
+                                                .subsystems()
+                                                .auras
+                                                .has_aura_state(state)
+                                        },
+                                    ) {
+                                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed => {}
+                                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected => {
+                                            continue;
+                                        }
+                                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented => {
+                                            outcome.spell_effects_unrepresented += 1;
+                                            creature.record_swing();
+                                            break 'spell_slots;
+                                        }
                                     }
                                     if !creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
                                         spell_id,
@@ -175,9 +199,14 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                         difficulty_id,
                                         config,
                                     ) {
-                                        outcome.spell_effects_unrepresented += 1;
-                                        creature.record_swing();
-                                        break 'spell_slots;
+                                        // C++ `Spell::CheckCast` rejects `SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL`
+                                        // with `SPELL_FAILED_AFFECTING_COMBAT` (`Spell.cpp:5791`).
+                                        if config.spell_store.is_none() {
+                                            outcome.spell_effects_unrepresented += 1;
+                                            creature.record_swing();
+                                            break 'spell_slots;
+                                        }
+                                        continue;
                                     }
                                     if creature_ai_zero_power_rows_have_unrepresented_implicit_cost_like_cpp(
                                         &spell,
@@ -365,29 +394,55 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                             continue;
                         }
                         if !config
-                            .spell_has_no_unrepresented_casting_requirements_like_cpp(spell_id)
+                            .creature_spell_casting_requirements_supported_like_cpp(spell_id)
                         {
                             outcome.spell_casting_requirements_unrepresented += 1;
                             pending_actions
                                 .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
                             continue;
                         }
-                        if !config
-                            .spell_has_no_unrepresented_shapeshift_requirements_like_cpp(spell_id)
-                        {
-                            outcome.spell_casting_requirements_unrepresented += 1;
-                            pending_actions
-                                .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
-                            continue;
-                        }
-                        if !config.spell_has_no_unrepresented_aura_restrictions_like_cpp(
+                        match config.evaluate_creature_shapeshift_like_cpp(
+                            creature.unit().shapeshift_form_id_like_cpp(),
                             spell_id,
                             difficulty_id,
                         ) {
-                            outcome.spell_effects_unrepresented += 1;
-                            pending_actions
-                                .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
-                            continue;
+                            wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Allowed => {}
+                            wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Rejected => {
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
+                            wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Unrepresented => {
+                                outcome.spell_casting_requirements_unrepresented += 1;
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
+                        }
+                        match config.evaluate_creature_caster_aura_restrictions_like_cpp(
+                            spell_id,
+                            difficulty_id,
+                            |id| {
+                                creature
+                                    .unit()
+                                    .subsystems()
+                                    .auras
+                                    .has_aura_spell_like_cpp(id)
+                            },
+                            |state| creature.unit().subsystems().auras.has_aura_state(state),
+                        ) {
+                            wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed => {}
+                            wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected => {
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
+                            wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented => {
+                                outcome.spell_effects_unrepresented += 1;
+                                pending_actions
+                                    .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
+                                continue;
+                            }
                         }
                         if !creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
                             spell_id,
@@ -404,7 +459,9 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                             difficulty_id,
                             config,
                         ) {
-                            outcome.spell_effects_unrepresented += 1;
+                            if config.spell_store.is_none() {
+                                outcome.spell_effects_unrepresented += 1;
+                            }
                             pending_actions
                                 .push(PendingCreatureSpellActionLikeCpp::Schedule(schedule));
                             continue;
@@ -560,22 +617,49 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                         outcome.spell_runtime_hooks_unrepresented += 1;
                         continue;
                     }
-                    if !config.spell_has_no_unrepresented_casting_requirements_like_cpp(spell_id) {
+                    if !config.creature_spell_casting_requirements_supported_like_cpp(spell_id) {
                         outcome.spell_casting_requirements_unrepresented += 1;
                         continue;
                     }
-                    if !config.spell_has_no_unrepresented_shapeshift_requirements_like_cpp(spell_id)
-                    {
-                        outcome.spell_casting_requirements_unrepresented += 1;
-                        creature.record_swing();
-                        continue;
-                    }
-                    if !config.spell_has_no_unrepresented_aura_restrictions_like_cpp(
+                    match config.evaluate_creature_shapeshift_like_cpp(
+                        creature.unit().shapeshift_form_id_like_cpp(),
                         spell_id,
                         difficulty_id,
                     ) {
-                        outcome.spell_effects_unrepresented += 1;
-                        continue;
+                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Allowed => {}
+                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Rejected => {
+                            // TurretAI resets BASE_ATTACK after its CastSpell attempt even when
+                            // SpellInfo::CheckShapeshift rejects the cast (`CombatAI.cpp:222`).
+                            creature.record_swing();
+                            continue;
+                        }
+                        wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp::Unrepresented => {
+                            outcome.spell_casting_requirements_unrepresented += 1;
+                            creature.record_swing();
+                            continue;
+                        }
+                    }
+                    match config.evaluate_creature_caster_aura_restrictions_like_cpp(
+                        spell_id,
+                        difficulty_id,
+                        |id| {
+                            creature
+                                .unit()
+                                .subsystems()
+                                .auras
+                                .has_aura_spell_like_cpp(id)
+                        },
+                        |state| creature.unit().subsystems().auras.has_aura_state(state),
+                    ) {
+                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed => {}
+                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected => {
+                            creature.record_swing();
+                            continue;
+                        }
+                        wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented => {
+                            outcome.spell_effects_unrepresented += 1;
+                            continue;
+                        }
                     }
                     if !creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
                         spell_id,
@@ -590,7 +674,9 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                         difficulty_id,
                         config,
                     ) {
-                        outcome.spell_effects_unrepresented += 1;
+                        if config.spell_store.is_none() {
+                            outcome.spell_effects_unrepresented += 1;
+                        }
                         // TurretAI resets BASE_ATTACK after its CastSpell call
                         // even when CheckCast rejects the peaceful-only spell.
                         creature.record_swing();

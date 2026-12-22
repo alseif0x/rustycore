@@ -103,11 +103,21 @@ pub fn creature_spell_target_is_valid_attack_target_like_cpp(
 
     let creature_faction_id = u32::from(caster_faction_template.faction);
     if creature_faction_id != 0 {
-        if victim.has_forced_reputation_rank_like_cpp(creature_faction_id) {
-            // The canonical player currently retains only the presence of a
-            // forced reaction, not its rank. Its exact reaction is therefore
-            // unrepresented at this cast-time boundary.
-            return false;
+        if let Some(forced_rank) = victim
+            .reputation_like_cpp()
+            .forced_reaction_like_cpp(creature_faction_id)
+        {
+            // C++ `WorldObject::GetFactionReactionTo` (`Object.cpp`):
+            // `ReputationMgr::GetForcedRankIfAny` overrides faction-template
+            // and standing/at-war reaction directly.
+            use wow_constants::reputation::ReputationRankLikeCpp;
+            let forced_hostile = forced_rank <= ReputationRankLikeCpp::Hostile;
+            let forced_friendly = forced_rank >= ReputationRankLikeCpp::Friendly;
+            context.attacker_is_hostile_to_victim = forced_hostile;
+            context.victim_is_hostile_to_attacker = forced_hostile;
+            context.attacker_is_friendly_to_victim = forced_friendly;
+            context.victim_is_friendly_to_attacker = forced_friendly;
+            return wow_entities::Unit::is_valid_attack_target_represented_like_cpp(&context);
         }
         let Some(factions) = config.faction_store.as_deref() else {
             return false;

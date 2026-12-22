@@ -210,6 +210,16 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 return Err(CreatureSpellCastValidationResultLikeCpp::LosRejected);
             }
 
+            if config.creature_spell_requires_target_in_front_like_cpp(spell_id_u32)
+                && !caster
+                    .unit()
+                    .world()
+                    .is_in_front(victim.unit().world(), std::f32::consts::PI)
+            {
+                // C++ `Spell::CheckCast` (`SPELL_FACING_FLAG_INFRONT` -> `SPELL_FAILED_UNIT_NOT_INFRONT`).
+                return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
+            }
+
             if let Some(attributes) = effective_attributes
                 && !creature_spell_target_is_valid_attack_target_like_cpp(
                     caster,

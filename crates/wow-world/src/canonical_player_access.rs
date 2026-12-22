@@ -3,6 +3,7 @@
 pub use wow_world_core::canonical_player_access::{
     HonorStatsLikeCpp, PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP,
     canonical_player_forced_reputation_faction_ids_like_cpp,
+    canonical_player_forced_reputation_ranks_like_cpp,
     canonical_player_is_contested_pvp_like_cpp, canonical_player_reputation_standings_like_cpp,
     canonical_player_reputation_state_flags_like_cpp, canonical_player_unit_flags2_like_cpp,
 };

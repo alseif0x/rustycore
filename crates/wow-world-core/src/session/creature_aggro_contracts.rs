@@ -7,6 +7,24 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use super::creature_ai_spell_difficulty_chain_like_cpp;
+
+/// Outcome of evaluating C++ `SpellInfo::CheckShapeshift` (`SpellInfo.cpp:1921-1967`)
+/// for a creature spell cast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatureSpellShapeshiftDecisionLikeCpp {
+    Allowed,
+    Rejected,
+    Unrepresented,
+}
+
+/// Outcome of evaluating C++ `Spell::CheckCast` caster aura restrictions
+/// (`Spell.cpp:5774-5788`) for a creature spell cast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatureSpellAuraRestrictionDecisionLikeCpp {
+    Allowed,
+    Rejected,
+    Unrepresented,
+}
 use wow_data::character_progression::ChrRacesStore;
 use wow_data::progression_rewards::{FactionStore, FactionTemplateStore};
 use wow_data::{
@@ -233,6 +251,47 @@ impl CreatureAggroConfigLikeCpp {
         }
     }
 
+    /// Whether the creature spell cast path can evaluate `SpellCastingRequirements`
+    /// completely at runtime: absent/neutral rows and `SPELL_FACING_FLAG_INFRONT`
+    /// (`1`, enforced at cast time via `WorldObject::has_in_arc`) are supported;
+    /// `required_areas_id` and `requires_spell_focus` remain fail-closed.
+    pub fn creature_spell_casting_requirements_supported_like_cpp(&self, spell_id: u32) -> bool {
+        let Some(store) = self.spell_casting_requirements_store.as_deref() else {
+            return false;
+        };
+        let Ok(spell_id) = i32::try_from(spell_id) else {
+            return false;
+        };
+        match store.entry_for_spell_id_like_cpp(spell_id) {
+            Some(requirement) => {
+                (requirement.facing_caster_flags == 0
+                    || requirement.facing_caster_flags
+                        == wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT)
+                    && requirement.required_areas_id == 0
+                    && requirement.requires_spell_focus == 0
+            }
+            None => true,
+        }
+    }
+
+    /// Returns `true` if `SpellCastingRequirements.FacingCasterFlags` requires the
+    /// target to be in front of the caster (`SPELL_FACING_FLAG_INFRONT = 1`).
+    pub fn creature_spell_requires_target_in_front_like_cpp(&self, spell_id: u32) -> bool {
+        let Some(store) = self.spell_casting_requirements_store.as_deref() else {
+            return false;
+        };
+        let Ok(spell_id) = i32::try_from(spell_id) else {
+            return false;
+        };
+        store
+            .entry_for_spell_id_like_cpp(spell_id)
+            .is_some_and(|req| {
+                req.facing_caster_flags
+                    & wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT
+                    != 0
+            })
+    }
+
     /// This bounded creature-cast slice does not yet own the complete
     /// shapeshift-form authority needed by `SpellInfo::CheckShapeshift`.
     /// A neutral mask is provably safe; every non-neutral mask fails closed.
@@ -248,6 +307,56 @@ impl CreatureAggroConfigLikeCpp {
         };
         let (stances, stances_not) = store.shapeshift_masks_like_cpp(spell_id);
         stances == 0 && stances_not == 0
+    }
+
+    /// Live C++ `SpellInfo::CheckShapeshift` (`SpellInfo.cpp:1921-1967`) for a
+    /// creature whose canonical `UnitData::shapeshift_form` is known.
+    pub fn evaluate_creature_shapeshift_like_cpp(
+        &self,
+        creature_form: u8,
+        spell_id: u32,
+        difficulty_id: u8,
+    ) -> CreatureSpellShapeshiftDecisionLikeCpp {
+        let Some(store) = self.spell_store.as_deref() else {
+            return CreatureSpellShapeshiftDecisionLikeCpp::Unrepresented;
+        };
+        let Ok(spell_id) = i32::try_from(spell_id) else {
+            return CreatureSpellShapeshiftDecisionLikeCpp::Unrepresented;
+        };
+        let (stances, stances_not) = store.shapeshift_masks_like_cpp(spell_id);
+        let stance_mask = u32::from(creature_form)
+            .checked_sub(1)
+            .and_then(|shift| 1u64.checked_shl(shift))
+            .unwrap_or(0);
+
+        if stance_mask & stances_not != 0 {
+            return CreatureSpellShapeshiftDecisionLikeCpp::Rejected;
+        }
+        if stance_mask & stances != 0 {
+            return CreatureSpellShapeshiftDecisionLikeCpp::Allowed;
+        }
+
+        let attrs = store
+            .misc_attributes_for_difficulty_like_cpp(
+                spell_id,
+                difficulty_id,
+                self.difficulty_store.as_deref(),
+            )
+            .unwrap_or([0; 15]);
+        if creature_form > 0 {
+            if attrs[0] & wow_data::spell::attributes::SPELL_ATTR0_NOT_SHAPESHIFTED != 0
+                || stances != 0
+            {
+                return CreatureSpellShapeshiftDecisionLikeCpp::Rejected;
+            }
+        } else if attrs[2]
+            & wow_data::spell::attributes::SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM
+            == 0
+            && stances != 0
+        {
+            return CreatureSpellShapeshiftDecisionLikeCpp::Rejected;
+        }
+        CreatureSpellShapeshiftDecisionLikeCpp::Allowed
     }
 
     /// C++ applies the effective `SpellAuraRestrictions` row during
@@ -279,6 +388,67 @@ impl CreatureAggroConfigLikeCpp {
             && restriction.target_aura_spell == 0
             && restriction.exclude_caster_aura_spell == 0
             && restriction.exclude_target_aura_spell == 0
+    }
+
+    /// Live C++ `Spell::CheckCast` caster aura restriction check (`Spell.cpp:5774-5783`).
+    ///
+    /// Evaluates `caster_aura_state`, `exclude_caster_aura_state`, `caster_aura_spell`,
+    /// and `exclude_caster_aura_spell` against the canonical creature's aura subsystem.
+    /// Any non-zero target-side restriction remains `Unrepresented` (fail-closed) until
+    /// full target-side restriction plumbing is migrated.
+    pub fn evaluate_creature_caster_aura_restrictions_like_cpp(
+        &self,
+        spell_id: u32,
+        difficulty_id: u8,
+        has_caster_aura_spell: impl Fn(u32) -> bool,
+        has_caster_aura_state: impl Fn(u8) -> bool,
+    ) -> CreatureSpellAuraRestrictionDecisionLikeCpp {
+        let Some(store) = self.spell_aura_restrictions_store.as_deref() else {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented;
+        };
+        let Some(restriction) = store.resolved_for_difficulty_chain_like_cpp(
+            spell_id,
+            creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, self)
+                .into_iter()
+                .map(u32::from),
+        ) else {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed;
+        };
+
+        if restriction.caster_aura_state != 0
+            && !has_caster_aura_state(restriction.caster_aura_state)
+        {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+        }
+        if restriction.exclude_caster_aura_state != 0
+            && has_caster_aura_state(restriction.exclude_caster_aura_state)
+        {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+        }
+        if restriction.caster_aura_spell != 0 {
+            let Ok(req_spell) = u32::try_from(restriction.caster_aura_spell) else {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            };
+            if !has_caster_aura_spell(req_spell) {
+                return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+            }
+        }
+        if restriction.exclude_caster_aura_spell != 0
+            && let Ok(excl_spell) = u32::try_from(restriction.exclude_caster_aura_spell)
+            && has_caster_aura_spell(excl_spell)
+        {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected;
+        }
+
+        if restriction.target_aura_state != 0
+            || restriction.exclude_target_aura_state != 0
+            || restriction.target_aura_spell != 0
+            || restriction.exclude_target_aura_spell != 0
+        {
+            return CreatureSpellAuraRestrictionDecisionLikeCpp::Unrepresented;
+        }
+
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
     }
 
     pub fn creature_faction_template_is_neutral_to_all_like_cpp(

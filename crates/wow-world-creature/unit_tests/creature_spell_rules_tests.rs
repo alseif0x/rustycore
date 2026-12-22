@@ -749,3 +749,431 @@ fn legacy_creature_spell_projectile_payload_gate_preserves_15691_like_cpp() {
         Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo)
     );
 }
+
+fn p2_164_spell_config(spell_id: u32) -> wow_world_core::session::CreatureAggroConfigLikeCpp {
+    let mut config = creature_ai_spell_test_config_like_cpp(
+        creature_ai_test_spell_info_like_cpp(spell_id as i32, 6, 0),
+        true,
+        30.0,
+    );
+    config.disable_mgr = Some(Arc::new(wow_data::DisableMgrLikeCpp::default()));
+    config.map_store = Some(Arc::new(wow_data::MapStore::from_entries([
+        wow_data::MapEntry {
+            id: 0,
+            instance_type: wow_data::map::MAP_COMMON,
+            expansion_id: 2,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+    ])));
+    config
+}
+
+fn spawn_p2_164_combat_pair(
+    creature_low: i64,
+    player_low: i64,
+    ai_name: &str,
+    spell_id: u32,
+    creature_pos: wow_core::Position,
+    player_pos: wow_core::Position,
+) -> (wow_map::MapManager, ObjectGuid, ObjectGuid) {
+    let mut manager = wow_map::MapManager::new(300_000, 10);
+    manager.create_world_map(0, 0);
+
+    let creature_guid = test_creature_guid(creature_low);
+    let player_guid = ObjectGuid::create_player(1, player_low);
+
+    let mut player = wow_entities::Player::new(Some(player_low as u64), false);
+    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player.unit_mut().set_faction(1);
+    player.unit_mut().set_level(80);
+    player.unit_mut().set_max_health(5_000);
+    player.unit_mut().set_health(5_000);
+    player.unit_mut().set_death_state(wow_constants::DeathState::Alive);
+    player
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .set_spell_hit_aura_authority_inert_like_cpp(true);
+    player.unit_mut().world_mut().object_mut().add_to_world();
+    let handle = manager
+        .install_detached_player_like_cpp(Box::new(player))
+        .unwrap();
+    manager
+        .attach_player_like_cpp(handle, wow_map::MapKey::new(0, 0), player_pos)
+        .unwrap();
+
+    let mut creature = wow_entities::Creature::new(false);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
+    creature.unit_mut().world_mut().set_map(0, 0).unwrap();
+    creature.unit_mut().world_mut().relocate(creature_pos);
+    creature.unit_mut().set_level(80);
+    creature.set_faction(14);
+    creature.unit_mut().set_max_health(5_000);
+    creature.unit_mut().set_health(5_000);
+    creature
+        .unit_mut()
+        .set_death_state(wow_constants::DeathState::Alive);
+    creature
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .set_spell_cast_log_aura_authority_inert_like_cpp(true);
+    creature
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .set_spell_hit_aura_authority_inert_like_cpp(true);
+    creature.unit_mut().world_mut().object_mut().add_to_world();
+    creature.set_ai_identity_names_runtime_like_cpp(ai_name, "");
+    creature.set_spell(0, spell_id);
+    creature.enter_combat(player_guid);
+    creature
+        .unit_mut()
+        .subsystems_mut()
+        .combat
+        .add_threat(player_guid, 100.0);
+
+    let _ = manager
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .insert_map_object_record(wow_entities::MapObjectRecord::new_creature(creature).unwrap());
+
+    (manager, creature_guid, player_guid)
+}
+
+fn run_p2_164_spell_tick(
+    manager: &mut wow_map::MapManager,
+    config: &wow_world_core::session::CreatureAggroConfigLikeCpp,
+) -> crate::CreatureSpellTickOutcomeLikeCpp {
+    let (maps, objects) =
+        crate::canonical_creatures::all_canonical_creatures_selection_like_cpp(manager);
+    let mut outcome = crate::CreatureSpellTickOutcomeLikeCpp::default();
+    crate::run_creature_spell_phase_on_manager_like_cpp(
+        manager,
+        &maps,
+        &objects,
+        config,
+        &mut outcome,
+    );
+    outcome
+}
+
+#[test]
+fn p2_164_forced_reputation_ranks_override_creature_spell_target_hostility() {
+    use wow_constants::reputation::ReputationRankLikeCpp;
+    use wow_world_core::canonical_player_access::canonical_player_forced_reputation_ranks_like_cpp;
+    use wow_world_test_support::creature_ai::aggro_hostile_config_like_cpp;
+
+    let config = aggro_hostile_config_like_cpp();
+    let (mut manager, creature_guid, player_guid) = spawn_p2_164_combat_pair(
+        64_001,
+        64_002,
+        "CombatAI",
+        0,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    let attributes = [0u32; 15];
+
+    let check_valid = |mgr: &wow_map::MapManager| {
+        let map = mgr.find_map(0, 0).unwrap().map();
+        map.with_creature_like_cpp(creature_guid, |creature| {
+            crate::creature_spell_target_is_valid_attack_target_like_cpp(
+                creature,
+                map.get_typed_player(player_guid).unwrap(),
+                &attributes,
+                &config,
+            )
+        })
+        .unwrap()
+    };
+    assert!(check_valid(&manager));
+
+    let faction_id = u32::from(
+        config
+            .faction_template_store
+            .as_ref()
+            .unwrap()
+            .get(14)
+            .unwrap()
+            .faction,
+    );
+    assert_ne!(faction_id, 0);
+
+    {
+        let player = manager
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player_guid)
+            .unwrap();
+        player
+            .reputation_mut_like_cpp()
+            .set_forced_reaction_like_cpp(faction_id, Some(ReputationRankLikeCpp::Friendly));
+        assert_eq!(
+            canonical_player_forced_reputation_ranks_like_cpp(player),
+            vec![(faction_id, ReputationRankLikeCpp::Friendly)]
+        );
+    }
+    assert!(
+        !check_valid(&manager),
+        "forced Friendly reputation must block creature attack spells"
+    );
+
+    {
+        let player = manager
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player_guid)
+            .unwrap();
+        player
+            .reputation_mut_like_cpp()
+            .set_forced_reaction_like_cpp(faction_id, Some(ReputationRankLikeCpp::Hostile));
+        assert_eq!(
+            canonical_player_forced_reputation_ranks_like_cpp(player),
+            vec![(faction_id, ReputationRankLikeCpp::Hostile)]
+        );
+    }
+    assert!(
+        check_valid(&manager),
+        "forced Hostile reputation must allow creature attack spells"
+    );
+}
+
+#[test]
+fn p2_164_creature_spell_shapeshift_gate_evaluates_live_creature_form() {
+    use wow_constants::ShapeShiftForm;
+    use wow_world_core::session::CreatureSpellShapeshiftDecisionLikeCpp;
+
+    const SPELL_ID: u32 = 64_100;
+    let mut config = p2_164_spell_config(SPELL_ID);
+    Arc::get_mut(config.spell_store.as_mut().unwrap())
+        .unwrap()
+        .insert_spell_shapeshift_masks_like_cpp(SPELL_ID as i32, 1, 0);
+
+    assert_eq!(
+        config.evaluate_creature_shapeshift_like_cpp(ShapeShiftForm::None as u8, SPELL_ID, 0),
+        CreatureSpellShapeshiftDecisionLikeCpp::Rejected
+    );
+    assert_eq!(
+        config.evaluate_creature_shapeshift_like_cpp(ShapeShiftForm::CatForm as u8, SPELL_ID, 0),
+        CreatureSpellShapeshiftDecisionLikeCpp::Allowed
+    );
+
+    let (mut mgr_unshifted, _, _) = spawn_p2_164_combat_pair(
+        64_010,
+        64_011,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    let out_unshifted = run_p2_164_spell_tick(&mut mgr_unshifted, &config);
+    assert_eq!(out_unshifted.casts_ready, 0);
+    assert_eq!(out_unshifted.spell_casting_requirements_unrepresented, 0);
+
+    let (mut mgr_cat, cat_guid, _) = spawn_p2_164_combat_pair(
+        64_012,
+        64_013,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    mgr_cat
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(cat_guid, |c| {
+            c.unit_mut().set_shapeshift_form_like_cpp(ShapeShiftForm::CatForm);
+        });
+    let out_cat = run_p2_164_spell_tick(&mut mgr_cat, &config);
+    assert_eq!(out_cat.casts_ready, 1, "out_cat={out_cat:?}");
+    assert_eq!(out_cat.spell_casting_requirements_unrepresented, 0);
+
+    Arc::get_mut(config.spell_store.as_mut().unwrap())
+        .unwrap()
+        .insert_spell_shapeshift_masks_like_cpp(SPELL_ID as i32, 0, 1);
+    assert_eq!(
+        config.evaluate_creature_shapeshift_like_cpp(ShapeShiftForm::CatForm as u8, SPELL_ID, 0),
+        CreatureSpellShapeshiftDecisionLikeCpp::Rejected
+    );
+    assert_eq!(
+        config.evaluate_creature_shapeshift_like_cpp(ShapeShiftForm::None as u8, SPELL_ID, 0),
+        CreatureSpellShapeshiftDecisionLikeCpp::Allowed
+    );
+}
+
+#[test]
+fn p2_164_creature_spell_caster_aura_restrictions_evaluate_live_auras() {
+    use wow_world_core::session::CreatureSpellAuraRestrictionDecisionLikeCpp;
+
+    const SPELL_ID: u32 = 64_110;
+    const REQ_AURA: u32 = 64_901;
+    const EXCL_AURA: u32 = 64_902;
+
+    let mut config = p2_164_spell_config(SPELL_ID);
+    config.spell_aura_restrictions_store = Some(Arc::new(
+        wow_data::SpellAuraRestrictionsStore::from_entries([
+            wow_data::SpellAuraRestrictionsEntry {
+                id: 1,
+                difficulty_id: 0,
+                caster_aura_state: 0,
+                target_aura_state: 0,
+                exclude_caster_aura_state: 0,
+                exclude_target_aura_state: 0,
+                caster_aura_spell: REQ_AURA as i32,
+                target_aura_spell: 0,
+                exclude_caster_aura_spell: EXCL_AURA as i32,
+                exclude_target_aura_spell: 0,
+                spell_id: SPELL_ID,
+            },
+        ]),
+    ));
+
+    assert_eq!(
+        config.evaluate_creature_caster_aura_restrictions_like_cpp(
+            SPELL_ID,
+            0,
+            |id| id == REQ_AURA,
+            |_| false,
+        ),
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Allowed
+    );
+    assert_eq!(
+        config.evaluate_creature_caster_aura_restrictions_like_cpp(
+            SPELL_ID,
+            0,
+            |id| id == REQ_AURA || id == EXCL_AURA,
+            |_| false,
+        ),
+        CreatureSpellAuraRestrictionDecisionLikeCpp::Rejected
+    );
+
+    let (mut mgr_missing, _, _) = spawn_p2_164_combat_pair(
+        64_020,
+        64_021,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    let out_missing = run_p2_164_spell_tick(&mut mgr_missing, &config);
+    assert_eq!(out_missing.casts_ready, 0);
+    assert_eq!(out_missing.spell_effects_unrepresented, 0);
+    assert_eq!(out_missing.spell_hit_results_unrepresented, 0);
+
+    let (mut mgr_present, c_guid, _) = spawn_p2_164_combat_pair(
+        64_022,
+        64_023,
+        "CombatAI",
+        SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
+    );
+    mgr_present
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(c_guid, |c| {
+            let _ = c
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .add_self_cast_addon_aura_application_with_effects_slot_like_cpp(
+                    REQ_AURA,
+                    c_guid,
+                    1,
+                    0x100,
+                    &[wow_entities::CreatureAddonAuraEffectLikeCpp {
+                        aura_type: 4,
+                        amount: 0,
+                        misc_value: 0,
+                        effect_index: 0,
+                    }],
+                );
+        });
+    let out_present = run_p2_164_spell_tick(&mut mgr_present, &config);
+    assert_eq!(out_present.spell_effects_unrepresented, 0);
+    assert_eq!(
+        out_present.casts_ready + out_present.spell_hit_results_unrepresented,
+        1,
+        "caster with REQ_AURA must clear caster aura restrictions and enter cast validation: out_present={out_present:?}"
+    );
+}
+
+#[test]
+fn p2_164_creature_spell_facing_infront_and_peaceful_only_enforce_cpp_rules() {
+    const FACING_SPELL_ID: u32 = 64_120;
+    let mut config = p2_164_spell_config(FACING_SPELL_ID);
+    config.spell_casting_requirements_store = Some(Arc::new(
+        wow_data::SpellCastingRequirementsStore::from_entries([
+            wow_data::SpellCastingRequirementsEntry {
+                id: 1,
+                spell_id: FACING_SPELL_ID as i32,
+                facing_caster_flags:
+                    wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT,
+                min_faction_id: 0,
+                min_reputation: 0,
+                required_areas_id: 0,
+                required_aura_vision: 0,
+                requires_spell_focus: 0,
+            },
+        ]),
+    ));
+
+    let (mut mgr_behind, _, _) = spawn_p2_164_combat_pair(
+        64_030,
+        64_031,
+        "CombatAI",
+        FACING_SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, std::f32::consts::PI),
+        wow_core::Position::new(14.0, 10.0, 0.0, 0.0),
+    );
+    let out_behind = run_p2_164_spell_tick(&mut mgr_behind, &config);
+    assert_eq!(out_behind.spell_casting_requirements_unrepresented, 0);
+    assert_eq!(
+        out_behind.canonical_cast_target_rejections, 1,
+        "out_behind={out_behind:?}"
+    );
+    assert_eq!(out_behind.canonical_cast_preconditions_passed, 0);
+
+    let (mut mgr_front, _, _) = spawn_p2_164_combat_pair(
+        64_032,
+        64_033,
+        "CombatAI",
+        FACING_SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(14.0, 10.0, 0.0, 0.0),
+    );
+    let out_front = run_p2_164_spell_tick(&mut mgr_front, &config);
+    assert_eq!(out_front.spell_casting_requirements_unrepresented, 0);
+    assert_eq!(out_front.canonical_cast_target_rejections, 0);
+    assert_eq!(out_front.casts_ready, 1);
+
+    let mut attrs = represented_creature_spell_test_attributes_like_cpp(true);
+    attrs[0] |= wow_data::spell::attributes::SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL;
+    Arc::get_mut(config.spell_store.as_mut().unwrap())
+        .unwrap()
+        .insert_spell_misc_attributes_like_cpp(FACING_SPELL_ID as i32, attrs);
+    let (mut mgr_peaceful, _, _) = spawn_p2_164_combat_pair(
+        64_034,
+        64_035,
+        "CombatAI",
+        FACING_SPELL_ID,
+        wow_core::Position::new(10.0, 10.0, 0.0, 0.0),
+        wow_core::Position::new(14.0, 10.0, 0.0, 0.0),
+    );
+    let out_peaceful = run_p2_164_spell_tick(&mut mgr_peaceful, &config);
+    assert_eq!(out_peaceful.casts_ready, 0);
+    assert_eq!(out_peaceful.spell_effects_unrepresented, 0);
+}
