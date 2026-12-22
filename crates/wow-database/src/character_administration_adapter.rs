@@ -632,4 +632,47 @@ impl CharacterAdministrationPersistencePortLikeCpp
             MutationOutcome::Applied
         })
     }
+
+    fn load_character_name_by_guid_like_cpp(
+        &self,
+        guid: u64,
+    ) -> PersistenceFutureLikeCpp<'_, LoadOutcome<String>> {
+        Box::pin(async move {
+            match self.identity_cache.get(guid) {
+                Some(entry) if !entry.is_deleted => LoadOutcome::Loaded(entry.name),
+                _ => LoadOutcome::NotFound,
+            }
+        })
+    }
+
+    fn save_player_declined_names_like_cpp(
+        &self,
+        guid: u64,
+        declined_names: [String; 5],
+    ) -> PersistenceFutureLikeCpp<'_, MutationOutcome> {
+        Box::pin(async move {
+            let mut transaction = SqlTransaction::new();
+            let mut del = self
+                .character_db
+                .prepare(CharStatements::DEL_CHAR_DECLINED_NAME);
+            del.set_u64(0, guid);
+            transaction.append(del);
+
+            let mut ins = self
+                .character_db
+                .prepare(CharStatements::INS_CHAR_DECLINED_NAME);
+            ins.set_u64(0, guid);
+            for (idx, form) in declined_names.iter().enumerate() {
+                ins.set_string(idx + 1, form);
+            }
+            transaction.append(ins);
+
+            match self.character_db.commit_transaction(transaction).await {
+                Ok(_) => MutationOutcome::Applied,
+                Err(error) => MutationOutcome::Failed {
+                    reason: error.to_string(),
+                },
+            }
+        })
+    }
 }

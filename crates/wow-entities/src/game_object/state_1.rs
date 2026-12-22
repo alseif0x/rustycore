@@ -169,6 +169,9 @@ pub const GAME_OBJECT_DATA_CREATED_BY_BIT: usize = 9;
 
 pub const GAME_OBJECT_DATA_FLAGS_BIT: usize = 11;
 
+/// C++ `UF::GameObjectData::ParentRotation` (`UpdateFields.h`, bit 12).
+pub const GAME_OBJECT_DATA_PARENT_ROTATION_BIT: usize = 12;
+
 pub const GAME_OBJECT_DATA_FACTION_TEMPLATE_BIT: usize = 13;
 
 pub const GAME_OBJECT_DATA_LEVEL_BIT: usize = 14;

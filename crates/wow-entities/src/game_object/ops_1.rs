@@ -872,6 +872,17 @@ impl GameObject {
     pub const fn local_rotation_like_cpp(&self) -> [f32; 4] {
         self.local_rotation
     }
+    /// C++ `UF::GameObjectData::ParentRotation` quaternion (`[x, y, z, w]`, identity `[0, 0, 0, 1]`).
+    pub const fn parent_rotation(&self) -> [f32; 4] {
+        self.data.parent_rotation
+    }
+    /// C++ `GameObject::SetParentRotation` (`GameObject.h`, `GameObject.cpp`).
+    pub fn set_parent_rotation(&mut self, parent_rotation: [f32; 4]) {
+        if self.data.parent_rotation.map(f32::to_bits) != parent_rotation.map(f32::to_bits) {
+            self.data.parent_rotation = parent_rotation;
+            self.mark_game_object_data(GAME_OBJECT_DATA_PARENT_ROTATION_BIT);
+        }
+    }
     pub const fn spawn_id(&self) -> u64 {
         self.spawn_id
     }

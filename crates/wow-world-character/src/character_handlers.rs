@@ -375,9 +375,10 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        let port = session.character_administration_persistence_port_like_cpp();
         session
             .character_handler_cx_like_cpp(catalogs)
-            .handle_set_player_declined_names(pkt)
+            .handle_set_player_declined_names(port, pkt)
             .await;
     })
 }

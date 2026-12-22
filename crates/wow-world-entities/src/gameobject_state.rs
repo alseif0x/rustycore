@@ -30,6 +30,41 @@ impl WorldEntitiesState {
         self.upsert_canonical_gameobject_map_object_like_cpp(hub, map_id, guid, entry, position);
     }
 
+    /// Record per-spawn `gameobject_addon.parent_rotation0..3` on both the
+    /// represented use-state projection and the canonical `GameObject` entity
+    /// (`#NEXT.R8.ENTITIES.1216`).
+    pub fn record_represented_gameobject_parent_rotation_like_cpp(
+        &mut self,
+        hub: &mut HubMut<'_>,
+        map_id: u16,
+        guid: ObjectGuid,
+        parent_rotation: [f32; 4],
+    ) {
+        self.represented_gameobject_use_states
+            .entry(guid)
+            .or_default()
+            .parent_rotation = parent_rotation;
+        let Some(map_key) = hub
+            .shared()
+            .core
+            .canonical_object_lookup_map_key_like_cpp(u32::from(map_id))
+        else {
+            return;
+        };
+        if map_key.map_id != u32::from(map_id) {
+            return;
+        }
+        let Some(manager) = hub.shared().core.canonical_map_manager.as_ref() else {
+            return;
+        };
+        if let Ok(mut guard) = manager.lock()
+            && let Some(map) = guard.find_map_mut(map_key.map_id, map_key.instance_id)
+            && let Some(game_object) = map.map_mut().get_typed_game_object_mut(guid)
+        {
+            game_object.set_parent_rotation(parent_rotation);
+        }
+    }
+
     pub fn represented_gameobject_is_per_player_despawned_like_cpp(
         &mut self,
         guid: ObjectGuid,

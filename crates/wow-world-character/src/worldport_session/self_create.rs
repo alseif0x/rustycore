@@ -54,7 +54,7 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
         }
     }
 
-    let (inv_slots, item_creates) = host
+    let (inv_slots, item_creates, live_visible_items, live_display_id, live_combat_snapshot) = host
         .core()
         .with_owned_player_like_cpp(|player| {
             let mut inv_slots = [ObjectGuid::EMPTY; 141];
@@ -146,18 +146,107 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
                     container_item_guids,
                 });
             }
-            (inv_slots, item_creates)
+            let live_visible = player.data().visible_items.map(|v| {
+                (v.item_id, v.item_appearance_mod_id, v.item_visual)
+            });
+            let unit_data = player.unit().data();
+            let live_display = u32::try_from(unit_data.display_id).ok().filter(|&id| id > 0);
+            let live_stats = (
+                *player.effective_combat_stats_like_cpp(),
+                unit_data.max_health,
+                unit_data.base_mana,
+                player.get_max_power(wow_constants::PowerType::Mana),
+            );
+            (inv_slots, item_creates, Some(live_visible), live_display, Some(live_stats))
         })
-        .unwrap_or_else(|| ([ObjectGuid::EMPTY; 141], Vec::new()));
+        .unwrap_or_else(|| ([ObjectGuid::EMPTY; 141], Vec::new(), None, None, None));
 
-    let Some((health, _, _)) = host.hub_ref().resolved_player_vitals_like_cpp() else {
+    if let Some(live_visible) = live_visible_items {
+        for (slot, entry) in live_visible.into_iter().enumerate() {
+            if entry.0 != 0 {
+                visible_items[slot] = entry;
+            }
+        }
+    }
+
+    let Some((health, max_health_vitals, _)) = host.hub_ref().resolved_player_vitals_like_cpp() else {
         return None;
     };
     let health = health.max(1);
-    let combat = PlayerCombatStats {
-        health: i64::from(health),
-        max_health: i64::from(health),
-        ..PlayerCombatStats::default()
+    let combat = if let Some((eff, unit_max_hp, unit_base_mana, unit_max_mana)) =
+        live_combat_snapshot
+    {
+        let fallback_max_hp = i64::from(max_health_vitals.max(health))
+            .max(unit_max_hp.min(i64::MAX as u64) as i64);
+        let max_health = if eff.max_health > 0 {
+            eff.max_health.max(i64::from(health))
+        } else {
+            fallback_max_hp
+        };
+        let base_mana = if eff.base_mana > 0 {
+            eff.base_mana
+        } else {
+            unit_base_mana
+        };
+        let max_mana = if eff.max_mana > 0 {
+            eff.max_mana
+        } else {
+            i64::from(unit_max_mana).max(60)
+        };
+        let mod_damage_done_percent =
+            std::array::from_fn(|i| if eff.mod_damage_done_percent[i] == 0.0 { 1.0 } else { eff.mod_damage_done_percent[i] });
+        let mod_healing_done_pct = if eff.mod_healing_done_percent == 0.0 {
+            1.0
+        } else {
+            eff.mod_healing_done_percent
+        };
+        PlayerCombatStats {
+            health: i64::from(health),
+            max_health,
+            stats: eff.stats,
+            stat_pos_buff: eff.stat_pos_buff,
+            stat_neg_buff: eff.stat_neg_buff,
+            base_armor: eff.armor,
+            school_resistances: std::array::from_fn(|i| eff.resistances[i + 1]),
+            base_mana,
+            max_mana,
+            attack_power: eff.attack_power,
+            attack_power_mod_pos: eff.attack_power_mod_pos,
+            attack_power_multiplier: eff.attack_power_multiplier,
+            ranged_attack_power: eff.ranged_attack_power,
+            ranged_attack_power_mod_pos: eff.ranged_attack_power_mod_pos,
+            ranged_attack_power_multiplier: eff.ranged_attack_power_multiplier,
+            min_damage: eff.weapon_damage[0][0].max(eff.min_damage),
+            max_damage: eff.weapon_damage[0][1].max(eff.max_damage),
+            min_ranged_damage: eff.weapon_damage[2][0].max(eff.min_ranged_damage),
+            max_ranged_damage: eff.weapon_damage[2][1].max(eff.max_ranged_damage),
+            block_pct: eff.block_pct,
+            dodge_pct: eff.dodge_pct,
+            dodge_from_attr: eff.dodge_from_attr,
+            parry_pct: eff.parry_pct,
+            parry_from_attr: eff.parry_from_attr,
+            crit_pct: eff.crit_pct,
+            ranged_crit_pct: eff.ranged_crit_pct,
+            offhand_crit_pct: eff.offhand_crit_pct,
+            spell_crit_pct: eff.spell_crit_pct,
+            combat_ratings: eff.combat_ratings,
+            mod_damage_done_pos: eff.mod_damage_done_pos,
+            mod_damage_done_neg: eff.mod_damage_done_neg,
+            mod_healing_done_pos: eff.mod_healing_done_pos,
+            mod_damage_done_percent,
+            mod_healing_done_pct,
+            mod_target_resistance: eff.mod_target_resistance,
+            mod_target_physical_resistance: eff.mod_target_physical_resistance,
+            versatility_bonus: eff.versatility_bonus,
+            override_spell_power_by_ap_percent: eff.override_spell_power_by_ap_percent,
+            override_ap_by_spell_power_percent: eff.override_ap_by_spell_power_percent,
+        }
+    } else {
+        PlayerCombatStats {
+            health: i64::from(health),
+            max_health: i64::from(max_health_vitals.max(health)),
+            ..PlayerCombatStats::default()
+        }
     };
 
     let quest_log = host.quest_log_create_entries_like_cpp();
@@ -205,7 +294,8 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
         )
         .collect();
     let party_type = host.core().party_member_party_type_like_cpp();
-    let display_id = crate::character_creation::default_display_id(race, gender);
+    let display_id =
+        live_display_id.unwrap_or_else(|| crate::character_creation::default_display_id(race, gender));
 
     // Rebuild the active SkillInfo rows from the canonical login skill
     // records. This preserves persisted/default values across far

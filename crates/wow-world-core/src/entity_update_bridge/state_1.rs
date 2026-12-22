@@ -37,7 +37,7 @@ pub fn transport_create_data_from_entity_like_cpp(transport: &Transport) -> Game
         world_effect_id: 0,
         scale: object.scale,
         level: u32::try_from(data.level).unwrap_or_default(),
-        parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        parent_rotation: data.parent_rotation,
         smooth_phasing: None,
     }
 }
@@ -831,7 +831,7 @@ pub(super) fn game_object_data_update_to_packet(
         created_by: update.values.created_by,
         guild_guid: wow_core::ObjectGuid::EMPTY,
         flags: update.values.flags,
-        parent_rotation: [0.0; 4],
+        parent_rotation: update.values.parent_rotation,
         faction_template: update.values.faction_template,
         level: update.values.level,
         state: update.values.state,
