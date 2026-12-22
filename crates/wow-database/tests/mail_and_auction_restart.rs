@@ -217,6 +217,7 @@ async fn write_epoch(
                 from_owner_guid: 101,
                 to_owner_guid: 102,
                 delete_from_sender_inventory: true,
+                create_instance: None,
             }],
             sender_money_after: Some((101, 49_470)),
         })
@@ -303,6 +304,7 @@ async fn write_epoch(
                     from_owner_guid: 103,
                     to_owner_guid: 101,
                     delete_from_sender_inventory: true,
+                    create_instance: None,
                 }],
                 sender_money_after: None,
             })
@@ -357,6 +359,7 @@ async fn write_epoch(
                     from_owner_guid: sender,
                     to_owner_guid: receiver,
                     delete_from_sender_inventory: true,
+                    create_instance: None,
                 }]
             })
             .unwrap_or_default();

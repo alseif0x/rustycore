@@ -109,16 +109,33 @@ pub(crate) fn mail_send_statements_like_cpp(
 ) -> Vec<PreparedStatement> {
     let mut statements = Vec::new();
     for item in &req.items {
-        if item.delete_from_sender_inventory {
-            statements.push(stmt(CharStatements::DEL_CHAR_INVENTORY_ITEM, |s| {
-                s.set_u64(0, item.from_owner_guid);
+        if let Some(created) = &item.create_instance {
+            statements.push(stmt(
+                CharStatements::INS_ITEM_INSTANCE_WITH_RANDOM_CONTEXT,
+                |s| {
+                    s.set_u64(0, created.item_guid);
+                    s.set_u32(1, created.item_entry);
+                    s.set_u64(2, created.owner_guid);
+                    s.set_u32(3, created.count);
+                    s.set_u32(4, created.durability);
+                    s.set_u32(5, created.flags);
+                    s.set_i32(6, created.random_properties_id);
+                    s.set_i32(7, created.random_properties_seed);
+                    s.set_u8(8, created.context);
+                },
+            ));
+        } else {
+            if item.delete_from_sender_inventory {
+                statements.push(stmt(CharStatements::DEL_CHAR_INVENTORY_ITEM, |s| {
+                    s.set_u64(0, item.from_owner_guid);
+                    s.set_u64(1, item.item_guid);
+                }));
+            }
+            statements.push(stmt(CharStatements::UPD_ITEM_OWNER, |s| {
+                s.set_u64(0, item.to_owner_guid);
                 s.set_u64(1, item.item_guid);
             }));
         }
-        statements.push(stmt(CharStatements::UPD_ITEM_OWNER, |s| {
-            s.set_u64(0, item.to_owner_guid);
-            s.set_u64(1, item.item_guid);
-        }));
     }
     push_ins_mail(&mut statements, &req.mail);
     for item in &req.items {
@@ -634,6 +651,7 @@ mod tests {
                 from_owner_guid: 10,
                 to_owner_guid: 20,
                 delete_from_sender_inventory: true,
+                create_instance: None,
             }],
             sender_money_after: Some((10, 470)),
         });
@@ -643,6 +661,47 @@ mod tests {
         assert!(send[2].sql().contains("INSERT INTO mail("));
         assert!(send[3].sql().contains("INSERT INTO mail_items("));
         assert!(send[4].sql().contains("UPDATE characters SET money"));
+
+        let created_send = mail_send_statements_like_cpp(&MailSendPersistenceRequestLikeCpp {
+            mail: MailInsertRowLikeCpp {
+                mail_id: 102,
+                message_type: 3,
+                stationery: 41,
+                mail_template_id: 123,
+                sender: 1234,
+                receiver: 20,
+                subject: String::new(),
+                body: String::new(),
+                has_items: true,
+                expire_time: 2000,
+                deliver_time: 1000,
+                money: 1_000_000,
+                cod: 0,
+                checked: 0x10,
+            },
+            items: vec![wow_persistence::MailSendItemTransferLikeCpp {
+                item_guid: 1000,
+                from_owner_guid: 20,
+                to_owner_guid: 20,
+                delete_from_sender_inventory: false,
+                create_instance: Some(wow_persistence::MailCreatedItemInstanceLikeCpp {
+                    item_guid: 1000,
+                    item_entry: 6948,
+                    owner_guid: 20,
+                    count: 1,
+                    durability: 0,
+                    flags: 0,
+                    random_properties_id: 0,
+                    random_properties_seed: 0,
+                    context: 0,
+                }),
+            }],
+            sender_money_after: None,
+        });
+        assert_eq!(created_send.len(), 3);
+        assert!(created_send[0].sql().contains("INSERT INTO item_instance"));
+        assert!(created_send[1].sql().contains("INSERT INTO mail("));
+        assert!(created_send[2].sql().contains("INSERT INTO mail_items("));
     }
 
     #[test]

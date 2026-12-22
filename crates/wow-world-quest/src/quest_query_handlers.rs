@@ -35,11 +35,12 @@ use wow_handler::{
     RegistryBuilder, SessionStatus,
 };
 use wow_packet::ClientPacket;
+use wow_packet::ServerPacket;
 use wow_packet::WorldPacket;
 use wow_packet::packets::query::{
     QueryQuestCompletionNpcs, QuestCompletionNpc, QuestCompletionNpcResponse,
 };
-use wow_packet::packets::quest::QuestPushResult;
+use wow_packet::packets::quest::{QuestPushResult, QuestPushResultResponse};
 use wow_packet::packets::quest::{
     QueryQuestInfoResponse, QuestObjectiveInfo, WorldQuestUpdateResponse,
 };
@@ -97,10 +98,9 @@ impl<'a> QuestQueryHandlerCxLikeCpp<'a> {
     /// CMSG_QUEST_PUSH_RESULT — response to a shared quest prompt.
     ///
     /// C++ anchor: `WorldSession::HandleQuestPushResult`,
-    /// `QuestHandler.cpp:758-767`. Represented-partial: session-local pending
-    /// sharing state is cleared like C++; matching sender responses are
-    /// recorded as evidence because full `ObjectAccessor::FindPlayer` and party
-    /// sender packet fanout are not represented in this bounded slice.
+    /// `QuestHandler.cpp:758-767` -> `Player::SendPushToPartyResponse`
+    /// (`Player.cpp:16730-16747`, `SMSG_QUEST_PUSH_RESULT` on
+    /// `CONNECTION_TYPE_REALM` per `Opcodes.cpp:1965`).
     pub fn handle_quest_push_result(&mut self, mut pkt: WorldPacket) -> QuestPushResultTailLikeCpp {
         let packet = match QuestPushResult::read(&mut pkt) {
             Ok(packet) => packet,
@@ -148,6 +148,18 @@ impl<'a> QuestQueryHandlerCxLikeCpp<'a> {
             );
             return QuestPushResultTailLikeCpp::ClearedWithoutResponse;
         };
+
+        let response = QuestPushResultResponse {
+            sender_guid: receiver_guid,
+            result: packet.result,
+            quest_title: String::new(),
+        };
+        let bytes = response.to_bytes();
+        let _ = wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+            self.hub.shared().core,
+            &[packet.sender_guid],
+            &bytes,
+        );
 
         QuestPushResultTailLikeCpp::Response(crate::RepresentedQuestPushResultResponseLikeCpp {
             receiver_guid,

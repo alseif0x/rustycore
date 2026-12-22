@@ -574,6 +574,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
                     from_owner_guid: sender_low,
                     to_owner_guid: receiver_low,
                     delete_from_sender_inventory: true,
+                    create_instance: None,
                 })
                 .collect();
             let persist_req = MailSendPersistenceRequestLikeCpp {

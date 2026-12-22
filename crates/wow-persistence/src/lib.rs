@@ -71,11 +71,11 @@ pub use guild::{
     LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
 };
 pub use mail::{
-    MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,
-    MailRecipientLookupLikeCpp, MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,
-    MailSendPersistenceRequestLikeCpp, MailStateUpdatePersistenceRequestLikeCpp,
-    MailTakeItemPersistenceRequestLikeCpp, MailTakeMoneyPersistenceRequestLikeCpp,
-    PlayerMailPersistencePortLikeCpp,
+    MailCreatedItemInstanceLikeCpp, MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp,
+    MailPersistenceOutcomeLikeCpp, MailRecipientLookupLikeCpp, MailReturnPersistenceRequestLikeCpp,
+    MailSendItemTransferLikeCpp, MailSendPersistenceRequestLikeCpp,
+    MailStateUpdatePersistenceRequestLikeCpp, MailTakeItemPersistenceRequestLikeCpp,
+    MailTakeMoneyPersistenceRequestLikeCpp, PlayerMailPersistencePortLikeCpp,
 };
 
 pub use catalogs::{

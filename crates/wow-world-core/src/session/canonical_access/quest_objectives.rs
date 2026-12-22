@@ -27,6 +27,54 @@ impl QuestObjectiveAccessLikeCpp<'_> {
         self.core.current_map_difficulty_id_like_cpp()
     }
 
+    /// Evaluate C++ `Unit::IsInPartyWith` (`require_same_subgroup == true`) /
+    /// `Unit::IsInRaidWith` (`require_same_subgroup == false`) between the
+    /// session's canonical Player and `effective_target_guid`.
+    ///
+    /// Returns `None` when canonical Player group authority or the referenced
+    /// group snapshot is unavailable (incomplete fixture).
+    pub fn spell_click_group_relation_like_cpp(
+        &self,
+        effective_target_guid: ObjectGuid,
+        require_same_subgroup: bool,
+    ) -> Option<bool> {
+        let player_guid = self.core.player_guid()?;
+        let player_group_guid = self
+            .core
+            .player_group_owner_access_like_cpp()
+            .canonical_group_guid_like_cpp()?;
+        if player_guid == effective_target_guid {
+            return Some(true);
+        }
+        if !effective_target_guid.is_player() {
+            return Some(false);
+        }
+        let Some(group_guid) = player_group_guid else {
+            return Some(false);
+        };
+        let group = self
+            .core
+            .group_difficulty_access_like_cpp()
+            .group_snapshot_like_cpp(group_guid)?;
+        if !group.members.contains(&player_guid) || !group.members.contains(&effective_target_guid) {
+            return Some(false);
+        }
+        if !require_same_subgroup || !group.is_raid_group() {
+            return Some(true);
+        }
+        let player_subgroup = group
+            .member_slots
+            .iter()
+            .find(|slot| slot.guid == player_guid)
+            .map(|slot| slot.subgroup);
+        let target_subgroup = group
+            .member_slots
+            .iter()
+            .find(|slot| slot.guid == effective_target_guid)
+            .map(|slot| slot.subgroup);
+        Some(player_subgroup.is_some() && player_subgroup == target_subgroup)
+    }
+
     pub fn current_player_is_in_raid_group_like_cpp(&self) -> bool {
         let (Some(player_guid), Some(group_guid), Some(group_registry)) = (
             self.core.player_guid(),

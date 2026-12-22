@@ -42,13 +42,30 @@ pub struct MailInsertRowLikeCpp {
     pub checked: u8,
 }
 
-/// Attached item row in `mail_items` plus optional inventory transfer.
+/// Newly minted item created inside `MailDraft::prepareItems` (`Mail.cpp:125-128`)
+/// that must be inserted into `item_instance` before `mail_items` links it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailCreatedItemInstanceLikeCpp {
+    pub item_guid: u64,
+    pub item_entry: u32,
+    pub owner_guid: u64,
+    pub count: u32,
+    pub durability: u32,
+    pub flags: u32,
+    pub random_properties_id: i32,
+    pub random_properties_seed: i32,
+    pub context: u8,
+}
+
+/// Attached item row in `mail_items` plus optional inventory transfer or newly
+/// created `item_instance` insertion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MailSendItemTransferLikeCpp {
     pub item_guid: u64,
     pub from_owner_guid: u64,
     pub to_owner_guid: u64,
     pub delete_from_sender_inventory: bool,
+    pub create_instance: Option<MailCreatedItemInstanceLikeCpp>,
 }
 
 /// Atomic send-mail transaction (`MailHandler.cpp:251-309`, `Mail.cpp:192-248`).
