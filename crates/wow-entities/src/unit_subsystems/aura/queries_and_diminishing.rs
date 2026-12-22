@@ -31,6 +31,31 @@ impl AuraSubsystem {
             .any(|aura| self.applied_aura_misc_values.get(aura).copied() == Some(misc_value))
     }
 
+    /// Return `(slot, spell_id, effect_mask, misc_value, amount)` for each applied aura
+    /// effect of `aura_type` on this unit, sorted deterministically by `(slot, spell_id)`.
+    pub fn applied_aura_effects_of_type_like_cpp(
+        &self,
+        aura_type: i32,
+    ) -> Vec<(u8, u32, u32, Option<i32>, i32)> {
+        let mut out: Vec<(u8, u32, u32, Option<i32>, i32)> = self
+            .applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+            .map(|aura| {
+                (
+                    aura.slot,
+                    aura.spell_id,
+                    aura.effect_mask,
+                    self.applied_aura_misc_values.get(aura).copied(),
+                    self.applied_aura_amounts.get(aura).copied().unwrap_or(0),
+                )
+            })
+            .collect();
+        out.sort_unstable_by_key(|&(slot, spell_id, effect_mask, _, _)| (slot, spell_id, effect_mask));
+        out
+    }
+
     pub fn add_self_cast_addon_aura_like_cpp(
         &mut self,
         spell_id: u32,

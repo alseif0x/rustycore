@@ -213,6 +213,7 @@ pub struct CreatureSpellTickOutcomeLikeCpp {
     pub canonical_cast_missing_target: usize,
     pub canonical_cast_target_rejections: usize,
     pub canonical_cast_cooldown_rejections: usize,
+    pub canonical_cast_power_rejections: usize,
     pub plan: RuntimePlan,
 }
 

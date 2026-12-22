@@ -72,9 +72,12 @@ use wow_world_entities::creature_spell_planning::{
     creature_ai_spell_single_unit_topology_like_cpp,
     creature_ai_successful_untriggered_spell_resets_combat_timers_like_cpp,
     creature_ai_zero_power_rows_have_unrepresented_implicit_cost_like_cpp,
+    creature_calc_spell_power_costs_like_cpp, creature_spell_check_power_like_cpp,
+    creature_spell_take_power_like_cpp,
 };
 use wow_world_entities::creature_spell_publication::{
-    append_committed_creature_spell_packets_like_cpp, creature_spell_cast_log_data_like_cpp,
+    append_committed_creature_spell_packets_like_cpp,
+    creature_spell_cast_log_data_with_costs_like_cpp,
     represented_creature_spell_hit_profile_like_cpp, resolve_creature_spell_hit_profile_like_cpp,
 };
 use wow_world_spell::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp;

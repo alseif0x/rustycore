@@ -199,25 +199,338 @@ pub fn creature_ai_spell_requires_projectile_payload_like_cpp(
     db2_requires_projectile || custom_requires_ammo
 }
 
+pub fn creature_ai_spell_has_unrepresented_power_cost_fields_like_cpp(
+    spell: &wow_data::SpellInfo,
+) -> bool {
+    // Periodic power drain (`ManaPerSecond`/`PowerPctPerSecond`), legacy
+    // `ManaCostPerLevel`, `OptionalCost`, and standalone `PowerCostMaxPct`
+    // without `PowerCostPct` remain fail-closed until channeled/optional power
+    // semantics are represented on the creature spell path.
+    spell.power_costs.iter().any(|cost| {
+        cost.mana_cost_per_level != 0
+            || cost.mana_per_second != 0
+            || cost.power_pct_per_second != 0.0
+            || cost.optional_cost != 0
+            || (cost.power_cost_pct == 0.0 && cost.power_cost_max_pct != 0.0)
+    })
+}
+
 pub fn creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(
     spell: &wow_data::SpellInfo,
 ) -> bool {
-    // `SpellInfo::PowerCosts` retains zero-valued SpellPower rows. Their mere
-    // presence does not make `Spell::m_powerCost` nonzero; in particular live
-    // 15691 has a type-3 row whose flat, per-level, periodic, percentage,
-    // max-percentage, periodic-percentage and optional values are all zero.
-    // Any nonzero cost input still fails closed until Creature power
-    // calculation/check/deduction is represented.
-    spell.power_costs.iter().any(|cost| {
-        cost.mana_cost != 0
-            || cost.mana_cost_per_level != 0
-            || cost.mana_per_second != 0
-            || cost.power_cost_pct != 0.0
-            || cost.power_cost_max_pct != 0.0
-            || cost.power_pct_per_second != 0.0
-            || cost.required_aura_spell_id != 0
-            || cost.optional_cost != 0
-    })
+    creature_ai_spell_has_unrepresented_power_cost_fields_like_cpp(spell)
+}
+
+fn calculate_pct_i32_like_cpp(base: i32, pct: f32) -> i32 {
+    let raw = (f64::from(base) * f64::from(pct)) / 100.0;
+    if !raw.is_finite() {
+        return 0;
+    }
+    raw.trunc().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+}
+
+fn creature_has_aura_spell_like_cpp(creature: &wow_entities::Creature, spell_id: i32) -> bool {
+    let auras = &creature.unit().subsystems().auras;
+    u32::try_from(spell_id)
+        .ok()
+        .is_some_and(|id| auras.has_aura_spell_like_cpp(id))
+        || auras
+            .runtime_applications_like_cpp()
+            .values()
+            .any(|aura| aura.spell_id == spell_id)
+}
+
+/// Resolve active `SPELL_AURA_MOD_POWER_COST_SCHOOL` (`73`) or
+/// `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`) entries on a creature matching
+/// `school_mask`, returning `(power_type_mask, amount)` pairs in deterministic
+/// `(slot, effect_index)` order (`SpellInfo.cpp:4099-4121`).
+///
+/// Fails closed (`Err(())`) when an active aura of `aura_type` lacks its
+/// `SpellInfo` metadata in `spell_store` (needed to read `EffectMiscValueB`
+/// power-type mask).
+fn collect_creature_school_power_cost_aura_mods_like_cpp(
+    creature: &wow_entities::Creature,
+    aura_type: i32,
+    school_mask: i32,
+    spell_store: &wow_data::SpellStore,
+) -> Result<Vec<(i32, i32)>, ()> {
+    let auras = &creature.unit().subsystems().auras;
+    let mut mods: Vec<(u8, u32, i32, i32)> = Vec::new();
+
+    for (slot, spell_id, effect_mask, misc_override, amount) in
+        auras.applied_aura_effects_of_type_like_cpp(aura_type)
+    {
+        let Ok(spell_id_i32) = i32::try_from(spell_id) else {
+            return Err(());
+        };
+        let Some(aura_spell) = spell_store.get(spell_id_i32) else {
+            return Err(());
+        };
+        for eff in aura_spell.effects() {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if effect_mask != 0
+                && 1_u32
+                    .checked_shl(eff.effect_index)
+                    .is_none_or(|bit| effect_mask & bit == 0)
+            {
+                continue;
+            }
+            let eff_school_mask = misc_override.unwrap_or(eff.effect_misc_value_1);
+            if eff_school_mask & school_mask == 0 {
+                continue;
+            }
+            mods.push((slot, eff.effect_index, eff.effect_misc_value_2, amount));
+        }
+    }
+
+    for (&slot, aura) in auras.runtime_applications_like_cpp() {
+        let Some(aura_spell) = spell_store.get(aura.spell_id) else {
+            continue;
+        };
+        for eff in aura_spell.effects() {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1_u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if eff.effect_misc_value_1 & school_mask == 0 {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            mods.push((slot, eff.effect_index, eff.effect_misc_value_2, amount));
+        }
+    }
+
+    mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
+    Ok(mods
+        .into_iter()
+        .map(|(_, _, power_mask, amount)| (power_mask, amount))
+        .collect())
+}
+
+/// Live C++ 3.4.3 `SpellInfo::CalcPowerCost` for non-player creatures
+/// (`SpellInfo.cpp:4001-4174`).
+///
+/// Supports `RequiredAuraSpellID`, `SPELL_ATTR1_USE_ALL_MANA`, flat `ManaCost`,
+/// `PowerCostPct` (`POWER_HEALTH`, `POWER_MANA` via `GetCreateMana`, and other
+/// powers via `PowerType.db2` `MaxBasePower`), `SPELL_AURA_MOD_POWER_COST_SCHOOL`
+/// (`73`), `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`), and sign-flip clamping.
+/// Returns `Err(())` when an unrepresented power-cost feature or missing
+/// authority (`SpellMisc` attributes, `PowerTypeStore`, `SPELL_ATTR4_WEAPON_SPEED_COST_SCALING`,
+/// `SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL` on nonzero flat mana cost, or
+/// `SPELL_AURA_MOD_ADDITIONAL_POWER_COST`) prevents exact C++ calculation.
+pub fn creature_calc_spell_power_costs_like_cpp(
+    creature: &wow_entities::Creature,
+    spell: &wow_data::SpellInfo,
+    difficulty_id: u8,
+    config: &CreatureAggroConfigLikeCpp,
+) -> Result<Vec<wow_data::SpellPowerCostLikeCpp>, ()> {
+    use num_traits::FromPrimitive as _;
+    use wow_constants::PowerType;
+
+    const SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL_LIKE_CPP: u32 = 0x0008_0000;
+    const SPELL_ATTR1_USE_ALL_MANA_LIKE_CPP: u32 = 0x0000_0002;
+    const SPELL_ATTR4_WEAPON_SPEED_COST_SCALING_LIKE_CPP: u32 = 0x0000_0400;
+    const SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP: i32 = 63;
+
+    if spell.power_costs.is_empty() {
+        return Ok(Vec::new());
+    }
+    if creature_ai_spell_has_unrepresented_power_cost_fields_like_cpp(spell) {
+        return Err(());
+    }
+    let Some(spell_store) = config.spell_store.as_deref() else {
+        return Err(());
+    };
+    let Some(attributes) = spell_store.misc_attributes_for_difficulty_like_cpp(
+        spell.spell_id,
+        difficulty_id,
+        config.difficulty_store.as_deref(),
+    ) else {
+        return Err(());
+    };
+    if attributes[4] & SPELL_ATTR4_WEAPON_SPEED_COST_SCALING_LIKE_CPP != 0 {
+        return Err(());
+    }
+    if creature
+        .unit()
+        .subsystems()
+        .auras
+        .has_aura_type_like_cpp(SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP)
+    {
+        return Err(());
+    }
+
+    let use_all_mana = attributes[1] & SPELL_ATTR1_USE_ALL_MANA_LIKE_CPP != 0;
+    let scales_with_creature_level =
+        attributes[0] & SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL_LIKE_CPP != 0;
+    let school_mask = spell_store
+        .school_mask_for_difficulty_like_cpp(
+            spell.spell_id,
+            difficulty_id,
+            config.difficulty_store.as_deref(),
+        )
+        .map_or(1_i32, i32::from);
+
+    let flat_mods = collect_creature_school_power_cost_aura_mods_like_cpp(
+        creature,
+        wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL,
+        school_mask,
+        spell_store,
+    )?;
+    let pct_mods = collect_creature_school_power_cost_aura_mods_like_cpp(
+        creature,
+        wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
+        school_mask,
+        spell_store,
+    )?;
+
+    let mut costs = Vec::with_capacity(spell.power_costs.len());
+    for power in &spell.power_costs {
+        if power.required_aura_spell_id != 0
+            && !creature_has_aura_spell_like_cpp(creature, power.required_aura_spell_id)
+        {
+            continue;
+        }
+        if use_all_mana {
+            if power.power_type == PowerType::Health as i8 {
+                costs.push(wow_data::SpellPowerCostLikeCpp {
+                    power_type: power.power_type,
+                    amount: creature.current_health().min(i32::MAX as u64) as i32,
+                });
+            } else if let Some(pt) = PowerType::from_i8(power.power_type) {
+                costs.push(wow_data::SpellPowerCostLikeCpp {
+                    power_type: power.power_type,
+                    amount: creature.unit().get_power(pt),
+                });
+            }
+            continue;
+        }
+
+        let mut power_cost = power.mana_cost;
+        if power.power_cost_pct != 0.0 {
+            if power.power_type == PowerType::Health as i8 {
+                let max_hp = creature.max_health().min(i32::MAX as u64) as i32;
+                power_cost = power_cost
+                    .saturating_add(calculate_pct_i32_like_cpp(max_hp, power.power_cost_pct));
+            } else if power.power_type == PowerType::Mana as i8 {
+                let create_mana = creature.unit().get_create_mana_like_cpp().max(0);
+                power_cost = power_cost
+                    .saturating_add(calculate_pct_i32_like_cpp(create_mana, power.power_cost_pct));
+            } else {
+                let Some(power_type_store) = config.power_type_store.as_deref() else {
+                    return Err(());
+                };
+                let Some(entry) = power_type_store.get_by_power_type_like_cpp(power.power_type)
+                else {
+                    // C++ SpellInfo.cpp:4057-4058: unknown power type returns empty optional.
+                    continue;
+                };
+                power_cost = power_cost.saturating_add(calculate_pct_i32_like_cpp(
+                    entry.max_base_power,
+                    power.power_cost_pct,
+                ));
+            }
+        } else if scales_with_creature_level
+            && power_cost != 0
+            && power.power_type == PowerType::Mana as i8
+            && !creature.unit().subsystems().control.controlled_by_player
+        {
+            // C++ SpellInfo.cpp:4158-4167 scales flat creature mana costs via
+            // `sNpcManaCostScalerGameTable` when `SpellLevel != 0`; fail closed
+            // until that game table is wired on `CreatureAggroConfigLikeCpp`.
+            return Err(());
+        }
+
+        let initially_negative = power_cost < 0;
+        let mut amount = i64::from(power_cost);
+        if power.power_type != PowerType::Health as i8
+            && let Ok(pt_u32) = u32::try_from(power.power_type)
+            && let Some(power_bit) = 1_i32.checked_shl(pt_u32)
+        {
+            for &(power_mask, delta) in &flat_mods {
+                if power_mask & power_bit != 0 {
+                    amount = amount.saturating_add(i64::from(delta));
+                }
+            }
+            for &(power_mask, pct) in &pct_mods {
+                if power_mask & power_bit != 0 {
+                    amount = amount.saturating_add((amount.saturating_mul(i64::from(pct))) / 100);
+                }
+            }
+        }
+        if initially_negative != (amount < 0) {
+            amount = 0;
+        }
+        costs.push(wow_data::SpellPowerCostLikeCpp {
+            power_type: power.power_type,
+            amount: amount.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+        });
+    }
+    Ok(costs)
+}
+
+/// Live C++ 3.4.3 `Spell::CheckPower` for creatures (`Spell.cpp:7170-7212`).
+pub fn creature_spell_check_power_like_cpp(
+    creature: &wow_entities::Creature,
+    costs: &[wow_data::SpellPowerCostLikeCpp],
+) -> bool {
+    use num_traits::FromPrimitive as _;
+    use wow_constants::PowerType;
+
+    for cost in costs {
+        if cost.power_type == PowerType::Health as i8 {
+            if (creature.current_health() as i64) <= i64::from(cost.amount) {
+                return false;
+            }
+            continue;
+        }
+        let Some(power_type) = PowerType::from_i8(cost.power_type) else {
+            return false;
+        };
+        if creature.unit().get_power(power_type) < cost.amount {
+            return false;
+        }
+    }
+    true
+}
+
+/// Live C++ 3.4.3 `Spell::TakePower` for creatures (`Spell.cpp:5378-5447`).
+pub fn creature_spell_take_power_like_cpp(
+    creature: &mut wow_entities::Creature,
+    costs: &[wow_data::SpellPowerCostLikeCpp],
+) {
+    use num_traits::FromPrimitive as _;
+    use wow_constants::PowerType;
+
+    for cost in costs {
+        if cost.amount == 0 {
+            continue;
+        }
+        if cost.power_type == PowerType::Health as i8 {
+            let new_hp = (creature.current_health() as i64)
+                .saturating_sub(i64::from(cost.amount))
+                .max(0) as u64;
+            creature.unit_mut().set_health(new_hp);
+            continue;
+        }
+        let Some(power_type) = PowerType::from_i8(cost.power_type) else {
+            continue;
+        };
+        let current = creature.unit().get_power(power_type);
+        let new_power = current.saturating_sub(cost.amount).max(0);
+        creature.unit_mut().set_power(power_type, new_power);
+    }
 }
 
 pub fn creature_ai_zero_power_rows_have_unrepresented_implicit_cost_like_cpp(
@@ -226,39 +539,7 @@ pub fn creature_ai_zero_power_rows_have_unrepresented_implicit_cost_like_cpp(
     config: &CreatureAggroConfigLikeCpp,
     creature: &wow_entities::Creature,
 ) -> bool {
-    const SPELL_ATTR1_USE_ALL_MANA_LIKE_CPP: u32 = 0x0000_0002;
-    const SPELL_ATTR4_WEAPON_SPEED_COST_SCALING_LIKE_CPP: u32 = 0x0000_0400;
-    const SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP: i32 = 63;
-
-    if spell.power_costs.is_empty()
-        || creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
-    {
-        return false;
-    }
-    let Some(attributes) = config.spell_store.as_ref().and_then(|store| {
-        store.misc_attributes_for_difficulty_like_cpp(
-            spell.spell_id,
-            difficulty_id,
-            config.difficulty_store.as_deref(),
-        )
-    }) else {
-        // A zero-valued DB2 row is safe only when the attributes that can turn
-        // it into a real cost are themselves represented and absent.
-        return true;
-    };
-    if attributes[1] & SPELL_ATTR1_USE_ALL_MANA_LIKE_CPP != 0
-        || attributes[4] & SPELL_ATTR4_WEAPON_SPEED_COST_SCALING_LIKE_CPP != 0
-    {
-        return true;
-    }
-
-    let auras = &creature.unit().subsystems().auras;
-    auras.has_aura_type_like_cpp(SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP)
-        || auras
-            .has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL)
-        || auras.has_aura_type_like_cpp(
-            wow_data::spell::aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
-        )
+    creature_calc_spell_power_costs_like_cpp(creature, spell, difficulty_id, config).is_err()
 }
 
 pub fn creature_ai_spell_single_unit_topology_like_cpp(
@@ -275,11 +556,10 @@ pub fn creature_ai_spell_single_unit_topology_like_cpp(
     if requires_projectile_payload {
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo);
     }
-    if creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell) {
-        // Creature power-cost calculation/deduction is not part of M2.6.
-        // Emitting GO when C++ CheckPower would fail would be a false
-        // successful cast, so keep this slice closed. (`RequiresSpellFocus`
-        // is evaluated ahead of topology via `evaluate_creature_casting_requirements_like_cpp`.)
+    if creature_ai_spell_has_unrepresented_power_cost_fields_like_cpp(spell) {
+        // Unrepresented periodic/optional/per-level power-cost fields remain fail-closed;
+        // flat `ManaCost`, `PowerCostPct`, and `RequiredAuraSpellID` are evaluated live
+        // via `creature_calc_spell_power_costs_like_cpp` + `CheckPower` + `TakePower`.
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget);
     }
     if target_guid != recipient_guid {
