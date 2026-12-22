@@ -23,3 +23,4 @@ pub use normal_costs::{
     server_normal_take_cast_item_before_effects_like_cpp,
 };
 pub use wire::PlayerCastPublicationPhaseLikeCpp;
+pub(crate) use wire::player_runes_state_mask_like_cpp;

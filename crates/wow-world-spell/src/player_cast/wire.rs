@@ -22,25 +22,19 @@
 //! # Represented value limits
 //!
 //! Every section C++ writes is written here with the same presence and the
-//! same structure, so the wire shape does not diverge. Three of them carry a
-//! represented value whose underlying subsystem is not ported yet, and each
-//! degrades exactly the way C++ does for a caster that has nothing to report:
+//! same structure, so the wire shape does not diverge. Remaining value limits:
 //!
-//! * `RemainingRunes` uses `Start`/`Count` of zero because no rune resource is
-//!   represented. C++ writes `m_runesState` and `Player::GetRunesState`, and
-//!   its own cooldown loop is commented out, so the cooldown vector is empty
-//!   on both sides.
+//! * `RemainingRunes` writes pre-debit `Start` (`Spell::m_runesState`) and
+//!   post-debit/post-launch `Count` derived from the canonical `PowerType::Runes`
+//!   resource; the cooldown vector stays empty matching C++ 3.4.3's commented-out
+//!   `Cooldowns` loop (`Spell.cpp:4844-4851`).
 //! * `AmmoDisplayID` resolves to zero unless a thrown ranged weapon or the
 //!   "Requires No Ammo" aura is represented. C++ `GetSpellCastDataAmmo` also
 //!   returns zero for a bow or gun without that aura, and it discards the
 //!   inventory type it computes, so `AmmoInventoryType` stays absent.
-//! * `MissileTrajectory` carries the request pitch with a zero `TravelTime`
-//!   because `Spell::m_delayMoment` needs missile simulation.
-//!
-//! `Immunities.Value` is likewise zero: `SpellInfo::GetMechanicImmunityMask`
-//! is not represented, so a caster whose only immunity is mechanic-based
-//! publishes no `CAST_FLAG_IMMUNITY` where C++ would. These are value limits
-//! recorded in the #589 checkpoint, not silent structural substitutions.
+//! * `Immunities` populates both `School` (`Unit::GetSchoolImmunityMask`) and
+//!   `Value` (`SpellInfo::GetMechanicImmunityMask` for `MECHANIC_SILENCE` and
+//!   `MECHANIC_INTERRUPT` gated by `SpellInfo::CanBeInterrupted`).
 
 use crate::SessionSpellState;
 use wow_constants::PowerType;
@@ -64,9 +58,31 @@ pub(crate) mod cast_flags_like_cpp {
 const SPELL_ATTR0_USES_RANGED_SLOT_LIKE_CPP: u32 = 0x0000_0002;
 const SPELL_ATTR10_USES_RANGED_SLOT_COSMETIC_ONLY_LIKE_CPP: u32 = 0x0000_0004;
 const SPELL_ATTR0_CU_NEEDS_AMMO_DATA_LIKE_CPP: u32 = 0x0008_0000;
+const SPELL_ATTR7_NO_UI_NOT_INTERRUPTIBLE_LIKE_CPP: u32 = 0x0000_2000;
 const SPELL_ATTR8_HEAL_PREDICTION_LIKE_CPP: u32 = 0x0100_0000;
+const SPELL_AURA_INTERRUPT_FLAG_DAMAGE_LIKE_CPP: u32 = 0x0000_0002;
+const SPELL_AURA_INTERRUPT_FLAG_ENTERING_COMBAT_LIKE_CPP: u32 = 0x1000_0000;
+const SPELL_AURA_PREVENT_INTERRUPT_LIKE_CPP: i32 = 203;
+const MECHANIC_SILENCE_LIKE_CPP: u32 = 9;
+const MECHANIC_INTERRUPT_LIKE_CPP: u32 = 26;
 const SPELL_EFFECT_ACTIVATE_RUNE_LIKE_CPP: u32 = 146;
 const CLASS_DEATH_KNIGHT_LIKE_CPP: u8 = 6;
+const MAX_DEATH_KNIGHT_RUNES_LIKE_CPP: i32 = 6;
+
+/// Derive the Death Knight ready-rune bitmask (`Player::GetRunesState`, 6 bits)
+/// from canonical `PowerType::Runes` (`0..=6` -> `0x00..=0x3F`).
+#[must_use]
+pub(crate) fn player_runes_state_mask_like_cpp(player: &wow_entities::Player) -> u8 {
+    let max_runes = player.get_max_power(PowerType::Runes);
+    if max_runes <= 0 {
+        return 0;
+    }
+    let ready = player
+        .get_power(PowerType::Runes)
+        .clamp(0, max_runes)
+        .min(MAX_DEATH_KNIGHT_RUNES_LIKE_CPP) as u32;
+    ((1_u16 << ready) - 1) as u8
+}
 
 /// Which of the two C++ writers is producing the payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +187,155 @@ impl SessionSpellState {
             .unwrap_or(0)
     }
 
+    /// C++ `Unit::GetMechanicImmunityMask` over both `applied_aura_types` and
+    /// DB2-backed `runtime_applications_like_cpp()`.
+    fn represented_caster_mechanic_immunity_mask_like_cpp(&self, hub: HubRef<'_>) -> u64 {
+        let spell_store = hub
+            .config
+            .creature_aggro_config_like_cpp
+            .spell_store
+            .as_deref()
+            .or_else(|| hub.catalogs.spell_store().map(AsRef::as_ref));
+        hub.core
+            .with_owned_player_like_cpp(|player| {
+                let auras = &player.unit().subsystems().auras;
+                let mut mask = auras.mechanic_immunity_mask_like_cpp();
+                if let Some(store) = spell_store {
+                    for app in auras.runtime_applications_like_cpp().values() {
+                        let Some(source_spell) = store.get(app.spell_id) else {
+                            continue;
+                        };
+                        for effect in source_spell.effects() {
+                            if app.effect_mask != 0 {
+                                let Some(bit) = 1_u32.checked_shl(effect.effect_index) else {
+                                    continue;
+                                };
+                                if app.effect_mask & bit == 0 {
+                                    continue;
+                                }
+                            }
+                            if effect.effect_aura
+                                == wow_data::spell::aura_types::SPELL_AURA_MECHANIC_IMMUNITY
+                                && let Ok(mech_u32) = u32::try_from(effect.effect_misc_value_1)
+                                && mech_u32 > 0
+                                && mech_u32 < u64::BITS
+                            {
+                                mask |= 1_u64 << mech_u32;
+                            } else if effect.effect_aura
+                                == wow_data::spell::aura_types::SPELL_AURA_MECHANIC_IMMUNITY_MASK
+                            {
+                                mask |= u64::from(effect.effect_misc_value_1 as u32) << 1;
+                            }
+                        }
+                    }
+                }
+                mask
+            })
+            .unwrap_or(0)
+    }
+
+    /// C++ `SpellInfo::CanBeInterrupted(nullptr, caster, ignoreImmunity)`
+    /// (`SpellInfo.cpp:1428-1438`) for a Player caster.
+    fn represented_spell_can_be_interrupted_like_cpp(
+        &self,
+        hub: HubRef<'_>,
+        spell_id: i32,
+        caster_mechanic_immunity_mask: u64,
+        ignore_immunity: bool,
+    ) -> bool {
+        let config = &hub.config.creature_aggro_config_like_cpp;
+        let spell_store = config
+            .spell_store
+            .as_deref()
+            .or_else(|| hub.catalogs.spell_store().map(AsRef::as_ref));
+        let difficulty_store = config
+            .difficulty_store
+            .as_deref()
+            .or_else(|| hub.catalogs.difficulty_store().map(AsRef::as_ref));
+        let difficulty_id = hub.core.current_map_difficulty_id_like_cpp();
+
+        let Some(store) = spell_store else {
+            return false;
+        };
+        if store.has_attribute_for_difficulty_like_cpp(
+            spell_id,
+            difficulty_id,
+            difficulty_store,
+            7,
+            SPELL_ATTR7_NO_UI_NOT_INTERRUPTIBLE_LIKE_CPP,
+        ) {
+            return true;
+        }
+        let channel_flags = store
+            .channel_interrupt_flags_for_difficulty_like_cpp(
+                spell_id,
+                difficulty_id,
+                difficulty_store,
+            )
+            .unwrap_or([0, 0]);
+        if channel_flags[0]
+            & (SPELL_AURA_INTERRUPT_FLAG_DAMAGE_LIKE_CPP
+                | SPELL_AURA_INTERRUPT_FLAG_ENTERING_COMBAT_LIKE_CPP)
+            != 0
+        {
+            return true;
+        }
+        let cast_flags = store.cast_interrupt_flags_for_difficulty_like_cpp(
+            spell_id,
+            difficulty_id,
+            difficulty_store,
+        );
+        if cast_flags
+            & (wow_data::spell::cast_prerequisites::SPELL_INTERRUPT_FLAG_DAMAGE_CANCELS_PLAYER_ONLY
+                | wow_data::spell::cast_prerequisites::SPELL_INTERRUPT_FLAG_DAMAGE_CANCELS)
+            != 0
+        {
+            return true;
+        }
+        let prevention_type = u32::try_from(spell_id)
+            .ok()
+            .and_then(|id| {
+                store
+                    .prevention_type_at_difficulty_like_cpp(id, difficulty_id, difficulty_store)
+                    .ok()
+            })
+            .unwrap_or(0);
+        (ignore_immunity || (caster_mechanic_immunity_mask & (1_u64 << MECHANIC_INTERRUPT_LIKE_CPP)) == 0)
+            && !self.represented_has_aura_type_with_affect_mask_like_cpp(
+                hub,
+                SPELL_AURA_PREVENT_INTERRUPT_LIKE_CPP,
+                spell_id,
+            )
+            && (prevention_type & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_SILENCE)
+                != 0
+    }
+
+    /// C++ `SpellInfo::GetMechanicImmunityMask(Unit const* caster)`
+    /// (`SpellInfo.cpp:3858-3873`): returns the `(1 << MECHANIC_SILENCE) | (1 << MECHANIC_INTERRUPT)`
+    /// bits from the caster's mechanic immunity mask when the spell can be
+    /// interrupted (`CanBeInterrupted(nullptr, caster, true)`).
+    pub(crate) fn represented_mechanic_immunity_mask_like_cpp(
+        &self,
+        hub: HubRef<'_>,
+        spell_id: i32,
+    ) -> u32 {
+        let caster_mask = self.represented_caster_mechanic_immunity_mask_like_cpp(hub);
+        if caster_mask == 0 {
+            return 0;
+        }
+        if !self.represented_spell_can_be_interrupted_like_cpp(hub, spell_id, caster_mask, true) {
+            return 0;
+        }
+        let mut out = 0_u64;
+        if caster_mask & (1_u64 << MECHANIC_SILENCE_LIKE_CPP) != 0 {
+            out |= 1_u64 << MECHANIC_SILENCE_LIKE_CPP;
+        }
+        if caster_mask & (1_u64 << MECHANIC_INTERRUPT_LIKE_CPP) != 0 {
+            out |= 1_u64 << MECHANIC_INTERRUPT_LIKE_CPP;
+        }
+        out as u32
+    }
+
     /// C++ `SendSpellStart`/`SendSpellGo` `CAST_FLAG_POWER_LEFT_SELF` rows.
     ///
     /// The whole section is gated on at least one non-health cost, and each
@@ -251,15 +416,20 @@ impl SessionSpellState {
             PlayerCastPublicationPhaseLikeCpp::Start { timed } => {
                 cast_flags |= cast_flags_like_cpp::HAS_TRAJECTORY;
                 // C++ samples both immunity masks only while `m_timer != 0`.
-                let school = if timed {
-                    self.represented_school_immunity_mask_like_cpp(hub)
+                let (school, mechanic) = if timed {
+                    (
+                        self.represented_school_immunity_mask_like_cpp(hub),
+                        self.represented_mechanic_immunity_mask_like_cpp(hub, spell.spell_id),
+                    )
                 } else {
-                    0
+                    (0, 0)
                 };
-                if school != 0 {
+                if school != 0 || mechanic != 0 {
                     cast_flags |= cast_flags_like_cpp::IMMUNITY;
-                    cast_data.immunities =
-                        wow_packet::packets::spell::CreatureImmunities { school, value: 0 };
+                    cast_data.immunities = wow_packet::packets::spell::CreatureImmunities {
+                        school,
+                        value: mechanic,
+                    };
                 }
                 if timed
                     && self.represented_cast_spell_attribute_like_cpp(
@@ -285,8 +455,16 @@ impl SessionSpellState {
                         // branch only, not for SPELL_EFFECT_ACTIVATE_RUNE.
                         cast_flags |= cast_flags_like_cpp::NO_GCD;
                     }
-                    cast_data.remaining_runes =
-                        Some(wow_packet::packets::spell::RuneData::default());
+                    let after = hub
+                        .core
+                        .with_owned_player_like_cpp(player_runes_state_mask_like_cpp)
+                        .unwrap_or(0);
+                    let start = metadata.start_runes_state_like_cpp.unwrap_or(after);
+                    cast_data.remaining_runes = Some(wow_packet::packets::spell::RuneData {
+                        start,
+                        count: after,
+                        cooldowns: Vec::new(),
+                    });
                 }
                 if metadata.request_has_trajectory_like_cpp {
                     cast_flags |= cast_flags_like_cpp::ADJUST_MISSILE;

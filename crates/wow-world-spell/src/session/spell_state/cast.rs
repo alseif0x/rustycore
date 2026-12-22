@@ -124,7 +124,11 @@ impl SessionSpellState {
             .unwrap_or(0);
 
         caster_aura_state == 0
-            || self.represented_has_aura_state_like_cpp(hub, u32::from(caster_aura_state))
+            || self.represented_has_aura_state_for_spell_like_cpp(
+                hub,
+                u32::from(caster_aura_state),
+                spell_id,
+            )
     }
 
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]

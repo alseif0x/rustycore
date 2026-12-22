@@ -243,11 +243,10 @@ pub fn represented_spell_has_attribute_like_cpp<H: SpellEffectHostLikeCpp>(
 /// `SPELL_ATTR6_IGNORE_CASTER_DAMAGE_MODIFIERS` return `1.0f` before any term
 /// is read.
 ///
-/// Boundary: the Warlock Shadow Bite per-DoT term, the
-/// `SPELL_AURA_ABILITY_IGNORE_AURASTATE` shortcut of `Unit::HasAuraState` and
-/// the `SpellFamilyName` switch guard (the id is family-unique instead)
-/// remain unrepresented, and a target whose creature type, aura state or
-/// mechanics cannot be resolved keeps only the multipliers that did resolve.
+/// Boundary: the `SpellFamilyName` switch guard for Ice Lance / Drain Soul
+/// uses the globally unique spell id instead of switching on `SpellFamilyName`,
+/// and a target whose creature type, aura state or mechanics cannot be
+/// resolved keeps only the multipliers that did resolve.
 fn represented_spell_damage_pct_done_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &H,
     spell_id: i32,
@@ -347,11 +346,22 @@ fn represented_spell_damage_pct_done_like_cpp<H: SpellEffectHostLikeCpp>(
     const ICE_LANCE_LIKE_CPP: i32 = 228598;
     const DRAIN_SOUL_LIKE_CPP: i32 = 198590;
     if spell_id == ICE_LANCE_LIKE_CPP {
-        // C++ `victim->HasAuraState(AURA_STATE_FROZEN, spellProto, this)`.
-        // Boundary: the `SPELL_AURA_ABILITY_IGNORE_AURASTATE` caster
-        // shortcut in `Unit::HasAuraState` is not represented.
+        // C++ `victim->HasAuraState(AURA_STATE_FROZEN, spellProto, this)`
+        // (`Unit.cpp:5927-5950, 6755-6758`): grants the frozen bonus when the
+        // target has `AURA_STATE_FROZEN` OR the caster carries an active
+        // `SPELL_AURA_ABILITY_IGNORE_AURASTATE` (`262`) matching `spell_id`.
         let frozen = 1_u32 << (wow_entities::AURA_STATE_FROZEN - 1);
-        if represented_target_aura_state_mask_like_cpp(host, target_guid) & frozen != 0 {
+        let caster_ignores_aura_state = {
+            let (spell_state, hub) = host.split_spell_state_ref();
+            spell_state.represented_has_aura_type_with_affect_mask_like_cpp(
+                hub,
+                wow_data::spell::aura_types::SPELL_AURA_ABILITY_IGNORE_AURASTATE,
+                spell_id,
+            )
+        };
+        if caster_ignores_aura_state
+            || represented_target_aura_state_mask_like_cpp(host, target_guid) & frozen != 0
+        {
             max_mod *= 3.0;
         }
     } else if spell_id == DRAIN_SOUL_LIKE_CPP {
