@@ -17,13 +17,12 @@ fn query_creature_response_not_found() {
 }
 
 #[test]
-fn query_corpse_location_reads_full_player_guid_like_cpp() {
+fn query_corpse_location_reads_packed_player_guid_like_cpp() {
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
-    let mut data = (ClientOpcodes::QueryCorpseLocationFromClient as u16)
-        .to_le_bytes()
-        .to_vec();
-    data.extend_from_slice(&player.to_raw_bytes());
-    let mut pkt = WorldPacket::from_bytes(&data);
+    let mut w = WorldPacket::new_empty();
+    w.write_uint16(ClientOpcodes::QueryCorpseLocationFromClient as u16);
+    w.write_packed_guid(&player);
+    let mut pkt = WorldPacket::from_bytes(w.data());
     pkt.skip_opcode();
 
     let query = QueryCorpseLocationFromClient::read(&mut pkt).unwrap();
@@ -40,27 +39,27 @@ fn corpse_location_not_found_writes_cpp_shape() {
         bytes[0..2],
         (ServerOpcodes::CorpseLocation as u16).to_le_bytes()
     );
-    assert_eq!(bytes[2], 0x00);
-    assert_eq!(&bytes[3..19], &player.to_raw_bytes());
-    assert_eq!(&bytes[19..23], &0_i32.to_le_bytes());
-    assert_eq!(&bytes[23..27], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[27..31], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[31..35], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[35..39], &0_i32.to_le_bytes());
-    assert_eq!(&bytes[39..55], &ObjectGuid::EMPTY.to_raw_bytes());
-    assert_eq!(bytes.len(), 55);
+    let mut r = WorldPacket::from_bytes(&bytes[2..]);
+    assert!(!r.read_bit().unwrap());
+    assert_eq!(r.read_packed_guid().unwrap(), player);
+    assert_eq!(r.read_int32().unwrap(), 0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_int32().unwrap(), 0);
+    assert_eq!(r.read_packed_guid().unwrap(), ObjectGuid::EMPTY);
+    assert_eq!(r.remaining(), 0);
 }
 
 #[test]
-fn query_corpse_transport_reads_full_guids_like_cpp() {
+fn query_corpse_transport_reads_packed_guids_like_cpp() {
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
     let transport = ObjectGuid::create_world_object(HighGuid::Transport, 0, 1, 571, 0, 77, 42);
-    let mut data = (ClientOpcodes::QueryCorpseTransport as u16)
-        .to_le_bytes()
-        .to_vec();
-    data.extend_from_slice(&player.to_raw_bytes());
-    data.extend_from_slice(&transport.to_raw_bytes());
-    let mut pkt = WorldPacket::from_bytes(&data);
+    let mut w = WorldPacket::new_empty();
+    w.write_uint16(ClientOpcodes::QueryCorpseTransport as u16);
+    w.write_packed_guid(&player);
+    w.write_packed_guid(&transport);
+    let mut pkt = WorldPacket::from_bytes(w.data());
     pkt.skip_opcode();
 
     let query = QueryCorpseTransport::read(&mut pkt).unwrap();
@@ -78,12 +77,13 @@ fn corpse_transport_query_not_found_writes_cpp_shape() {
         bytes[0..2],
         (ServerOpcodes::CorpseTransportQuery as u16).to_le_bytes()
     );
-    assert_eq!(&bytes[2..18], &player.to_raw_bytes());
-    assert_eq!(&bytes[18..22], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[22..26], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[26..30], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[30..34], &0.0_f32.to_le_bytes());
-    assert_eq!(bytes.len(), 34);
+    let mut r = WorldPacket::from_bytes(&bytes[2..]);
+    assert_eq!(r.read_packed_guid().unwrap(), player);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.read_float().unwrap(), 0.0);
+    assert_eq!(r.remaining(), 0);
 }
 
 #[test]

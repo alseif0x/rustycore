@@ -326,7 +326,65 @@ db2_store!(
 );
 db2_store!(ChrModelStore, ChrModelEntry);
 db2_store!(ChrRaceXChrModelStore, ChrRaceXChrModelEntry);
-db2_store!(ChrRacesStore, ChrRacesEntry);
+
+pub struct ChrRacesStore {
+    entries: HashMap<u32, ChrRacesEntry>,
+    /// Optional `NameGen.db2` entries indexed by `(race_id, sex)` (`DB2Stores.cpp:2409`).
+    name_gen: HashMap<(u8, u8), Vec<String>>,
+}
+
+impl ChrRacesStore {
+    pub fn from_entries(entries: impl IntoIterator<Item = ChrRacesEntry>) -> Self {
+        Self {
+            entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
+            name_gen: HashMap::new(),
+        }
+    }
+
+    pub fn get(&self, id: u32) -> Option<&ChrRacesEntry> {
+        self.entries.get(&id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn insert_name_gen_entry_like_cpp(
+        &mut self,
+        race_id: u8,
+        sex: u8,
+        name: impl Into<String>,
+    ) {
+        self.name_gen
+            .entry((race_id, sex))
+            .or_default()
+            .push(name.into());
+    }
+
+    pub fn has_name_gen_entries_like_cpp(&self) -> bool {
+        !self.name_gen.is_empty()
+    }
+
+    /// C++ `DB2Manager::GetNameGenEntry(uint8 race, uint8 gender)` (`DB2Stores.cpp:2409-2420`).
+    #[must_use]
+    pub fn random_name_gen_entry_like_cpp(
+        &self,
+        race_id: u8,
+        sex: u8,
+        seed: usize,
+    ) -> Option<&str> {
+        let bucket = self.name_gen.get(&(race_id, sex))?;
+        if bucket.is_empty() {
+            return None;
+        }
+        Some(bucket[seed % bucket.len()].as_str())
+    }
+}
+
 db2_store!(NameGenStore, NameGenEntry);
 db2_store!(PowerDisplayStore, PowerDisplayEntry);
 db2_store!(PowerTypeStore, PowerTypeEntry);

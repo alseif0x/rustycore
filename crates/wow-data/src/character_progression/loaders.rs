@@ -156,7 +156,7 @@ impl ChrRacesStore {
     }
 
     pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
-        load_store(data_dir, locale, "ChrRaces.db2", |id, idx, r| {
+        let mut store: Self = load_store(data_dir, locale, "ChrRaces.db2", |id, idx, r| {
             ChrRacesEntry {
                 id,
                 client_prefix: r.get_field_string(idx, 0),
@@ -196,7 +196,19 @@ impl ChrRacesStore {
                 default_class_id: r.get_field_i8(idx, 46),
                 neutral_race_id: r.get_field_i8(idx, 47),
             }
-        })
+        })?;
+        if let Ok(name_gen) = NameGenStore::load(data_dir, locale) {
+            for entry in name_gen.entries.values() {
+                if !entry.name.is_empty() {
+                    store.insert_name_gen_entry_like_cpp(
+                        entry.race_id,
+                        entry.sex,
+                        entry.name.clone(),
+                    );
+                }
+            }
+        }
+        Ok(store)
     }
 }
 
@@ -208,6 +220,27 @@ impl NameGenStore {
             race_id: r.get_field_u8(idx, 1),
             sex: r.get_field_u8(idx, 2),
         })
+    }
+
+    /// C++ `DB2Manager::GetNameGenEntry(uint8 race, uint8 gender)` (`DB2Stores.cpp:2409-2420`).
+    #[must_use]
+    pub fn random_name_for_race_sex_like_cpp(
+        &self,
+        race_id: u8,
+        sex: u8,
+        seed: usize,
+    ) -> Option<&str> {
+        let mut matches: Vec<&str> = self
+            .entries
+            .values()
+            .filter(|e| e.race_id == race_id && e.sex == sex && !e.name.is_empty())
+            .map(|e| e.name.as_str())
+            .collect();
+        if matches.is_empty() {
+            return None;
+        }
+        matches.sort_unstable();
+        Some(matches[seed % matches.len()])
     }
 }
 

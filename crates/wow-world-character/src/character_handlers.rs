@@ -320,9 +320,13 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        let port = session.character_administration_persistence_port_like_cpp();
         session
             .character_handler_cx_like_cpp(catalogs)
-            .handle_get_undelete_cooldown_status()
+            .handle_get_undelete_cooldown_status_with_policy_like_cpp(
+                port,
+                S::support_feature_policy_like_cpp(catalogs),
+            )
             .await;
     })
 }
@@ -641,9 +645,10 @@ where
     Box::pin(async move {
         match ReorderCharacters::read(&mut pkt) {
             Ok(req) => {
+                let port = session.character_administration_persistence_port_like_cpp();
                 session
                     .character_handler_cx_like_cpp(catalogs)
-                    .handle_reorder_characters(req)
+                    .handle_reorder_characters(port, req)
                     .await;
             }
             Err(e) => tracing::warn!("Failed to read ReorderCharacters: {e}"),
@@ -661,9 +666,13 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        let port = session.character_enumeration_persistence_port_like_cpp();
         session
             .character_handler_cx_like_cpp(catalogs)
-            .handle_enum_characters_deleted_by_client()
+            .handle_enum_characters_deleted_by_client_with_policy_like_cpp(
+                port,
+                S::support_feature_policy_like_cpp(catalogs),
+            )
             .await;
     })
 }
@@ -680,9 +689,14 @@ where
     Box::pin(async move {
         match UndeleteCharacter::read(&mut pkt) {
             Ok(req) => {
+                let port = session.character_administration_persistence_port_like_cpp();
                 session
                     .character_handler_cx_like_cpp(catalogs)
-                    .handle_undelete_character(req)
+                    .handle_undelete_character(
+                        port,
+                        S::support_feature_policy_like_cpp(catalogs),
+                        req,
+                    )
                     .await;
             }
             Err(e) => tracing::warn!("Failed to read UndeleteCharacter: {e}"),

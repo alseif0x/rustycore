@@ -97,6 +97,28 @@ impl SessionAdmissionPersistenceLikeCpp {
             support_bug_report: Some(support_bug_report),
         }
     }
+
+    /// Install the character-administration persistence port on an admission capability set.
+    #[must_use]
+    pub fn with_character_administration_like_cpp(
+        mut self,
+        character_administration: Arc<
+            dyn wow_persistence::CharacterAdministrationPersistencePortLikeCpp,
+        >,
+    ) -> Self {
+        self.character_administration = Some(character_administration);
+        self
+    }
+
+    /// Install the character-enumeration persistence port on an admission capability set.
+    #[must_use]
+    pub fn with_character_enumeration_like_cpp(
+        mut self,
+        character_enumeration: Arc<dyn wow_persistence::CharacterEnumerationPersistencePortLikeCpp>,
+    ) -> Self {
+        self.character_enumeration = Some(character_enumeration);
+        self
+    }
 }
 
 impl PlayerPersistenceCapabilitiesLikeCpp {

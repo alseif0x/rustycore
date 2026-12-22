@@ -104,6 +104,19 @@ impl CharacterIdentityCacheLikeCpp {
         }
     }
 
+    /// C++ `CharacterCache::UpdateCharacterInfoDeleted(guid, deleted, name)`.
+    pub fn update_deleted(&self, guid_low: u64, is_deleted: bool, name: impl Into<String>) {
+        if let Some(entry) = self
+            .entries
+            .write()
+            .expect("character identity cache lock is not poisoned")
+            .get_mut(&guid_low)
+        {
+            entry.is_deleted = is_deleted;
+            entry.name = name.into();
+        }
+    }
+
     pub fn update_identity(
         &self,
         guid_low: u64,

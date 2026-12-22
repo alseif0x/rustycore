@@ -340,35 +340,23 @@ async fn query_corpse_location_without_runtime_corpse_sends_cpp_invalid_shape() 
     // SMSG_CORPSE_LOCATION is a realm-connection opcode (Opcodes.cpp:1306).
     assert!(send_rx.try_recv().is_err());
     let bytes = realm_rx.try_recv().expect("corpse location response");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        wow_constants::ServerOpcodes::CorpseLocation as u16
-    );
-    assert_eq!(bytes[2], 0x00);
-    assert_eq!(&bytes[3..19], &player.to_raw_bytes());
-    assert_eq!(bytes.len(), 55);
+    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), wow_constants::ServerOpcodes::CorpseLocation as u16);
+    let mut r = wow_packet::WorldPacket::from_bytes(&bytes[2..]);
+    assert!(!r.read_bit().unwrap() && r.read_packed_guid().unwrap() == player && r.read_int32().unwrap() == 0);
+    assert_eq!((r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.read_int32().unwrap()), (0.0, 0.0, 0.0, 0));
+    assert_eq!((r.read_packed_guid().unwrap(), r.remaining()), (ObjectGuid::EMPTY, 0));
 }
 #[tokio::test]
 async fn query_corpse_transport_without_runtime_corpse_sends_cpp_default_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
     let transport = ObjectGuid::create_world_object(HighGuid::Transport, 0, 1, 571, 0, 77, 42);
-
-    query_cx(&mut session)
-        .handle_query_corpse_transport(QueryCorpseTransport { player, transport })
-        .await;
-
+    query_cx(&mut session).handle_query_corpse_transport(QueryCorpseTransport { player, transport }).await;
     let bytes = send_rx.try_recv().expect("corpse transport response");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        wow_constants::ServerOpcodes::CorpseTransportQuery as u16
-    );
-    assert_eq!(&bytes[2..18], &player.to_raw_bytes());
-    assert_eq!(&bytes[18..22], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[22..26], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[26..30], &0.0_f32.to_le_bytes());
-    assert_eq!(&bytes[30..34], &0.0_f32.to_le_bytes());
-    assert_eq!(bytes.len(), 34);
+    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), wow_constants::ServerOpcodes::CorpseTransportQuery as u16);
+    let mut r = wow_packet::WorldPacket::from_bytes(&bytes[2..]);
+    assert_eq!(r.read_packed_guid().unwrap(), player);
+    assert_eq!((r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.read_float().unwrap(), r.remaining()), (0.0, 0.0, 0.0, 0.0, 0));
 }
 #[tokio::test]
 async fn cancel_temp_enchantment_ignores_missing_enchant_like_cpp() {

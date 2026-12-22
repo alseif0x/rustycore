@@ -368,12 +368,11 @@ pub(crate) fn support_feature_policy_for_test_like_cpp(
         bugs_enabled,
         complaints_enabled,
         suggestions_enabled,
-        character_undelete_enabled: session
-            .config
-            .feature_system_character_undelete_enabled_like_cpp,
+        character_undelete_enabled: session.config.feature_system_character_undelete_enabled_like_cpp,
         bpay_store_enabled: session.config.feature_system_bpay_store_enabled_like_cpp,
         max_characters_per_realm: session.config.characters_per_realm_like_cpp,
         declined_names_used: session.config.declined_names_used_like_cpp,
+        ..Default::default()
     }
 }
 
