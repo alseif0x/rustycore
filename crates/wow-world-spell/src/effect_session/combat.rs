@@ -742,41 +742,146 @@ fn represented_spell_base_healing_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>
 
 /// C++ `Unit::SpellHealingBonusTaken` (`Unit.cpp:7229-7280`): combines
 /// `SPELL_AURA_MOD_HEALING_PCT` (118, most-negative + most-positive `AddPct`),
-/// `SPELL_AURA_MOD_HEALING_RECEIVED` (283), and caster-filtered
+/// Druid Nourish (`SPELLFAMILY_DRUID`, `SpellFamilyFlags[1] & 0x0200_0000`,
+/// `+20%` when target has a Druid Rejuvenation/Regrowth/Lifebloom/Wild Growth
+/// periodic heal), `SPELL_AURA_MOD_HEALING_RECEIVED` (283), and caster-filtered
 /// `SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER` (504) for direct heals (`is_dot = false`).
-///
-/// Boundary: the Nourish druid case is not modelled.
 fn represented_spell_healing_bonus_taken_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &H,
+    spell_id: Option<i32>,
     target_guid: ObjectGuid,
     caster_guid: Option<ObjectGuid>,
     heal_amount: u32,
 ) -> u32 {
+    let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
+    let class_options = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_class_options_store()
+        .map(AsRef::as_ref);
+    let is_nourish = spell_id.is_some_and(|sid| is_druid_nourish_spell_like_cpp(sid, class_options));
+
     if Some(target_guid) != host.player_guid() {
         if target_guid.is_creature()
-            && let Some(mult) = host
+            && let Some(mut mult) = host
                 .core()
                 .with_represented_creature_like_cpp(target_guid, |creature| {
-                    creature
-                        .unit()
-                        .subsystems()
-                        .auras
-                        .healing_taken_multiplier_for_type_like_cpp(false, caster_guid)
+                    let auras = &creature.unit().subsystems().auras;
+                    let mut m = auras.healing_taken_multiplier_for_type_like_cpp(false, caster_guid);
+                    if is_nourish
+                        && unit_has_druid_nourish_hot_like_cpp(auras, spell_store, class_options)
+                    {
+                        m *= 1.2_f32;
+                    }
+                    m
                 })
             && (mult - 1.0).abs() > 1e-5
         {
+            mult = mult.max(0.0);
             let taken = heal_amount as f32 * mult;
             return taken.clamp(0.0, u32::MAX as f32) as u32;
         }
         return heal_amount;
     }
-    let taken_total_mod = crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
-        host.hub_ref(),
-        false,
-        caster_guid,
-    );
+    let mut taken_total_mod =
+        crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
+            host.hub_ref(),
+            false,
+            caster_guid,
+        );
+    if is_nourish
+        && host
+            .core()
+            .canonical_player_snapshot_like_cpp(|player| {
+                unit_has_druid_nourish_hot_like_cpp(
+                    &player.unit().subsystems().auras,
+                    spell_store,
+                    class_options,
+                )
+            })
+            .unwrap_or(false)
+    {
+        taken_total_mod *= 1.2_f32;
+    }
     let taken = heal_amount as f32 * taken_total_mod;
     taken.clamp(0.0, u32::MAX as f32) as u32
+}
+
+/// C++ `Unit::SpellHealingBonusTaken` (`Unit.cpp:7243`):
+/// `spellProto->SpellFamilyName == SPELLFAMILY_DRUID && (spellProto->SpellFamilyFlags[1] & 0x0200_0000)`.
+fn is_druid_nourish_spell_like_cpp(
+    spell_id: i32,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+) -> bool {
+    const SPELLFAMILY_DRUID_LIKE_CPP: u8 = 7;
+    const NOURISH_FAMILY_FLAG1_LIKE_CPP: u32 = 0x0200_0000;
+    const NOURISH_SPELL_ID_LIKE_CPP: i32 = 50_464;
+    if let Ok(spell_id_u32) = u32::try_from(spell_id)
+        && let Some(opts) = class_options.and_then(|co| co.entry_for_spell_like_cpp(spell_id_u32))
+    {
+        return opts.spell_class_set == SPELLFAMILY_DRUID_LIKE_CPP
+            && (opts.spell_class_mask[1] & NOURISH_FAMILY_FLAG1_LIKE_CPP) != 0;
+    }
+    spell_id == NOURISH_SPELL_ID_LIKE_CPP
+}
+
+/// C++ `GetAuraEffect(SPELL_AURA_PERIODIC_HEAL, SPELLFAMILY_DRUID, flag128(0x50, 0x4000010, 0))`
+/// (`Unit.cpp:7246`): returns `true` when `auras` carries an active Druid
+/// Rejuvenation (`0x10`), Regrowth (`0x40`), Lifebloom (`[1] & 0x10`), or
+/// Wild Growth (`[1] & 0x0400_0000`) periodic-heal effect.
+fn unit_has_druid_nourish_hot_like_cpp(
+    auras: &wow_entities::AuraSubsystem,
+    spell_store: Option<&wow_data::SpellStore>,
+    class_options: Option<&wow_data::SpellClassOptionsStore>,
+) -> bool {
+    const SPELLFAMILY_DRUID_LIKE_CPP: u8 = 7;
+    const NOURISH_HOT_MASK0_LIKE_CPP: u32 = 0x0000_0050;
+    const NOURISH_HOT_MASK1_LIKE_CPP: u32 = 0x0400_0010;
+    let Some(co) = class_options else {
+        return false;
+    };
+    let matches_hot_family = |spell_id: u32| -> bool {
+        co.entry_for_spell_like_cpp(spell_id).is_some_and(|opts| {
+            opts.spell_class_set == SPELLFAMILY_DRUID_LIKE_CPP
+                && ((opts.spell_class_mask[0] & NOURISH_HOT_MASK0_LIKE_CPP) != 0
+                    || (opts.spell_class_mask[1] & NOURISH_HOT_MASK1_LIKE_CPP) != 0)
+        })
+    };
+    for applied in auras
+        .applied_aura_types
+        .get(&wow_data::spell::aura_types::SPELL_AURA_PERIODIC_HEAL)
+        .into_iter()
+        .flatten()
+    {
+        if matches_hot_family(applied.spell_id) {
+            return true;
+        }
+    }
+    if let Some(store) = spell_store {
+        for app in auras.runtime_applications_like_cpp().values() {
+            let Ok(spell_id_u32) = u32::try_from(app.spell_id) else {
+                continue;
+            };
+            if !matches_hot_family(spell_id_u32) {
+                continue;
+            }
+            let Some(spell) = store.get(app.spell_id) else {
+                continue;
+            };
+            let has_periodic_heal = spell.effects().iter().any(|effect| {
+                effect.effect_aura == wow_data::spell::aura_types::SPELL_AURA_PERIODIC_HEAL
+                    && (app.effect_mask == 0
+                        || 1_u32
+                            .checked_shl(effect.effect_index)
+                            .is_some_and(|bit| app.effect_mask & bit != 0))
+            });
+            if has_periodic_heal {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// C++ `SpellInfo::GetSchoolMask()` as loaded from the spell's

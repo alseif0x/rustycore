@@ -308,7 +308,8 @@ pub fn player_heal_absorb_shields_like_cpp(
 
 /// C++ `Unit::CalcHealAbsorb`'s `SPELL_AURA_SCHOOL_HEAL_ABSORB` selection for
 /// a creature target (`Unit.cpp:2025-2034`), reading mutable shield pools from
-/// `AuraSubsystem::applied_aura_amounts`.
+/// both `AuraSubsystem::applied_aura_amounts` and non-duplicated DB2-backed
+/// `AuraSubsystem::runtime_applications_like_cpp`.
 pub fn creature_heal_absorb_shields_like_cpp(
     auras: &wow_entities::AuraSubsystem,
     spell_store: &SpellStore,
@@ -317,6 +318,7 @@ pub fn creature_heal_absorb_shields_like_cpp(
     let mut applied = auras.applied_auras.clone();
     applied.sort_by_key(|aura| (aura.slot, aura.effect_mask));
     let mut shields = Vec::new();
+    let mut seen_slot_effects: Vec<(u8, u8)> = Vec::new();
     for aura in applied {
         let spell_id = i32::try_from(aura.spell_id).unwrap_or(0);
         let Some(spell) = spell_store.get(spell_id) else {
@@ -340,9 +342,45 @@ pub fn creature_heal_absorb_shields_like_cpp(
                 .get(&applied_effect)
                 .copied()
                 .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+            let eff_idx = u8::try_from(effect.effect_index).unwrap_or(0);
+            seen_slot_effects.push((aura.slot, eff_idx));
             shields.push(RepresentedHealAbsorbShieldLikeCpp {
                 slot: aura.slot,
-                effect_index: u8::try_from(effect.effect_index).unwrap_or(0),
+                effect_index: eff_idx,
+                amount,
+            });
+        }
+    }
+    let runtime = auras.runtime_applications_like_cpp();
+    let mut runtime_slots: Vec<u8> = runtime.keys().copied().collect();
+    runtime_slots.sort_unstable();
+    for slot in runtime_slots {
+        let aura = &runtime[&slot];
+        let Some(spell) = spell_store.get(aura.spell_id) else {
+            continue;
+        };
+        for effect in spell.effects().iter().filter(|effect| {
+            effect.effect_aura == wow_data::spell::aura_types::SPELL_AURA_SCHOOL_HEAL_ABSORB
+                && (aura.effect_mask == 0
+                    || 1u32
+                        .checked_shl(effect.effect_index)
+                        .is_some_and(|bit| aura.effect_mask & bit != 0))
+                && (effect.effect_misc_value_1 as u32) & school_mask != 0
+        }) {
+            let eff_idx = u8::try_from(effect.effect_index).unwrap_or(0);
+            if seen_slot_effects.contains(&(slot, eff_idx)) {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|represented| represented.effect_index == eff_idx)
+                .map(|represented| represented.amount)
+                .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+            seen_slot_effects.push((slot, eff_idx));
+            shields.push(RepresentedHealAbsorbShieldLikeCpp {
+                slot,
+                effect_index: eff_idx,
                 amount,
             });
         }
@@ -351,9 +389,9 @@ pub fn creature_heal_absorb_shields_like_cpp(
 }
 
 /// Commit one spent absorb shield's remainder on a canonical creature's
-/// `AuraSubsystem` (`applied_aura_amounts`), and optionally remove the aura
-/// slot when depleted. Returns `(caster_guid, spell_id)` when a matching
-/// applied effect was found.
+/// `AuraSubsystem` across both `applied_aura_amounts` and DB2-backed
+/// `runtime_applications_like_cpp`, and optionally remove the aura slot when
+/// depleted. Returns `(caster_guid, spell_id)` when a matching effect was found.
 pub fn write_creature_absorbed_shield_amount_like_cpp(
     creature: &mut wow_entities::Creature,
     slot: u8,
@@ -363,17 +401,44 @@ pub fn write_creature_absorbed_shield_amount_like_cpp(
 ) -> Option<(wow_core::ObjectGuid, i32)> {
     let auras = &mut creature.unit_mut().subsystems_mut().auras;
     let bit = 1_u32.checked_shl(u32::from(effect_index))?;
-    let matching = auras
+    let mut owner_info = None;
+
+    if let Some(matching) = auras
         .applied_auras
         .iter()
         .find(|aura| aura.slot == slot && aura.effect_mask & bit != 0)
-        .copied()?;
-    let caster_guid = matching.caster_guid;
-    let spell_id = i32::try_from(matching.spell_id).ok()?;
-    let effect_ref = wow_entities::AppliedAuraRef::new(matching.spell_id, caster_guid, slot, bit);
-    auras
-        .applied_aura_amounts
-        .insert(effect_ref, remaining.max(0));
+        .copied()
+        && let Ok(spell_id) = i32::try_from(matching.spell_id)
+    {
+        let effect_ref =
+            wow_entities::AppliedAuraRef::new(matching.spell_id, matching.caster_guid, slot, bit);
+        auras
+            .applied_aura_amounts
+            .insert(effect_ref, remaining.max(0));
+        owner_info = Some((matching.caster_guid, spell_id));
+    }
+
+    if let Some(runtime_aura) = auras.runtime_application_mut_like_cpp(slot) {
+        if owner_info.is_none() {
+            owner_info = Some((runtime_aura.caster_guid, runtime_aura.spell_id));
+        }
+        match runtime_aura
+            .represented_effect_amounts
+            .iter_mut()
+            .find(|represented| represented.effect_index == effect_index)
+        {
+            Some(represented) => represented.amount = remaining.max(0),
+            None => runtime_aura
+                .represented_effect_amounts
+                .push(wow_entities::RepresentedAuraEffectAmountLikeCpp {
+                    effect_index,
+                    amount: remaining.max(0),
+                }),
+        }
+    }
+
+    owner_info?;
+
     if remove_if_depleted {
         let same_slot: Vec<wow_entities::AppliedAuraRef> = auras
             .applied_auras
@@ -384,9 +449,10 @@ pub fn write_creature_absorbed_shield_amount_like_cpp(
         for applied in same_slot {
             let _ = auras.unapply_aura(applied, 0);
         }
+        let _ = auras.remove_runtime_application_like_cpp(slot);
         let _ = auras.clear_visible(slot);
     }
-    Some((caster_guid, spell_id))
+    owner_info
 }
 
 /// C++ `Unit::HasAuraWithMechanic` (`Unit.cpp:4714-4729`) over a canonical

@@ -398,6 +398,8 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                 .clamp(0.0, u32::MAX as f32) as u32;
             let (post_absorb_u32, absorbed_u32) = apply_periodic_heal_absorb_like_cpp(
                 host,
+                tick.caster_guid,
+                tick.spell_id,
                 tick.target_guid,
                 tick.target_is_player,
                 tick.school_mask.max(1) as u32,

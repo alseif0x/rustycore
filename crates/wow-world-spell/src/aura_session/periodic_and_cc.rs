@@ -806,6 +806,8 @@ fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
 
 fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
+    healer_guid: ObjectGuid,
+    spell_id: i32,
     target_guid: ObjectGuid,
     target_is_player: bool,
     school_mask: u32,
@@ -817,6 +819,7 @@ fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
     let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
         return (raw_heal, 0);
     };
+    let original_heal = i32::try_from(raw_heal).unwrap_or(i32::MAX);
     if target_is_player {
         let Some(auras) = host.core().canonical_player_snapshot_like_cpp(|player| {
             player
@@ -838,6 +841,30 @@ fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
             return (absorb.heal, 0);
         }
         for consumption in &absorb.consumed {
+            let shield = host
+                .core()
+                .canonical_player_snapshot_like_cpp(|player| {
+                    player
+                        .unit()
+                        .subsystems()
+                        .auras
+                        .runtime_application_like_cpp(consumption.slot)
+                        .map(|aura| (aura.caster_guid, aura.spell_id))
+                })
+                .flatten();
+            if let Some((absorb_caster, absorb_spell_id)) = shield
+                && consumption.consumed > 0
+            {
+                host.send_packet(&wow_packet::packets::combat::SpellHealAbsorbLog {
+                    target: target_guid,
+                    absorb_caster,
+                    healer: healer_guid,
+                    absorb_spell_id,
+                    absorbed_spell_id: spell_id,
+                    absorbed: consumption.consumed,
+                    original_heal,
+                });
+            }
             let _ = host.core().with_owned_player_mut_like_cpp(|player| {
                 crate::aura_effects::write_absorbed_shield_amount_like_cpp(
                     player,
@@ -870,9 +897,9 @@ fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
         }
         let mut removed_slots = Vec::new();
         for consumption in &absorb.consumed {
-            let _ = host.core_mut().mutate_canonical_creature_by_guid_like_cpp(
-                target_guid,
-                |creature| {
+            let shield = host
+                .core_mut()
+                .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
                     crate::aura_effects::write_creature_absorbed_shield_amount_like_cpp(
                         creature,
                         consumption.slot,
@@ -880,8 +907,21 @@ fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
                         consumption.remaining,
                         consumption.removed,
                     )
-                },
-            );
+                })
+                .flatten();
+            if let Some((absorb_caster, absorb_spell_id)) = shield
+                && consumption.consumed > 0
+            {
+                host.send_packet(&wow_packet::packets::combat::SpellHealAbsorbLog {
+                    target: target_guid,
+                    absorb_caster,
+                    healer: healer_guid,
+                    absorb_spell_id,
+                    absorbed_spell_id: spell_id,
+                    absorbed: consumption.consumed,
+                    original_heal,
+                });
+            }
             if consumption.removed {
                 removed_slots.push(consumption.slot);
             }

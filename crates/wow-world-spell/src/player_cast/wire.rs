@@ -22,23 +22,23 @@
 //! # Represented value limits
 //!
 //! Every section C++ writes is written here with the same presence and the
-//! same structure, so the wire shape does not diverge. Remaining value limits:
+//! same structure, so the wire shape does not diverge:
 //!
 //! * `RemainingRunes` writes pre-debit `Start` (`Spell::m_runesState`) and
 //!   post-debit/post-launch `Count` derived from the canonical `PowerType::Runes`
 //!   resource; the cooldown vector stays empty matching C++ 3.4.3's commented-out
 //!   `Cooldowns` loop (`Spell.cpp:4844-4851`).
-//! * `AmmoDisplayID` resolves to zero unless a thrown ranged weapon or the
-//!   "Requires No Ammo" aura is represented. C++ `GetSpellCastDataAmmo` also
-//!   returns zero for a bow or gun without that aura, and it discards the
-//!   inventory type it computes, so `AmmoInventoryType` stays absent.
+//! * `AmmoDisplayID` implements C++ `Spell::GetSpellCastDataAmmo`
+//!   (`Spell.cpp:4900-4919`) for Player casters: thrown ranged weapon display
+//!   (including transmog appearance) or `5996` when carrying aura `46699`
+//!   ("Requires No Ammo"); C++ discards `AmmoInventoryType`, so it stays absent.
 //! * `Immunities` populates both `School` (`Unit::GetSchoolImmunityMask`) and
 //!   `Value` (`SpellInfo::GetMechanicImmunityMask` for `MECHANIC_SILENCE` and
 //!   `MECHANIC_INTERRUPT` gated by `SpellInfo::CanBeInterrupted`).
 
 use crate::SessionSpellState;
 use wow_constants::PowerType;
-use wow_entities::SpellCastMetadata;
+use wow_entities::{EQUIPMENT_SLOT_RANGED, INVENTORY_SLOT_BAG_0, SpellCastMetadata};
 use wow_world_core::session::{HubRef, creature_ai_spell_difficulty_chain_like_cpp};
 
 /// C++ `SpellCastFlags` (`Spells/Spell.h:76-111`).
@@ -68,6 +68,9 @@ const MECHANIC_INTERRUPT_LIKE_CPP: u32 = 26;
 const SPELL_EFFECT_ACTIVATE_RUNE_LIKE_CPP: u32 = 146;
 const CLASS_DEATH_KNIGHT_LIKE_CPP: u8 = 6;
 const MAX_DEATH_KNIGHT_RUNES_LIKE_CPP: i32 = 6;
+const INVTYPE_THROWN_LIKE_CPP: i8 = 25;
+const SPELL_REQUIRES_NO_AMMO_LIKE_CPP: i32 = 46_699;
+const NORMAL_ARROW_DISPLAY_ID_LIKE_CPP: i32 = 5_996;
 
 /// Derive the Death Knight ready-rune bitmask (`Player::GetRunesState`, 6 bits)
 /// from canonical `PowerType::Runes` (`0..=6` -> `0x00..=0x3F`).
@@ -105,11 +108,19 @@ impl SessionSpellState {
         attribute: u32,
     ) -> bool {
         let config = &hub.config.creature_aggro_config_like_cpp;
-        config.spell_store.as_ref().is_some_and(|store| {
+        let spell_store = config
+            .spell_store
+            .as_deref()
+            .or_else(|| hub.catalogs.spell_store().map(AsRef::as_ref));
+        let difficulty_store = config
+            .difficulty_store
+            .as_deref()
+            .or_else(|| hub.catalogs.difficulty_store().map(AsRef::as_ref));
+        spell_store.is_some_and(|store| {
             store.has_attribute_for_difficulty_like_cpp(
                 spell_id,
                 hub.core.current_map_difficulty_id_like_cpp(),
-                config.difficulty_store.as_deref(),
+                difficulty_store,
                 attribute_word,
                 attribute,
             )
@@ -371,15 +382,82 @@ impl SessionSpellState {
             .unwrap_or_default()
     }
 
-    /// C++ `Spell::GetSpellCastDataAmmo` for a Player caster.
+    /// C++ `Spell::GetSpellCastDataAmmo` (`Spell.cpp:4900-4919`) for a Player caster.
     ///
-    /// C++ assigns the returned display id unconditionally, so the field is
-    /// always present under `CAST_FLAG_PROJECTILE`, and it discards the
-    /// inventory type it computed, so `AmmoInventoryType` is never written.
-    /// The thrown-weapon and "Requires No Ammo" branches need represented
-    /// ranged equipment; without them C++ also returns zero.
-    const fn represented_cast_ammo_display_id_like_cpp(&self) -> i32 {
-        0
+    /// Inspects `EQUIPMENT_SLOT_RANGED` via `Player::GetWeaponForAttack(RANGED_ATTACK)`
+    /// (excluding broken items with `max_durability > 0 && durability == 0`):
+    /// - `INVTYPE_THROWN` (`25`): returns `Item::GetDisplayId(player)` (honoring transmog).
+    /// - Otherwise, when the player carries aura `46699` ("Requires No Ammo"): returns `5996`.
+    /// - Otherwise returns `0`. C++ discards `ammoInventoryType`, so `AmmoInventoryType` stays absent.
+    fn represented_cast_ammo_display_id_like_cpp(&self, hub: HubRef<'_>) -> i32 {
+        let item_store = hub.catalogs.items.store.as_deref();
+        let mod_app_store = hub.catalogs.items.modified_appearance_store.as_deref();
+        let app_store = hub.catalogs.items.appearance_store.as_deref();
+        hub.core
+            .with_owned_player_like_cpp(|player| {
+                let inv_rt = player.inventory_runtime_like_cpp();
+                let ranged_guid = player
+                    .get_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED)
+                    .or_else(|| {
+                        inv_rt
+                            .inventory_items()
+                            .get(&EQUIPMENT_SLOT_RANGED)
+                            .map(|item| item.guid)
+                    })?;
+                let ranged_item = inv_rt.item_objects().get(&ranged_guid)?;
+                let item_data = ranged_item.data();
+                if item_data.max_durability > 0 && item_data.durability == 0 {
+                    return Some(0);
+                }
+                let entry_id = ranged_item.object().entry();
+                let inv_type = item_store
+                    .and_then(|store| store.get(entry_id))
+                    .map(|record| record.inventory_type)
+                    .or_else(|| {
+                        hub.catalogs
+                            .item_storage_template(entry_id)
+                            .map(|tpl| tpl.inventory_type as i8)
+                    })?;
+                if inv_type == INVTYPE_THROWN_LIKE_CPP {
+                    let active_talent_group = usize::from(
+                        player
+                            .lifecycle_metadata()
+                            .active_talent_group
+                            .unwrap_or(0),
+                    );
+                    let display_id = ranged_item
+                        .display_id_like_cpp(
+                            active_talent_group,
+                            |mod_app_id| {
+                                if mod_app_id == 0 {
+                                    return None;
+                                }
+                                let modified = mod_app_store?.get(mod_app_id)?;
+                                let appearance_id =
+                                    u32::try_from(modified.item_appearance_id).ok()?;
+                                app_store?.item_display_info_id(appearance_id)
+                            },
+                            |id, appearance_mod_id| {
+                                hub.catalogs.item_display_id(id, appearance_mod_id)
+                            },
+                        )
+                        .unwrap_or(0);
+                    return Some(display_id as i32);
+                }
+                let auras = &player.unit().subsystems().auras;
+                let has_no_ammo_aura = auras.has_aura_spell_like_cpp(SPELL_REQUIRES_NO_AMMO_LIKE_CPP as u32)
+                    || auras
+                        .runtime_applications_like_cpp()
+                        .values()
+                        .any(|aura| aura.spell_id == SPELL_REQUIRES_NO_AMMO_LIKE_CPP);
+                if has_no_ammo_aura {
+                    Some(NORMAL_ARROW_DISPLAY_ID_LIKE_CPP)
+                } else {
+                    Some(0)
+                }
+            })
+            .flatten()
+            .unwrap_or(0)
     }
 
     /// C++ cast flags and the optional sections they select, for one phase.
@@ -409,7 +487,7 @@ impl SessionSpellState {
         }
         if self.represented_cast_is_projectile_like_cpp(hub, spell.spell_id) {
             cast_flags |= cast_flags_like_cpp::PROJECTILE;
-            cast_data.ammo_display_id = Some(self.represented_cast_ammo_display_id_like_cpp());
+            cast_data.ammo_display_id = Some(self.represented_cast_ammo_display_id_like_cpp(hub));
         }
 
         match phase {
