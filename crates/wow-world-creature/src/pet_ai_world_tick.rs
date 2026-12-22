@@ -22,9 +22,7 @@ use wow_entities::{
     unit_action_button_type_like_cpp,
 };
 use wow_packet::ServerPacket;
-use wow_packet::packets::combat::{
-    AttackerStateUpdate, HIT_INFO_AFFECTS_VICTIM, SAttackStop,
-};
+use wow_packet::packets::combat::{AttackerStateUpdate, HIT_INFO_AFFECTS_VICTIM, SAttackStop};
 use wow_packet::packets::movement::MonsterMove;
 use wow_packet::packets::pet::ClearPetSpells;
 use wow_packet::packets::spell::SpellCastLogData;
@@ -40,7 +38,7 @@ use crate::pet_ai_tick::{
 };
 use crate::smart_script_pending_casts::{
     SmartScriptExecutedCastLikeCpp, append_executed_smart_cast_deliveries_like_cpp,
-    apply_smart_cast_aura_to_unit_state_like_cpp,
+    apply_smart_cast_aura_to_unit_state_like_cpp, next_smart_cast_guid_like_cpp,
 };
 
 static NEXT_PET_SPLINE_ID: AtomicU32 = AtomicU32::new(700_000);
@@ -152,11 +150,11 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                         if pet_alive && pet.tick_focus_regen_timer(diff_ms) {
                             let _ = pet.regenerate_focus_like_cpp(1.0, 1.0, 0, true);
                         }
-                        swing_timer_ms = pet
-                            .creature()
-                            .ai_ownership()
-                            .swing_timer_ms
-                            .min(u64::from(u32::MAX)) as u32;
+                        swing_timer_ms =
+                            pet.creature()
+                                .ai_ownership()
+                                .swing_timer_ms
+                                .min(u64::from(u32::MAX)) as u32;
                         old_pos = pet.creature().position();
                         old_victim = pet.creature().unit().attacking();
                         pet_phase = pet.creature().unit().world().phase_shift().clone();
@@ -183,7 +181,8 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                     &mut swing_timer_ms,
                 );
                 if let Some(pet) = managed.map_mut().get_typed_pet_mut(pet_guid) {
-                    pet.creature_mut().ai_ownership_mut().swing_timer_ms = u64::from(swing_timer_ms);
+                    pet.creature_mut().ai_ownership_mut().swing_timer_ms =
+                        u64::from(swing_timer_ms);
                 }
 
                 match action {
@@ -206,8 +205,8 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                             ) {
                                 0
                             } else {
-                                ((dist / PET_DEFAULT_RUN_SPEED_LIKE_CPP) * 1000.0).clamp(50.0, 5000.0)
-                                    as u32
+                                ((dist / PET_DEFAULT_RUN_SPEED_LIKE_CPP) * 1000.0)
+                                    .clamp(50.0, 5000.0) as u32
                             };
                             let spline_id = NEXT_PET_SPLINE_ID.fetch_add(1, Ordering::Relaxed);
                             let move_pkt = MonsterMove::single_destination(
@@ -648,6 +647,8 @@ fn try_execute_live_pet_autocast_like_cpp(
         target_guid
     };
     let aura_is_positive = effective_target == pet_guid || (damage_amt == 0 && heal_amt > 0);
+    let cast_id =
+        next_smart_cast_guid_like_cpp(pet_guid.realm_id(), map_id, selected_spell_id as i32);
 
     let mut damage_applied = 0u32;
     let mut heal_applied = 0u32;
@@ -667,6 +668,7 @@ fn try_execute_live_pet_autocast_like_cpp(
                     &mut pet.creature_mut().unit_mut().subsystems_mut().auras,
                     pet_guid,
                     pet_guid,
+                    cast_id,
                     selected_spell_id as i32,
                     map_difficulty_id,
                     pet_level,
@@ -699,6 +701,7 @@ fn try_execute_live_pet_autocast_like_cpp(
                     &mut target.unit_mut().subsystems_mut().auras,
                     pet_guid,
                     effective_target,
+                    cast_id,
                     selected_spell_id as i32,
                     map_difficulty_id,
                     pet_level,
@@ -715,6 +718,7 @@ fn try_execute_live_pet_autocast_like_cpp(
         instance_id,
         caster_guid: pet_guid,
         target_guid: effective_target,
+        cast_id,
         spell_id: selected_spell_id,
         damage_applied,
         damage_raw: damage_amt,

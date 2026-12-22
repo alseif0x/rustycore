@@ -54,6 +54,7 @@ struct TestPlayer {
     guid: ObjectGuid,
     send_rx: flume::Receiver<Vec<u8>>,
     realm_rx: flume::Receiver<Vec<u8>>,
+    visible: wow_world::session::mailbox::SharedClientVisibleGuidsLikeCpp,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -114,6 +115,7 @@ fn spawn_player(
         Some(handle),
     );
     identity.timezone_offset_minutes = tz_offset_minutes;
+    let visible = wow_world::session::mailbox::SharedClientVisibleGuidsLikeCpp::default();
     registry.register_or_replace(
         guid,
         PlayerSessionRegistrationLikeCpp {
@@ -134,7 +136,7 @@ fn spawn_player(
             durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
                 DurableCreatureRuntimeCommandsLikeCpp::default(),
             )),
-            client_visible_guids_like_cpp: Default::default(),
+            client_visible_guids_like_cpp: visible.clone(),
             client_visible_transports_like_cpp: Default::default(),
             advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
             visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
@@ -145,6 +147,7 @@ fn spawn_player(
         guid,
         send_rx,
         realm_rx,
+        visible,
     }
 }
 
@@ -204,6 +207,22 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
         0,
         Some(9_001),
     );
+    let p_unseen = spawn_player(
+        &manager,
+        &registry,
+        ObjectGuid::create_player(1, 117_104),
+        "PreVisibilityViewer",
+        map_id,
+        instance_id,
+        Position::new(6.0, 0.0, 0.0, 0.0),
+        0,
+        None,
+    );
+    // C++ `HaveAtClient`: near, far, and phased players have visibility entries, while
+    // `p_unseen` has not received `UpdateObject` CREATE for `boss_guid` yet.
+    p_near.visible.insert(boss_guid);
+    p_far.visible.insert(boss_guid);
+    p_phase.visible.insert(boss_guid);
 
     {
         let mut mgr = manager.lock().unwrap();
@@ -322,14 +341,15 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
     );
     assert!(drain_opcodes(&p_near.realm_rx).is_empty());
 
-    // Out-of-range player and different-phase player receive zero spell packets.
+    // Out-of-range, different-phase, and pre-visibility (`!HaveAtClient`) players receive zero spell packets.
     assert!(drain_opcodes(&p_far.send_rx).is_empty());
     assert!(drain_opcodes(&p_phase.send_rx).is_empty());
+    assert!(drain_opcodes(&p_unseen.send_rx).is_empty());
 }
 
 #[test]
 fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_realm_first_guild_achievement()
-{
+ {
     let map_id = 533_u16;
     let instance_id = 117_002_u32;
     let enc_id = 1_118_u32;
@@ -399,23 +419,43 @@ fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_rea
         now_unix: 1_700_000_000,
     };
     let guild_a = guild_registry
-        .create_guild("Order of Dawn", mk_seed(ga_tracker.guid, "GaTracker"), 1_700_000_000)
+        .create_guild(
+            "Order of Dawn",
+            mk_seed(ga_tracker.guid, "GaTracker"),
+            1_700_000_000,
+        )
         .unwrap();
     guild_registry
-        .invite_member(ga_tracker.guid, ga_nontracker.guid, "GaNonTracker", true, 1_700_000_001)
+        .invite_member(
+            ga_tracker.guid,
+            ga_nontracker.guid,
+            "GaNonTracker",
+            true,
+            1_700_000_001,
+        )
         .unwrap();
     guild_registry
         .accept_invite(mk_seed(ga_nontracker.guid, "GaNonTracker"))
         .unwrap();
     guild_registry
-        .invite_member(ga_tracker.guid, ga_outside.guid, "GaOutside", true, 1_700_000_002)
+        .invite_member(
+            ga_tracker.guid,
+            ga_outside.guid,
+            "GaOutside",
+            true,
+            1_700_000_002,
+        )
         .unwrap();
     guild_registry
         .accept_invite(mk_seed(ga_outside.guid, "GaOutside"))
         .unwrap();
 
     let guild_b = guild_registry
-        .create_guild("Rival Guild", mk_seed(gb_tracker.guid, "GbTracker"), 1_700_000_003)
+        .create_guild(
+            "Rival Guild",
+            mk_seed(gb_tracker.guid, "GbTracker"),
+            1_700_000_003,
+        )
         .unwrap();
 
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
@@ -500,17 +540,19 @@ fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_rea
         0,
     );
 
-    let mut inst_state = InstanceScriptStateLikeCpp::new_like_cpp(map_id, instance_id, [b'N', b'X'], 2);
+    let mut inst_state =
+        InstanceScriptStateLikeCpp::new_like_cpp(map_id, instance_id, [b'N', b'X'], 2);
     inst_state.bind_dungeon_encounter_like_cpp(0, enc_id);
     inst_state.bind_dungeon_encounter_like_cpp(1, enc_id);
     instance_script_register_like_cpp(inst_state);
 
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(Arc::new(cat)));
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
-        guild_registry: Some(Arc::clone(&guild_registry)),
-        ..Default::default()
-    });
+    let hook =
+        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
+            guild_registry: Some(Arc::clone(&guild_registry)),
+            ..Default::default()
+        });
     let mut dirty = Vec::new();
 
     // 1. First encounter kill (boss slot 0 -> DONE = 3): Guild A progress increments ONCE (1/2).
@@ -550,9 +592,15 @@ fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_rea
     let ga_tr_realm_1 = drain_opcodes(&ga_tracker.realm_rx);
     let ga_out_realm_1 = drain_opcodes(&ga_outside.realm_rx);
     assert_eq!(ga_tr_realm_1.len(), 1);
-    assert_eq!(ga_tr_realm_1[0].0, ServerOpcodes::GuildCriteriaUpdate as u16);
+    assert_eq!(
+        ga_tr_realm_1[0].0,
+        ServerOpcodes::GuildCriteriaUpdate as u16
+    );
     assert_eq!(ga_out_realm_1.len(), 1);
-    assert_eq!(ga_out_realm_1[0].0, ServerOpcodes::GuildCriteriaUpdate as u16);
+    assert_eq!(
+        ga_out_realm_1[0].0,
+        ServerOpcodes::GuildCriteriaUpdate as u16
+    );
     assert!(drain_opcodes(&ga_nontracker.realm_rx).is_empty());
     assert!(drain_opcodes(&gb_tracker.realm_rx).is_empty());
 
@@ -638,8 +686,11 @@ fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_rea
     );
 
     // Verify BroadcastAchievement wire payload carries guild_achievement = true & Guild A GUID.
-    let expected_guild_a_guid =
-        ObjectGuid::create_guild(HighGuid::Guild, ga_tracker.guid.realm_id(), guild_a.id as i64);
+    let expected_guild_a_guid = ObjectGuid::create_guild(
+        HighGuid::Guild,
+        ga_tracker.guid.realm_id(),
+        guild_a.id as i64,
+    );
     let mut b_pkt = WorldPacket::from_bytes(&gb_tr_realm_2[0].1);
     let name_len = b_pkt.read_bits(7).unwrap() as usize;
     let is_guild_ach = b_pkt.read_bit().unwrap();

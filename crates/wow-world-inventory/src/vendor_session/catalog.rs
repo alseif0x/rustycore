@@ -86,15 +86,27 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
                         return None;
                     }
                     let hub = host.hub_ref();
-                    let max_durability = if item_type == ItemVendorType::Item as i32 {
+                    let sparse_template = if item_type == ItemVendorType::Item as i32 {
                         hub.catalogs
                             .item_stats_store()
                             .and_then(|store| store.sparse_template(row_item_id))
-                            .map_or(row.max_durability, |_| {
-                                hub.catalogs.item_template_max_durability(row_item_id)
-                            })
                     } else {
-                        row.max_durability
+                        None
+                    };
+                    let max_durability = sparse_template.map_or(row.max_durability, |_| {
+                        hub.catalogs.item_template_max_durability(row_item_id)
+                    });
+                    let buy_price = if row.buy_price > 0 {
+                        row.buy_price
+                    } else {
+                        sparse_template.map_or(0, |s| u64::from(s.buy_price))
+                    };
+                    let buy_count = if row.buy_count > 1 {
+                        row.buy_count
+                    } else {
+                        sparse_template
+                            .map_or(row.buy_count, |s| s.vendor_stack_count)
+                            .max(1)
                     };
                     return Some(VendorBuyItem {
                         item_id: row_item_id,
@@ -104,9 +116,9 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
                         player_condition_id: row.player_condition_id,
                         has_vendor_conditions: row.has_vendor_conditions,
                         extended_cost: row.extended_cost,
-                        buy_price: row.buy_price,
+                        buy_price,
                         max_durability,
-                        buy_count: row.buy_count,
+                        buy_count,
                     });
                 }
             } else if item_id < 0 {
@@ -129,18 +141,24 @@ pub fn vendor_item_current_count_like_cpp<H: VendorSessionHostLikeCpp>(
     incr_time: u32,
     buy_count: u32,
 ) -> u32 {
-    if let Some(count) = host
-        .split_inventory_mut()
-        .1
-        .core
-        .mutate_world_creature(vendor_guid, |creature| {
-            creature.vendor_item_current_count_like_cpp(item_id, max_count, incr_time, buy_count)
-        })
+    if let Some(count) =
+        host.split_inventory_mut()
+            .1
+            .core
+            .mutate_world_creature(vendor_guid, |creature| {
+                creature
+                    .vendor_item_current_count_like_cpp(item_id, max_count, incr_time, buy_count)
+            })
     {
         return count;
     }
-    host.interaction_mut()
-        .vendor_item_current_count(vendor_guid, item_id, max_count, incr_time, buy_count)
+    host.interaction_mut().vendor_item_current_count(
+        vendor_guid,
+        item_id,
+        max_count,
+        incr_time,
+        buy_count,
+    )
 }
 
 /// C++ `Creature::UpdateVendorItemCurrentCount` (`Creature.cpp:3072-3105`):
@@ -156,15 +174,15 @@ pub fn update_vendor_item_current_count<H: VendorSessionHostLikeCpp>(
     buy_count: u32,
     used_count: u32,
 ) -> u32 {
-    if let Some(count) = host
-        .split_inventory_mut()
-        .1
-        .core
-        .mutate_world_creature(vendor_guid, |creature| {
-            creature.update_vendor_item_current_count_like_cpp(
-                item_id, max_count, incr_time, buy_count, used_count,
-            )
-        })
+    if let Some(count) =
+        host.split_inventory_mut()
+            .1
+            .core
+            .mutate_world_creature(vendor_guid, |creature| {
+                creature.update_vendor_item_current_count_like_cpp(
+                    item_id, max_count, incr_time, buy_count, used_count,
+                )
+            })
     {
         return count;
     }

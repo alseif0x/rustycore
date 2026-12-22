@@ -42,7 +42,10 @@ pub(super) const fn is_pet_or_skill_effect_like_cpp(effect: u32) -> bool {
 /// C++ `Spell::EffectFeedPet` food level-difference happiness/heal percentage
 /// (`SpellEffects.cpp:3506-3514`). Returns `None` if food is >= 30 levels below pet.
 #[must_use]
-pub(crate) const fn feed_pet_benefit_pct_like_cpp(pet_level: i32, food_item_level: i32) -> Option<i32> {
+pub(crate) const fn feed_pet_benefit_pct_like_cpp(
+    pet_level: i32,
+    food_item_level: i32,
+) -> Option<i32> {
     let level_diff = pet_level - food_item_level;
     if level_diff >= 30 {
         None
@@ -250,7 +253,9 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
                 return;
             };
             let pet_level = read_active_map_pet_like_cpp(host, pet_guid, |pet| {
-                pet.creature().is_alive().then_some(pet.creature().unit().data().level)
+                pet.creature()
+                    .is_alive()
+                    .then_some(pet.creature().unit().data().level)
             })
             .flatten();
             let Some(pet_level) = pet_level else {
@@ -272,7 +277,8 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
                 .item_stats_store()
                 .and_then(|s| s.random_property_template(food_entry))
                 .map_or(pet_level, |t| i32::from(t.item_level));
-            let Some(benefit_pct) = feed_pet_benefit_pct_like_cpp(pet_level, food_item_level) else {
+            let Some(benefit_pct) = feed_pet_benefit_pct_like_cpp(pet_level, food_item_level)
+            else {
                 return;
             };
 
@@ -425,10 +431,19 @@ mod tests {
     fn skill_tier_resurrect_pet_and_skinning_transitions_match_cpp() {
         // Skill tier progression
         let mut player = Player::new(None, false);
-        assert!(apply_skill_tier_to_player_like_cpp(&mut player, 182, 1));
+        assert_eq!(
+            apply_skill_tier_to_player_like_cpp(&mut player, 182, 1),
+            Some((1, 75))
+        );
         assert_eq!(player.gameplay_state().skills[0].max_value, 75);
-        assert!(!apply_skill_tier_to_player_like_cpp(&mut player, 182, 1));
-        assert!(apply_skill_tier_to_player_like_cpp(&mut player, 182, 2));
+        assert_eq!(
+            apply_skill_tier_to_player_like_cpp(&mut player, 182, 1),
+            None
+        );
+        assert_eq!(
+            apply_skill_tier_to_player_like_cpp(&mut player, 182, 2),
+            Some((1, 150))
+        );
         assert_eq!(player.gameplay_state().skills[0].max_value, 150);
 
         // ResurrectPet revives dead pet at pct% HP and clears SKINNABLE
@@ -449,7 +464,12 @@ mod tests {
         ));
         assert!(pet.creature().is_alive());
         assert_eq!(pet.creature().current_health(), 500);
-        assert!(!pet.creature().unit().unit_flags_like_cpp().contains(UnitFlags::SKINNABLE));
+        assert!(
+            !pet.creature()
+                .unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::SKINNABLE)
+        );
         assert!(!resurrect_pet_entity_like_cpp(&mut pet, 50, None));
 
         // Skinning requires dead + SKINNABLE and sets ALREADY_SKINNED
@@ -457,10 +477,22 @@ mod tests {
         beast.unit_mut().set_max_health(500);
         beast.unit_mut().set_health(0);
         beast.unit_mut().set_death_state(DeathState::Corpse);
-        beast.unit_mut().set_unit_flags_like_cpp(UnitFlags::SKINNABLE);
+        beast
+            .unit_mut()
+            .set_unit_flags_like_cpp(UnitFlags::SKINNABLE);
         assert!(skin_creature_entity_like_cpp(&mut beast));
-        assert!(beast.unit().unit_flags3_like_cpp().contains(UnitFlags3::ALREADY_SKINNED));
-        assert!(!beast.unit().unit_flags_like_cpp().contains(UnitFlags::SKINNABLE));
+        assert!(
+            beast
+                .unit()
+                .unit_flags3_like_cpp()
+                .contains(UnitFlags3::ALREADY_SKINNED)
+        );
+        assert!(
+            !beast
+                .unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::SKINNABLE)
+        );
         assert!(!skin_creature_entity_like_cpp(&mut beast));
     }
 }

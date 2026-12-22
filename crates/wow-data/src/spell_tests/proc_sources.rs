@@ -758,3 +758,34 @@ fn proc_source_preparation_does_not_resolve_ranks_after_nonfirst_all_ranks_row()
     );
     assert_eq!(result.loaded_row_count, 0);
 }
+
+#[test]
+fn real_343_db2_spell_durations_and_vendor_item_prices_load_when_present() {
+    let data_dir = "/home/server/woltk-server-core/Data";
+    if !std::path::Path::new(&format!("{data_dir}/dbc/enUS/SpellEffect.db2")).exists() {
+        return;
+    }
+    let misc = crate::spell_db2::SpellMiscStore::load(data_dir, "enUS").unwrap();
+    let durations = crate::spell_db2::SpellDurationStore::load(data_dir, "enUS").unwrap();
+    let item_stats = crate::item::stats::ItemStatsStore::load(data_dir, "enUS").unwrap();
+
+    // Frost Armor (168) duration must resolve to 30 minutes (1_800_000 ms).
+    let frost_armor_dur = misc
+        .entries_like_cpp()
+        .find(|m| m.spell_id == 168 && m.difficulty_id == 0)
+        .and_then(|m| durations.get(u32::from(m.duration_index)))
+        .map(|d| d.duration);
+    assert_eq!(frost_armor_dur, Some(1_800_000));
+
+    // Brother Danil (152) starter vendor items carry real DB2 buy prices and stack counts.
+    let water = item_stats
+        .sparse_template(159)
+        .expect("Refreshing Spring Water");
+    assert_eq!((water.buy_price, water.vendor_stack_count), (25, 5));
+    let pouch = item_stats.sparse_template(4496).expect("Small Brown Pouch");
+    assert_eq!((pouch.buy_price, pouch.vendor_stack_count), (500, 1));
+    let bread = item_stats
+        .sparse_template(4540)
+        .expect("Tough Hunk of Bread");
+    assert_eq!((bread.buy_price, bread.vendor_stack_count), (25, 5));
+}

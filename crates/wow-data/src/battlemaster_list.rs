@@ -47,14 +47,17 @@ pub const MAP_BATTLEGROUND_LIKE_CPP: i8 = 3;
 pub const MAP_ARENA_LIKE_CPP: i8 = 4;
 pub const BATTLEMASTER_LIST_FLAG_INTERNAL_ONLY_LIKE_CPP: i8 = 0x01;
 
-const BATTLEMASTER_LIST_INSTANCE_TYPE_FIELD_LIKE_CPP: usize = 0;
-const BATTLEMASTER_LIST_MIN_LEVEL_FIELD_LIKE_CPP: usize = 1;
-const BATTLEMASTER_LIST_MAX_LEVEL_FIELD_LIKE_CPP: usize = 2;
-const BATTLEMASTER_LIST_MIN_PLAYERS_FIELD_LIKE_CPP: usize = 4;
-const BATTLEMASTER_LIST_MAX_PLAYERS_FIELD_LIKE_CPP: usize = 5;
-const BATTLEMASTER_LIST_HOLIDAY_WORLD_STATE_FIELD_LIKE_CPP: usize = 8;
-const BATTLEMASTER_LIST_FLAGS_FIELD_LIKE_CPP: usize = 9;
-const BATTLEMASTER_LIST_FIRST_MAP_ID_FIELD_LIKE_CPP: usize = 12;
+// Real 3.4.3.54261 `BattlemasterList.db2` (WDC4, 17 inline fields; `ID` is in the
+// external ID table, fields 0..=3 are localized strings, and field 16 is a
+// `PalletArray` of 16 `i16` MapIDs; see `DB2Structure.h:484-506`).
+const BATTLEMASTER_LIST_INSTANCE_TYPE_FIELD_LIKE_CPP: usize = 4;
+const BATTLEMASTER_LIST_MIN_LEVEL_FIELD_LIKE_CPP: usize = 5;
+const BATTLEMASTER_LIST_MAX_LEVEL_FIELD_LIKE_CPP: usize = 6;
+const BATTLEMASTER_LIST_MIN_PLAYERS_FIELD_LIKE_CPP: usize = 8;
+const BATTLEMASTER_LIST_MAX_PLAYERS_FIELD_LIKE_CPP: usize = 9;
+const BATTLEMASTER_LIST_HOLIDAY_WORLD_STATE_FIELD_LIKE_CPP: usize = 12;
+const BATTLEMASTER_LIST_FLAGS_FIELD_LIKE_CPP: usize = 13;
+const BATTLEMASTER_LIST_MAP_ID_ARRAY_FIELD_LIKE_CPP: usize = 16;
 const BATTLEMASTER_LIST_MAP_ID_COUNT_LIKE_CPP: usize = 16;
 
 /// Extended queue metadata stored beside [`BattlemasterListEntry`] so callers
@@ -175,16 +178,15 @@ pub struct BattlemasterListStore {
     npc_entries: HashMap<u32, u32>,
 }
 
-static GLOBAL_LIVE_BATTLEMASTER_LIST_STORE: std::sync::OnceLock<std::sync::Arc<BattlemasterListStore>> =
-    std::sync::OnceLock::new();
+static GLOBAL_LIVE_BATTLEMASTER_LIST_STORE: std::sync::OnceLock<
+    std::sync::Arc<BattlemasterListStore>,
+> = std::sync::OnceLock::new();
 
 impl BattlemasterListStore {
     /// Register the process-wide hydrated `BattlemasterListStore` at `world-server` startup so
     /// gossip battlemaster menus resolve `sBattlegroundMgr->GetBattleMasterBG` without duplicating
     /// session catalog handles.
-    pub fn install_global_live_store_like_cpp(
-        store: std::sync::Arc<Self>,
-    ) -> std::sync::Arc<Self> {
+    pub fn install_global_live_store_like_cpp(store: std::sync::Arc<Self>) -> std::sync::Arc<Self> {
         let _ = GLOBAL_LIVE_BATTLEMASTER_LIST_STORE.set(std::sync::Arc::clone(&store));
         store
     }
@@ -230,9 +232,10 @@ impl BattlemasterListStore {
                 .max(0) as u32;
             let mut map_ids = Vec::new();
             for offset in 0..BATTLEMASTER_LIST_MAP_ID_COUNT_LIKE_CPP {
-                let raw_map = reader.get_field_i16(
+                let raw_map = reader.get_array_i16(
                     record_idx,
-                    BATTLEMASTER_LIST_FIRST_MAP_ID_FIELD_LIKE_CPP + offset,
+                    BATTLEMASTER_LIST_MAP_ID_ARRAY_FIELD_LIKE_CPP,
+                    offset,
                 );
                 if raw_map >= 0 {
                     map_ids.push(raw_map as u32);
@@ -242,11 +245,31 @@ impl BattlemasterListStore {
             queue_meta.insert(
                 id,
                 BattlemasterListQueueMetaLikeCpp {
-                    min_level: if min_level > 0 { min_level } else { defaults.min_level },
-                    max_level: if max_level > 0 { max_level } else { defaults.max_level },
-                    min_players: if min_players > 0 { min_players } else { defaults.min_players },
-                    max_players: if max_players > 0 { max_players } else { defaults.max_players },
-                    map_ids: if map_ids.is_empty() { defaults.map_ids } else { map_ids },
+                    min_level: if min_level > 0 {
+                        min_level
+                    } else {
+                        defaults.min_level
+                    },
+                    max_level: if max_level > 0 {
+                        max_level
+                    } else {
+                        defaults.max_level
+                    },
+                    min_players: if min_players > 0 {
+                        min_players
+                    } else {
+                        defaults.min_players
+                    },
+                    max_players: if max_players > 0 {
+                        max_players
+                    } else {
+                        defaults.max_players
+                    },
+                    map_ids: if map_ids.is_empty() {
+                        defaults.map_ids
+                    } else {
+                        map_ids
+                    },
                 },
             );
         }
@@ -268,7 +291,11 @@ impl BattlemasterListStore {
     }
 
     /// Record one `battlemaster_entry` (`creature_entry -> bg_template`) mapping.
-    pub fn insert_battlemaster_npc_entry_like_cpp(&mut self, creature_entry: u32, bg_template: u32) {
+    pub fn insert_battlemaster_npc_entry_like_cpp(
+        &mut self,
+        creature_entry: u32,
+        bg_template: u32,
+    ) {
         self.npc_entries.insert(creature_entry, bg_template);
     }
 
@@ -473,6 +500,42 @@ mod tests {
         assert_eq!(
             store.holiday_world_state_for_weekend_holiday_like_cpp(283),
             HolidayWorldStateLookupLikeCpp::HolidayNotWeekendBattleground { holiday_id: 283 }
+        );
+    }
+
+    #[test]
+    fn real_343_battlemaster_list_db2_loads_expected_fields_when_present() {
+        let data_dir = "/home/server/woltk-server-core/Data";
+        if !Path::new(data_dir)
+            .join("dbc/enUS/BattlemasterList.db2")
+            .exists()
+        {
+            return;
+        }
+        let store = BattlemasterListStore::load(data_dir, "enUS")
+            .expect("real 3.4.3 BattlemasterList.db2 must load without field-index panic");
+        assert!(store.len() >= 10, "expected >=10 rows, got {}", store.len());
+        let av = store.get(BATTLEGROUND_AV_LIKE_CPP).expect("AV row");
+        assert_eq!(av.instance_type, MAP_BATTLEGROUND_LIKE_CPP);
+        assert!(
+            av.holiday_world_state > 0,
+            "AV should carry HolidayWorldState"
+        );
+        let av_meta = store.queue_meta_for_like_cpp(BATTLEGROUND_AV_LIKE_CPP);
+        assert!(
+            av_meta.map_ids.contains(&30),
+            "AV map_ids={:?}",
+            av_meta.map_ids
+        );
+        let ws = store.get(BATTLEGROUND_WS_LIKE_CPP).expect("WSG row");
+        assert_eq!(ws.instance_type, MAP_BATTLEGROUND_LIKE_CPP);
+        let ws_meta = store.queue_meta_for_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+        assert_eq!(ws_meta.min_level, 10);
+        assert_eq!(ws_meta.max_level, 80);
+        assert!(
+            ws_meta.map_ids.contains(&489),
+            "WSG map_ids={:?}",
+            ws_meta.map_ids
         );
     }
 }

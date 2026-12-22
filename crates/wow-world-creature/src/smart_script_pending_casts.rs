@@ -14,7 +14,7 @@ use wow_core::{ObjectGuid, Position};
 use wow_data::spell::{resolve_spell_visual_rows, spell_effect_types};
 use wow_data::{DifficultyStore, SpellDurationStore, SpellStore, SpellXSpellVisualStore};
 use wow_entities::{
-    AppliedAuraRef, AuraApplicationLikeCpp, AuraSubsystem, PhaseShift,
+    AppliedAuraRef, AuraApplicationLikeCpp, AuraCastProvenanceLikeCpp, AuraSubsystem, PhaseShift,
     RepresentedAuraEffectAmountLikeCpp,
 };
 use wow_map::MapManager;
@@ -36,6 +36,15 @@ use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
 use crate::smart_script_runtime::SmartScriptPendingCastLikeCpp;
 
 static NEXT_SMART_CAST_GUID_COUNTER: AtomicI64 = AtomicI64::new(1);
+
+pub(crate) fn next_smart_cast_guid_like_cpp(
+    realm_id: u16,
+    map_id: u16,
+    spell_id: i32,
+) -> ObjectGuid {
+    let counter = NEXT_SMART_CAST_GUID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    represented_spell_cast_guid_for_map_like_cpp(realm_id, map_id, spell_id, counter)
+}
 
 /// C++ `CAST_FLAG_PENDING` (`SpellDefines.h`), matching `Spell::SendSpellStart`.
 const SMART_CAST_START_FLAGS_LIKE_CPP: u32 = 0x0000_0002;
@@ -71,6 +80,7 @@ pub struct SmartScriptExecutedCastLikeCpp {
     pub instance_id: u32,
     pub caster_guid: ObjectGuid,
     pub target_guid: ObjectGuid,
+    pub cast_id: ObjectGuid,
     pub spell_id: u32,
     pub damage_applied: u32,
     pub damage_raw: u32,
@@ -98,6 +108,7 @@ pub(crate) fn apply_smart_cast_aura_to_unit_state_like_cpp(
     auras: &mut AuraSubsystem,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
+    cast_id: ObjectGuid,
     spell_id: i32,
     difficulty_id: u8,
     cast_level: u16,
@@ -108,15 +119,31 @@ pub(crate) fn apply_smart_cast_aura_to_unit_state_like_cpp(
     if aura_effects.is_empty() {
         return None;
     }
+    let spell_id_u32 = u32::try_from(spell_id).ok();
     let existing_slot = auras
         .runtime_applications_like_cpp()
         .iter()
         .find(|(_, app)| app.spell_id == spell_id && app.caster_guid == caster_guid)
-        .map(|(&slot, _)| slot);
+        .map(|(&slot, _)| slot)
+        .or_else(|| {
+            spell_id_u32.and_then(|id| {
+                auras
+                    .visible_auras
+                    .iter()
+                    .find(|(_, aura_ref)| {
+                        aura_ref.spell_id == id && aura_ref.caster_guid == caster_guid
+                    })
+                    .map(|(&slot, _)| slot)
+            })
+        });
     let slot = match existing_slot {
         Some(s) => s,
-        None => (0u8..=254).find(|s| !auras.runtime_applications_like_cpp().contains_key(s))?,
+        None => (0u8..=254).find(|s| {
+            !auras.runtime_applications_like_cpp().contains_key(s)
+                && !auras.visible_auras.contains_key(s)
+        })?,
     };
+    let prior_provenance = auras.aura_cast_provenance_like_cpp(slot);
     let mut effect_mask = 0u32;
     let mut represented_effect_amounts = Vec::with_capacity(aura_effects.len());
     let mut points = Vec::with_capacity(aura_effects.len());
@@ -174,6 +201,22 @@ pub(crate) fn apply_smart_cast_aura_to_unit_state_like_cpp(
         applied_at: Instant::now(),
     };
     auras.insert_runtime_application_like_cpp(app);
+    // Preserve/establish canonical cast provenance on the slot so subsequent
+    // `SMSG_AURA_UPDATE` full snapshots (e.g. creature visibility creation after
+    // addon + SmartAI respawn cast) never publish an empty `CastID` or zeroed
+    // `SpellXSpellVisualID`.
+    auras.set_aura_cast_provenance_like_cpp(
+        slot,
+        AuraCastProvenanceLikeCpp {
+            cast_id: if cast_id.is_empty() {
+                prior_provenance.cast_id
+            } else {
+                cast_id
+            },
+            spell_visual_id: prior_provenance.spell_visual_id,
+            caster_level: Some(cast_level.min(u16::from(u8::MAX)) as u8),
+        },
+    );
     for &(eff_idx, aura_type, base_points, misc1) in aura_effects {
         if eff_idx < 32 {
             let applied_ref =
@@ -189,7 +232,11 @@ pub(crate) fn apply_smart_cast_aura_to_unit_state_like_cpp(
         effect_mask,
         duration_ms,
         stack_count: 1,
-        points: if has_nonzero_points { points } else { Vec::new() },
+        points: if has_nonzero_points {
+            points
+        } else {
+            Vec::new()
+        },
     })
 }
 
@@ -249,11 +296,14 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                 .ok()
             })
             .unwrap_or_else(|| {
-                spell_info.map_or((0, 0, 0), |info| (info.cooldown_ms, info.recovery_time_ms, 0))
+                spell_info.map_or((0, 0, 0), |info| {
+                    (info.cooldown_ms, info.recovery_time_ms, 0)
+                })
             });
         let category_id = spell_store
             .and_then(|s| {
-                s.category_id_at_difficulty(cast.spell_id, map_difficulty_id, difficulty_store).ok()
+                s.category_id_at_difficulty(cast.spell_id, map_difficulty_id, difficulty_store)
+                    .ok()
             })
             .unwrap_or(0);
         let start_recovery_category = spell_store
@@ -285,8 +335,8 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                     || ctrl.is_charmed()
                     || c.is_charmed_owned_by_player_or_player_like_cpp();
                 let history = &c.unit().subsystems().spells.history;
-                let cd_blocked = !is_triggered
-                    && history.has_cooldown(cast.spell_id, category_id, now_ms);
+                let cd_blocked =
+                    !is_triggered && history.has_cooldown(cast.spell_id, category_id, now_ms);
                 let gcd_blocked = !is_triggered
                     && can_have_gcd
                     && start_recovery_category != 0
@@ -341,9 +391,13 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
         let target_guid = if cast.self_cast {
             cast.caster_guid
         } else if cast.invoker_cast {
-            cast.invoker_guid.or(current_victim).unwrap_or(cast.caster_guid)
+            cast.invoker_guid
+                .or(current_victim)
+                .unwrap_or(cast.caster_guid)
         } else {
-            current_victim.or(cast.invoker_guid).unwrap_or(cast.caster_guid)
+            current_victim
+                .or(cast.invoker_guid)
+                .unwrap_or(cast.caster_guid)
         };
 
         let mut damage_amt = 0u32;
@@ -412,6 +466,11 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                 .map_or(-1, |entry| entry.duration)
         };
         let aura_is_positive = target_guid == cast.caster_guid || (damage_amt == 0 && heal_amt > 0);
+        let cast_id = next_smart_cast_guid_like_cpp(
+            cast.caster_guid.realm_id(),
+            cast.map_id,
+            cast.spell_id as i32,
+        );
 
         let mut damage_applied = 0u32;
         let mut heal_applied = 0u32;
@@ -445,6 +504,7 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                             &mut target.unit_mut().subsystems_mut().auras,
                             cast.caster_guid,
                             target_guid,
+                            cast_id,
                             cast.spell_id as i32,
                             map_difficulty_id,
                             caster_level,
@@ -477,6 +537,7 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                     &mut player.unit_mut().subsystems_mut().auras,
                     cast.caster_guid,
                     target_guid,
+                    cast_id,
                     cast.spell_id as i32,
                     map_difficulty_id,
                     caster_level,
@@ -493,6 +554,7 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
             instance_id: cast.instance_id,
             caster_guid: cast.caster_guid,
             target_guid,
+            cast_id,
             spell_id: cast.spell_id,
             damage_applied,
             damage_raw: damage_amt,
@@ -538,12 +600,13 @@ fn resolve_creature_spell_x_spell_visual_id_like_cpp(
         .map_or(0, |row| row.id)
 }
 
-/// Encode `SMSG_SPELL_START` (`0x2C39`), `SMSG_SPELL_GO` (`0x2C3A`, basic vs `SpellCastLogData`
+/// Encode `SMSG_SPELL_START` (`0x2C37`), `SMSG_SPELL_GO` (`0x2C36`, basic vs `SpellCastLogData`
 /// full log per viewer), `SMSG_SPELL_NON_MELEE_DAMAGE_LOG`, `SMSG_SPELL_HEAL_LOG`, and
 /// `SMSG_AURA_UPDATE` (`CONNECTION_TYPE_INSTANCE`) for executed boss / SmartAI casts to every
 /// online in-world player on the same `(map_id, instance_id)` within 2D `visibility_range`
-/// (`Trinity::MessageDistDeliverer`, `req3dDist = false`, `Spell.cpp:4160, 4275`) and matching
-/// `PhaseShift` (`rp.can_see(&cast.caster_phase)`).
+/// (`Trinity::MessageDistDeliverer`, `req3dDist = false`, `Spell.cpp:4160, 4275`), matching
+/// `PhaseShift` (`rp.can_see(&cast.caster_phase)`), and having the source object committed at
+/// client (`Player::HaveAtClient`, `committed_visibility`).
 ///
 /// Must be called strictly outside all `MapManager` locks.
 pub fn append_executed_smart_cast_deliveries_like_cpp(
@@ -577,18 +640,34 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
             {
                 continue;
             }
-            eligible.push((r.guid, r.registration, r.advanced_combat_logging));
+            let caster_visible =
+                cast.caster_guid == r.guid || r.committed_visibility.contains(&cast.caster_guid);
+            let aura_target_visible = cast.applied_aura.as_ref().is_some_and(|aura| {
+                aura.target_guid == r.guid || r.committed_visibility.contains(&aura.target_guid)
+            });
+            if !caster_visible && !aura_target_visible {
+                continue;
+            }
+            eligible.push((
+                r.guid,
+                r.registration,
+                r.advanced_combat_logging,
+                caster_visible,
+                aura_target_visible,
+            ));
         }
         if eligible.is_empty() {
             continue;
         }
-        let counter = NEXT_SMART_CAST_GUID_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let cast_id = represented_spell_cast_guid_for_map_like_cpp(
-            cast.caster_guid.realm_id(),
-            cast.map_id,
-            cast.spell_id as i32,
-            counter,
-        );
+        let cast_id = if cast.cast_id.is_empty() {
+            next_smart_cast_guid_like_cpp(
+                cast.caster_guid.realm_id(),
+                cast.map_id,
+                cast.spell_id as i32,
+            )
+        } else {
+            cast.cast_id
+        };
         let spell_visual_id = resolve_creature_spell_x_spell_visual_id_like_cpp(
             cast.spell_id,
             cast.map_difficulty_id,
@@ -702,48 +781,57 @@ pub fn append_executed_smart_cast_deliveries_like_cpp(
             .to_bytes()
         });
 
-        for (recipient_guid, registration, advanced_combat_logging) in eligible {
-            deliveries.push(CreatureTextDeliveryLikeCpp {
-                recipient_guid,
-                registration,
-                packet_bytes: start_bytes.clone(),
-                realm: false,
-            });
-            deliveries.push(CreatureTextDeliveryLikeCpp {
-                recipient_guid,
-                registration,
-                packet_bytes: if advanced_combat_logging {
-                    go_full_bytes.clone()
-                } else {
-                    go_basic_bytes.clone()
-                },
-                realm: false,
-            });
-            if let Some((basic, full)) = &dmg_pair {
+        for (
+            recipient_guid,
+            registration,
+            advanced_combat_logging,
+            caster_visible,
+            aura_target_visible,
+        ) in eligible
+        {
+            if caster_visible {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid,
+                    registration,
+                    packet_bytes: start_bytes.clone(),
+                    realm: false,
+                });
                 deliveries.push(CreatureTextDeliveryLikeCpp {
                     recipient_guid,
                     registration,
                     packet_bytes: if advanced_combat_logging {
-                        full.clone()
+                        go_full_bytes.clone()
                     } else {
-                        basic.clone()
+                        go_basic_bytes.clone()
                     },
                     realm: false,
                 });
+                if let Some((basic, full)) = &dmg_pair {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: if advanced_combat_logging {
+                            full.clone()
+                        } else {
+                            basic.clone()
+                        },
+                        realm: false,
+                    });
+                }
+                if let Some((basic, full)) = &heal_pair {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: if advanced_combat_logging {
+                            full.clone()
+                        } else {
+                            basic.clone()
+                        },
+                        realm: false,
+                    });
+                }
             }
-            if let Some((basic, full)) = &heal_pair {
-                deliveries.push(CreatureTextDeliveryLikeCpp {
-                    recipient_guid,
-                    registration,
-                    packet_bytes: if advanced_combat_logging {
-                        full.clone()
-                    } else {
-                        basic.clone()
-                    },
-                    realm: false,
-                });
-            }
-            if let Some(bytes) = &aura_bytes {
+            if aura_target_visible && let Some(bytes) = &aura_bytes {
                 deliveries.push(CreatureTextDeliveryLikeCpp {
                     recipient_guid,
                     registration,

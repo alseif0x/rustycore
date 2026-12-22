@@ -16,7 +16,8 @@ use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
 use wow_world_core::session::state::hub_support::RepresentedPlayerGearStatsLikeCpp;
 
 use crate::character_creation::{
-    default_character_power1_like_cpp, default_health_mana, max_health_u32_like_cpp, start_position,
+    default_character_power1_like_cpp, default_health_mana, max_health_u32_like_cpp,
+    start_position, start_zone,
 };
 
 use crate::character_handlers::{
@@ -38,6 +39,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
         &mut self,
         port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
         generator: &ObjectGuidGenerator,
+        item_generator: &ObjectGuidGenerator,
         pkt: CreateCharacter,
     ) -> CreateCharacterStepLikeCpp {
         let port = match port {
@@ -122,15 +124,20 @@ impl CharacterHandlerCxLikeCpp<'_> {
             .as_secs() as i64;
 
         // C++ `Player::Create` equips the new-character loadout
-        // (`ObjectMgr::LoadPlayerCreateInfo`: CharacterLoadout Purpose == 9)
-        // and the enum reads the resulting visual block back through
-        // `characters.equipmentCache`.
-        let equipment_cache = self
+        // (`ObjectMgr::LoadPlayerCreateInfo`: CharacterLoadout Purpose == 9),
+        // persists the equipped `item_instance` + `character_inventory` rows,
+        // and writes `characters.equipmentCache` for the character select screen.
+        let (equipment_cache, starting_items) = self
             .hub
             .catalogs
             .character_creation
             .as_ref()
-            .map(|creation| build_starting_equipment_cache_like_cpp(creation, pkt.race, pkt.class))
+            .map(|creation| {
+                let cache = build_starting_equipment_cache_like_cpp(creation, pkt.race, pkt.class);
+                let items =
+                    build_starting_items_like_cpp(creation, pkt.race, pkt.class, item_generator);
+                (cache, items)
+            })
             .unwrap_or_default();
 
         let request = wow_persistence::CharacterCreatePersistenceRequestLikeCpp {
@@ -145,6 +152,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
                 self.hub.shared().core.recruiter_id_like_cpp(),
             ),
             map_id,
+            zone: start_zone(pkt.race).max(0) as u32,
             position: [x, y, z, o],
             create_time,
             health,
@@ -161,6 +169,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
                 )
                 .collect(),
             equipment_cache,
+            starting_items,
         };
 
         match port.create_character_like_cpp(request).await {
@@ -303,6 +312,53 @@ fn build_starting_equipment_cache_like_cpp(
         cache.push_str(&format!("{inv_type} {display_id} 0 {subclass} 0"));
     }
     cache
+}
+
+/// Resolve the concrete starting equipment rows from `CharacterLoadout`
+/// (`Purpose == 9`) so `Player::Create` persists them into `item_instance` and
+/// `character_inventory` matching `equipmentCache`.
+fn build_starting_items_like_cpp(
+    creation: &wow_world_core::session::CharacterCreationCatalogsLikeCpp,
+    race: u8,
+    class: u8,
+    item_generator: &ObjectGuidGenerator,
+) -> Vec<wow_persistence::CharacterStartingItemPersistenceLikeCpp> {
+    let mut taken = [false; 34];
+    let mut items = Vec::new();
+    for loadout in creation.loadouts.new_character_loadouts_for(race, class) {
+        for item_id in creation.loadout_items.items_for_loadout(loadout.id) {
+            let Some(basic) = creation.items.get(item_id) else {
+                continue;
+            };
+            let sparse = creation.item_stats.sparse_template(item_id);
+            let inventory_type = sparse.map(|s| s.inventory_type).unwrap_or(0);
+            let Some(slot) = equip_slot_for_inventory_type_like_cpp(inventory_type, &taken) else {
+                continue;
+            };
+            taken[slot as usize] = true;
+            let durability = creation
+                .item_stats
+                .random_property_template(item_id)
+                .map(|random| {
+                    wow_data::item::fill_max_durability_like_cpp(
+                        u32::from(basic.class_id),
+                        u32::from(basic.subclass_id),
+                        u32::from(inventory_type as u8),
+                        u32::from(random.quality as u8),
+                        u32::from(random.item_level),
+                    )
+                })
+                .unwrap_or_else(|| sparse.map_or(0, |s| s.max_durability));
+            items.push(wow_persistence::CharacterStartingItemPersistenceLikeCpp {
+                guid: item_generator.generate() as u64,
+                item_entry: item_id,
+                slot,
+                count: 1,
+                durability,
+            });
+        }
+    }
+    items
 }
 
 #[cfg(test)]
@@ -530,5 +586,97 @@ mod tests {
 
         assert_eq!(equip_slot_for_inventory_type_like_cpp(11, &taken), Some(11));
         assert_eq!(equip_slot_for_inventory_type_like_cpp(12, &taken), Some(13));
+    }
+
+    #[test]
+    fn starting_items_persist_equip_slots_and_cpp_fill_max_durability() {
+        use wow_core::ObjectGuidGenerator;
+        use wow_core::guid::HighGuid;
+        use wow_data::item::stats::ItemRandomPropertyTemplateEntry;
+
+        // Starter Mage boots (item 55): Armor class=4, Cloth subclass=1, Feet inv_type=8,
+        // quality=1, ilvl=1, raw sparse max_durability=0 -> C++ FillMaxDurability = 25.
+        let items = ItemStore::from_records([ItemRecord {
+            id: 55,
+            class_id: 4,
+            subclass_id: 1,
+            material: 7,
+            inventory_type: 8,
+            sheathe_type: 0,
+            random_select: 0,
+            random_suffix_group_id: 0,
+            scaling_stat_distribution_id: 0,
+            scaling_stat_value: 0,
+        }]);
+        let item_stats = ItemStatsStore::from_sparse_and_random_property_templates(
+            [(
+                55,
+                ItemSparseTemplateEntry {
+                    flags: [0; 4],
+                    bag_family: 0,
+                    start_quest_id: 0,
+                    stackable: 1,
+                    max_count: 0,
+                    lock_id: 0,
+                    required_reputation_rank: 0,
+                    sell_price: 0,
+                    buy_price: 0,
+                    vendor_stack_count: 0,
+                    price_variance: 0.0,
+                    price_random_value: 0.0,
+                    max_durability: 0,
+                    other_faction_item_id: 0,
+                    content_tuning_id: 0,
+                    player_level_to_item_level_curve_id: 0,
+                    limit_category: 0,
+                    instance_bound: 0,
+                    zone_bound: [0; 2],
+                    required_reputation_faction: 0,
+                    allowable_class: -1,
+                    required_expansion: 0,
+                    bonding: 0,
+                    container_slots: 0,
+                    inventory_type: 8,
+                },
+            )],
+            [(
+                55,
+                ItemRandomPropertyTemplateEntry {
+                    item_level: 1,
+                    quality: 1,
+                    inventory_type: 8,
+                },
+            )],
+        );
+        let catalogs = CharacterCreationCatalogsLikeCpp {
+            loadouts: Arc::new(CharacterLoadoutStore::from_entries([
+                CharacterLoadoutEntry {
+                    id: 10,
+                    race_mask: 1i64 << 0,
+                    chr_class_id: 8,
+                    purpose: 9,
+                    item_context: 0,
+                },
+            ])),
+            loadout_items: Arc::new(CharacterLoadoutItemStore::from_entries([
+                CharacterLoadoutItemEntry {
+                    id: 1,
+                    character_loadout_id: 10,
+                    item_id: 55,
+                },
+            ])),
+            items: Arc::new(items),
+            item_stats: Arc::new(item_stats),
+            modified_appearances: Arc::new(ItemModifiedAppearanceStore::from_entries([])),
+            appearances: Arc::new(ItemAppearanceStore::from_entries([])),
+        };
+        let item_generator = ObjectGuidGenerator::new(HighGuid::Item, 2_000_000);
+        let starting = super::build_starting_items_like_cpp(&catalogs, 1, 8, &item_generator);
+
+        assert_eq!(starting.len(), 1);
+        assert_eq!(starting[0].item_entry, 55);
+        assert_eq!(starting[0].slot, 7);
+        assert_eq!(starting[0].count, 1);
+        assert_eq!(starting[0].durability, 25);
     }
 }

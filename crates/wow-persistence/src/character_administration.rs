@@ -12,6 +12,15 @@ pub struct CharacterCustomizationPersistenceLikeCpp {
     pub choice_id: i32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharacterStartingItemPersistenceLikeCpp {
+    pub guid: u64,
+    pub item_entry: u32,
+    pub slot: u8,
+    pub count: u32,
+    pub durability: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacterCreatePersistenceRequestLikeCpp {
     pub guid: u64,
@@ -22,6 +31,7 @@ pub struct CharacterCreatePersistenceRequestLikeCpp {
     pub sex: u8,
     pub rest_state: u8,
     pub map_id: i32,
+    pub zone: u32,
     pub position: [f32; 4],
     pub create_time: i64,
     pub health: u32,
@@ -33,6 +43,9 @@ pub struct CharacterCreatePersistenceRequestLikeCpp {
     /// subclass, secondaryModifiedAppearance). C++ `Player::Create` equips
     /// the CharacterLoadout items and the enum reads the cache back.
     pub equipment_cache: String,
+    /// Starting equipped items from `CharacterLoadout` (`Purpose == 9`), persisted
+    /// into `item_instance` + `character_inventory` alongside `characters`.
+    pub starting_items: Vec<CharacterStartingItemPersistenceLikeCpp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -255,7 +255,11 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
             TaxiNodesDb2Entry {
                 id: 10,
                 name: "Start".into(),
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 continent_id: 571,
                 condition_id: 0,
                 character_bit_number: 0,
@@ -266,7 +270,11 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
             TaxiNodesDb2Entry {
                 id: 20,
                 name: "End".into(),
-                pos: Db2Position3 { x: 200.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 200.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 continent_id: 571,
                 condition_id: 0,
                 character_bit_number: 1,
@@ -284,7 +292,11 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
         &TaxiPathNodeStore::from_entries([
             TaxiPathNodeEntry {
                 id: 1,
-                loc: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                loc: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 path_id: 778,
                 node_index: 0,
                 continent_id: 571,
@@ -295,7 +307,11 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
             },
             TaxiPathNodeEntry {
                 id: 2,
-                loc: Db2Position3 { x: 100.0, y: 0.0, z: 0.0 },
+                loc: Db2Position3 {
+                    x: 100.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 path_id: 778,
                 node_index: 1,
                 continent_id: 571,
@@ -306,7 +322,11 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
             },
             TaxiPathNodeEntry {
                 id: 3,
-                loc: Db2Position3 { x: 200.0, y: 0.0, z: 0.0 },
+                loc: Db2Position3 {
+                    x: 200.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 path_id: 778,
                 node_index: 2,
                 continent_id: 571,
@@ -354,7 +374,9 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
                 represented_multiplier: 1.0,
                 applied_at: Instant::now(),
             });
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(571, 0), Position::new(50.0, 0.0, 0.0, 0.0))
             .unwrap();
         h
@@ -372,7 +394,10 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
         Arc::clone(&spell_store),
         Arc::clone(&taxi_catalog),
     );
-    assert!(execute_lfg_teleport_on_host_like_cpp(&mut sess_m, Some(&dungeons), None, false, true).await);
+    assert!(
+        execute_lfg_teleport_on_host_like_cpp(&mut sess_m, Some(&dungeons), None, false, true)
+            .await
+    );
     // Simulate landing inside Nexus without mount aura (dismounted inside dungeon).
     {
         let mut mgr = manager.lock().unwrap();
@@ -383,7 +408,10 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
         )
         .unwrap();
         mgr.with_player_mut_like_cpp(h_mount, |p| {
-            p.unit_mut().subsystems_mut().auras.clear_runtime_applications_like_cpp();
+            p.unit_mut()
+                .subsystems_mut()
+                .auras
+                .clear_runtime_applications_like_cpp();
             p.teleport_state_mut_like_cpp().far_pending = false;
             p.teleport_state_mut_like_cpp().far_destination = None;
         })
@@ -394,7 +422,9 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
     let _ = drain_opcodes(&rx_m);
 
     // Exit dungeon -> schedules DELAYED_BG_MOUNT_RESTORE | DELAYED_BG_TAXI_RESTORE.
-    assert!(execute_lfg_teleport_on_host_like_cpp(&mut sess_m, Some(&dungeons), None, true, true).await);
+    assert!(
+        execute_lfg_teleport_on_host_like_cpp(&mut sess_m, Some(&dungeons), None, true, true).await
+    );
     let scheduled = manager
         .lock()
         .unwrap()
@@ -408,14 +438,24 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
     // Simulate landing back on Northrend (571) and running post-worldport delayed restore.
     {
         let mut mgr = manager.lock().unwrap();
-        mgr.attach_player_like_cpp(h_mount, MapKey::new(571, 0), Position::new(50.0, 0.0, 0.0, 0.0))
-            .unwrap();
+        mgr.attach_player_like_cpp(
+            h_mount,
+            MapKey::new(571, 0),
+            Position::new(50.0, 0.0, 0.0, 0.0),
+        )
+        .unwrap();
     }
     SessionHubHostLikeCpp::core_mut(&mut sess_m).current_map_id = 571;
     let _ = drain_opcodes(&rx_m);
 
-    assert_eq!(process_delayed_bg_restore_operations_like_cpp(&mut sess_m), (true, false));
-    assert_eq!(process_delayed_bg_restore_operations_like_cpp(&mut sess_m), (false, false));
+    assert_eq!(
+        process_delayed_bg_restore_operations_like_cpp(&mut sess_m),
+        (true, false)
+    );
+    assert_eq!(
+        process_delayed_bg_restore_operations_like_cpp(&mut sess_m),
+        (false, false)
+    );
     let ops_m: Vec<u16> = drain_opcodes(&rx_m).into_iter().map(|(op, _)| op).collect();
     assert!(ops_m.contains(&(ServerOpcodes::AuraUpdate as u16)));
     let (has_mount, rem_flags, rem_spell) = manager
@@ -448,9 +488,16 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
         player.unit_mut().set_class(1);
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(100);
-        player.gameplay_state_mut().taxi.replace_destinations_like_cpp(vec![10, 20]);
-        player.unit_mut().set_unit_flags_like_cpp(UnitFlags::ON_TAXI);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        player
+            .gameplay_state_mut()
+            .taxi
+            .replace_destinations_like_cpp(vec![10, 20]);
+        player
+            .unit_mut()
+            .set_unit_flags_like_cpp(UnitFlags::ON_TAXI);
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(571, 0), Position::new(150.0, 0.0, 0.0, 0.0))
             .unwrap();
         h
@@ -468,7 +515,10 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
         Arc::clone(&spell_store),
         Arc::clone(&taxi_catalog),
     );
-    assert!(execute_lfg_teleport_on_host_like_cpp(&mut sess_t, Some(&dungeons), None, false, true).await);
+    assert!(
+        execute_lfg_teleport_on_host_like_cpp(&mut sess_t, Some(&dungeons), None, false, true)
+            .await
+    );
     // Simulate landing inside Nexus, then exiting back to Northrend.
     {
         let mut mgr = manager.lock().unwrap();
@@ -486,16 +536,25 @@ async fn delayed_bg_mount_and_taxi_restore_execute_after_lfg_return() {
     }
     SessionHubHostLikeCpp::core_mut(&mut sess_t).current_map_id = 576;
     sess_t.set_state(SessionState::LoggedIn);
-    assert!(execute_lfg_teleport_on_host_like_cpp(&mut sess_t, Some(&dungeons), None, true, true).await);
+    assert!(
+        execute_lfg_teleport_on_host_like_cpp(&mut sess_t, Some(&dungeons), None, true, true).await
+    );
     {
         let mut mgr = manager.lock().unwrap();
-        mgr.attach_player_like_cpp(h_taxi, MapKey::new(571, 0), Position::new(150.0, 0.0, 0.0, 0.0))
-            .unwrap();
+        mgr.attach_player_like_cpp(
+            h_taxi,
+            MapKey::new(571, 0),
+            Position::new(150.0, 0.0, 0.0, 0.0),
+        )
+        .unwrap();
     }
     SessionHubHostLikeCpp::core_mut(&mut sess_t).current_map_id = 571;
     let _ = drain_opcodes(&rx_t);
 
-    assert_eq!(process_delayed_bg_restore_operations_like_cpp(&mut sess_t), (false, true));
+    assert_eq!(
+        process_delayed_bg_restore_operations_like_cpp(&mut sess_t),
+        (false, true)
+    );
     let ops_t: Vec<u16> = drain_opcodes(&rx_t).into_iter().map(|(op, _)| op).collect();
     assert!(ops_t.contains(&(ServerOpcodes::OnMonsterMove as u16)));
     let (in_flight, rem_taxi) = manager
@@ -518,7 +577,10 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
     let mut nexus = create_wotlk_instance_script_like_cpp(576, 120_576).unwrap();
     let keristrasza = nexus.set_boss_state_like_cpp(4, EncounterStateLikeCpp::Done);
     assert_eq!(keristrasza.dungeon_encounter_completed, Some(526));
-    assert_eq!(keristrasza.dungeon_encounters_completed, [526, 527, 2011, 0]);
+    assert_eq!(
+        keristrasza.dungeon_encounters_completed,
+        [526, 527, 2011, 0]
+    );
 
     let mut oculus = create_wotlk_instance_script_like_cpp(578, 120_578).unwrap();
     let eregos = oculus.set_boss_state_like_cpp(3, EncounterStateLikeCpp::Done);
@@ -549,8 +611,15 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
         );
         let mut player = Player::new(Some(1), false);
         player.unit_mut().world_mut().object_mut().create(p_guid);
-        player.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
-        player.unit_mut().world_mut().relocate(Position::new(10.0, 0.0, 0.0, 0.0));
+        player
+            .unit_mut()
+            .world_mut()
+            .set_map(u32::from(map_id), instance_id)
+            .unwrap();
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(10.0, 0.0, 0.0, 0.0));
         player.unit_mut().world_mut().set_active(true);
         player.unit_mut().set_level(80);
         player.unit_mut().set_max_health(1000);
@@ -562,8 +631,13 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
 
         let mut boss = Creature::new(false);
         boss.unit_mut().world_mut().object_mut().create(boss_guid);
-        boss.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
-        boss.unit_mut().world_mut().relocate(Position::new(0.0, 0.0, 0.0, 0.0));
+        boss.unit_mut()
+            .world_mut()
+            .set_map(u32::from(map_id), instance_id)
+            .unwrap();
+        boss.unit_mut()
+            .world_mut()
+            .relocate(Position::new(0.0, 0.0, 0.0, 0.0));
         boss.unit_mut().set_max_health(5000);
         boss.unit_mut().set_health(5000);
         entry
@@ -576,6 +650,8 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
     let (send_tx, send_rx) = flume::unbounded();
     let (realm_tx, realm_rx) = flume::unbounded();
     let (cmd_tx, _cmd_rx) = flume::unbounded();
+    let visible = wow_world::session::mailbox::SharedClientVisibleGuidsLikeCpp::default();
+    visible.insert(boss_guid);
     registry.register_or_replace(
         p_guid,
         PlayerSessionRegistrationLikeCpp {
@@ -607,7 +683,7 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
             durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
                 DurableCreatureRuntimeCommandsLikeCpp::default(),
             )),
-            client_visible_guids_like_cpp: Default::default(),
+            client_visible_guids_like_cpp: visible,
             client_visible_transports_like_cpp: Default::default(),
             advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(false)),
             visibility_refresh_pending_like_cpp: Arc::new(AtomicBool::new(false)),
@@ -886,25 +962,26 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
         invoker_guid: Some(p_guid),
     });
 
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
-        encounter_lock: Some(BossEncounterLockContextLikeCpp {
-            instance_lock_mgr: Arc::new(RwLock::new(InstanceLockMgr::default())),
-            dungeon_encounter_store,
-            map_store: make_map_store(),
-            map_difficulty_store: map_diff_store,
-            difficulty_store,
-        }),
-        lfg: Some(BossEncounterLfgContextLikeCpp {
-            lfg_dungeon_store: lfg_store,
-            quest_store,
-            quest_money_reward_store: None,
-            quest_xp_store: None,
-            max_player_level: 80,
-            lfg_manager_override: Some(lfg_mgr),
-        }),
-        guild_registry: None,
-        arena_persistence: None,
-    });
+    let hook =
+        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
+            encounter_lock: Some(BossEncounterLockContextLikeCpp {
+                instance_lock_mgr: Arc::new(RwLock::new(InstanceLockMgr::default())),
+                dungeon_encounter_store,
+                map_store: make_map_store(),
+                map_difficulty_store: map_diff_store,
+                difficulty_store,
+            }),
+            lfg: Some(BossEncounterLfgContextLikeCpp {
+                lfg_dungeon_store: lfg_store,
+                quest_store,
+                quest_money_reward_store: None,
+                quest_xp_store: None,
+                max_player_level: 80,
+                lfg_manager_override: Some(lfg_mgr),
+            }),
+            guild_registry: None,
+            arena_persistence: None,
+        });
 
     let lfg_lookup = |pg: ObjectGuid| {
         let st = group_registry.member_group_state_like_cpp(pg)?;
@@ -933,7 +1010,10 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::BossKill as u16)
         .expect("SMSG_BOSS_KILL must be emitted");
-    assert_eq!(WorldPacket::from_bytes(&boss_kill.1).read_uint32().unwrap(), 527);
+    assert_eq!(
+        WorldPacket::from_bytes(&boss_kill.1).read_uint32().unwrap(),
+        527
+    );
 
     // 2. LFG reward matches WotLK Classic slot `2011` and delivers SMSG_LFG_PLAYER_REWARD on realm socket!
     assert!(
@@ -958,7 +1038,11 @@ fn multi_encounter_lfg_matching_and_boss_cast_spell_x_spell_visual_parity() {
         let _cast_id = r.read_packed_guid().unwrap();
         let _orig_id = r.read_packed_guid().unwrap();
         assert_eq!(r.read_int32().unwrap(), 50_997);
-        assert_eq!(r.read_uint32().unwrap(), 44_202, "expected Heroic SpellXSpellVisual.ID");
+        assert_eq!(
+            r.read_uint32().unwrap(),
+            44_202,
+            "expected Heroic SpellXSpellVisual.ID"
+        );
         assert_eq!(r.read_uint32().unwrap(), expected_flags);
     }
 

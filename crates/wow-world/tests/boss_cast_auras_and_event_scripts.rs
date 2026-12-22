@@ -52,6 +52,7 @@ use wow_world_instances::instance_script_clear_like_cpp;
 struct TestPlayer {
     guid: ObjectGuid,
     send_rx: flume::Receiver<Vec<u8>>,
+    visible: wow_world::session::mailbox::SharedClientVisibleGuidsLikeCpp,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -101,6 +102,7 @@ fn spawn_player(
         "enUS",
         Some(handle),
     );
+    let visible = wow_world::session::mailbox::SharedClientVisibleGuidsLikeCpp::default();
     registry.register_or_replace(
         guid,
         PlayerSessionRegistrationLikeCpp {
@@ -121,7 +123,7 @@ fn spawn_player(
             durable_creature_runtime_commands_like_cpp: Arc::new(Mutex::new(
                 DurableCreatureRuntimeCommandsLikeCpp::default(),
             )),
-            client_visible_guids_like_cpp: Default::default(),
+            client_visible_guids_like_cpp: visible.clone(),
             client_visible_transports_like_cpp: Default::default(),
             advanced_combat_logging_enabled_like_cpp: Arc::new(AtomicBool::new(
                 advanced_combat_logging,
@@ -130,7 +132,11 @@ fn spawn_player(
         },
         Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
     );
-    TestPlayer { guid, send_rx }
+    TestPlayer {
+        guid,
+        send_rx,
+        visible,
+    }
 }
 
 fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
@@ -173,6 +179,9 @@ fn boss_cast_applies_aura_and_routes_basic_vs_full_combat_logs() {
     );
     let boss_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, map_id, 0, 15_956, 122_001);
+    p_basic.visible.insert(boss_guid);
+    p_adv.visible.insert(boss_guid);
+    p_adv.visible.insert(p_basic.guid);
     {
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(u32::from(map_id), instance_id);
@@ -414,8 +423,7 @@ fn trigger_game_event_runs_event_scripts_on_event_trigger_and_scenario_only_crit
         go.world_mut()
             .set_map(u32::from(scenario_map_id), instance_id)
             .unwrap();
-        go.world_mut()
-            .relocate(Position::new(5.0, 0.0, 0.0, 0.0));
+        go.world_mut().relocate(Position::new(5.0, 0.0, 0.0, 0.0));
         entry
             .map_mut()
             .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(go).unwrap())
@@ -549,7 +557,10 @@ fn trigger_game_event_runs_event_scripts_on_event_trigger_and_scenario_only_crit
     // 2. Immediate sEventScripts step (delay == 0) opened door 44_001 on scenario map.
     {
         let mgr = manager.lock().unwrap();
-        let scen_map = mgr.find_map(u32::from(scenario_map_id), instance_id).unwrap().map();
+        let scen_map = mgr
+            .find_map(u32::from(scenario_map_id), instance_id)
+            .unwrap()
+            .map();
         let door = scen_map
             .get_gameobject_by_spawn_id_like_cpp(44_001)
             .expect("door exists");
@@ -564,7 +575,10 @@ fn trigger_game_event_runs_event_scripts_on_event_trigger_and_scenario_only_crit
                 .any(|a| a.achievement_id == 92_500),
             "Scenario player must earn AnyoneTriggerGameEventScenario achievement"
         );
-        let dung_map = mgr.find_map(u32::from(dungeon_map_id), instance_id).unwrap().map();
+        let dung_map = mgr
+            .find_map(u32::from(dungeon_map_id), instance_id)
+            .unwrap()
+            .map();
         let dung_player = dung_map.get_typed_player(p_dung.guid).unwrap();
         assert!(
             !dung_player

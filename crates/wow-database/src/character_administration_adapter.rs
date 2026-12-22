@@ -157,6 +157,13 @@ impl CharacterAdministrationPersistencePortLikeCpp
                 };
             }
 
+            if request.zone > 0 {
+                let mut upd_zone = self.character_db.prepare(CharStatements::UPD_ZONE);
+                upd_zone.set_u16(0, request.zone.min(u32::from(u16::MAX)) as u16);
+                upd_zone.set_u64(1, request.guid);
+                let _ = self.character_db.execute(&upd_zone).await;
+            }
+
             // Preserve the existing best-effort order: character, choices,
             // then initial action buttons. C++-parity atomic creation remains
             // a gameplay gap; this boundary extraction does not alter it.
@@ -170,6 +177,24 @@ impl CharacterAdministrationPersistencePortLikeCpp
                 let _ = self.character_db.execute(&statement).await;
             }
 
+            for item in &request.starting_items {
+                let mut ins_item = self.character_db.prepare(CharStatements::INS_ITEM_INSTANCE);
+                ins_item.set_u64(0, item.guid);
+                ins_item.set_u32(1, item.item_entry);
+                ins_item.set_u64(2, request.guid);
+                ins_item.set_u32(3, item.count.max(1));
+                ins_item.set_u32(4, item.durability);
+                if self.character_db.execute(&ins_item).await.is_ok() {
+                    let mut ins_inv = self
+                        .character_db
+                        .prepare(CharStatements::INS_CHAR_INVENTORY);
+                    ins_inv.set_u64(0, request.guid);
+                    ins_inv.set_u8(1, item.slot);
+                    ins_inv.set_u64(2, item.guid);
+                    let _ = self.character_db.execute(&ins_inv).await;
+                }
+            }
+
             let action_statement = self
                 .world_db
                 .prepare(WorldStatements::SEL_PLAYER_CREATEINFO_ACTION);
@@ -178,15 +203,34 @@ impl CharacterAdministrationPersistencePortLikeCpp
                     loop {
                         let race: u8 = rows.read(0);
                         let class: u8 = rows.read(1);
-                        let action: i32 = rows.try_read(3).unwrap_or(0);
-                        if race == request.race && class == request.class && action > 0 {
+                        // Schema: `button` SMALLINT UNSIGNED, `action` INT UNSIGNED, `type` SMALLINT UNSIGNED.
+                        let button: u8 = rows
+                            .try_read::<u16>(2)
+                            .and_then(|v| u8::try_from(v).ok())
+                            .or_else(|| rows.try_read::<u8>(2))
+                            .unwrap_or(u8::MAX);
+                        let action: i32 = rows
+                            .try_read::<u32>(3)
+                            .and_then(|v| i32::try_from(v).ok())
+                            .or_else(|| rows.try_read::<i32>(3))
+                            .unwrap_or(0);
+                        let action_type: u8 = rows
+                            .try_read::<u16>(4)
+                            .and_then(|v| u8::try_from(v).ok())
+                            .or_else(|| rows.try_read::<u8>(4))
+                            .unwrap_or(0);
+                        if race == request.race
+                            && class == request.class
+                            && action > 0
+                            && button != u8::MAX
+                        {
                             let mut insert = self
                                 .character_db
                                 .prepare(CharStatements::INS_CHARACTER_ACTION);
                             insert.set_u64(0, request.guid);
-                            insert.set_u8(1, rows.read(2));
+                            insert.set_u8(1, button);
                             insert.set_i32(2, action);
-                            insert.set_u8(3, rows.try_read(4).unwrap_or(0));
+                            insert.set_u8(3, action_type);
                             let _ = self.character_db.execute(&insert).await;
                         }
                         if !rows.next_row() {
@@ -434,18 +478,18 @@ impl CharacterAdministrationPersistencePortLikeCpp
                 transaction.append(ins_faction_lang);
 
                 let racial_lang_skill: Option<u16> = match request.new_race {
-                    1 | 2 | 36 => None,           // Human, Orc, Mag'har Orc
-                    3 | 34 => Some(111),          // Dwarf, Dark Iron Dwarf
-                    11 | 30 => Some(759),         // Draenei, Lightforged Draenei
-                    7 => Some(313),               // Gnome
-                    4 => Some(113),               // Night Elf
-                    22 => Some(791),              // Worgen
-                    5 => Some(673),               // Undead
-                    6 | 28 => Some(115),          // Tauren, Highmountain Tauren
-                    8 => Some(315),               // Troll
-                    10 | 29 => Some(137),         // Blood Elf, Void Elf
-                    9 => Some(792),               // Goblin
-                    27 => Some(2464),             // Nightborne
+                    1 | 2 | 36 => None,   // Human, Orc, Mag'har Orc
+                    3 | 34 => Some(111),  // Dwarf, Dark Iron Dwarf
+                    11 | 30 => Some(759), // Draenei, Lightforged Draenei
+                    7 => Some(313),       // Gnome
+                    4 => Some(113),       // Night Elf
+                    22 => Some(791),      // Worgen
+                    5 => Some(673),       // Undead
+                    6 | 28 => Some(115),  // Tauren, Highmountain Tauren
+                    8 => Some(315),       // Troll
+                    10 | 29 => Some(137), // Blood Elf, Void Elf
+                    9 => Some(792),       // Goblin
+                    27 => Some(2464),     // Nightborne
                     _ => None,
                 };
                 if let Some(lang_skill) = racial_lang_skill {

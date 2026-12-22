@@ -197,13 +197,37 @@ pub async fn handle_list_inventory<H: VendorSessionHostLikeCpp>(host: &mut H, he
                     .map_or(row.max_durability, |_| {
                         hub.catalogs.item_template_max_durability(item_id as u32)
                     }) as i32;
+                // C++ `SendListInventory` (`ItemHandler.cpp:645`): `hotfixes.item_sparse`
+                // only stores hotfix overrides, so fall back to `ItemSparse.db2` when the
+                // SQL left-join yields 0 price or default 1 stack count.
+                let (db2_buy_price, db2_stack_count) = host
+                    .hub_ref()
+                    .catalogs
+                    .item_stats_store()
+                    .and_then(|store| store.sparse_template(item_id as u32))
+                    .map_or((0u64, 1i32), |s| {
+                        (
+                            u64::from(s.buy_price),
+                            i32::try_from(s.vendor_stack_count).unwrap_or(1).max(1),
+                        )
+                    });
+                let buy_price = if buy_price > 0 {
+                    buy_price
+                } else {
+                    db2_buy_price
+                };
+                let effective_stack_count = if stack_count > 1 {
+                    stack_count
+                } else {
+                    db2_stack_count.max(stack_count).max(1)
+                };
                 let current_count = super::catalog::vendor_item_current_count_like_cpp(
                     host,
                     vendor_guid,
                     item_id as u32,
                     maxcount.max(0) as u32,
                     incr_time,
-                    stack_count.max(1) as u32,
+                    effective_stack_count as u32,
                 );
                 if vendor_list_should_skip_sold_out(
                     maxcount,
@@ -279,7 +303,7 @@ pub async fn handle_list_inventory<H: VendorSessionHostLikeCpp>(host: &mut H, he
                     },
                     price: buy_price,
                     durability,
-                    stack_count: stack_count.max(1),
+                    stack_count: effective_stack_count,
                     extended_cost,
                     player_condition_failed: vendor_player_condition_failed_id_like_cpp(
                         player_condition_id,
