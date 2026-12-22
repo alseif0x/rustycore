@@ -510,13 +510,13 @@ where
             }
             let (zone, area) = local.zone_area_like_cpp();
             for row in rows {
-                if row.flags & SPELL_AREA_FLAG_AUTOREMOVE_LIKE_CPP != 0
-                    && !spell_area_fits(host, row, zone, area, true)?
-                {
+                let fits = spell_area_fits(host, row, zone, area, true)?;
+                if row.flags & SPELL_AREA_FLAG_AUTOREMOVE_LIKE_CPP != 0 && !fits {
                     removals.insert(row.spell_id);
                 } else if row.flags & SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP != 0
                     && row.flags & SPELL_AREA_FLAG_IGNORE_AUTOCAST_ON_QUEST_STATUS_CHANGE_LIKE_CPP
                         == 0
+                    && fits
                 {
                     casts.insert(row.spell_id);
                 }
@@ -567,4 +567,211 @@ where
     }
     host.update_visible_gameobjects_or_spell_clicks_like_cpp();
     Ok(())
+}
+
+/// Best-effort C++ `Player::SendQuestUpdate(questId)` (`Player.cpp:15624-15673`)
+/// for `QuestComplete` and `QuestReward` status transitions.
+///
+/// Evaluates `spell_area_for_quest_map_bounds_like_cpp(quest_id)` when a
+/// `SpellAreaStoreLikeCpp` and zone/area authority are present, autocasting
+/// newly-fitting `SPELL_AREA_FLAG_AUTOCAST` spells (skipping
+/// `SPELL_AREA_FLAG_IGNORE_AUTOCAST_ON_QUEST_STATUS_CHANGE`) and removing
+/// non-fitting `SPELL_AREA_FLAG_AUTOREMOVE` auras, then refreshes visible
+/// GameObjects/SpellClicks when requested.
+pub async fn send_quest_update_for_status_change_like_cpp<H>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    quest_id: u32,
+    refresh_visible_objects: bool,
+) where
+    H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
+{
+    let Some(handle) = host.core().player_handle_like_cpp else {
+        if refresh_visible_objects {
+            let _ = host.update_visible_gameobjects_or_spell_clicks_like_cpp();
+        }
+        return;
+    };
+    let (casts, removals) = {
+        let hub = host.hub_ref();
+        let mut casts = BTreeSet::new();
+        let mut removals = BTreeSet::new();
+        if let Some(store) = hub.catalogs.spell_catalogs.spell_area_store.as_ref() {
+            let rows = store.spell_area_for_quest_map_bounds_like_cpp(quest_id);
+            if !rows.is_empty()
+                && let Some(local) = hub.player_world_local_state_like_cpp()
+                && local.has_zone_area_authority_like_cpp()
+            {
+                let (zone, area) = local.zone_area_like_cpp();
+                for row in rows {
+                    let Ok(fits) = spell_area_fits(host, row, zone, area, false) else {
+                        continue;
+                    };
+                    if row.flags & SPELL_AREA_FLAG_AUTOREMOVE_LIKE_CPP != 0 && !fits {
+                        removals.insert(row.spell_id);
+                    } else if row.flags & SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP != 0
+                        && row.flags
+                            & SPELL_AREA_FLAG_IGNORE_AUTOCAST_ON_QUEST_STATUS_CHANGE_LIKE_CPP
+                            == 0
+                        && fits
+                    {
+                        casts.insert(row.spell_id);
+                    }
+                }
+            }
+        }
+        removals.retain(|spell| !casts.contains(spell));
+        (casts, removals)
+    };
+    let default_spawns = wow_world_entities::CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
+    let owned_spawns = host.split_spell_state_ref().0.creature_spawns.clone();
+    let creature_spawns = owned_spawns.as_deref().unwrap_or(&default_spawns);
+    for spell in casts {
+        let Ok(spell) = i32::try_from(spell) else {
+            continue;
+        };
+        if host
+            .hub_ref()
+            .player_has_visible_aura_spell_like_cpp(spell)
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let _ = Box::pin(wow_world_spell::execute_server_triggered_spell_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawns,
+            spell,
+            handle.guid(),
+            wow_entities::SpellCastMetadata {
+                cast_flags: 1,
+                trigger_cast_flags_like_cpp: wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP,
+                ..Default::default()
+            },
+        ))
+        .await;
+    }
+    for spell in removals {
+        if let Ok(spell) = i32::try_from(spell) {
+            if host.remove_auras_due_to_spell_like_cpp(spell).is_err() {
+                let _ = wow_world_spell::remove_represented_auras_due_to_spell_like_cpp(host, spell);
+            }
+        }
+    }
+    if refresh_visible_objects {
+        let _ = host.update_visible_gameobjects_or_spell_clicks_like_cpp();
+    }
+}
+
+/// C++ `Player::RewardQuest` post-commit spell & quest-update sequence
+/// (`Player.cpp:14833-14880`): casts `RewardSpell` / `RewardDisplaySpell`,
+/// then runs `SendQuestUpdate(quest.id)` (`spell_area` quest-status aura
+/// re-evaluation + `UpdateVisibleGameobjectsOrSpellClicks`).
+pub async fn finish_quest_reward_spells_and_update_like_cpp<H>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    quest: &wow_data::quest::QuestTemplate,
+    quest_giver_guid: wow_core::ObjectGuid,
+) where
+    H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
+{
+    wow_world_spell::execute_quest_reward_spells_like_cpp(
+        host,
+        item_guid_generator,
+        quest,
+        quest_giver_guid,
+    )
+    .await;
+    send_quest_update_for_status_change_like_cpp(host, item_guid_generator, quest.id, true).await;
+}
+
+/// Complete post-pass side effects after `QuestObjectiveProgressCx` finishes:
+/// `Player::SendQuestUpdate` `spell_area` aura refresh for completed quests,
+/// live reward spells + `SendQuestUpdate` for tracking-event auto-rewarded
+/// quests, deferred visible GameObject/SpellClick refresh, phase shift update,
+/// and zone/area-dependent aura refresh.
+#[allow(clippy::too_many_arguments)]
+pub async fn finish_quest_objective_post_pass_like_cpp<H>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    completed_quest_ids: &[u32],
+    auto_rewarded_quests: &[(wow_data::quest::QuestTemplate, wow_core::ObjectGuid)],
+    completion_state_changed: bool,
+    completion_state_refreshed: bool,
+    update_phase_shift: bool,
+    update_zone_auras: bool,
+) where
+    H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
+{
+    for &quest_id in completed_quest_ids {
+        // Visibility refresh for the newly completed quest already ran inside
+        // `complete_represented_quest_after_objective_like_cpp`; run the
+        // `spell_area` quest-status aura re-evaluation here.
+        send_quest_update_for_status_change_like_cpp(host, item_guid_generator, quest_id, false)
+            .await;
+    }
+    for (quest, quest_giver_guid) in auto_rewarded_quests {
+        finish_quest_reward_spells_and_update_like_cpp(
+            host,
+            item_guid_generator,
+            quest,
+            *quest_giver_guid,
+        )
+        .await;
+    }
+    if completion_state_changed && !completion_state_refreshed {
+        let _ = host.update_visible_gameobjects_or_spell_clicks_like_cpp();
+    }
+    if update_phase_shift {
+        match wow_world_quest::update_phase_shift_on_condition_change_like_cpp(host) {
+            Ok((phase_shift, true)) => {
+                if let Some(player_guid) = host.player_guid() {
+                    match wow_world_core::phasing::phase_shift_change_for_player_like_cpp(
+                        player_guid,
+                        &phase_shift,
+                    ) {
+                        Ok(packet) => {
+                            host.send_packet(&packet);
+                            if let Some(cs) = host.split_spell_state_ref().0.creature_spawns.clone()
+                            {
+                                host.force_update_visibility_with_catalogs_like_cpp(cs.as_ref())
+                                    .await;
+                            } else {
+                                tracing::warn!(
+                                    account = host.core().account_id,
+                                    "Quest objective phase visibility catalogs are unavailable"
+                                );
+                            }
+                        }
+                        Err(error) => tracing::warn!(
+                            account = host.core().account_id,
+                            ?error,
+                            "Quest objective phase packet build failed"
+                        ),
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(reason) => tracing::warn!(
+                account = host.core().account_id,
+                reason,
+                "Quest objective phase update failed"
+            ),
+        }
+    }
+    if update_zone_auras {
+        if let Some(cs) = host.split_spell_state_ref().0.creature_spawns.clone() {
+            let catalogs = ResurrectionOperationCatalogs {
+                item_guid_generator,
+                creature_spawns: cs.as_ref(),
+                graveyards: None,
+            };
+            update_zone_and_area_dependent_auras_like_cpp(host, catalogs).await;
+        } else {
+            tracing::warn!(
+                account = host.core().account_id,
+                "Quest objective zone aura catalogs are unavailable"
+            );
+        }
+    }
 }

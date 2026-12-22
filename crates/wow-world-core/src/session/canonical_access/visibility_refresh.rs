@@ -41,6 +41,32 @@ impl<'a> VisibilityRefreshAccessLikeCpp<'a> {
         self.core.canonical_gameobject_access_like_cpp(guid)
     }
 
+    /// Read canonical `(go_type, dynamic_flags, gameobject_flags)` for an in-world
+    /// GameObject so `Player::UpdateVisibleGameobjectsOrSpellClicks` can refresh
+    /// visible quest GameObjects even before any player has interacted with them.
+    pub fn canonical_gameobject_refresh_state_like_cpp(
+        &self,
+        guid: ObjectGuid,
+    ) -> Option<(u8, u32, u32)> {
+        if guid.is_empty() || !guid.is_game_object() {
+            return None;
+        }
+        let map_key = self
+            .core
+            .canonical_object_lookup_map_key_like_cpp(u32::from(self.core.player_map_id_like_cpp()))?;
+        let manager = self.core.canonical_map_manager.as_ref()?;
+        let Ok(manager) = manager.lock() else {
+            return None;
+        };
+        let map = manager.find_map(map_key.map_id, map_key.instance_id)?;
+        let game_object = map.map().get_typed_game_object(guid)?;
+        Some((
+            game_object.data().type_id.max(0) as u8,
+            game_object.world().object().dynamic_flags(),
+            game_object.data().flags,
+        ))
+    }
+
     pub fn quest_objective_access_like_cpp(&self) -> QuestObjectiveAccessLikeCpp<'a> {
         self.core.quest_objective_access_like_cpp()
     }

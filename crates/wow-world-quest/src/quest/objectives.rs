@@ -187,6 +187,9 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
         if !completed {
             return false;
         }
+        self.reward
+            .quest_state
+            .push_pending_completed_quest_update_id_like_cpp(quest.id);
         // C++ `SetQuestStatus` → `SendQuestUpdate` ends with
         // `UpdateVisibleGameobjectsOrSpellClicks` (`Player.cpp:15557`, `:15672`),
         // before `CompleteQuest` runs the tracking-event reward (`:14496`).
@@ -233,6 +236,9 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                 )
                 .await;
             if rewarded {
+                self.reward
+                    .quest_state
+                    .push_pending_auto_rewarded_quest_like_cpp(quest.clone(), quest_giver_guid);
                 self.reward
                     .quest_state
                     .mark_latest_tracking_event_auto_reward_like_cpp(quest.id);

@@ -85,11 +85,22 @@ where
         let Some(access) = cx.access.canonical_gameobject_access_like_cpp(guid) else {
             continue;
         };
-        let Some(state) = cx
+        let state = if let Some(state) = cx
             .world_entities
             .represented_gameobject_use_state_like_cpp(guid)
             .cloned()
-        else {
+        {
+            state
+        } else if let Some((go_type, dynamic_flags, gameobject_flags)) =
+            cx.access.canonical_gameobject_refresh_state_like_cpp(guid)
+        {
+            RepresentedGameObjectUseState {
+                go_type: Some(go_type),
+                dynamic_flags,
+                gameobject_flags,
+                ..Default::default()
+            }
+        } else {
             continue;
         };
         let objective_refresh = represented_has_quest_for_gameobject_like_cpp(

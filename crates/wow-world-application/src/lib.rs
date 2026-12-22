@@ -32,9 +32,10 @@ mod pvp_kill_reward;
 pub use pvp_kill_reward::apply_pvp_melee_result_honor_and_bg_like_cpp;
 mod quest_failure;
 pub use quest_failure::{
-    fail_quests_with_flag_like_cpp, send_quest_update_like_cpp,
-    update_area_dependent_auras_like_cpp, update_zone_and_area_dependent_auras_like_cpp,
-    update_zone_dependent_auras_like_cpp,
+    fail_quests_with_flag_like_cpp, finish_quest_objective_post_pass_like_cpp,
+    finish_quest_reward_spells_and_update_like_cpp, send_quest_update_for_status_change_like_cpp,
+    send_quest_update_like_cpp, update_area_dependent_auras_like_cpp,
+    update_zone_and_area_dependent_auras_like_cpp, update_zone_dependent_auras_like_cpp,
 };
 #[cfg(test)]
 #[path = "../unit_tests/application_rules_tests.rs"]

@@ -304,66 +304,23 @@ impl WorldSession {
                 break;
             }
         }
-        if completion_state_changed && !completion_state_refreshed {
-            self.update_visible_gameobjects_or_spell_clicks_like_cpp();
-        }
-        if update_phase_shift {
-            match wow_world_quest::update_phase_shift_on_condition_change_like_cpp(self) {
-                Ok((phase_shift, true)) => {
-                    if let Some(player_guid) = self.player_guid() {
-                        match wow_world_core::phasing::phase_shift_change_for_player_like_cpp(
-                            player_guid,
-                            &phase_shift,
-                        ) {
-                            Ok(packet) => {
-                                self.core.send_packet(&packet);
-                                if let Some(cs) = self.spell_state.creature_spawns.clone() {
-                                    wow_world_entities::force_update_visibility_with_catalogs_like_cpp(
-                                        self,
-                                        cs.as_ref(),
-                                    )
-                                    .await;
-                                } else {
-                                    tracing::warn!(
-                                        account = self.core.account_id,
-                                        "Quest objective phase visibility catalogs are unavailable"
-                                    );
-                                }
-                            }
-                            Err(error) => tracing::warn!(
-                                account = self.core.account_id,
-                                ?error,
-                                "Quest objective phase packet build failed"
-                            ),
-                        }
-                    }
-                }
-                Ok(_) => {}
-                Err(reason) => tracing::warn!(
-                    account = self.core.account_id,
-                    reason,
-                    "Quest objective phase update failed"
-                ),
-            }
-        }
-        if update_zone_auras {
-            if let Some(cs) = self.spell_state.creature_spawns.clone() {
-                let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
-                    item_guid_generator,
-                    creature_spawns: cs.as_ref(),
-                    graveyards: None,
-                };
-                wow_world_application::update_zone_and_area_dependent_auras_like_cpp(
-                    self, catalogs,
-                )
-                .await;
-            } else {
-                tracing::warn!(
-                    account = self.core.account_id,
-                    "Quest objective zone aura catalogs are unavailable"
-                );
-            }
-        }
+        let completed_quest_ids = self
+            .quest_state
+            .take_pending_completed_quest_update_ids_like_cpp();
+        let auto_rewarded_quests = self
+            .quest_state
+            .take_pending_auto_rewarded_quests_like_cpp();
+        wow_world_application::finish_quest_objective_post_pass_like_cpp(
+            self,
+            item_guid_generator,
+            &completed_quest_ids,
+            &auto_rewarded_quests,
+            completion_state_changed,
+            completion_state_refreshed,
+            update_phase_shift,
+            update_zone_auras,
+        )
+        .await;
         final_result
     }
 
