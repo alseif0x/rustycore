@@ -146,8 +146,8 @@ pub use bg_match_tracker::{
 pub use bg_queue_live::{
     BgTickDeliveryLikeCpp, PLAYER_MAX_BATTLEGROUND_QUEUES_LIKE_CPP, SPELL_BG_DESERTER_LIKE_CPP,
     SPELL_GM_FREEZE_LIKE_CPP, bg_invite_accept_wait_time_ms_like_cpp,
-    pack_battleground_queue_id_like_cpp, set_global_bg_matchmaker_testing_mode_like_cpp,
-    tick_global_bg_matchmaker_like_cpp,
+    pack_battleground_queue_id_like_cpp, send_battleground_list_for_npc_like_cpp,
+    set_global_bg_matchmaker_testing_mode_like_cpp, tick_global_bg_matchmaker_like_cpp,
 };
 pub use bg_teleport::bg_team_start_position_like_cpp;
 pub use bg_matchmaker::{

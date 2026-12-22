@@ -334,7 +334,7 @@ pub(super) async fn load_like_cpp(
     if let Ok(entries) = wow_database::world::load_battlemaster_npc_entries_like_cpp(&db.world_db).await {
         battlemaster_list_typed_store.set_battlemaster_npc_entries_like_cpp(entries);
     }
-    let battlemaster_list_typed_store = Arc::new(battlemaster_list_typed_store);
+    let battlemaster_list_typed_store = wow_data::BattlemasterListStore::install_global_live_store_like_cpp(Arc::new(battlemaster_list_typed_store));
     let char_titles_store = load_db2_id!(d, l, "CharTitles.db2");
     let battle_pet_species_store = load_db2_id!(d, l, "BattlePetSpecies.db2");
     let scenario_step_store = load_db2_id!(d, l, "ScenarioStep.db2");

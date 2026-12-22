@@ -7,7 +7,8 @@ use wow_persistence::{
     CharacterAdministrationMutationOutcomeLikeCpp as MutationOutcome,
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
     CharacterCustomizationPersistenceLikeCpp, CharacterCustomizeCandidateLikeCpp,
-    CharacterDeletedInfoLikeCpp, CharacterRenameCandidateLikeCpp, PersistenceFutureLikeCpp,
+    CharacterDeletedInfoLikeCpp, CharacterRaceOrFactionChangeCommitLikeCpp,
+    CharacterRenameCandidateLikeCpp, PersistenceFutureLikeCpp,
 };
 
 use crate::{
@@ -361,6 +362,166 @@ impl CharacterAdministrationPersistencePortLikeCpp
             match self.character_db.commit_transaction(transaction).await {
                 Ok(_) => {
                     self.identity_cache.update_name(guid, &name);
+                    MutationOutcome::Applied
+                }
+                Err(error) => MutationOutcome::Failed {
+                    reason: error.to_string(),
+                },
+            }
+        })
+    }
+
+    fn commit_race_or_faction_change_like_cpp(
+        &self,
+        request: CharacterRaceOrFactionChangeCommitLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MutationOutcome> {
+        Box::pin(async move {
+            let mut transaction = SqlTransaction::new();
+
+            // 1. Name + at_login flags + clear declined names (`CharacterHandler.cpp:2150-2161`).
+            let mut update_name = self
+                .character_db
+                .prepare(CharStatements::UPD_CHAR_NAME_AT_LOGIN);
+            update_name.set_string(0, &request.name);
+            update_name.set_u16(1, request.at_login_flags);
+            update_name.set_u64(2, request.guid);
+            transaction.append(update_name);
+
+            let mut delete_declined = self
+                .character_db
+                .prepare(CharStatements::DEL_CHAR_DECLINED_NAME);
+            delete_declined.set_u64(0, request.guid);
+            transaction.append(delete_declined);
+
+            // 2. Customizations (`CharacterHandler.cpp:2164`).
+            let mut delete_cust = self
+                .character_db
+                .prepare(CharStatements::DEL_CHARACTER_CUSTOMIZATIONS);
+            delete_cust.set_u64(0, request.guid);
+            transaction.append(delete_cust);
+            for customization in request.customizations {
+                let mut insert_cust = self
+                    .character_db
+                    .prepare(CharStatements::INS_CHAR_CUSTOMIZATION);
+                insert_cust.set_u64(0, request.guid);
+                insert_cust.set_i32(1, customization.option_id);
+                insert_cust.set_i32(2, customization.choice_id);
+                transaction.append(insert_cust);
+            }
+
+            // 3. Race + `PLAYER_EXTRA_HAS_RACE_CHANGED` (`Player.h:525`, `CharacterHandler.cpp:2168-2174`).
+            const PLAYER_EXTRA_HAS_RACE_CHANGED_LIKE_CPP: u16 = 0x0200;
+            let mut update_race = self.character_db.prepare(CharStatements::UPD_CHAR_RACE);
+            update_race.set_u8(0, request.new_race);
+            update_race.set_u16(1, PLAYER_EXTRA_HAS_RACE_CHANGED_LIKE_CPP);
+            update_race.set_u64(2, request.guid);
+            transaction.append(update_race);
+
+            // 4. Language skills & faction conversion (`CharacterHandler.cpp:2178-2336`).
+            if request.old_race != request.new_race {
+                let mut del_langs = self
+                    .character_db
+                    .prepare(CharStatements::DEL_CHAR_SKILL_LANGUAGES);
+                del_langs.set_u64(0, request.guid);
+                transaction.append(del_langs);
+
+                let faction_lang_skill: u16 = if request.new_team_is_horde { 109 } else { 98 };
+                let mut ins_faction_lang = self
+                    .character_db
+                    .prepare(CharStatements::INS_CHAR_SKILL_LANGUAGE);
+                ins_faction_lang.set_u64(0, request.guid);
+                ins_faction_lang.set_u16(1, faction_lang_skill);
+                transaction.append(ins_faction_lang);
+
+                let racial_lang_skill: Option<u16> = match request.new_race {
+                    1 | 2 | 36 => None,           // Human, Orc, Mag'har Orc
+                    3 | 34 => Some(111),          // Dwarf, Dark Iron Dwarf
+                    11 | 30 => Some(759),         // Draenei, Lightforged Draenei
+                    7 => Some(313),               // Gnome
+                    4 => Some(113),               // Night Elf
+                    22 => Some(791),              // Worgen
+                    5 => Some(673),               // Undead
+                    6 | 28 => Some(115),          // Tauren, Highmountain Tauren
+                    8 => Some(315),               // Troll
+                    10 | 29 => Some(137),         // Blood Elf, Void Elf
+                    9 => Some(792),               // Goblin
+                    27 => Some(2464),             // Nightborne
+                    _ => None,
+                };
+                if let Some(lang_skill) = racial_lang_skill {
+                    let mut ins_racial_lang = self
+                        .character_db
+                        .prepare(CharStatements::INS_CHAR_SKILL_LANGUAGE);
+                    ins_racial_lang.set_u64(0, request.guid);
+                    ins_racial_lang.set_u16(1, lang_skill);
+                    transaction.append(ins_racial_lang);
+                }
+
+                if request.faction_change {
+                    let mut clear_taxi = self
+                        .character_db
+                        .prepare(CharStatements::UPD_CHAR_TAXI_PATH);
+                    clear_taxi.set_u64(0, request.guid);
+                    transaction.append(clear_taxi);
+
+                    let mut del_social_guid = self
+                        .character_db
+                        .prepare(CharStatements::DEL_CHAR_SOCIAL_BY_GUID);
+                    del_social_guid.set_u64(0, request.guid);
+                    transaction.append(del_social_guid);
+
+                    let mut del_social_friend = self
+                        .character_db
+                        .prepare(CharStatements::DEL_CHAR_SOCIAL_BY_FRIEND);
+                    del_social_friend.set_u64(0, request.guid);
+                    transaction.append(del_social_friend);
+
+                    let (map_id, zone_id, pos_x, pos_y, pos_z) = if request.new_team_is_horde {
+                        (1u16, 1637u16, 1633.33f32, -4439.11f32, 15.7588f32)
+                    } else {
+                        (0u16, 1519u16, -8867.68f32, 673.373f32, 97.9034f32)
+                    };
+
+                    let mut del_homebind = self
+                        .character_db
+                        .prepare(CharStatements::DEL_PLAYER_HOMEBIND);
+                    del_homebind.set_u64(0, request.guid);
+                    transaction.append(del_homebind);
+
+                    let mut ins_homebind = self
+                        .character_db
+                        .prepare(CharStatements::INS_PLAYER_HOMEBIND);
+                    ins_homebind.set_u64(0, request.guid);
+                    ins_homebind.set_u16(1, map_id);
+                    ins_homebind.set_u16(2, zone_id);
+                    ins_homebind.set_f32(3, pos_x);
+                    ins_homebind.set_f32(4, pos_y);
+                    ins_homebind.set_f32(5, pos_z);
+                    ins_homebind.set_f32(6, 0.0);
+                    transaction.append(ins_homebind);
+
+                    let mut upd_pos = self
+                        .character_db
+                        .prepare(CharStatements::UPD_CHARACTER_POSITION);
+                    upd_pos.set_f32(0, pos_x);
+                    upd_pos.set_f32(1, pos_y);
+                    upd_pos.set_f32(2, pos_z);
+                    upd_pos.set_f32(3, 0.0);
+                    upd_pos.set_u16(4, map_id);
+                    upd_pos.set_u16(5, zone_id);
+                    upd_pos.set_u64(6, request.guid);
+                    transaction.append(upd_pos);
+                }
+            }
+
+            match self.character_db.commit_transaction(transaction).await {
+                Ok(_) => {
+                    self.identity_cache.update_identity(
+                        request.guid,
+                        &request.name,
+                        Some(request.new_race),
+                        Some(request.new_sex),
+                    );
                     MutationOutcome::Applied
                 }
                 Err(error) => MutationOutcome::Failed {

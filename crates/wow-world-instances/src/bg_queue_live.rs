@@ -326,6 +326,57 @@ fn build_queue_bracket_cfg_like_cpp(
     Some((map_id, meta.min_level, meta.max_level, cfg))
 }
 
+/// Shared C++ `Player::GetBGAccessByLevel` (`Player.cpp:24343-24359`) +
+/// `BattlegroundMgr::SendBattlegroundList` (`BattlegroundMgr.cpp:466-480`) for both
+/// `CMSG_BATTLEMASTER_HELLO` (`BattleGroundHandler.cpp:43-64`) and
+/// `GossipOptionNpc::Battlemaster` (`Player.cpp:13739-13751`).
+///
+/// Returns `true` when `creature_entry` resolved to a known battleground type (even if
+/// the player failed the level-bracket check and received `LANG_YOUR_BG_LEVEL_REQ_ERROR`),
+/// and `false` when the NPC has no battlemaster mapping (`BATTLEGROUND_TYPE_NONE`).
+pub fn send_battleground_list_for_npc_like_cpp(
+    hub: HubRef<'_>,
+    battlemaster_lists: &BattlemasterListStore,
+    unit_guid: ObjectGuid,
+    creature_entry: u32,
+) -> bool {
+    let bg_type_id = battlemaster_lists.battlemaster_bg_for_entry_like_cpp(creature_entry);
+    if bg_type_id == wow_data::BATTLEGROUND_TYPE_NONE_LIKE_CPP {
+        return false;
+    }
+
+    // `Player::GetBGAccessByLevel`: check template existence and `[min_level, max_level]`
+    // with level capped at WotLK `DEFAULT_MAX_LEVEL` (80).
+    let Some(player_level) = hub
+        .core
+        .with_owned_player_like_cpp(|player| player.unit().data().level.min(80) as u8)
+    else {
+        return true;
+    };
+    let meta = battlemaster_lists.queue_meta_for_like_cpp(bg_type_id);
+    if battlemaster_lists.get(bg_type_id).is_none()
+        || player_level < meta.min_level
+        || player_level > meta.max_level
+    {
+        // C++ `LANG_YOUR_BG_LEVEL_REQ_ERROR = 715`
+        hub.core
+            .send_notification_like_cpp("You don't meet Battleground level requirements".to_string());
+        return true;
+    }
+
+    let pkt = BattlefieldList {
+        battlemaster_guid: unit_guid,
+        battlemaster_list_id: bg_type_id as i32,
+        min_level: meta.min_level,
+        max_level: meta.max_level,
+        battlefields: Vec::new(),
+        pvp_anywhere: unit_guid.is_empty(),
+        has_random_win_today: false,
+    };
+    hub.core.send_packet_realm(&pkt);
+    true
+}
+
 /// Live `CMSG_BATTLEMASTER_HELLO` (`BattleGroundHandler.cpp:43-64`, `Player::GetBGAccessByLevel`
 /// `Player.cpp:24343-24359`, `BattlegroundMgr::SendBattlegroundList` `BattlegroundMgr.cpp:466-480`).
 pub(crate) fn handle_live_battlemaster_hello_like_cpp(
@@ -343,42 +394,12 @@ pub(crate) fn handle_live_battlemaster_hello_like_cpp(
         return;
     };
 
-    let bg_type_id = battlemaster_lists.battlemaster_bg_for_entry_like_cpp(creature_entry);
-    if bg_type_id == wow_data::BATTLEGROUND_TYPE_NONE_LIKE_CPP {
-        return;
-    }
-
-    // `Player::GetBGAccessByLevel`: check template existence and `[min_level, max_level]`
-    // with level capped at WotLK `DEFAULT_MAX_LEVEL` (80).
-    let Some(player_level) = cx
-        .hub
-        .core
-        .with_owned_player_like_cpp(|player| player.unit().data().level.min(80) as u8)
-    else {
-        return;
-    };
-    let meta = battlemaster_lists.queue_meta_for_like_cpp(bg_type_id);
-    if battlemaster_lists.get(bg_type_id).is_none()
-        || player_level < meta.min_level
-        || player_level > meta.max_level
-    {
-        // C++ `LANG_YOUR_BG_LEVEL_REQ_ERROR = 715`
-        cx.hub
-            .core
-            .send_notification_like_cpp("You don't meet Battleground level requirements".to_string());
-        return;
-    }
-
-    let pkt = BattlefieldList {
-        battlemaster_guid: unit_guid,
-        battlemaster_list_id: bg_type_id as i32,
-        min_level: meta.min_level,
-        max_level: meta.max_level,
-        battlefields: Vec::new(),
-        pvp_anywhere: unit_guid.is_empty(),
-        has_random_win_today: false,
-    };
-    cx.hub.core.send_packet_realm(&pkt);
+    let _ = send_battleground_list_for_npc_like_cpp(
+        cx.hub.shared(),
+        battlemaster_lists,
+        unit_guid,
+        creature_entry,
+    );
 }
 
 /// Live `CMSG_BATTLEFIELD_LIST` -> `SMSG_BATTLEFIELD_LIST` (`CONNECTION_TYPE_REALM`).
