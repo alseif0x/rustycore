@@ -199,6 +199,66 @@ pub(crate) fn take_canonical_player_attack_swings_with_block_like_cpp(
     processed_ready_attack.then_some((swings, base_attack_error_update))
 }
 
+/// C++ `Unit::HandleProcExtraAttackFor(victim, count)` -> `count` calls to
+/// `Unit::AttackerStateUpdate(victim, BASE_ATTACK, true)` (`Unit.cpp:437-449, 2158-2255`).
+///
+/// Extra attacks execute main-hand white swings without advancing/resetting the
+/// auto-attack timers, without requiring `UNIT_STATE_MELEE_ATTACKING`, and
+/// without consuming `CURRENT_MELEE_SPELL`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn take_canonical_player_extra_attack_swings_with_block_like_cpp(
+    player: &mut wow_entities::Player,
+    extra_count: u32,
+    within_los: bool,
+    melee_damage_bonus: [RepresentedMeleeDamageBonusLikeCpp; 2],
+    armor_mitigation: RepresentedArmorMitigationLikeCpp,
+    outcome_facts: (
+        wow_world_spell::melee_rules::RepresentedMeleeAttackerFactsLikeCpp,
+        wow_world_spell::melee_rules::RepresentedMeleeVictimFactsLikeCpp,
+    ),
+    damage_taken: wow_world_spell::melee_rules::RepresentedMeleeDamageTakenLikeCpp,
+    victim_block_percent: f32,
+    victim_block_crit_pct: i32,
+) -> Option<Vec<RepresentedMeleeSwingLikeCpp>> {
+    if extra_count == 0 {
+        return None;
+    }
+    let autoattack_damage_multiplier = player.unit().mod_autoattack_damage_pct_like_cpp();
+    let is_in_feral_form = player.is_in_feral_form_like_cpp();
+    let mainhand_disarmed = !is_in_feral_form
+        && player
+            .unit()
+            .unit_flags_like_cpp()
+            .contains(wow_constants::UnitFlags::DISARMED);
+    let base_weapon_damage = if mainhand_disarmed {
+        player.unit().weapon_damage(WeaponAttackType::BaseAttack)
+    } else {
+        player.weapon_damage_like_cpp(WeaponAttackType::BaseAttack)
+    };
+    let unit = player.unit_mut();
+    if !within_los || !unit.can_attacker_state_update_melee_like_cpp(true) {
+        return None;
+    }
+    unit.remove_attacking_interrupt_auras_like_cpp();
+    let [min_damage, max_damage] = base_weapon_damage;
+    let mut swings = Vec::with_capacity(extra_count as usize);
+    for _ in 0..extra_count {
+        swings.push(represented_white_swing_damage_like_cpp(
+            min_damage,
+            max_damage,
+            autoattack_damage_multiplier,
+            melee_damage_bonus[0],
+            armor_mitigation,
+            outcome_facts,
+            damage_taken,
+            victim_block_percent,
+            victim_block_crit_pct,
+            false,
+        ));
+    }
+    Some(swings)
+}
+
 /// Apply one player's melee swings to a canonical player victim.
 ///
 /// Source `Unit::Kill` (Unit.cpp:10457,10611) admits a living victim once and
@@ -440,6 +500,9 @@ pub struct PlayerMeleeAttackerSnapshotLikeCpp {
 pub(crate) struct PendingPlayerSwingLikeCpp {
     pub(crate) attacker: PlayerMeleeAttackerSnapshotLikeCpp,
     pub(crate) victim_guid: ObjectGuid,
+    /// When `Some(count)`, executes `Unit::HandleProcExtraAttackFor(victim, count)`
+    /// (`Unit.cpp:439-447, 2248-2255`) rather than normal `DoMeleeAttackIfReady`.
+    pub(crate) extra_attack_count: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default)]

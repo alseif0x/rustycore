@@ -5,7 +5,7 @@ mod battle_pet_aura;
 pub use aura_application::unit_owned_apply_aura_effect_mask_like_cpp;
 mod acquisition;
 mod cast;
-mod catalog;
+pub(crate) mod catalog;
 mod cooldown;
 mod selected_catalog;
 mod selected_publication;

@@ -528,6 +528,26 @@ impl SpellHistory {
             .is_some()
     }
 
+    /// C++ `SpellHistory::SendSetSpellCharges` (`SpellHistory.cpp:986-998`):
+    /// returns `(consumed_charges, next_recovery_time_ms)` for `charge_category_id`.
+    pub fn charge_packet_snapshot_like_cpp(
+        &self,
+        charge_category_id: u32,
+        now_ms: u64,
+    ) -> (u8, u32) {
+        let Some(queue) = self.charges.get(&charge_category_id) else {
+            return (0, 0);
+        };
+        let consumed = queue.len().min(usize::from(u8::MAX)) as u8;
+        let next_recovery_ms = queue.front().map_or(0, |front| {
+            front
+                .recharge_end_ms
+                .saturating_sub(now_ms)
+                .min(u64::from(u32::MAX)) as u32
+        });
+        (consumed, next_recovery_ms)
+    }
+
     pub fn clear_charges(&mut self, charge_category_id: u32) -> bool {
         self.charges.remove(&charge_category_id).is_some()
     }

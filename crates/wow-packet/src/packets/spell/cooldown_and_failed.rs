@@ -120,6 +120,33 @@ impl ServerPacket for ClearCooldowns {
     }
 }
 
+// ── SetSpellCharges (SMSG 0x2c26) ────────────────────────────────────
+
+/// `SMSG_SET_SPELL_CHARGES` (`0x2C26`, `SpellPackets.h:625-637`,
+/// `SpellPackets.cpp:683-693`, `CONNECTION_TYPE_INSTANCE`). Sent by
+/// `SpellHistory::SendSetSpellCharges` (e.g. `RestoreCharge`, `ModifyChargeRecoveryTime`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SetSpellCharges {
+    pub category: i32,
+    pub next_recovery_time: u32,
+    pub consumed_charges: u8,
+    pub charge_mod_rate: f32,
+    pub is_pet: bool,
+}
+
+impl ServerPacket for SetSpellCharges {
+    const OPCODE: ServerOpcodes = ServerOpcodes::SetSpellCharges;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.category);
+        pkt.write_uint32(self.next_recovery_time);
+        pkt.write_uint8(self.consumed_charges);
+        pkt.write_float(self.charge_mod_rate);
+        pkt.write_bit(self.is_pet);
+        pkt.flush_bits();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,5 +164,24 @@ mod tests {
         assert_eq!(reader.read_int32().unwrap(), 2825);
         assert_eq!(reader.read_int32().unwrap(), 32_182);
         assert!(reader.read_bit().unwrap());
+    }
+
+    #[test]
+    fn set_spell_charges_encodes_cpp_wire_layout() {
+        let mut pkt = WorldPacket::new_empty();
+        SetSpellCharges {
+            category: 44,
+            next_recovery_time: 7_500,
+            consumed_charges: 1,
+            charge_mod_rate: 1.0,
+            is_pet: false,
+        }
+        .write(&mut pkt);
+        let mut reader = WorldPacket::from_bytes(pkt.data());
+        assert_eq!(reader.read_int32().unwrap(), 44);
+        assert_eq!(reader.read_uint32().unwrap(), 7_500);
+        assert_eq!(reader.read_uint8().unwrap(), 1);
+        assert!((reader.read_float().unwrap() - 1.0).abs() < f32::EPSILON);
+        assert!(!reader.read_bit().unwrap());
     }
 }
