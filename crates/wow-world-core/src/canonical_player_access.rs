@@ -344,6 +344,21 @@ pub fn canonical_player_forced_reputation_faction_ids_like_cpp(player: &Player) 
     faction_ids
 }
 
+/// C++ `ReputationMgr::_forcedReactions` `(faction_id, rank)` pairs for one canonical player.
+///
+/// Sorted by faction ID to match deterministic candidate projection order.
+#[must_use]
+pub fn canonical_player_forced_reputation_ranks_like_cpp(
+    player: &Player,
+) -> Vec<(u32, wow_constants::reputation::ReputationRankLikeCpp)> {
+    let mut ranks: Vec<_> = player
+        .reputation_like_cpp()
+        .forced_reactions_like_cpp()
+        .collect();
+    ranks.sort_unstable_by_key(|(faction_id, _)| *faction_id);
+    ranks
+}
+
 /// C++ `ReputationMgr` per-faction standings for one canonical player.
 ///
 /// Missing factions are absent from the list; C++ treats an absent faction as

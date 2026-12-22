@@ -760,26 +760,18 @@ pub(crate) fn collect_creature_aggro_candidates_with_canonical_like_cpp(
             let Some(player) = managed.map().get_typed_player(candidate.player_guid) else {
                 continue;
             };
+            use wow_world::canonical_player_access as cpa;
             candidate.map_difficulty_id = managed.difficulty();
             candidate.player_visibility_represented = true;
-            candidate.player_unit_flags2 =
-                wow_world::canonical_player_access::canonical_player_unit_flags2_like_cpp(player);
-            candidate.player_is_contested_pvp =
-                wow_world::canonical_player_access::canonical_player_is_contested_pvp_like_cpp(
-                    player,
-                );
-            candidate.player_reputation_standings =
-                wow_world::canonical_player_access::canonical_player_reputation_standings_like_cpp(
-                    player,
-                );
-            candidate.player_reputation_state_flags =
-                wow_world::canonical_player_access::canonical_player_reputation_state_flags_like_cpp(
-                    player,
-                );
-            candidate.player_forced_reputation_faction_ids =
-                wow_world::canonical_player_access::canonical_player_forced_reputation_faction_ids_like_cpp(
-                    player,
-                );
+            candidate.player_unit_flags2 = cpa::canonical_player_unit_flags2_like_cpp(player);
+            candidate.player_is_contested_pvp = cpa::canonical_player_is_contested_pvp_like_cpp(player);
+            candidate.player_reputation_standings = cpa::canonical_player_reputation_standings_like_cpp(player);
+            candidate.player_reputation_state_flags = cpa::canonical_player_reputation_state_flags_like_cpp(player);
+            candidate.player_forced_reputation_faction_ids = cpa::canonical_player_forced_reputation_faction_ids_like_cpp(player);
+            let canonical_forced_ranks = cpa::canonical_player_forced_reputation_ranks_like_cpp(player);
+            if !canonical_forced_ranks.is_empty() {
+                candidate.player_forced_reputation_ranks = canonical_forced_ranks;
+            }
             candidate.player_phase_shift = player.unit().world().phase_shift().clone();
             candidate.player_visibility_detection =
                 player.unit().visibility_detection_like_cpp().clone();
