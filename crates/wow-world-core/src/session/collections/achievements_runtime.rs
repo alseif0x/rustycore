@@ -98,6 +98,8 @@ pub enum CriteriaTypeLikeCpp {
     RevealWorldMapOverlay = 43,
     ReputationGained = 46,
     TotalExaltedFactions = 47,
+    /// C++ `CriteriaType::GotHaircut` (`DBCEnums.h:513`, `CharacterHandler.cpp:1730`).
+    GotHaircut = 48,
     /// C++ `CriteriaType::DeliverKillingBlowToClass` (`DBCEnums.h:517`, `Player.cpp:6611`).
     DeliverKillingBlowToClass = 52,
     /// C++ `CriteriaType::DeliverKillingBlowToRace` (`DBCEnums.h:518`, `Player.cpp:6612`).
@@ -106,6 +108,8 @@ pub enum CriteriaTypeLikeCpp {
     DeliveredKillingBlow = 56,
     /// C++ `CriteriaType::MoneyEarnedFromQuesting` (`DBCEnums.h:527`, `Player.cpp:14773`).
     MoneyEarnedFromQuesting = 62,
+    /// C++ `CriteriaType::MoneySpentAtBarberShop` (`DBCEnums.h:530`, `CharacterHandler.cpp:1719`).
+    MoneySpentAtBarberShop = 65,
     MoneyLootedFromCreatures = 67,
     /// C++ `CriteriaType::KillPlayer` (`DBCEnums.h:535`, `Player.cpp:6615`).
     KillPlayer = 70,
@@ -168,11 +172,13 @@ impl CriteriaTypeLikeCpp {
             43 => Some(Self::RevealWorldMapOverlay),
             46 => Some(Self::ReputationGained),
             47 => Some(Self::TotalExaltedFactions),
+            48 => Some(Self::GotHaircut),
             52 => Some(Self::DeliverKillingBlowToClass),
             53 => Some(Self::DeliverKillingBlowToRace),
             55 => Some(Self::HealingDone),
             56 => Some(Self::DeliveredKillingBlow),
             62 => Some(Self::MoneyEarnedFromQuesting),
+            65 => Some(Self::MoneySpentAtBarberShop),
             67 => Some(Self::MoneyLootedFromCreatures),
             70 => Some(Self::KillPlayer),
             73 => Some(Self::PlayerTriggerGameEvent),

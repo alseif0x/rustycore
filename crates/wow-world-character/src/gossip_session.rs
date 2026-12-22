@@ -787,7 +787,7 @@ async fn build_gossip_menu_with_empty_policy_like_cpp<H: CharacterLoginHostLikeC
 /// Handle CMSG_GOSSIP_SELECT_OPTION — player selects a gossip menu option.
 ///
 /// Routes to the appropriate handler based on the option's OptionNpc value:
-/// 1=Vendor, 3=Trainer, 5=Binder, etc.
+/// 1=Vendor, 3=Trainer, 5=Binder, 9=Battlemaster, etc.
 pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
     host: &mut H,
     select: wow_packet::packets::gossip::GossipSelectOption,
@@ -912,8 +912,46 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             host.send_packet(&NpcInteractionOpenResult::new(npc_guid, 14));
         }
         9 => {
-            // Battlemaster
-            info!("Battlemaster interaction (stub)");
+            // Battlemaster (`Player::OnGossipSelect` `Player.cpp:13739-13751`).
+            let Some(creature_access) = canonical_creature_access else {
+                warn!(
+                    account = host.core().account_id,
+                    source = ?npc_guid,
+                    "GossipSelectOption rejected: battlemaster option requires a creature source"
+                );
+                return;
+            };
+            #[cfg(any(test, feature = "test-fixtures"))]
+            let resolved_lists = host
+                .hub_ref()
+                .catalogs
+                .battlemaster_list_store
+                .clone()
+                .or_else(wow_data::BattlemasterListStore::global_live_store_like_cpp);
+            #[cfg(not(any(test, feature = "test-fixtures")))]
+            let resolved_lists = wow_data::BattlemasterListStore::global_live_store_like_cpp();
+            let Some(battlemaster_lists) = resolved_lists.as_deref() else {
+                warn!(
+                    account = host.core().account_id,
+                    source = ?npc_guid,
+                    entry = creature_access.entry,
+                    "GossipSelectOption battlemaster ignored: BattlemasterListStore unavailable"
+                );
+                return;
+            };
+            if !wow_world_instances::send_battleground_list_for_npc_like_cpp(
+                host.hub_ref(),
+                battlemaster_lists,
+                npc_guid,
+                creature_access.entry,
+            ) {
+                warn!(
+                    account = host.core().account_id,
+                    source = ?npc_guid,
+                    entry = creature_access.entry,
+                    "Player requested battlegroundlist from an invalid battlemaster creature"
+                );
+            }
         }
         10 => {
             // Auctioneer

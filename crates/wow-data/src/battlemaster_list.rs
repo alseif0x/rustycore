@@ -175,7 +175,26 @@ pub struct BattlemasterListStore {
     npc_entries: HashMap<u32, u32>,
 }
 
+static GLOBAL_LIVE_BATTLEMASTER_LIST_STORE: std::sync::OnceLock<std::sync::Arc<BattlemasterListStore>> =
+    std::sync::OnceLock::new();
+
 impl BattlemasterListStore {
+    /// Register the process-wide hydrated `BattlemasterListStore` at `world-server` startup so
+    /// gossip battlemaster menus resolve `sBattlegroundMgr->GetBattleMasterBG` without duplicating
+    /// session catalog handles.
+    pub fn install_global_live_store_like_cpp(
+        store: std::sync::Arc<Self>,
+    ) -> std::sync::Arc<Self> {
+        let _ = GLOBAL_LIVE_BATTLEMASTER_LIST_STORE.set(std::sync::Arc::clone(&store));
+        store
+    }
+
+    #[must_use]
+    pub fn global_live_store_like_cpp() -> Option<std::sync::Arc<Self>> {
+        GLOBAL_LIVE_BATTLEMASTER_LIST_STORE
+            .get()
+            .map(std::sync::Arc::clone)
+    }
     pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
         let filename = "BattlemasterList.db2";
         let path = Path::new(data_dir).join("dbc").join(locale).join(filename);

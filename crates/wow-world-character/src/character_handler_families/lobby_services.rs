@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tracing::{debug, info, warn};
 use wow_constants::character::{
-    AT_LOGIN_CHANGE_FACTION_LIKE_CPP, AT_LOGIN_CHANGE_RACE_LIKE_CPP, RESPONSE_SUCCESS_LIKE_CPP,
+    AT_LOGIN_CHANGE_FACTION_LIKE_CPP, AT_LOGIN_CHANGE_RACE_LIKE_CPP, AT_LOGIN_RESURRECT_LIKE_CPP,
+    RESPONSE_SUCCESS_LIKE_CPP,
 };
 use wow_core::ObjectGuid;
 use wow_packet::packets::character_lobby::{
@@ -25,18 +26,52 @@ use wow_packet::packets::character_lobby::{
 };
 use wow_persistence::{
     CharacterAdministrationLoadOutcomeLikeCpp, CharacterAdministrationMutationOutcomeLikeCpp,
-    CharacterAdministrationPersistencePortLikeCpp,
+    CharacterAdministrationPersistencePortLikeCpp, CharacterRaceOrFactionChangeCommitLikeCpp,
 };
 use wow_world_core::session::SupportFeaturePolicyLikeCpp;
+use wow_world_instances::global_arena_team_registry_like_cpp;
 
 use crate::character_handlers::{
     CHAR_CREATE_ERROR_LIKE_CPP, CHAR_CREATE_NAME_IN_USE_LIKE_CPP, CharacterHandlerCxLikeCpp,
 };
 
+/// C++ `SharedDefines.h:6177-6181` `ResponseCodes` for race/faction change rejections.
+const CHAR_CREATE_CHARACTER_ARENA_LEADER_LIKE_CPP: u8 = 39;
+const CHAR_CREATE_CHARACTER_SWAP_FACTION_LIKE_CPP: u8 = 42;
+const CHAR_CREATE_CHARACTER_RACE_ONLY_LIKE_CPP: u8 = 43;
+
 static RANDOM_NAME_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 fn is_valid_wotlk_race_like_cpp(race: u8) -> bool {
     matches!(race, 1..=8 | 10 | 11)
+}
+
+/// C++ `Player::TeamIdForRace` (`Player.cpp`) for WotLK 3.4.3 playable races.
+/// Returns `Some(true)` for Horde (`2, 5, 6, 8, 10`), `Some(false)` for Alliance
+/// (`1, 3, 4, 7, 11`), or `None` for non-playable/neutral races.
+fn race_is_horde_like_cpp(race: u8) -> Option<bool> {
+    match race {
+        1 | 3 | 4 | 7 | 11 => Some(false),
+        2 | 5 | 6 | 8 | 10 => Some(true),
+        _ => None,
+    }
+}
+
+/// WotLK 3.4.3 playable `(race, class)` combinations (`ObjectMgr::GetPlayerInfo`).
+fn is_valid_wotlk_race_class_combo_like_cpp(race: u8, class: u8) -> bool {
+    match race {
+        1 => matches!(class, 1 | 2 | 4 | 5 | 6 | 8 | 9),       // Human
+        2 => matches!(class, 1 | 3 | 4 | 6 | 7 | 9),           // Orc
+        3 => matches!(class, 1 | 2 | 3 | 4 | 5 | 6),           // Dwarf
+        4 => matches!(class, 1 | 3 | 4 | 5 | 6 | 11),          // Night Elf
+        5 => matches!(class, 1 | 4 | 5 | 6 | 8 | 9),           // Undead
+        6 => matches!(class, 1 | 3 | 6 | 7 | 11),              // Tauren
+        7 => matches!(class, 1 | 4 | 6 | 8 | 9),               // Gnome
+        8 => matches!(class, 1 | 3 | 4 | 5 | 6 | 7 | 8),       // Troll
+        10 => matches!(class, 2 | 3 | 4 | 5 | 6 | 8 | 9),      // Blood Elf
+        11 => matches!(class, 1 | 2 | 3 | 5 | 6 | 7 | 8),      // Draenei
+        _ => false,
+    }
 }
 
 fn is_valid_gender_like_cpp(sex: u8) -> bool {
@@ -308,12 +343,23 @@ impl CharacterHandlerCxLikeCpp<'_> {
             }
         };
 
+        // 1. C++ `CharacterHandler.cpp:2051`: validate target `(race, class)` combo.
+        if !is_valid_wotlk_race_class_combo_like_cpp(request.race_id, candidate.class) {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        // 2. C++ `CharacterHandler.cpp:2062-2067`: require matching AT_LOGIN flag.
         let required_flag = if request.faction_change {
             AT_LOGIN_CHANGE_FACTION_LIKE_CPP
         } else {
             AT_LOGIN_CHANGE_RACE_LIKE_CPP
         };
-        let mut at_login_flags = candidate.at_login_flags;
+        let at_login_flags = candidate.at_login_flags;
         if (at_login_flags & required_flag) == 0 {
             self.send_char_faction_change_result_like_cpp(
                 CHAR_CREATE_ERROR_LIKE_CPP,
@@ -323,6 +369,32 @@ impl CharacterHandlerCxLikeCpp<'_> {
             return;
         }
 
+        // 3. C++ `CharacterHandler.cpp:2069-2080`: enforce team-swap vs same-faction race change.
+        let (Some(old_team_is_horde), Some(new_team_is_horde)) = (
+            race_is_horde_like_cpp(candidate.race),
+            race_is_horde_like_cpp(request.race_id),
+        ) else {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        };
+        if request.faction_change == (old_team_is_horde == new_team_is_horde) {
+            self.send_char_faction_change_result_like_cpp(
+                if request.faction_change {
+                    CHAR_CREATE_CHARACTER_SWAP_FACTION_LIKE_CPP
+                } else {
+                    CHAR_CREATE_CHARACTER_RACE_ONLY_LIKE_CPP
+                },
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        // 4. C++ `CharacterHandler.cpp:2100-2129`: validate & check name availability.
         let name_result =
             wow_entities::represented_character_rename_name_result_like_cpp(&request.name);
         if name_result != RESPONSE_SUCCESS_LIKE_CPP {
@@ -353,7 +425,23 @@ impl CharacterHandlerCxLikeCpp<'_> {
             }
         }
 
-        at_login_flags &= !required_flag;
+        // 5. C++ `CharacterHandler.cpp:2131-2135`: block Arena team captains.
+        // Drop mutex guard strictly before packet delivery or `.await`.
+        let is_arena_captain = global_arena_team_registry_like_cpp()
+            .lock()
+            .ok()
+            .is_some_and(|arenas| arenas.find_by_captain_like_cpp(request.guid).is_some());
+        if is_arena_captain {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_CHARACTER_ARENA_LEADER_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        // 6. C++ `CharacterHandler.cpp:2152`: set `AT_LOGIN_RESURRECT`, clear used change flag.
+        let next_at_login_flags = (at_login_flags | AT_LOGIN_RESURRECT_LIKE_CPP) & !required_flag;
         let customizations = request
             .customizations
             .iter()
@@ -365,12 +453,17 @@ impl CharacterHandlerCxLikeCpp<'_> {
             )
             .collect();
         if let wow_persistence::CharacterAdministrationMutationOutcomeLikeCpp::Failed { reason } =
-            port.commit_customize_like_cpp(
-                request.guid.counter() as u64,
-                &request.name,
-                at_login_flags,
+            port.commit_race_or_faction_change_like_cpp(CharacterRaceOrFactionChangeCommitLikeCpp {
+                guid: request.guid.counter() as u64,
+                name: request.name.clone(),
+                at_login_flags: next_at_login_flags,
+                old_race: candidate.race,
+                new_race: request.race_id,
+                new_sex: request.sex_id,
+                faction_change: request.faction_change,
+                new_team_is_horde,
                 customizations,
-            )
+            })
             .await
         {
             warn!("Character race/faction change transaction failed: {reason}");

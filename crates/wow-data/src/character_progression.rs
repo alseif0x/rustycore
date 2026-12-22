@@ -331,6 +331,10 @@ pub struct ChrRacesStore {
     entries: HashMap<u32, ChrRacesEntry>,
     /// Optional `NameGen.db2` entries indexed by `(race_id, sex)` (`DB2Stores.cpp:2409`).
     name_gen: HashMap<(u8, u8), Vec<String>>,
+    /// Optional `gt/BarberShopCostBase.txt` cost table indexed by 1-based player level (`Player.cpp:25433`).
+    barber_shop_cost_base: HashMap<u8, f32>,
+    /// Optional `ChrCustomizationOption.db2` `BarberShopCostModifier` indexed by option ID (`Player.cpp:25446`).
+    barber_option_cost_modifiers: HashMap<i32, f32>,
 }
 
 impl ChrRacesStore {
@@ -338,6 +342,8 @@ impl ChrRacesStore {
         Self {
             entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
             name_gen: HashMap::new(),
+            barber_shop_cost_base: HashMap::new(),
+            barber_option_cost_modifiers: HashMap::new(),
         }
     }
 
@@ -382,6 +388,49 @@ impl ChrRacesStore {
             return None;
         }
         Some(bucket[seed % bucket.len()].as_str())
+    }
+
+    pub fn insert_barber_shop_cost_base_like_cpp(&mut self, level: u8, base_cost: f32) {
+        self.barber_shop_cost_base.insert(level, base_cost);
+    }
+
+    pub fn insert_customization_option_cost_modifier_like_cpp(
+        &mut self,
+        option_id: i32,
+        modifier: f32,
+    ) {
+        self.barber_option_cost_modifiers
+            .insert(option_id, modifier);
+    }
+
+    /// C++ `Player::GetBarberShopCost` (`Player.cpp:25428-25451`).
+    ///
+    /// Computes copper cost over `gt/BarberShopCostBase.txt` (keyed by player level) and
+    /// `ChrCustomizationOption.db2` `BarberShopCostModifier` for every customization choice
+    /// whose `(option_id, choice_id)` is absent or differs from `current`.
+    #[must_use]
+    pub fn barber_shop_cost_like_cpp(
+        &self,
+        level: u8,
+        current: &[(i32, i32)],
+        requested: &[(i32, i32)],
+    ) -> u64 {
+        let Some(&base_cost) = self.barber_shop_cost_base.get(&level) else {
+            return 0;
+        };
+        let mut cost: i64 = 0;
+        for &(option_id, choice_id) in requested {
+            let unchanged = current
+                .iter()
+                .any(|&(cur_opt, cur_choice)| cur_opt == option_id && cur_choice == choice_id);
+            if !unchanged
+                && let Some(&modifier) = self.barber_option_cost_modifiers.get(&option_id)
+            {
+                let delta = (base_cost * modifier) as i64;
+                cost = cost.saturating_add(delta);
+            }
+        }
+        cost.max(0) as u64
     }
 }
 

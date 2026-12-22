@@ -59,6 +59,21 @@ pub struct CharacterDeletedInfoLikeCpp {
     pub delete_date: i64,
 }
 
+/// Atomic persistence payload for C++ `HandleCharRaceOrFactionChangeCallback`
+/// (`CharacterHandler.cpp:2140-2336`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterRaceOrFactionChangeCommitLikeCpp {
+    pub guid: u64,
+    pub name: String,
+    pub at_login_flags: u16,
+    pub old_race: u8,
+    pub new_race: u8,
+    pub new_sex: u8,
+    pub faction_change: bool,
+    pub new_team_is_horde: bool,
+    pub customizations: Vec<CharacterCustomizationPersistenceLikeCpp>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CharacterAdministrationLoadOutcomeLikeCpp<T> {
     Loaded(T),
@@ -128,6 +143,25 @@ pub trait CharacterAdministrationPersistencePortLikeCpp: Send + Sync {
         at_login_flags: u16,
         customizations: Vec<CharacterCustomizationPersistenceLikeCpp>,
     ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp>;
+
+    /// C++ `HandleCharRaceOrFactionChangeCallback` (`CharacterHandler.cpp:2140-2336`):
+    /// atomic transaction updating name, `at_login` (with `AT_LOGIN_RESURRECT`),
+    /// `race` + `PLAYER_EXTRA_HAS_RACE_CHANGED`, customizations, racial/faction languages,
+    /// faction-change social/taxi/homebind/capital relocation, and identity cache.
+    fn commit_race_or_faction_change_like_cpp(
+        &self,
+        request: CharacterRaceOrFactionChangeCommitLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, CharacterAdministrationMutationOutcomeLikeCpp> {
+        Box::pin(async move {
+            self.commit_customize_like_cpp(
+                request.guid,
+                &request.name,
+                request.at_login_flags,
+                request.customizations,
+            )
+            .await
+        })
+    }
 
     /// C++ `HandleReorderCharacters` (`CharacterHandler.cpp:2581-2595`):
     /// transaction updating `characters.slot` for each `(guid, new_position)` pair.
