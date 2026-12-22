@@ -167,6 +167,9 @@ pub struct CreatureAggroConfigLikeCpp {
     /// C++ `sSpellShapeshiftFormStore` source for shifted player `Unit::GetCreatureType`
     /// (`Unit.cpp:8782-8785`).
     pub spell_shapeshift_form_store: Option<Arc<wow_data::SpellShapeshiftFormStore>>,
+    /// C++ `sDB2Manager.GetPowerTypeEntry` (`PowerType.db2`) source for non-mana/non-health
+    /// `SpellInfo::CalcPowerCost` percentage costs (`SpellInfo.cpp:4051-4054`).
+    pub power_type_store: Option<Arc<wow_data::character_progression::PowerTypeStore>>,
     pub visibility_distance_continents: f32,
     pub visibility_distance_instances: f32,
     pub visibility_distance_battlegrounds: f32,
@@ -213,6 +216,7 @@ impl Default for CreatureAggroConfigLikeCpp {
             chr_races_store: None,
             area_table_store: None,
             spell_shapeshift_form_store: None,
+            power_type_store: None,
             visibility_distance_continents: wow_entities::DEFAULT_VISIBILITY_DISTANCE,
             visibility_distance_instances: wow_entities::DEFAULT_VISIBILITY_INSTANCE,
             visibility_distance_battlegrounds: DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,

@@ -322,18 +322,16 @@ pub fn creature_spell_cast_log_data_unrestricted_like_cpp(
     }
 }
 
-pub fn creature_spell_cast_log_data_like_cpp(
+/// Build C++ `SpellCastLogData::Initialize(Spell const*)` (`CombatLogPacketsCommon.cpp:39-59`)
+/// from the creature's post-`TakePower` state and computed `Spell::m_powerCost` rows.
+pub fn creature_spell_cast_log_data_with_costs_like_cpp(
     caster: &wow_entities::Creature,
-    spell: &wow_data::SpellInfo,
+    costs: &[wow_data::SpellPowerCostLikeCpp],
     difficulty_id: u8,
 ) -> Option<wow_packet::packets::spell::SpellCastLogData> {
     use wow_packet::packets::spell::SpellLogPowerData;
 
-    // The enclosing M2.6 cast path admits only base-difficulty spells and zero
-    // effective costs. Keep the cost/aura portions independently fail-closed
-    // so later callers cannot fabricate a complete log snapshot.
     if difficulty_id != 0
-        || creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
         || !caster
             .unit()
             .subsystems()
@@ -343,31 +341,22 @@ pub fn creature_spell_cast_log_data_like_cpp(
         return None;
     }
 
-    // C++ `SpellInfo::CalcPowerCost` retains one row per power type even when
-    // its effective amount is zero. That includes signed enum sentinels such
-    // as `POWER_ALL=127`: the unknown-power rejection is reached only by
-    // cost-bearing branches (for example percentage or use-all-power), all of
-    // which M2.6 rejects before this helper. Preserve the remaining zero rows
-    // in DB2 order and deduplicate them by their raw signed type.
     let mut power_data = Vec::new();
-    for power in &spell.power_costs {
-        let power_type = i32::from(power.power_type);
+    for cost in costs {
+        let power_type = i32::from(cost.power_type);
         if power_data
             .iter()
             .any(|known: &SpellLogPowerData| known.power_type == power_type)
         {
             continue;
         }
-        // C++ retains the signed raw enum value in the wire row. Values that
-        // cannot address its Unit power array keep an amount of zero without
-        // changing or dropping the row (including HEALTH=-2 and POWER_ALL).
-        let amount = <PowerType as num_traits::FromPrimitive>::from_i8(power.power_type)
+        let amount = <PowerType as num_traits::FromPrimitive>::from_i8(cost.power_type)
             .map(|represented_power| caster.unit().get_power(represented_power))
             .unwrap_or(0);
         power_data.push(SpellLogPowerData {
             power_type,
             amount,
-            cost: 0,
+            cost: cost.amount,
         });
     }
 
@@ -395,6 +384,34 @@ pub fn creature_spell_cast_log_data_like_cpp(
         armor: stats.armor,
         power_data,
     })
+}
+
+pub fn creature_spell_cast_log_data_like_cpp(
+    caster: &wow_entities::Creature,
+    spell: &wow_data::SpellInfo,
+    difficulty_id: u8,
+) -> Option<wow_packet::packets::spell::SpellCastLogData> {
+    // Zero-cost / static convenience wrapper retained for unit tests without a
+    // full `CreatureAggroConfigLikeCpp`; live creature validation computes real
+    // costs via `creature_calc_spell_power_costs_like_cpp` and calls
+    // `creature_spell_cast_log_data_with_costs_like_cpp` after `TakePower()`.
+    if creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
+        || spell
+            .power_costs
+            .iter()
+            .any(|c| c.mana_cost != 0 || c.power_cost_pct != 0.0 || c.required_aura_spell_id != 0)
+    {
+        return None;
+    }
+    let zero_costs: Vec<wow_data::SpellPowerCostLikeCpp> = spell
+        .power_costs
+        .iter()
+        .map(|power| wow_data::SpellPowerCostLikeCpp {
+            power_type: power.power_type,
+            amount: 0,
+        })
+        .collect();
+    creature_spell_cast_log_data_with_costs_like_cpp(caster, &zero_costs, difficulty_id)
 }
 
 #[cfg(test)]

@@ -228,6 +228,38 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 return Err(CreatureSpellCastValidationResultLikeCpp::LosRejected);
             }
 
+            // C++ `Spell::CheckCast` -> `Spell::CheckPower()` (`Spell.cpp:5979, 7170-7212`):
+            // compute live creature power costs and reject (`SPELL_FAILED_NO_POWER`) when
+            // canonical health/power is insufficient. CombatAI still drains its repeat
+            // schedule and TurretAI has already armed `turret_attempt_resets_swing`.
+            let computed_power_costs = match config
+                .spell_store
+                .as_ref()
+                .and_then(|store| store.get(command.spell_id))
+            {
+                Some(spell) => {
+                    match creature_calc_spell_power_costs_like_cpp(
+                        caster,
+                        spell,
+                        difficulty_id,
+                        config,
+                    ) {
+                        Ok(costs) => {
+                            if !creature_spell_check_power_like_cpp(caster, &costs) {
+                                return Err(CreatureSpellCastValidationResultLikeCpp::PowerRejected);
+                            }
+                            costs
+                        }
+                        Err(()) => {
+                            return Err(
+                                CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented,
+                            );
+                        }
+                    }
+                }
+                None => Vec::new(),
+            };
+
             if config.creature_spell_requires_target_in_front_like_cpp(spell_id_u32)
                 && !caster
                     .unit()
@@ -354,20 +386,22 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                     &active_effect_indices,
                     attributes,
                 )?;
-                Some((
-                    hit_profile,
-                    creature_spell_cast_log_data_like_cpp(caster, spell, difficulty_id),
-                ))
+                let can_build_log_data = difficulty_id == 0
+                    && caster
+                        .unit()
+                        .subsystems()
+                        .auras
+                        .has_complete_spell_cast_log_aura_authority_like_cpp();
+                Some((hit_profile, can_build_log_data))
             })();
-            let (hit_profile, full_log_data) = represented_cast
-                .map_or((None, None), |(profile, log_data)| {
-                    (Some(profile), log_data)
-                });
+            let (hit_profile, can_build_log_data) =
+                represented_cast.map_or((None, false), |(profile, log_ok)| (Some(profile), log_ok));
             Ok((
                 hit_profile,
                 source_position,
                 visibility_range,
-                full_log_data,
+                can_build_log_data,
+                computed_power_costs,
             ))
         })
     };
@@ -382,11 +416,12 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
     {
         return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
     }
-    let (hit_profile, source_position, visibility_range, full_log_data) = match prepared {
-        Some(Ok(prepared)) => prepared,
-        Some(Err(result)) => return result,
-        None => return CreatureSpellCastValidationResultLikeCpp::MissingTarget,
-    };
+    let (hit_profile, source_position, visibility_range, can_build_log_data, computed_power_costs) =
+        match prepared {
+            Some(Ok(prepared)) => prepared,
+            Some(Err(result)) => return result,
+            None => return CreatureSpellCastValidationResultLikeCpp::MissingTarget,
+        };
     if !turret_ai
         && creature_ai_successful_untriggered_spell_resets_combat_timers_like_cpp(
             command,
@@ -410,7 +445,7 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
     // exact shared-RNG position is therefore unknowable. Tombstone exact
     // creature-spell RNG accreditation; the pre-existing transitional
     // melee and movement runtimes remain available as best-effort work.
-    let (Some(hit_profile), Some(full_log_data)) = (hit_profile, full_log_data) else {
+    let Some(hit_profile) = hit_profile.filter(|_| can_build_log_data) else {
         if with_command_caster_mut_like_cpp(
             manager,
             casters,
@@ -444,14 +479,10 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         );
         return CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented;
     };
-    if let Some(profile) = cooldown_profile
-        && !profile.passive
-        && ((profile.charge_category_id != 0
-            && profile.max_charges > 0
-            && profile.charge_recovery_time_ms > 0)
-            || profile.recovery_time_ms != 0
-            || profile.category_recovery_time_ms != 0)
-    {
+    // C++ `Spell::cast`: `TakePower()` (`Spell.cpp:3819`) deducts power BEFORE
+    // `SendSpellCooldown()` (`3831`) and `SendSpellGo()` (`3843`), so
+    // `SpellCastLogData::Initialize` observes post-deduction power amounts.
+    let full_log_data = {
         let Some(managed) = manager.find_map_mut(u32::from(command.map_id), command.instance_id)
         else {
             return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
@@ -462,32 +493,52 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         else {
             return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
         };
-        let history = &mut canonical_caster.unit_mut().subsystems_mut().spells.history;
-        // C++ `Unit::Update` runs `SpellHistory::Update()` before AI cast
-        // execution so expired charges are popped before `ConsumeCharge`
-        // appends to the tail of the recharge queue (`SpellHistory.cpp:242, 819`).
-        history.update(cooldown_now_ms);
-        // C++ `SpellHistory::HandleCooldowns` (`SpellHistory.cpp:257-276`):
-        // if `ConsumeCharge` succeeds it returns early without starting normal
-        // spell/category cooldowns.
-        if !history.consume_charge(
-            profile.charge_category_id,
-            cooldown_now_ms,
-            profile.charge_recovery_time_ms,
-            profile.max_charges,
-        ) && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
-        {
-            history.start_cooldown(
-                cooldown_now_ms,
-                profile.spell_id,
-                0,
-                profile.recovery_time_ms,
-                profile.category_id,
-                profile.category_recovery_time_ms,
-                false,
-            );
+        if !computed_power_costs.is_empty() {
+            creature_spell_take_power_like_cpp(canonical_caster, &computed_power_costs);
         }
-    }
+        if let Some(profile) = cooldown_profile
+            && !profile.passive
+            && ((profile.charge_category_id != 0
+                && profile.max_charges > 0
+                && profile.charge_recovery_time_ms > 0)
+                || profile.recovery_time_ms != 0
+                || profile.category_recovery_time_ms != 0)
+        {
+            let history = &mut canonical_caster.unit_mut().subsystems_mut().spells.history;
+            // C++ `Unit::Update` runs `SpellHistory::Update()` before AI cast
+            // execution so expired charges are popped before `ConsumeCharge`
+            // appends to the tail of the recharge queue (`SpellHistory.cpp:242, 819`).
+            history.update(cooldown_now_ms);
+            // C++ `SpellHistory::HandleCooldowns` (`SpellHistory.cpp:257-276`):
+            // if `ConsumeCharge` succeeds it returns early without starting normal
+            // spell/category cooldowns.
+            if !history.consume_charge(
+                profile.charge_category_id,
+                cooldown_now_ms,
+                profile.charge_recovery_time_ms,
+                profile.max_charges,
+            ) && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
+            {
+                history.start_cooldown(
+                    cooldown_now_ms,
+                    profile.spell_id,
+                    0,
+                    profile.recovery_time_ms,
+                    profile.category_id,
+                    profile.category_recovery_time_ms,
+                    false,
+                );
+            }
+        }
+        let Some(log_data) = creature_spell_cast_log_data_with_costs_like_cpp(
+            canonical_caster,
+            &computed_power_costs,
+            difficulty_id,
+        ) else {
+            return CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented;
+        };
+        log_data
+    };
     // Validation and allocation share the already-held canonical manager guard.
     // Player and creature casts use one Map sequence, never process-local IDs.
     let counter = manager

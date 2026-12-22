@@ -1368,6 +1368,7 @@ async fn run_inner(
     creature_aggro_config.chr_races_store = Some(Arc::clone(&skills.chr_races_store));
     creature_aggro_config.area_table_store = Some(Arc::clone(&core.area_table_store));
     creature_aggro_config.spell_shapeshift_form_store = Some(Arc::clone(&skills.spell_shapeshift_form_store));
+    creature_aggro_config.power_type_store = Some(Arc::clone(&skills.power_type_store));
     let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();
     let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
     // Spawn realm listener (existing world listener)

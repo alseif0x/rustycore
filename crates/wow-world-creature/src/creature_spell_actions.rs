@@ -179,6 +179,10 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
                 outcome.canonical_cast_cooldown_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
             }
+            CreatureSpellCastValidationResultLikeCpp::PowerRejected => {
+                outcome.canonical_cast_power_rejections += 1;
+                outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+            }
             CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented => {
                 outcome.spell_hit_results_unrepresented += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);

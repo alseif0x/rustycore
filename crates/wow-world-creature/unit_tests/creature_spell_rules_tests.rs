@@ -634,8 +634,8 @@ fn legacy_creature_spell_wire_slice_fails_closed_for_unrepresented_topology_like
     spell.power_costs[0].mana_cost = 1;
     assert_eq!(
         creature_ai_spell_single_unit_topology_like_cpp(&spell, victim_guid, victim_guid, false),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget),
-        "nonzero Creature power cost remains fail-closed"
+        Ok(()),
+        "flat ManaCost is evaluated live via CalcPowerCost/CheckPower/TakePower (P2.173)"
     );
     spell.power_costs[0].mana_cost = 0;
     spell.power_costs[0].mana_cost_per_level = 1;
@@ -662,8 +662,8 @@ fn legacy_creature_spell_wire_slice_fails_closed_for_unrepresented_topology_like
     spell.power_costs[0].required_aura_spell_id = 123;
     assert_eq!(
         creature_ai_spell_single_unit_topology_like_cpp(&spell, victim_guid, victim_guid, false),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget),
-        "RequiredAura-dependent cost remains fail-closed"
+        Ok(()),
+        "RequiredAuraSpellID is evaluated live against caster auras in CalcPowerCost (P2.173)"
     );
     spell.power_costs[0].required_aura_spell_id = 0;
     spell.power_costs[0].optional_cost = 1;
@@ -1665,3 +1665,6 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
 
 #[path = "creature_spell_rules_tests_p2_171.rs"]
 mod p2_171;
+
+#[path = "creature_spell_rules_tests_p2_173.rs"]
+mod p2_173;

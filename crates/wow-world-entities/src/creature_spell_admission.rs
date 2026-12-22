@@ -18,6 +18,7 @@ pub enum CreatureSpellCastValidationResultLikeCpp {
     MissingTarget,
     TargetRejected,
     CooldownRejected,
+    PowerRejected,
     HitResultUnrepresented,
     RuntimeRngAuthorityRejected,
     CasterIncarnationRejected,
