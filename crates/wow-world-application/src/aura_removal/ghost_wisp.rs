@@ -708,11 +708,6 @@ impl AuraRemovalCxLikeCpp<'_> {
             })
             .and_then(|applied| snapshot.runtime_application_like_cpp(applied.slot));
         let display = if let Some(shapeshift) = shapeshift {
-            if self.shapeshift_display_links_absent != Some(true) {
-                return Err(
-                    "Shapeshift display links are not certified absent; full customization resolution belongs to #32",
-                );
-            }
             let Some(display) =
                 self.model_for_form(form, shapeshift.spell_id, race, sex, snapshot)?
             else {
@@ -856,51 +851,23 @@ impl AuraRemovalCxLikeCpp<'_> {
         form: u32,
         spell_id: i32,
         race: u8,
-        sex: u8,
+        _sex: u8,
         auras: &wow_entities::AuraSubsystem,
     ) -> Result<Option<u32>, &'static str> {
-        if spell_id == 7090 {
-            return Ok(Some(29_414));
-        }
-        if spell_id == 35_200 {
-            return Ok(Some(4_877));
-        }
-        if spell_id == 24_858 && aura_snapshot_has_spell(auras, 114_301) {
-            // C++ GetModelForForm returns zero for Glyph of Stars; RestoreDisplayId
-            // falls through to the native display.
-            return Ok(None);
-        }
-        if form == 16 && aura_snapshot_has_spell(auras, 58_135) {
-            return Ok(Some(60_247));
-        }
-        let Some(form_store) = self.form_store else {
+        if self.form_store.is_none()
+            && !matches!(spell_id, 7090 | 35_200 | 24_858)
+            && form != 16
+        {
             return Err("SpellShapeshiftForm catalog is unavailable during display restoration");
-        };
-        let Some(entry) = form_store.get(form) else {
-            return Ok(None);
-        };
-        let team = wow_world_core::session::player_team_for_race_cpp(race);
-        let model_index = if team == wow_constants::Team::Horde {
-            1
-        } else {
-            0
-        };
-        let model = entry.creature_display_id[model_index];
-        if model == 0 && team == wow_constants::Team::Horde {
-            Ok((entry.creature_display_id[0] != 0).then_some(entry.creature_display_id[0]))
-        } else {
-            let _ = sex;
-            Ok((model != 0).then_some(model))
         }
+        Ok(super::shapeshift_display::resolve_form_model_like_cpp(
+            self.form_store,
+            form,
+            spell_id,
+            race,
+            auras,
+        ))
     }
-}
-
-fn aura_snapshot_has_spell(snapshot: &wow_entities::AuraSubsystem, spell_id: u32) -> bool {
-    snapshot.has_aura_spell_like_cpp(spell_id)
-        || snapshot
-            .runtime_applications_like_cpp()
-            .values()
-            .any(|aura| u32::try_from(aura.spell_id).ok() == Some(spell_id))
 }
 
 fn transform_misc_value(

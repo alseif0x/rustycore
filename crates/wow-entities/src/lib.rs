@@ -68,6 +68,7 @@ pub use spell_cast::{
     PendingSpellCastRequestLikeCpp, SpellCastBattlePetItemModifiersLikeCpp,
     SpellCastLocationLikeCpp, SpellCastMetadata, SpellCastState, SpellCastTargetsLikeCpp,
     SpellCastVisualLikeCpp, TRIGGERED_CAST_DIRECTLY_LIKE_CPP, TRIGGERED_FULL_MASK_LIKE_CPP,
+    TRIGGERED_IGNORE_SHAPESHIFT_LIKE_CPP,
     TRIGGERED_IGNORE_CAST_ITEM_LIKE_CPP, TRIGGERED_IGNORE_GCD_LIKE_CPP,
     TRIGGERED_IGNORE_POWER_AND_REAGENT_COST_LIKE_CPP,
     TRIGGERED_IGNORE_SPELL_AND_CATEGORY_CD_LIKE_CPP, bind_area_id_like_cpp,

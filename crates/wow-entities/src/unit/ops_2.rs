@@ -462,7 +462,7 @@ impl Unit {
         // still select their power type.
         match self.shapeshift_form_id_like_cpp() {
             1 | 7 => PowerType::Energy,
-            5 => PowerType::Rage,
+            5 | 8 => PowerType::Rage,
             3 | 16 => PowerType::Mana,
             _ => aura_display_power
                 .and_then(represented_power_type_from_u8_like_cpp)
