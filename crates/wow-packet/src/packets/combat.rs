@@ -935,6 +935,24 @@ impl ServerPacket for AttackSwingError {
     }
 }
 
+// ── CancelAutoRepeat (SMSG_CANCEL_AUTO_REPEAT = 0x26DE) ──────────
+
+/// C++ `WorldPackets::Combat::CancelAutoRepeat` (`CombatPackets.cpp:130-135`):
+/// notifies client that `CURRENT_AUTOREPEAT_SPELL` (Hunter `Auto Shot` / Wand
+/// `Shoot`) has been cancelled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CancelAutoRepeatPkt {
+    pub guid: ObjectGuid,
+}
+
+impl ServerPacket for CancelAutoRepeatPkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::CancelAutoRepeat;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guid);
+    }
+}
+
 #[cfg(test)]
 #[path = "combat_tests.rs"]
 mod tests;

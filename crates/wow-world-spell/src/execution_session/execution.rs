@@ -146,6 +146,84 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         .actual_spell_difficulty_id_like_cpp
         .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
 
+    // C++ `Spell::GetCurrentContainer()` (`Spell.cpp:7906-7909`):
+    // - Non-triggered `SPELL_ATTR2_AUTO_REPEAT` arms `CURRENT_AUTOREPEAT_SPELL`
+    //   (Hunter `Auto Shot` / Wand `Shoot`) and fires immediately when ready.
+    // - Non-triggered `SPELL_ATTR0_ON_NEXT_SWING*` arms `CURRENT_MELEE_SPELL`
+    //   (`Heroic Strike`, `Cleave`, `Maul`, `Raptor Strike`, `Rune Strike`)
+    //   without consuming GCD; `Unit::AttackerStateUpdate` triggers it on the
+    //   next ready non-extra `BASE_ATTACK` swing.
+    if !is_delayed_impact
+        && caster_guid == player_guid
+        && (metadata.trigger_cast_flags_like_cpp & wow_entities::TRIGGERED_IGNORE_GCD_LIKE_CPP) == 0
+    {
+        let (is_auto_repeat, is_on_next_swing) = {
+            let hub = host.hub_ref();
+            let store = hub.catalogs.spell_store().map(AsRef::as_ref);
+            let diffs = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+            (
+                crate::is_auto_repeat_ranged_spell_like_cpp(
+                    store,
+                    spell_id,
+                    spell_difficulty_id,
+                    diffs,
+                ),
+                crate::is_on_next_swing_melee_spell_like_cpp(
+                    store,
+                    spell_id,
+                    spell_difficulty_id,
+                    diffs,
+                ),
+            )
+        };
+        if is_auto_repeat {
+            if let Err(reason) = crate::arm_auto_repeat_spell_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                spell_id,
+                target_guid,
+                cast_id,
+                spell_visual.clone(),
+                target_data,
+                metadata,
+            )
+            .await
+            {
+                host.send_packet(&wow_packet::packets::spell::CastFailed {
+                    cast_id,
+                    spell_id,
+                    visual: spell_visual,
+                    reason: reason as i32,
+                    fail_arg1: 0,
+                    fail_arg2: 0,
+                });
+            }
+            return Ok(());
+        }
+        if is_on_next_swing {
+            if let Err(reason) = crate::arm_on_next_swing_melee_spell_like_cpp(
+                host,
+                spell_id,
+                target_guid,
+                cast_id,
+                spell_visual.clone(),
+                target_data,
+                metadata,
+            ) {
+                host.send_packet(&wow_packet::packets::spell::CastFailed {
+                    cast_id,
+                    spell_id,
+                    visual: spell_visual,
+                    reason: reason as i32,
+                    fail_arg1: 0,
+                    fail_arg2: 0,
+                });
+            }
+            return Ok(());
+        }
+    }
+
     if is_delayed_impact {
         if !super::channel_and_missile::delayed_missile_target_still_valid_like_cpp(
             host,

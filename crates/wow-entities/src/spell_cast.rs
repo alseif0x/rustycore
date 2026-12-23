@@ -295,12 +295,45 @@ pub struct ActiveAreaSpellLikeCpp {
     pub applied_targets: Vec<ObjectGuid>,
 }
 
+/// C++ `CURRENT_AUTOREPEAT_SPELL` (`Unit.cpp:2897-2930`): active auto-repeating
+/// ranged spell (Hunter `Auto Shot` `75` or Wand `Shoot` `5019`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveAutoRepeatSpellLikeCpp {
+    pub spell_id: i32,
+    pub cast_id: ObjectGuid,
+    pub target_guid: ObjectGuid,
+    pub target_data: SpellCastTargetsLikeCpp,
+    pub spell_visual: SpellCastVisualLikeCpp,
+    pub metadata: SpellCastMetadata,
+    pub started_at: Instant,
+}
+
+/// C++ `CURRENT_MELEE_SPELL` (`Spell.cpp:7906-7907`, `Unit.cpp:2185-2186`):
+/// queued on-next-swing melee spell (`Heroic Strike`, `Cleave`, `Maul`,
+/// `Raptor Strike`, `Rune Strike`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingNextMeleeSpellLikeCpp {
+    pub spell_id: i32,
+    pub cast_id: ObjectGuid,
+    pub target_guid: ObjectGuid,
+    pub target_data: SpellCastTargetsLikeCpp,
+    pub spell_visual: SpellCastVisualLikeCpp,
+    pub metadata: SpellCastMetadata,
+    /// Stamped `true` by `Unit::AttackerStateUpdate` when a ready non-extra
+    /// `BASE_ATTACK` swing consumes `CurrentSpellSlot::Melee` instead of a
+    /// white main-hand swing; drained and executed by the spell driver.
+    pub ready_for_execution: bool,
+    pub triggered_target_guid: Option<ObjectGuid>,
+}
+
 /// Existing represented cast execution policy, owned by Unit's spell subsystem.
 /// Timestamp semantics are retained until convergence with full SpellHistory policy.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CastExecutionStateLikeCpp {
     pub active: Option<SpellCastState>,
     pub active_channel: Option<ActiveChannelStateLikeCpp>,
+    pub active_auto_repeat: Option<ActiveAutoRepeatSpellLikeCpp>,
+    pub pending_melee_spell: Option<PendingNextMeleeSpellLikeCpp>,
     pub delayed_impacts: Vec<PendingDelayedSpellImpactLikeCpp>,
     pub active_area_spells: Vec<ActiveAreaSpellLikeCpp>,
     pub last_cast_time: Option<Instant>,
@@ -344,6 +377,46 @@ impl CastExecutionStateLikeCpp {
             return None;
         }
         self.active_channel.take()
+    }
+
+    pub fn take_interrupted_auto_repeat(
+        &mut self,
+        spell_id: Option<i32>,
+    ) -> Option<ActiveAutoRepeatSpellLikeCpp> {
+        if !self
+            .active_auto_repeat
+            .as_ref()
+            .is_some_and(|repeat| spell_id.is_none_or(|id| repeat.spell_id == id))
+        {
+            return None;
+        }
+        self.active_auto_repeat.take()
+    }
+
+    pub fn take_interrupted_melee_spell(
+        &mut self,
+        spell_id: Option<i32>,
+    ) -> Option<PendingNextMeleeSpellLikeCpp> {
+        if !self
+            .pending_melee_spell
+            .as_ref()
+            .is_some_and(|melee| spell_id.is_none_or(|id| melee.spell_id == id))
+        {
+            return None;
+        }
+        self.pending_melee_spell.take()
+    }
+
+    pub fn take_ready_melee_spell(&mut self) -> Option<PendingNextMeleeSpellLikeCpp> {
+        if self
+            .pending_melee_spell
+            .as_ref()
+            .is_some_and(|melee| melee.ready_for_execution)
+        {
+            self.pending_melee_spell.take()
+        } else {
+            None
+        }
     }
 
     pub fn take_expired_channel(&mut self) -> Option<ActiveChannelStateLikeCpp> {

@@ -107,8 +107,12 @@ pub use state_1::*;
 pub use state_2::*;
 
 pub mod attributes {
-    /// C++ `SPELL_ATTR0_USES_RANGED_SLOT` (`SharedDefines.h`).
+    /// C++ `SPELL_ATTR0_USES_RANGED_SLOT` (`SharedDefines.h:432`).
     pub const SPELL_ATTR0_USES_RANGED_SLOT: u32 = 0x0000_0002;
+    /// C++ `SPELL_ATTR0_ON_NEXT_SWING_NO_DAMAGE` (`SharedDefines.h:433`).
+    pub const SPELL_ATTR0_ON_NEXT_SWING_NO_DAMAGE: u32 = 0x0000_0004;
+    /// C++ `SPELL_ATTR0_ON_NEXT_SWING` (`SharedDefines.h:441`).
+    pub const SPELL_ATTR0_ON_NEXT_SWING: u32 = 0x0000_0400;
     /// C++ `SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA` (`SharedDefines.h:717`).
     pub const SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA: u32 = 0x0800_0000;
     /// C++ `SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA`.
@@ -168,6 +172,8 @@ pub mod attributes {
     pub const SPELL_ATTR2_ALLOW_DEAD_TARGET: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT` (`SharedDefines.h:507`).
     pub const SPELL_ATTR2_IGNORE_LINE_OF_SIGHT: u32 = 0x0000_0004;
+    /// C++ `SPELL_ATTR2_AUTO_REPEAT` (`SharedDefines.h:510`).
+    pub const SPELL_ATTR2_AUTO_REPEAT: u32 = 0x0000_0020;
     /// C++ `SPELL_ATTR2_CHAIN_FROM_CASTER` (`SharedDefines.h:517`).
     pub const SPELL_ATTR2_CHAIN_FROM_CASTER: u32 = 0x0000_1000;
     /// C++ `SPELL_ATTR5_MELEE_CHAIN_TARGETING` (`SharedDefines.h:628`).

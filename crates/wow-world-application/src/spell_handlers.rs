@@ -407,6 +407,9 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
         } else if let Some(id) = spell_id {
             let _ = self.interrupt_current_channeled_spell_like_cpp(id);
         }
+        let _ = wow_world_spell::cancel_on_next_swing_melee_spell_on_hub_like_cpp(
+            &mut self.hub, self.spell_state, spell_id,
+        );
         if had_active {
             cancel_pending_spell_cast_request_like_cpp(&mut self.hub, self.spell_state);
         }
@@ -481,8 +484,9 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
                 "CancelAutoRepeatSpell parse failed: {error}"
             );
         }
-        // C++ interrupts CURRENT_AUTOREPEAT_SPELL. Rust does not yet represent
-        // a separate auto-repeat current-spell slot, so this remains silent.
+        let _ = wow_world_spell::cancel_auto_repeat_spell_on_hub_like_cpp(
+            &mut self.hub, self.spell_state, None,
+        );
     }
 
     /// Handle `CMSG_CANCEL_CHANNELLING` — player stops a channelled spell.

@@ -850,6 +850,13 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
                 }
             }
 
+            if attributes[0] & attributes::SPELL_ATTR0_USES_RANGED_SLOT != 0
+                && let Some((entry, false, _)) = crate::player_cast_session::equipped_slot_item_state_like_cpp(caster_player, wow_entities::EQUIPMENT_SLOT_RANGED)
+                && let Some(mod_range) = host.hub_ref().catalogs.items.stats_store.as_deref().and_then(|s| s.ranged_mod_range_like_cpp(entry))
+                && mod_range > 0.0
+            {
+                max_range *= mod_range * 0.01;
+            }
             max_range += range_mod;
 
             if range.flags != cast_prerequisites::SPELL_RANGE_MELEE && !strict {

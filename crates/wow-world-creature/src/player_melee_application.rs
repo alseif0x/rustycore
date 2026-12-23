@@ -142,6 +142,15 @@ pub(crate) fn take_canonical_player_attack_swings_with_block_like_cpp(
                     .is_some()
                 {
                     let _ = unit.finish_spell(wow_entities::CurrentSpellSlot::Melee);
+                    if let Some(melee) = unit
+                        .subsystems_mut()
+                        .spells
+                        .execution
+                        .pending_melee_spell
+                        .as_mut()
+                    {
+                        melee.ready_for_execution = true;
+                    }
                 } else {
                     let [min_damage, max_damage] = base_weapon_damage;
                     swings.push(represented_white_swing_damage_like_cpp(

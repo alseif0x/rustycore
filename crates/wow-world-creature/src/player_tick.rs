@@ -489,6 +489,19 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     let Some((damages, swing_error_update)) = swing_result else {
         return;
     };
+    if swing.extra_attack_count.is_none()
+        && let Some(melee) = player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .execution
+            .pending_melee_spell
+            .as_mut()
+        && melee.ready_for_execution
+        && melee.triggered_target_guid.is_none()
+    {
+        melee.triggered_target_guid = Some(swing.victim_guid);
+    }
 
     let mut command = wow_world_core::session::mailbox::ApplyPlayerMeleeResultLikeCppCommand {
         attacker_guid: attacker.player_guid,

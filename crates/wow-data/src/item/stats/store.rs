@@ -16,6 +16,7 @@ pub struct ItemStatsStore {
     socket_templates: HashMap<u32, ItemSocketTemplateEntry>,
     random_property_templates: HashMap<u32, ItemRandomPropertyTemplateEntry>,
     weapon_templates: HashMap<u32, ItemWeaponTemplateEntry>,
+    ranged_mod_ranges: HashMap<u32, f32>,
     table_hash_like_cpp: Option<u32>,
 }
 
@@ -131,6 +132,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -154,6 +156,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -206,6 +209,7 @@ impl ItemStatsStore {
             self.socket_templates.remove(&item_id);
             self.random_property_templates.remove(&item_id);
             self.weapon_templates.remove(&item_id);
+            self.ranged_mod_ranges.remove(&item_id);
         }
         Ok(self)
     }
@@ -261,6 +265,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -285,6 +290,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -310,6 +316,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -328,6 +335,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: weapon_templates.into_iter().collect(),
+            ranged_mod_ranges: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -353,6 +361,7 @@ impl ItemStatsStore {
         let mut socket_templates = HashMap::with_capacity(reader.total_count());
         let mut random_property_templates = HashMap::with_capacity(reader.total_count());
         let mut weapon_templates = HashMap::with_capacity(reader.total_count());
+        let mut ranged_mod_ranges = HashMap::new();
         let mut loaded = 0u32;
 
         for (id, idx) in reader.iter_records() {
@@ -371,6 +380,7 @@ impl ItemStatsStore {
             let mut duration_in_inventory_offset: usize = 0;
             let mut bag_family_offset: usize = 0;
             let mut start_quest_id_offset: usize = 0;
+            let mut item_range_offset: usize = 0;
             let mut stackable_offset: usize = 0;
             let mut max_count_offset: usize = 0;
             let mut lock_id_offset: usize = 0;
@@ -422,6 +432,9 @@ impl ItemStatsStore {
                 }
                 if fi == 10 {
                     start_quest_id_offset = pos;
+                }
+                if fi == 11 {
+                    item_range_offset = pos;
                 }
                 if fi == 14 {
                     stackable_offset = pos;
@@ -711,6 +724,12 @@ impl ItemStatsStore {
                     },
                 );
             }
+            if item_range_offset + 4 <= record.len() {
+                let item_range = read_f32(record, item_range_offset);
+                if item_range > 0.0 {
+                    ranged_mod_ranges.insert(id, item_range);
+                }
+            }
 
             // Extract C++ ItemSparseEntry::Resistances[7] (field 51).
             let mut resistances = [0i16; 7];
@@ -764,6 +783,7 @@ impl ItemStatsStore {
             socket_templates,
             random_property_templates,
             weapon_templates,
+            ranged_mod_ranges,
             table_hash_like_cpp: Some(reader.table_hash()),
         })
     }
@@ -833,6 +853,20 @@ impl ItemStatsStore {
     /// Return the C++ `ItemSparseEntry` weapon subset used by `_ApplyWeaponDamage`.
     pub fn weapon_template(&self, item_id: u32) -> Option<&ItemWeaponTemplateEntry> {
         self.weapon_templates.get(&item_id)
+    }
+
+    /// C++ `ItemTemplate::GetRangedModRange()` (`ItemSparseEntry::ItemRange`, field 11).
+    pub fn ranged_mod_range_like_cpp(&self, item_id: u32) -> Option<f32> {
+        self.ranged_mod_ranges.get(&item_id).copied()
+    }
+
+    /// Insert a synthetic `ItemRange` percentage (`100.0` = 1.0x) for tests.
+    pub fn with_ranged_mod_ranges_like_cpp(
+        mut self,
+        ranges: impl IntoIterator<Item = (u32, f32)>,
+    ) -> Self {
+        self.ranged_mod_ranges = ranges.into_iter().collect();
+        self
     }
 
     /// Number of items with stats.
