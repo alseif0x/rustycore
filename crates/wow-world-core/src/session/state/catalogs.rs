@@ -270,6 +270,9 @@ pub struct SessionCatalogs {
     pub talent_store: Option<Arc<TalentStore>>,
     pub num_talents_at_level_store: Option<Arc<NumTalentsAtLevelStore>>,
     pub power_type_store: Option<Arc<PowerTypeStore>>,
+    /// C++ `sCharTitlesStore` (`CharTitles.db2`) for `Player::RewardQuest` /
+    /// `HandlePlayerChoiceResponse` `ID -> MaskID` resolution (`Player.cpp:14783-14786, 25512-25535`).
+    pub char_titles_store: Option<Arc<wow_data::CharTitlesStore>>,
     pub cinematic_sequences_store: Option<Arc<CinematicSequencesStore>>,
     pub movie_store: Option<Arc<MovieStore>>,
     /// C++ `ObjectMgr::_sceneTemplateStore` (`scene_template`) for `SPELL_AURA_PLAY_SCENE`.
@@ -425,6 +428,7 @@ impl Default for SessionCatalogs {
             talent_store: None,
             num_talents_at_level_store: None,
             power_type_store: None,
+            char_titles_store: None,
             cinematic_sequences_store: None,
             movie_store: None,
             scene_template_store: None,

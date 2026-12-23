@@ -113,6 +113,15 @@ pub fn install_quest_pool_store_like_cpp(
     session.catalogs.quests.pool_store = Some(store);
 }
 
+/// Install the startup-loaded `CharTitles.db2` store onto `session` for
+/// `Player::RewardQuest` / `HandlePlayerChoiceResponse` `ID -> MaskID` lookup.
+pub fn install_char_titles_store_like_cpp(
+    session: &mut WorldSession,
+    store: std::sync::Arc<wow_data::CharTitlesStore>,
+) {
+    session.catalogs.char_titles_store = Some(store);
+}
+
 pub use player_choice::{
     handle_player_choice_response_for_session_like_cpp,
     install_global_player_choice_store_like_cpp, install_player_choice_store_like_cpp,

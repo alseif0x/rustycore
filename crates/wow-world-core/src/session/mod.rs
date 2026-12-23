@@ -322,6 +322,11 @@ pub use conversation_scripts::{
     ConversationScriptHandlerLikeCpp, ConversationScriptRegistryLikeCpp,
     global_conversation_script_registry_like_cpp,
 };
+mod quest_smart_ai_hook;
+pub use quest_smart_ai_hook::{
+    QuestSmartAiDispatchHookLikeCpp, dispatch_quest_smart_ai_hook_like_cpp,
+    register_quest_smart_ai_dispatch_hook_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

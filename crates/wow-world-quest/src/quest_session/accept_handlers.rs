@@ -150,6 +150,18 @@ pub async fn handle_quest_giver_accept_quest_with_generator_like_cpp<
     // is `Player::RewardQuest`'s "quest completed" message, which the reward path
     // above already sends when the accept completes and rewards the quest.
     host.close_gossip_like_cpp();
+
+    // C++ `Player::AddQuestAndCheckCompletion` (`Player.cpp:14256-14295`):
+    // invoke `Creature::AI()->OnQuestAccept` / `GameObject::AI()->OnQuestAccept`
+    // (`SMART_EVENT_ACCEPTED_QUEST = 19`) once the accept is durable.
+    if accept_durable && (guid.is_creature() || guid.is_game_object()) {
+        wow_world_core::session::dispatch_quest_smart_ai_hook_like_cpp(
+            host.core(),
+            guid,
+            quest_id,
+            None,
+        );
+    }
 }
 
 pub async fn handle_quest_confirm_accept_with_generator_like_cpp<

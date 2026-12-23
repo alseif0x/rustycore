@@ -32,6 +32,9 @@ static LIVE_CREATURE_TEXT_CATALOGS: OnceLock<Arc<CreatureTextCatalogsLikeCpp>> =
 /// `OnGameEvent` hooks across canonical maps.
 pub fn register_live_creature_text_catalogs_like_cpp(catalogs: Arc<CreatureTextCatalogsLikeCpp>) {
     let _ = LIVE_CREATURE_TEXT_CATALOGS.set(catalogs);
+    wow_world_core::session::register_quest_smart_ai_dispatch_hook_like_cpp(
+        crate::smart_script_quest::dispatch_quest_smart_ai_from_session_core_hook_like_cpp,
+    );
 }
 
 /// Read the startup-registered `CreatureTextCatalogsLikeCpp`, if installed.

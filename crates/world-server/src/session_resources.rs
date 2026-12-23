@@ -298,6 +298,7 @@ pub(super) struct SessionProgressionCapabilitiesLikeCpp {
     pub(super) quest_money_reward_store: Arc<wow_data::progression_rewards::QuestMoneyRewardStore>,
     pub(super) quest_store: Arc<wow_data::quest::QuestStore>,
     pub(super) quest_pool_store: Arc<wow_data::quest::QuestPoolStoreLikeCpp>,
+    pub(super) char_titles_store: Arc<wow_data::CharTitlesStore>,
     pub(super) quest_v2_store: Arc<wow_data::progression_rewards::QuestV2Store>,
     pub(super) quest_info_store: Arc<wow_data::progression_rewards::QuestInfoStore>,
     pub(super) quest_package_item_store: Arc<wow_data::progression_rewards::QuestPackageItemStore>,
@@ -570,6 +571,7 @@ impl SessionProgressionCapabilitiesLikeCpp {
         session.set_quest_money_reward_store(Arc::clone(&self.quest_money_reward_store));
         session.set_quest_store(Arc::clone(&self.quest_store));
         wow_world::install_quest_pool_store_like_cpp(session, Arc::clone(&self.quest_pool_store));
+        wow_world::install_char_titles_store_like_cpp(session, Arc::clone(&self.char_titles_store));
         session.set_quest_v2_store(Arc::clone(&self.quest_v2_store));
         session.set_quest_info_store(Arc::clone(&self.quest_info_store));
         session.set_quest_package_item_store(Arc::clone(&self.quest_package_item_store));

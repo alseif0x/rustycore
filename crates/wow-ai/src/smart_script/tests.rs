@@ -743,3 +743,99 @@ fn on_spell_click_respects_handled_gate_repeatability_not_repeatable_and_phase()
         }
     ));
 }
+
+#[test]
+fn accepted_quest_and_reward_quest_filter_cooldown_and_repeat_like_cpp() {
+    // Event 0: SMART_EVENT_ACCEPTED_QUEST for quest 1001, cooldown 5000..5000 -> Talk(1).
+    let mut ev_accept_specific = row(
+        901,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::AcceptedQuest,
+        SmartActionType::Talk,
+    );
+    ev_accept_specific.event_params[0] = 1001;
+    ev_accept_specific.event_params[1] = 5_000;
+    ev_accept_specific.event_params[2] = 5_000;
+    ev_accept_specific.action_params[0] = 1;
+    // Event 1: SMART_EVENT_ACCEPTED_QUEST wildcard (0 = any), no cooldown -> SetData(1, 7).
+    let mut ev_accept_any = row(
+        901,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::AcceptedQuest,
+        SmartActionType::SetData,
+    );
+    ev_accept_any.event_params[0] = 0;
+    ev_accept_any.action_params[0] = 1;
+    ev_accept_any.action_params[1] = 7;
+    // Event 2: SMART_EVENT_REWARD_QUEST for quest 1001, NOT_REPEATABLE -> Talk(2).
+    let mut ev_reward_once = row(
+        901,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::RewardQuest,
+        SmartActionType::Talk,
+    );
+    ev_reward_once.event_params[0] = 1001;
+    ev_reward_once.event_flags = smart_event_flags::NOT_REPEATABLE;
+    ev_reward_once.action_params[0] = 2;
+    // Event 3: SMART_EVENT_REWARD_QUEST for quest 1001, repeatable (cooldown 0) -> SetData(2, 9).
+    let mut ev_reward_repeat = row(
+        901,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::RewardQuest,
+        SmartActionType::SetData,
+    );
+    ev_reward_repeat.event_params[0] = 1001;
+    ev_reward_repeat.action_params[0] = 2;
+    ev_reward_repeat.action_params[1] = 9;
+
+    let store = SmartScriptStore::from_rows(vec![
+        ev_accept_specific,
+        ev_accept_any,
+        ev_reward_once,
+        ev_reward_repeat,
+    ]);
+
+    let mut rt = SmartScriptRuntime::new(store.get_script(901, SmartScriptType::Creature), 13);
+    let player = ObjectGuid::create_player(1, 901);
+    let ctx = SmartEventContext::default();
+
+    // Unmatched quest 2002 only triggers the wildcard event (event 1).
+    let unmatched = rt.on_accepted_quest_like_cpp(player, 2002, &ctx, Some(&store));
+    assert_eq!(unmatched.len(), 1);
+    assert!(matches!(unmatched[0], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+
+    // Matched quest 1001 triggers both event 0 (now on 5000ms cooldown) and wildcard event 1.
+    let first = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
+    assert_eq!(first.len(), 2);
+    assert!(matches!(first[0], SmartActionOutput::Talk { group_id: 1, .. }));
+    assert!(matches!(first[1], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+
+    // Immediately re-firing quest 1001: event 0 is suppressed by 5000ms cooldown; event 1 repeats.
+    let during_cd = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
+    assert_eq!(during_cd.len(), 1);
+    assert!(matches!(during_cd[0], SmartActionOutput::SetData { field: 1, data: 7, .. }));
+
+    // Advance 5000ms via on_update -> event 0 cooldown expires and fires again!
+    let _ = rt.on_update(5_000, &ctx, Some(&store));
+    let after_cd = rt.on_accepted_quest_like_cpp(player, 1001, &ctx, Some(&store));
+    assert_eq!(after_cd.len(), 2);
+    assert!(matches!(after_cd[0], SmartActionOutput::Talk { group_id: 1, .. }));
+
+    // RewardQuest on unmatched quest 2002 triggers nothing.
+    assert!(rt.on_reward_quest_like_cpp(player, 2002, 0, &ctx, Some(&store)).is_empty());
+
+    // RewardQuest on 1001 triggers both NOT_REPEATABLE Talk(2) and repeatable SetData(2, 9).
+    let rew1 = rt.on_reward_quest_like_cpp(player, 1001, 55, &ctx, Some(&store));
+    assert_eq!(rew1.len(), 2);
+    assert!(matches!(rew1[0], SmartActionOutput::Talk { group_id: 2, .. }));
+    assert!(matches!(rew1[1], SmartActionOutput::SetData { field: 2, data: 9, .. }));
+
+    // Second RewardQuest on 1001 repeats only SetData(2, 9); Talk(2) stays run_once.
+    let rew2 = rt.on_reward_quest_like_cpp(player, 1001, 55, &ctx, Some(&store));
+    assert_eq!(rew2.len(), 1);
+    assert!(matches!(rew2[0], SmartActionOutput::SetData { field: 2, data: 9, .. }));
+}

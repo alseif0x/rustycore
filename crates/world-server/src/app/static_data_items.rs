@@ -29,6 +29,7 @@ pub(super) struct StaticDataItemsLikeCpp {
     pub battlemaster_list_store: Arc<wow_data::Db2IdStore>,
     pub battlemaster_list_typed_store: Arc<wow_data::BattlemasterListStore>,
     pub char_titles_store: Arc<wow_data::Db2IdStore>,
+    pub char_titles_typed_store: Arc<wow_data::CharTitlesStore>,
     pub battle_pet_species_store: Arc<wow_data::Db2IdStore>,
     pub scenario_step_store: Arc<wow_data::Db2IdStore>,
     pub scene_script_package_store: Arc<wow_data::Db2IdStore>,
@@ -334,6 +335,8 @@ pub(super) async fn load_like_cpp(
     }
     let battlemaster_list_typed_store = wow_data::BattlemasterListStore::install_global_live_store_like_cpp(Arc::new(battlemaster_list_typed_store));
     let char_titles_store = load_db2_id!(d, l, "CharTitles.db2");
+    let char_titles_typed_store =
+        load_db2_arc!(wow_data::CharTitlesStore, d, l, "CharTitles.db2", "character titles");
     let battle_pet_species_store = load_db2_id!(d, l, "BattlePetSpecies.db2");
     let scenario_step_store = load_db2_id!(d, l, "ScenarioStep.db2");
     let scene_script_package_store = load_db2_id!(d, l, "SceneScriptPackage.db2");
@@ -893,6 +896,7 @@ pub(super) async fn load_like_cpp(
         battlemaster_list_store,
         battlemaster_list_typed_store,
         char_titles_store,
+        char_titles_typed_store,
         battle_pet_species_store,
         scenario_step_store,
         scene_script_package_store,

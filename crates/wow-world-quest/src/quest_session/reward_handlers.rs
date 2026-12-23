@@ -375,6 +375,18 @@ pub async fn handle_quest_giver_choose_reward_with_generator_like_cpp<
                 }
             }
         }
+
+        // C++ `Player::RewardQuest` (`Player.cpp:14906-14909`): invoke
+        // `Creature::AI()->OnQuestReward` / `GameObject::AI()->OnQuestReward`
+        // (`SMART_EVENT_REWARD_QUEST = 20`) after next-quest offer.
+        if guid.is_creature() || guid.is_game_object() {
+            wow_world_core::session::dispatch_quest_smart_ai_hook_like_cpp(
+                host.core(),
+                guid,
+                quest_id,
+                Some(choice.item_id),
+            );
+        }
     }
 }
 

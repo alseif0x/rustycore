@@ -131,6 +131,7 @@ mod smart_script_follow_and_scenes;
 mod smart_script_game_event;
 mod smart_script_go_and_world_actions;
 mod smart_script_pending_casts;
+mod smart_script_quest;
 mod smart_script_runtime;
 mod smart_script_spellclick;
 mod smart_script_summon;
@@ -145,6 +146,10 @@ pub use creature_text_catalogs::{
 pub use smart_script_game_event::{
     GameEventSmartAiDispatchSummaryLikeCpp, dispatch_game_event_smart_ai_scripts_like_cpp,
     live_creature_text_catalogs_like_cpp, register_live_creature_text_catalogs_like_cpp,
+};
+pub use smart_script_quest::{
+    QuestSmartAiDispatchSummaryLikeCpp, dispatch_quest_smart_ai_from_session_core_like_cpp,
+    dispatch_quest_smart_ai_like_cpp,
 };
 pub use smart_script_spellclick::{
     SpellClickSmartAiDispatchSummaryLikeCpp,

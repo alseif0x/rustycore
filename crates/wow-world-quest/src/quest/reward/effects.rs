@@ -36,26 +36,39 @@ impl QuestRewardCx<'_> {
         quest: &wow_data::quest::QuestTemplate,
     ) {
         if quest.reward_title_id != 0 {
-            if self
-                .player
-                .apply_quest_reward_title_like_cpp(quest.reward_title_id)
+            // C++ `Player::RewardQuest` (`Player.cpp:14783-14786`) looks up
+            // `sCharTitlesStore.LookupEntry(quest->GetRewTitle())` and calls
+            // `Player::SetTitle(titleEntry)` using `titleEntry->MaskID` (`Player.cpp:25512-25535`).
+            // When `CharTitles.db2` is absent in minimal unit tests, fall back to
+            // the raw reward_title_id so existing fixture tests remain compatible.
+            let (resolved_mask_id, _lookup_unrepresented) =
+                if let Some(titles) = self.catalogs.char_titles_store.as_deref() {
+                    (
+                        titles.mask_id_for_title_like_cpp(quest.reward_title_id),
+                        false,
+                    )
+                } else {
+                    (Some(quest.reward_title_id), true)
+                };
+            if let Some(mask_id) = resolved_mask_id
+                && self.player.apply_quest_reward_title_like_cpp(mask_id)
             {
-                let _ =
-                    self.send_packet_like_cpp(&wow_packet::packets::character::TitleEarnedPkt {
-                        index: quest.reward_title_id,
-                    });
+                let _ = self.send_packet_like_cpp(
+                    &wow_packet::packets::character::TitleEarnedPkt { index: mask_id },
+                );
             }
-        }
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer && quest.reward_title_id != 0 {
-            self.quest_state.fixture_record_quest_reward_title_like_cpp(
-                super::super::RepresentedQuestRewardTitleLikeCpp {
-                    quest_id: quest.id,
-                    title_id: quest.reward_title_id,
-                    char_title_lookup_unrepresented: true,
-                    set_title_runtime_unrepresented: true,
-                },
-            );
+            #[cfg(any(test, feature = "test-fixtures"))]
+            if self.world_test_consumer {
+                self.quest_state.fixture_record_quest_reward_title_like_cpp(
+                    super::super::RepresentedQuestRewardTitleLikeCpp {
+                        quest_id: quest.id,
+                        title_id: quest.reward_title_id,
+                        char_title_lookup_unrepresented: _lookup_unrepresented,
+                        set_title_runtime_unrepresented: _lookup_unrepresented
+                            || self.player.owner_handle_absent_like_cpp(),
+                    },
+                );
+            }
         }
 
         if quest.reward_skill_points == 0 {

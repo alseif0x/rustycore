@@ -492,25 +492,67 @@ impl Wdc4Reader {
         ((hi << 32) | lo) as i64
     }
 
-    /// Read a non-localized string field from a record index.
+    /// Read a string field from a record index (`DB2FileLoaderRegularImpl::RecordGetString`,
+    /// `DB2FileLoader.cpp:793-799`).
+    ///
+    /// In regular (non-offset-map) WDC4 files, each string field holds a byte offset
+    /// relative to the field's own position inside the concatenated `[records][string_tables]`
+    /// buffer (`record + fieldOffset + stringOffset`).
     pub fn get_field_string(&self, record_idx: usize, field: usize) -> String {
-        let offset = self.get_field_u32(record_idx, field) as usize;
+        let raw_offset = self.get_field_u32(record_idx, field) as usize;
+        if raw_offset == 0 {
+            return String::new();
+        }
+        let has_offset_map = (self.header.flags & 0x01) != 0;
+        if !has_offset_map {
+            let Some(info) = self.field_info.get(field) else {
+                return String::new();
+            };
+            let record_start = if let Some(&off) = self.record_offsets.get(record_idx) {
+                off
+            } else {
+                record_idx * self.header.record_size as usize
+            };
+            let field_byte_offset = (info.field_offset_bits / 8) as usize;
+            let Some(combined_pos) = record_start
+                .checked_add(field_byte_offset)
+                .and_then(|pos| pos.checked_add(raw_offset))
+            else {
+                return String::new();
+            };
+            let Some(mut table_offset) = combined_pos.checked_sub(self.record_data.len()) else {
+                return String::new();
+            };
+            for table in &self.string_tables {
+                if table_offset < table.len() {
+                    let end = table[table_offset..]
+                        .iter()
+                        .position(|byte| *byte == 0)
+                        .map(|pos| table_offset + pos)
+                        .unwrap_or(table.len());
+                    return String::from_utf8_lossy(&table[table_offset..end]).into_owned();
+                }
+                table_offset -= table.len();
+            }
+            return String::new();
+        }
+
         let Some(Some(table_idx)) = self.record_string_table_indices.get(record_idx) else {
             return String::new();
         };
         let Some(table) = self.string_tables.get(*table_idx) else {
             return String::new();
         };
-        if offset >= table.len() {
+        if raw_offset >= table.len() {
             return String::new();
         }
 
-        let end = table[offset..]
+        let end = table[raw_offset..]
             .iter()
             .position(|byte| *byte == 0)
-            .map(|pos| offset + pos)
+            .map(|pos| raw_offset + pos)
             .unwrap_or(table.len());
-        String::from_utf8_lossy(&table[offset..end]).into_owned()
+        String::from_utf8_lossy(&table[raw_offset..end]).into_owned()
     }
 
     /// Read an element from an array field.
