@@ -97,6 +97,8 @@ mod selected_creation;
 mod selected_effects;
 mod summon_and_world_effects;
 mod target_resolution;
+mod unit_area_aura_targets;
+mod unit_area_aura_tick;
 pub use summon_and_world_effects::{
     RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
     lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
@@ -153,6 +155,10 @@ pub struct ServerNormalPreGoPlanLikeCpp {
 pub use cast_prerequisites::*;
 pub use cast_state::*;
 pub use channel_and_missile::*;
+pub use unit_area_aura_tick::{
+    is_paladin_specific_aura_like_cpp, teardown_player_owned_unit_area_auras_like_cpp,
+    tick_player_owned_unit_area_auras_like_cpp,
+};
 pub use checks::*;
 pub use completion::execute_quest_reward_spells_like_cpp;
 pub use destinations::*;

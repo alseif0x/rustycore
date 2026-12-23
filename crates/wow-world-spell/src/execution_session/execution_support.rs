@@ -311,6 +311,9 @@ pub(super) fn classify_spell_effect_route_like_cpp(
     {
         return SpellEffectExecutionRouteLikeCpp::SourceInert;
     }
+    if effect_types::is_unit_area_aura_effect_like_cpp(effect_type) {
+        return SpellEffectExecutionRouteLikeCpp::ApplyAura;
+    }
     if effect_type != effect_types::SPELL_EFFECT_APPLY_AURA {
         return SpellEffectExecutionRouteLikeCpp::Unavailable;
     }

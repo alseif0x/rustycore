@@ -277,6 +277,13 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
+        delivered += crate::creature_area_aura_tick::tick_creature_owned_unit_area_auras_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            phases.admitted_diff_ms,
+        );
     }
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);

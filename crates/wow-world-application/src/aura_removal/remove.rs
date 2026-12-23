@@ -106,6 +106,13 @@ impl AuraRemovalCxLikeCpp<'_> {
                 removed.aura.difficulty_id,
             );
         });
+        // C++ `Aura::Remove` for unit-owned area auras: strip applied targets on cancel/expire.
+        let _ = self
+            .player
+            .strip_owned_unit_area_aura_targets_on_removal_like_cpp(
+                removed.aura.spell_id,
+                removed.aura.caster_guid,
+            );
         // C++ `AuraEffect::HandlePlayScene` removal (`SpellAuraEffects.cpp:6121-6122`):
         // emit `SMSG_CANCEL_SCENE` after `SMSG_AURA_UPDATE`.
         self.remove_play_scene_phase_like_cpp(

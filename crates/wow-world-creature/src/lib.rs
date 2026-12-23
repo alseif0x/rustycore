@@ -106,6 +106,7 @@ pub use player_melee_application::{
 };
 mod admitted_creature_execution;
 mod creature_aggro_tick;
+mod creature_area_aura_tick;
 mod creature_cc_movement;
 mod creature_combat_commit;
 mod creature_lifecycle_tick;
@@ -149,6 +150,10 @@ mod smart_script_triggers;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
+pub use creature_area_aura_tick::{
+    tick_creature_owned_unit_area_auras_on_maps_like_cpp,
+    tick_creature_owned_unit_area_auras_with_factions_like_cpp,
+};
 pub use creature_text_catalogs::{
     CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,
     EventTriggerScriptHookLikeCpp, PostLifecycleTalksHookLikeCpp,
