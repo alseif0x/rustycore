@@ -222,8 +222,14 @@ pub mod attributes {
     /// C++ `SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE` (`SharedDefines.h:675`): an
     /// absorb that `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` cannot reduce.
     pub const SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE: u32 = 0x0040_0000;
+    /// C++ `SPELL_ATTR1_DISPEL_ALL_STACKS` (`SharedDefines.h:498`): a single
+    /// dispel/spellsteal roll strips every stack/charge of this aura at once.
+    pub const SPELL_ATTR1_DISPEL_ALL_STACKS: u32 = 0x4000_0000;
     /// C++ `SPELL_ATTR7_ALLOW_SPELL_REFLECTION` (`SharedDefines.h:690`).
     pub const SPELL_ATTR7_ALLOW_SPELL_REFLECTION: u32 = 0x0000_0001;
+    /// C++ `SPELL_ATTR7_DISPEL_REMOVES_CHARGES` (`SharedDefines.h:700`):
+    /// dispel/spellsteal removes charges rather than stacks.
+    pub const SPELL_ATTR7_DISPEL_REMOVES_CHARGES: u32 = 0x0000_0400;
     /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
     pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
     /// C++ `SPELL_ATTR7_NO_ATTACK_MISS` (`SharedDefines.h:715`).

@@ -21,21 +21,18 @@
 use tracing::debug;
 use wow_constants::PowerType;
 use wow_core::{ObjectGuid, Position};
-use wow_data::spell::{attributes, dispel_types, spell_effect_types};
-use wow_entities::{AuraCastProvenanceLikeCpp, SpellCastMetadata};
+use wow_data::spell::spell_effect_types;
 use wow_packet::ServerPacket;
-use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate};
 use wow_packet::packets::movement::{
     MonsterMove, MonsterSplineJumpExtraData, MoveUpdateTeleport, MovementInfo,
     MovementMonsterSpline, MovementSpline,
 };
 use wow_packet::packets::quest::{QuestGiverQuestFailed, QuestUpdateFailedTimer};
-use wow_packet::packets::spell::{SpellDispellData, SpellDispellLogPkt, SpellTargetData};
+use wow_packet::packets::spell::SpellTargetData;
 use wow_packet::packets::talent::{RespecWipeConfirm, SPEC_RESET_TALENTS_LIKE_CPP};
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
 use super::SpellExecutionHostLikeCpp;
-use super::cast_state::publish_player_cast_frame_like_cpp;
 use super::class_effects::{
     MOVEMENT_GRAVITY_LIKE_CPP, SPLINE_FLAG_PARABOLIC_LIKE_CPP, next_spline_id,
     read_unit_pos_and_radius, relocate_unit_on_current_map,
@@ -52,6 +49,7 @@ const QUEST_STATUS_FAILED_LIKE_CPP: u8 = 5;
 /// C++ `QUEST_STATE_FAIL` (`QuestDef.h`).
 const QUEST_STATE_FAIL_LIKE_CPP: u32 = 0x0002;
 /// C++ Spellsteal maximum stolen aura duration (`2 * MINUTE * IN_MILLISECONDS`, `SpellAuras.cpp`).
+#[cfg(test)]
 const MAX_STOLEN_AURA_DURATION_MS_LIKE_CPP: u32 = 120_000;
 
 /// Returns `true` when `effect_type` is dispatched by this Wave P2.11 module.
@@ -101,6 +99,7 @@ pub(crate) fn calculate_pull_speed_z_like_cpp(
 }
 
 /// C++ Spellsteal caps stolen buff duration to at most 2 minutes (`120_000` ms).
+#[cfg(test)]
 pub(crate) fn cap_stolen_aura_duration_ms_like_cpp(raw_duration_ms: u32) -> u32 {
     if raw_duration_ms == 0 {
         MAX_STOLEN_AURA_DURATION_MS_LIKE_CPP
@@ -126,7 +125,8 @@ pub(super) async fn dispatch_batch2_effect_like_cpp<H: SpellExecutionHostLikeCpp
     effect_target_data: &SpellTargetData,
     fallback_target_data: &SpellTargetData,
     difficulty_id: u8,
-) -> Result<(), &'static str> {
+) -> Result<bool, &'static str> {
+    let mut did_dispel = false;
     match effect_type {
         spell_effect_types::SPELL_EFFECT_TELEPORT_UNITS_FACE_CASTER => {
             apply_teleport_units_face_caster_like_cpp(
@@ -164,7 +164,7 @@ pub(super) async fn dispatch_batch2_effect_like_cpp<H: SpellExecutionHostLikeCpp
             );
         }
         spell_effect_types::SPELL_EFFECT_STEAL_BENEFICIAL_BUFF => {
-            apply_steal_beneficial_buff_effect_like_cpp(
+            did_dispel |= crate::apply_steal_beneficial_buff_effect_like_cpp(
                 host,
                 spell_id,
                 caster_guid,
@@ -173,7 +173,7 @@ pub(super) async fn dispatch_batch2_effect_like_cpp<H: SpellExecutionHostLikeCpp
                 misc_value_1,
                 base_points,
                 difficulty_id,
-            );
+            ) > 0;
         }
         spell_effect_types::SPELL_EFFECT_UNLEARN_SPECIALIZATION => {
             if target_guid == player_guid && trigger_spell > 0 {
@@ -191,7 +191,7 @@ pub(super) async fn dispatch_batch2_effect_like_cpp<H: SpellExecutionHostLikeCpp
         }
         _ => {}
     }
-    Ok(())
+    Ok(did_dispel)
 }
 
 /// `SPELL_EFFECT_TELEPORT_UNITS_FACE_CASTER` (`43`, `SpellEffects.cpp:2274-2287`).
@@ -376,171 +376,6 @@ fn apply_pull_towards_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     };
     host.send_packet(&pkt);
     host.broadcast_creature_packet_to_visible_set_like_cpp(target_guid, pkt.to_bytes());
-}
-
-/// `SPELL_EFFECT_STEAL_BENEFICIAL_BUFF` (`126`, `SpellEffects.cpp:4652-4764`).
-#[allow(clippy::too_many_arguments)]
-fn apply_steal_beneficial_buff_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    steal_spell_id: i32,
-    caster_guid: ObjectGuid,
-    target_guid: ObjectGuid,
-    player_guid: ObjectGuid,
-    dispel_type_raw: i32,
-    max_count: i32,
-    difficulty_id: u8,
-) {
-    if target_guid.is_empty() || target_guid == caster_guid || !target_guid.is_creature() {
-        return;
-    }
-    let Ok(dispel_type) = u32::try_from(dispel_type_raw) else {
-        return;
-    };
-    let dispel_mask = dispel_types::dispel_mask_for_type_like_cpp(dispel_type);
-    if dispel_mask == 0 {
-        return;
-    }
-    let count_limit = usize::try_from(max_count.max(1)).unwrap_or(1);
-    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
-        return;
-    };
-    let difficulty_store = host.hub_ref().catalogs.difficulty_store().cloned();
-
-    let tracked_for_target: Vec<wow_world_entities::RepresentedCreatureAuraLikeCpp> = host
-        .split_world_entities_ref()
-        .0
-        .active_represented_creature_auras_like_cpp()
-        .into_iter()
-        .filter(|a| a.target_guid == target_guid)
-        .collect();
-
-    let mut stolen_entries: Vec<SpellDispellData> = Vec::new();
-    let mut stolen_spells: Vec<(i32, u32, u32)> = Vec::new();
-    let mut removed_slots: Vec<u8> = Vec::new();
-
-    for tracked in tracked_for_target {
-        if stolen_entries.len() >= count_limit {
-            break;
-        }
-        if spell_store.is_passive_like_cpp(tracked.spell_id) {
-            continue;
-        }
-        let Some(info) = spell_store.get(tracked.spell_id) else {
-            continue;
-        };
-        let cannot_be_stolen = spell_store
-            .misc_attributes_for_difficulty_like_cpp(
-                tracked.spell_id,
-                difficulty_id,
-                difficulty_store.as_deref(),
-            )
-            .is_some_and(|attrs| (attrs[4] & attributes::SPELL_ATTR4_CANNOT_BE_STOLEN) != 0);
-        if !wow_data::represented_spell_is_positive_like_cpp(info) || cannot_be_stolen {
-            continue;
-        }
-        let aura_dispel = spell_store.dispel_type_for_difficulty_like_cpp(
-            tracked.spell_id,
-            difficulty_id,
-            difficulty_store.as_deref(),
-        );
-        if aura_dispel == 0 || (dispel_mask & (1u32 << aura_dispel)) == 0 {
-            continue;
-        }
-        let removed = host
-            .core_mut()
-            .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
-                let auras = &mut creature.unit_mut().subsystems_mut().auras;
-                if auras.is_immuned_to_dispel_type_like_cpp(aura_dispel) {
-                    return false;
-                }
-                let spell_u32 = u32::try_from(tracked.spell_id).unwrap_or(0);
-                let mut did_remove = false;
-                for effect_index in 0..u32::BITS {
-                    let bit = 1u32 << effect_index;
-                    if tracked.effect_mask & bit == 0 {
-                        continue;
-                    }
-                    let applied = wow_entities::AppliedAuraRef::new(
-                        spell_u32,
-                        tracked.caster_guid,
-                        tracked.slot,
-                        bit,
-                    );
-                    did_remove |= auras.unapply_aura(applied, 0);
-                }
-                let _ = auras.clear_visible(tracked.slot);
-                did_remove
-            })
-            .unwrap_or(false);
-        if removed {
-            host.split_world_entities_mut()
-                .0
-                .remove_represented_creature_aura_slot_like_cpp(target_guid, tracked.slot);
-            removed_slots.push(tracked.slot);
-            stolen_entries.push(SpellDispellData {
-                spell_id: tracked.spell_id,
-                harmful: false,
-                rolled: None,
-                needed: None,
-            });
-            let elapsed_ms =
-                u32::try_from(tracked.applied_at.elapsed().as_millis()).unwrap_or(u32::MAX);
-            let remaining_ms = tracked.duration_ms.saturating_sub(elapsed_ms);
-            let duration_ms = cap_stolen_aura_duration_ms_like_cpp(remaining_ms);
-            stolen_spells.push((tracked.spell_id, tracked.effect_mask.max(1), duration_ms));
-        }
-    }
-
-    for slot in removed_slots {
-        let aura_pkt = AuraUpdate {
-            unit_guid: target_guid,
-            update_all: false,
-            auras: vec![AuraInfoLikeCpp {
-                slot,
-                aura_data: None,
-            }],
-        };
-        host.send_packet(&aura_pkt);
-        host.broadcast_creature_packet_to_visible_set_like_cpp(target_guid, aura_pkt.to_bytes());
-    }
-
-    if stolen_entries.is_empty() {
-        return;
-    }
-
-    if caster_guid == player_guid {
-        for (stolen_spell_id, effect_mask, duration_ms) in stolen_spells {
-            let _ = host.apply_aura_with_effect_mask_and_provenance_like_cpp(
-                stolen_spell_id,
-                caster_guid,
-                duration_ms,
-                0x13, // Positive + Cancelable + Duration
-                effect_mask,
-                AuraCastProvenanceLikeCpp::default(),
-                true,
-            );
-        }
-    }
-
-    let pkt = SpellDispellLogPkt {
-        is_steal: true,
-        is_break: false,
-        target_guid,
-        caster_guid,
-        dispelled_by_spell_id: steal_spell_id,
-        data: stolen_entries,
-    };
-    let revision = host.core().player_handle_like_cpp.and_then(|handle| {
-        let manager = host.core().canonical_map_manager.as_ref()?.lock().ok()?;
-        manager
-            .player_active_residence_revision_like_cpp(handle)
-            .map(|(_, rev)| rev)
-    });
-    let meta = SpellCastMetadata {
-        prepared_residence_revision: revision,
-        ..Default::default()
-    };
-    publish_player_cast_frame_like_cpp(host, meta, pkt.to_bytes());
 }
 
 /// `SPELL_EFFECT_CLEAR_QUEST` (`139`, `SpellEffects.cpp:4026-4084`).

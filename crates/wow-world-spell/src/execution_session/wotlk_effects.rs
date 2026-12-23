@@ -147,44 +147,8 @@ pub(super) fn apply_dispel_mechanic_effect_like_cpp<H: SpellExecutionHostLikeCpp
     mechanic: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
-) {
-    let Ok(mechanic_u32) = u32::try_from(mechanic) else {
-        return;
-    };
-    if mechanic_u32 == 0 || mechanic_u32 >= 64 {
-        return;
-    }
-    let mechanic_bit = 1u64 << mechanic_u32;
-    if target_guid != player_guid {
-        return;
-    }
-    let spell_store = host.hub_ref().catalogs.spell_store().cloned();
-    let slots: Vec<u8> = host
-        .hub_ref()
-        .resolved_player_visible_auras_like_cpp()
-        .map(|auras| {
-            auras
-                .values()
-                .filter(|aura| {
-                    spell_store.as_deref().is_some_and(|store| {
-                        store
-                            .get(aura.spell_id)
-                            .is_some_and(|info| {
-                                info.effects().iter().any(|eff| {
-                                    u32::try_from(eff.effect_mechanic)
-                                        .ok()
-                                        .is_some_and(|m| m < 64 && ((1u64 << m) & mechanic_bit) != 0)
-                                })
-                            })
-                    })
-                })
-                .map(|aura| aura.slot)
-                .collect()
-        })
-        .unwrap_or_default();
-    for slot in slots {
-        let _ = host.remove_aura(slot);
-    }
+) -> usize {
+    crate::apply_dispel_mechanic_effect_like_cpp(host, mechanic, target_guid, player_guid)
 }
 
 /// `SPELL_EFFECT_DESTROY_ALL_TOTEMS` (`110`, `SpellEffects.cpp:4271-4306`).

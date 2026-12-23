@@ -29,7 +29,7 @@ pub(super) struct DirectSpellEffectsContextLikeCpp<'a> {
 pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLikeCpp>(
     host: &'a mut H,
     ctx: DirectSpellEffectsContextLikeCpp<'a>,
-) -> Pin<Box<dyn Future<Output = Result<(u32, u32), &'static str>> + Send + 'a>> {
+) -> Pin<Box<dyn Future<Output = Result<(u32, u32, bool), &'static str>> + Send + 'a>> {
     // Type-erase the direct-effect phase future so deep callers (such as
     // world-server session finalization) stay well within rustc's default
     // coroutine layout recursion depth.
@@ -82,6 +82,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             .clear_represented_spell_execute_log_effects_like_cpp();
         let mut proc_damage_dealt: u32 = 0;
         let mut proc_heal_dealt: u32 = 0;
+        let mut proc_did_dispel = false;
         let last_weapon_damage_effect_index = direct_spell_effects_like_cpp
             .iter()
             .filter(|(eff, ..)| super::class_effects::is_weapon_damage_effect_like_cpp(*eff))
@@ -113,7 +114,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             if resolved_multi_targets.effect_is_multi_target(direct_effect_index) {
                 let targets =
                     resolved_multi_targets.targets_for_effect(direct_effect_index, target_guid);
-                let (d, h) = super::multi_target_dispatch::execute_multi_target_direct_effect_like_cpp(
+                let (d, h, disp) = super::multi_target_dispatch::execute_multi_target_direct_effect_like_cpp(
                     host, item_guid_generator, creature_spawn_catalogs, spell_info, spell_id,
                     spell_difficulty_id, cast_id, spell_visual_id, caster_guid,
                     direct_effect_type, direct_effect_index, direct_effect_base_points,
@@ -123,6 +124,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 ).await?;
                 proc_damage_dealt = proc_damage_dealt.saturating_add(d);
                 proc_heal_dealt = proc_heal_dealt.saturating_add(h);
+                proc_did_dispel |= disp;
                 continue;
             }
             match direct_effect_type {
@@ -145,20 +147,12 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 }
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DISPEL => {
-                let dispel_target = if target_guid.is_empty() {
-                    player_guid
-                } else {
-                    target_guid
-                };
-                let _ = crate::apply_dispel_effect_like_cpp(
-                    host,
-                    spell_id,
-                    caster_guid,
-                    dispel_target,
-                    u32::try_from(direct_effect_misc_value_1).unwrap_or(0),
-                    direct_effect_base_points,
-                    spell_difficulty_id,
-                );
+                let dispel_target = if target_guid.is_empty() { player_guid } else { target_guid };
+                proc_did_dispel |= crate::apply_dispel_effect_like_cpp(
+                    host, item_guid_generator, creature_spawn_catalogs, spell_id, caster_guid,
+                    dispel_target, u32::try_from(direct_effect_misc_value_1).unwrap_or(0),
+                    direct_effect_base_points, spell_difficulty_id, false,
+                ).await > 0;
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_INSTAKILL => {
                 apply_instakill_like_cpp(host, item_guid_generator, spell_id, target_guid).await?;
@@ -750,12 +744,9 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 }
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DISPEL_MECHANIC => {
-                super::wotlk_effects::apply_dispel_mechanic_effect_like_cpp(
-                    host,
-                    direct_effect_misc_value_1,
-                    target_guid,
-                    player_guid,
-                );
+                proc_did_dispel |= super::wotlk_effects::apply_dispel_mechanic_effect_like_cpp(
+                    host, direct_effect_misc_value_1, target_guid, player_guid,
+                ) > 0;
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DESTROY_ALL_TOTEMS => {
                 super::wotlk_effects::apply_destroy_all_totems_effect_like_cpp(
@@ -830,7 +821,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 proc_damage_dealt = proc_damage_dealt.saturating_add(dmg);
             }
             x if super::wotlk_effects_batch2::is_batch2_effect_like_cpp(x) => {
-                super::wotlk_effects_batch2::dispatch_batch2_effect_like_cpp(
+                proc_did_dispel |= super::wotlk_effects_batch2::dispatch_batch2_effect_like_cpp(
                     host,
                     item_guid_generator,
                     creature_spawn_catalogs,
@@ -979,6 +970,6 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             player_guid,
         )
         .await;
-        Ok((proc_damage_dealt, proc_heal_dealt))
+        Ok((proc_damage_dealt, proc_heal_dealt, proc_did_dispel))
     })
 }

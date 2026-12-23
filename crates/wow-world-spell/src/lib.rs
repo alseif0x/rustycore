@@ -55,9 +55,21 @@ pub use aura_rows::{CharacterAuraEffectRowLikeCpp, CharacterAuraRowLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::update_represented_flight_flags_for_flight_aura_like_cpp;
 pub use aura_session::{
-    AuraHostLikeCpp, PROC_CHAIN_HARD_LIMIT_LIKE_CPP, ProcDispatchSummaryLikeCpp,
-    ProcEventRuntimeInfoLikeCpp, SelectedAuraLifetimeResult, apply_dispel_effect_like_cpp,
+    AuraHostLikeCpp, DispelBacklashEventLikeCpp, DispelBacklashKindLikeCpp, DispelModeLikeCpp,
+    DispelRollOutcomeLikeCpp, DispelSuccessEntryLikeCpp, DispellableAuraCandidateLikeCpp,
+    MAX_STOLEN_AURA_DURATION_MS_LIKE_CPP, PROC_CHAIN_HARD_LIMIT_LIKE_CPP,
+    ProcDispatchSummaryLikeCpp, ProcEventRuntimeInfoLikeCpp,
+    SPELL_PRIEST_VAMPIRIC_TOUCH_DISPEL_LIKE_CPP, SPELL_WARLOCK_UNSTABLE_AFFLICTION_DISPEL_LIKE_CPP,
+    SelectedAuraLifetimeResult, UNSTABLE_AFFLICTION_SILENCE_FALLBACK_MS_LIKE_CPP,
+    UnitDispelMutationResultLikeCpp, apply_dispel_effect_like_cpp,
+    apply_dispel_mechanic_effect_like_cpp, apply_dispel_removals_on_unit_like_cpp,
+    apply_silence_aura_directly_on_unit_like_cpp, apply_steal_beneficial_buff_effect_like_cpp,
+    build_aura_update_for_dispel_mutations_like_cpp, calc_dispel_chance_on_unit_like_cpp,
     calc_ppm_proc_chance_like_cpp, calc_proc_chance_like_cpp, calc_real_ppm_proc_chance_like_cpp,
+    cap_stolen_aura_duration_ms_like_cpp, collect_dispellable_auras_on_unit_like_cpp,
+    dispel_mechanic_auras_on_unit_like_cpp, execute_dispel_rolls_like_cpp,
+    execute_dispel_rolls_with_rng_like_cpp, is_unstable_affliction_spell_like_cpp,
+    is_vampiric_touch_spell_like_cpp, units_are_friendly_like_cpp,
     clear_non_death_persistent_player_auras_on_death_like_cpp, insert_player_visible_aura_like_cpp,
     load_represented_character_auras_like_cpp, melee_hit_mask_from_hit_info_like_cpp,
     next_player_visible_aura_slot_like_cpp, remove_auras_with_interrupt_flags_like_cpp,

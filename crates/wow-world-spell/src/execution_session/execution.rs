@@ -564,7 +564,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             .await;
     }
 
-    let (proc_damage_dealt, proc_heal_dealt) =
+    let (proc_damage_dealt, proc_heal_dealt, proc_did_dispel) =
         super::execution_effects::execute_direct_spell_effects_like_cpp(
             host,
             super::execution_effects::DirectSpellEffectsContextLikeCpp {
@@ -780,6 +780,16 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     | wow_data::spell::PROC_SPELL_PHASE_FINISH_LIKE_CPP,
             )
         };
+    let proc_hit_mask = if proc_did_dispel {
+        wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP | wow_data::spell::PROC_HIT_DISPEL_LIKE_CPP
+    } else {
+        wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP
+    };
+    let spell_phase_mask = if proc_did_dispel {
+        spell_phase_mask | wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP
+    } else {
+        spell_phase_mask
+    };
     let proc_event = crate::ProcEventRuntimeInfoLikeCpp {
         actor_guid: caster_guid,
         action_target_guid: target_guid,
@@ -787,7 +797,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         type_mask_action_target,
         spell_type_mask,
         spell_phase_mask,
-        hit_mask: wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP,
+        hit_mask: proc_hit_mask,
         school_mask: proc_school_mask,
         triggering_spell_id: Some(spell_id),
         triggering_spell_difficulty: spell_difficulty_id,
