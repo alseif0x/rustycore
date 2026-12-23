@@ -56,6 +56,27 @@ pub struct PendingCreatureNonInstantCastLikeCpp {
     pub swing_reset_on_cast_start: bool,
 }
 
+/// Canonical live Shaman / Guardian Totem runtime state owned by [`CreatureRuntimeLikeCpp`]
+/// (`Totem.cpp:29-168`, `TotemAI.cpp:28-87`, Wave P2.192 / `#48`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureTotemRuntimeLikeCpp {
+    pub totem_type: crate::TotemType,
+    pub owner_guid: ObjectGuid,
+    /// `SUMMON_SLOT_TOTEM..MAX_TOTEM_SLOT` (`1..5`) or `0` for non-slotted totems.
+    pub slot_index: usize,
+    /// Remaining duration in ms (`Totem::m_duration`, unsummons when `<= 0`).
+    pub duration_ms: i32,
+    /// Original spell ID that summoned this totem (`UnitData::CreatedBySpell`).
+    pub created_by_spell_id: i32,
+    /// Active `TotemAI::_victimGUID` (`TotemAI.cpp:36-80`).
+    pub victim_guid: Option<ObjectGuid>,
+    /// Cooldown/cadence remaining before the next `TotemAI::UpdateAI` cast (ms).
+    pub cast_cooldown_ms: u32,
+    /// `SpellInfo::GetMaxRange(false)` of `spell[0]` in centimeters (100 = 1.0 yd),
+    /// resolved from `SpellRange.db2` at summon time (`TotemAI.cpp:55-57`).
+    pub active_spell_range_cm: u32,
+}
+
 /// One active `SPELL_AURA_MOD_TAUNT` in application order.
 ///
 /// Moved verbatim out of the legacy map owner under #1263 F6-8A; the type now
@@ -289,6 +310,8 @@ pub struct CreatureRuntimeLikeCpp {
     /// One-shot lifecycle talk guards preventing duplicate speech on repeated
     /// evade/reset/death/spawn ticks (#27): `(spawn, aggro, evade, death)`.
     talk_lifecycle_guards_like_cpp: [bool; 4],
+    /// Live Shaman/Guardian totem lifecycle & `TotemAI` runtime state (Wave P2.192).
+    pub totem_runtime_like_cpp: Option<CreatureTotemRuntimeLikeCpp>,
 }
 
 impl CreatureRuntimeLikeCpp {
@@ -328,6 +351,7 @@ impl CreatureRuntimeLikeCpp {
             respawn_create_projection_like_cpp: None,
             text_repeat_groups_like_cpp: HashMap::new(),
             talk_lifecycle_guards_like_cpp: [false; 4],
+            totem_runtime_like_cpp: None,
         }
     }
 
@@ -374,6 +398,7 @@ impl CreatureRuntimeLikeCpp {
             respawn_create_projection_like_cpp: source.respawn_create_projection_like_cpp.clone(),
             text_repeat_groups_like_cpp: source.text_repeat_groups_like_cpp.clone(),
             talk_lifecycle_guards_like_cpp: source.talk_lifecycle_guards_like_cpp,
+            totem_runtime_like_cpp: source.totem_runtime_like_cpp,
         }
     }
 

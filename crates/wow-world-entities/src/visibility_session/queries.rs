@@ -285,7 +285,7 @@ fn unit_create_extras_for_viewer_like_cpp(
                 pet.created_by_spell_id_like_cpp() as i32,
             )
         } else {
-            (0, 0, 0, 0)
+            (0, 0, 0, data.created_by_spell)
         };
     let transport = unit.subsystems().vehicle.vehicle_guid.map(|vehicle_guid| {
         let seat = unit.subsystems().vehicle.seat_id.unwrap_or(-1);
@@ -344,8 +344,16 @@ fn unit_create_extras_for_viewer_like_cpp(
         summon: data.summon,
         critter: data.critter,
         charmed_by: control.charmer_guid.unwrap_or(ObjectGuid::EMPTY),
-        summoned_by: owner_guid,
-        created_by: owner_guid,
+        summoned_by: if !data.summoned_by.is_empty() {
+            data.summoned_by
+        } else {
+            owner_guid
+        },
+        created_by: if !data.created_by.is_empty() {
+            data.created_by
+        } else {
+            owner_guid
+        },
         demon_creator: ObjectGuid::EMPTY,
         look_at_controller_target: ObjectGuid::EMPTY,
         target: data.target,

@@ -188,7 +188,9 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 }
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_HEAL => {
-                if let Ok(heal_amount) = u32::try_from(direct_effect_base_points) {
+                if let Ok(heal_amount) = u32::try_from(direct_effect_base_points)
+                    && !super::totem_and_summon::is_creature_totem_immuned_to_effect_like_cpp(host, target_guid, spell_info, direct_effect_index)
+                {
                     let heal_amount = represented_spell_healing_bonus_done_like_cpp(
                         host,
                         spell_id,
@@ -739,13 +741,10 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_SUMMON => {
                 if let Ok(entry) = u32::try_from(direct_effect_misc_value_1) {
-                    let _ = super::class_effects::apply_summon_creature_effect_like_cpp(
-                        host,
-                        creature_spawn_catalogs,
-                        entry,
-                        caster_guid,
-                        direct_effect_target_data,
-                        target_data,
+                    let _ = super::totem_and_summon::apply_summon_type_effect_like_cpp(
+                        host, creature_spawn_catalogs, spell_id, spell_difficulty_id,
+                        entry, direct_effect_misc_value_2, direct_effect_base_points,
+                        cast_id, caster_guid, direct_effect_target_data, target_data,
                     )
                     .await;
                 }
@@ -760,9 +759,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DESTROY_ALL_TOTEMS => {
                 super::wotlk_effects::apply_destroy_all_totems_effect_like_cpp(
-                    host,
-                    caster_guid,
-                    player_guid,
+                    host, caster_guid, player_guid, direct_effect_base_points,
                 );
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PLAY_SOUND => {

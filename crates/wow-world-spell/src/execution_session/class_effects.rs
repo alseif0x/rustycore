@@ -20,10 +20,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use tracing::debug;
 use wow_constants::{SpellCastResult, UnitFlags, WeaponAttackType, movement::MovementFlag};
-use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::spell_effect_types;
-use wow_entities::{CurrentSpellSlot, MapObjectRecord, SpellCastMetadata};
+use wow_entities::{CurrentSpellSlot, SpellCastMetadata};
 use wow_packet::ServerPacket;
 use wow_packet::packets::movement::{
     MonsterMove, MonsterSplineJumpExtraData, MoveKnockBack, MoveKnockBackSpeeds, MoveTeleport,
@@ -48,7 +47,6 @@ pub(super) const MOVEMENT_GRAVITY_LIKE_CPP: f32 = 19.291105;
 pub(super) const SPLINE_FLAG_PARABOLIC_LIKE_CPP: u32 = 0x0000_0800;
 
 static NEXT_SPLINE_ID: AtomicU64 = AtomicU64::new(100_000);
-static NEXT_SUMMON_GUID_COUNTER: AtomicU64 = AtomicU64::new(900_000);
 
 pub(super) fn next_spline_id() -> u32 {
     NEXT_SPLINE_ID.fetch_add(1, Ordering::Relaxed) as u32
@@ -780,6 +778,5 @@ pub(super) async fn maybe_trigger_hand_of_reckoning_damage_like_cpp<H: SpellExec
 mod mobility;
 pub(super) use mobility::{
     apply_charge_effect_like_cpp, apply_knock_back_effect_like_cpp,
-    apply_leap_or_jump_effect_like_cpp, apply_summon_creature_effect_like_cpp,
-    read_unit_pos_and_radius, relocate_unit_on_current_map,
+    apply_leap_or_jump_effect_like_cpp, read_unit_pos_and_radius, relocate_unit_on_current_map,
 };
