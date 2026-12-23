@@ -23,12 +23,14 @@ use wow_world_inventory::PlayerConditionContextSourceLikeCpp;
 
 use crate::SpellExecutionHostLikeCpp;
 
+mod autorepeat_and_melee;
 mod driver;
 mod handlers;
 mod identity;
 mod publication;
 mod use_item;
 
+pub use autorepeat_and_melee::*;
 pub use driver::*;
 pub use handlers::*;
 pub use identity::*;

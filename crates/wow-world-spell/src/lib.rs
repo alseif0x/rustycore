@@ -261,6 +261,15 @@ pub use session::{
 };
 
 pub(crate) use aura_session::validate_selected_aura_application;
+pub use player_cast_session::{
+    HUNTER_AUTO_SHOT_SPELL_ID_LIKE_CPP, WAND_SHOOT_SPELL_ID_LIKE_CPP,
+    arm_auto_repeat_spell_like_cpp, arm_on_next_swing_melee_spell_like_cpp,
+    cancel_auto_repeat_spell_like_cpp, cancel_auto_repeat_spell_on_hub_like_cpp,
+    cancel_on_next_swing_melee_spell_on_hub_like_cpp, check_ranged_weapon_and_ammo_like_cpp,
+    execute_ready_on_next_swing_melee_spell_like_cpp, is_auto_repeat_ranged_spell_like_cpp,
+    is_on_next_swing_melee_spell_like_cpp, ranged_mod_range_multiplier_like_cpp,
+    tick_auto_repeat_spell_with_diff_like_cpp,
+};
 pub use self_resurrection::{
     SelfResurrectionError, active_spell_cooldown_aura_affects_like_cpp,
     initialize_self_resurrection_spells,

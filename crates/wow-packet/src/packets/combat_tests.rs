@@ -863,3 +863,17 @@ fn spell_miss_log_writes_cpp_field_order_like_cpp() {
     assert!(!pkt.has_bit().expect("debug absent"));
     assert!(pkt.is_empty());
 }
+
+#[test]
+fn cancel_auto_repeat_packet_wire_layout_like_cpp() {
+    let caster = ObjectGuid::create_player(1, 0x4242);
+    let bytes = CancelAutoRepeatPkt { guid: caster }.to_bytes();
+
+    let mut pkt = WorldPacket::from_bytes(&bytes);
+    assert_eq!(
+        pkt.read_uint16().expect("opcode"),
+        ServerOpcodes::CancelAutoRepeat as u16
+    );
+    assert_eq!(pkt.read_packed_guid().expect("caster guid"), caster);
+    assert!(pkt.is_empty());
+}

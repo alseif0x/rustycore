@@ -191,22 +191,59 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
         }
     }
 
+    let is_ranged = {
+        let hub = host.hub_ref();
+        let diff_id = host.core().current_map_difficulty_id_like_cpp();
+        let diffs = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+        hub.catalogs.spell_store().is_some_and(|store| {
+            store.spell_dmg_class_for_difficulty_like_cpp(spell_id, diff_id, diffs)
+                == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP)
+                || store
+                    .misc_attributes_for_difficulty_like_cpp(spell_id, diff_id, diffs)
+                    .is_some_and(|a| {
+                        a[0] & wow_data::spell::attributes::SPELL_ATTR0_USES_RANGED_SLOT != 0
+                    })
+        })
+    };
+    let attack_type = if is_ranged {
+        WeaponAttackType::RangedAttack
+    } else {
+        WeaponAttackType::BaseAttack
+    };
     let player_guid = host.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let (weapon_min, weapon_max, attack_time_ms, attack_power) =
+    let (weapon_min, weapon_max, attack_time_ms, attack_power, equipped_weapon_entry) =
         if caster_guid == player_guid && caster_guid.is_player() {
             host.core()
                 .with_owned_player_like_cpp(|player| {
                     let unit = player.unit();
-                    let mut dmg = unit.weapon_damage(WeaponAttackType::BaseAttack);
+                    let mut dmg = unit.weapon_damage(attack_type);
                     if dmg[0] <= 0.0 && dmg[1] <= 0.0 {
-                        dmg = player.weapon_damage_like_cpp(WeaponAttackType::BaseAttack);
+                        dmg = player.weapon_damage_like_cpp(attack_type);
                     }
-                    let speed_ms = unit.base_attack_speed()[WeaponAttackType::BaseAttack as usize];
+                    let speed_ms = unit.base_attack_speed()[attack_type as usize];
                     let speed_ms = if speed_ms == 0 { 2000 } else { speed_ms };
-                    let ap = player.total_attack_power_like_cpp();
-                    (dmg[0].max(0.0), dmg[1].max(dmg[0].max(0.0)), speed_ms, ap)
+                    let ap = if is_ranged {
+                        player.total_ranged_attack_power_like_cpp()
+                    } else {
+                        player.total_attack_power_like_cpp()
+                    };
+                    let equip_slot = if is_ranged {
+                        wow_entities::EQUIPMENT_SLOT_RANGED
+                    } else {
+                        wow_entities::EQUIPMENT_SLOT_MAINHAND
+                    };
+                    let entry = crate::player_cast_session::equipped_slot_item_state_like_cpp(player, equip_slot)
+                        .filter(|&(_, is_broken, _)| !is_broken)
+                        .map(|(entry, _, _)| entry);
+                    (
+                        dmg[0].max(0.0),
+                        dmg[1].max(dmg[0].max(0.0)),
+                        speed_ms,
+                        ap,
+                        entry,
+                    )
                 })
-                .unwrap_or((1.0, 2.0, 2000, 0.0))
+                .unwrap_or((1.0, 2.0, 2000, 0.0, None))
         } else {
             let core = host.core();
             core.player_handle_like_cpp
@@ -219,19 +256,48 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
                     };
                     let map = manager.find_map(key.map_id, key.instance_id)?.map();
                     let creature = map.get_typed_creature(caster_guid)?;
-                    let dmg = creature.unit().weapon_damage(WeaponAttackType::BaseAttack);
+                    let dmg = creature.unit().weapon_damage(attack_type);
                     let speed_ms = creature.base_attack_time_like_cpp() as u32;
-                    Some((dmg[0].max(0.0), dmg[1].max(dmg[0].max(0.0)), speed_ms, 0.0))
+                    Some((
+                        dmg[0].max(0.0),
+                        dmg[1].max(dmg[0].max(0.0)),
+                        speed_ms,
+                        0.0,
+                        None,
+                    ))
                 })
-                .unwrap_or((1.0, 2.0, 2000, 0.0))
+                .unwrap_or((1.0, 2.0, 2000, 0.0, None))
         };
 
     let base_weapon = (weapon_min + weapon_max) * 0.5;
-    // C++ normalized weapon speed (`Unit.cpp:2505`): 2.4s default 1H speed.
-    let speed_sec = if has_normalized {
-        2.4_f32
-    } else {
-        (attack_time_ms as f32 / 1000.0).max(1.0)
+    // C++ `Unit::GetAPMultiplier(attType, normalized)` (`Unit.cpp:10269-10305`):
+    // 2H = 3.3s, 1H = 2.4s, Dagger = 1.7s, Thrown = 2.0s, Bow/Gun/Crossbow =
+    // actual weapon delay (`item_delay / 1000.0`, fallback `attack_time_ms / 1000.0`).
+    let speed_sec = {
+        let hub = host.hub_ref();
+        let weapon_delay_sec = equipped_weapon_entry
+            .and_then(|e| hub.catalogs.items.stats_store.as_deref()?.weapon_template(e))
+            .filter(|w| w.item_delay > 0)
+            .map(|w| f32::from(w.item_delay) / 1000.0)
+            .unwrap_or_else(|| (attack_time_ms as f32 / 1000.0).max(0.25));
+        if !has_normalized {
+            weapon_delay_sec.max(0.25)
+        } else if let Some(subclass) = equipped_weapon_entry
+            .and_then(|e| hub.catalogs.items.store.as_deref()?.get(e))
+            .map(|rec| rec.subclass_id)
+        {
+            match subclass {
+                1 | 5 | 6 | 8 | 10 | 20 => 3.3_f32, // 2H Axe/Mace/Polearm/Sword/Staff/FishingPole
+                0 | 4 | 7 | 9 | 11 | 12 | 13 => 2.4_f32, // 1H Axe/Mace/Sword/Warglaive/Exotic/Fist
+                15 => 1.7_f32,                      // Dagger
+                16 => 2.0_f32,                      // Thrown
+                _ => weapon_delay_sec.max(0.25),    // Bow/Gun/Crossbow/Wand: actual delay in 3.4.3
+            }
+        } else if is_ranged {
+            weapon_delay_sec.max(0.25)
+        } else {
+            2.4_f32
+        }
     };
     let ap_bonus = (attack_power.max(0.0) / 14.0) * speed_sec;
     let raw_damage = ((base_weapon + ap_bonus) * (weapon_pct / 100.0) + flat_bonus as f32).max(0.0);
@@ -242,21 +308,6 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
 
     // C++ `Spell::EffectWeaponDmg` (`SpellEffects.cpp:2860`): weapon damage spells
     // pass through `Unit::MeleeDamageBonusDone` (never `SpellDamageBonusDone`).
-    let is_ranged = host
-        .hub_ref()
-        .catalogs
-        .spell_store()
-        .and_then(|store| {
-            store.spell_dmg_class_for_difficulty_like_cpp(
-                spell_id,
-                host.core().current_map_difficulty_id_like_cpp(),
-                host.hub_ref()
-                    .catalogs
-                    .difficulty_store()
-                    .map(AsRef::as_ref),
-            )
-        })
-        == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
     damage_amount = represented_melee_damage_bonus_done_like_cpp(
         host,
         spell_id,

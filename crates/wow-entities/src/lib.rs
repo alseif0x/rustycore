@@ -63,11 +63,11 @@ pub use quest_objectives::{
 };
 
 pub use spell_cast::{
-    ActiveAreaSpellLikeCpp, ActiveChannelStateLikeCpp, CastExecutionStateLikeCpp,
-    PendingDelayedSpellImpactLikeCpp, PendingSpellCastRequestLikeCpp,
-    SpellCastBattlePetItemModifiersLikeCpp, SpellCastLocationLikeCpp, SpellCastMetadata,
-    SpellCastState, SpellCastTargetsLikeCpp, SpellCastVisualLikeCpp,
-    TRIGGERED_CAST_DIRECTLY_LIKE_CPP, TRIGGERED_FULL_MASK_LIKE_CPP,
+    ActiveAreaSpellLikeCpp, ActiveAutoRepeatSpellLikeCpp, ActiveChannelStateLikeCpp,
+    CastExecutionStateLikeCpp, PendingDelayedSpellImpactLikeCpp, PendingNextMeleeSpellLikeCpp,
+    PendingSpellCastRequestLikeCpp, SpellCastBattlePetItemModifiersLikeCpp,
+    SpellCastLocationLikeCpp, SpellCastMetadata, SpellCastState, SpellCastTargetsLikeCpp,
+    SpellCastVisualLikeCpp, TRIGGERED_CAST_DIRECTLY_LIKE_CPP, TRIGGERED_FULL_MASK_LIKE_CPP,
     TRIGGERED_IGNORE_CAST_ITEM_LIKE_CPP, TRIGGERED_IGNORE_GCD_LIKE_CPP,
     TRIGGERED_IGNORE_POWER_AND_REAGENT_COST_LIKE_CPP,
     TRIGGERED_IGNORE_SPELL_AND_CATEGORY_CD_LIKE_CPP, bind_area_id_like_cpp,

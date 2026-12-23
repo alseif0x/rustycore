@@ -222,6 +222,17 @@ pub fn teardown_player_spells_on_death_or_transfer_like_cpp<H: SpellExecutionHos
         spell_state.publish_player_cast_interruption_like_cpp(&mut hub, cast);
     }
     let _ = finish_or_cancel_active_channel_like_cpp(host, None);
+    let _ = crate::cancel_auto_repeat_spell_like_cpp(host, None);
+    let _ = host.mutate_cast_execution_like_cpp(|state| {
+        state.pending_melee_spell = None;
+    });
+    let _ = host.core().mutate_canonical_player_like_cpp(|player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .clear_current_spell(CurrentSpellSlot::Melee);
+    });
 
     let area_strips: Vec<(i32, ObjectGuid, Vec<ObjectGuid>)> = host
         .mutate_cast_execution_like_cpp(|state| {

@@ -270,6 +270,12 @@ async fn apply_player_melee_result_session_command_like_cpp(
     let proc_attacker = command.attacker_guid;
     let proc_victim = command.victim_guid;
     wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(session, command);
+    let _ = wow_world_spell::execute_ready_on_next_swing_melee_spell_like_cpp(
+        session,
+        catalogs.id_generators.item.as_ref(),
+        &catalogs.creature_spawns,
+    )
+    .await;
     if let Some(victim_guid) = proc_victim {
         if victim_guid.is_player() && victim_guid != proc_attacker {
             wow_world_application::apply_pvp_melee_result_honor_and_bg_like_cpp(

@@ -111,6 +111,22 @@ pub async fn tick_active_spell_cast_with_generator_like_cpp<H: SpellExecutionHos
     // 2. Drive active channeled spell completion/target-loss and ground-AOE DynamicObjects.
     crate::tick_active_channel_and_area_spells_like_cpp(host, creature_spawn_catalogs).await;
 
+    // 2.5. Execute any `CURRENT_MELEE_SPELL` consumed by a ready `BASE_ATTACK` swing
+    // and advance `CURRENT_AUTOREPEAT_SPELL` (`Unit::_UpdateAutoRepeatSpell`).
+    let _ = super::execute_ready_on_next_swing_melee_spell_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
+    super::tick_auto_repeat_spell_with_diff_like_cpp(
+        host,
+        100,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
+
     // 3. Complete any ready preparing cast (`SPELL_STATE_PREPARING`).
     let Some(cast_state) = take_ready_player_cast_like_cpp(host) else {
         return;
