@@ -736,6 +736,17 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
                 (u64::from(damage) >= health).then_some((health, victim.unit().data().level))
             });
         if let Some((health_before, level)) = lethal {
+            if swing.attacker_guid.is_any_type_creature() {
+                outcome.damaged_targets.push(
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartDamagedTargetEventLikeCpp {
+                        map_id: swing.map_id,
+                        instance_id: swing.instance_id,
+                        attacker_guid: swing.attacker_guid,
+                        victim_guid: swing.victim_guid,
+                        damage,
+                    },
+                );
+            }
             let target_level = level.clamp(0, i32::from(u8::MAX)) as u8;
             let prefix = wow_world_core::session::mailbox::ApplyCreatureMeleeDamageLikeCppCommand {
                 attacker_guid: swing.attacker_guid,
@@ -841,6 +852,17 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
         .unwrap_or_default();
     outcome.canonical_hits += 1;
     if swing.victim_guid.is_player() {
+        if damage > 0 && swing.attacker_guid.is_any_type_creature() {
+            outcome.damaged_targets.push(
+                wow_world_entities::creature_aggro_contracts::CreatureSmartDamagedTargetEventLikeCpp {
+                    map_id: swing.map_id,
+                    instance_id: swing.instance_id,
+                    attacker_guid: swing.attacker_guid,
+                    victim_guid: swing.victim_guid,
+                    damage,
+                },
+            );
+        }
         outcome.commands.push(
             wow_world_core::session::mailbox::ApplyCreatureMeleeDamageLikeCppCommand {
                 attacker_guid: swing.attacker_guid,
@@ -877,6 +899,17 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
     } else {
         if !state.creature_victim_avoided {
             outcome.canonical_creature_hits += 1;
+            if damage > 0 && swing.attacker_guid.is_any_type_creature() {
+                outcome.damaged_targets.push(
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartDamagedTargetEventLikeCpp {
+                        map_id: swing.map_id,
+                        instance_id: swing.instance_id,
+                        attacker_guid: swing.attacker_guid,
+                        victim_guid: swing.victim_guid,
+                        damage,
+                    },
+                );
+            }
             if victim_health_after == 0 && swing.attacker_guid.is_any_type_creature() {
                 outcome.creature_kills.push(
                     wow_world_entities::creature_aggro_contracts::CreatureSmartKillEventLikeCpp {

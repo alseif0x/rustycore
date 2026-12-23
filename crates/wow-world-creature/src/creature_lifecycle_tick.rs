@@ -314,6 +314,20 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
                 }
                 canonical_plain_despawns.push((u32::from(map_id), instance_id, guid));
             }
+            let respawn_delay_secs = pending_respawn_secs
+                .saturating_sub(conversion_now_secs)
+                .clamp(0, i64::from(u32::MAX)) as u32;
+            outcome.corpses_removed_like_cpp.push(
+                wow_world_entities::creature_aggro_contracts::CreatureSmartCorpseRemovedEventLikeCpp {
+                    map_id,
+                    instance_id,
+                    creature_guid: guid,
+                    entry: creature.entry(),
+                    spawn_id: creature.spawn_id(),
+                    respawn_delay_secs,
+                    is_temp_summon: creature.temp_summon_state_like_cpp().is_some(),
+                },
+            );
             affected_maps.insert((map_id, instance_id));
             outcome.corpses_despawned += 1;
         }

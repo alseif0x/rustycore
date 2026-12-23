@@ -150,10 +150,31 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
             PendingCreatureSpellActionLikeCpp::Cast(pending_cast) => pending_cast,
         };
         let validation = owner.validate_cast_like_cpp(&pending_cast, config, &mut outcome.plan);
+        let push_lifecycle =
+            |outcome: &mut CreatureSpellTickOutcomeLikeCpp,
+             kind: wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp| {
+                if pending_cast.command.spell_id > 0
+                    && pending_cast.command.caster_guid.is_any_type_creature()
+                {
+                    outcome.spell_lifecycle_events.push(
+                        wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleEventLikeCpp {
+                            map_id: pending_cast.command.map_id,
+                            instance_id: pending_cast.command.instance_id,
+                            caster_guid: pending_cast.command.caster_guid,
+                            spell_id: pending_cast.command.spell_id as u32,
+                            kind,
+                        },
+                    );
+                }
+            };
 
         match validation {
             CreatureSpellCastValidationResultLikeCpp::Ready(hit_result) => {
                 outcome.canonical_cast_preconditions_passed += 1;
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Cast,
+                );
                 match hit_result {
                     CreatureSpellTargetHitResultLikeCpp::Hit => {
                         outcome.spell_hits += 1;
@@ -186,6 +207,10 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
             }
             CreatureSpellCastValidationResultLikeCpp::StartedNonInstant => {
                 outcome.canonical_cast_preconditions_passed += 1;
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Start,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::CastingInProgress => {
                 outcome.unit_state_casting_skips += 1;
@@ -194,26 +219,50 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
             CreatureSpellCastValidationResultLikeCpp::OutOfRange => {
                 outcome.spell_range_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::LosRejected => {
                 outcome.spell_los_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::MissingTarget => {
                 outcome.canonical_cast_missing_target += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::TargetRejected => {
                 outcome.canonical_cast_target_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::CooldownRejected => {
                 outcome.canonical_cast_cooldown_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::PowerRejected => {
                 outcome.canonical_cast_power_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+                push_lifecycle(
+                    outcome,
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                );
             }
             CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented => {
                 outcome.spell_hit_results_unrepresented += 1;

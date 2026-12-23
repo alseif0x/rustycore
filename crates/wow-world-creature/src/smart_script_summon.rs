@@ -542,6 +542,7 @@ pub(crate) fn dispatch_temp_summon_despawned_smart_scripts_like_cpp(
     catalogs: &crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp,
     manager: &wow_world_core::session::SharedCanonicalMapManager,
     despawned: &[(u16, u32, ObjectGuid, u32, ObjectGuid)],
+    fire_self_on_despawn_from_index: usize,
     registry: &wow_world_core::session::directory::PlayerRegistry,
     group_for_player: &dyn Fn(ObjectGuid) -> Option<ObjectGuid>,
     creature_names: Option<&std::collections::HashMap<u32, String>>,
@@ -558,80 +559,124 @@ pub(crate) fn dispatch_temp_summon_despawned_smart_scripts_like_cpp(
         Vec::new()
     };
     let mut deliveries = Vec::new();
-    if let Ok(mut map_guard) = manager.lock()
-        && let Ok(mut state) = catalogs.smart_runtime_state.lock()
-    {
-        let store = catalogs.smart_scripts.as_ref();
-        for &(map_id, instance_id, summon_guid, summon_entry, summoner_guid) in despawned {
-            state.remove(map_id, instance_id, summon_guid);
-            if !has_scripts || !summoner_guid.is_creature() {
-                continue;
-            }
-            let Some(map) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
-                continue;
-            };
-            let diff_id = map.difficulty() as u32;
-            let _ = map
-                .map_mut()
-                .with_creature_mut_like_cpp(summoner_guid, |summoner| {
-                    let entry = summoner.entry();
-                    let spawn_id = summoner.spawn_id();
-                    if let Some((rt, newly_created)) = state.ensure_runtime(
-                        (map_id, instance_id, summoner_guid),
-                        entry,
-                        spawn_id,
-                        store,
-                    ) {
-                        let ctx = crate::smart_script_runtime::build_event_context(
-                            summoner,
-                            Some(summon_guid),
-                            summon_entry,
-                            0,
-                            diff_id,
-                        );
-                        let mut actions = if newly_created {
-                            rt.on_initialize(Some(store), &ctx)
-                        } else {
-                            Vec::new()
-                        };
-                        actions.extend(rt.process_events_for(
-                            wow_ai::SmartEventType::SummonDespawned,
-                            &ctx,
-                            Some(store),
-                        ));
-                        summary.events_processed += 1;
-                        for action in actions {
-                            crate::smart_script_runtime::apply_smart_action_to_creature(
+    let spawn_group_start = summary.pending_spawn_group_actions.len();
+    let game_event_start = summary.pending_game_event_controls.len();
+    let mut new_game_event_controls = Vec::new();
+    if let Ok(mut map_guard) = manager.lock() {
+        let mut new_spawn_group_actions = Vec::new();
+        if let Ok(mut state) = catalogs.smart_runtime_state.lock() {
+            let store = catalogs.smart_scripts.as_ref();
+            for (idx, &(map_id, instance_id, summon_guid, summon_entry, summoner_guid)) in
+                despawned.iter().enumerate()
+            {
+                if has_scripts && idx >= fire_self_on_despawn_from_index {
+                    crate::smart_script_combat::dispatch_temp_summon_on_despawn_like_cpp(
+                        &map_guard,
+                        &mut state,
+                        map_id,
+                        instance_id,
+                        summon_guid,
+                        summon_entry,
+                        catalogs,
+                        summary,
+                    );
+                }
+                state.remove(map_id, instance_id, summon_guid);
+                if !has_scripts || !summoner_guid.is_creature() {
+                    continue;
+                }
+                let Some(map) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    continue;
+                };
+                let diff_id = map.difficulty() as u32;
+                let _ = map
+                    .map_mut()
+                    .with_creature_mut_like_cpp(summoner_guid, |summoner| {
+                        let entry = summoner.entry();
+                        let spawn_id = summoner.spawn_id();
+                        if let Some((rt, newly_created)) = state.ensure_runtime(
+                            (map_id, instance_id, summoner_guid),
+                            entry,
+                            spawn_id,
+                            store,
+                        ) {
+                            let ctx = crate::smart_script_runtime::build_event_context(
                                 summoner,
-                                map_id,
-                                instance_id,
-                                summoner_guid,
-                                action,
-                                catalogs,
-                                &recipients,
-                                creature_names,
-                                &mut deliveries,
-                                summary,
+                                Some(summon_guid),
+                                summon_entry,
+                                0,
+                                diff_id,
                             );
+                            let mut actions = if newly_created {
+                                rt.on_initialize(Some(store), &ctx)
+                            } else {
+                                Vec::new()
+                            };
+                            actions.extend(rt.process_events_for(
+                                wow_ai::SmartEventType::SummonDespawned,
+                                &ctx,
+                                Some(store),
+                            ));
+                            summary.events_processed += 1;
+                            for action in actions {
+                                crate::smart_script_runtime::apply_smart_action_to_creature(
+                                    summoner,
+                                    map_id,
+                                    instance_id,
+                                    summoner_guid,
+                                    action,
+                                    catalogs,
+                                    &recipients,
+                                    creature_names,
+                                    &mut deliveries,
+                                    summary,
+                                );
+                            }
                         }
+                    });
+            }
+            if !summary.deferred_actions.is_empty() {
+                crate::smart_script_actions::execute_map_smart_actions_like_cpp(
+                    &mut map_guard,
+                    &mut state,
+                    &[],
+                    catalogs,
+                    &recipients,
+                    creature_names,
+                    &mut deliveries,
+                    summary,
+                );
+            }
+            new_spawn_group_actions = summary.pending_spawn_group_actions[spawn_group_start..].to_vec();
+            new_game_event_controls = summary.pending_game_event_controls[game_event_start..].to_vec();
+            for &(m, i) in &summary.visibility_dirty_maps {
+                if !dirty_maps.contains(&(m, i)) {
+                    dirty_maps.push((m, i));
+                }
+            }
+        }
+        if !new_spawn_group_actions.is_empty()
+            && let Some(hook) = catalogs.spawn_group_hook.as_deref()
+        {
+            for req in new_spawn_group_actions {
+                if let Some(map_entry) =
+                    map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
+                    && hook(map_entry.map_mut(), req.group_id, req.spawn, req.spawn_flags)
+                {
+                    summary.state_mutations += 1;
+                    if !dirty_maps.contains(&(req.map_id, req.instance_id)) {
+                        dirty_maps.push((req.map_id, req.instance_id));
                     }
-                });
+                }
+            }
         }
-        if !summary.deferred_actions.is_empty() {
-            crate::smart_script_actions::execute_map_smart_actions_like_cpp(
-                &mut map_guard,
-                &mut state,
-                &[],
-                catalogs,
-                &recipients,
-                creature_names,
-                &mut deliveries,
-                summary,
-            );
-        }
-        for &(m, i) in &summary.visibility_dirty_maps {
-            if !dirty_maps.contains(&(m, i)) {
-                dirty_maps.push((m, i));
+    }
+    if !new_game_event_controls.is_empty()
+        && let Some(hook) = catalogs.game_event_control_hook.as_deref()
+    {
+        for (start, event_id) in new_game_event_controls {
+            if hook(start, event_id) {
+                summary.state_mutations += 1;
             }
         }
     }

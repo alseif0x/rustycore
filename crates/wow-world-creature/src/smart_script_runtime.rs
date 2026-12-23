@@ -173,6 +173,7 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
         }
         let rows = store.get_script_for_creature(entry, 0);
         let mut rt = SmartScriptRuntime::new(rows, Self::seed_for(key.2, entry, 0));
+        rt.set_owner_entry_like_cpp(entry);
         let started = rt.start_timed_action_list_from_like_cpp(
             list_id,
             start_from_event_id,
@@ -209,8 +210,9 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
             return None;
         }
         let seed = Self::seed_for(key.2, entry, spawn_id);
-        self.runtimes
-            .insert(key, SmartScriptRuntime::new(rows, seed));
+        let mut rt = SmartScriptRuntime::new(rows, seed);
+        rt.set_owner_entry_like_cpp(entry);
+        self.runtimes.insert(key, rt);
         self.runtimes.get_mut(&key).map(|rt| (rt, true))
     }
 
@@ -231,8 +233,9 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
             return None;
         }
         let seed = Self::seed_for(key.2, entry, spawn_id);
-        self.runtimes
-            .insert(key, SmartScriptRuntime::new(rows, seed));
+        let mut rt = SmartScriptRuntime::new(rows, seed);
+        rt.set_owner_entry_like_cpp(entry);
+        self.runtimes.insert(key, rt);
         self.runtimes.get_mut(&key).map(|rt| (rt, true))
     }
 }
@@ -714,12 +717,16 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             }
         }
 
-        // 3b. Creature melee kills (`SMART_EVENT_KILL = 5`, before victim `SMART_EVENT_DEATH`)
-        // and creature spell hits (`SMART_EVENT_SPELLHIT_TARGET = 31` / `SPELLHIT = 8`).
-        if !phases.melee.creature_kills.is_empty() || !phases.spell.spell_hit_targets.is_empty() {
+        // 3b. Creature melee damage/kills and spell hits/lifecycle callbacks.
+        if !phases.melee.damaged_targets.is_empty()
+            || !phases.melee.creature_kills.is_empty()
+            || !phases.spell.spell_hit_targets.is_empty()
+            || !phases.spell.spell_lifecycle_events.is_empty()
+        {
             crate::smart_script_combat::dispatch_tick_combat_smart_events_like_cpp(
-                &mut map_guard, &mut state, &phases.melee.creature_kills,
-                &phases.spell.spell_hit_targets, catalogs, &recipients, creature_names,
+                &mut map_guard, &mut state, &phases.melee.damaged_targets,
+                &phases.melee.creature_kills, &phases.spell.spell_hit_targets,
+                &phases.spell.spell_lifecycle_events, catalogs, &recipients, creature_names,
                 &mut deliveries, &mut summary,
             );
         }
@@ -798,6 +805,13 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             });
         }
 
+        // 4c. Decayed corpses (`SMART_EVENT_CORPSE_REMOVED = 36`, `SMART_EVENT_ON_DESPAWN = 86`).
+        if !phases.lifecycle.corpses_removed_like_cpp.is_empty() {
+            crate::smart_script_combat::dispatch_corpses_removed_smart_ai_like_cpp(
+                &map_guard, &mut state, &phases.lifecycle.corpses_removed_like_cpp, catalogs, &mut summary,
+            );
+        }
+
         // 5. Evade / combat stops (`SMART_EVENT_EVADE` + `OnReset`).
         for cmd in &phases.aggro_committed_stops {
             let key = (cmd.map_id, cmd.instance_id, cmd.attacker_guid);
@@ -832,6 +846,12 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     }
                 });
         }
+
+        // 5b. Home arrivals (`SMART_EVENT_REACHED_HOME = 21`).
+        crate::smart_script_combat::dispatch_reached_home_smart_ai_like_cpp(
+            &mut map_guard, &mut state, &phases.admitted_creatures, &dead_keys, catalogs,
+            &recipients, creature_names, &mut deliveries, &mut summary,
+        );
 
         // 6. Per-tick `OnUpdate(diff_ms)` for every admitted alive creature with scripts.
         let diff_ms = phases.admitted_diff_ms;

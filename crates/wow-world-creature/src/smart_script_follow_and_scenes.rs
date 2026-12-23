@@ -519,6 +519,7 @@ pub(crate) fn update_smart_follows_like_cpp(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_smart_summon_creature_group_like_cpp(
     map_guard: &mut MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
     map_id: u16,
     instance_id: u32,
     guid: ObjectGuid,
@@ -526,15 +527,21 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
     attack_invoker: bool,
     invoker: Option<ObjectGuid>,
     catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    creature_names: Option<&HashMap<u32, String>>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
     let Some(groups) = catalogs.summon_groups.as_deref() else {
         return;
     };
-    let Some(summoner_entry) = map_guard
+    let Some((summoner_entry, summoner_spawn, diff_id)) = map_guard
         .find_map(u32::from(map_id), instance_id)
-        .and_then(|m| m.map().get_typed_creature(guid))
-        .map(Creature::entry)
+        .and_then(|m| {
+            m.map()
+                .get_typed_creature(guid)
+                .map(|c| (c.entry(), c.spawn_id(), m.difficulty() as u32))
+        })
     else {
         return;
     };
@@ -543,7 +550,7 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
     else {
         return;
     };
-    let mut spawned_any = false;
+    let mut spawned = Vec::new();
     // Gate on `invoker.is_some()` because `summon_temporary_creature_like_cpp` falls back to
     // `summoner_victim`, whereas `SmartScript.cpp:2005` only calls `AttackStart(unit)` when set.
     let should_attack = attack_invoker && invoker.is_some();
@@ -552,27 +559,83 @@ pub(crate) fn apply_smart_summon_creature_group_like_cpp(
         let resolved_type =
             wow_entities::temp_summon_type_from_u32_like_cpp(u32::from(row.summon_type))
                 .unwrap_or(wow_constants::object::TempSummonType::ManualDespawn);
-        if crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
-            map_guard,
-            map_id,
-            instance_id,
-            guid,
-            row.entry,
-            Some(pos),
-            resolved_type,
-            row.summon_time_ms,
-            should_attack,
-            invoker,
-            catalogs.summon_templates.as_ref(),
-        )
-        .is_some()
+        if let Some(summon_guid) =
+            crate::smart_script_summon::summon_temporary_creature_with_type_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                row.entry,
+                Some(pos),
+                resolved_type,
+                row.summon_time_ms,
+                should_attack,
+                invoker,
+                catalogs.summon_templates.as_ref(),
+            )
         {
-            spawned_any = true;
+            spawned.push((summon_guid, row.entry));
         }
     }
-    if spawned_any {
+    if !spawned.is_empty() {
         summary.state_mutations += 1;
         summary.mark_visibility_dirty_like_cpp(map_id, instance_id);
+        let store = catalogs.smart_scripts.as_ref();
+        for (summon_guid, summon_entry) in spawned {
+            if let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+                    if let Some((rt, _)) = state.ensure_runtime(
+                        (map_id, instance_id, guid),
+                        summoner_entry,
+                        summoner_spawn,
+                        store,
+                    ) {
+                        let ctx = build_event_context(
+                            creature,
+                            Some(summon_guid),
+                            summon_entry,
+                            0,
+                            diff_id,
+                        );
+                        let chained = rt.process_events_for(
+                            SmartEventType::SummonedUnit,
+                            &ctx,
+                            Some(store),
+                        );
+                        if !chained.is_empty() {
+                            summary.events_processed += 1;
+                        }
+                        for next in chained {
+                            apply_smart_action_to_creature(
+                                creature,
+                                map_id,
+                                instance_id,
+                                guid,
+                                next,
+                                catalogs,
+                                recipients,
+                                creature_names,
+                                deliveries,
+                                summary,
+                            );
+                        }
+                    }
+                });
+            }
+            crate::smart_script_combat::dispatch_just_summoned_smart_ai_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                summon_guid,
+                Some(guid),
+                catalogs,
+                recipients,
+                creature_names,
+                deliveries,
+                summary,
+            );
+        }
     }
 }
 

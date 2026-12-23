@@ -186,6 +186,21 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                     }
                 }
             });
+            // C++ `TempSummon::InitSummon` (`TemporarySummon.cpp:251-265`):
+            // fire `JustSummoned` (`54`) on the newly summoned creature after summoner `SummonedUnit`.
+            crate::smart_script_combat::dispatch_just_summoned_smart_ai_like_cpp(
+                map_guard,
+                state,
+                map_id,
+                instance_id,
+                summon_guid,
+                Some(guid),
+                catalogs,
+                recipients,
+                creature_names,
+                deliveries,
+                summary,
+            );
             None
         }
         SmartActionOutput::KillUnit { target } => {
@@ -720,6 +735,7 @@ pub(crate) fn execute_world_smart_action_like_cpp(
         } => {
             crate::smart_script_follow_and_scenes::apply_smart_summon_creature_group_like_cpp(
                 map_guard,
+                state,
                 map_id,
                 instance_id,
                 guid,
@@ -727,6 +743,9 @@ pub(crate) fn execute_world_smart_action_like_cpp(
                 attack_invoker,
                 invoker,
                 catalogs,
+                recipients,
+                creature_names,
+                deliveries,
                 summary,
             );
             None

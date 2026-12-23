@@ -61,13 +61,16 @@ impl SmartScriptRuntime {
 
         match action {
             SmartActionType::None => {}
-            SmartActionType::Talk => out.push(SmartActionOutput::Talk {
-                group_id: p[0],
-                duration_ms: p[1],
-                use_talk_target: p[2] != 0,
-                simple: false,
-                target,
-            }),
+            SmartActionType::Talk => {
+                self.arm_text_timer_like_cpp(p[0], self.owner_entry, p[1]);
+                out.push(SmartActionOutput::Talk {
+                    group_id: p[0],
+                    duration_ms: p[1],
+                    use_talk_target: p[2] != 0,
+                    simple: false,
+                    target,
+                });
+            }
             SmartActionType::SimpleTalk => out.push(SmartActionOutput::Talk {
                 group_id: p[0],
                 duration_ms: 0,
