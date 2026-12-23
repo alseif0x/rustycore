@@ -284,15 +284,25 @@ fn publish_creature_aura_slot_update_like_cpp<H: WorldEntitiesHostLikeCpp>(
 /// applied: a duration that elapsed removes the canonical application and
 /// publishes the removal.
 pub fn tick_represented_creature_auras_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) {
+    let _ = tick_represented_creature_auras_returning_expired_like_cpp(host);
+}
+
+/// Same as [`tick_represented_creature_auras_like_cpp`], returning removed
+/// `(target_guid, spell_id)` pairs so outer spell owners can resync CC
+/// `UnitState` and release Diminishing Returns stacks outside map locks.
+pub fn tick_represented_creature_auras_returning_expired_like_cpp<H: WorldEntitiesHostLikeCpp>(
+    host: &mut H,
+) -> Vec<(ObjectGuid, i32)> {
     if host
         .world_entities()
         .represented_creature_auras_are_empty_like_cpp()
     {
-        return;
+        return Vec::new();
     }
     let expired: Vec<RepresentedCreatureAuraLikeCpp> = host
         .world_entities()
         .expired_represented_creature_auras_like_cpp();
+    let mut removed_pairs = Vec::new();
     for aura in expired {
         let removed = host
             .core_mut()
@@ -325,8 +335,10 @@ pub fn tick_represented_creature_auras_like_cpp<H: WorldEntitiesHostLikeCpp>(hos
             .retire_represented_creature_aura_like_cpp(aura);
         if removed {
             publish_creature_aura_slot_update_like_cpp(host, aura.target_guid, aura.slot, false);
+            removed_pairs.push((aura.target_guid, aura.spell_id));
         }
     }
+    removed_pairs
 }
 
 /// Route a creature-originated packet through the existing

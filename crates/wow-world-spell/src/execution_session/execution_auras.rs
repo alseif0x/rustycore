@@ -309,18 +309,38 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                         REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP
                     }
                 };
+                let Some((dr_group, diminished_ms)) =
+                    crate::resolve_diminishing_for_host_target_like_cpp(
+                        host,
+                        aura_caster_guid,
+                        target_guid,
+                        spell_info,
+                        spell_difficulty_id,
+                        creature_aura_duration_ms.min(i32::MAX as u32) as i32,
+                    )
+                else {
+                    continue;
+                };
+                if diminished_ms == 0 {
+                    continue;
+                }
                 host.apply_creature_aura_with_provenance_like_cpp(
                     spell_id,
-                    original_aura_caster_guid.unwrap_or(caster_guid),
+                    aura_caster_guid,
                     target_guid,
                     effect_mask,
-                    creature_aura_duration_ms,
+                    diminished_ms.max(1) as u32,
                     wow_entities::AuraCastProvenanceLikeCpp {
                         cast_id,
                         spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
                         caster_level: None,
                     },
                 )?;
+                crate::record_diminishing_aura_applied_for_host_target_like_cpp(
+                    host,
+                    target_guid,
+                    dr_group,
+                );
                 crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
                 continue;
             }
@@ -644,20 +664,53 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     };
                     let player_aura_duration_ms =
                         resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
-                    host.apply_aura_with_effect_mask_and_provenance_like_cpp(
-                        spell_id,
-                        aura_caster_guid,
-                        player_aura_duration_ms,
-                        aura_flags,
-                        combined_effect_mask,
-                        wow_entities::AuraCastProvenanceLikeCpp {
-                            cast_id,
-                            spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
-                            caster_level: None,
-                        },
-                        true,
-                    )?;
-                    crate::sync_player_cc_unit_flags_like_cpp(host);
+                    let effective_target = if !target_guid.is_empty() && target_guid.is_player() {
+                        target_guid
+                    } else {
+                        player_guid
+                    };
+                    let Some((dr_group, diminished_ms)) =
+                        crate::resolve_diminishing_for_host_target_like_cpp(
+                            host,
+                            aura_caster_guid,
+                            effective_target,
+                            spell_info,
+                            spell_difficulty_id,
+                            player_aura_duration_ms.min(i32::MAX as u32) as i32,
+                        )
+                    else {
+                        generic_player_aura_applied = true;
+                        continue;
+                    };
+                    if diminished_ms == 0 {
+                        generic_player_aura_applied = true;
+                        continue;
+                    }
+                    let final_dur = diminished_ms.max(1) as u32;
+                    if effective_target != player_guid {
+                        let _ = super::area_aura_tick::apply_remote_player_area_aura_like_cpp(
+                            host, effective_target, spell_id, spell_difficulty_id,
+                            aura_caster_guid, final_dur, aura_flags, combined_effect_mask,
+                        );
+                        crate::record_diminishing_aura_applied_for_host_target_like_cpp(
+                            host, effective_target, dr_group,
+                        );
+                    } else {
+                        host.apply_aura_with_effect_mask_and_provenance_like_cpp(
+                            spell_id, aura_caster_guid, final_dur, aura_flags,
+                            combined_effect_mask,
+                            wow_entities::AuraCastProvenanceLikeCpp {
+                                cast_id,
+                                spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+                                caster_level: None,
+                            },
+                            true,
+                        )?;
+                        crate::record_diminishing_aura_applied_for_host_target_like_cpp(
+                            host, player_guid, dr_group,
+                        );
+                        crate::sync_player_cc_unit_flags_like_cpp(host);
+                    }
                     generic_player_aura_applied = true;
                 }
             } else {
@@ -894,38 +947,34 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
         if effect_mask == 0 {
             continue;
         }
+        let Some((dr_group, diminished_ms)) = crate::resolve_diminishing_for_host_target_like_cpp(
+            host, aura_caster_guid, target_guid, spell_info, spell_difficulty_id,
+            duration_ms.min(i32::MAX as u32) as i32,
+        ) else {
+            continue;
+        };
+        if diminished_ms == 0 {
+            continue;
+        }
+        let final_dur = diminished_ms.max(1) as u32;
         if target_guid == player_guid {
             host.apply_aura_with_effect_mask_and_provenance_like_cpp(
-                spell_id,
-                aura_caster_guid,
-                duration_ms,
-                player_aura_flags,
-                effect_mask,
-                provenance,
-                true,
+                spell_id, aura_caster_guid, final_dur, player_aura_flags, effect_mask, provenance, true,
             )?;
+            crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, player_guid, dr_group);
             crate::sync_player_cc_unit_flags_like_cpp(host);
         } else if target_guid.is_creature() {
             host.apply_creature_aura_with_provenance_like_cpp(
-                spell_id,
-                aura_caster_guid,
-                target_guid,
-                effect_mask,
-                duration_ms,
-                provenance,
+                spell_id, aura_caster_guid, target_guid, effect_mask, final_dur, provenance,
             )?;
+            crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, target_guid, dr_group);
             crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
         } else if target_guid.is_player() {
             let _ = super::area_aura_tick::apply_remote_player_area_aura_like_cpp(
-                host,
-                target_guid,
-                spell_id,
-                spell_difficulty_id,
-                aura_caster_guid,
-                duration_ms,
-                player_aura_flags,
-                effect_mask,
+                host, target_guid, spell_id, spell_difficulty_id, aura_caster_guid,
+                final_dur, player_aura_flags, effect_mask,
             );
+            crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, target_guid, dr_group);
         }
     }
     Ok(())

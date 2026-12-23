@@ -9,6 +9,7 @@ pub use character_account_handlers::{
     CharacterAccountHandlerHostLikeCpp, register_character_account_handlers_like_cpp,
 };
 mod continue_login;
+mod creature_damage_kill;
 mod mail;
 mod pet_reagents;
 pub use mail::{MailDraftLikeCpp, MailSenderLikeCpp};

@@ -31,7 +31,9 @@ impl wow_world_spell::AuraHostLikeCpp for WorldSession {
         wow_world_spell::next_represented_spell_cast_guid_like_cpp(self, spell_id)
     }
     fn tick_represented_creature_auras_like_cpp(&mut self) {
-        wow_world_entities::tick_represented_creature_auras_like_cpp(self)
+        let expired =
+            wow_world_entities::tick_represented_creature_auras_returning_expired_like_cpp(self);
+        wow_world_spell::on_creature_auras_expired_like_cpp(self, &expired);
     }
     fn represented_spell_area_quest_status_like_cpp(&self, quest_id: u32) -> Option<u8> {
         wow_world_quest::represented_spell_area_quest_status_like_cpp(self, quest_id)

@@ -44,7 +44,12 @@ impl Creature {
         self.unit_mut().subsystems_mut().motion.finalize_spline();
         self.disable_spline_movement_like_cpp();
         self.unit_mut().clear_unit_state(
-            (UnitState::CHASE_MOVE | UnitState::ROAMING_MOVE | UnitState::FOLLOW_MOVE).bits(),
+            (UnitState::CHASE_MOVE
+                | UnitState::ROAMING_MOVE
+                | UnitState::FOLLOW_MOVE
+                | UnitState::CONFUSED_MOVE
+                | UnitState::FLEEING_MOVE)
+                .bits(),
         );
         if self.is_alive() {
             self.set_ai_state(CreatureAiState::Idle);
@@ -58,6 +63,8 @@ impl Creature {
         runtime.active_move_spline = None;
         runtime.active_home_generator = None;
         runtime.active_chase_generator = None;
+        runtime.active_fleeing_generator = None;
+        runtime.active_confused_generator = None;
         runtime.active_chase_path_poly_refs.clear();
         runtime.runtime_chase_target = None;
         runtime.runtime_represented_active = None;

@@ -46,10 +46,20 @@ impl WorldSession {
                     command.victim_guid,
                     command.hit_info,
                     command.damage,
+                    command.absorbed,
                 );
                 wow_world_entities::handle_apply_creature_melee_damage_like_cpp_command_like_cpp(
                     self, command,
                 );
+                if proc_info.3 > 0 || proc_info.4 > 0 {
+                    let _ = wow_world_spell::interrupt_player_auras_on_damage_like_cpp(
+                        self,
+                        None,
+                        true,
+                        proc_info.3 > 0,
+                        true,
+                    );
+                }
                 wow_world_spell::trigger_creature_melee_taken_proc_like_cpp(
                     self,
                     catalogs.id_generators.item.as_ref(),
@@ -264,6 +274,10 @@ async fn apply_player_melee_result_session_command_like_cpp(
         .swings
         .iter()
         .fold(0u32, |acc, s| acc.saturating_add(s.damage));
+    let any_melee_contact = command
+        .swings
+        .iter()
+        .any(|s| s.damage > 0 || s.original_damage > 0);
     let pvp_killed = command.swings.iter().any(|s| s.over_damage >= 0);
     let pvp_map_id = command.map_id;
     let pvp_instance_id = command.instance_id;
@@ -277,6 +291,27 @@ async fn apply_player_melee_result_session_command_like_cpp(
     )
     .await;
     if let Some(victim_guid) = proc_victim {
+        if any_melee_contact {
+            if victim_guid.is_creature() {
+                let _ = wow_world_spell::interrupt_creature_auras_on_damage_like_cpp(
+                    session,
+                    victim_guid,
+                    None,
+                    true,
+                    total_melee_damage > 0,
+                    true,
+                );
+            } else if victim_guid.is_player() && victim_guid != proc_attacker {
+                let _ = wow_world_spell::interrupt_remote_player_auras_on_damage_like_cpp(
+                    session,
+                    victim_guid,
+                    None,
+                    true,
+                    total_melee_damage > 0,
+                    true,
+                );
+            }
+        }
         if victim_guid.is_player() && victim_guid != proc_attacker {
             wow_world_application::apply_pvp_melee_result_honor_and_bg_like_cpp(
                 session,

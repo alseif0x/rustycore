@@ -87,6 +87,25 @@ impl AuraRemovalCxLikeCpp<'_> {
             removed.aura.caster_guid,
             removed.aura.difficulty_id,
         );
+        let spell_store = self.spell_store.map(AsRef::as_ref);
+        let difficulties = self.difficulty_store;
+        let class_options = self.spell_class_options_store;
+        let _ = self.player.mutate_owned_player_unit_like_cpp(|unit| {
+            wow_world_spell::on_player_aura_removed_diminishing_like_cpp(
+                &mut unit.subsystems_mut().auras,
+                removed.aura.spell_id,
+                removed.aura.difficulty_id,
+                spell_store,
+                difficulties,
+                class_options,
+            );
+            wow_world_spell::sync_unit_cc_flags_and_states_from_auras_like_cpp(
+                unit,
+                spell_store,
+                difficulties,
+                removed.aura.difficulty_id,
+            );
+        });
         // C++ `AuraEffect::HandlePlayScene` removal (`SpellAuraEffects.cpp:6121-6122`):
         // emit `SMSG_CANCEL_SCENE` after `SMSG_AURA_UPDATE`.
         self.remove_play_scene_phase_like_cpp(

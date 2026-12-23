@@ -143,6 +143,7 @@ pub use creature_publication_session::{
     represented_can_receive_creature_message_to_set_by_guid_like_cpp,
     represented_can_receive_creature_message_to_set_like_cpp,
     tick_represented_creature_auras_like_cpp,
+    tick_represented_creature_auras_returning_expired_like_cpp,
 };
 pub use creature_registry::{
     CanonicalCreatureInsertOutcomeLikeCpp,

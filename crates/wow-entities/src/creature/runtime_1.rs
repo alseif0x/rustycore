@@ -21,7 +21,8 @@ use rand::rngs::StdRng;
 
 use crate::{MovementGeneratorMode, MovementGeneratorPriority, MovementGeneratorRef};
 use wow_movement::{
-    ChaseMovementGenerator, HomeMovementGenerator, IdleMovementGenerator, MotionMaster, MoveSpline,
+    ChaseMovementGenerator, ConfusedMovementGenerator, FleeingMovementGenerator,
+    HomeMovementGenerator, IdleMovementGenerator, MotionMaster, MoveSpline,
     MovementGenerator as RuntimeMovementGenerator,
     MovementGeneratorFlags as RuntimeMovementGeneratorFlags,
     MovementGeneratorMode as RuntimeMovementGeneratorMode,
@@ -195,6 +196,10 @@ pub struct CreatureRuntimeLikeCpp {
     pub active_chase_path_poly_refs: Vec<u64>,
     pub active_waypoint_generator: Option<WaypointMovementGenerator>,
     pub active_waypoint_random_at_path_end: Option<WaypointRandomAtPathEnd>,
+    /// Active Fear (`SPELL_AURA_MOD_FEAR`) movement generator (`UnitState::FLEEING`).
+    pub active_fleeing_generator: Option<FleeingMovementGenerator>,
+    /// Active Confuse (`SPELL_AURA_MOD_CONFUSE`) movement generator (`UnitState::CONFUSED`).
+    pub active_confused_generator: Option<ConfusedMovementGenerator>,
     /// C++ `Unit::i_motionMaster`: the persistent priority stack that selects
     /// which concrete runtime generator may advance this frame.
     pub runtime_motion_master: MotionMaster,
@@ -302,6 +307,8 @@ impl CreatureRuntimeLikeCpp {
             active_chase_path_poly_refs: Vec::new(),
             active_waypoint_generator: None,
             active_waypoint_random_at_path_end: None,
+            active_fleeing_generator: None,
+            active_confused_generator: None,
             runtime_motion_master,
             runtime_chase_target: None,
             runtime_represented_active: None,
@@ -342,6 +349,8 @@ impl CreatureRuntimeLikeCpp {
             active_chase_path_poly_refs: source.active_chase_path_poly_refs.clone(),
             active_waypoint_generator: source.active_waypoint_generator.clone(),
             active_waypoint_random_at_path_end: source.active_waypoint_random_at_path_end,
+            active_fleeing_generator: source.active_fleeing_generator.clone(),
+            active_confused_generator: source.active_confused_generator.clone(),
             runtime_motion_master: new_runtime_motion_master_like_cpp(creature),
             runtime_chase_target: None,
             runtime_represented_active: None,

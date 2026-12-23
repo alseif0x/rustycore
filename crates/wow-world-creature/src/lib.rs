@@ -106,6 +106,7 @@ pub use player_melee_application::{
 };
 mod admitted_creature_execution;
 mod creature_aggro_tick;
+mod creature_cc_movement;
 mod creature_combat_commit;
 mod creature_lifecycle_tick;
 mod creature_melee_share;

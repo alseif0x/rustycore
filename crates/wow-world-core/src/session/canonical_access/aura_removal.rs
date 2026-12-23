@@ -154,6 +154,14 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
         })
     }
 
+    pub fn mutate_owned_player_unit_like_cpp<R>(
+        &self,
+        f: impl FnOnce(&mut wow_entities::Unit) -> R,
+    ) -> Option<R> {
+        self.core
+            .with_owned_player_mut_like_cpp(|player| f(player.unit_mut()))
+    }
+
     pub fn set_visible_aura_update_pending(&self, slot: u8, pending: bool) -> Option<()> {
         self.core.with_owned_player_mut_like_cpp(|player| {
             let visible_auras_to_update = &mut player

@@ -140,7 +140,13 @@ pub(super) fn collect_creature_melee_swings_on_store_like_cpp(
                 continue;
             }
             let unit = creature.unit();
-            if unit.has_unit_state(UnitState::CHARGING.bits())
+            if unit.has_unit_state(
+                (UnitState::CHARGING
+                    | UnitState::STUNNED
+                    | UnitState::CONFUSED
+                    | UnitState::FLEEING)
+                    .bits(),
+            ) || unit.unit_flags_like_cpp().contains(UnitFlags::PACIFIED)
                 || (unit.has_unit_state(UnitState::CASTING.bits())
                     && !unit
                         .current_spell(CurrentSpellSlot::Channeled)
