@@ -168,6 +168,19 @@ impl AuraRemovalCxLikeCpp<'_> {
             }
         }
 
+        // C++ `AuraEffect::HandleAuraModShapeshift` (`SpellAuraEffects.cpp:1807-1833`):
+        // break roots/snares/polymorph for Druid shifts and remove any other active
+        // `SPELL_AURA_MOD_SHAPESHIFT` aura before inserting the new form/stance.
+        if !selected_lifetime
+            && refreshed_slot_and_stacks.is_none()
+            && let Some(form_id) = spell_store
+                .and_then(|s| s.get(spell_id))
+                .and_then(wow_world_spell::shapeshift_form_of_spell_like_cpp)
+                .filter(|&f| f != 0)
+        {
+            self.prepare_shapeshift_apply_like_cpp(spell_id, form_id);
+        }
+
         // Find the refreshed slot or a free slot (0-254) on the canonical Unit owner.
         let (slot, stack_count) = match refreshed_slot_and_stacks {
             Some((existing_slot, stacks)) => (existing_slot, stacks),
@@ -375,7 +388,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         // (`Player.cpp:22076-22098`) owns the form and recalcs its attack times
         // and damage.
         if let Some(mutation) = self.shapeshift_ownership_phase_like_cpp(spell_id) {
-            self.sync_shapeshift_form_like_cpp(mutation);
+            self.sync_shapeshift_form_like_cpp(mutation, spell_id);
         }
         self.display_power_phase_like_cpp(spell_id);
         // C++ `AuraEffect::HandlePlayScene` (`SpellAuraEffects.cpp:6110-6123`) and

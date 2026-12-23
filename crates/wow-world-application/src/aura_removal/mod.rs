@@ -12,6 +12,7 @@ mod no_reagent;
 mod play_scene;
 mod publication;
 mod shapeshift;
+mod shapeshift_display;
 mod sickness;
 mod stat_application;
 mod threat;
@@ -63,6 +64,7 @@ pub struct AuraRemovalCxLikeCpp<'a> {
     display_info_extra_store: Option<&'a wow_data::CreatureDisplayInfoExtraStore>,
     model_data_store: Option<&'a wow_data::CreatureModelDataStore>,
     races_store: Option<&'a wow_data::character_progression::ChrRacesStore>,
+    #[allow(dead_code)]
     shapeshift_display_links_absent: Option<bool>,
     creature_template_store: Option<&'a wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
     creature_model_info_store: Option<&'a wow_data::CreatureModelInfoStoreLikeCpp>,

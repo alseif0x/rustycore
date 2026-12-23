@@ -147,7 +147,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         self.update_character_stats_phase(&removed, self.spell_store.map(|store| store.as_ref()))?;
         self.sync_attack_speed_phase_like_cpp(self.spell_store.map(|store| store.as_ref()));
         if let Some(mutation) = self.shapeshift_ownership_phase_like_cpp(removed.aura.spell_id) {
-            self.sync_shapeshift_form_like_cpp(mutation);
+            self.sync_shapeshift_form_like_cpp(mutation, removed.aura.spell_id);
         }
         self.display_power_phase_like_cpp(removed.aura.spell_id);
         Ok(())

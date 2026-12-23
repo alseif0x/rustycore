@@ -465,42 +465,27 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
     if unit_flags2.contains(UnitFlags2::NO_ACTIONS)
         && prevention_type & cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS != 0
     {
-        send_cast_failed(
-            host,
-            cast_id,
-            spell_info.spell_id,
-            visual,
-            SpellCastResult::NoActions,
-        );
+        send_cast_failed(host, cast_id, spell_info.spell_id, visual, SpellCastResult::NoActions);
+        return false;
+    }
+
+    // 1a. Shapeshift form & stealth gate (C++ `Spell::CheckCast`, `Spell.cpp:5744-5768`).
+    if let Some(reason) = super::shapeshift_checks::check_player_shapeshift_and_stealth_like_cpp(
+        host, spell_info.spell_id, strict, metadata, &attributes,
+    ) {
+        send_cast_failed(host, cast_id, spell_info.spell_id, visual, reason);
         return false;
     }
 
     // 1b. Equipped item & disarm gate (C++ `Spell::CheckItems`, `Spell.cpp:7305-7307`).
     if !target_guid.is_item()
-        && metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP
-            == 0
-        && let Some(equipped) = host
-            .hub_ref()
-            .catalogs
-            .spell_catalogs
-            .spell_equipped_items_store
+        && metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP == 0
+        && let Some(equipped) = host.hub_ref().catalogs.spell_catalogs.spell_equipped_items_store
             .as_deref()
             .and_then(|store| store.entry_for_spell_id_like_cpp(spell_info.spell_id).cloned())
-        && !player_has_usable_equipped_item_for_spell_like_cpp(
-            host,
-            &equipped,
-            attributes[8],
-            unit_flags,
-            unit_flags2,
-        )
+        && !player_has_usable_equipped_item_for_spell_like_cpp(host, &equipped, attributes[8], unit_flags, unit_flags2)
     {
-        send_cast_failed(
-            host,
-            cast_id,
-            spell_info.spell_id,
-            visual,
-            SpellCastResult::EquippedItemClass,
-        );
+        send_cast_failed(host, cast_id, spell_info.spell_id, visual, SpellCastResult::EquippedItemClass);
         return false;
     }
 

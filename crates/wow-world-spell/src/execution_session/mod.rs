@@ -95,6 +95,7 @@ mod resurrection_sickness;
 mod selected_cast_visual;
 mod selected_creation;
 mod selected_effects;
+mod shapeshift_checks;
 mod summon_and_world_effects;
 mod target_resolution;
 pub(crate) mod totem_and_summon;

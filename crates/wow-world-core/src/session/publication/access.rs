@@ -118,6 +118,30 @@ impl PacketPublicationAccessLikeCpp<'_> {
         self.core.send_packet(&packet)
     }
 
+    /// Build and publish a player VALUES update to self and all visible peers
+    /// strictly outside any `MapManager` lock.
+    pub fn publish_and_broadcast_player_values_update_like_cpp(
+        &self,
+        guid: ObjectGuid,
+        source_position: Position,
+        update: &PlayerValuesUpdate,
+    ) -> bool {
+        let Some(packet) =
+            player_values_update_to_update_object(guid, self.core.player_map_id_like_cpp(), update)
+        else {
+            return false;
+        };
+        let bytes = wow_packet::ServerPacket::to_bytes(&packet);
+        let sent = self.core.send_packet(&packet);
+        self.broadcast_from_position_to_visible_set_and_connection_like_cpp(
+            guid,
+            source_position,
+            bytes,
+            false,
+        );
+        sent
+    }
+
     /// Publish one selected Ghost/Wisp AuraUpdate to its Player first, then
     /// commit the map-selected observer packets to the existing durable rails.
     /// Source and recipient ownership are validated together under MapManager;
