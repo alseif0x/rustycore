@@ -15,7 +15,7 @@ impl SpellStore {
     /// + `CalcCastTime`: cast time = `max(Base, Minimum)`, clamped to ≥ 0
     /// (SpellInfo.cpp:3922). Must run AFTER the hotfix merge, which overwrites
     /// `cast_time_ms` (and would clobber this back to 0).
-    pub(in crate::spell) fn apply_db2_cast_times_like_cpp(
+    pub fn apply_db2_cast_times_like_cpp(
         &mut self,
         spell_misc_store: &crate::spell_db2::SpellMiscStore,
         spell_cast_times_store: &crate::spell_db2::SpellCastTimesStore,
@@ -133,7 +133,7 @@ impl SpellStore {
                 });
         }
     }
-    pub(in crate::spell) fn apply_db2_power_costs_like_cpp(
+    pub fn apply_db2_power_costs_like_cpp(
         &mut self,
         spell_power_store: &crate::spell_db2::SpellPowerStore,
         spell_power_difficulty_store: &crate::spell_db2::SpellPowerDifficultyStore,

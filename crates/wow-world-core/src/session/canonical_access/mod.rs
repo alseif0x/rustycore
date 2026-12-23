@@ -22,6 +22,7 @@ pub use encounter_end::{
     apply_battleground_leave_encounter_cleanup_like_cpp,
 };
 mod equipment_sets;
+mod force_deselect;
 mod group_difficulty;
 mod group_owner;
 mod instance_locks;
@@ -56,6 +57,9 @@ pub use collections::OwnedCollectionsAccessLikeCpp;
 pub use equipment_set_use::EquipmentSetCombatAccessLikeCpp;
 pub use equipment_set_use::EquipmentSetUseAccessLikeCpp;
 pub use equipment_sets::OwnedEquipmentSetsAccessLikeCpp;
+pub use force_deselect::{
+    ForceDeselectRuntimeOutcomeLikeCpp, execute_force_deselect_on_canonical_map_like_cpp,
+};
 pub use group_difficulty::GroupDifficultyAccessLikeCpp;
 pub use group_owner::PlayerGroupOwnerAccessLikeCpp;
 pub use instance_locks::InstanceLockManagerAccessLikeCpp;

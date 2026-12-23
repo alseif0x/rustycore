@@ -10,84 +10,13 @@ use wow_core::{ObjectGuid, Position};
 use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent, RuntimePlan};
 
 use crate::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp;
+pub use crate::creature_spell_hit::{
+    CreatureSpellHitInputLikeCpp, CreatureSpellHitProfileLikeCpp,
+    creature_melee_spell_miss_threshold_3_3_5_like_cpp, evaluate_creature_spell_hit_profile_like_cpp,
+    represented_creature_spell_hit_profile_like_cpp, resolve_creature_spell_hit_profile_like_cpp,
+};
 use crate::creature_spell_planning::CreatureSpellCastPlanLikeCpp;
 use crate::creature_spell_planning::creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp;
-
-/// C++ `Unit::GetUnitMissChance`: the constant 5.0% victim miss chance of the
-/// legacy melee-spell path, in per-ten-thousand units.
-pub fn creature_melee_spell_miss_threshold_3_3_5_like_cpp() -> u32 {
-    500
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CreatureSpellHitProfileLikeCpp {
-    NoAttackMissAfterRequiredRoll,
-    BaseMeleeMiss {
-        miss_threshold_per_ten_thousand: u32,
-    },
-}
-
-pub fn represented_creature_spell_hit_profile_like_cpp(
-    metadata: &wow_data::spell::SpellHitMetadataLikeCpp,
-    active_effect_indices: &[u32],
-    attributes: [u32; 15],
-) -> Option<CreatureSpellHitProfileLikeCpp> {
-    const SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP: i8 = 2;
-    const SPELL_SCHOOL_MASK_NORMAL_LIKE_CPP: u8 = 0x01;
-    const SPELL_ATTR0_IS_ABILITY_LIKE_CPP: u32 = 0x0000_0010;
-    const SPELL_ATTR3_NO_AVOIDANCE_LIKE_CPP: u32 = 0x0000_0040;
-    const SPELL_ATTR3_ALWAYS_HIT_LIKE_CPP: u32 = 0x0004_0000;
-    const SPELL_ATTR7_ALLOW_SPELL_REFLECTION_LIKE_CPP: u32 = 0x0000_0001;
-    const SPELL_ATTR7_NO_ATTACK_MISS_LIKE_CPP: u32 = 0x0200_0000;
-
-    if metadata.defense_type != SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
-        || metadata.school_mask != SPELL_SCHOOL_MASK_NORMAL_LIKE_CPP
-        || metadata.spell_mechanic != 0
-        || active_effect_indices.is_empty()
-        || active_effect_indices
-            .iter()
-            .any(|effect_index| metadata.effect_mechanics.get(effect_index).copied() != Some(0))
-        || attributes[0] & SPELL_ATTR0_IS_ABILITY_LIKE_CPP == 0
-        || attributes[3] & (SPELL_ATTR3_NO_AVOIDANCE_LIKE_CPP | SPELL_ATTR3_ALWAYS_HIT_LIKE_CPP)
-            != 0
-        || attributes[7] & SPELL_ATTR7_ALLOW_SPELL_REFLECTION_LIKE_CPP != 0
-    {
-        return None;
-    }
-
-    Some(
-        if attributes[7] & SPELL_ATTR7_NO_ATTACK_MISS_LIKE_CPP != 0 {
-            CreatureSpellHitProfileLikeCpp::NoAttackMissAfterRequiredRoll
-        } else {
-            CreatureSpellHitProfileLikeCpp::BaseMeleeMiss {
-                miss_threshold_per_ten_thousand: creature_melee_spell_miss_threshold_3_3_5_like_cpp(
-                ),
-            }
-        },
-    )
-}
-
-pub fn resolve_creature_spell_hit_profile_like_cpp(
-    profile: CreatureSpellHitProfileLikeCpp,
-    roll: Option<u32>,
-) -> Option<CreatureSpellTargetHitResultLikeCpp> {
-    // C++ `Unit::MeleeSpellHitResult` draws `urand(0, 9999)` before applying
-    // NO_ATTACK_MISS to the miss-chance bucket. Both currently represented
-    // profiles therefore require exactly one authoritative draw.
-    let roll = roll.filter(|roll| *roll <= 9_999)?;
-    match profile {
-        CreatureSpellHitProfileLikeCpp::NoAttackMissAfterRequiredRoll => {
-            Some(CreatureSpellTargetHitResultLikeCpp::Hit)
-        }
-        CreatureSpellHitProfileLikeCpp::BaseMeleeMiss {
-            miss_threshold_per_ten_thousand,
-        } => Some(if roll < miss_threshold_per_ten_thousand {
-            CreatureSpellTargetHitResultLikeCpp::Miss
-        } else {
-            CreatureSpellTargetHitResultLikeCpp::Hit
-        }),
-    }
-}
 
 pub fn append_committed_creature_spell_packets_like_cpp(
     plan: &mut RuntimePlan,
@@ -100,8 +29,7 @@ pub fn append_committed_creature_spell_packets_like_cpp(
 ) {
     use wow_packet::ServerPacket;
     use wow_packet::packets::spell::{
-        SpellCastVisual, SpellGoPkt, SpellMissReason, SpellMissTarget, SpellStartPkt,
-        SpellTargetData,
+        SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellStartPkt, SpellTargetData,
     };
 
     let visual = SpellCastVisual {
@@ -128,11 +56,11 @@ pub fn append_committed_creature_spell_packets_like_cpp(
     };
     let (hit_targets, miss_targets) = match hit_result {
         CreatureSpellTargetHitResultLikeCpp::Hit => (vec![command.target_guid], Vec::new()),
-        CreatureSpellTargetHitResultLikeCpp::Miss => (
+        miss => (
             Vec::new(),
             vec![SpellMissTarget::new(
                 command.target_guid,
-                SpellMissReason::Miss,
+                miss.to_spell_miss_reason_like_cpp(),
             )],
         ),
     };
@@ -231,14 +159,17 @@ pub fn append_creature_spell_go_packet_like_cpp(
 ) {
     use wow_packet::ServerPacket;
     use wow_packet::packets::spell::{
-        SpellCastVisual, SpellGoPkt, SpellMissReason, SpellMissTarget, SpellTargetData,
+        SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellTargetData,
     };
 
     let (hit_targets, miss_targets) = match hit_result {
         CreatureSpellTargetHitResultLikeCpp::Hit => (vec![target_guid], Vec::new()),
-        CreatureSpellTargetHitResultLikeCpp::Miss => (
+        miss => (
             Vec::new(),
-            vec![SpellMissTarget::new(target_guid, SpellMissReason::Miss)],
+            vec![SpellMissTarget::new(
+                target_guid,
+                miss.to_spell_miss_reason_like_cpp(),
+            )],
         ),
     };
     let go = SpellGoPkt {
@@ -495,16 +426,15 @@ pub fn creature_spell_cast_log_data_unrestricted_like_cpp(
 pub fn creature_spell_cast_log_data_with_costs_like_cpp(
     caster: &wow_entities::Creature,
     costs: &[wow_data::SpellPowerCostLikeCpp],
-    difficulty_id: u8,
+    _difficulty_id: u8,
 ) -> Option<wow_packet::packets::spell::SpellCastLogData> {
     use wow_packet::packets::spell::SpellLogPowerData;
 
-    if difficulty_id != 0
-        || !caster
-            .unit()
-            .subsystems()
-            .auras
-            .has_complete_spell_cast_log_aura_authority_like_cpp()
+    if !caster
+        .unit()
+        .subsystems()
+        .auras
+        .has_complete_spell_cast_log_aura_authority_like_cpp()
     {
         return None;
     }
@@ -563,7 +493,8 @@ pub fn creature_spell_cast_log_data_like_cpp(
     // full `CreatureAggroConfigLikeCpp`; live creature validation computes real
     // costs via `creature_calc_spell_power_costs_like_cpp` and calls
     // `creature_spell_cast_log_data_with_costs_like_cpp` after `TakePower()`.
-    if creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
+    if difficulty_id != 0
+        || creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp(spell)
         || spell
             .power_costs
             .iter()

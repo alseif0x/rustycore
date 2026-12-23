@@ -30968,6 +30968,19 @@
         },
         {
           "package": "wow-world-core",
+          "module": "crate::session::publication::access",
+          "source": "crates/wow-world-core/src/session/publication/access.rs",
+          "enclosing": "impl PacketPublicationAccessLikeCpp::send_instance_packets_if_visible_on_map_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
           "module": "crate::session::publication::operations",
           "source": "crates/wow-world-core/src/session/publication/operations.rs",
           "enclosing": "impl SessionCore::try_send_connected_player_command_like_cpp",

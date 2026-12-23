@@ -316,6 +316,38 @@ pub fn creature_ai_spell_disable_decision_like_cpp(
 pub enum CreatureSpellTargetHitResultLikeCpp {
     Hit,
     Miss,
+    Resist,
+    Dodge,
+    Parry,
+    Block,
+    Evade,
+    Immune,
+    Deflect,
+    Reflect,
+}
+
+impl CreatureSpellTargetHitResultLikeCpp {
+    #[must_use]
+    pub const fn is_hit(self) -> bool {
+        matches!(self, Self::Hit)
+    }
+
+    #[must_use]
+    pub const fn to_spell_miss_reason_like_cpp(self) -> wow_packet::packets::spell::SpellMissReason {
+        use wow_packet::packets::spell::SpellMissReason;
+        match self {
+            Self::Hit => SpellMissReason::None,
+            Self::Miss => SpellMissReason::Miss,
+            Self::Resist => SpellMissReason::Resist,
+            Self::Dodge => SpellMissReason::Dodge,
+            Self::Parry => SpellMissReason::Parry,
+            Self::Block => SpellMissReason::Block,
+            Self::Evade => SpellMissReason::Evade,
+            Self::Immune => SpellMissReason::Immune,
+            Self::Deflect => SpellMissReason::Deflect,
+            Self::Reflect => SpellMissReason::Reflect,
+        }
+    }
 }
 
 pub fn check_no_gray_aggro_config_like_cpp(

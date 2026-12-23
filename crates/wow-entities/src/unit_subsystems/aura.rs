@@ -703,6 +703,31 @@ impl AuraSubsystem {
         self.spell_hit_aura_authority_inert_like_cpp && self.has_no_local_aura_state_like_cpp()
     }
 
+    /// Returns `true` when either omitted+local aura state is proven hit-inert OR
+    /// every active local aura type is within the explicitly represented C++
+    /// `WorldObject::SpellHitResult` aura set (`Reflect`, `SchoolImmunity`,
+    /// `DamageImmunity`, `DeflectSpells`, `IgnoreHitDirection`) with no untracked
+    /// persisted rows.
+    pub fn has_represented_spell_hit_aura_authority_like_cpp(&self) -> bool {
+        if self.has_complete_spell_hit_inert_aura_authority_like_cpp() {
+            return true;
+        }
+        if !self.loaded_aura_states_like_cpp.is_empty() || self.applied_aura_types.is_empty() {
+            return false;
+        }
+        self.applied_aura_types.keys().all(|&aura_type| {
+            matches!(
+                aura_type,
+                28 /* SPELL_AURA_REFLECT_SPELLS */
+                    | 39 /* SPELL_AURA_SCHOOL_IMMUNITY */
+                    | 40 /* SPELL_AURA_DAMAGE_IMMUNITY */
+                    | 74 /* SPELL_AURA_REFLECT_SPELLS_SCHOOL */
+                    | 287 /* SPELL_AURA_DEFLECT_SPELLS */
+                    | 288 /* SPELL_AURA_IGNORE_HIT_DIRECTION */
+            )
+        })
+    }
+
     /// Proves that no represented or omitted aura can alter the advanced
     /// combat-log stat snapshot.
     pub fn has_complete_spell_cast_log_aura_authority_like_cpp(&self) -> bool {
@@ -852,5 +877,54 @@ impl AuraSubsystem {
 
     pub fn has_applied(&self, aura: AppliedAuraRef) -> bool {
         self.applied_auras.contains(&aura)
+    }
+
+    /// C++ `Spell::HandleLaunchPhase` / `Aura::DropCharge`: consume one charge of
+    /// the first active `SPELL_AURA_REFLECT_SPELLS` (`28`) or matching-school
+    /// `SPELL_AURA_REFLECT_SPELLS_SCHOOL` (`74`) aura when a reflection triggers.
+    pub fn consume_one_spell_reflect_charge_like_cpp(&mut self, school_mask: u32) -> bool {
+        const SPELL_AURA_REFLECT_SPELLS: i32 = 28;
+        const SPELL_AURA_REFLECT_SPELLS_SCHOOL: i32 = 74;
+        let candidate = self
+            .applied_aura_types
+            .get(&SPELL_AURA_REFLECT_SPELLS)
+            .and_then(|list| list.first().copied())
+            .or_else(|| {
+                self.applied_aura_types
+                    .get(&SPELL_AURA_REFLECT_SPELLS_SCHOOL)
+                    .into_iter()
+                    .flatten()
+                    .copied()
+                    .find(|aura| {
+                        let misc = self
+                            .applied_aura_misc_values
+                            .get(aura)
+                            .copied()
+                            .unwrap_or(0) as u32;
+                        misc == 0 || (misc & school_mask) != 0
+                    })
+            });
+        let Some(aura) = candidate else {
+            return false;
+        };
+        let matching_slot = self
+            .runtime_applications_like_cpp
+            .iter()
+            .find_map(|(&slot, app)| (app.spell_id == aura.spell_id as i32).then_some(slot));
+        if let Some(slot) = matching_slot
+            && let Some(proc_state) = self.proc_states_like_cpp.get_mut(&slot)
+            && let Some(remaining) = proc_state.drop_charge()
+        {
+            if remaining == 0 {
+                let _ = self.remove_runtime_application_like_cpp(slot);
+                self.unapply_aura(aura, 1);
+            }
+            return true;
+        }
+        self.unapply_aura(aura, 1);
+        if let Some(slot) = matching_slot {
+            let _ = self.remove_runtime_application_like_cpp(slot);
+        }
+        true
     }
 }

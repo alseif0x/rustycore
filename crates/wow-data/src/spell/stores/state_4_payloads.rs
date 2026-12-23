@@ -93,6 +93,34 @@ impl SpellStore {
         }
     }
 
+    /// Resolve C++ `SpellInfo::CalcCastTime` base duration for `requested_difficulty_id`
+    /// along the `Difficulty.db2` fallback chain.
+    pub fn cast_time_ms_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<u32> {
+        self.resolve_cast_time_payload_like_cpp(spell_id, requested_difficulty_id, difficulty_store)
+            .ok()
+    }
+
+    /// Resolve C++ `SpellInfo::PowerCosts` rows for `requested_difficulty_id`
+    /// along the `Difficulty.db2` fallback chain.
+    pub fn power_costs_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<Vec<SpellPowerCostInfoLikeCpp>> {
+        self.resolve_power_cost_payload_like_cpp(
+            spell_id,
+            requested_difficulty_id,
+            difficulty_store,
+        )
+        .ok()
+    }
+
     pub(super) fn resolve_cooldown_payload_like_cpp(
         &self,
         spell_id: i32,

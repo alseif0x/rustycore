@@ -373,16 +373,73 @@ pub fn creature_ai_effective_spell_info_like_cpp(
     config: &CreatureAggroConfigLikeCpp,
 ) -> wow_data::SpellInfo {
     let mut effective = spell.clone();
-    if let Some(effects) = config.spell_store.as_ref().and_then(|store| {
-        store.effects_for_difficulty_like_cpp(
-            spell.spell_id,
-            difficulty_id,
-            config.difficulty_store.as_deref(),
-        )
-    }) {
-        effective.effects = effects.to_vec();
+    if let Some(store) = config.spell_store.as_ref() {
+        let diff_store = config.difficulty_store.as_deref();
+        if let Some(effects) =
+            store.effects_for_difficulty_like_cpp(spell.spell_id, difficulty_id, diff_store)
+        {
+            effective.effects = effects.to_vec();
+        }
+        if difficulty_id != 0 {
+            if let Some(cast_time_ms) = store.cast_time_ms_for_difficulty_like_cpp(
+                spell.spell_id,
+                difficulty_id,
+                diff_store,
+            ) {
+                effective.cast_time_ms = cast_time_ms;
+            }
+            if let Some(power_costs) = store.power_costs_for_difficulty_like_cpp(
+                spell.spell_id,
+                difficulty_id,
+                diff_store,
+            ) {
+                effective.power_costs = power_costs;
+            }
+        }
     }
     effective
+}
+
+/// Returns `true` when active-difficulty (`difficulty_id != 0`) creature cast
+/// metadata (`effects`, `cast_time_ms`, and `power_costs`) resolves cleanly along
+/// the `Difficulty.db2` fallback chain.
+pub fn creature_ai_difficulty_metadata_is_represented_like_cpp(
+    spell_id: i32,
+    difficulty_id: u8,
+    config: &CreatureAggroConfigLikeCpp,
+) -> bool {
+    if difficulty_id == 0 {
+        return true;
+    }
+    let Some(store) = config.spell_store.as_ref() else {
+        return false;
+    };
+    let diff_store = config.difficulty_store.as_deref();
+    store
+        .effects_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store)
+        .is_some()
+        && store
+            .cast_time_ms_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store)
+            .is_some()
+        && store
+            .power_costs_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store)
+            .is_some()
+}
+
+/// Returns `true` when any nonzero spell in `spells` lacks complete
+/// active-difficulty (`difficulty_id != 0`) cast metadata (`effects`,
+/// `cast_time_ms`, and `power_costs`).
+pub fn creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(
+    spells: &[u32],
+    difficulty_id: u8,
+    config: &CreatureAggroConfigLikeCpp,
+) -> bool {
+    difficulty_id != 0
+        && spells.iter().copied().filter(|&s| s != 0).any(|s| {
+            i32::try_from(s).ok().is_none_or(|id| {
+                !creature_ai_difficulty_metadata_is_represented_like_cpp(id, difficulty_id, config)
+            })
+        })
 }
 
 pub fn creature_ai_has_temporally_unrepresented_noninstant_spell_like_cpp(

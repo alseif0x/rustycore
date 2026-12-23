@@ -358,4 +358,34 @@ impl PacketPublicationAccessLikeCpp<'_> {
             registry.send_packet_to_map_instance_like_cpp(map_id, instance_id, bytes);
         }
     }
+
+    /// Deliver ordered `CONNECTION_TYPE_INSTANCE` packets to each target player in
+    /// `target_players` that is in-world on `(map_id, instance_id)` and satisfies
+    /// `HaveAtClient(visible_source)` (`SpellEffects.cpp:3737-3745`).
+    pub fn send_instance_packets_if_visible_on_map_like_cpp(
+        &self,
+        target_players: &[ObjectGuid],
+        map_id: u16,
+        instance_id: u32,
+        visible_source: ObjectGuid,
+        packets: &[Vec<u8>],
+    ) -> Option<usize> {
+        let mut notified = None;
+        if let Some(registry) = self.core.player_registry() {
+            let mut count = 0usize;
+            for &target_player in target_players {
+                if registry.try_send_instance_packets_if_visible_on_map_like_cpp(
+                    target_player,
+                    map_id,
+                    instance_id,
+                    visible_source,
+                    packets,
+                ) {
+                    count += 1;
+                }
+            }
+            notified = Some(count);
+        }
+        notified
+    }
 }

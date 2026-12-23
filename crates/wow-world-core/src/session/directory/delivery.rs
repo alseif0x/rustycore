@@ -77,6 +77,42 @@ impl PlayerRegistry {
         }
     }
 
+    /// Queue `packets` on `CONNECTION_TYPE_INSTANCE` for `target_guid` if and only if
+    /// the player is in-world on `(map_id, instance_id)` and `HaveAtClient(visible_source)`
+    /// (`WorldObject::SendMessageToSetInRange`, `SpellEffects.cpp:3737-3745`).
+    pub fn try_send_instance_packets_if_visible_on_map_like_cpp(
+        &self,
+        target_guid: ObjectGuid,
+        map_id: u16,
+        instance_id: u32,
+        visible_source: ObjectGuid,
+        packets: &[Vec<u8>],
+    ) -> bool {
+        let Some((send_tx, visible_guids)) = self.entries.get(&target_guid).and_then(|entry| {
+            (entry.placement.is_in_world
+                && entry.placement.map_id == map_id
+                && entry.placement.instance_id == instance_id)
+                .then(|| {
+                    (
+                        entry.send_tx.clone(),
+                        entry.client_visible_guids_like_cpp.clone(),
+                    )
+                })
+        }) else {
+            return false;
+        };
+        if !visible_guids.contains(&visible_source) {
+            return false;
+        }
+        let mut delivered = false;
+        for packet in packets {
+            if send_tx.try_send(packet.clone()).is_ok() {
+                delivered = true;
+            }
+        }
+        delivered
+    }
+
     /// Queue a command only if the selected incarnation is still current.
     pub fn try_send_current_command(
         &self,

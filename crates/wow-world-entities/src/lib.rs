@@ -22,6 +22,7 @@ mod creature_publication_session;
 mod creature_query;
 mod creature_registry;
 pub mod creature_spell_admission;
+pub mod creature_spell_hit;
 pub mod creature_spell_metadata;
 pub mod creature_spell_planning;
 pub mod creature_spell_publication;
