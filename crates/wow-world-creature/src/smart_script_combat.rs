@@ -13,9 +13,9 @@
 //!   `SMART_EVENT_KILL = 5`).
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use wow_ai::SmartEventContext;
+use wow_ai::{SmartEventContext, SmartEventType};
 use wow_core::ObjectGuid;
 use wow_entities::{Creature, PhaseShift};
 use wow_map::MapManager;
@@ -24,7 +24,9 @@ use wow_world_core::session::{
     SessionCore, SharedCanonicalMapManager, SmartCombatHookEventLikeCpp,
 };
 use wow_world_entities::creature_aggro_contracts::{
+    CreatureSmartCorpseRemovedEventLikeCpp, CreatureSmartDamagedTargetEventLikeCpp,
     CreatureSmartKillEventLikeCpp, CreatureSmartSpellHitTargetEventLikeCpp,
+    CreatureSmartSpellLifecycleEventLikeCpp, CreatureSmartSpellLifecycleKindLikeCpp,
 };
 
 use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
@@ -125,6 +127,8 @@ fn event_subject_guid(event: SmartCombatHookEventLikeCpp) -> ObjectGuid {
         SmartCombatHookEventLikeCpp::SpellHitTarget { caster_guid, .. } => caster_guid,
         SmartCombatHookEventLikeCpp::ReceiveHeal { target_guid, .. } => target_guid,
         SmartCombatHookEventLikeCpp::Kill { killer_guid, .. } => killer_guid,
+        SmartCombatHookEventLikeCpp::DamagedTarget { attacker_guid, .. } => attacker_guid,
+        SmartCombatHookEventLikeCpp::SpellLifecycle { caster_guid, .. } => caster_guid,
     }
 }
 
@@ -223,6 +227,24 @@ fn evaluate_combat_event_on_locked_map_like_cpp(
                             &base_ctx,
                             Some(store),
                         ),
+                        SmartCombatHookEventLikeCpp::DamagedTarget {
+                            victim_guid,
+                            damage,
+                            ..
+                        } => rt.on_damaged_target_like_cpp(
+                            victim_guid,
+                            damage,
+                            &base_ctx,
+                            Some(store),
+                        ),
+                        SmartCombatHookEventLikeCpp::SpellLifecycle { spell_id, kind, .. } => {
+                            let ev_type = match kind {
+                                0 => SmartEventType::OnSpellStart,
+                                1 => SmartEventType::OnSpellCast,
+                                _ => SmartEventType::OnSpellFailed,
+                            };
+                            rt.on_spell_lifecycle_like_cpp(ev_type, spell_id, &base_ctx, Some(store))
+                        }
                     };
                     if !event_actions.is_empty() {
                         fired += 1;
@@ -294,22 +316,42 @@ fn evaluate_combat_event_on_locked_map_like_cpp(
     fired
 }
 
-/// Dispatch tick-recorded creature melee kills (`SMART_EVENT_KILL = 5`) and
-/// creature spell hits (`SMART_EVENT_SPELLHIT_TARGET = 31` + creature/GO target
-/// `SMART_EVENT_SPELLHIT = 8`) inside `run_admitted_creature_smart_scripts_like_cpp`
-/// while `MapManager` and `smart_runtime_state` are held.
+/// Dispatch tick-recorded creature combat & spell-lifecycle SmartAI events
+/// (`DAMAGED_TARGET = 33`, `KILL = 5`, `SPELLHIT = 8`, `SPELLHIT_TARGET = 31`,
+/// `ON_SPELL_START = 85`, `ON_SPELL_CAST = 83`, `ON_SPELL_FAILED = 84`)
+/// inside `run_admitted_creature_smart_scripts_like_cpp`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn dispatch_tick_combat_smart_events_like_cpp(
     map_guard: &mut MapManager,
     state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    damaged_targets: &[CreatureSmartDamagedTargetEventLikeCpp],
     creature_kills: &[CreatureSmartKillEventLikeCpp],
     spell_hit_targets: &[CreatureSmartSpellHitTargetEventLikeCpp],
+    spell_lifecycle_events: &[CreatureSmartSpellLifecycleEventLikeCpp],
     catalogs: &CreatureTextCatalogsLikeCpp,
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     creature_names: Option<&HashMap<u32, String>>,
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
+    for dmg in damaged_targets {
+        let _ = evaluate_combat_event_on_locked_map_like_cpp(
+            map_guard,
+            state,
+            dmg.map_id,
+            dmg.instance_id,
+            SmartCombatHookEventLikeCpp::DamagedTarget {
+                attacker_guid: dmg.attacker_guid,
+                victim_guid: dmg.victim_guid,
+                damage: dmg.damage,
+            },
+            catalogs,
+            recipients,
+            creature_names,
+            deliveries,
+            summary,
+        );
+    }
     for kill in creature_kills {
         let _ = evaluate_combat_event_on_locked_map_like_cpp(
             map_guard,
@@ -371,6 +413,219 @@ pub(crate) fn dispatch_tick_combat_smart_events_like_cpp(
             );
         }
     }
+    for ev in spell_lifecycle_events {
+        let kind = match ev.kind {
+            CreatureSmartSpellLifecycleKindLikeCpp::Start => 0,
+            CreatureSmartSpellLifecycleKindLikeCpp::Cast => 1,
+            CreatureSmartSpellLifecycleKindLikeCpp::Failed => 2,
+        };
+        let _ = evaluate_combat_event_on_locked_map_like_cpp(
+            map_guard,
+            state,
+            ev.map_id,
+            ev.instance_id,
+            SmartCombatHookEventLikeCpp::SpellLifecycle {
+                caster_guid: ev.caster_guid,
+                spell_id: ev.spell_id,
+                kind,
+            },
+            catalogs,
+            recipients,
+            creature_names,
+            deliveries,
+            summary,
+        );
+    }
+}
+
+/// Dispatch C++ `SmartAI::IsSummonedBy` (`SMART_EVENT_JUST_SUMMONED = 54`)
+/// on a newly spawned temporary summon (after `on_initialize`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dispatch_just_summoned_smart_ai_like_cpp(
+    map_guard: &mut MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    map_id: u16,
+    instance_id: u32,
+    summon_guid: ObjectGuid,
+    summoner_guid: Option<ObjectGuid>,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    creature_names: Option<&HashMap<u32, String>>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+        return;
+    };
+    let diff_id = map_entry.difficulty() as u32;
+    let store = catalogs.smart_scripts.as_ref();
+    let _ = map_entry
+        .map_mut()
+        .with_creature_mut_like_cpp(summon_guid, |summon| {
+            let entry = summon.entry();
+            let spawn_id = summon.spawn_id();
+            if let Some((rt, newly_created)) =
+                state.ensure_runtime((map_id, instance_id, summon_guid), entry, spawn_id, store)
+            {
+                let base_ctx = build_event_context(summon, summoner_guid, 0, 0, diff_id);
+                let mut actions = if newly_created {
+                    rt.on_initialize(Some(store), &base_ctx)
+                } else {
+                    Vec::new()
+                };
+                let summoned =
+                    rt.on_just_summoned_like_cpp(summoner_guid, &base_ctx, Some(store));
+                if !summoned.is_empty() {
+                    summary.events_processed += 1;
+                }
+                actions.extend(summoned);
+                for action in actions {
+                    apply_smart_action_to_creature(
+                        summon,
+                        map_id,
+                        instance_id,
+                        summon_guid,
+                        action,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    );
+                }
+            }
+        });
+}
+
+/// Dispatch C++ `SmartAI::JustReachedHome` (`SMART_EVENT_REACHED_HOME = 21`)
+/// for admitted alive creatures whose home-movement spline just completed.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dispatch_reached_home_smart_ai_like_cpp(
+    map_guard: &mut MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    admitted_creatures: &[(u16, u32, ObjectGuid)],
+    dead_keys: &HashSet<(u16, u32, ObjectGuid)>,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    creature_names: Option<&HashMap<u32, String>>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let store = catalogs.smart_scripts.as_ref();
+    for &(map_id, instance_id, guid) in admitted_creatures {
+        if dead_keys.contains(&(map_id, instance_id, guid)) {
+            continue;
+        }
+        let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+            continue;
+        };
+        let diff_id = map_entry.difficulty() as u32;
+        let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
+            if !creature.is_alive() || !creature.take_ai_just_reached_home() {
+                return;
+            }
+            let entry = creature.entry();
+            let spawn_id = creature.spawn_id();
+            if let Some((rt, newly_created)) =
+                state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+            {
+                let ctx = build_event_context(creature, None, 0, 0, diff_id);
+                let mut actions = if newly_created {
+                    rt.on_initialize(Some(store), &ctx)
+                } else {
+                    Vec::new()
+                };
+                actions.extend(rt.on_reached_home_like_cpp(&ctx, Some(store)));
+                summary.events_processed += 1;
+                for action in actions {
+                    apply_smart_action_to_creature(
+                        creature,
+                        map_id,
+                        instance_id,
+                        guid,
+                        action,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    );
+                }
+            }
+        });
+    }
+}
+
+/// Dispatch C++ `SmartAI::CorpseRemoved` (`36`) and `SmartAI::OnDespawn` (`86`)
+/// for creatures whose corpses decayed during the lifecycle phase.
+pub(crate) fn dispatch_corpses_removed_smart_ai_like_cpp(
+    map_guard: &MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    corpses_removed: &[CreatureSmartCorpseRemovedEventLikeCpp],
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let store = catalogs.smart_scripts.as_ref();
+    for ev in corpses_removed {
+        let diff_id = map_guard
+            .find_map(u32::from(ev.map_id), ev.instance_id)
+            .map_or(0, |m| m.difficulty() as u32);
+        let key = (ev.map_id, ev.instance_id, ev.creature_guid);
+        if let Some((rt, _)) = state.ensure_runtime(key, ev.entry, ev.spawn_id, store) {
+            let ctx = SmartEventContext {
+                difficulty_id: diff_id,
+                ..SmartEventContext::default()
+            };
+            let mut actions =
+                rt.on_corpse_removed_like_cpp(ev.respawn_delay_secs, &ctx, Some(store));
+            actions.extend(rt.on_despawn_like_cpp(&ctx, Some(store)));
+            if !actions.is_empty() {
+                summary.events_processed += 1;
+                for action in actions {
+                    summary.actions_executed += 1;
+                    summary
+                        .deferred_actions
+                        .push((ev.map_id, ev.instance_id, ev.creature_guid, action));
+                }
+            }
+        }
+        state.remove(ev.map_id, ev.instance_id, ev.creature_guid);
+    }
+}
+
+/// Dispatch C++ `SmartAI::OnDespawn` (`86`) for a timer-expired temporary summon
+/// immediately before removing its runtime state.
+pub(crate) fn dispatch_temp_summon_on_despawn_like_cpp(
+    map_guard: &MapManager,
+    state: &mut CreatureSmartScriptRuntimeStateLikeCpp,
+    map_id: u16,
+    instance_id: u32,
+    summon_guid: ObjectGuid,
+    summon_entry: u32,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    summary: &mut SmartScriptTickSummaryLikeCpp,
+) {
+    let store = catalogs.smart_scripts.as_ref();
+    let diff_id = map_guard
+        .find_map(u32::from(map_id), instance_id)
+        .map_or(0, |m| m.difficulty() as u32);
+    let key = (map_id, instance_id, summon_guid);
+    if let Some((rt, _)) = state.ensure_runtime(key, summon_entry, 0, store) {
+        let ctx = SmartEventContext {
+            difficulty_id: diff_id,
+            ..SmartEventContext::default()
+        };
+        let actions = rt.on_despawn_like_cpp(&ctx, Some(store));
+        if !actions.is_empty() {
+            summary.events_processed += 1;
+            for action in actions {
+                summary.actions_executed += 1;
+                summary
+                    .deferred_actions
+                    .push((map_id, instance_id, summon_guid, action));
+            }
+        }
+    }
 }
 
 /// Derive chained combat SmartAI callbacks from executed `SmartScriptPendingCastLikeCpp`
@@ -416,6 +671,26 @@ pub fn executed_smart_cast_combat_events_like_cpp(
                     target_guid: cast.target_guid,
                     spell_id: cast.spell_id,
                     school_mask: u32::from(cast.school_mask.max(1)),
+                },
+            ));
+            events.push((
+                cast.map_id,
+                cast.instance_id,
+                SmartCombatHookEventLikeCpp::SpellLifecycle {
+                    caster_guid: cast.caster_guid,
+                    spell_id: cast.spell_id,
+                    kind: 1,
+                },
+            ));
+        }
+        if cast.damage_applied > 0 && cast.caster_guid.is_any_type_creature() {
+            events.push((
+                cast.map_id,
+                cast.instance_id,
+                SmartCombatHookEventLikeCpp::DamagedTarget {
+                    attacker_guid: cast.caster_guid,
+                    victim_guid: cast.target_guid,
+                    damage: cast.damage_applied,
                 },
             ));
         }

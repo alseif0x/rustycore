@@ -48,6 +48,19 @@ pub enum SmartCombatHookEventLikeCpp {
         victim_is_player: bool,
         victim_entry: u32,
     },
+    /// C++ `SmartAI::DamageDealt` (`SMART_EVENT_DAMAGED_TARGET = 33`).
+    DamagedTarget {
+        attacker_guid: ObjectGuid,
+        victim_guid: ObjectGuid,
+        damage: u32,
+    },
+    /// C++ `SmartAI::OnSpellStart` (`85`), `OnSpellCast` (`83`), `OnSpellFailed` (`84`).
+    SpellLifecycle {
+        caster_guid: ObjectGuid,
+        spell_id: u32,
+        /// `0` = Start (`85`), `1` = Cast (`83`), `2` = Failed (`84`).
+        kind: u8,
+    },
 }
 
 /// Process-installed SmartAI combat callback dispatcher.

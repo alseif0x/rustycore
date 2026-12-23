@@ -292,6 +292,17 @@ pub(crate) fn advance_pending_creature_noninstant_casts_on_manager_like_cpp(
                 if missing_target {
                     outcome.canonical_cast_missing_target += 1;
                 }
+                if pending.spell_id > 0 && caster_guid.is_any_type_creature() {
+                    outcome.spell_lifecycle_events.push(
+                        wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleEventLikeCpp {
+                            map_id,
+                            instance_id,
+                            caster_guid,
+                            spell_id: pending.spell_id as u32,
+                            kind: wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                        },
+                    );
+                }
                 append_creature_spell_interrupted_packets_like_cpp(
                     &mut outcome.plan,
                     caster_guid,
@@ -609,6 +620,17 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                     outcome.spell_hit_results_unrepresented += 1;
                 }
             }
+            if pending.spell_id > 0 && caster_guid.is_any_type_creature() {
+                outcome.spell_lifecycle_events.push(
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleEventLikeCpp {
+                        map_id,
+                        instance_id,
+                        caster_guid,
+                        spell_id: pending.spell_id as u32,
+                        kind: wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Failed,
+                    },
+                );
+            }
             append_creature_spell_interrupted_packets_like_cpp(
                 &mut outcome.plan,
                 caster_guid,
@@ -724,6 +746,17 @@ fn complete_due_creature_noninstant_cast_like_cpp(
         visibility_range,
     );
     outcome.canonical_cast_preconditions_passed += 1;
+    if pending.spell_id > 0 && caster_guid.is_any_type_creature() {
+        outcome.spell_lifecycle_events.push(
+            wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleEventLikeCpp {
+                map_id,
+                instance_id,
+                caster_guid,
+                spell_id: pending.spell_id as u32,
+                kind: wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp::Cast,
+            },
+        );
+    }
     match hit_result {
         CreatureSpellTargetHitResultLikeCpp::Hit => {
             outcome.spell_hits += 1;

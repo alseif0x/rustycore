@@ -276,8 +276,12 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
     let catalogs = CreatureTextCatalogsLikeCpp::default().with_summon_groups_like_cpp(groups);
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
 
+    let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
+    let mut deliveries = Vec::new();
     // `attack_invoker = true` with `invoker = None` must NOT inherit `summoner_victim`.
-    apply_smart_summon_creature_group_like_cpp(&mut mgr, 0, 0, boss, 1, true, None, &catalogs, &mut summary);
+    apply_smart_summon_creature_group_like_cpp(
+        &mut mgr, &mut state, 0, 0, boss, 1, true, None, &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
     assert_eq!(summary.visibility_dirty_maps, vec![(0, 0)]);
     let map = mgr.find_map(0, 0).unwrap().map();
     let nearby = map.nearby_cell_guids_like_cpp(0.0, 0.0, 20.0);
@@ -293,7 +297,9 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
 
     // With explicit invoker, newly spawned group engages invoker.
     let invoker = ObjectGuid::create_player(0, 77);
-    apply_smart_summon_creature_group_like_cpp(&mut mgr, 0, 0, boss, 1, true, Some(invoker), &catalogs, &mut summary);
+    apply_smart_summon_creature_group_like_cpp(
+        &mut mgr, &mut state, 0, 0, boss, 1, true, Some(invoker), &catalogs, &[], None, &mut deliveries, &mut summary,
+    );
     let map = mgr.find_map(0, 0).unwrap().map();
     let engaged = map.nearby_cell_guids_like_cpp(0.0, 0.0, 20.0).grid.creatures.into_iter()
         .filter(|&g| g != boss && map.get_typed_creature(g).unwrap().unit().attacking() == Some(invoker))

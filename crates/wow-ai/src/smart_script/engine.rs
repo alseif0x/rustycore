@@ -11,6 +11,8 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use wow_core::ObjectGuid;
 
 use super::action_output::{SmartActionOutput, SmartEventContext};
+pub(super) use super::conditions::initial_timer_ms;
+use super::conditions::{difficulty_matches, event_condition_matches, phase_matches};
 use super::types::{
     SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore, smart_event_flags,
 };
@@ -61,6 +63,11 @@ pub struct SmartScriptRuntime {
     pub(super) pending_action_list_truncate_after: Option<u32>,
     pub(super) last_invoker: Option<ObjectGuid>,
     pub(super) action_list_invoker: Option<ObjectGuid>,
+    pub(super) owner_entry: u32,
+    use_text_timer: bool,
+    text_timer_ms: u32,
+    last_text_id: u32,
+    talker_entry: u32,
     pub(super) rng: StdRng,
 }
 
@@ -68,6 +75,10 @@ impl SmartScriptRuntime {
     #[must_use]
     pub fn new(script_rows: &[SmartScriptHolder], seed: u64) -> Self {
         let mut rng = StdRng::seed_from_u64(seed);
+        let owner_entry = script_rows
+            .first()
+            .and_then(|r| u32::try_from(r.entry_or_guid).ok())
+            .unwrap_or(0);
         let events = script_rows
             .iter()
             .cloned()
@@ -97,8 +108,27 @@ impl SmartScriptRuntime {
             pending_action_list_truncate_after: None,
             last_invoker: None,
             action_list_invoker: None,
+            owner_entry,
+            use_text_timer: false,
+            text_timer_ms: 0,
+            last_text_id: 0,
+            talker_entry: 0,
             rng,
         }
+    }
+
+    /// Set the canonical owning creature entry (needed when scripts are keyed by negative `-spawn_id`).
+    pub fn set_owner_entry_like_cpp(&mut self, entry: u32) {
+        self.owner_entry = entry;
+    }
+
+    /// C++ `SmartScript::ProcessAction(SMART_ACTION_TALK)` (`SmartScript.cpp:323-327`):
+    /// arms the `SMART_EVENT_TEXT_OVER` countdown timer.
+    pub fn arm_text_timer_like_cpp(&mut self, group_id: u32, talker_entry: u32, duration_ms: u32) {
+        self.last_text_id = group_id;
+        self.talker_entry = talker_entry;
+        self.text_timer_ms = duration_ms;
+        self.use_text_timer = true;
     }
 
     #[must_use]
@@ -403,6 +433,95 @@ impl SmartScriptRuntime {
         self.process_events_for(SmartEventType::Kill, &event_ctx, store)
     }
 
+    /// C++ `SmartAI::DamageDealt` (`SmartAI.cpp:645-648`): `SMART_EVENT_DAMAGED_TARGET` (`33`).
+    pub fn on_damaged_target_like_cpp(
+        &mut self,
+        victim: ObjectGuid,
+        damage: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(victim);
+        event_ctx.is_player_invoker = victim.is_player();
+        event_ctx.var0 = damage;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::DamagedTarget, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::OnSpellStart` (`85`), `OnSpellCast` (`83`), `OnSpellFailed` (`84`)
+    /// (`SmartAI.cpp:604-617`, `SmartScript.cpp:3230-3243`).
+    pub fn on_spell_lifecycle_like_cpp(
+        &mut self,
+        event_type: SmartEventType,
+        spell_id: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        debug_assert!(matches!(
+            event_type,
+            SmartEventType::OnSpellStart
+                | SmartEventType::OnSpellCast
+                | SmartEventType::OnSpellFailed
+        ));
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = None;
+        event_ctx.is_player_invoker = false;
+        event_ctx.var0 = spell_id;
+        event_ctx.var1 = 0;
+        self.process_events_for(event_type, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::JustReachedHome` (`SmartAI.cpp:520-524`): `OnReset()` then `ReachedHome` (`21`).
+    pub fn on_reached_home_like_cpp(
+        &mut self,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut out = self.on_reset(store, ctx);
+        out.extend(self.process_events_for(SmartEventType::ReachedHome, ctx, store));
+        out
+    }
+
+    /// C++ `SmartAI::IsSummonedBy` (`SmartAI.cpp:640-643`): `SMART_EVENT_JUST_SUMMONED` (`54`).
+    pub fn on_just_summoned_like_cpp(
+        &mut self,
+        summoner: Option<ObjectGuid>,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = summoner;
+        event_ctx.is_player_invoker = summoner.is_some_and(|g| g.is_player());
+        event_ctx.var0 = 0;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::JustSummoned, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::CorpseRemoved` (`SmartAI.cpp:655-658`, `SMART_EVENT_CORPSE_REMOVED = 36`).
+    pub fn on_corpse_removed_like_cpp(
+        &mut self,
+        respawn_delay_secs: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = None;
+        event_ctx.is_player_invoker = false;
+        event_ctx.var0 = respawn_delay_secs;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::CorpseRemoved, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::OnDespawn` (`SmartAI.cpp:660-663`, `SMART_EVENT_ON_DESPAWN = 86`).
+    pub fn on_despawn_like_cpp(
+        &mut self,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        self.process_events_for(SmartEventType::OnDespawn, ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
@@ -470,6 +589,9 @@ impl SmartScriptRuntime {
                     | SmartEventType::ReceiveHeal
                     | SmartEventType::Damaged
                     | SmartEventType::DamagedTarget
+                    | SmartEventType::OnSpellStart
+                    | SmartEventType::OnSpellCast
+                    | SmartEventType::OnSpellFailed
             ) {
                 self.events[idx].timer_ms = self.events[idx].timer_ms.saturating_sub(diff_ms);
                 continue;
@@ -550,6 +672,27 @@ impl SmartScriptRuntime {
             let mut t_ctx = ctx.clone();
             t_ctx.var0 = id;
             out.extend(self.process_events_for(SmartEventType::TimedEventTriggered, &t_ctx, store));
+        }
+
+        // C++ `SmartScript::OnUpdate` (`SmartScript.cpp:3872-3884`): strict `mTextTimer < diff`;
+        // clear timer state before firing `SMART_EVENT_TEXT_OVER` so chained `Talk` can re-arm.
+        if self.use_text_timer {
+            if self.text_timer_ms < diff_ms {
+                let text_id = self.last_text_id;
+                let talker_entry = self.talker_entry;
+                self.last_text_id = 0;
+                self.talker_entry = 0;
+                self.text_timer_ms = 0;
+                self.use_text_timer = false;
+                let mut text_ctx = ctx.clone();
+                text_ctx.invoker = None;
+                text_ctx.is_player_invoker = false;
+                text_ctx.var0 = text_id;
+                text_ctx.var1 = talker_entry;
+                out.extend(self.process_events_for(SmartEventType::TextOver, &text_ctx, store));
+            } else {
+                self.text_timer_ms -= diff_ms;
+            }
         }
 
         out
@@ -690,9 +833,12 @@ impl SmartScriptRuntime {
                 | SmartEventType::SummonedUnitDies
                 | SmartEventType::AcceptedQuest
                 | SmartEventType::RewardQuest
-                | SmartEventType::ReceiveEmote,
+                | SmartEventType::ReceiveEmote
+                | SmartEventType::OnSpellStart
+                | SmartEventType::OnSpellCast
+                | SmartEventType::OnSpellFailed,
             ) => {
-                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3201, 3245-3277, 3365-3373`):
+                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3201, 3240, 3245-3277, 3365-3373`):
                 // `param2..param3` are cooldown min/max; `max == 0` stays repeatable
                 // unless `SMART_EVENT_FLAG_NOT_REPEATABLE` was handled in `fire_event_at`.
                 self.events[idx].timer_ms = if p[2] > 0 {
@@ -701,22 +847,11 @@ impl SmartScriptRuntime {
                     0
                 };
             }
-            Some(
-                SmartEventType::OnSpellClick
-                | SmartEventType::GameEventStart
-                | SmartEventType::GameEventEnd
-                | SmartEventType::GossipHello
-                | SmartEventType::GossipSelect,
-            ) => {
-                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3017, 3170-3197, 3418-3433`):
-                // `SMART_EVENT_ON_SPELLCLICK`, `SMART_EVENT_GAME_EVENT_{START,END}`,
-                // `SMART_EVENT_GOSSIP_HELLO`, and `SMART_EVENT_GOSSIP_SELECT` have no
-                // cooldown params and remain repeatable unless `SMART_EVENT_FLAG_NOT_REPEATABLE`
-                // is set.
-                self.events[idx].timer_ms = 0;
-            }
             _ => {
-                self.events[idx].run_once = true;
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3017, 3161-3197`):
+                // reactive events without cooldown params remain repeatable unless
+                // `SMART_EVENT_FLAG_NOT_REPEATABLE` was set (handled in `fire_event_at`).
+                self.events[idx].timer_ms = 0;
             }
         }
     }
@@ -782,106 +917,5 @@ pub(super) fn roll_range(rng: &mut StdRng, min_val: u32, max_val: u32) -> u32 {
         min_val
     } else {
         rng.gen_range(min_val..=max_val)
-    }
-}
-
-pub(super) fn initial_timer_ms(holder: &SmartScriptHolder, rng: &mut StdRng) -> u32 {
-    match holder.event() {
-        Some(SmartEventType::UpdateIc | SmartEventType::UpdateOoc | SmartEventType::Update) => {
-            roll_range(rng, holder.event_params[0], holder.event_params[1])
-        }
-        _ => 0,
-    }
-}
-
-fn phase_matches(current_phase: u32, phase_mask: u32) -> bool {
-    if phase_mask == 0 {
-        return true;
-    }
-    if current_phase == 0 || current_phase > 12 {
-        return false;
-    }
-    (phase_mask & (1u32 << (current_phase - 1))) != 0
-}
-
-fn difficulty_matches(holder: &SmartScriptHolder, difficulty_id: u32) -> bool {
-    holder.difficulties.is_empty() || holder.difficulties.contains(&difficulty_id)
-}
-
-fn event_condition_matches(
-    event_type: SmartEventType,
-    holder: &SmartScriptHolder,
-    ctx: &SmartEventContext,
-) -> bool {
-    let p = holder.event_params;
-    match event_type {
-        SmartEventType::SpellHit | SmartEventType::SpellHitTarget => {
-            ctx.var0 != 0
-                && (p[0] == 0 || p[0] == ctx.var0)
-                && (p[1] == 0 || (p[1] & ctx.var1) != 0)
-        }
-        SmartEventType::Kill => {
-            // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3205-3212`):
-            // requires victim unit, enforces `playerOnly` (`p[2]`) and `creature` entry (`p[3]`).
-            if ctx.invoker.is_none() {
-                return false;
-            }
-            if p[2] != 0 && !ctx.is_player_invoker {
-                return false;
-            }
-            p[3] == 0 || (!ctx.is_player_invoker && p[3] == ctx.var0)
-        }
-        SmartEventType::AcceptedQuest | SmartEventType::RewardQuest => {
-            p[0] == 0 || p[0] == ctx.var0
-        }
-        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3175-3197`):
-        // `filter == 1` skips `OnReportUse` (`var0 != 0`), `filter == 2` skips
-        // `OnGossipHello` (`var0 == 0`), `0` or any other value always runs.
-        SmartEventType::GossipHello => match p[0] {
-            1 => ctx.var0 == 0,
-            2 => ctx.var0 != 0,
-            _ => true,
-        },
-        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3198-3204`):
-        // exact `e.event.emote.emote == var0` match.
-        SmartEventType::ReceiveEmote => p[0] == ctx.var0,
-        SmartEventType::SummonedUnit
-        | SmartEventType::SummonDespawned
-        | SmartEventType::SummonedUnitDies
-        | SmartEventType::AreaTriggerOnTrigger
-        | SmartEventType::GameEventStart
-        | SmartEventType::GameEventEnd
-        | SmartEventType::GoLootStateChanged
-        | SmartEventType::GoEventInform
-        | SmartEventType::ActionDone
-        | SmartEventType::OnSpellCast
-        | SmartEventType::OnSpellFailed
-        | SmartEventType::OnSpellStart => p[0] == 0 || p[0] == ctx.var0,
-        SmartEventType::Damaged | SmartEventType::DamagedTarget => {
-            ctx.var0 >= p[0] && (p[1] == 0 || ctx.var0 <= p[1])
-        }
-        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3314-3323`):
-        // strict `[min, max]` bounds (`var0 >= min && var0 <= max`).
-        SmartEventType::ReceiveHeal => ctx.var0 >= p[0] && ctx.var0 <= p[1],
-        SmartEventType::MovementInform
-        | SmartEventType::WaypointStart
-        | SmartEventType::WaypointReached
-        | SmartEventType::WaypointPaused
-        | SmartEventType::WaypointResumed
-        | SmartEventType::WaypointStopped
-        | SmartEventType::WaypointEnded => {
-            (p[0] == 0 || p[0] == ctx.var0) && (p[1] == 0 || p[1] == ctx.var1)
-        }
-        SmartEventType::DataSet | SmartEventType::CounterSet => {
-            p[0] == ctx.var0 && p[1] == ctx.var1
-        }
-        SmartEventType::TimedEventTriggered => p[0] == ctx.var0,
-        SmartEventType::GossipSelect => p[0] == ctx.var0 && p[1] == ctx.var1,
-        SmartEventType::TextOver => p[0] == ctx.var0 && (p[1] == 0 || p[1] == ctx.var1),
-        SmartEventType::SceneTrigger => ctx
-            .string_param
-            .as_deref()
-            .is_some_and(|s| s == holder.event_param_string),
-        _ => true,
     }
 }

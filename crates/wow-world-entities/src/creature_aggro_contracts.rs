@@ -61,6 +61,21 @@ pub struct CreatureLifecycleTickOutcomeLikeCpp {
     /// Temporary summons despawned by corpse decay during this tick:
     /// `(map_id, instance_id, summon_guid, summon_entry, summoner_guid)`.
     pub despawned_temp_summons_like_cpp: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)>,
+    /// Creatures whose corpse decayed and was removed during this tick
+    /// (`SMART_EVENT_CORPSE_REMOVED = 36` + `SMART_EVENT_ON_DESPAWN = 86`).
+    pub corpses_removed_like_cpp: Vec<CreatureSmartCorpseRemovedEventLikeCpp>,
+}
+
+/// Decayed creature corpse removal event recorded for SmartAI `CorpseRemoved` & `OnDespawn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureSmartCorpseRemovedEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub creature_guid: ObjectGuid,
+    pub entry: u32,
+    pub spawn_id: u64,
+    pub respawn_delay_secs: u32,
+    pub is_temp_summon: bool,
 }
 
 pub use wow_map::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
@@ -203,6 +218,35 @@ pub struct CreatureMeleeTickOutcomeLikeCpp {
     pub commands: Vec<wow_world_core::session::mailbox::ApplyCreatureMeleeDamageLikeCppCommand>,
     pub plan: RuntimePlan,
     pub creature_kills: Vec<CreatureSmartKillEventLikeCpp>,
+    pub damaged_targets: Vec<CreatureSmartDamagedTargetEventLikeCpp>,
+}
+
+/// Creature damage-dealt event recorded for `SMART_EVENT_DAMAGED_TARGET` (`33`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureSmartDamagedTargetEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub attacker_guid: ObjectGuid,
+    pub victim_guid: ObjectGuid,
+    pub damage: u32,
+}
+
+/// C++ `SmartAI::OnSpellStart` (`85`), `OnSpellCast` (`83`), `OnSpellFailed` (`84`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatureSmartSpellLifecycleKindLikeCpp {
+    Start,
+    Cast,
+    Failed,
+}
+
+/// Creature spell start/cast/failed event recorded for SmartAI spell lifecycle callbacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureSmartSpellLifecycleEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub caster_guid: ObjectGuid,
+    pub spell_id: u32,
+    pub kind: CreatureSmartSpellLifecycleKindLikeCpp,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -241,6 +285,7 @@ pub struct CreatureSpellTickOutcomeLikeCpp {
     pub canonical_cast_power_rejections: usize,
     pub plan: RuntimePlan,
     pub spell_hit_targets: Vec<CreatureSmartSpellHitTargetEventLikeCpp>,
+    pub spell_lifecycle_events: Vec<CreatureSmartSpellLifecycleEventLikeCpp>,
 }
 
 pub fn creature_ai_spell_disable_decision_like_cpp(
