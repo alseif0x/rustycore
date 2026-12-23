@@ -49,6 +49,8 @@ pub const SPELL_AURA_PERIODIC_LEECH: i32 = 53;
 pub const SPELL_AURA_MOD_PACIFY_SILENCE: i32 = 60;
 /// C++ `AuraType::SPELL_AURA_PERIODIC_HEALTH_FUNNEL` (`SpellAuraDefines.h:157`).
 pub const SPELL_AURA_PERIODIC_HEALTH_FUNNEL: i32 = 62;
+/// C++ `AuraType::SPELL_AURA_MOD_ADDITIONAL_POWER_COST` (`SpellAuraDefines.h:158`).
+pub const SPELL_AURA_MOD_ADDITIONAL_POWER_COST: i32 = 63;
 /// C++ `AuraType::SPELL_AURA_PERIODIC_MANA_LEECH` (`SpellAuraDefines.h:159`).
 pub const SPELL_AURA_PERIODIC_MANA_LEECH: i32 = 64;
 /// C++ `AuraType::SPELL_AURA_POWER_BURN` (`SpellAuraDefines.h:257`).

@@ -336,3 +336,41 @@ fn cyclic_incomplete_payload_difficulty_chain_is_not_reported_as_free() {
         ))
     ));
 }
+
+#[test]
+fn npc_mana_cost_scaler_parses_crlf_table_and_handles_out_of_range_like_cpp() {
+    let mut store = SpellStore::new();
+    assert!(!store.has_npc_mana_cost_scaler_like_cpp());
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(1), None);
+
+    let loaded = store.load_npc_mana_cost_scaler_str_like_cpp(
+        "Level\tScalar\r\n1\t0.193000\r\n20\t1.000000\r\n80\t22.500000\r\n",
+    );
+    assert_eq!(loaded, 3);
+    assert!(store.has_npc_mana_cost_scaler_like_cpp());
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(0), None);
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(1), Some(0.193_f32));
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(20), Some(1.0_f32));
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(80), Some(22.5_f32));
+    // C++ GameTable::GetRow returns nullptr for out-of-range levels without clamping.
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(81), None);
+    assert_eq!(store.npc_mana_cost_scaler_like_cpp(100), None);
+
+    // Hydrating effective core DB2 stores must preserve the loaded game table.
+    let hydrated = store.hydrate_effective_core_db2_like_cpp(EffectiveCoreSpellDb2StoresLikeCpp {
+        spell_categories: crate::spell_db2::SpellCategoriesStore::from_entries([]),
+        spell_misc: SpellMiscStore::from_entries([]),
+        spell_effect: crate::spell_db2::SpellEffectDb2Store::from_entries([]),
+        spell_shapeshift: crate::spell_db2::SpellShapeshiftStore::from_entries([]),
+        spell_interrupts: crate::spell_db2::SpellInterruptsStore::from_entries([]),
+        spell_cast_times: SpellCastTimesStore::from_entries([]),
+        spell_cooldowns: SpellCooldownsStore::from_entries([]),
+        spell_casting_requirements: crate::spell_db2::SpellCastingRequirementsStore::from_entries(
+            [],
+        ),
+        spell_power: SpellPowerStore::from_entries([]),
+        spell_power_difficulty: SpellPowerDifficultyStore::from_entries([]),
+    });
+    assert!(hydrated.has_npc_mana_cost_scaler_like_cpp());
+    assert_eq!(hydrated.npc_mana_cost_scaler_like_cpp(80), Some(22.5_f32));
+}

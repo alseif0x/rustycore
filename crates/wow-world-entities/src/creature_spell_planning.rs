@@ -255,6 +255,7 @@ fn collect_creature_school_power_cost_aura_mods_like_cpp(
 ) -> Result<Vec<(i32, i32)>, ()> {
     let auras = &creature.unit().subsystems().auras;
     let mut mods: Vec<(u8, u32, i32, i32)> = Vec::new();
+    let mut seen_slot_effects = std::collections::HashSet::<(u8, u32)>::new();
 
     for (slot, spell_id, effect_mask, misc_override, amount) in
         auras.applied_aura_effects_of_type_like_cpp(aura_type)
@@ -274,6 +275,9 @@ fn collect_creature_school_power_cost_aura_mods_like_cpp(
                     .checked_shl(eff.effect_index)
                     .is_none_or(|bit| effect_mask & bit == 0)
             {
+                continue;
+            }
+            if !seen_slot_effects.insert((slot, eff.effect_index)) {
                 continue;
             }
             let eff_school_mask = misc_override.unwrap_or(eff.effect_misc_value_1);
@@ -298,6 +302,9 @@ fn collect_creature_school_power_cost_aura_mods_like_cpp(
             {
                 continue;
             }
+            if !seen_slot_effects.insert((slot, eff.effect_index)) {
+                continue;
+            }
             if eff.effect_misc_value_1 & school_mask == 0 {
                 continue;
             }
@@ -315,6 +322,179 @@ fn collect_creature_school_power_cost_aura_mods_like_cpp(
         .into_iter()
         .map(|(_, _, power_mask, amount)| (power_mask, amount))
         .collect())
+}
+
+fn creature_aura_effect_affects_spell_like_cpp(
+    class_options: &wow_data::SpellClassOptionsStore,
+    difficulties: Option<&wow_data::DifficultyStore>,
+    aura_spell_id: i32,
+    aura_difficulty_id: u8,
+    effect_class_mask: [u32; 4],
+    target_spell_id: i32,
+    target_difficulty_id: u8,
+) -> bool {
+    let aura_family = wow_data::spell::resolve_spell_family(
+        class_options,
+        aura_spell_id,
+        aura_difficulty_id,
+        difficulties,
+    )
+    .map_or(0, |(fam, _)| fam);
+    if aura_family == 0 {
+        return true;
+    }
+    let Ok((target_family, target_flags)) = wow_data::spell::resolve_spell_family(
+        class_options,
+        target_spell_id,
+        target_difficulty_id,
+        difficulties,
+    ) else {
+        return false;
+    };
+    if aura_family != target_family {
+        return false;
+    }
+    effect_class_mask == [0; 4]
+        || (0..4).any(|word| (effect_class_mask[word] & target_flags[word]) != 0)
+}
+
+/// Collect active `SPELL_AURA_MOD_ADDITIONAL_POWER_COST` (`63`) `(power_type, amount)`
+/// entries on a creature affecting `(target_spell_id, difficulty_id)` (`SpellInfo.cpp:4067-4072`).
+///
+/// Fails closed (`Err(())`) when an active aura of type `63` lacks `SpellInfo`
+/// metadata or `SpellClassOptionsStore` is unavailable.
+fn collect_creature_additional_power_cost_aura_mods_like_cpp(
+    creature: &wow_entities::Creature,
+    target_spell_id: i32,
+    difficulty_id: u8,
+    spell_store: &wow_data::SpellStore,
+    config: &CreatureAggroConfigLikeCpp,
+) -> Result<Vec<(i32, i32)>, ()> {
+    let aura_type = wow_data::spell::aura_types::SPELL_AURA_MOD_ADDITIONAL_POWER_COST;
+    let auras = &creature.unit().subsystems().auras;
+    let applied = auras.applied_aura_effects_of_type_like_cpp(aura_type);
+    let mut mods: Vec<(u8, u32, i32, i32)> = Vec::new();
+    let mut seen_slot_effects = std::collections::HashSet::<(u8, u32)>::new();
+    let mut has_any_aura_63 = !applied.is_empty();
+    let mut class_options_opt: Option<&wow_data::SpellClassOptionsStore> = None;
+
+    if has_any_aura_63 {
+        let Some(co) = config.spell_class_options_store.as_deref() else {
+            return Err(());
+        };
+        class_options_opt = Some(co);
+    }
+
+    for (slot, spell_id, effect_mask, misc_override, amount) in applied {
+        let Ok(spell_id_i32) = i32::try_from(spell_id) else {
+            return Err(());
+        };
+        let Some(aura_spell) = spell_store.get(spell_id_i32) else {
+            return Err(());
+        };
+        let co = class_options_opt.ok_or(())?;
+        for eff in aura_spell.effects() {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if effect_mask != 0
+                && 1_u32
+                    .checked_shl(eff.effect_index)
+                    .is_none_or(|bit| effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if !seen_slot_effects.insert((slot, eff.effect_index)) {
+                continue;
+            }
+            if !creature_aura_effect_affects_spell_like_cpp(
+                co,
+                config.difficulty_store.as_deref(),
+                spell_id_i32,
+                0,
+                eff.effect_spell_class_mask,
+                target_spell_id,
+                difficulty_id,
+            ) {
+                continue;
+            }
+            let power_type_misc = misc_override.unwrap_or(eff.effect_misc_value_1);
+            mods.push((slot, eff.effect_index, power_type_misc, amount));
+        }
+    }
+
+    for (&slot, aura) in auras.runtime_applications_like_cpp() {
+        let Some(aura_spell) = spell_store.get(aura.spell_id) else {
+            continue;
+        };
+        for eff in aura_spell.effects() {
+            if eff.effect_aura != aura_type {
+                continue;
+            }
+            if 1_u32
+                .checked_shl(eff.effect_index)
+                .is_none_or(|bit| aura.effect_mask & bit == 0)
+            {
+                continue;
+            }
+            if !seen_slot_effects.insert((slot, eff.effect_index)) {
+                continue;
+            }
+            if !has_any_aura_63 {
+                has_any_aura_63 = true;
+                let Some(co) = config.spell_class_options_store.as_deref() else {
+                    return Err(());
+                };
+                class_options_opt = Some(co);
+            }
+            let co = class_options_opt.ok_or(())?;
+            if !creature_aura_effect_affects_spell_like_cpp(
+                co,
+                config.difficulty_store.as_deref(),
+                aura.spell_id,
+                aura.difficulty_id,
+                eff.effect_spell_class_mask,
+                target_spell_id,
+                difficulty_id,
+            ) {
+                continue;
+            }
+            let amount = aura
+                .represented_effect_amounts
+                .iter()
+                .find(|r| u32::from(r.effect_index) == eff.effect_index)
+                .map_or(eff.effect_base_points, |r| r.amount);
+            let power_type_misc = aura
+                .represented_misc_value
+                .unwrap_or(eff.effect_misc_value_1);
+            mods.push((slot, eff.effect_index, power_type_misc, amount));
+        }
+    }
+
+    mods.sort_unstable_by_key(|&(slot, idx, _, _)| (slot, idx));
+    Ok(mods
+        .into_iter()
+        .map(|(_, _, power_type_misc, amount)| (power_type_misc, amount))
+        .collect())
+}
+
+fn creature_spell_level_for_difficulty_like_cpp(
+    spell_id: u32,
+    difficulty_id: u8,
+    config: &CreatureAggroConfigLikeCpp,
+) -> Result<u32, ()> {
+    let Some(levels_store) = config.spell_levels_store.as_deref() else {
+        return Err(());
+    };
+    let entry = creature_ai_spell_difficulty_chain_like_cpp(difficulty_id, config)
+    .into_iter()
+    .find_map(|diff| {
+        levels_store
+            .entries_like_cpp()
+            .filter(|e| e.spell_id == spell_id && e.difficulty_id == diff)
+            .max_by_key(|e| e.id)
+    });
+    Ok(entry.map_or(0, |e| u32::try_from(e.spell_level).unwrap_or(0)))
 }
 
 fn creature_weapon_speed_cost_scaling_speed_like_cpp(
@@ -355,11 +535,15 @@ fn creature_weapon_speed_cost_scaling_speed_like_cpp(
 #[allow(clippy::too_many_arguments)]
 fn calc_single_creature_power_cost_like_cpp(
     creature: &wow_entities::Creature,
+    spell_id: u32,
+    difficulty_id: u8,
     power: &wow_data::spell::SpellPowerCostInfoLikeCpp,
     optional_cost: bool,
     attributes: &[u32; 15],
     flat_mods: &[(i32, i32)],
     pct_mods: &[(i32, i32)],
+    additional_mods: &[(i32, i32)],
+    spell_store: &wow_data::SpellStore,
     config: &CreatureAggroConfigLikeCpp,
 ) -> Result<Option<wow_data::SpellPowerCostLikeCpp>, ()> {
     use num_traits::FromPrimitive as _;
@@ -424,7 +608,13 @@ fn calc_single_creature_power_cost_like_cpp(
         }
         base
     } else {
-        power.optional_cost.min(i32::MAX as u32) as i32
+        let mut opt = power.optional_cost.min(i32::MAX as u32) as i32;
+        for &(misc_power_type, delta) in additional_mods {
+            if misc_power_type == i32::from(power.power_type) {
+                opt = opt.saturating_add(delta);
+            }
+        }
+        opt
     };
 
     let initially_negative = power_cost < 0;
@@ -462,10 +652,26 @@ fn calc_single_creature_power_cost_like_cpp(
         && scales_with_creature_level
         && amount != 0
     {
-        // C++ SpellInfo.cpp:4158-4167 scales flat creature mana costs via
-        // `sNpcManaCostScalerGameTable` when `SpellLevel != 0`; fail closed
-        // until that game table is wired on `CreatureAggroConfigLikeCpp`.
-        return Err(());
+        // C++ `SpellInfo.cpp:4158-4167`: scale flat creature mana cost via
+        // `sNpcManaCostScalerGameTable` (`casterScaler / spellScaler`) when `SpellLevel != 0`.
+        let spell_level =
+            creature_spell_level_for_difficulty_like_cpp(spell_id, difficulty_id, config)?;
+        if spell_level != 0 {
+            if !spell_store.has_npc_mana_cost_scaler_like_cpp() {
+                return Err(());
+            }
+            let caster_level = u32::try_from(creature.unit().data().level).unwrap_or(0);
+            if let (Some(spell_scaler), Some(caster_scaler)) = (
+                spell_store.npc_mana_cost_scaler_like_cpp(spell_level),
+                spell_store.npc_mana_cost_scaler_like_cpp(caster_level),
+            ) && spell_scaler != 0.0
+            {
+                let scaled = (amount as f32) * (caster_scaler / spell_scaler);
+                if scaled.is_finite() {
+                    amount = scaled.trunc() as i64;
+                }
+            }
+        }
     }
 
     if initially_negative != (amount < 0) {
@@ -483,16 +689,19 @@ fn calc_single_creature_power_cost_like_cpp(
 ///
 /// Supports `RequiredAuraSpellID`, `SPELL_ATTR1_USE_ALL_MANA`, flat `ManaCost`,
 /// `PowerCostPct` (`POWER_HEALTH`, `POWER_MANA` via `GetCreateMana`, and other
-/// powers via `PowerType.db2` `MaxBasePower`), `OptionalCost` clamping against
-/// remaining power, `SPELL_ATTR4_WEAPON_SPEED_COST_SCALING` (shapeshift
-/// `CombatRoundTime` or `BASE_ATTACK`/`OFF_ATTACK` weapon speed),
+/// powers via `PowerType.db2` `MaxBasePower`), `OptionalCost` +
+/// `SPELL_AURA_MOD_ADDITIONAL_POWER_COST` (`63`) clamped against remaining
+/// power, `SPELL_ATTR4_WEAPON_SPEED_COST_SCALING` (shapeshift `CombatRoundTime`
+/// or `BASE_ATTACK`/`OFF_ATTACK` weapon speed),
 /// `SPELL_AURA_MOD_POWER_COST_SCHOOL` (`73`),
-/// `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`), per-power aggregation, and
-/// sign-flip clamping. Returns `Err(())` when an unrepresented power-cost
-/// feature or missing authority (`SpellMisc` attributes, `PowerTypeStore`,
-/// `SpellShapeshiftFormStore` while shapeshifted with weapon-speed cost scaling,
-/// `SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL` on nonzero flat mana cost, or
-/// `SPELL_AURA_MOD_ADDITIONAL_POWER_COST`) prevents exact C++ calculation.
+/// `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (`72`),
+/// `SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL` (`sNpcManaCostScalerGameTable` +
+/// `SpellLevels.db2`), per-power aggregation, and sign-flip clamping. Returns
+/// `Err(())` only when a required authority (`SpellMisc` attributes,
+/// `PowerTypeStore`, `SpellShapeshiftFormStore` while shapeshifted with
+/// weapon-speed scaling, `SpellLevelsStore` / `NPCManaCostScaler` when scaling
+/// nonzero flat mana, or `SpellClassOptionsStore` / `SpellInfo` when an active
+/// aura `63` is present) is missing.
 pub fn creature_calc_spell_power_costs_like_cpp(
     creature: &wow_entities::Creature,
     spell: &wow_data::SpellInfo,
@@ -501,8 +710,6 @@ pub fn creature_calc_spell_power_costs_like_cpp(
 ) -> Result<Vec<wow_data::SpellPowerCostLikeCpp>, ()> {
     use num_traits::FromPrimitive as _;
     use wow_constants::PowerType;
-
-    const SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP: i32 = 63;
 
     if spell.power_costs.is_empty() {
         return Ok(Vec::new());
@@ -520,14 +727,6 @@ pub fn creature_calc_spell_power_costs_like_cpp(
     ) else {
         return Err(());
     };
-    if creature
-        .unit()
-        .subsystems()
-        .auras
-        .has_aura_type_like_cpp(SPELL_AURA_MOD_ADDITIONAL_POWER_COST_LIKE_CPP)
-    {
-        return Err(());
-    }
 
     let school_mask = spell_store
         .school_mask_for_difficulty_like_cpp(
@@ -549,6 +748,14 @@ pub fn creature_calc_spell_power_costs_like_cpp(
         school_mask,
         spell_store,
     )?;
+    let additional_mods = collect_creature_additional_power_cost_aura_mods_like_cpp(
+        creature,
+        spell.spell_id,
+        difficulty_id,
+        spell_store,
+        config,
+    )?;
+    let spell_id_u32 = u32::try_from(spell.spell_id).unwrap_or(0);
 
     let mut costs: Vec<wow_data::SpellPowerCostLikeCpp> =
         Vec::with_capacity(spell.power_costs.len());
@@ -568,11 +775,15 @@ pub fn creature_calc_spell_power_costs_like_cpp(
     for power in &spell.power_costs {
         if let Some(cost) = calc_single_creature_power_cost_like_cpp(
             creature,
+            spell_id_u32,
+            difficulty_id,
             power,
             false,
             &attributes,
             &flat_mods,
             &pct_mods,
+            &additional_mods,
+            spell_store,
             config,
         )? {
             let idx = get_or_create_cost(&mut costs, cost.power_type);
@@ -581,11 +792,15 @@ pub fn creature_calc_spell_power_costs_like_cpp(
 
         if let Some(opt_cost) = calc_single_creature_power_cost_like_cpp(
             creature,
+            spell_id_u32,
+            difficulty_id,
             power,
             true,
             &attributes,
             &flat_mods,
             &pct_mods,
+            &additional_mods,
+            spell_store,
             config,
         )? {
             let idx = get_or_create_cost(&mut costs, opt_cost.power_type);

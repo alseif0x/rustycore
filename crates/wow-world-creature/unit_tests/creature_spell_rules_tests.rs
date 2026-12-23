@@ -1684,3 +1684,6 @@ mod p2_173;
 
 #[path = "creature_spell_rules_tests_p2_176.rs"]
 mod p2_176;
+
+#[path = "creature_spell_rules_tests_p2_178.rs"]
+mod p2_178;

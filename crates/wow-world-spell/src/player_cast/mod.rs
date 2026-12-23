@@ -2,6 +2,7 @@ mod identity;
 mod lifecycle;
 mod normal_costs;
 mod power;
+mod power_cost;
 mod publication;
 mod state;
 mod wire;
