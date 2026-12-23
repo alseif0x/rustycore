@@ -303,6 +303,9 @@ pub struct SmartScriptTickSummaryLikeCpp {
     /// Temporary summons despawned during this tick (timer or corpse decay):
     /// `(map_id, instance_id, summon_guid, summon_entry, summoner_guid)`.
     pub despawned_temp_summons: Vec<(u16, u32, ObjectGuid, u32, ObjectGuid)>,
+    /// Deferred `SmartGameObjectAI::OnLootStateChanged` (`70`) transitions recorded
+    /// during map-level SmartAI actions (`GoSetLootState` / `ActivateGObject`).
+    pub pending_go_loot_state_events: Vec<(u16, u32, ObjectGuid, u32, Option<ObjectGuid>)>,
     pub deferred_actions: Vec<(u16, u32, ObjectGuid, SmartActionOutput)>,
 }
 
@@ -856,43 +859,18 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
         // 6. Per-tick `OnUpdate(diff_ms)` for every admitted alive creature with scripts.
         let diff_ms = phases.admitted_diff_ms;
         if diff_ms > 0 {
-            for &(map_id, instance_id, guid) in &phases.admitted_creatures {
-                if dead_keys.contains(&(map_id, instance_id, guid)) {
-                    continue;
-                }
-                let Some(map) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
-                    continue;
-                };
-                let diff_id = map.difficulty() as u32;
-                let _ = map.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    if !creature.is_alive() {
-                        return;
-                    }
-                    let entry = creature.entry();
-                    let spawn_id = creature.spawn_id();
-                    if let Some((rt, newly_created)) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                    {
-                        let in_combat = creature.is_in_combat();
-                        let invoker = creature.unit().attacking();
-                        rt.set_in_combat(in_combat);
-                        let ctx = build_event_context(creature, invoker, 0, 0, diff_id);
-                        let mut actions = if newly_created {
-                            rt.on_initialize(Some(store), &ctx)
-                        } else {
-                            Vec::new()
-                        };
-                        actions.extend(rt.on_update(diff_ms, &ctx, Some(store)));
-                        summary.creatures_ticked += 1;
-                        for action in actions {
-                            apply_smart_action_to_creature(
-                                creature, map_id, instance_id, guid, action, catalogs, &recipients,
-                                creature_names, &mut deliveries, &mut summary,
-                            );
-                        }
-                    }
-                });
-            }
+            crate::smart_script_polling::tick_admitted_creatures_on_update_like_cpp(
+                &mut map_guard,
+                &mut state,
+                &phases.admitted_creatures,
+                &dead_keys,
+                diff_ms,
+                catalogs,
+                &recipients,
+                creature_names,
+                &mut deliveries,
+                &mut summary,
+            );
         }
 
         // 7. Map-level deferred SmartAI actions (`MoveToPos`, `CallForHelp`, `DoAction`, `SetData`).

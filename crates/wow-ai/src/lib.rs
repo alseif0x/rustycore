@@ -25,8 +25,9 @@ mod tests;
 pub use ai::*;
 pub use smart_script::{
     FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventContext, SmartEventType,
-    SmartReactState, SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType,
-    SmartTargetSpec, SmartTargetType, smart_event_flags,
+    SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot, SmartReactState,
+    SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType, SmartTargetSpec,
+    SmartTargetType, smart_event_flags,
 };
 
 // ── CreatureAI::CanAIAttack ───────────────────────────────────────

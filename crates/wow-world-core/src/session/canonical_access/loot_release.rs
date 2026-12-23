@@ -406,6 +406,17 @@ impl LootReleaseAccessLikeCpp<'_> {
             0,
             false,
         );
+        drop(manager);
+        if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+            crate::session::dispatch_combat_smart_ai_hook_like_cpp(
+                self.core,
+                crate::session::SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                    go_guid: guid,
+                    loot_state: loot_state as u32,
+                    unit_guid: None,
+                },
+            );
+        }
         Some((use_count, loot_state, outcome))
     }
 
@@ -426,14 +437,26 @@ impl LootReleaseAccessLikeCpp<'_> {
         let manager = Arc::clone(self.core.canonical_map_manager.as_ref()?);
         let mut manager = manager.lock().ok()?;
         let managed = manager.find_map_mut(map_key.map_id, map_key.instance_id)?;
-        Some(managed.map_mut().set_gameobject_loot_state_like_cpp(
+        let outcome = managed.map_mut().set_gameobject_loot_state_like_cpp(
             guid,
             state,
             unit_guid,
             game_time_secs,
             chest_restock_time_secs,
             shared_loot_is_changed_like_cpp,
-        ))
+        );
+        drop(manager);
+        if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+            crate::session::dispatch_combat_smart_ai_hook_like_cpp(
+                self.core,
+                crate::session::SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                    go_guid: guid,
+                    loot_state: state as u32,
+                    unit_guid,
+                },
+            );
+        }
+        Some(outcome)
     }
 
     /// Applies the global fully-looted transition only if the exact authority
@@ -470,7 +493,7 @@ impl LootReleaseAccessLikeCpp<'_> {
             return None;
         }
 
-        authority.with_fully_looted_lifecycle_observation_like_cpp(
+        let outcome = authority.with_fully_looted_lifecycle_observation_like_cpp(
             object_generation,
             lifecycle_revision,
             || {
@@ -483,7 +506,19 @@ impl LootReleaseAccessLikeCpp<'_> {
                     shared_loot_is_changed_like_cpp,
                 )
             },
-        )
+        )?;
+        drop(manager);
+        if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+            crate::session::dispatch_combat_smart_ai_hook_like_cpp(
+                self.core,
+                crate::session::SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                    go_guid: guid,
+                    loot_state: state as u32,
+                    unit_guid,
+                },
+            );
+        }
+        Some(outcome)
     }
 
     /// Detached durable-claim completion may transition the object only when
@@ -518,7 +553,7 @@ impl LootReleaseAccessLikeCpp<'_> {
             return None;
         }
 
-        authority.with_unviewed_fully_looted_lifecycle_observation_like_cpp(
+        let outcome = authority.with_unviewed_fully_looted_lifecycle_observation_like_cpp(
             object_generation,
             lifecycle_revision,
             || {
@@ -531,6 +566,18 @@ impl LootReleaseAccessLikeCpp<'_> {
                     shared_loot_is_changed_like_cpp,
                 )
             },
-        )
+        )?;
+        drop(manager);
+        if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+            crate::session::dispatch_combat_smart_ai_hook_like_cpp(
+                self.core,
+                crate::session::SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                    go_guid: guid,
+                    loot_state: state as u32,
+                    unit_guid,
+                },
+            );
+        }
+        Some(outcome)
     }
 }

@@ -12,7 +12,10 @@ use wow_core::ObjectGuid;
 
 use super::action_output::{SmartActionOutput, SmartEventContext};
 pub(super) use super::conditions::initial_timer_ms;
-use super::conditions::{difficulty_matches, event_condition_matches, phase_matches};
+use super::conditions::{
+    PollingEvalResult, difficulty_matches, evaluate_polling_event_like_cpp,
+    event_condition_matches, phase_matches,
+};
 use super::types::{
     SmartEventType, SmartReactState, SmartScriptHolder, SmartScriptStore, smart_event_flags,
 };
@@ -433,93 +436,27 @@ impl SmartScriptRuntime {
         self.process_events_for(SmartEventType::Kill, &event_ctx, store)
     }
 
-    /// C++ `SmartAI::DamageDealt` (`SmartAI.cpp:645-648`): `SMART_EVENT_DAMAGED_TARGET` (`33`).
-    pub fn on_damaged_target_like_cpp(
-        &mut self,
-        victim: ObjectGuid,
-        damage: u32,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        let mut event_ctx = ctx.clone();
-        event_ctx.invoker = Some(victim);
-        event_ctx.is_player_invoker = victim.is_player();
-        event_ctx.var0 = damage;
-        event_ctx.var1 = 0;
-        self.process_events_for(SmartEventType::DamagedTarget, &event_ctx, store)
-    }
-
-    /// C++ `SmartAI::OnSpellStart` (`85`), `OnSpellCast` (`83`), `OnSpellFailed` (`84`)
-    /// (`SmartAI.cpp:604-617`, `SmartScript.cpp:3230-3243`).
-    pub fn on_spell_lifecycle_like_cpp(
-        &mut self,
-        event_type: SmartEventType,
-        spell_id: u32,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        debug_assert!(matches!(
-            event_type,
-            SmartEventType::OnSpellStart
-                | SmartEventType::OnSpellCast
-                | SmartEventType::OnSpellFailed
-        ));
-        let mut event_ctx = ctx.clone();
-        event_ctx.invoker = None;
-        event_ctx.is_player_invoker = false;
-        event_ctx.var0 = spell_id;
-        event_ctx.var1 = 0;
-        self.process_events_for(event_type, &event_ctx, store)
-    }
-
-    /// C++ `SmartAI::JustReachedHome` (`SmartAI.cpp:520-524`): `OnReset()` then `ReachedHome` (`21`).
-    pub fn on_reached_home_like_cpp(
-        &mut self,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        let mut out = self.on_reset(store, ctx);
-        out.extend(self.process_events_for(SmartEventType::ReachedHome, ctx, store));
-        out
-    }
-
-    /// C++ `SmartAI::IsSummonedBy` (`SmartAI.cpp:640-643`): `SMART_EVENT_JUST_SUMMONED` (`54`).
-    pub fn on_just_summoned_like_cpp(
-        &mut self,
-        summoner: Option<ObjectGuid>,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        let mut event_ctx = ctx.clone();
-        event_ctx.invoker = summoner;
-        event_ctx.is_player_invoker = summoner.is_some_and(|g| g.is_player());
-        event_ctx.var0 = 0;
-        event_ctx.var1 = 0;
-        self.process_events_for(SmartEventType::JustSummoned, &event_ctx, store)
-    }
-
-    /// C++ `SmartAI::CorpseRemoved` (`SmartAI.cpp:655-658`, `SMART_EVENT_CORPSE_REMOVED = 36`).
-    pub fn on_corpse_removed_like_cpp(
-        &mut self,
-        respawn_delay_secs: u32,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        let mut event_ctx = ctx.clone();
-        event_ctx.invoker = None;
-        event_ctx.is_player_invoker = false;
-        event_ctx.var0 = respawn_delay_secs;
-        event_ctx.var1 = 0;
-        self.process_events_for(SmartEventType::CorpseRemoved, &event_ctx, store)
-    }
-
-    /// C++ `SmartAI::OnDespawn` (`SmartAI.cpp:660-663`, `SMART_EVENT_ON_DESPAWN = 86`).
-    pub fn on_despawn_like_cpp(
-        &mut self,
-        ctx: &SmartEventContext,
-        store: Option<&SmartScriptStore>,
-    ) -> Vec<SmartActionOutput> {
-        self.process_events_for(SmartEventType::OnDespawn, ctx, store)
+    /// Report which lazy world queries (`friendly_units`, `distance_creatures`,
+    /// `distance_gameobjects`) this runtime's active script rows require on `on_update`.
+    #[must_use]
+    pub fn needs_polling_world_queries_like_cpp(&self) -> (bool, bool, bool) {
+        let (mut friendly, mut dist_creature, mut dist_go) = (false, false, false);
+        for ev in &self.events {
+            if !ev.active || ev.run_once {
+                continue;
+            }
+            match ev.holder.event() {
+                Some(
+                    SmartEventType::FriendlyHealthPct
+                    | SmartEventType::FriendlyIsCc
+                    | SmartEventType::FriendlyMissingBuff,
+                ) => friendly = true,
+                Some(SmartEventType::DistanceCreature) => dist_creature = true,
+                Some(SmartEventType::DistanceGameObject) => dist_go = true,
+                _ => {}
+            }
+        }
+        (friendly, dist_creature, dist_go)
     }
 
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
@@ -602,13 +539,20 @@ impl SmartScriptRuntime {
                 continue;
             }
             let tick_eligible = match ev_type {
-                SmartEventType::UpdateIc => self.in_combat,
-                SmartEventType::UpdateOoc => !self.in_combat,
-                SmartEventType::Update => true,
-                SmartEventType::HealthPct
+                SmartEventType::UpdateIc
+                | SmartEventType::HealthPct
                 | SmartEventType::ManaPct
                 | SmartEventType::Range
-                | SmartEventType::HasAura => self.in_combat,
+                | SmartEventType::VictimCasting
+                | SmartEventType::FriendlyHealthPct
+                | SmartEventType::FriendlyIsCc => self.in_combat,
+                SmartEventType::UpdateOoc => !self.in_combat,
+                SmartEventType::Update
+                | SmartEventType::HasAura
+                | SmartEventType::TargetBuffed
+                | SmartEventType::FriendlyMissingBuff
+                | SmartEventType::DistanceCreature
+                | SmartEventType::DistanceGameObject => true,
                 _ => false,
             };
             if !tick_eligible {
@@ -620,32 +564,24 @@ impl SmartScriptRuntime {
             }
             self.events[idx].timer_ms = 0;
 
-            let cond_ok = match ev_type {
-                SmartEventType::UpdateIc | SmartEventType::UpdateOoc | SmartEventType::Update => {
-                    true
+            match evaluate_polling_event_like_cpp(ev_type, &self.events[idx].holder, ctx) {
+                PollingEvalResult::Skip => continue,
+                PollingEvalResult::MissBackoff { min_ms, max_ms } => {
+                    self.events[idx].timer_ms = roll_range(&mut self.rng, min_ms, max_ms);
+                    continue;
                 }
-                SmartEventType::HealthPct => ctx.health_pct.is_some_and(|hp| {
-                    let p = self.events[idx].holder.event_params;
-                    hp >= p[0] && hp <= p[1]
-                }),
-                SmartEventType::ManaPct => ctx.mana_pct.is_some_and(|mp| {
-                    let p = self.events[idx].holder.event_params;
-                    mp >= p[0] && mp <= p[1]
-                }),
-                SmartEventType::Range => ctx.distance.is_some_and(|d| {
-                    let p = self.events[idx].holder.event_params;
-                    d >= p[0] as f32 && d <= p[1] as f32
-                }),
-                SmartEventType::HasAura => {
-                    let spell_id = self.events[idx].holder.event_params[0];
-                    ctx.active_auras.contains(&spell_id)
+                PollingEvalResult::Matched { override_invoker } => {
+                    if let Some(inv) = override_invoker {
+                        let mut matched_ctx = ctx.clone();
+                        matched_ctx.invoker = Some(inv);
+                        matched_ctx.is_player_invoker = inv.is_player();
+                        self.last_invoker = Some(inv);
+                        self.fire_event_at(idx, &matched_ctx, store, &mut out);
+                    } else {
+                        self.fire_event_at(idx, ctx, store, &mut out);
+                    }
                 }
-                _ => false,
-            };
-            if !cond_ok {
-                continue;
             }
-            self.fire_event_at(idx, ctx, store, &mut out);
         }
 
         // Advance user-created timed events (SMART_ACTION_CREATE_TIMED_EVENT).
@@ -793,11 +729,38 @@ impl SmartScriptRuntime {
                 | SmartEventType::HealthPct
                 | SmartEventType::ManaPct
                 | SmartEventType::Range
-                | SmartEventType::HasAura,
+                | SmartEventType::HasAura
+                | SmartEventType::TargetBuffed
+                | SmartEventType::FriendlyHealthPct
+                | SmartEventType::FriendlyMissingBuff,
             ) => {
                 let (min_ms, max_ms) = (p[2], p[3]);
                 if max_ms > 0 {
                     self.events[idx].timer_ms = roll_range(&mut self.rng, min_ms, max_ms);
+                } else {
+                    self.events[idx].run_once = true;
+                }
+            }
+            Some(SmartEventType::VictimCasting) => {
+                // C++ `targetCasting`: `p[0] = repeatMin`, `p[1] = repeatMax`, `p[2] = spellId`.
+                if p[1] > 0 {
+                    self.events[idx].timer_ms = roll_range(&mut self.rng, p[0], p[1]);
+                } else {
+                    self.events[idx].run_once = true;
+                }
+            }
+            Some(SmartEventType::FriendlyIsCc) => {
+                // C++ `friendlyCC`: `p[0] = radius`, `p[1] = repeatMin`, `p[2] = repeatMax`.
+                if p[2] > 0 {
+                    self.events[idx].timer_ms = roll_range(&mut self.rng, p[1], p[2]);
+                } else {
+                    self.events[idx].run_once = true;
+                }
+            }
+            Some(SmartEventType::DistanceCreature | SmartEventType::DistanceGameObject) => {
+                // C++ `distance`: `p[3] = repeat`.
+                if p[3] > 0 {
+                    self.events[idx].timer_ms = p[3];
                 } else {
                     self.events[idx].run_once = true;
                 }

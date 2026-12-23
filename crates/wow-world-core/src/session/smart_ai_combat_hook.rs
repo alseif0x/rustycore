@@ -61,6 +61,23 @@ pub enum SmartCombatHookEventLikeCpp {
         /// `0` = Start (`85`), `1` = Cast (`83`), `2` = Failed (`84`).
         kind: u8,
     },
+    /// C++ `SmartTrigger::OnTrigger` (`SMART_SCRIPT_TYPE_AREATRIGGER = 2`,
+    /// `SMART_EVENT_AREATRIGGER_ONTRIGGER = 46`).
+    AreaTrigger {
+        trigger_id: u32,
+        player_guid: ObjectGuid,
+    },
+    /// C++ `SmartGameObjectAI::OnLootStateChanged` (`SMART_EVENT_GO_LOOT_STATE_CHANGED = 70`).
+    GoLootStateChanged {
+        go_guid: ObjectGuid,
+        loot_state: u32,
+        unit_guid: Option<ObjectGuid>,
+    },
+    /// C++ `SmartGameObjectAI::EventInform` (`SMART_EVENT_GO_EVENT_INFORM = 71`).
+    GoEventInform {
+        go_guid: ObjectGuid,
+        event_id: u32,
+    },
 }
 
 /// Process-installed SmartAI combat callback dispatcher.

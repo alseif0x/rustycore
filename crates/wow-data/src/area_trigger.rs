@@ -207,6 +207,7 @@ pub struct AreaTriggerScriptLoadReportLikeCpp {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AreaTriggerScriptStoreLikeCpp {
     scripts_by_trigger_id: BTreeMap<u32, ScriptIdLikeCpp>,
+    smart_trigger_ids: BTreeSet<u32>,
 }
 
 pub struct AreaTriggerScriptLoadOutcomeLikeCpp {
@@ -423,6 +424,9 @@ impl AreaTriggerScriptStoreLikeCpp {
                 skipped_missing_area_trigger.push(row.entry);
                 continue;
             }
+            if row.script_name == "SmartTrigger" {
+                store.smart_trigger_ids.insert(row.entry);
+            }
             let script_id = script_names.get_script_id_like_cpp(row.script_name, true);
             store.scripts_by_trigger_id.insert(row.entry, script_id);
         }
@@ -438,6 +442,12 @@ impl AreaTriggerScriptStoreLikeCpp {
 
     pub fn get_script_id_like_cpp(&self, trigger_id: u32) -> Option<ScriptIdLikeCpp> {
         self.scripts_by_trigger_id.get(&trigger_id).copied()
+    }
+
+    /// Returns `true` when `areatrigger_scripts` binds `trigger_id` to C++ `SmartTrigger`
+    /// (`SmartAI.cpp:1108-1125`, `SMART_SCRIPT_TYPE_AREATRIGGER = 2`).
+    pub fn is_smart_trigger_like_cpp(&self, trigger_id: u32) -> bool {
+        self.smart_trigger_ids.contains(&trigger_id)
     }
 
     pub fn len(&self) -> usize {
@@ -950,26 +960,11 @@ mod area_trigger_script_tests {
 
         let outcome = QuestAreaTriggerStoreLikeCpp::from_rows_like_cpp(
             [
-                QuestAreaTriggerRowLikeCpp {
-                    trigger_id: 10,
-                    quest_id: 100,
-                },
-                QuestAreaTriggerRowLikeCpp {
-                    trigger_id: 11,
-                    quest_id: 999,
-                },
-                QuestAreaTriggerRowLikeCpp {
-                    trigger_id: 99,
-                    quest_id: 100,
-                },
-                QuestAreaTriggerRowLikeCpp {
-                    trigger_id: 10,
-                    quest_id: 102,
-                },
-                QuestAreaTriggerRowLikeCpp {
-                    trigger_id: 10,
-                    quest_id: 101,
-                },
+                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 100 },
+                QuestAreaTriggerRowLikeCpp { trigger_id: 11, quest_id: 999 },
+                QuestAreaTriggerRowLikeCpp { trigger_id: 99, quest_id: 100 },
+                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 102 },
+                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 101 },
             ],
             |trigger_id| area_triggers.contains_trigger_like_cpp(trigger_id),
             &quest_store,

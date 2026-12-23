@@ -135,10 +135,12 @@ mod smart_script_game_event;
 mod smart_script_go_and_world_actions;
 mod smart_script_interactive;
 mod smart_script_pending_casts;
+mod smart_script_polling;
 mod smart_script_quest;
 mod smart_script_runtime;
 mod smart_script_spellclick;
 mod smart_script_summon;
+mod smart_script_triggers;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
@@ -154,6 +156,9 @@ pub use smart_script_game_event::{
 pub use smart_script_combat::{
     CombatSmartAiDispatchSummaryLikeCpp, dispatch_combat_smart_ai_like_cpp,
     executed_smart_cast_combat_events_like_cpp,
+};
+pub use smart_script_triggers::{
+    dispatch_smart_area_trigger_like_cpp, dispatch_smart_game_event_trigger_and_go_inform_like_cpp,
 };
 pub use smart_script_interactive::{
     InteractiveSmartAiDispatchSummaryLikeCpp, dispatch_gossip_hello_smart_ai_like_cpp,

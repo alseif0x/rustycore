@@ -109,13 +109,14 @@ pub(super) fn dispatch_triggered_game_events_extras_like_cpp<'a>(
         if ev.event_id == 0 {
             continue;
         }
-        // 1. C++ `sScriptMgr->OnEventTrigger(target, source, gameEventId)` strictly outside locks.
+        // 1. C++ `sScriptMgr->OnEventTrigger(target, source, gameEventId)` +
+        //    `SmartEventTrigger` (`87`) + `goTarget->AI()->EventInform` (`71`) strictly outside locks.
+        let script_name = catalogs
+            .event_scripts
+            .as_deref()
+            .and_then(|store| store.script_name(ev.event_id))
+            .unwrap_or("");
         if let Some(hook) = catalogs.event_trigger_hook.as_ref() {
-            let script_name = catalogs
-                .event_scripts
-                .as_deref()
-                .and_then(|store| store.script_name(ev.event_id))
-                .unwrap_or("");
             let _ = hook(
                 script_name,
                 ev.event_id,
@@ -123,6 +124,22 @@ pub(super) fn dispatch_triggered_game_events_extras_like_cpp<'a>(
                 ev.source_guid,
                 ev.map_id,
                 ev.instance_id,
+            );
+        }
+        if !catalogs.smart_scripts.is_empty() {
+            let _ = wow_world_creature::dispatch_smart_game_event_trigger_and_go_inform_like_cpp(
+                catalogs,
+                manager,
+                ev.map_id,
+                ev.instance_id,
+                ev.event_id,
+                script_name,
+                ev.source_guid,
+                ev.target_guid,
+                get_recipients(),
+                executed_casts,
+                dirty_maps,
+                deliveries,
             );
         }
 

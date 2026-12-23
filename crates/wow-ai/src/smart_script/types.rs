@@ -802,4 +802,16 @@ impl SmartScriptStore {
         }
         self.get_script(i64::from(entry), SmartScriptType::GameObject)
     }
+
+    /// C++ `SmartTrigger::OnTrigger` (`SmartAI.cpp:1120-1122`, `SMART_SCRIPT_TYPE_AREATRIGGER = 2`).
+    #[must_use]
+    pub fn get_script_for_areatrigger(&self, trigger_id: u32) -> &[SmartScriptHolder] {
+        self.get_script(i64::from(trigger_id), SmartScriptType::AreaTrigger)
+    }
+
+    /// C++ `SmartEventTrigger::OnTrigger` (`SmartAI.cpp:1245-1248`, `SMART_SCRIPT_TYPE_EVENT = 3`).
+    #[must_use]
+    pub fn get_script_for_event(&self, event_id: u32) -> &[SmartScriptHolder] {
+        self.get_script(i64::from(event_id), SmartScriptType::Event)
+    }
 }

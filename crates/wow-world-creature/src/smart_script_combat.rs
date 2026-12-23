@@ -62,6 +62,8 @@ pub(crate) fn build_event_context(
     } else {
         None
     };
+    let (active_auras, active_aura_stacks) =
+        crate::smart_script_polling::collect_unit_aura_stacks_like_cpp(creature.unit());
     SmartEventContext {
         invoker,
         var0,
@@ -74,7 +76,9 @@ pub(crate) fn build_event_context(
         difficulty_id,
         is_player_invoker: invoker.is_some_and(|g| g.is_player()),
         is_charmed: creature.unit().subsystems().control.is_charmed(),
-        active_auras: Vec::new(),
+        active_auras,
+        active_aura_stacks,
+        ..SmartEventContext::default()
     }
 }
 
@@ -129,11 +133,19 @@ fn event_subject_guid(event: SmartCombatHookEventLikeCpp) -> ObjectGuid {
         SmartCombatHookEventLikeCpp::Kill { killer_guid, .. } => killer_guid,
         SmartCombatHookEventLikeCpp::DamagedTarget { attacker_guid, .. } => attacker_guid,
         SmartCombatHookEventLikeCpp::SpellLifecycle { caster_guid, .. } => caster_guid,
+        SmartCombatHookEventLikeCpp::AreaTrigger { player_guid, .. } => player_guid,
+        SmartCombatHookEventLikeCpp::GoLootStateChanged { go_guid, .. }
+        | SmartCombatHookEventLikeCpp::GoEventInform { go_guid, .. } => go_guid,
     }
 }
 
 fn event_allows_gameobject(event: SmartCombatHookEventLikeCpp) -> bool {
-    matches!(event, SmartCombatHookEventLikeCpp::SpellHit { .. })
+    matches!(
+        event,
+        SmartCombatHookEventLikeCpp::SpellHit { .. }
+            | SmartCombatHookEventLikeCpp::GoLootStateChanged { .. }
+            | SmartCombatHookEventLikeCpp::GoEventInform { .. }
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -245,6 +257,9 @@ fn evaluate_combat_event_on_locked_map_like_cpp(
                             };
                             rt.on_spell_lifecycle_like_cpp(ev_type, spell_id, &base_ctx, Some(store))
                         }
+                        SmartCombatHookEventLikeCpp::AreaTrigger { .. }
+                        | SmartCombatHookEventLikeCpp::GoLootStateChanged { .. }
+                        | SmartCombatHookEventLikeCpp::GoEventInform { .. } => Vec::new(),
                     };
                     if !event_actions.is_empty() {
                         fired += 1;
@@ -267,49 +282,57 @@ fn evaluate_combat_event_on_locked_map_like_cpp(
                     }
                 }
             });
-    } else if subject_guid.is_game_object()
-        && let SmartCombatHookEventLikeCpp::SpellHit {
-            caster_guid,
-            spell_id,
-            school_mask,
-            ..
-        } = event
-        && let Some((entry, spawn_id)) = managed_map
-            .map()
-            .get_typed_game_object(subject_guid)
-            .map(|go| (go.world().object().entry(), go.spawn_id()))
-        && let Some((rt, newly_created)) = state.ensure_gameobject_runtime(
-            (map_id, instance_id, subject_guid),
-            entry,
-            spawn_id,
-            store,
-        )
-    {
-        let base_ctx = SmartEventContext {
-            invoker: caster_guid,
-            is_player_invoker: caster_guid.is_some_and(|g| g.is_player()),
-            var0: spell_id,
-            var1: school_mask,
-            difficulty_id: diff_id,
-            ..SmartEventContext::default()
-        };
-        let mut actions = if newly_created {
-            rt.on_initialize(Some(store), &base_ctx)
-        } else {
-            Vec::new()
-        };
-        let event_actions =
-            rt.on_spell_hit_like_cpp(caster_guid, spell_id, school_mask, &base_ctx, Some(store));
-        if !event_actions.is_empty() {
-            fired += 1;
-            summary.events_processed += 1;
-        }
-        actions.extend(event_actions);
-        for action in actions {
-            summary.actions_executed += 1;
-            summary
-                .deferred_actions
-                .push((map_id, instance_id, subject_guid, action));
+    } else if subject_guid.is_game_object() {
+        match event {
+            SmartCombatHookEventLikeCpp::SpellHit {
+                caster_guid,
+                spell_id,
+                school_mask,
+                ..
+            } => {
+                fired += crate::smart_script_triggers::dispatch_smart_go_spell_hit_on_locked_map_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    subject_guid,
+                    caster_guid,
+                    spell_id,
+                    school_mask,
+                    catalogs,
+                    summary,
+                );
+            }
+            SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                go_guid,
+                loot_state,
+                unit_guid,
+            } => {
+                fired += crate::smart_script_triggers::dispatch_smart_go_loot_state_changed_on_locked_map_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    go_guid,
+                    loot_state,
+                    unit_guid,
+                    catalogs,
+                    summary,
+                );
+            }
+            SmartCombatHookEventLikeCpp::GoEventInform { go_guid, event_id } => {
+                fired += crate::smart_script_triggers::dispatch_smart_go_event_inform_on_locked_map_like_cpp(
+                    map_guard,
+                    state,
+                    map_id,
+                    instance_id,
+                    go_guid,
+                    event_id,
+                    catalogs,
+                    summary,
+                );
+            }
+            _ => {}
         }
     }
 
@@ -920,8 +943,10 @@ pub(crate) fn dispatch_combat_smart_ai_from_session_core_hook_like_cpp(
     core: &SessionCore,
     event: SmartCombatHookEventLikeCpp,
 ) {
+    let is_area_trigger = matches!(event, SmartCombatHookEventLikeCpp::AreaTrigger { .. });
     let subject_guid = event_subject_guid(event);
-    let valid_subject = subject_guid.is_any_type_creature()
+    let valid_subject = is_area_trigger
+        || subject_guid.is_any_type_creature()
         || (event_allows_gameobject(event) && subject_guid.is_game_object());
     if !valid_subject {
         return;
@@ -938,6 +963,29 @@ pub(crate) fn dispatch_combat_smart_ai_from_session_core_hook_like_cpp(
         .group_registry()
         .map(|reg| reg.snapshots())
         .unwrap_or_default();
+    let group_for_player = |p_guid: ObjectGuid| {
+        group_snapshots
+            .iter()
+            .find(|group| group.members.contains(&p_guid))
+            .map(|group| ObjectGuid::create_group(group.group_guid))
+    };
+    if let SmartCombatHookEventLikeCpp::AreaTrigger {
+        trigger_id,
+        player_guid,
+    } = event
+    {
+        let _ = crate::smart_script_triggers::dispatch_smart_area_trigger_like_cpp(
+            map_id,
+            instance_id,
+            trigger_id,
+            player_guid,
+            catalogs,
+            manager,
+            registry,
+            group_for_player,
+        );
+        return;
+    }
     let _ = dispatch_combat_smart_ai_like_cpp(
         map_id,
         instance_id,
@@ -945,11 +993,6 @@ pub(crate) fn dispatch_combat_smart_ai_from_session_core_hook_like_cpp(
         catalogs,
         manager,
         registry,
-        |p_guid| {
-            group_snapshots
-                .iter()
-                .find(|group| group.members.contains(&p_guid))
-                .map(|group| ObjectGuid::create_group(group.group_guid))
-        },
+        group_for_player,
     );
 }
