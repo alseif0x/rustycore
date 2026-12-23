@@ -642,6 +642,7 @@ pub struct SpellStore {
     pub(super) spell_effect_item_types_like_cpp: HashMap<(i32, u8, u32), i32>,
     pub(super) spell_effect_radius_index_2_like_cpp: HashMap<(i32, u8, u32), u32>,
     pub(super) spell_effect_chain_amplitude_like_cpp: HashMap<(i32, u8, u32), f32>,
+    pub(super) spell_effect_bonus_coefficient_like_cpp: HashMap<(i32, u8, u32), f32>,
     pub(super) spell_misc_attributes: HashMap<i32, [u32; 15]>,
     pub(super) spell_misc_attributes_by_difficulty: HashMap<(i32, u8), [u32; 15]>,
     pub(super) spell_interrupt_flags: HashMap<(i32, u8), ([u32; 2], [u32; 2])>,

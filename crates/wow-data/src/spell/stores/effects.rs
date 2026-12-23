@@ -128,6 +128,7 @@ impl SpellStore {
         self.spell_effect_item_types_like_cpp.clear();
         self.spell_effect_radius_index_2_like_cpp.clear();
         self.spell_effect_chain_amplitude_like_cpp.clear();
+        self.spell_effect_bonus_coefficient_like_cpp.clear();
         for row in visual_effect_winners.values() {
             let key = (
                 row.spell_id as i32,
@@ -145,6 +146,10 @@ impl SpellStore {
             if row.effect_chain_amplitude != 0.0 {
                 self.spell_effect_chain_amplitude_like_cpp
                     .insert(key, row.effect_chain_amplitude);
+            }
+            if row.effect_bonus_coefficient != 0.0 {
+                self.spell_effect_bonus_coefficient_like_cpp
+                    .insert(key, row.effect_bonus_coefficient);
             }
             if row.effect != 0
                 && super::super::visuals::is_visual_override_aura(
@@ -331,6 +336,34 @@ impl SpellStore {
     ) {
         self.spell_effect_chain_amplitude_like_cpp
             .insert((spell_id, difficulty_id, effect_index), chain_amplitude);
+    }
+
+    /// C++ `SpellEffectEntry::EffectBonusCoefficient` (spell-power scaling coefficient)
+    /// for one spell, difficulty, and effect index, falling back to difficulty 0 and
+    /// then to `SpellInfo::effect_bonus_coefficient` for synthetic test spells.
+    pub fn effect_bonus_coefficient_like_cpp(
+        &self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+    ) -> f32 {
+        self.spell_effect_bonus_coefficient_like_cpp
+            .get(&(spell_id, difficulty_id, effect_index))
+            .copied()
+            .or_else(|| {
+                (difficulty_id != 0)
+                    .then(|| {
+                        self.spell_effect_bonus_coefficient_like_cpp
+                            .get(&(spell_id, 0, effect_index))
+                            .copied()
+                    })
+                    .flatten()
+            })
+            .unwrap_or_else(|| {
+                self.spells
+                    .get(&spell_id)
+                    .map_or(0.0, |s| s.effect_bonus_coefficient)
+            })
     }
 
     pub(super) fn hydrate_primary_effect(info: &mut SpellInfo) {

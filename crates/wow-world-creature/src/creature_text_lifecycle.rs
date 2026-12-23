@@ -292,6 +292,13 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             &group_for_player,
             phases.admitted_diff_ms,
         );
+        delivered += crate::creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            phases.admitted_diff_ms,
+        );
     }
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);

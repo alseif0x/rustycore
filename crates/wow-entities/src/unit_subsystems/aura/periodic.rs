@@ -18,21 +18,42 @@ pub struct PeriodicAuraTickStateLikeCpp {
     /// Maximum ticks over the aura's duration (`AuraEffect::GetTotalTicks()`),
     /// or `None` for permanent/passive auras.
     pub total_ticks: Option<u32>,
+    /// Whether `SPELL_ATTR5_EXTRA_INITIAL_PERIOD` adds an immediate tick on apply
+    /// and increases `total_ticks` by 1 (`SpellAuraEffects.cpp:792, 806`).
+    pub extra_initial_period: bool,
 }
 
 impl PeriodicAuraTickStateLikeCpp {
     /// Construct from C++ `period_ms` and aura `duration_total_ms` (`<= 0` means permanent).
+    #[allow(dead_code)]
     pub const fn new(period_ms: u32, duration_total_ms: i32) -> Self {
+        Self::new_with_extra_initial_period(period_ms, duration_total_ms, false)
+    }
+
+    /// Construct with C++ `SPELL_ATTR5_EXTRA_INITIAL_PERIOD` support
+    /// (`SpellAuraEffects.cpp:786-809`).
+    pub const fn new_with_extra_initial_period(
+        period_ms: u32,
+        duration_total_ms: i32,
+        extra_initial_period: bool,
+    ) -> Self {
         let total_ticks = if duration_total_ms > 0 && period_ms > 0 {
-            Some((duration_total_ms as u32) / period_ms)
+            let base = (duration_total_ms as u32) / period_ms;
+            Some(if extra_initial_period {
+                base.saturating_add(1)
+            } else {
+                base
+            })
         } else {
             None
         };
+        let timer_ms = if extra_initial_period { period_ms } else { 0 };
         Self {
             period_ms,
-            timer_ms: 0,
+            timer_ms,
             ticks_done: 0,
             total_ticks,
+            extra_initial_period,
         }
     }
 
@@ -41,7 +62,12 @@ impl PeriodicAuraTickStateLikeCpp {
     pub fn refresh_duration(&mut self, duration_total_ms: i32) {
         self.ticks_done = 0;
         self.total_ticks = if duration_total_ms > 0 && self.period_ms > 0 {
-            Some((duration_total_ms as u32) / self.period_ms)
+            let base = (duration_total_ms as u32) / self.period_ms;
+            Some(if self.extra_initial_period {
+                base.saturating_add(1)
+            } else {
+                base
+            })
         } else {
             None
         };
@@ -90,5 +116,19 @@ mod tests {
         assert_eq!(state.ticks_done, 0);
         assert_eq!(state.timer_ms, 500);
         assert_eq!(state.advance(2_500), 1);
+    }
+
+    #[test]
+    fn extra_initial_period_fires_immediately_and_adds_one_total_tick() {
+        // 9000ms aura with 3000ms period + SPELL_ATTR5_EXTRA_INITIAL_PERIOD -> 4 total ticks!
+        let mut state = PeriodicAuraTickStateLikeCpp::new_with_extra_initial_period(3_000, 9_000, true);
+        assert_eq!(state.total_ticks, Some(4));
+        assert_eq!(state.timer_ms, 3_000);
+        assert_eq!(state.advance(1), 1); // fires immediate tick 1, 1ms elapsed toward tick 2
+        assert_eq!(state.ticks_done, 1);
+        assert_eq!(state.timer_ms, 1);
+        assert_eq!(state.advance(9_000), 3); // fires ticks 2, 3, 4
+        assert_eq!(state.ticks_done, 4);
+        assert_eq!(state.advance(3_000), 0); // capped at total_ticks = 4
     }
 }

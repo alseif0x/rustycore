@@ -33,7 +33,11 @@ mod dispel_backlash;
 mod dispel_core;
 mod duration;
 mod mount;
+mod periodic_absorb;
 mod periodic_and_cc;
+mod periodic_leech_and_burn;
+mod periodic_math;
+mod periodic_special_ticks;
 mod power_cost_auras;
 mod proc_engine;
 mod publication;
@@ -131,6 +135,12 @@ pub use aura_state::*;
 pub use duration::*;
 pub use mount::*;
 pub use periodic_and_cc::*;
+pub use periodic_math::{
+    MECHANIC_BLEED_LIKE_CPP, POWER_ALL_LIKE_CPP, PeriodicCreatureKillLikeCpp,
+    apply_periodic_haste_to_period_ms_like_cpp, calc_obs_mod_power_gain_like_cpp,
+    can_periodic_tick_crit_like_cpp, ceil_pct_of_max_health_like_cpp,
+    is_periodic_aura_type_like_cpp, is_periodic_damage_reduced_by_armor_like_cpp,
+};
 pub use proc_engine::*;
 pub use publication::*;
 pub(super) use selected_caster::selected_caster_level;

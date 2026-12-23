@@ -115,6 +115,7 @@ mod creature_melee_split;
 mod creature_melee_threat;
 mod creature_melee_tick;
 mod creature_movement_tick;
+mod creature_periodic_aura_tick;
 mod creature_phase_store;
 mod creature_spell_actions;
 mod creature_spell_area_targets;
@@ -157,6 +158,7 @@ pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,
 };
+pub use creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp;
 pub use totem_ai_tick::{
     tick_live_totems_on_maps_like_cpp, tick_live_totems_on_maps_with_stores_like_cpp,
 };

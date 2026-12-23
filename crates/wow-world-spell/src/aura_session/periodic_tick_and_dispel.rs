@@ -1,30 +1,218 @@
 // Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Single periodic aura tick execution and SPELL_EFFECT_DISPEL.
+//! Single periodic aura tick execution (`AuraEffect::PeriodicTick`,
+//! `SpellAuraEffects.cpp:1130-1192, 5410-5927`).
+
+use wow_packet::packets::movement::MonsterMoveStop;
+
+use crate::effect_session::{
+    represented_spell_damage_bonus_done_like_cpp, represented_spell_healing_bonus_done_like_cpp,
+};
 
 use super::*;
+use super::super::periodic_absorb::{
+    apply_periodic_damage_absorb_like_cpp, apply_periodic_heal_absorb_like_cpp,
+};
+use super::super::periodic_leech_and_burn::{
+    execute_periodic_leech_tick_like_cpp, execute_periodic_power_burn_tick_like_cpp,
+    execute_periodic_trigger_spell_tick_like_cpp,
+};
+use super::super::periodic_math::{
+    PeriodicCreatureKillLikeCpp, apply_periodic_armor_and_aoe_avoidance_like_cpp,
+    ceil_pct_of_max_health_like_cpp, is_target_tick_immune_like_cpp, publish_tick_immune_like_cpp,
+    resolve_periodic_crit_damage_like_cpp, resolve_periodic_crit_heal_like_cpp,
+};
+use super::super::periodic_special_ticks::{
+    execute_periodic_energize_or_obs_mod_power_tick_like_cpp,
+    execute_periodic_health_funnel_tick_like_cpp, execute_periodic_mana_leech_tick_like_cpp,
+};
+
+/// Shared C++ victim damage-taken resolution (`SpellDamageBonusTaken` /
+/// `MeleeDamageBonusTaken`) for periodic damage, leech, and power burn ticks.
+pub(crate) fn apply_periodic_damage_taken_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    tick: &DuePeriodicTick,
+    difficulty: u8,
+    school_mask_u32: u32,
+    mechanic_mask: u64,
+    ignore_dmg_taken_mods: bool,
+    raw_u32: u32,
+) -> u32 {
+    if raw_u32 == 0 {
+        return 0;
+    }
+    let spell_store = host.hub_ref().catalogs.spell_store().cloned();
+    let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
+    let class_options = host.hub_ref().catalogs.spell_class_options_store().cloned();
+    let caster_ignore_resist = if Some(tick.caster_guid) == host.player_guid() {
+        host.core()
+            .canonical_player_snapshot_like_cpp(|player| {
+                crate::aura_session::collect_ignore_target_resist_amounts_like_cpp(
+                    &player.unit().subsystems().auras,
+                    spell_store.as_deref(),
+                    difficulties.as_deref(),
+                    school_mask_u32,
+                )
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let dmg_class = spell_store.as_deref().and_then(|store| {
+        store.spell_dmg_class_for_difficulty_like_cpp(
+            tick.spell_id,
+            difficulty,
+            difficulties.as_deref(),
+        )
+    });
+    let is_melee_or_ranged_dot = matches!(
+        dmg_class,
+        Some(
+            crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
+                | crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP
+        )
+    );
+    let is_ranged_dot =
+        dmg_class == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
+    if is_melee_or_ranged_dot {
+        let (flat, mult) = if tick.target_is_player {
+            host.core()
+                .canonical_player_snapshot_like_cpp(|player| {
+                    crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
+                        &player.unit().subsystems().auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        tick.caster_guid,
+                        school_mask_u32,
+                        tick.spell_id,
+                        difficulty,
+                        mechanic_mask,
+                        is_ranged_dot,
+                        true,
+                        &caster_ignore_resist,
+                    )
+                })
+                .unwrap_or((0, 1.0))
+        } else {
+            host.core()
+                .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                    crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
+                        &creature.unit().subsystems().auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        tick.caster_guid,
+                        school_mask_u32,
+                        tick.spell_id,
+                        difficulty,
+                        mechanic_mask,
+                        is_ranged_dot,
+                        true,
+                        &caster_ignore_resist,
+                    )
+                })
+                .unwrap_or((0, 1.0))
+        };
+        crate::aura_session::apply_melee_damage_bonus_taken_like_cpp(raw_u32, flat, mult)
+    } else {
+        let taken_mult = if tick.target_is_player {
+            host.core()
+                .canonical_player_snapshot_like_cpp(|player| {
+                    crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                        &player.unit().subsystems().auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        tick.caster_guid,
+                        school_mask_u32,
+                        tick.spell_id,
+                        difficulty,
+                        mechanic_mask,
+                        ignore_dmg_taken_mods,
+                        true,
+                        &caster_ignore_resist,
+                    )
+                })
+                .unwrap_or(1.0)
+        } else {
+            host.core()
+                .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                    crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
+                        &creature.unit().subsystems().auras,
+                        spell_store.as_deref(),
+                        difficulties.as_deref(),
+                        class_options.as_deref(),
+                        tick.caster_guid,
+                        school_mask_u32,
+                        tick.spell_id,
+                        difficulty,
+                        mechanic_mask,
+                        ignore_dmg_taken_mods,
+                        true,
+                        &caster_ignore_resist,
+                    )
+                })
+                .unwrap_or(1.0)
+        };
+        if (taken_mult - 1.0).abs() > 1e-5 {
+            ((raw_u32 as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32
+        } else {
+            raw_u32
+        }
+    }
+}
 
 pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     tick: &DuePeriodicTick,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    kills: &mut Vec<PeriodicCreatureKillLikeCpp>,
 ) {
+    let difficulty = host.core().current_map_difficulty_id_like_cpp();
+    let spell_store = host.hub_ref().catalogs.spell_store().cloned();
+    let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
+    let attrs = spell_store
+        .as_deref()
+        .and_then(|s| s.misc_attributes_for_difficulty_like_cpp(tick.spell_id, difficulty, difficulties.as_deref()))
+        .unwrap_or([0; 15]);
+    let mechanic_mask = spell_store.as_deref().map_or(0, |store| {
+        store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
+            tick.spell_id,
+            difficulty,
+            difficulties.as_deref(),
+        )
+    });
+
     match tick.aura_type {
         aura_types::SPELL_AURA_PERIODIC_DAMAGE | aura_types::SPELL_AURA_PERIODIC_DAMAGE_PERCENT => {
             let is_pct = tick.aura_type == aura_types::SPELL_AURA_PERIODIC_DAMAGE_PERCENT;
+            let school_mask_u32 = tick.school_mask.max(1) as u32;
+            if is_target_tick_immune_like_cpp(
+                host,
+                tick.target_guid,
+                tick.target_is_player,
+                school_mask_u32,
+                &attrs,
+                true,
+            ) {
+                publish_tick_immune_like_cpp(host, tick.caster_guid, tick.target_guid, tick.spell_id);
+                return;
+            }
             let raw_opt: Option<u64> = if tick.target_is_player {
                 host.core().canonical_player_snapshot_like_cpp(|player| {
                     if !player.unit().is_alive() {
                         return 0;
                     }
-                    let max_hp = player.unit().data().max_health;
                     if is_pct {
-                        ((max_hp as i128)
-                            * i128::from(tick.base_amount.max(0))
-                            * i128::from(tick.stack_count)
-                            / 100) as u64
+                        ceil_pct_of_max_health_like_cpp(
+                            player.unit().data().max_health,
+                            tick.base_amount,
+                            tick.stack_count,
+                        )
                     } else {
                         u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count)
                     }
@@ -35,12 +223,12 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         if !creature.unit().is_alive() {
                             return 0;
                         }
-                        let max_hp = creature.unit().data().max_health;
                         if is_pct {
-                            ((max_hp as i128)
-                                * i128::from(tick.base_amount.max(0))
-                                * i128::from(tick.stack_count)
-                                / 100) as u64
+                            ceil_pct_of_max_health_like_cpp(
+                                creature.unit().data().max_health,
+                                tick.base_amount,
+                                tick.stack_count,
+                            )
                         } else {
                             u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count)
                         }
@@ -49,151 +237,56 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             let Some(raw) = raw_opt.filter(|v| *v > 0) else {
                 return;
             };
-            let raw_u32 = raw.min(u32::MAX as u64) as u32;
-            // C++ `AuraEffect::HandlePeriodicDamageAurasTick` (`SpellAuraEffects.cpp:5443, 5477`):
-            // `damage = target->SpellDamageBonusTaken(caster, GetSpellInfo(), damage, DOT)`
-            // applies `255` (mechanic), `87`/`270`/`271`/`295` (unless `ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS`),
-            // and caster Sanctified Wrath `123` bypass before absorbs.
-            let school_mask_u32 = tick.school_mask.max(1) as u32;
-            let difficulty = host.core().current_map_difficulty_id_like_cpp();
-            let spell_store = host.hub_ref().catalogs.spell_store().cloned();
-            let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
-            let class_options = host.hub_ref().catalogs.spell_class_options_store().cloned();
-            let ignore_dmg_taken_mods = spell_store.as_deref().is_some_and(|store| {
-                store.has_attribute_for_difficulty_like_cpp(
-                    tick.spell_id,
-                    difficulty,
-                    difficulties.as_deref(),
-                    4,
-                    wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS,
-                )
-            });
-            let mechanic_mask = spell_store.as_deref().map_or(0, |store| {
-                store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
-                    tick.spell_id,
-                    difficulty,
-                    difficulties.as_deref(),
-                )
-            });
-            let caster_ignore_resist = if Some(tick.caster_guid) == host.player_guid() {
-                host.core()
-                    .canonical_player_snapshot_like_cpp(|player| {
-                        crate::aura_session::collect_ignore_target_resist_amounts_like_cpp(
-                            &player.unit().subsystems().auras,
-                            spell_store.as_deref(),
-                            difficulties.as_deref(),
-                            school_mask_u32,
-                        )
-                    })
-                    .unwrap_or_default()
+            let base_u32 = raw.min(u32::MAX as u64) as u32;
+            let done_u32 = if is_pct {
+                base_u32
             } else {
-                Vec::new()
-            };
-            let dmg_class = spell_store.as_deref().and_then(|store| {
-                store.spell_dmg_class_for_difficulty_like_cpp(
+                let stacks_f = f32::from(tick.stack_count.max(1));
+                represented_spell_damage_bonus_done_like_cpp(
+                    host,
                     tick.spell_id,
-                    difficulty,
-                    difficulties.as_deref(),
+                    tick.effect_index,
+                    tick.caster_guid,
+                    tick.target_guid,
+                    tick.bonus_coefficient * stacks_f,
+                    tick.bonus_coefficient_from_ap * stacks_f,
+                    base_u32,
                 )
-            });
-            let is_melee_or_ranged_dot = matches!(
-                dmg_class,
-                Some(
-                    crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP
-                        | crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP
-                )
+            };
+            let ignore_dmg_taken_mods =
+                (attrs[4] & attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS) != 0;
+            let after_taken_u32 = apply_periodic_damage_taken_like_cpp(
+                host,
+                tick,
+                difficulty,
+                school_mask_u32,
+                mechanic_mask,
+                ignore_dmg_taken_mods,
+                done_u32,
             );
-            let is_ranged_dot =
-                dmg_class == Some(crate::spell_crit_and_resist::SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP);
-            let modified_u32 = if is_melee_or_ranged_dot {
-                let (flat, mult) = if tick.target_is_player {
-                    host.core()
-                        .canonical_player_snapshot_like_cpp(|player| {
-                            crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
-                                &player.unit().subsystems().auras,
-                                spell_store.as_deref(),
-                                difficulties.as_deref(),
-                                class_options.as_deref(),
-                                tick.caster_guid,
-                                school_mask_u32,
-                                tick.spell_id,
-                                difficulty,
-                                mechanic_mask,
-                                is_ranged_dot,
-                                true,
-                                &caster_ignore_resist,
-                            )
-                        })
-                        .unwrap_or((0, 1.0))
-                } else {
-                    host.core()
-                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
-                            crate::aura_session::victim_melee_spell_damage_taken_like_cpp(
-                                &creature.unit().subsystems().auras,
-                                spell_store.as_deref(),
-                                difficulties.as_deref(),
-                                class_options.as_deref(),
-                                tick.caster_guid,
-                                school_mask_u32,
-                                tick.spell_id,
-                                difficulty,
-                                mechanic_mask,
-                                is_ranged_dot,
-                                true,
-                                &caster_ignore_resist,
-                            )
-                        })
-                        .unwrap_or((0, 1.0))
-                };
-                crate::aura_session::apply_melee_damage_bonus_taken_like_cpp(raw_u32, flat, mult)
-            } else {
-                let taken_mult = if tick.target_is_player {
-                    host.core()
-                        .canonical_player_snapshot_like_cpp(|player| {
-                            crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
-                                &player.unit().subsystems().auras,
-                                spell_store.as_deref(),
-                                difficulties.as_deref(),
-                                class_options.as_deref(),
-                                tick.caster_guid,
-                                school_mask_u32,
-                                tick.spell_id,
-                                difficulty,
-                                mechanic_mask,
-                                ignore_dmg_taken_mods,
-                                true,
-                                &caster_ignore_resist,
-                            )
-                        })
-                        .unwrap_or(1.0)
-                } else {
-                    host.core()
-                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
-                            crate::aura_session::victim_spell_damage_taken_multiplier_like_cpp(
-                                &creature.unit().subsystems().auras,
-                                spell_store.as_deref(),
-                                difficulties.as_deref(),
-                                class_options.as_deref(),
-                                tick.caster_guid,
-                                school_mask_u32,
-                                tick.spell_id,
-                                difficulty,
-                                mechanic_mask,
-                                ignore_dmg_taken_mods,
-                                true,
-                                &caster_ignore_resist,
-                            )
-                        })
-                        .unwrap_or(1.0)
-                };
-                if (taken_mult - 1.0).abs() > 1e-5 {
-                    // C++ `Unit::SpellDamageBonusTaken` (`Unit.cpp:6856-6857`) uses `f32`
-                    // (`float tmpDamage = pdamage * TakenTotalMod; return int32(std::max(tmpDamage, 0.0f));`).
-                    ((raw_u32 as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32
-                } else {
-                    raw_u32
-                }
-            };
+            let (after_crit_u32, is_crit) = resolve_periodic_crit_damage_like_cpp(
+                host,
+                tick.spell_id,
+                tick.caster_guid,
+                tick.target_guid,
+                tick.target_is_player,
+                school_mask_u32,
+                &attrs,
+                after_taken_u32,
+            );
+            let modified_u32 = apply_periodic_armor_and_aoe_avoidance_like_cpp(
+                host,
+                tick.spell_id,
+                tick.effect_type,
+                tick.caster_guid,
+                tick.target_guid,
+                tick.target_is_player,
+                difficulty,
+                school_mask_u32,
+                mechanic_mask,
+                &attrs,
+                after_crit_u32,
+            );
             let (post_absorb_u32, absorbed_u32) = apply_periodic_damage_absorb_like_cpp(
                 host,
                 tick.target_guid,
@@ -213,10 +306,6 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     return;
                 }
                 let applied_outcome: Option<(i32, i32, bool)> = if post_absorb_u32 > 0 {
-                    // C++ `AuraEffect::HandlePeriodicDamageAurasTick` -> `Unit::DealDamage`
-                    // (`Unit.cpp:950-1056`): routes lethal periodic damage through the full
-                    // native player death transition (`DeathState::JustDied` -> `KillPlayer` ->
-                    // `DeathState::Corpse` + spell teardown + CC flag resync) outside map locks.
                     let durability_loss = tick.caster_guid != tick.target_guid;
                     let context = wow_entities::PlayerDeathOperationContext::new(
                         tick.caster_guid,
@@ -257,7 +346,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
                             resisted: 0,
-                            crit: false,
+                            crit: is_crit,
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
@@ -290,6 +379,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             tick,
                             true,
                             dmg.max(0) as u32,
+                            is_crit,
                             item_guid_generator,
                             creature_spawn_catalogs,
                         )
@@ -315,19 +405,41 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                         } else {
                             0
                         };
-                        if died {
+                        let kill = if died {
                             creature.unit_mut().set_death_state(DeathState::JustDied);
-                        } else if !tick.caster_guid.is_empty() && post_absorb_u32 > 0 {
-                            creature
-                                .unit_mut()
-                                .subsystems_mut()
-                                .combat
-                                .add_threat(tick.caster_guid, post_absorb_u32 as f32);
-                        }
-                        Some((post_absorb.min(i32::MAX as u64) as i32, overkill, after_hp))
+                            let move_stop =
+                                wow_world_core::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(
+                                    creature,
+                                )
+                                .stop_move_spline_like_cpp()
+                                .map(|stop| {
+                                    MonsterMoveStop {
+                                        mover_guid: tick.target_guid,
+                                        current_pos: stop.position,
+                                        spline_id: stop.spline_id,
+                                    }
+                                    .to_bytes()
+                                });
+                            Some(PeriodicCreatureKillLikeCpp {
+                                caster_guid: tick.caster_guid,
+                                creature_guid: tick.target_guid,
+                                creature_entry: creature.entry(),
+                                move_stop,
+                            })
+                        } else {
+                            if !tick.caster_guid.is_empty() && post_absorb_u32 > 0 {
+                                creature
+                                    .unit_mut()
+                                    .subsystems_mut()
+                                    .combat
+                                    .add_threat(tick.caster_guid, post_absorb_u32 as f32);
+                            }
+                            None
+                        };
+                        Some((post_absorb.min(i32::MAX as u64) as i32, overkill, after_hp, kill))
                     })
                     .flatten();
-                if let Some((dmg, overkill, after_hp)) = outcome {
+                if let Some((dmg, overkill, after_hp, kill)) = outcome {
                     host.core()
                         .send_player_health_update_like_cpp(tick.target_guid, after_hp);
                     let pkt = SpellPeriodicAuraLogPkt {
@@ -342,7 +454,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
                             resisted: 0,
-                            crit: false,
+                            crit: is_crit,
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
@@ -360,46 +472,68 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             );
                         }
                     }
-                    dispatch_periodic_proc_like_cpp(
-                        host,
-                        tick,
-                        true,
-                        dmg.max(0) as u32,
-                        item_guid_generator,
-                        creature_spawn_catalogs,
-                    )
-                    .await;
+                    let died = kill.is_some();
+                    if let Some(k) = kill {
+                        kills.push(k);
+                    }
+                    if !died {
+                        dispatch_periodic_proc_like_cpp(
+                            host,
+                            tick,
+                            true,
+                            dmg.max(0) as u32,
+                            is_crit,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                        )
+                        .await;
+                    }
                 }
             }
         }
         aura_types::SPELL_AURA_PERIODIC_HEAL | aura_types::SPELL_AURA_OBS_MOD_HEALTH => {
             let is_obs_pct = tick.aura_type == aura_types::SPELL_AURA_OBS_MOD_HEALTH;
-            let base_heal: u64 = if is_obs_pct {
-                // C++ `AuraEffect::HandlePeriodicHealAurasTick` (`SpellAuraEffects.cpp:1025-1026`):
-                // `SPELL_AURA_OBS_MOD_HEALTH` computes `target->CountPctFromMaxHealth(damage)`.
-                let pct = tick.base_amount.max(0);
-                let max_hp = if tick.target_is_player {
-                    host.core().canonical_player_snapshot_like_cpp(|player| {
-                        if player.unit().is_alive() {
-                            player.unit().data().max_health
-                        } else {
-                            0
-                        }
+            let school_mask_u32 = tick.school_mask.max(1) as u32;
+            if is_target_tick_immune_like_cpp(
+                host,
+                tick.target_guid,
+                tick.target_is_player,
+                school_mask_u32,
+                &attrs,
+                false,
+            ) {
+                publish_tick_immune_like_cpp(host, tick.caster_guid, tick.target_guid, tick.spell_id);
+                return;
+            }
+            let target_hp_info = if tick.target_is_player {
+                host.core().canonical_player_snapshot_like_cpp(|player| {
+                    (
+                        player.unit().is_alive(),
+                        player.unit().data().health,
+                        player.unit().data().max_health,
+                    )
+                })
+            } else {
+                host.core()
+                    .with_represented_creature_like_cpp(tick.target_guid, |creature| {
+                        (
+                            creature.unit().is_alive(),
+                            creature.unit().data().health,
+                            creature.unit().data().max_health,
+                        )
                     })
-                } else {
-                    host.core()
-                        .with_represented_creature_like_cpp(tick.target_guid, |creature| {
-                            if creature.unit().is_alive() {
-                                creature.unit().data().max_health
-                            } else {
-                                0
-                            }
-                        })
-                }
-                .unwrap_or(0);
+            };
+            let Some((alive, cur_hp, max_hp)) = target_hp_info else {
+                return;
+            };
+            if !alive || (tick.is_permanent && cur_hp >= max_hp) {
+                return;
+            }
+            let base_heal: u64 = if is_obs_pct {
                 u64::from(
                     crate::execution_session::wotlk_effects::count_pct_from_max_health_like_cpp(
-                        max_hp, pct,
+                        max_hp,
+                        tick.base_amount.max(0),
                     ),
                 )
             } else {
@@ -408,8 +542,21 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             if base_heal == 0 {
                 return;
             }
-            // C++ `AuraEffect::HandlePeriodicHealAurasTick` (`SpellAuraEffects.cpp:1030`):
-            // `damage = target->SpellHealingBonusTaken(caster, GetSpellInfo(), damage, DOT)`.
+            let base_heal_u32 = base_heal.min(u32::MAX as u64) as u32;
+            let done_heal = if is_obs_pct {
+                base_heal_u32
+            } else {
+                let stacks_f = f32::from(tick.stack_count.max(1));
+                represented_spell_healing_bonus_done_like_cpp(
+                    host,
+                    tick.spell_id,
+                    tick.caster_guid,
+                    tick.target_guid,
+                    tick.bonus_coefficient * stacks_f,
+                    tick.bonus_coefficient_from_ap * stacks_f,
+                    base_heal_u32,
+                )
+            };
             let taken_mult = if tick.target_is_player {
                 crate::aura_session::compute_player_healing_taken_multiplier_like_cpp(
                     host.hub_ref(),
@@ -430,15 +577,24 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     })
                     .unwrap_or(1.0)
             };
-            let modified_heal = ((base_heal.min(u32::MAX as u64) as f32) * taken_mult)
-                .clamp(0.0, u32::MAX as f32) as u32;
+            let after_taken_heal = ((done_heal as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32;
+            let (modified_heal, is_crit) = resolve_periodic_crit_heal_like_cpp(
+                host,
+                tick.spell_id,
+                tick.caster_guid,
+                tick.target_guid,
+                tick.target_is_player,
+                school_mask_u32,
+                &attrs,
+                after_taken_heal,
+            );
             let (post_absorb_u32, absorbed_u32) = apply_periodic_heal_absorb_like_cpp(
                 host,
                 tick.caster_guid,
                 tick.spell_id,
                 tick.target_guid,
                 tick.target_is_player,
-                tick.school_mask.max(1) as u32,
+                school_mask_u32,
                 modified_heal,
             );
             let heal = u64::from(post_absorb_u32);
@@ -474,7 +630,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
                             resisted: 0,
-                            crit: false,
+                            crit: is_crit,
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
@@ -490,13 +646,13 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             );
                         }
                     }
-                    // C++ `SpellAuraEffects.cpp:1051-1052`: %-based OBS_MOD_HEALTH does not proc auras.
                     if !is_obs_pct {
                         dispatch_periodic_proc_like_cpp(
                             host,
                             tick,
                             false,
                             amount.max(0) as u32,
+                            is_crit,
                             item_guid_generator,
                             creature_spawn_catalogs,
                         )
@@ -524,8 +680,6 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     })
                     .flatten();
                 if let Some((amount, overheal, after_hp)) = outcome {
-                    // C++ `Unit::DealHeal` (`Unit.cpp:6313`, reached from periodic heals):
-                    // invoke `CreatureAI::HealReceived(doneBy, addhealth)` strictly outside MapManager.
                     wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
                         host.core(),
                         wow_world_core::session::SmartCombatHookEventLikeCpp::ReceiveHeal {
@@ -548,13 +702,13 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             school_mask_or_power: tick.school_mask,
                             absorbed_or_amplitude: absorbed_u32.min(i32::MAX as u32) as i32,
                             resisted: 0,
-                            crit: false,
+                            crit: is_crit,
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
                     if Some(tick.caster_guid) == host.player_guid() {
                         let effective = u64::from(
-                            (amount.max(0) as u32).saturating_sub(overheal.max(0) as u32),
+                            (amount.max(0) as u32).saturating_sub(overkill_zero(overheal)),
                         );
                         if effective > 0 {
                             let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
@@ -570,6 +724,7 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             tick,
                             false,
                             amount.max(0) as u32,
+                            is_crit,
                             item_guid_generator,
                             creature_spawn_catalogs,
                         )
@@ -579,170 +734,61 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             }
         }
         aura_types::SPELL_AURA_PERIODIC_ENERGIZE | aura_types::SPELL_AURA_OBS_MOD_POWER => {
-            let gain = tick
-                .base_amount
-                .max(0)
-                .saturating_mul(i32::from(tick.stack_count));
-            if gain == 0 || !tick.target_is_player {
-                return;
-            }
-            let power_type = PowerType::from_i8(tick.misc_value_1 as i8).unwrap_or(PowerType::Mana);
-            let applied = host
-                .core()
-                .mutate_canonical_player_like_cpp(|player| {
-                    if !player.unit().is_alive() {
-                        return false;
-                    }
-                    let slot = power_type as usize;
-                    if slot >= player.unit().data().power.len() {
-                        return false;
-                    }
-                    let current = player.unit().data().power[slot];
-                    let max_val = player.unit().data().max_power[slot];
-                    let next = current.saturating_add(gain).min(max_val);
-                    player.unit_mut().set_power(power_type, next);
-                    true
-                })
-                .unwrap_or(false);
-            if applied {
-                let pkt = SpellPeriodicAuraLogPkt {
-                    target_guid: tick.target_guid,
-                    caster_guid: tick.caster_guid,
-                    spell_id: tick.spell_id,
-                    effects: vec![SpellPeriodicAuraLogEffect {
-                        effect: tick.aura_type,
-                        amount: gain,
-                        original_damage: gain,
-                        over_heal_or_kill: 0,
-                        school_mask_or_power: tick.misc_value_1,
-                        absorbed_or_amplitude: 0,
-                        resisted: 0,
-                        crit: false,
-                    }],
-                };
-                publish_periodic_aura_log_like_cpp(host, &pkt);
-            }
+            execute_periodic_energize_or_obs_mod_power_tick_like_cpp(host, tick, &attrs);
         }
         aura_types::SPELL_AURA_PERIODIC_LEECH => {
-            let dmg = u64::from(tick.base_amount.max(0) as u32) * u64::from(tick.stack_count);
-            if dmg == 0 {
-                return;
-            }
-            let multiplier = if tick.amplitude > 0.0 {
-                tick.amplitude
-            } else {
-                1.0
-            };
-            let leech_heal = ((dmg as f32) * multiplier).round().max(0.0) as u64;
-            if !tick.target_is_player {
-                let outcome = host
-                    .core_mut()
-                    .mutate_canonical_creature_by_guid_like_cpp(tick.target_guid, |creature| {
-                        if !creature.unit().is_alive() {
-                            return None;
-                        }
-                        let pre_hp = creature.unit().data().health;
-                        let dmg_u32 = dmg.min(u32::MAX as u64) as u32;
-                        let died = creature.take_damage_before_death_state_like_cpp(dmg_u32);
-                        let after_hp = creature.unit().data().health;
-                        let overkill = if dmg > pre_hp {
-                            (dmg - pre_hp).min(i32::MAX as u64) as i32
-                        } else {
-                            0
-                        };
-                        if died {
-                            creature.unit_mut().set_death_state(DeathState::JustDied);
-                        }
-                        Some((dmg.min(i32::MAX as u64) as i32, overkill, after_hp))
-                    })
-                    .flatten();
-                if let Some((amount, overkill, target_after_hp)) = outcome {
-                    host.core()
-                        .send_player_health_update_like_cpp(tick.target_guid, target_after_hp);
-                    if Some(tick.caster_guid) == host.player_guid() {
-                        if tick.caster_guid != tick.target_guid {
-                            let effective_dmg = u64::from(
-                                (amount.max(0) as u32).saturating_sub(overkill.max(0) as u32),
-                            );
-                            if effective_dmg > 0 {
-                                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
-                                    wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
-                                    effective_dmg,
-                                    false,
-                                );
-                            }
-                        }
-                        if leech_heal > 0
-                            && let Some((caster_after_hp, effective_leech)) = host
-                                .core()
-                                .mutate_canonical_player_like_cpp(|player| {
-                                    if !player.unit().is_alive() {
-                                        return None;
-                                    }
-                                    let prev = player.unit().data().health;
-                                    let next = prev
-                                        .saturating_add(leech_heal)
-                                        .min(player.unit().data().max_health);
-                                    player.unit_mut().set_health(next);
-                                    Some((next, next.saturating_sub(prev)))
-                                })
-                                .flatten()
-                        {
-                            host.core().send_player_health_update_like_cpp(
-                                tick.caster_guid,
-                                caster_after_hp,
-                            );
-                            if effective_leech > 0 {
-                                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
-                                    wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
-                                    effective_leech,
-                                    true,
-                                );
-                            }
-                        }
-                    }
-                    let pkt = SpellPeriodicAuraLogPkt {
-                        target_guid: tick.target_guid,
-                        caster_guid: tick.caster_guid,
-                        spell_id: tick.spell_id,
-                        effects: vec![SpellPeriodicAuraLogEffect {
-                            effect: tick.aura_type,
-                            amount,
-                            original_damage: amount,
-                            over_heal_or_kill: overkill,
-                            school_mask_or_power: tick.school_mask,
-                            absorbed_or_amplitude: 0,
-                            resisted: 0,
-                            crit: false,
-                        }],
-                    };
-                    publish_periodic_aura_log_like_cpp(host, &pkt);
-                }
-            }
+            execute_periodic_leech_tick_like_cpp(
+                host,
+                tick,
+                &attrs,
+                difficulty,
+                mechanic_mask,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                kills,
+            )
+            .await;
+        }
+        aura_types::SPELL_AURA_PERIODIC_HEALTH_FUNNEL => {
+            execute_periodic_health_funnel_tick_like_cpp(
+                host,
+                tick,
+                &attrs,
+                item_guid_generator,
+                creature_spawn_catalogs,
+            )
+            .await;
+        }
+        aura_types::SPELL_AURA_PERIODIC_MANA_LEECH => {
+            execute_periodic_mana_leech_tick_like_cpp(host, tick, &attrs).await;
+        }
+        aura_types::SPELL_AURA_POWER_BURN => {
+            execute_periodic_power_burn_tick_like_cpp(
+                host,
+                tick,
+                &attrs,
+                difficulty,
+                mechanic_mask,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                kills,
+            )
+            .await;
         }
         aura_types::SPELL_AURA_PERIODIC_TRIGGER_SPELL
         | aura_types::SPELL_AURA_PERIODIC_TRIGGER_SPELL_WITH_VALUE => {
-            if tick.trigger_spell <= 0 {
-                return;
-            }
-            let meta = SpellCastMetadata {
-                trigger_cast_flags_like_cpp: TRIGGERED_FULL_MASK_LIKE_CPP,
-                caster_guid_override: (!tick.caster_guid.is_empty()).then_some(tick.caster_guid),
-                ..Default::default()
-            };
-            let _ = crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+            execute_periodic_trigger_spell_tick_like_cpp(
                 host,
+                tick,
                 item_guid_generator,
                 creature_spawn_catalogs,
-                tick.trigger_spell,
-                tick.target_guid,
-                ObjectGuid::EMPTY,
-                SpellCastVisual::default(),
-                SpellTargetData::default(),
-                meta,
             )
             .await;
         }
         _ => {}
     }
+}
+
+fn overkill_zero(v: i32) -> u32 {
+    v.max(0) as u32
 }
