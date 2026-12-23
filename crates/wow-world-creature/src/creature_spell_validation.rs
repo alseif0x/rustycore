@@ -128,6 +128,10 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
     turret_ai: bool,
     config: &CreatureAggroConfigLikeCpp,
     plan: &mut RuntimePlan,
+    damaged_targets: &mut Vec<
+        wow_world_entities::creature_aggro_contracts::CreatureSmartDamagedTargetEventLikeCpp,
+    >,
+    pending_deaths: Option<&mut Vec<Result<super::PendingMapPlayerDeath, &'static str>>>,
 ) -> CreatureSpellCastValidationResultLikeCpp {
     const SPELL_RANGE_MELEE_LIKE_CPP: u8 = 0x01;
     const SPELL_RANGE_RANGED_LIKE_CPP: u8 = 0x02;
@@ -171,7 +175,7 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 .unit()
                 .subsystems()
                 .auras
-                .has_complete_spell_hit_inert_aura_authority_like_cpp();
+                .has_represented_spell_hit_aura_authority_like_cpp();
             let caster_has_no_owner_or_charmer = {
                 let control = &caster.unit().subsystems().control;
                 control.owner_guid.is_none()
@@ -485,11 +489,9 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                     caster_has_no_owner_or_charmer,
                     config,
                 )?;
-                let can_build_log_data = caster
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .has_complete_spell_cast_log_aura_authority_like_cpp();
+                let auras = &caster.unit().subsystems().auras;
+                let can_build_log_data = auras.has_complete_spell_cast_log_aura_authority_like_cpp()
+                    || auras.has_represented_spell_hit_aura_authority_like_cpp();
                 Some((hit_profile, can_build_log_data))
             })();
             let (hit_profile, can_build_log_data) =
@@ -726,14 +728,30 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         visibility_range,
         &full_log_data,
     );
+    crate::creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp(
+        manager,
+        command.map_id,
+        command.instance_id,
+        command.caster_guid,
+        command.target_guid,
+        command.spell_id,
+        difficulty_id,
+        command.spell_x_spell_visual_id,
+        cast_id,
+        hit_result,
+        source_position,
+        visibility_range,
+        config,
+        plan,
+        damaged_targets,
+        pending_deaths,
+    );
     if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
         // C++ enters HandleLaunchPhase before SendSpellGo. Every HIT target
         // consumes at least the unconditional `roll_chance_f(critChance)` in
         // PreprocessSpellLaunch, followed by effect-specific value/variance
-        // draws that this wire-only slice does not own. Publish the already
-        // resolved HIT topology, then stop later creature-spell schedules or
-        // hit results from claiming an exact shared-RNG position. Transitional
-        // melee and movement continue best-effort instead of freezing gameplay.
+        // draws. Stop later creature-spell schedules or hit results from
+        // claiming an exact shared-RNG position after a hit.
         let _ = with_command_caster_mut_like_cpp(
             manager,
             casters,

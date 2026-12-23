@@ -722,7 +722,8 @@ fn legacy_creature_spell_projectile_payload_gate_preserves_15691_like_cpp() {
                 victim_guid,
                 requires_projectile,
             ),
-            Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo)
+            Ok(()),
+            "P2.187 represents creature projectile/ammo casts via CAST_FLAG_PROJECTILE + Spell::GetSpellCastDataAmmo"
         );
     }
 
@@ -747,7 +748,8 @@ fn legacy_creature_spell_projectile_payload_gate_preserves_15691_like_cpp() {
             victim_guid,
             requires_projectile,
         ),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo)
+        Ok(()),
+        "P2.187 represents custom SPELL_ATTR0_CU_NEEDS_AMMO_DATA creature casts"
     );
 }
 

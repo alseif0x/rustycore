@@ -46,6 +46,8 @@ pub struct PendingCreatureNonInstantCastLikeCpp {
     pub cast_time_ms: u32,
     pub cast_end_ms: u64,
     pub spell_go_cast_flags: u32,
+    pub ammo_display_id: Option<i32>,
+    pub ammo_inventory_type: Option<i32>,
     pub difficulty_id: u8,
     pub engagement_epoch: u64,
     pub turret_ai: bool,

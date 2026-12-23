@@ -18,6 +18,98 @@ pub use crate::creature_spell_hit::{
 use crate::creature_spell_planning::CreatureSpellCastPlanLikeCpp;
 use crate::creature_spell_planning::creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp;
 
+/// C++ `CAST_FLAG_PROJECTILE` (`SpellDefines.h`, `Spell.cpp:4678, 4750`).
+pub const CAST_FLAG_PROJECTILE_LIKE_CPP: u32 = 0x0000_0020;
+const NORMAL_ARROW_DISPLAY_ID_LIKE_CPP: i32 = 5996;
+const NORMAL_BULLET_DISPLAY_ID_LIKE_CPP: i32 = 5998;
+const INVTYPE_AMMO_LIKE_CPP: i32 = 24;
+const ITEM_CLASS_WEAPON_LIKE_CPP: u8 = 2;
+const ITEM_SUBCLASS_WEAPON_BOW_LIKE_CPP: u8 = 2;
+const ITEM_SUBCLASS_WEAPON_GUN_LIKE_CPP: u8 = 3;
+const ITEM_SUBCLASS_WEAPON_THROWN_LIKE_CPP: u8 = 16;
+const ITEM_SUBCLASS_WEAPON_CROSSBOW_LIKE_CPP: u8 = 18;
+
+/// Resolve C++ 3.4.3 `Spell::GetSpellCastDataAmmo` (`Spell.cpp:4920-4968`) for a
+/// non-player `Creature` caster by scanning `virtual_items[BASE..MAX]`.
+///
+/// - `ITEM_SUBCLASS_WEAPON_THROWN` -> `(Some(display_id), Some(inventory_type))`
+/// - `ITEM_SUBCLASS_WEAPON_BOW | CROSSBOW` -> `(Some(5996), Some(24))`
+/// - `ITEM_SUBCLASS_WEAPON_GUN` -> `(Some(5998), Some(24))`
+/// - Non-ranged virtual weapon -> remembered as fallback `(display_id, inventory_type)`
+/// - Otherwise -> `(Some(0), None)` (C++ zeroed `AmmoDisplayID` with omitted `AmmoInventoryType`).
+#[must_use]
+pub fn resolve_creature_spell_cast_ammo_like_cpp(
+    creature: &wow_entities::Creature,
+    config: &wow_world_core::session::CreatureAggroConfigLikeCpp,
+) -> (Option<i32>, Option<i32>) {
+    let Some(item_store) = config.item_store.as_deref() else {
+        return (Some(0), None);
+    };
+    let resolve_display = |item_id: u32, appearance_mod_id: u16| -> i32 {
+        let Some(mod_store) = config.item_modified_appearance_store.as_deref() else {
+            return 0;
+        };
+        let Some(app_store) = config.item_appearance_store.as_deref() else {
+            return 0;
+        };
+        let Some(modified) = mod_store.get_for_item(item_id, u32::from(appearance_mod_id)) else {
+            return 0;
+        };
+        let Some(appearance_id) = u32::try_from(modified.item_appearance_id).ok() else {
+            return 0;
+        };
+        app_store
+            .item_display_info_id(appearance_id)
+            .and_then(|id| i32::try_from(id).ok())
+            .unwrap_or(0)
+    };
+
+    let mut fallback: Option<(i32, i32)> = None;
+    for virtual_item in &creature.unit().data().virtual_items {
+        let Ok(item_id) = u32::try_from(virtual_item.item_id) else {
+            continue;
+        };
+        if item_id == 0 {
+            continue;
+        }
+        let Some(item) = item_store.get(item_id) else {
+            continue;
+        };
+        if item.class_id != ITEM_CLASS_WEAPON_LIKE_CPP {
+            continue;
+        }
+        match item.subclass_id {
+            ITEM_SUBCLASS_WEAPON_THROWN_LIKE_CPP => {
+                let display_id = resolve_display(item_id, virtual_item.item_appearance_mod_id);
+                return (Some(display_id), Some(i32::from(item.inventory_type)));
+            }
+            ITEM_SUBCLASS_WEAPON_BOW_LIKE_CPP | ITEM_SUBCLASS_WEAPON_CROSSBOW_LIKE_CPP => {
+                return (
+                    Some(NORMAL_ARROW_DISPLAY_ID_LIKE_CPP),
+                    Some(INVTYPE_AMMO_LIKE_CPP),
+                );
+            }
+            ITEM_SUBCLASS_WEAPON_GUN_LIKE_CPP => {
+                return (
+                    Some(NORMAL_BULLET_DISPLAY_ID_LIKE_CPP),
+                    Some(INVTYPE_AMMO_LIKE_CPP),
+                );
+            }
+            _ => {
+                if fallback.is_none() {
+                    let display_id = resolve_display(item_id, virtual_item.item_appearance_mod_id);
+                    fallback = Some((display_id, i32::from(item.inventory_type)));
+                }
+            }
+        }
+    }
+    if let Some((display_id, inv_type)) = fallback {
+        (Some(display_id), Some(inv_type))
+    } else {
+        (Some(0), None)
+    }
+}
+
 pub fn append_committed_creature_spell_packets_like_cpp(
     plan: &mut RuntimePlan,
     command: &CreatureSpellCastPlanLikeCpp,
@@ -29,7 +121,7 @@ pub fn append_committed_creature_spell_packets_like_cpp(
 ) {
     use wow_packet::ServerPacket;
     use wow_packet::packets::spell::{
-        SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellStartPkt, SpellTargetData,
+        SpellCastData, SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellStartPkt, SpellTargetData,
     };
 
     let visual = SpellCastVisual {
@@ -42,14 +134,24 @@ pub fn append_committed_creature_spell_packets_like_cpp(
         item: ObjectGuid::EMPTY,
         ..Default::default()
     };
+    let cast_data = SpellCastData {
+        ammo_display_id: command.ammo_display_id,
+        ammo_inventory_type: command.ammo_inventory_type,
+        ..Default::default()
+    };
+    let start_cast_flags = if command.ammo_display_id.is_some() {
+        0x0000_0002 | CAST_FLAG_PROJECTILE_LIKE_CPP
+    } else {
+        0x0000_0002
+    };
     let start = SpellStartPkt {
-        cast_data: Default::default(),
+        cast_data: cast_data.clone(),
         caster: command.caster_guid,
         cast_id,
         original_cast_id: ObjectGuid::EMPTY,
         spell_id: command.spell_id,
         visual: visual.clone(),
-        cast_flags: 0x0000_0002,
+        cast_flags: start_cast_flags,
         cast_flags_ex: 0,
         cast_time_ms: command.cast_time_ms,
         target: target.clone(),
@@ -65,7 +167,7 @@ pub fn append_committed_creature_spell_packets_like_cpp(
         ),
     };
     let go = SpellGoPkt {
-        cast_data: Default::default(),
+        cast_data,
         caster: command.caster_guid,
         cast_id,
         original_cast_id: ObjectGuid::EMPTY,
@@ -104,10 +206,21 @@ pub fn append_creature_spell_start_packet_like_cpp(
     visibility_range: f32,
 ) {
     use wow_packet::ServerPacket;
-    use wow_packet::packets::spell::{SpellCastVisual, SpellStartPkt, SpellTargetData};
+    use wow_packet::packets::spell::{
+        SpellCastData, SpellCastVisual, SpellStartPkt, SpellTargetData,
+    };
 
+    let start_cast_flags = if command.ammo_display_id.is_some() {
+        0x0000_0002 | CAST_FLAG_PROJECTILE_LIKE_CPP
+    } else {
+        0x0000_0002
+    };
     let start = SpellStartPkt {
-        cast_data: Default::default(),
+        cast_data: SpellCastData {
+            ammo_display_id: command.ammo_display_id,
+            ammo_inventory_type: command.ammo_inventory_type,
+            ..Default::default()
+        },
         caster: command.caster_guid,
         cast_id,
         original_cast_id: ObjectGuid::EMPTY,
@@ -116,7 +229,7 @@ pub fn append_creature_spell_start_packet_like_cpp(
             spell_visual_id: command.spell_x_spell_visual_id,
             script_visual_id: 0,
         },
-        cast_flags: 0x0000_0002,
+        cast_flags: start_cast_flags,
         cast_flags_ex: 0,
         cast_time_ms: command.cast_time_ms,
         target: SpellTargetData {
@@ -152,6 +265,8 @@ pub fn append_creature_spell_go_packet_like_cpp(
     spell_id: i32,
     spell_x_spell_visual_id: u32,
     spell_go_cast_flags: u32,
+    ammo_display_id: Option<i32>,
+    ammo_inventory_type: Option<i32>,
     cast_id: ObjectGuid,
     hit_result: CreatureSpellTargetHitResultLikeCpp,
     source_position: Position,
@@ -159,7 +274,7 @@ pub fn append_creature_spell_go_packet_like_cpp(
 ) {
     use wow_packet::ServerPacket;
     use wow_packet::packets::spell::{
-        SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellTargetData,
+        SpellCastData, SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellTargetData,
     };
 
     let (hit_targets, miss_targets) = match hit_result {
@@ -173,7 +288,11 @@ pub fn append_creature_spell_go_packet_like_cpp(
         ),
     };
     let go = SpellGoPkt {
-        cast_data: Default::default(),
+        cast_data: SpellCastData {
+            ammo_display_id,
+            ammo_inventory_type,
+            ..Default::default()
+        },
         caster: caster_guid,
         cast_id,
         original_cast_id: ObjectGuid::EMPTY,
@@ -430,11 +549,9 @@ pub fn creature_spell_cast_log_data_with_costs_like_cpp(
 ) -> Option<wow_packet::packets::spell::SpellCastLogData> {
     use wow_packet::packets::spell::SpellLogPowerData;
 
-    if !caster
-        .unit()
-        .subsystems()
-        .auras
-        .has_complete_spell_cast_log_aura_authority_like_cpp()
+    let auras = &caster.unit().subsystems().auras;
+    if !auras.has_complete_spell_cast_log_aura_authority_like_cpp()
+        && !auras.has_represented_spell_hit_aura_authority_like_cpp()
     {
         return None;
     }

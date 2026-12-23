@@ -399,7 +399,8 @@ fn canonical_executor_matches_recorded_spell_phase_like_cpp() {
     // The HIT tombstones exact spell RNG authority, so the repeat
     // `ScheduleEvent` draw that follows `DoCast` is refused.
     assert_eq!(executor.spell.runtime_rng_authority_rejections, 1);
-    assert_eq!(executor.spell.plan.events.len(), 1);
+    // Live M3.2 execution publishes START+GO, SpellNonMeleeDamageLog, and HealthUpdate.
+    assert_eq!(executor.spell.plan.events.len(), 3);
     let (start, go) =
         decode_atomic_creature_spell_wire_pair_like_cpp(&executor.spell.plan.events[0]);
     assert_eq!(start.opcode, ServerOpcodes::SpellStart as u16);
@@ -410,7 +411,9 @@ fn canonical_executor_matches_recorded_spell_phase_like_cpp() {
     // The deferred publication carries the spell plan between aggro and melee.
     assert_eq!(
         executor.deferred_plan_events_like_cpp().len(),
-        executor.aggro.plan.events.len() + 1 + executor.melee.plan.events.len()
+        executor.aggro.plan.events.len()
+            + executor.spell.plan.events.len()
+            + executor.melee.plan.events.len()
     );
     // NO_MELEE: creature melee is rejected before any attack-table roll.
     assert_eq!(executor.melee.canonical_hits, 0);

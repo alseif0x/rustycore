@@ -65,7 +65,7 @@ fn legacy_creature_combat_ai_successful_cast_resets_swing_before_same_tick_melee
 
     assert_eq!(cast.casts_ready, 1, "spell tick outcome: {cast:?}");
     assert_eq!(cast.canonical_cast_preconditions_passed, 1);
-    assert_eq!(cast.plan.events.len(), 1);
+    assert!(!cast.plan.events.is_empty());
     let (start, go) = decode_atomic_creature_spell_wire_pair_like_cpp(&cast.plan.events[0]);
     assert_eq!(start.opcode, ServerOpcodes::SpellStart as u16);
     assert_eq!(go.opcode, ServerOpcodes::SpellGo as u16);

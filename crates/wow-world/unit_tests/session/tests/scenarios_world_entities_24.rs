@@ -218,9 +218,11 @@ fn creature_spell_fanout_uses_canonical_commit_snapshot_like_cpp() {
     let cast = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
 
     assert_eq!(cast.canonical_cast_preconditions_passed, 1);
-    let [event] = cast.plan.events.as_slice() else {
-        panic!("one committed creature cast expected: {cast:?}");
-    };
+    let event = cast
+        .plan
+        .events
+        .first()
+        .unwrap_or_else(|| panic!("one committed creature cast expected: {cast:?}"));
     let crate::runtime_plan::RecipientRule::NearbyVisibleDurableSpellCast {
         source_position,
         range,

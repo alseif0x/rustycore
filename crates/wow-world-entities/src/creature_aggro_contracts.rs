@@ -286,6 +286,7 @@ pub struct CreatureSpellTickOutcomeLikeCpp {
     pub plan: RuntimePlan,
     pub spell_hit_targets: Vec<CreatureSmartSpellHitTargetEventLikeCpp>,
     pub spell_lifecycle_events: Vec<CreatureSmartSpellLifecycleEventLikeCpp>,
+    pub damaged_targets: Vec<CreatureSmartDamagedTargetEventLikeCpp>,
 }
 
 pub fn creature_ai_spell_disable_decision_like_cpp(

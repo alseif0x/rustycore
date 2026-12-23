@@ -340,10 +340,11 @@ fn legacy_creature_unrepresented_aggro_spell_stops_later_slots_and_melee_like_cp
     .unwrap();
 
     let mut aggro_spell = creature_ai_test_spell_info_like_cpp(aggro_spell_id, 6, 0);
-    aggro_spell.effect_type = wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
-    aggro_spell.aura_type = Some(wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE);
-    aggro_spell.effects[0].effect = wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
-    aggro_spell.effects[0].effect_aura = wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_DONE;
+    aggro_spell.effect_type = wow_data::spell::spell_effect_types::SPELL_EFFECT_TELEPORT_UNITS;
+    aggro_spell.aura_type = None;
+    aggro_spell.effects[0].effect =
+        wow_data::spell::spell_effect_types::SPELL_EFFECT_TELEPORT_UNITS;
+    aggro_spell.effects[0].effect_aura = 0;
     let combat_spell = creature_ai_test_spell_info_like_cpp(combat_spell_id, 6, 0);
     let mut config = creature_ai_spell_test_config_like_cpp(aggro_spell, true, 30.0);
     let spell_store = Arc::get_mut(config.spell_store.as_mut().unwrap()).unwrap();
@@ -645,7 +646,7 @@ fn legacy_creature_combat_ai_no_attack_miss_consumes_roll_then_tombstones_launch
     assert_eq!(cast.canonical_cast_preconditions_passed, 1);
     assert_eq!(cast.spell_hits, 1);
     assert_eq!(cast.runtime_rng_authority_rejections, 1);
-    assert_eq!(cast.plan.events.len(), 1);
+    assert_eq!(cast.plan.events.len(), 3);
     let (start, go) = decode_atomic_creature_spell_wire_pair_like_cpp(&cast.plan.events[0]);
     assert_eq!(
         start.opcode,
@@ -692,8 +693,8 @@ fn legacy_creature_combat_ai_no_attack_miss_consumes_roll_then_tombstones_launch
             .unit()
             .data()
             .health,
-        100,
-        "M2.6 emits the cast wire without fabricating M3.2 damage"
+        93,
+        "P2.187 executes SPELL_EFFECT_SCHOOL_DAMAGE (7 base points) on HIT"
     );
 
     let (repeat_due_in_ms, rng_is_authoritative, actual_next_roll) =

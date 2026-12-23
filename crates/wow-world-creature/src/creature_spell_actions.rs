@@ -82,6 +82,10 @@ impl CanonicalCreatureSpellActionOwnerLikeCpp<'_> {
         cast: &PendingCreatureSpellCastLikeCpp,
         config: &CreatureAggroConfigLikeCpp,
         plan: &mut RuntimePlan,
+        damaged_targets: &mut Vec<
+            wow_world_entities::creature_aggro_contracts::CreatureSmartDamagedTargetEventLikeCpp,
+        >,
+        pending_deaths: Option<&mut Vec<Result<super::PendingMapPlayerDeath, &'static str>>>,
     ) -> CreatureSpellCastValidationResultLikeCpp {
         validate_and_append_creature_spell_cast_on_manager_like_cpp(
             self.manager,
@@ -91,6 +95,8 @@ impl CanonicalCreatureSpellActionOwnerLikeCpp<'_> {
             cast.turret_ai,
             config,
             plan,
+            damaged_targets,
+            pending_deaths,
         )
     }
 }
@@ -110,6 +116,7 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
     pending_actions: Vec<PendingCreatureSpellActionLikeCpp>,
     config: &CreatureAggroConfigLikeCpp,
     outcome: &mut CreatureSpellTickOutcomeLikeCpp,
+    mut pending_deaths: Option<&mut Vec<Result<super::PendingMapPlayerDeath, &'static str>>>,
 ) {
     for pending_action in pending_actions {
         let pending_cast = match pending_action {
@@ -149,7 +156,13 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
             }
             PendingCreatureSpellActionLikeCpp::Cast(pending_cast) => pending_cast,
         };
-        let validation = owner.validate_cast_like_cpp(&pending_cast, config, &mut outcome.plan);
+        let validation = owner.validate_cast_like_cpp(
+            &pending_cast,
+            config,
+            &mut outcome.plan,
+            &mut outcome.damaged_targets,
+            pending_deaths.as_deref_mut(),
+        );
         let push_lifecycle =
             |outcome: &mut CreatureSpellTickOutcomeLikeCpp,
              kind: wow_world_entities::creature_aggro_contracts::CreatureSmartSpellLifecycleKindLikeCpp| {
