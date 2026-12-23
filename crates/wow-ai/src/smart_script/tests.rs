@@ -941,3 +941,121 @@ fn p2_181_gossip_hello_select_and_receive_emote_filters_and_cooldowns_like_cpp()
     let em2 = c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store));
     assert_eq!(em2.len(), 1);
 }
+
+#[test]
+fn p2_182_combat_callbacks_filters_cooldowns_and_while_charmed_like_cpp() {
+    // Event 0: SpellHit(spell=0, schoolMask=0x04 Fire, cd 4000..4000ms) -> Talk(1)
+    let mut ev_spell_hit = row(
+        904,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::SpellHit,
+        SmartActionType::Talk,
+    );
+    ev_spell_hit.event_params = [0, 0x04, 4_000, 4_000, 0];
+    ev_spell_hit.action_params[0] = 1;
+
+    // Event 1: SpellHitTarget(spell=133, schoolMask=0, cd 0..0) -> SetData(1, 2), WHILE_CHARMED
+    let mut ev_hit_target = row(
+        904,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::SpellHitTarget,
+        SmartActionType::SetData,
+    );
+    ev_hit_target.event_params = [133, 0, 0, 0, 0];
+    ev_hit_target.event_flags = smart_event_flags::WHILE_CHARMED;
+    ev_hit_target.action_params[0] = 1;
+    ev_hit_target.action_params[1] = 2;
+
+    // Event 2: ReceiveHeal(min=100, max=500, cd 2000..2000ms) -> Talk(2)
+    let mut ev_heal = row(
+        904,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::ReceiveHeal,
+        SmartActionType::Talk,
+    );
+    ev_heal.event_params = [100, 500, 2_000, 2_000, 0];
+    ev_heal.action_params[0] = 2;
+
+    // Event 3: Kill(cd 1000..1000ms, playerOnly=1, creature=0) -> Talk(3)
+    let mut ev_kill_player = row(
+        904,
+        SmartScriptType::Creature,
+        3,
+        SmartEventType::Kill,
+        SmartActionType::Talk,
+    );
+    ev_kill_player.event_params = [1_000, 1_000, 1, 0, 0];
+    ev_kill_player.action_params[0] = 3;
+
+    // Event 4: Kill(cd 0..0, playerOnly=0, creature=5555) -> Talk(4)
+    let mut ev_kill_creature = row(
+        904,
+        SmartScriptType::Creature,
+        4,
+        SmartEventType::Kill,
+        SmartActionType::Talk,
+    );
+    ev_kill_creature.event_params = [0, 0, 0, 5555, 0];
+    ev_kill_creature.action_params[0] = 4;
+
+    let store = SmartScriptStore::from_rows(vec![
+        ev_spell_hit,
+        ev_hit_target,
+        ev_heal,
+        ev_kill_player,
+        ev_kill_creature,
+    ]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(904, SmartScriptType::Creature), 23);
+    let player = ObjectGuid::create_player(1, 904);
+    let creature_victim = ObjectGuid::new(0x2000, 5555);
+    let ctx = SmartEventContext::default();
+
+    // 1. SpellHit school filter + cooldown + repeat
+    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x10, &ctx, Some(&store)).is_empty());
+    let hit1 = rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store));
+    assert_eq!(hit1.len(), 1);
+    assert!(matches!(hit1[0], SmartActionOutput::Talk { group_id: 1, .. }));
+    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store)).is_empty());
+    let _ = rt.on_update(4_000, &ctx, Some(&store));
+    assert_eq!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &ctx, Some(&store)).len(), 1);
+
+    // 2. Charmed creature blocks normal SpellHit but permits WHILE_CHARMED SpellHitTarget
+    let charmed_ctx = SmartEventContext { is_charmed: true, ..SmartEventContext::default() };
+    let _ = rt.on_update(4_000, &ctx, Some(&store));
+    assert!(rt.on_spell_hit_like_cpp(Some(player), 133, 0x04, &charmed_ctx, Some(&store)).is_empty());
+    assert!(rt.on_spell_hit_target_like_cpp(player, 999, 0x04, &charmed_ctx, Some(&store)).is_empty());
+    let target1 = rt.on_spell_hit_target_like_cpp(player, 133, 0x04, &charmed_ctx, Some(&store));
+    assert_eq!(target1.len(), 1);
+    assert!(matches!(target1[0], SmartActionOutput::SetData { field: 1, data: 2, .. }));
+    // Repeats immediately because cd == 0.
+    assert_eq!(rt.on_spell_hit_target_like_cpp(player, 133, 0x04, &charmed_ctx, Some(&store)).len(), 1);
+
+    // 3. ReceiveHeal strict [100, 500] bounds + 2000ms cooldown
+    assert!(rt.on_receive_heal_like_cpp(Some(player), 99, &ctx, Some(&store)).is_empty());
+    assert!(rt.on_receive_heal_like_cpp(Some(player), 501, &ctx, Some(&store)).is_empty());
+    let heal1 = rt.on_receive_heal_like_cpp(Some(player), 250, &ctx, Some(&store));
+    assert_eq!(heal1.len(), 1);
+    assert!(matches!(heal1[0], SmartActionOutput::Talk { group_id: 2, .. }));
+    assert!(rt.on_receive_heal_like_cpp(Some(player), 250, &ctx, Some(&store)).is_empty());
+    let _ = rt.on_update(2_000, &ctx, Some(&store));
+    assert_eq!(rt.on_receive_heal_like_cpp(Some(player), 500, &ctx, Some(&store)).len(), 1);
+
+    // 4. Kill playerOnly + creature entry + cooldown
+    // Creature victim 5555 fires ev_kill_creature (Talk 4), skips ev_kill_player (playerOnly=1)
+    let k_c = rt.on_kill_like_cpp(creature_victim, false, 5555, &ctx, Some(&store));
+    assert_eq!(k_c.len(), 1);
+    assert!(matches!(k_c[0], SmartActionOutput::Talk { group_id: 4, .. }));
+    // Wrong creature entry 9999 fires neither
+    assert!(rt.on_kill_like_cpp(creature_victim, false, 9999, &ctx, Some(&store)).is_empty());
+    // Player victim fires ev_kill_player (Talk 3), skips ev_kill_creature (entry=5555 != 0)
+    let k_p1 = rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store));
+    assert_eq!(k_p1.len(), 1);
+    assert!(matches!(k_p1[0], SmartActionOutput::Talk { group_id: 3, .. }));
+    // Immediate second player kill suppressed by 1000ms cooldown; fires after on_update(1000)
+    assert!(rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store)).is_empty());
+    let _ = rt.on_update(1_000, &ctx, Some(&store));
+    assert_eq!(rt.on_kill_like_cpp(player, true, 0, &ctx, Some(&store)).len(), 1);
+}

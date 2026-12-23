@@ -15,8 +15,8 @@
 use std::collections::{HashMap, HashSet};
 
 use wow_ai::{
-    FlagMutationOp, SmartActionOutput, SmartEventContext, SmartEventType, SmartReactState,
-    SmartScriptRuntime, SmartScriptStore,
+    FlagMutationOp, SmartActionOutput, SmartEventType, SmartReactState, SmartScriptRuntime,
+    SmartScriptStore,
 };
 use wow_core::ObjectGuid;
 use wow_entities::{Creature, ReactState};
@@ -329,40 +329,7 @@ fn apply_flag_mutation(current: u32, op: FlagMutationOp, mask: u32) -> u32 {
     }
 }
 
-pub(crate) fn build_event_context(
-    creature: &Creature,
-    invoker: Option<ObjectGuid>,
-    var0: u32,
-    var1: u32,
-    difficulty_id: u32,
-) -> SmartEventContext {
-    let max_hp = creature.max_health();
-    let health_pct = if max_hp > 0 {
-        Some(((creature.current_health().saturating_mul(100)) / max_hp) as u32)
-    } else {
-        Some(0)
-    };
-    let max_mana = u64::from(creature.unit().data().max_power[0].max(0) as u32);
-    let mana_pct = if max_mana > 0 {
-        let cur_mana = u64::from(creature.unit().data().power[0].max(0) as u32);
-        Some(((cur_mana.saturating_mul(100)) / max_mana) as u32)
-    } else {
-        None
-    };
-    SmartEventContext {
-        invoker,
-        var0,
-        var1,
-        string_param: None,
-        health_pct,
-        mana_pct,
-        target_health_pct: None,
-        distance: None,
-        difficulty_id,
-        is_player_invoker: invoker.is_some_and(|g| g.is_player()),
-        active_auras: Vec::new(),
-    }
-}
+pub(crate) use crate::smart_script_combat::build_event_context;
 
 fn build_speaker(
     creature: &Creature,
@@ -745,6 +712,16 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     });
                 }
             }
+        }
+
+        // 3b. Creature melee kills (`SMART_EVENT_KILL = 5`, before victim `SMART_EVENT_DEATH`)
+        // and creature spell hits (`SMART_EVENT_SPELLHIT_TARGET = 31` / `SPELLHIT = 8`).
+        if !phases.melee.creature_kills.is_empty() || !phases.spell.spell_hit_targets.is_empty() {
+            crate::smart_script_combat::dispatch_tick_combat_smart_events_like_cpp(
+                &mut map_guard, &mut state, &phases.melee.creature_kills,
+                &phases.spell.spell_hit_targets, catalogs, &recipients, creature_names,
+                &mut deliveries, &mut summary,
+            );
         }
 
         // 4. Non-melee lifecycle deaths (`SMART_EVENT_DEATH`).

@@ -809,6 +809,27 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         auras: vec![aura],
                     });
                 }
+                if heal_raw > 0 && target_guid.is_any_type_creature() {
+                    wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                        core,
+                        wow_world_core::session::SmartCombatHookEventLikeCpp::ReceiveHeal {
+                            target_guid,
+                            healer_guid: Some(pet_guid),
+                            heal_amount: heal_raw,
+                        },
+                    );
+                }
+                if target_guid.is_any_type_creature() || target_guid.is_game_object() {
+                    wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                        core,
+                        wow_world_core::session::SmartCombatHookEventLikeCpp::SpellHit {
+                            target_guid,
+                            caster_guid: Some(pet_guid),
+                            spell_id,
+                            school_mask: u32::from(school_mask.max(1)),
+                        },
+                    );
+                }
             }
         }
     }

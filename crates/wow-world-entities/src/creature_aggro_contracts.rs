@@ -160,6 +160,28 @@ pub enum CreatureThreatUpdateLikeCpp {
     },
 }
 
+/// One creature melee kill of another creature recorded for `SMART_EVENT_KILL` (`5`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureSmartKillEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub killer_guid: ObjectGuid,
+    pub victim_guid: ObjectGuid,
+    pub victim_entry: u32,
+}
+
+/// One creature spell hit recorded for `SMART_EVENT_SPELLHIT_TARGET` (`31`) and
+/// (when target is a creature/GameObject) `SMART_EVENT_SPELLHIT` (`8`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureSmartSpellHitTargetEventLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub caster_guid: ObjectGuid,
+    pub target_guid: ObjectGuid,
+    pub spell_id: u32,
+    pub school_mask: u32,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct CreatureMeleeTickOutcomeLikeCpp {
     pub maps_seen: usize,
@@ -178,6 +200,7 @@ pub struct CreatureMeleeTickOutcomeLikeCpp {
     pub canonical_creature_hits: usize,
     pub commands: Vec<wow_world_core::session::mailbox::ApplyCreatureMeleeDamageLikeCppCommand>,
     pub plan: RuntimePlan,
+    pub creature_kills: Vec<CreatureSmartKillEventLikeCpp>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -215,6 +238,7 @@ pub struct CreatureSpellTickOutcomeLikeCpp {
     pub canonical_cast_cooldown_rejections: usize,
     pub canonical_cast_power_rejections: usize,
     pub plan: RuntimePlan,
+    pub spell_hit_targets: Vec<CreatureSmartSpellHitTargetEventLikeCpp>,
 }
 
 pub fn creature_ai_spell_disable_decision_like_cpp(

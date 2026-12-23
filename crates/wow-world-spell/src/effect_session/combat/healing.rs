@@ -184,6 +184,16 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
     let Some((values_update, effective_heal)) = heal_outcome else {
         return Ok(());
     };
+    // C++ `Unit::DealHeal` (`Unit.cpp:6313`): `victim->AI()->HealReceived(doneBy, addhealth)`
+    // receives post-absorb `HealInfo::GetHeal()`, unclamped to missing HP.
+    wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+        host.core(),
+        wow_world_core::session::SmartCombatHookEventLikeCpp::ReceiveHeal {
+            target_guid,
+            healer_guid: Some(healer_guid),
+            heal_amount: heal_after_absorb,
+        },
+    );
     forward_heal_threat_like_cpp(host, spell_id, healer_guid, target_guid, effective_heal);
     // C++ `Unit::DealHeal` (`Unit.cpp:6337-6338`): actual health gain only (no overheal).
     if healer_guid == player_guid && effective_heal > 0 {

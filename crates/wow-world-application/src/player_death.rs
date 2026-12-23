@@ -222,6 +222,20 @@ where
                 percent: percent as i32,
             });
     }
+    // C++ `Unit::Kill` (`Unit.cpp:10651-10652`): notify creature killer after
+    // `setDeathState(JUST_DIED)` and durability wear.
+    let killer_guid = context.attacker_guid();
+    if killer_guid.is_any_type_creature() {
+        wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+            host.core(),
+            wow_world_core::session::SmartCombatHookEventLikeCpp::Kill {
+                killer_guid,
+                victim_guid: handle.guid(),
+                victim_is_player: true,
+                victim_entry: 0,
+            },
+        );
+    }
     let health = host
         .core()
         .with_owned_player_mut_like_cpp(|player| {
