@@ -7,9 +7,11 @@ use super::*;
 use wow_data::reputation::ReputationRankLikeCpp;
 
 pub(crate) fn creature_aggro_candidate_is_targetable_for_attack_like_cpp(
+    creature: &wow_entities::Creature,
     candidate: &CreatureAggroCandidateLikeCpp,
 ) -> bool {
     let player_flags = UnitFlags::from_bits_truncate(candidate.player_unit_flags);
+    let player_flags2 = UnitFlags2::from_bits_truncate(candidate.player_unit_flags2);
     let player_state = UnitState::from_bits_truncate(candidate.player_unit_state);
 
     if candidate.player_is_game_master {
@@ -17,26 +19,36 @@ pub(crate) fn creature_aggro_candidate_is_targetable_for_attack_like_cpp(
     }
 
     // C++ anchors:
-    // - `Unit::isTargetableForAttack(false)` rejects dead, `UNIT_STATE_UNATTACKABLE`,
-    //   non-attackable, uninteractible and GM players. In Trinity 3.3.5
-    //   `UNIT_STATE_UNATTACKABLE` is currently `UNIT_STATE_IN_FLIGHT`.
-    // - `Creature::_IsTargetAcceptable` rejects `UNIT_STATE_DIED` unless the
-    //   creature can detect feign death; that override is not represented in
-    //   the transitional global aggro scan yet.
+    // - `Unit::isTargetableForAttack(false)` rejects dead (excluded before
+    //   aggro candidate collection), `UNIT_STATE_UNATTACKABLE`
+    //   (`UNIT_STATE_IN_FLIGHT`), non-attackable, uninteractible, and GM
+    //   players (`Unit.cpp:8101-8113`).
     // - `WorldObject::IsValidAttackTarget` rejects untargetable/taxi targets
     //   and `UNIT_FLAG_IMMUNE_TO_NPC` for creature-vs-player attacks.
-    if player_state.intersects(UnitState::DIED | UnitState::IN_FLIGHT) {
+    // - `Creature::_IsTargetAcceptable` rejects `UNIT_STATE_DIED` (fake death)
+    //   unless `CanIgnoreFeignDeath() && target->HasUnitFlag2(UNIT_FLAG2_FEIGN_DEATH)`
+    //   (`Creature.h:281`, `Creature.cpp:2634-2641`).
+    if player_state.contains(UnitState::IN_FLIGHT) {
         return false;
     }
 
-    !player_flags.intersects(
+    if player_flags.intersects(
         UnitFlags::NON_ATTACKABLE
             | UnitFlags::UNINTERACTIBLE
             | UnitFlags::NON_ATTACKABLE_2
             | UnitFlags::ON_TAXI
             | UnitFlags::NOT_ATTACKABLE_1
             | UnitFlags::IMMUNE_TO_NPC,
-    )
+    ) {
+        return false;
+    }
+
+    if player_state.contains(UnitState::DIED) {
+        return creature.can_ignore_feign_death_like_cpp()
+            && player_flags2.contains(UnitFlags2::FEIGN_DEATH);
+    }
+
+    true
 }
 fn creature_aggro_candidate_unit_snapshot_like_cpp(
     candidate: &CreatureAggroCandidateLikeCpp,
@@ -478,20 +490,23 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                         )
                         && creature_factions.get(&guid)
                             == Some(&assistant.unit().data().faction_template)
-                        && (victim.is_some_and(|victim| {
-                            creature_aggro_candidate_is_targetable_for_attack_like_cpp(victim)
-                                && creature_aggro_candidate_is_hostile_to_creature_like_cpp(
-                                    assistant, victim, config,
-                                )
-                                .unwrap_or(false)
-                        }) || victim_snapshot.is_some_and(|victim| {
-                            victim.alive
-                                && !victim.in_evade_mode
-                                && creature_snapshot_is_hostile_to_creature_like_cpp(
-                                    assistant, victim, config,
-                                )
-                                .unwrap_or(false)
-                        }))
+                        && if let Some(victim) = victim {
+                            creature_aggro_candidate_is_targetable_for_attack_like_cpp(
+                                assistant, victim,
+                            ) && creature_aggro_candidate_is_hostile_to_creature_like_cpp(
+                                assistant, victim, config,
+                            )
+                            .unwrap_or(false)
+                        } else {
+                            victim_snapshot.is_some_and(|victim| {
+                                victim.alive
+                                    && !victim.in_evade_mode
+                                    && creature_snapshot_is_hostile_to_creature_like_cpp(
+                                        assistant, victim, config,
+                                    )
+                                    .unwrap_or(false)
+                            })
+                        }
                     {
                         // C++ `AssistDelayEvent` calls `SetNoCallAssistance(true)`
                         // only after the delayed `CanAssistTo` revalidation and
@@ -693,7 +708,8 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                 else {
                     break;
                 };
-                if !creature_aggro_candidate_is_targetable_for_attack_like_cpp(candidate) {
+                if !creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate)
+                {
                     outcome.targetability_rejections += 1;
                     continue;
                 }

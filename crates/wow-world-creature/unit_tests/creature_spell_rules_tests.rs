@@ -641,8 +641,8 @@ fn legacy_creature_spell_wire_slice_fails_closed_for_unrepresented_topology_like
     spell.power_costs[0].mana_cost_per_level = 1;
     assert_eq!(
         creature_ai_spell_single_unit_topology_like_cpp(&spell, victim_guid, victim_guid, false),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget),
-        "ManaCostPerLevel remains fail-closed"
+        Ok(()),
+        "ManaCostPerLevel is unused in C++ 3.4.3 SpellInfo::CalcPowerCost (P2.176)"
     );
     spell.power_costs[0].mana_cost_per_level = 0;
     spell.power_costs[0].mana_per_second = 1;
@@ -669,8 +669,8 @@ fn legacy_creature_spell_wire_slice_fails_closed_for_unrepresented_topology_like
     spell.power_costs[0].optional_cost = 1;
     assert_eq!(
         creature_ai_spell_single_unit_topology_like_cpp(&spell, victim_guid, victim_guid, false),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget),
-        "OptionalCost remains fail-closed"
+        Ok(()),
+        "OptionalCost is evaluated live via CalcPowerCost/CheckPower/TakePower (P2.176)"
     );
 }
 
@@ -786,12 +786,18 @@ fn spawn_p2_164_combat_pair(
     let player_guid = ObjectGuid::create_player(1, player_low);
 
     let mut player = wow_entities::Player::new(Some(player_low as u64), false);
-    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(player_guid);
     player.unit_mut().set_faction(1);
     player.unit_mut().set_level(80);
     player.unit_mut().set_max_health(5_000);
     player.unit_mut().set_health(5_000);
-    player.unit_mut().set_death_state(wow_constants::DeathState::Alive);
+    player
+        .unit_mut()
+        .set_death_state(wow_constants::DeathState::Alive);
     player
         .unit_mut()
         .subsystems_mut()
@@ -994,7 +1000,8 @@ fn p2_164_creature_spell_shapeshift_gate_evaluates_live_creature_form() {
         .unwrap()
         .map_mut()
         .with_creature_mut_like_cpp(cat_guid, |c| {
-            c.unit_mut().set_shapeshift_form_like_cpp(ShapeShiftForm::CatForm);
+            c.unit_mut()
+                .set_shapeshift_form_like_cpp(ShapeShiftForm::CatForm);
         });
     let out_cat = run_p2_164_spell_tick(&mut mgr_cat, &config);
     assert_eq!(out_cat.casts_ready, 1, "out_cat={out_cat:?}");
@@ -1120,8 +1127,7 @@ fn p2_164_creature_spell_facing_infront_and_peaceful_only_enforce_cpp_rules() {
             wow_data::SpellCastingRequirementsEntry {
                 id: 1,
                 spell_id: FACING_SPELL_ID as i32,
-                facing_caster_flags:
-                    wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT,
+                facing_caster_flags: wow_data::spell::cast_prerequisites::SPELL_FACING_FLAG_INFRONT,
                 min_faction_id: 0,
                 min_reputation: 0,
                 required_areas_id: 0,
@@ -1360,7 +1366,8 @@ fn p2_167_combat_ai_select_target_filters_enemy_and_debuff_threat_candidates_lik
     npc.unit_mut().world_mut().object_mut().add_to_world();
     {
         let map = manager.find_map_mut(0, 0).unwrap().map_mut();
-        let _ = map.insert_map_object_record(wow_entities::MapObjectRecord::new_creature(npc).unwrap());
+        let _ =
+            map.insert_map_object_record(wow_entities::MapObjectRecord::new_creature(npc).unwrap());
         map.with_creature_mut_like_cpp(creature_guid, |c| {
             let combat = &mut c.unit_mut().subsystems_mut().combat;
             combat.add_threat(second_player_guid, 80.0);
@@ -1489,8 +1496,14 @@ fn p2_167_combat_ai_select_target_filters_enemy_and_debuff_threat_candidates_lik
             )
         })
         .unwrap();
-    assert!(rng_ok, "empty SelectTarget must preserve exact RNG authority");
-    assert!(rearmed, "CombatAI must rearm EventMap after empty SelectTarget");
+    assert!(
+        rng_ok,
+        "empty SelectTarget must preserve exact RNG authority"
+    );
+    assert!(
+        rearmed,
+        "CombatAI must rearm EventMap after empty SelectTarget"
+    );
 }
 
 #[test]
@@ -1528,9 +1541,7 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
     // Missing SpellCategory row fails closed.
     config.spell_category_store = Some(Arc::new(wow_data::SpellCategoryStore::from_entries([])));
     assert!(
-        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
-            SPELL_ID, 0, &config
-        )
+        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(SPELL_ID, 0, &config)
     );
 
     // Event-gated charge category fails closed.
@@ -1546,9 +1557,7 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
         },
     ])));
     assert!(
-        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
-            SPELL_ID, 0, &config
-        )
+        !crate::creature_ai_spell_has_represented_cooldown_semantics_like_cpp(SPELL_ID, 0, &config)
     );
 
     // Normal 2-charge category with 15s recharge time is fully represented.
@@ -1603,7 +1612,8 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
         .unwrap()
         .map_mut()
         .with_creature_mut_like_cpp(creature_guid, |c| {
-            c.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(miss_seed);
+            c.runtime_like_cpp_mut()
+                .seed_runtime_rng_like_cpp(miss_seed);
         });
 
     // Cast 1: consumes charge 1; does NOT start normal 60s spell cooldown (C++ HandleCooldowns early return).
@@ -1618,7 +1628,10 @@ fn p2_167_creature_spell_charge_consumption_rejection_and_recovery_like_cpp() {
         .map()
         .with_creature_like_cpp(creature_guid, |c| {
             let h = &c.unit().subsystems().spells.history;
-            (h.consumed_charges(CHARGE_CAT), h.cooldown(SPELL_ID).is_some())
+            (
+                h.consumed_charges(CHARGE_CAT),
+                h.cooldown(SPELL_ID).is_some(),
+            )
         })
         .unwrap();
     assert_eq!(consumed_after_1, 1);
@@ -1668,3 +1681,6 @@ mod p2_171;
 
 #[path = "creature_spell_rules_tests_p2_173.rs"]
 mod p2_173;
+
+#[path = "creature_spell_rules_tests_p2_176.rs"]
+mod p2_176;
