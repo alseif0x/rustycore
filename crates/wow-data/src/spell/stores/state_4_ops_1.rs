@@ -46,6 +46,7 @@ impl SpellStore {
             spell_facing_caster_flags_like_cpp: HashMap::new(),
             spell_required_areas_id_like_cpp: HashMap::new(),
             keybound_overrides_like_cpp: HashMap::new(),
+            npc_mana_cost_scaler_like_cpp: BTreeMap::new(),
         }
     }
 
@@ -57,6 +58,48 @@ impl SpellStore {
     /// Look up the target spell ID for `CMSG_KEYBOUND_OVERRIDE` (`SpellHandler.cpp:564`).
     pub fn keybound_override_spell_id_like_cpp(&self, override_id: u32) -> Option<i32> {
         self.keybound_overrides_like_cpp.get(&override_id).copied()
+    }
+
+    /// Insert a 1-based row into `sNpcManaCostScalerGameTable` (`gt/NPCManaCostScaler.txt`).
+    pub fn insert_npc_mana_cost_scaler_like_cpp(&mut self, level: u32, scaler: f32) {
+        if level > 0 && scaler.is_finite() {
+            self.npc_mana_cost_scaler_like_cpp.insert(level, scaler);
+        }
+    }
+
+    /// Parse `gt/NPCManaCostScaler.txt` (`Level\tScalar` with CRLF/LF endings,
+    /// `GameTables.cpp:46-95, 127`) and populate `npc_mana_cost_scaler_like_cpp`.
+    pub fn load_npc_mana_cost_scaler_str_like_cpp(&mut self, contents: &str) -> usize {
+        let mut loaded = 0_usize;
+        for line in contents.lines().skip(1) {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut cols = trimmed.split_whitespace();
+            if let (Some(level_str), Some(scaler_str)) = (cols.next(), cols.next())
+                && let (Ok(level), Ok(scaler)) = (level_str.parse::<u32>(), scaler_str.parse::<f32>())
+                && level > 0
+                && scaler.is_finite()
+            {
+                self.npc_mana_cost_scaler_like_cpp.insert(level, scaler);
+                loaded += 1;
+            }
+        }
+        loaded
+    }
+
+    /// Whether `sNpcManaCostScalerGameTable` has been populated on this `SpellStore`.
+    #[must_use]
+    pub fn has_npc_mana_cost_scaler_like_cpp(&self) -> bool {
+        !self.npc_mana_cost_scaler_like_cpp.is_empty()
+    }
+
+    /// Look up `sNpcManaCostScalerGameTable.GetRow(level)` (`GameTables.h:230-236`):
+    /// returns `None` when `level == 0` or outside the loaded table.
+    #[must_use]
+    pub fn npc_mana_cost_scaler_like_cpp(&self, level: u32) -> Option<f32> {
+        self.npc_mana_cost_scaler_like_cpp.get(&level).copied()
     }
     pub(super) fn make_pair64_like_cpp(low: i32, high: i32) -> u64 {
         u64::from(low as u32) | (u64::from(high as u32) << 32)
@@ -374,6 +417,12 @@ impl SpellStore {
                 store.keybound_overrides_like_cpp.insert(entry.id, entry.data);
             }
         }
+        let gt_path = std::path::Path::new(data_dir)
+            .join("gt")
+            .join("NPCManaCostScaler.txt");
+        if let Ok(contents) = std::fs::read_to_string(&gt_path) {
+            store.load_npc_mana_cost_scaler_str_like_cpp(&contents);
+        }
         Ok(store)
     }
     /// Hydrate the represented `SpellInfo` payload from already-effective DB2
@@ -390,6 +439,7 @@ impl SpellStore {
         );
         store.spell_info_keys_like_cpp = self.spell_info_keys_like_cpp;
         store.keybound_overrides_like_cpp = self.keybound_overrides_like_cpp;
+        store.npc_mana_cost_scaler_like_cpp = self.npc_mana_cost_scaler_like_cpp;
         store.apply_db2_interrupts_like_cpp(&stores.spell_interrupts);
         store.apply_db2_cast_times_like_cpp(&stores.spell_misc, &stores.spell_cast_times);
         store.apply_db2_cooldowns_like_cpp(&stores.spell_cooldowns);

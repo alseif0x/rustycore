@@ -8,10 +8,13 @@
 
 use std::collections::HashMap;
 
+#[cfg(test)]
 use wow_constants::PowerType;
 use wow_core::ObjectGuid;
 use wow_data::spell::aura_types;
-use wow_data::{DifficultyStore, SpellPowerCostLikeCpp, SpellStore};
+#[cfg(test)]
+use wow_data::SpellPowerCostLikeCpp;
+use wow_data::{DifficultyStore, SpellStore};
 use wow_entities::AuraApplicationLikeCpp;
 use wow_world_core::session::HubRef;
 
@@ -24,6 +27,7 @@ use super::wotlk_aura_effects::resolve_spell_effects_for_wotlk_aura;
 /// Skips `PowerType::Health`, requires both `(misc1 & school_mask) != 0` and
 /// `(misc2 & (1 << power_type)) != 0`, sorts matching effects by `(slot, effect_index)` for
 /// deterministic sequential rounding, and clamps to `0` if the sign flips from the initial cost.
+#[cfg(test)]
 pub(crate) fn adjust_spell_power_costs_for_player_auras_like_cpp(
     auras: &HashMap<u8, AuraApplicationLikeCpp>,
     store: &SpellStore,

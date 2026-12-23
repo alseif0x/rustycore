@@ -357,10 +357,35 @@ impl SessionSpellState {
         hub: HubRef<'_>,
         spell: &wow_data::SpellInfo,
     ) -> Vec<wow_packet::packets::spell::SpellPowerData> {
+        let difficulty = hub.core.current_map_difficulty_id_like_cpp();
+        let school_mask = hub
+            .catalogs
+            .spell_school_mask_for_difficulty_like_cpp(spell.spell_id.max(0) as u32, difficulty)
+            as i32;
+        let catalogs = super::power_cost::PlayerPowerCostCatalogsLikeCpp {
+            spell_store: hub.catalogs.spell_store().map(AsRef::as_ref),
+            difficulty_store: hub.catalogs.difficulty_store().map(AsRef::as_ref),
+            class_options: hub
+                .catalogs
+                .spell_catalogs
+                .spell_class_options_store()
+                .map(AsRef::as_ref),
+            shapeshift_forms: hub
+                .catalogs
+                .spell_catalogs
+                .spell_shapeshift_form_store()
+                .map(AsRef::as_ref),
+            power_types: hub.catalogs.power_type_store_like_cpp(),
+        };
         hub.core
             .with_owned_player_like_cpp(|player| {
-                let costs =
-                    spell.calc_power_costs_like_cpp(player.unit().get_create_mana_like_cpp());
+                let costs = super::power_cost::calc_player_spell_power_costs_like_cpp(
+                    player,
+                    spell,
+                    difficulty,
+                    school_mask,
+                    catalogs,
+                );
                 if !costs
                     .iter()
                     .any(|cost| cost.power_type != PowerType::Health as i8)

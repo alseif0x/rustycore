@@ -170,6 +170,12 @@ pub struct CreatureAggroConfigLikeCpp {
     /// C++ `sDB2Manager.GetPowerTypeEntry` (`PowerType.db2`) source for non-mana/non-health
     /// `SpellInfo::CalcPowerCost` percentage costs (`SpellInfo.cpp:4051-4054`).
     pub power_type_store: Option<Arc<wow_data::character_progression::PowerTypeStore>>,
+    /// C++ `sSpellLevelsStore` (`SpellLevels.db2`) source for `SpellInfo::SpellLevel`
+    /// in `SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL` mana cost scaling (`SpellInfo.cpp:4158-4167`).
+    pub spell_levels_store: Option<Arc<wow_data::SpellLevelsStore>>,
+    /// C++ `sSpellClassOptionsStore` (`SpellClassOptions.db2`) source for
+    /// `AuraEffect::IsAffectingSpell` (`SPELL_AURA_MOD_ADDITIONAL_POWER_COST` `63`, `SpellInfo.cpp:4067-4072`).
+    pub spell_class_options_store: Option<Arc<wow_data::SpellClassOptionsStore>>,
     pub visibility_distance_continents: f32,
     pub visibility_distance_instances: f32,
     pub visibility_distance_battlegrounds: f32,
@@ -217,6 +223,8 @@ impl Default for CreatureAggroConfigLikeCpp {
             area_table_store: None,
             spell_shapeshift_form_store: None,
             power_type_store: None,
+            spell_levels_store: None,
+            spell_class_options_store: None,
             visibility_distance_continents: wow_entities::DEFAULT_VISIBILITY_DISTANCE,
             visibility_distance_instances: wow_entities::DEFAULT_VISIBILITY_INSTANCE,
             visibility_distance_battlegrounds: DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,

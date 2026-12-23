@@ -1,7 +1,6 @@
 //! Canonical resource checks and consumption for represented cast execution.
 
 use crate::SessionSpellState;
-use crate::aura_session::adjust_spell_power_costs_for_player_auras_like_cpp;
 use num_traits::FromPrimitive;
 use std::sync::OnceLock;
 use tracing::info;
@@ -9,6 +8,11 @@ use wow_constants::{PowerType, SpellCastResult};
 use wow_core::ObjectGuid;
 use wow_packet::packets::spell::{CastFailed, SpellCastVisual};
 use wow_world_core::session::{HubMut, game_time_ms_like_cpp};
+
+use super::power_cost::{
+    PlayerPowerCostCatalogsLikeCpp, calc_player_spell_power_costs_like_cpp,
+    check_player_spell_power_costs_like_cpp,
+};
 
 const SPELL_POWER_TRACE_ENV_LIKE_CPP: &str = "RUSTYCORE_SPELL_POWER_TRACE";
 
@@ -21,27 +25,48 @@ fn spell_power_trace_enabled_like_cpp() -> bool {
     })
 }
 
-fn calc_adjusted_spell_power_costs_like_cpp(
-    player: &wow_entities::Player,
-    spell_info: &wow_data::SpellInfo,
-    school_mask: i32,
-    spell_store: Option<&wow_data::SpellStore>,
-    difficulty_store: Option<&wow_data::DifficultyStore>,
-) -> (i32, Vec<wow_data::SpellPowerCostLikeCpp>) {
-    let caster_create_mana = player.unit().get_create_mana_like_cpp();
-    let mut power_costs = spell_info.calc_power_costs_like_cpp(caster_create_mana);
-    if !power_costs.is_empty() {
-        if let Some(store) = spell_store {
-            adjust_spell_power_costs_for_player_auras_like_cpp(
-                player.unit().subsystems().auras.runtime_applications_like_cpp(),
-                store,
-                difficulty_store,
-                school_mask,
-                &mut power_costs,
-            );
-        }
+fn player_power_cost_catalogs_like_cpp<'a>(
+    hub: &'a HubMut<'_>,
+) -> PlayerPowerCostCatalogsLikeCpp<'a> {
+    PlayerPowerCostCatalogsLikeCpp {
+        spell_store: hub.catalogs.spell_store().map(AsRef::as_ref),
+        difficulty_store: hub.catalogs.difficulty_store().map(AsRef::as_ref),
+        class_options: hub
+            .catalogs
+            .spell_catalogs
+            .spell_class_options_store()
+            .map(AsRef::as_ref),
+        shapeshift_forms: hub
+            .catalogs
+            .spell_catalogs
+            .spell_shapeshift_form_store()
+            .map(AsRef::as_ref),
+        power_types: hub.catalogs.power_type_store_like_cpp(),
     }
-    (caster_create_mana, power_costs)
+}
+
+fn snapshot_player_power_rows_like_cpp(
+    player: &wow_entities::Player,
+    power_costs: &[wow_data::SpellPowerCostLikeCpp],
+) -> Vec<(i8, i32, i32)> {
+    power_costs
+        .iter()
+        .filter_map(|cost| {
+            if cost.power_type == PowerType::Health as i8 {
+                return Some((
+                    cost.power_type,
+                    player.unit().data().health.min(i32::MAX as u64) as i32,
+                    player.unit().data().max_health.min(i32::MAX as u64) as i32,
+                ));
+            }
+            let power_type = PowerType::from_i8(cost.power_type)?;
+            Some((
+                cost.power_type,
+                player.get_power(power_type),
+                player.get_max_power(power_type),
+            ))
+        })
+        .collect()
 }
 
 impl SessionSpellState {
@@ -56,6 +81,7 @@ impl SessionSpellState {
         i32,
         Vec<wow_data::SpellPowerCostLikeCpp>,
         Vec<(i8, i32, i32)>,
+        Result<(), SpellCastResult>,
     )> {
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
         let difficulty = hub.core.current_map_difficulty_id_like_cpp();
@@ -63,29 +89,20 @@ impl SessionSpellState {
             spell_info.spell_id.max(0) as u32,
             difficulty,
         ) as i32;
-        let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
-        let difficulty_store = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        let Some((caster_create_mana, power_costs, before_power)) =
+        let catalogs = player_power_cost_catalogs_like_cpp(hub);
+        let Some((caster_create_mana, power_costs, before_power, check_result)) =
             hub.core.mutate_canonical_player_like_cpp(|player| {
-                let (caster_create_mana, power_costs) = calc_adjusted_spell_power_costs_like_cpp(
+                let caster_create_mana = player.unit().get_create_mana_like_cpp();
+                let power_costs = calc_player_spell_power_costs_like_cpp(
                     player,
                     spell_info,
+                    difficulty,
                     school_mask,
-                    spell_store,
-                    difficulty_store,
+                    catalogs,
                 );
-                let before_power = power_costs
-                    .iter()
-                    .filter_map(|cost| {
-                        let power_type = PowerType::from_i8(cost.power_type)?;
-                        Some((
-                            cost.power_type,
-                            player.get_power(power_type),
-                            player.get_max_power(power_type),
-                        ))
-                    })
-                    .collect::<Vec<_>>();
-                (caster_create_mana, power_costs, before_power)
+                let check_result = check_player_spell_power_costs_like_cpp(player, &power_costs);
+                let before_power = snapshot_player_power_rows_like_cpp(player, &power_costs);
+                (caster_create_mana, power_costs, before_power, check_result)
             })
         else {
             if trace_spell_power {
@@ -111,21 +128,22 @@ impl SessionSpellState {
             );
         }
 
-        Some((caster_create_mana, power_costs, before_power))
+        Some((caster_create_mana, power_costs, before_power, check_result))
     }
 
-    fn send_spell_power_no_power_like_cpp(
+    fn send_spell_power_failed_like_cpp(
         &mut self,
         hub: &mut HubMut<'_>,
         cast_id: ObjectGuid,
         spell_id: i32,
         visual: &SpellCastVisual,
+        reason: SpellCastResult,
     ) {
         hub.core.send_packet(&CastFailed {
             cast_id,
             spell_id,
             visual: visual.clone(),
-            reason: SpellCastResult::NoPower as i32,
+            reason: reason as i32,
             fail_arg1: 0,
             fail_arg2: 0,
         });
@@ -140,13 +158,19 @@ impl SessionSpellState {
         visual: &SpellCastVisual,
     ) -> bool {
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
-        let Some((caster_create_mana, power_costs, before_power)) =
+        let Some((caster_create_mana, power_costs, before_power, check_result)) =
             self.spell_power_cost_snapshot_like_cpp(hub, spell_info, cast_id, spell_id, "check")
         else {
             if spell_info.power_costs.is_empty() {
                 return true;
             }
-            self.send_spell_power_no_power_like_cpp(hub, cast_id, spell_id, visual);
+            self.send_spell_power_failed_like_cpp(
+                hub,
+                cast_id,
+                spell_id,
+                visual,
+                SpellCastResult::NoPower,
+            );
             return false;
         };
 
@@ -160,14 +184,14 @@ impl SessionSpellState {
             return true;
         }
 
-        if !wow_data::represented_spell_power_has_power_like_cpp(&power_costs, &before_power) {
+        if let Err(reason) = check_result {
             if trace_spell_power {
                 info!(
-                    "RUST_SPELL_POWER_COST phase=check spell_id={} cast_id={:?} result=no_power costs={:?} before_power={:?}",
-                    spell_id, cast_id, power_costs, before_power
+                    "RUST_SPELL_POWER_COST phase=check spell_id={} cast_id={:?} result={:?} costs={:?} before_power={:?}",
+                    spell_id, cast_id, reason, power_costs, before_power
                 );
             }
-            self.send_spell_power_no_power_like_cpp(hub, cast_id, spell_id, visual);
+            self.send_spell_power_failed_like_cpp(hub, cast_id, spell_id, visual, reason);
             return false;
         }
 
@@ -183,13 +207,19 @@ impl SessionSpellState {
         visual: &SpellCastVisual,
     ) -> bool {
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
-        let Some((caster_create_mana, power_costs, before_power)) =
+        let Some((caster_create_mana, power_costs, before_power, check_result)) =
             self.spell_power_cost_snapshot_like_cpp(hub, spell_info, cast_id, spell_id, "take")
         else {
             if spell_info.power_costs.is_empty() {
                 return true;
             }
-            self.send_spell_power_no_power_like_cpp(hub, cast_id, spell_id, visual);
+            self.send_spell_power_failed_like_cpp(
+                hub,
+                cast_id,
+                spell_id,
+                visual,
+                SpellCastResult::NoPower,
+            );
             return false;
         };
 
@@ -203,14 +233,14 @@ impl SessionSpellState {
             return true;
         }
 
-        if !wow_data::represented_spell_power_has_power_like_cpp(&power_costs, &before_power) {
+        if let Err(reason) = check_result {
             if trace_spell_power {
                 info!(
-                    "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=no_power costs={:?} before_power={:?}",
-                    spell_id, cast_id, power_costs, before_power
+                    "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result={:?} costs={:?} before_power={:?}",
+                    spell_id, cast_id, reason, power_costs, before_power
                 );
             }
-            self.send_spell_power_no_power_like_cpp(hub, cast_id, spell_id, visual);
+            self.send_spell_power_failed_like_cpp(hub, cast_id, spell_id, visual, reason);
             return false;
         }
 
@@ -219,102 +249,121 @@ impl SessionSpellState {
             spell_info.spell_id.max(0) as u32,
             difficulty,
         ) as i32;
-        let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
-        let difficulty_store = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        let update = hub
-            .core
-            .mutate_canonical_player_like_cpp(|player| {
-                // The map update can change resources after the diagnostic snapshot.
-                // Recompute and admit the complete debit under the same owner guard
-                // as its writes; never launch from a stale successful power check.
-                let (_, power_costs) = calc_adjusted_spell_power_costs_like_cpp(
-                    player,
-                    spell_info,
-                    school_mask,
-                    spell_store,
-                    difficulty_store,
-                );
-                let current_power: Vec<_> = power_costs
-                    .iter()
-                    .filter_map(|cost| {
-                        let power = PowerType::from_i8(cost.power_type)?;
-                        Some((
-                            cost.power_type,
-                            player.get_power(power),
-                            player.get_max_power(power),
-                        ))
-                    })
-                    .collect();
-                if !wow_data::represented_spell_power_has_power_like_cpp(
-                    &power_costs,
-                    &current_power,
-                ) {
-                    return None;
+        let catalogs = player_power_cost_catalogs_like_cpp(hub);
+        let outcome = hub.core.mutate_canonical_player_like_cpp(|player| {
+            // The map update can change resources after the diagnostic snapshot.
+            // Recompute and admit the complete debit under the same owner guard
+            // as its writes; never launch from a stale successful power check.
+            let power_costs = calc_player_spell_power_costs_like_cpp(
+                player,
+                spell_info,
+                difficulty,
+                school_mask,
+                catalogs,
+            );
+            if let Err(reason) = check_player_spell_power_costs_like_cpp(player, &power_costs) {
+                return Err(reason);
+            }
+            for cost in &power_costs {
+                if cost.amount == 0 {
+                    continue;
                 }
-                for cost in &power_costs {
-                    let Some(power_type) = PowerType::from_i8(cost.power_type) else {
-                        continue;
-                    };
-                    if matches!(
-                        power_type,
-                        PowerType::Health | PowerType::None | PowerType::Max
-                    ) {
-                        continue;
+                if cost.power_type == PowerType::Health as i8 {
+                    let new_hp = (player.unit().data().health as i64)
+                        .saturating_sub(i64::from(cost.amount))
+                        .max(0) as u64;
+                    player.unit_mut().set_health(new_hp);
+                    continue;
+                }
+                let Some(power_type) = PowerType::from_i8(cost.power_type)
+                    .filter(|&pt| !matches!(pt, PowerType::None | PowerType::Max))
+                else {
+                    continue;
+                };
+                let current = player.get_power(power_type);
+                player
+                    .unit_mut()
+                    .set_power(power_type, current.saturating_sub(cost.amount).max(0));
+            }
+            // C++ `Spell::TakePower`: after paying a mana cost, mark the
+            // MP5 regeneration interrupt start (`Spell.cpp:5444-5445`),
+            // consumed by `Player::Regenerate`'s five-second rule.
+            if power_costs
+                .iter()
+                .any(|cost| cost.power_type == PowerType::Mana as i8 && cost.amount != 0)
+            {
+                player
+                    .unit_mut()
+                    .set_mp5_regeneration_interrupt_start_like_cpp(game_time_ms_like_cpp());
+            }
+            let after_power = power_costs
+                .iter()
+                .filter_map(|cost| {
+                    if cost.power_type == PowerType::Health as i8 {
+                        return Some((
+                            cost.power_type,
+                            None,
+                            player.unit().data().health.min(i32::MAX as u64) as i32,
+                            player.unit().data().max_health.min(i32::MAX as u64) as i32,
+                        ));
                     }
-                    let current = player.get_power(power_type);
-                    player
-                        .unit_mut()
-                        .set_power(power_type, current.saturating_sub(cost.amount));
+                    let power_type = PowerType::from_i8(cost.power_type)?;
+                    Some((
+                        cost.power_type,
+                        player.unit().get_power_index(power_type),
+                        player.get_power(power_type),
+                        player.get_max_power(power_type),
+                    ))
+                })
+                .collect::<Vec<_>>();
+            Ok((player.values_update(true), after_power))
+        });
+        match outcome {
+            Some(Ok((update, after_power))) => {
+                #[cfg(any(test, feature = "test-fixtures"))]
+                for (_, slot, current, max) in &after_power {
+                    if let Some(slot) = slot {
+                        hub.set_represented_player_power_slot_like_cpp(
+                            *slot,
+                            *current,
+                            Some(*max),
+                        );
+                    }
                 }
-                // C++ `Spell::TakePower`: after paying a mana cost, mark the
-                // MP5 regeneration interrupt start (`Spell.cpp:5444-5445`),
-                // consumed by `Player::Regenerate`'s five-second rule.
-                if power_costs
-                    .iter()
-                    .any(|cost| cost.power_type == PowerType::Mana as i8 && cost.amount != 0)
-                {
-                    player
-                        .unit_mut()
-                        .set_mp5_regeneration_interrupt_start_like_cpp(game_time_ms_like_cpp());
+                if trace_spell_power {
+                    info!(
+                        "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=deducted costs={:?} before_power={:?} after_power={:?}",
+                        spell_id, cast_id, power_costs, before_power, after_power
+                    );
                 }
-                let after_power = power_costs
-                    .iter()
-                    .filter_map(|cost| {
-                        let power_type = PowerType::from_i8(cost.power_type)?;
-                        Some((
-                            cost.power_type,
-                            player.unit().get_power_index(power_type),
-                            player.get_power(power_type),
-                            player.get_max_power(power_type),
-                        ))
-                    })
-                    .collect::<Vec<_>>();
-                Some((player.values_update(true), after_power))
-            })
-            .flatten();
-        if let Some((update, after_power)) = update {
-            #[cfg(any(test, feature = "test-fixtures"))]
-            for (_, slot, current, max) in &after_power {
-                if let Some(slot) = slot {
-                    hub.set_represented_player_power_slot_like_cpp(*slot, *current, Some(*max));
-                }
+                hub.core.send_player_values_update_like_cpp(&update);
             }
-            if trace_spell_power {
-                info!(
-                    "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=deducted costs={:?} before_power={:?} after_power={:?}",
-                    spell_id, cast_id, power_costs, before_power, after_power
+            Some(Err(reason)) => {
+                if trace_spell_power {
+                    info!(
+                        "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=rejected_at_canonical_debit({:?}) costs={:?}",
+                        spell_id, cast_id, reason, power_costs
+                    );
+                }
+                self.send_spell_power_failed_like_cpp(hub, cast_id, spell_id, visual, reason);
+                return false;
+            }
+            None => {
+                if trace_spell_power {
+                    info!(
+                        "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=rejected_at_canonical_debit(no_player) costs={:?}",
+                        spell_id, cast_id, power_costs
+                    );
+                }
+                self.send_spell_power_failed_like_cpp(
+                    hub,
+                    cast_id,
+                    spell_id,
+                    visual,
+                    SpellCastResult::NoPower,
                 );
+                return false;
             }
-            hub.core.send_player_values_update_like_cpp(&update);
-        } else {
-            if trace_spell_power {
-                info!(
-                    "RUST_SPELL_POWER_COST phase=take spell_id={} cast_id={:?} result=rejected_at_canonical_debit costs={:?}",
-                    spell_id, cast_id, power_costs
-                );
-            }
-            self.send_spell_power_no_power_like_cpp(hub, cast_id, spell_id, visual);
-            return false;
         }
 
         true
