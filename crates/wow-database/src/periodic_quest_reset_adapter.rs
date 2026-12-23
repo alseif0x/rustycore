@@ -10,9 +10,12 @@ use std::sync::Arc;
 
 use wow_persistence::{
     PeriodicQuestResetPersistenceOutcomeLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
-    PersistenceFutureLikeCpp,
+    PersistenceFutureLikeCpp, QuestCatalogLoadOutcomeLikeCpp,
+    QuestPoolSavedActivePersistenceRowLikeCpp,
 };
 
+use crate::field_like_cpp::FieldRowLikeCpp;
+use crate::result::collect_rows_like_cpp;
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
@@ -78,6 +81,39 @@ impl PeriodicQuestResetPersistencePortLikeCpp for MariaDbPeriodicQuestResetAdapt
         Box::pin(async move {
             self.execute_reset(CharStatements::DEL_RESET_CHARACTER_QUESTSTATUS_MONTHLY)
                 .await
+        })
+    }
+
+    fn load_pool_quest_save_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        QuestCatalogLoadOutcomeLikeCpp<QuestPoolSavedActivePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async move {
+            let result = match self
+                .char_db
+                .direct_query("SELECT pool_id, quest_id FROM pool_quest_save")
+                .await
+            {
+                Ok(result) => result,
+                Err(error) => {
+                    return QuestCatalogLoadOutcomeLikeCpp::Failed {
+                        reason: error.to_string(),
+                    };
+                }
+            };
+            match collect_rows_like_cpp(result, "pool_quest_save", |row| {
+                Ok(QuestPoolSavedActivePersistenceRowLikeCpp {
+                    pool_id: row.get_like_cpp(0, "pool_quest_save.pool_id")?,
+                    quest_id: row.get_like_cpp(1, "pool_quest_save.quest_id")?,
+                })
+            }) {
+                Ok(rows) => QuestCatalogLoadOutcomeLikeCpp::Loaded(rows),
+                Err(error) => QuestCatalogLoadOutcomeLikeCpp::Failed {
+                    reason: error.to_string(),
+                },
+            }
         })
     }
 }

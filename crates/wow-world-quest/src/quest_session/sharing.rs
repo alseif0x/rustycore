@@ -15,7 +15,8 @@ mod helpers;
 pub use self::helpers::send_repeatable_turn_in_request_items_like_cpp;
 use self::helpers::{
     evaluate_post_reputation_push_rejection_like_cpp, player_race_or_class_mask_like_cpp,
-    represented_can_share_quest_like_cpp, send_push_quest_result_to_sender_if_available_like_cpp,
+    represented_can_share_quest_like_cpp, represented_receiver_quest_reward_status_like_cpp,
+    send_push_quest_result_to_sender_if_available_like_cpp,
     send_push_quest_result_to_sender_with_title_if_available_like_cpp,
 };
 pub const QUEST_FLAGS_SHARABLE_LIKE_CPP: u32 = 0x0000_0008;
@@ -364,7 +365,54 @@ pub async fn handle_push_quest_to_party<H: QuestHandlerSessionHostLikeCpp>(
             continue;
         }
 
-        if receiver.rewarded_quests.contains(&packet.quest_id) {
+        // C++ `Player::GetQuestStatus(questId)` (`Player.cpp:15535-15544`) checks
+        // `m_QuestStatus` FIRST before `GetQuestRewardStatus(questId)`, so an active
+        // repeatable quest that was previously rewarded reports `OnQuest`, not `AlreadyDone`.
+        if let Some(status) = receiver
+            .active_quest_statuses
+            .get(&packet.quest_id)
+            .copied()
+        {
+            if status == QUEST_STATUS_INCOMPLETE_LIKE_CPP
+                || status == QUEST_STATUS_COMPLETE_LIKE_CPP
+            {
+                let Some(sender_guid_for_receiver_packet) = sender_guid else {
+                    blocked_by_unsupported_success_path = true;
+                    continue;
+                };
+
+                send_push_quest_result_to_sender_with_title_if_available_like_cpp(
+                    host,
+                    receiver_guid,
+                    QUEST_PUSH_REASON_ON_QUEST_LIKE_CPP,
+                    String::new(),
+                );
+                let _ = player_registry.send_current_packet(
+                    receiver.registration,
+                    QuestPushResultResponse {
+                        sender_guid: sender_guid_for_receiver_packet,
+                        result: QUEST_PUSH_REASON_ON_QUEST_TO_RECIPIENT_LIKE_CPP,
+                        quest_title: quest.log_title.clone(),
+                    }
+                    .to_bytes(),
+                );
+                host.quest_state_mut()
+                    .record_represented_push_quest_to_party_outcome_like_cpp(
+                        world_test,
+                        RepresentedPushQuestToPartyOutcomeLikeCpp {
+                            sender_guid,
+                            quest_id: packet.quest_id,
+                            target_guid: Some(receiver_guid),
+                            reason:
+                                RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverOnQuest,
+                            quest_pool_active_check_unrepresented: false,
+                            group_runtime_unrepresented: false,
+                            receiver_fanout_unrepresented: false,
+                        },
+                    );
+                continue;
+            }
+        } else if represented_receiver_quest_reward_status_like_cpp(quest, &receiver) {
             let Some(sender_guid_for_receiver_packet) = sender_guid else {
                 blocked_by_unsupported_success_path = true;
                 continue;
@@ -400,52 +448,6 @@ pub async fn handle_push_quest_to_party<H: QuestHandlerSessionHostLikeCpp>(
                     },
                 );
             continue;
-        }
-
-        if let Some(status) = receiver
-            .active_quest_statuses
-            .get(&packet.quest_id)
-            .copied()
-        {
-            let Some(sender_guid_for_receiver_packet) = sender_guid else {
-                blocked_by_unsupported_success_path = true;
-                continue;
-            };
-
-            if status == QUEST_STATUS_INCOMPLETE_LIKE_CPP
-                || status == QUEST_STATUS_COMPLETE_LIKE_CPP
-            {
-                send_push_quest_result_to_sender_with_title_if_available_like_cpp(
-                    host,
-                    receiver_guid,
-                    QUEST_PUSH_REASON_ON_QUEST_LIKE_CPP,
-                    String::new(),
-                );
-                let _ = player_registry.send_current_packet(
-                    receiver.registration,
-                    QuestPushResultResponse {
-                        sender_guid: sender_guid_for_receiver_packet,
-                        result: QUEST_PUSH_REASON_ON_QUEST_TO_RECIPIENT_LIKE_CPP,
-                        quest_title: quest.log_title.clone(),
-                    }
-                    .to_bytes(),
-                );
-                host.quest_state_mut()
-                    .record_represented_push_quest_to_party_outcome_like_cpp(
-                        world_test,
-                        RepresentedPushQuestToPartyOutcomeLikeCpp {
-                            sender_guid,
-                            quest_id: packet.quest_id,
-                            target_guid: Some(receiver_guid),
-                            reason:
-                                RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverOnQuest,
-                            quest_pool_active_check_unrepresented: false,
-                            group_runtime_unrepresented: false,
-                            receiver_fanout_unrepresented: false,
-                        },
-                    );
-                continue;
-            }
         }
 
         // C++ `Player::SatisfyQuestLog(false)` checks `FindQuestSlot(0) <
@@ -775,7 +777,12 @@ pub async fn handle_push_quest_to_party<H: QuestHandlerSessionHostLikeCpp>(
         }
 
         if let Some((sender_result, recipient_result, reason)) =
-            evaluate_post_reputation_push_rejection_like_cpp(&quest_store, quest, &receiver)
+            evaluate_post_reputation_push_rejection_like_cpp(
+                &quest_store,
+                quest,
+                &receiver,
+                host.hub_ref().catalogs.disable_mgr().map(Arc::as_ref),
+            )
         {
             let Some(sender_guid_for_receiver_packet) = sender_guid else {
                 blocked_by_unsupported_success_path = true;

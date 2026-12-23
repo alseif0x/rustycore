@@ -216,6 +216,26 @@ impl MariaDbQuestCatalogPersistenceAdapterLikeCpp {
         collect_rows_like_cpp(result, "quest_objectives", map_quest_objective_row_like_cpp)
     }
 
+    async fn quest_pool_member_rows(&self) -> Result<Vec<QuestPoolMemberPersistenceRowLikeCpp>> {
+        let result = self
+            .world_db
+            .direct_query(
+                "SELECT qpm.questId, qpm.poolId, qpm.poolIndex, qpt.numActive \
+                 FROM quest_pool_members qpm \
+                 LEFT JOIN quest_pool_template qpt ON qpm.poolId = qpt.poolId",
+            )
+            .await?;
+        collect_rows_like_cpp(result, "quest_pool_members", |row| {
+            let pool_index: u8 = row.get_like_cpp(2, "quest_pool_members.poolIndex")?;
+            Ok(QuestPoolMemberPersistenceRowLikeCpp {
+                quest_id: row.get_like_cpp(0, "quest_pool_members.questId")?,
+                pool_id: row.get_like_cpp(1, "quest_pool_members.poolId")?,
+                pool_index: u32::from(pool_index),
+                num_active: row.get_nullable_like_cpp(3, "quest_pool_template.numActive")?,
+            })
+        })
+    }
+
     async fn pairs(&self, statement: WorldStatements, table: &str) -> Result<Vec<(u32, u32)>> {
         let stmt = self.world_db.prepare(statement);
         let result = self.world_db.query(&stmt).await?;
@@ -369,6 +389,15 @@ impl QuestCatalogPersistencePortLikeCpp for MariaDbQuestCatalogPersistenceAdapte
                 .await,
             )
         })
+    }
+
+    fn load_quest_pool_member_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        QuestCatalogLoadOutcomeLikeCpp<QuestPoolMemberPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async move { outcome(self.quest_pool_member_rows().await) })
     }
 }
 

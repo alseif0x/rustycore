@@ -214,6 +214,25 @@ impl SmartScriptRuntime {
         self.process_events_for(event_type, &event_ctx, store)
     }
 
+    /// C++ `SmartAI::OnSpellClick(Unit* clicker, bool spellClickHandled)`
+    /// (`SmartAI.cpp:869-875`): dispatches `SMART_EVENT_ON_SPELLCLICK` (`73`)
+    /// with `clicker` as the invoker only when `spell_click_handled` is true.
+    pub fn on_spell_click_like_cpp(
+        &mut self,
+        clicker: ObjectGuid,
+        spell_click_handled: bool,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        if !spell_click_handled {
+            return Vec::new();
+        }
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(clicker);
+        event_ctx.is_player_invoker = clicker.is_player();
+        self.process_events_for(SmartEventType::OnSpellClick, &event_ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
@@ -346,11 +365,7 @@ impl SmartScriptRuntime {
         for id in fired_timed_ids {
             let mut t_ctx = ctx.clone();
             t_ctx.var0 = id;
-            out.extend(self.process_events_for(
-                SmartEventType::TimedEventTriggered,
-                &t_ctx,
-                store,
-            ));
+            out.extend(self.process_events_for(SmartEventType::TimedEventTriggered, &t_ctx, store));
         }
 
         out
@@ -373,7 +388,9 @@ impl SmartScriptRuntime {
             if holder.event() != Some(event_type) {
                 continue;
             }
-            if !self.events[idx].active || self.events[idx].run_once || self.events[idx].timer_ms > 0
+            if !self.events[idx].active
+                || self.events[idx].run_once
+                || self.events[idx].timer_ms > 0
             {
                 continue;
             }
@@ -423,8 +440,7 @@ impl SmartScriptRuntime {
                 .events
                 .iter()
                 .find(|e| {
-                    e.holder.event_id == next_link
-                        && e.holder.event() == Some(SmartEventType::Link)
+                    e.holder.event_id == next_link && e.holder.event() == Some(SmartEventType::Link)
                 })
                 .map(|e| e.holder.clone())
             else {
@@ -467,6 +483,17 @@ impl SmartScriptRuntime {
                 } else {
                     0
                 };
+            }
+            Some(
+                SmartEventType::OnSpellClick
+                | SmartEventType::GameEventStart
+                | SmartEventType::GameEventEnd,
+            ) => {
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3017, 3170-3174, 3426-3433`):
+                // `SMART_EVENT_ON_SPELLCLICK` and `SMART_EVENT_GAME_EVENT_{START,END}` have no
+                // cooldown params and remain repeatable unless `SMART_EVENT_FLAG_NOT_REPEATABLE`
+                // is set.
+                self.events[idx].timer_ms = 0;
             }
             _ => {
                 self.events[idx].run_once = true;

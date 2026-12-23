@@ -3,6 +3,7 @@ use super::{catalog_validation, load_async_arc};
 
 pub(super) struct StaticDataWorldLikeCpp {
     pub quest_store: Arc<wow_data::quest::QuestStore>,
+    pub quest_pool_store: Arc<wow_data::quest::QuestPoolStoreLikeCpp>,
     pub lfg_dungeon_store_like_cpp: Arc<wow_data::LfgDungeonStoreLikeCpp>,
     pub spell_world_catalog_persistence:
         wow_database::MariaDbSpellWorldCatalogPersistenceAdapterLikeCpp,
@@ -52,6 +53,15 @@ pub(super) async fn load_like_cpp(
     let quest_store = load_async_arc(
         catalogs::quest::load_quests_like_cpp(&db.quest_catalog_persistence),
         "Failed to load quest store",
+    )
+    .await?;
+    let quest_pool_store = load_async_arc(
+        catalogs::quest::load_quest_pool_store_like_cpp(
+            quest_store.as_ref(),
+            &db.quest_catalog_persistence,
+            &wow_database::MariaDbPeriodicQuestResetAdapterLikeCpp::new(Arc::clone(char_db)),
+        ),
+        "Failed to load quest pool store",
     )
     .await?;
     let lfg_load_outcome = catalogs::lfg_world::load_lfg_dungeon_store_like_cpp(
@@ -455,6 +465,7 @@ pub(super) async fn load_like_cpp(
     );
     Ok(StaticDataWorldLikeCpp {
         quest_store,
+        quest_pool_store,
         lfg_dungeon_store_like_cpp,
         spell_world_catalog_persistence,
         spell_area_store,

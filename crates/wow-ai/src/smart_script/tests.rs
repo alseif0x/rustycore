@@ -664,3 +664,82 @@ fn on_game_event_matches_start_end_and_event_id_like_cpp() {
         SmartActionOutput::SetFaction { faction_id: 14, .. }
     ));
 }
+
+#[test]
+fn on_spell_click_respects_handled_gate_repeatability_not_repeatable_and_phase() {
+    let mut repeatable_click = row(
+        802,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::OnSpellClick,
+        SmartActionType::InvokerCast,
+    );
+    repeatable_click.action_params[0] = 61_200;
+    repeatable_click.target_type = SmartTargetType::Self_ as u8;
+
+    let mut once_click = row(
+        802,
+        SmartScriptType::Creature,
+        1,
+        SmartEventType::OnSpellClick,
+        SmartActionType::Talk,
+    );
+    once_click.event_flags = smart_event_flags::NOT_REPEATABLE;
+    once_click.action_params[0] = 2;
+
+    let mut phase1_click = row(
+        802,
+        SmartScriptType::Creature,
+        2,
+        SmartEventType::OnSpellClick,
+        SmartActionType::SetFaction,
+    );
+    phase1_click.event_phase_mask = 1; // phase 1 only
+    phase1_click.action_params[0] = 35;
+
+    let store = SmartScriptStore::from_rows(vec![repeatable_click, once_click, phase1_click]);
+    let mut rt = SmartScriptRuntime::new(store.get_script(802, SmartScriptType::Creature), 11);
+    let clicker = ObjectGuid::create_player(1, 505);
+    let ctx = SmartEventContext::default();
+
+    // Unhandled spellclick (`spellClickHandled == false`) never fires SMART_EVENT_ON_SPELLCLICK.
+    assert!(
+        rt.on_spell_click_like_cpp(clicker, false, &ctx, Some(&store))
+            .is_empty()
+    );
+
+    // First handled click in phase 0 fires repeatable InvokerCast + NOT_REPEATABLE Talk,
+    // attaching clicker as invoker, while phase-1 event stays suppressed.
+    let first = rt.on_spell_click_like_cpp(clicker, true, &ctx, Some(&store));
+    assert_eq!(first.len(), 2);
+    assert!(matches!(
+        first[0],
+        SmartActionOutput::Cast {
+            spell_id: 61_200,
+            invoker_cast: true,
+            ref target,
+            ..
+        } if target.invoker == Some(clicker)
+    ));
+    assert!(matches!(
+        first[1],
+        SmartActionOutput::Talk {
+            group_id: 2,
+            ref target,
+            ..
+        } if target.invoker == Some(clicker)
+    ));
+
+    // Second handled click repeats event 0 (timer_ms == 0, no NOT_REPEATABLE)
+    // while event 1 (NOT_REPEATABLE) does NOT repeat.
+    let second = rt.on_spell_click_like_cpp(clicker, true, &ctx, Some(&store));
+    assert_eq!(second.len(), 1);
+    assert!(matches!(
+        second[0],
+        SmartActionOutput::Cast {
+            spell_id: 61_200,
+            invoker_cast: true,
+            ..
+        }
+    ));
+}

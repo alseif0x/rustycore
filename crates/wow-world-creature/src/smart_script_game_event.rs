@@ -6,16 +6,21 @@
 //! Live C++ `GameEventMgr::RunSmartAIScripts` (`GameEventMgr.cpp:1618-1655`)
 //! dispatcher for canonical in-world `Creature` and `GameObject` SmartScripts.
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use wow_ai::SmartEventContext;
 use wow_core::ObjectGuid;
+use wow_entities::PhaseShift;
 use wow_map::MapManager;
 use wow_world_core::session::directory::PlayerRegistry;
 
 use crate::creature_text_catalogs::CreatureTextCatalogsLikeCpp;
 use crate::creature_text_lifecycle::deliver_creature_text_packets_like_cpp;
 use crate::smart_script_actions::execute_map_smart_actions_like_cpp;
+use crate::smart_script_pending_casts::{
+    append_executed_smart_cast_deliveries_like_cpp, execute_smart_pending_casts_like_cpp,
+};
 use crate::smart_script_runtime::{
     SmartScriptTickSummaryLikeCpp, apply_smart_action_to_creature, build_event_context,
 };
@@ -25,9 +30,7 @@ static LIVE_CREATURE_TEXT_CATALOGS: OnceLock<Arc<CreatureTextCatalogsLikeCpp>> =
 /// Register the production-loaded `CreatureTextCatalogsLikeCpp` once at startup
 /// so `GameEventMgr::RunSmartAIScripts` can dispatch live `SmartAI`/`SmartGameObjectAI`
 /// `OnGameEvent` hooks across canonical maps.
-pub fn register_live_creature_text_catalogs_like_cpp(
-    catalogs: Arc<CreatureTextCatalogsLikeCpp>,
-) {
+pub fn register_live_creature_text_catalogs_like_cpp(catalogs: Arc<CreatureTextCatalogsLikeCpp>) {
     let _ = LIVE_CREATURE_TEXT_CATALOGS.set(catalogs);
 }
 
@@ -93,7 +96,7 @@ pub fn dispatch_game_event_smart_ai_scripts_like_cpp(
     }
 
     let recipients = player_registry
-        .map(|r| r.creature_text_recipients(|_| None))
+        .map(|r| r.creature_text_recipients_with_map_manager(manager, |_| None))
         .unwrap_or_default();
     let mut deliveries = Vec::new();
     let mut tick_summary = SmartScriptTickSummaryLikeCpp::default();
@@ -110,31 +113,43 @@ pub fn dispatch_game_event_smart_ai_scripts_like_cpp(
 
             // 1. In-world Creatures (`SmartAI::OnGameEvent`, `SmartAI.cpp:864-867`).
             for guid in creatures {
-                let _ = managed_map.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    let entry = creature.entry();
-                    let spawn_id = creature.spawn_id();
-                    if let Some((rt, _newly_created)) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                    {
-                        let ctx = build_event_context(creature, None, u32::from(event_id), 0, diff_id);
-                        let actions = rt.on_game_event_like_cpp(activate, event_id, &ctx, Some(store));
-                        out.creatures_dispatched += 1;
-                        for action in actions {
-                            apply_smart_action_to_creature(
+                let _ = managed_map
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        let entry = creature.entry();
+                        let spawn_id = creature.spawn_id();
+                        if let Some((rt, _newly_created)) = state.ensure_runtime(
+                            (map_id, instance_id, guid),
+                            entry,
+                            spawn_id,
+                            store,
+                        ) {
+                            let ctx = build_event_context(
                                 creature,
-                                map_id,
-                                instance_id,
-                                guid,
-                                action,
-                                catalogs,
-                                &recipients,
                                 None,
-                                &mut deliveries,
-                                &mut tick_summary,
+                                u32::from(event_id),
+                                0,
+                                diff_id,
                             );
+                            let actions =
+                                rt.on_game_event_like_cpp(activate, event_id, &ctx, Some(store));
+                            out.creatures_dispatched += 1;
+                            for action in actions {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    action,
+                                    catalogs,
+                                    &recipients,
+                                    None,
+                                    &mut deliveries,
+                                    &mut tick_summary,
+                                );
+                            }
                         }
-                    }
-                });
+                    });
             }
 
             // 2. In-world GameObjects (`SmartGameObjectAI::OnGameEvent`, `SmartAI.cpp:1073-1076`).
@@ -180,6 +195,37 @@ pub fn dispatch_game_event_smart_ai_scripts_like_cpp(
                 None,
                 &mut deliveries,
                 &mut tick_summary,
+            );
+        }
+    }
+
+    if !tick_summary.pending_casts.is_empty() {
+        let executed = execute_smart_pending_casts_like_cpp(
+            manager,
+            &tick_summary.pending_casts,
+            catalogs.spell_store.as_deref(),
+            catalogs.spell_duration_store.as_deref(),
+            catalogs.difficulty_store.as_deref(),
+        );
+        if !executed.is_empty() {
+            let mut recipient_phases: HashMap<ObjectGuid, PhaseShift> = HashMap::new();
+            for r in &recipients {
+                if !r.is_in_world {
+                    continue;
+                }
+                if let Some(map_entry) = manager.find_map(u32::from(r.map_id), r.instance_id)
+                    && let Some(player) = map_entry.map().get_typed_player(r.guid)
+                {
+                    recipient_phases.insert(r.guid, player.unit().world().phase_shift().clone());
+                }
+            }
+            append_executed_smart_cast_deliveries_like_cpp(
+                &executed,
+                &recipients,
+                &recipient_phases,
+                catalogs.spell_x_spell_visual_store.as_deref(),
+                catalogs.difficulty_store.as_deref(),
+                &mut deliveries,
             );
         }
     }

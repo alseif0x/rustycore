@@ -125,12 +125,14 @@ mod pet_ai_world_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
+mod smart_script_cast_dispatch;
 mod smart_script_conversations_and_clones;
 mod smart_script_follow_and_scenes;
 mod smart_script_game_event;
 mod smart_script_go_and_world_actions;
 mod smart_script_pending_casts;
 mod smart_script_runtime;
+mod smart_script_spellclick;
 mod smart_script_summon;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
@@ -143,6 +145,11 @@ pub use creature_text_catalogs::{
 pub use smart_script_game_event::{
     GameEventSmartAiDispatchSummaryLikeCpp, dispatch_game_event_smart_ai_scripts_like_cpp,
     live_creature_text_catalogs_like_cpp, register_live_creature_text_catalogs_like_cpp,
+};
+pub use smart_script_spellclick::{
+    SpellClickSmartAiDispatchSummaryLikeCpp,
+    dispatch_creature_spell_click_smart_ai_from_session_core_like_cpp,
+    dispatch_creature_spell_click_smart_ai_like_cpp,
 };
 pub use creature_text_lifecycle::{
     CreatureLifecycleTalkEventLikeCpp, deliver_admitted_creature_lifecycle_talks_like_cpp,

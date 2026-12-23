@@ -972,11 +972,22 @@ fn p2_86_phase_group_cross_cast_and_trigger_game_event() {
         assert!(!ps.has_phase_like_cpp(170) && !ps.has_phase_like_cpp(171));
     }
 
-    // 3. CrossCast: skips target_guid (already has aura 5555), skips non-creature player caster,
-    // interrupts caster's generic spell once (0x01), and queues cast onto src_guid.
+    // 3. CrossCast (P2.177): skips target_guid (already has aura 5555), skips non-unit
+    // GameObject caster (even when spawned on map), accepts both in-world Player and Creature
+    // casters, interrupts each caster's generic spell once (0x01), and queues casts onto src_guid.
+    {
+        let mut p = Player::new(Some(player_guid.counter() as u64), false);
+        p.unit_mut().world_mut().object_mut().create(player_guid);
+        p.unit_mut().world_mut().set_map(0, 0).unwrap();
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(p).unwrap())
+            .unwrap();
+    }
     let casters = SmartTargetSpec {
         target_type: SmartTargetType::Stored,
-        stored: vec![player_guid, caster_guid],
+        stored: vec![go_guid, player_guid, caster_guid],
         ..self_target.clone()
     };
     let targets = SmartTargetSpec {
@@ -1002,10 +1013,12 @@ fn p2_86_phase_group_cross_cast_and_trigger_game_event() {
         &mut deliveries,
         &mut summary,
     );
-    assert_eq!(summary.pending_casts.len(), 1);
-    assert_eq!(summary.pending_casts[0].caster_guid, caster_guid);
+    assert_eq!(summary.pending_casts.len(), 2);
+    assert_eq!(summary.pending_casts[0].caster_guid, player_guid);
     assert_eq!(summary.pending_casts[0].invoker_guid, Some(src_guid));
-    assert!(summary.pending_casts[0].invoker_cast && !summary.pending_casts[0].self_cast);
+    assert_eq!(summary.pending_casts[1].caster_guid, caster_guid);
+    assert_eq!(summary.pending_casts[1].invoker_guid, Some(src_guid));
+    assert!(summary.pending_casts[1].invoker_cast && !summary.pending_casts[1].self_cast);
     assert!(
         mgr.find_map(0, 0)
             .unwrap()

@@ -805,6 +805,29 @@ pub(crate) fn execute_world_smart_action_like_cpp(
             );
             None
         }
+        SmartActionOutput::Cast {
+            spell_id,
+            cast_flags,
+            self_cast,
+            invoker_cast,
+            target,
+            ..
+        } => {
+            crate::smart_script_cast_dispatch::apply_deferred_smart_cast_action_like_cpp(
+                map_guard,
+                map_id,
+                instance_id,
+                guid,
+                spell_id,
+                cast_flags,
+                self_cast,
+                invoker_cast,
+                &target,
+                recipients,
+                summary,
+            );
+            None
+        }
         SmartActionOutput::CrossCast {
             spell_id,
             cast_flags,

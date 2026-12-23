@@ -7,10 +7,31 @@
 
 use super::*;
 
+pub(super) fn represented_receiver_quest_reward_status_like_cpp(
+    quest: &wow_data::quest::QuestTemplate,
+    receiver: &wow_world_core::player_directory::PlayerQuestSharingSnapshot,
+) -> bool {
+    // C++ `Player::GetQuestRewardStatus(quest_id)` (`Player.cpp:15515-15530`):
+    // non-repeatable seasonal quests check `m_seasonalquests`, non-repeatable
+    // quests check `m_RewardedQuests`, and repeatable quests return `false`
+    // (their `m_RewardedQuests` entry only gates repeat XP).
+    if quest.is_seasonal_like_cpp() && !quest.is_repeatable() {
+        return receiver
+            .seasonal_quests
+            .get(&quest.event_id_for_quest_like_cpp())
+            .is_some_and(|bucket| bucket.contains(&quest.id));
+    }
+    if !quest.is_repeatable() {
+        return receiver.rewarded_quests.contains(&quest.id);
+    }
+    false
+}
+
 pub(super) fn evaluate_post_reputation_push_rejection_like_cpp(
     quest_store: &wow_data::quest::QuestStore,
     quest: &wow_data::quest::QuestTemplate,
     receiver: &wow_world_core::player_directory::PlayerQuestSharingSnapshot,
+    disable_mgr: Option<&wow_data::DisableMgrLikeCpp>,
 ) -> Option<(u8, u8, RepresentedPushQuestToPartyOutcomeReasonLikeCpp)> {
     // C++ `Player::SatisfyQuestDependentQuests(quest, false)` preserves this
     // sub-gate order: PreviousQuest, DependentPreviousQuests,
@@ -54,6 +75,7 @@ pub(super) fn evaluate_post_reputation_push_rejection_like_cpp(
             quest_store,
             quest,
             receiver,
+            disable_mgr,
             &mut visited,
         ) {
             prerequisite_failure_reason = Some(
@@ -89,7 +111,12 @@ pub(super) fn evaluate_post_reputation_push_rejection_like_cpp(
         ));
     }
 
-    if !represented_can_take_quest_after_expansion_like_cpp(quest_store, quest, receiver) {
+    if !represented_can_take_quest_after_expansion_like_cpp(
+        quest_store,
+        quest,
+        receiver,
+        disable_mgr,
+    ) {
         return Some((
             QUEST_PUSH_REASON_INVALID_LIKE_CPP,
             QUEST_PUSH_REASON_INVALID_TO_RECIPIENT_LIKE_CPP,
@@ -178,6 +205,7 @@ fn represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
     quest_store: &wow_data::quest::QuestStore,
     quest: &wow_data::quest::QuestTemplate,
     receiver: &wow_world_core::player_directory::PlayerQuestSharingSnapshot,
+    disable_mgr: Option<&wow_data::DisableMgrLikeCpp>,
     visited: &mut std::collections::HashSet<u32>,
 ) -> bool {
     if quest.breadcrumb_for_quest_id == 0 {
@@ -190,7 +218,12 @@ fn represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
     let Some(target) = quest_store.get(target_id) else {
         return true;
     };
-    if !represented_can_take_quest_after_expansion_like_cpp(quest_store, target, receiver) {
+    if !represented_can_take_quest_after_expansion_like_cpp(
+        quest_store,
+        target,
+        receiver,
+        disable_mgr,
+    ) {
         return true;
     }
     if target.is_df_quest_like_cpp() && receiver.df_quests.contains(&target.id) {
@@ -243,6 +276,7 @@ fn represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
             quest_store,
             target,
             receiver,
+            disable_mgr,
             visited,
         )
     {
@@ -255,20 +289,57 @@ fn represented_can_take_quest_after_expansion_like_cpp(
     quest_store: &wow_data::quest::QuestStore,
     quest: &wow_data::quest::QuestTemplate,
     receiver: &wow_world_core::player_directory::PlayerQuestSharingSnapshot,
+    disable_mgr: Option<&wow_data::DisableMgrLikeCpp>,
 ) -> bool {
-    // C++ anchor: `Player::CanTakeQuest`, Player.cpp:14093-14102, after the
+    // C++ anchor: `Player::CanTakeQuest`, Player.cpp:14087-14097, after the
     // push handler has already emitted dedicated messages for class/race/level,
-    // reputation, prerequisite, daily/DF, and expansion gates. This bounded
-    // helper keeps the remaining represented `false` cases that TrinityCore
-    // groups under `QuestPushReason::Invalid` at the final CanTakeQuest gate.
-    // Explicitly out of scope for this represented-partial slice: DisableMgr,
-    // skill, timed, weekly/monthly, ConditionMgr, and full seasonal runtime.
+    // reputation, prerequisite, daily/DF, and expansion gates. Evaluates
+    // DisableMgr, SatisfyQuestStatus, SatisfyQuestTimed, SatisfyQuestSkill,
+    // SatisfyQuestWeek/Month/Seasonal, and SatisfyQuestExclusiveGroup (including
+    // peer weekly/seasonal checks per Player.cpp:15360).
+    if disable_mgr.is_some_and(|mgr| {
+        mgr.is_disabled_for_like_cpp(wow_data::DISABLE_TYPE_QUEST, quest.id, None, 0, None)
+    }) {
+        return false;
+    }
+
     let receiver_status = receiver
         .active_quest_statuses
         .get(&quest.id)
         .copied()
         .unwrap_or(QUEST_STATUS_NONE_LIKE_CPP);
-    if receiver.rewarded_quests.contains(&quest.id) || receiver_status != QUEST_STATUS_NONE_LIKE_CPP
+    if receiver_status != QUEST_STATUS_NONE_LIKE_CPP {
+        return false;
+    }
+    if !quest.is_repeatable() && receiver.rewarded_quests.contains(&quest.id) {
+        return false;
+    }
+
+    if quest.limit_time_secs > 0 && receiver.has_active_timed_quest {
+        return false;
+    }
+
+    if quest.required_skill_id != 0
+        && let Ok(skill_id) = u16::try_from(quest.required_skill_id)
+        && !receiver
+            .skill_values
+            .get(&skill_id)
+            .is_some_and(|&value| u32::from(value) >= quest.required_skill_points)
+    {
+        return false;
+    }
+
+    if quest.is_weekly_like_cpp() && receiver.weekly_quests_completed.contains(&quest.id) {
+        return false;
+    }
+    if quest.is_monthly_like_cpp() && receiver.monthly_quests_completed.contains(&quest.id) {
+        return false;
+    }
+    if quest.is_seasonal_like_cpp()
+        && receiver
+            .seasonal_quests
+            .get(&quest.event_id_for_quest_like_cpp())
+            .is_some_and(|bucket| bucket.contains(&quest.id))
     {
         return false;
     }
@@ -291,6 +362,19 @@ fn represented_can_take_quest_after_expansion_like_cpp(
         }
         if peer_quest.is_daily_like_cpp()
             && receiver.daily_quests_completed.contains(&peer_quest.id)
+        {
+            return false;
+        }
+        if peer_quest.is_weekly_like_cpp()
+            && receiver.weekly_quests_completed.contains(&peer_quest.id)
+        {
+            return false;
+        }
+        if peer_quest.is_seasonal_like_cpp()
+            && receiver
+                .seasonal_quests
+                .get(&peer_quest.event_id_for_quest_like_cpp())
+                .is_some_and(|bucket| bucket.contains(&peer_quest.id))
         {
             return false;
         }
