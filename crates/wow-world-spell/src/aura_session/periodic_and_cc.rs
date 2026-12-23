@@ -19,12 +19,11 @@
 use num_traits::FromPrimitive;
 use wow_constants::{DeathState, PowerType, UnitFlags, UnitState, movement::MovementFlag};
 use wow_core::ObjectGuid;
-use wow_data::spell::{attributes, aura_types, dispel_types};
+use wow_data::spell::{attributes, aura_types};
 use wow_entities::{CurrentSpellSlot, SpellCastMetadata, TRIGGERED_FULL_MASK_LIKE_CPP};
 use wow_packet::ServerPacket;
 use wow_packet::packets::spell::{
-    SpellCastVisual, SpellDispellData, SpellDispellLogPkt, SpellPeriodicAuraLogEffect,
-    SpellPeriodicAuraLogPkt, SpellTargetData,
+    SpellCastVisual, SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt, SpellTargetData,
 };
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
@@ -961,5 +960,4 @@ fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
 
 #[path = "periodic_tick_and_dispel.rs"]
 mod tick_and_dispel;
-pub use tick_and_dispel::apply_dispel_effect_like_cpp;
 use tick_and_dispel::execute_single_periodic_tick_like_cpp;

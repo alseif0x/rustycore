@@ -488,7 +488,7 @@ fn push_nearby_spell_effect_event_like_cpp(
 /// and admits `PendingMapPlayerDeath` on lethal player hits (or sets `DeathState::JustDied`
 /// in synchronous unit-test mode).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
+pub fn execute_creature_spell_effects_on_map_like_cpp(
     manager: &mut MapManager,
     map_id: u16,
     instance_id: u32,
@@ -645,6 +645,11 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
             &effective_spell, config,
         );
     }
+    crate::creature_spell_dispel::execute_creature_spell_dispel_effects_on_map_like_cpp(
+        manager, map_id, instance_id, caster_guid, effective_target_guid, spell_id,
+        difficulty_id, reflected, &effective_spell, spell_store, source_position,
+        visibility_range, config, plan, &mut pending_deaths,
+    );
     let aura_is_positive = wow_data::represented_spell_is_positive_like_cpp(&effective_spell);
 
     let mut damage_res = CreatureSpellDamageResolutionLikeCpp::default();

@@ -28,6 +28,9 @@ mod aura_state;
 mod combat_aura_rules;
 mod damage_break;
 mod diminishing;
+mod dispel_and_steal;
+mod dispel_backlash;
+mod dispel_core;
 mod duration;
 mod mount;
 mod periodic_and_cc;
@@ -105,6 +108,24 @@ pub use spell_damage_auras::{
     victim_spell_damage_taken_multiplier_like_cpp, victim_spell_reflect_chance_like_cpp,
 };
 
+pub use dispel_and_steal::{
+    apply_dispel_effect_like_cpp, apply_dispel_mechanic_effect_like_cpp,
+    apply_steal_beneficial_buff_effect_like_cpp,
+};
+pub use dispel_backlash::apply_silence_aura_directly_on_unit_like_cpp;
+pub use dispel_core::{
+    DispelBacklashEventLikeCpp, DispelBacklashKindLikeCpp, DispelModeLikeCpp,
+    DispelRollOutcomeLikeCpp, DispelSuccessEntryLikeCpp, DispellableAuraCandidateLikeCpp,
+    MAX_STOLEN_AURA_DURATION_MS_LIKE_CPP, SPELL_PRIEST_VAMPIRIC_TOUCH_DISPEL_LIKE_CPP,
+    SPELL_WARLOCK_UNSTABLE_AFFLICTION_DISPEL_LIKE_CPP,
+    UNSTABLE_AFFLICTION_SILENCE_FALLBACK_MS_LIKE_CPP, UnitDispelMutationResultLikeCpp,
+    apply_dispel_removals_on_unit_like_cpp, build_aura_update_for_dispel_mutations_like_cpp,
+    calc_dispel_chance_on_unit_like_cpp, cap_stolen_aura_duration_ms_like_cpp,
+    collect_dispellable_auras_on_unit_like_cpp, dispel_mechanic_auras_on_unit_like_cpp,
+    execute_dispel_rolls_like_cpp, execute_dispel_rolls_with_rng_like_cpp,
+    is_unstable_affliction_spell_like_cpp, is_vampiric_touch_spell_like_cpp,
+    units_are_friendly_like_cpp,
+};
 pub use application::*;
 pub use aura_state::*;
 pub use duration::*;

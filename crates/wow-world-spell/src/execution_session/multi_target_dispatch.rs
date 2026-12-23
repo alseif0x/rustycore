@@ -45,9 +45,9 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
     metadata: SpellCastMetadata,
     last_weapon_damage_effect_index: Option<u32>,
     targets: &[ResolvedEffectUnitTargetLikeCpp],
-) -> Result<(u32, u32), &'static str> {
+) -> Result<(u32, u32, bool), &'static str> {
     if targets.is_empty() {
-        return Ok((0, 0));
+        return Ok((0, 0, false));
     }
     let is_player_caster = caster_guid.is_player();
     let target_count = targets.len();
@@ -73,6 +73,7 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
 
     let mut total_damage: u32 = 0;
     let mut total_heal: u32 = 0;
+    let mut did_dispel = false;
 
     for target in targets {
         let t_guid = target.guid;
@@ -260,15 +261,23 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
                 .await?;
             }
             x if x == spell_effect_types::SPELL_EFFECT_DISPEL => {
-                let _ = crate::apply_dispel_effect_like_cpp(
+                if crate::apply_dispel_effect_like_cpp(
                     host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
                     spell_id,
                     caster_guid,
                     t_guid,
                     u32::try_from(direct_effect_misc_value_1).unwrap_or(0),
                     direct_effect_base_points,
                     spell_difficulty_id,
-                );
+                    false,
+                )
+                .await
+                    > 0
+                {
+                    did_dispel = true;
+                }
             }
             x if x == spell_effect_types::SPELL_EFFECT_INTERRUPT_CAST => {
                 let _ = super::class_effects::apply_interrupt_cast_effect_like_cpp(
@@ -298,5 +307,5 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
         }
     }
 
-    Ok((total_damage, total_heal))
+    Ok((total_damage, total_heal, did_dispel))
 }

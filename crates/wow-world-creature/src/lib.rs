@@ -118,6 +118,7 @@ mod creature_movement_tick;
 mod creature_phase_store;
 mod creature_spell_actions;
 mod creature_spell_area_targets;
+mod creature_spell_dispel;
 mod creature_spell_effects;
 mod creature_spell_noninstant;
 mod creature_spell_tick;
@@ -151,6 +152,7 @@ mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
 mod totem_ai_tick;
+pub use creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp;
 pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,

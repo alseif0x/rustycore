@@ -6,6 +6,7 @@
 //! Classic 3.4.3 periodic aura & dispel combat-log packets:
 //! - `SMSG_SPELL_PERIODIC_AURA_LOG` (`CombatLogPackets.cpp:192-233`)
 //! - `SMSG_SPELL_DISPELL_LOG` (`CombatLogPackets.cpp:420-447`)
+//! - `SMSG_DISPEL_FAILED` (`SpellPackets.cpp:982-992`, `0x2C2D`)
 
 use super::{ObjectGuid, ServerOpcodes, ServerPacket, SpellCastLogData, WorldPacket};
 
@@ -146,6 +147,30 @@ impl ServerPacket for SpellInterruptLogPkt {
     }
 }
 
+/// C++ `WorldPackets::Spells::DispelFailed` (`SpellPackets.cpp:982-992`,
+/// `SMSG_DISPEL_FAILED = 0x2C2D`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DispelFailedPkt {
+    pub caster_guid: ObjectGuid,
+    pub victim_guid: ObjectGuid,
+    pub spell_id: u32,
+    pub failed_spells: Vec<i32>,
+}
+
+impl ServerPacket for DispelFailedPkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::DispelFailed;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.caster_guid);
+        pkt.write_packed_guid(&self.victim_guid);
+        pkt.write_uint32(self.spell_id);
+        pkt.write_uint32(self.failed_spells.len() as u32);
+        for &failed_spell in &self.failed_spells {
+            pkt.write_int32(failed_spell);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +250,26 @@ mod tests {
         assert_eq!(bytes.len(), 14);
         assert_eq!(&bytes[6..10], &116_i32.to_le_bytes());
         assert_eq!(&bytes[10..14], &1766_i32.to_le_bytes());
+    }
+
+    #[test]
+    fn dispel_failed_matches_cpp_343_wire_layout() {
+        let bytes = DispelFailedPkt {
+            caster_guid: ObjectGuid::EMPTY,
+            victim_guid: ObjectGuid::EMPTY,
+            spell_id: 527,
+            failed_spells: vec![172, 30108],
+        }
+        .to_bytes();
+        assert_eq!(
+            &bytes[..2],
+            &(ServerOpcodes::DispelFailed as u16).to_le_bytes()
+        );
+        // 2 (opcode) + 2 (empty caster) + 2 (empty victim) + 4 (spell_id) + 4 (count=2) + 8 (2 * i32) = 22
+        assert_eq!(bytes.len(), 22);
+        assert_eq!(&bytes[6..10], &527_u32.to_le_bytes());
+        assert_eq!(&bytes[10..14], &2_u32.to_le_bytes());
+        assert_eq!(&bytes[14..18], &172_i32.to_le_bytes());
+        assert_eq!(&bytes[18..22], &30108_i32.to_le_bytes());
     }
 }
