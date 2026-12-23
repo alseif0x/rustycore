@@ -751,7 +751,7 @@ fn p2_171_creature_aggro_config_target_and_location_contract_matrix() {
         config.evaluate_creature_casting_requirements_like_cpp(SPELL_AREA_AND_FOCUS, 101, |_| {
             false
         }),
-        CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented
+        CreatureSpellLocationRequirementDecisionLikeCpp::Rejected
     );
     assert_eq!(
         config.evaluate_creature_casting_requirements_like_cpp(SPELL_AREA_AND_FOCUS, 101, |f| {

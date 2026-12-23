@@ -356,7 +356,8 @@ fn p2_171_creature_spell_casting_requirements_required_area_and_spell_focus_aura
         wow_core::Position::new(12.0, 10.0, 0.0, 0.0),
     );
     let out_no_focus = run_p2_164_spell_tick(&mut mgr_no_focus, &focus_config);
-    assert_eq!(out_no_focus.spell_casting_requirements_unrepresented, 1);
+    // P2.183: nearby SpellFocus GO scan is now represented, so missing focus rejects cleanly.
+    assert_eq!(out_no_focus.spell_casting_requirements_unrepresented, 0);
     assert_eq!(out_no_focus.casts_ready, 0);
 
     let (mut mgr_focus, c_focus, _) = spawn_p2_164_combat_pair(

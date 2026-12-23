@@ -230,6 +230,7 @@ pub struct CreatureSpellCooldownProfileLikeCpp {
     pub max_charges: i32,
     pub charge_recovery_time_ms: u32,
     pub passive: bool,
+    pub cooldown_starts_on_event: bool,
 }
 
 pub fn creature_ai_spell_cooldown_profile_like_cpp(
@@ -259,6 +260,18 @@ pub fn creature_ai_spell_cooldown_profile_like_cpp(
     } else {
         (0, 0)
     };
+    let cooldown_starts_on_event = spell_store.has_attribute_for_difficulty_like_cpp(
+        signed_spell_id,
+        difficulty_id,
+        config.difficulty_store.as_deref(),
+        0,
+        0x0200_0000,
+    ) || (metadata.category_id != 0
+        && config
+            .spell_category_store
+            .as_deref()
+            .and_then(|store| store.get(metadata.category_id))
+            .is_some_and(|category| category.flags & 0x04 != 0));
     Some(CreatureSpellCooldownProfileLikeCpp {
         spell_id,
         category_id: metadata.category_id,
@@ -272,6 +285,7 @@ pub fn creature_ai_spell_cooldown_profile_like_cpp(
         max_charges,
         charge_recovery_time_ms,
         passive: spell_store.is_passive_like_cpp(signed_spell_id),
+        cooldown_starts_on_event,
     })
 }
 

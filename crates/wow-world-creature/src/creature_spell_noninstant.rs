@@ -38,7 +38,8 @@ pub(crate) fn apply_creature_spell_cooldown_profile_like_cpp(
         cooldown_now_ms,
         profile.charge_recovery_time_ms,
         profile.max_charges,
-    ) && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
+    ) && !profile.cooldown_starts_on_event
+        && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
     {
         history.start_cooldown(
             cooldown_now_ms,

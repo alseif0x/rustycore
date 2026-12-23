@@ -19,6 +19,7 @@ pub use item_effects::plan_item_set_aura_refresh_with_access_like_cpp;
 mod apply;
 mod category_cooldown;
 mod context;
+mod event_cooldown;
 mod feign_death;
 mod force_reaction;
 mod force_weather;
@@ -43,6 +44,7 @@ pub struct AuraRemovalCxLikeCpp<'a> {
     serverside_spell_store: Option<&'a std::sync::Arc<wow_data::ServersideSpellStoreLikeCpp>>,
     spell_aura_options_store: Option<&'a wow_data::SpellAuraOptionsStore>,
     spell_misc_store: Option<&'a wow_data::SpellMiscStore>,
+    spell_category_store: Option<&'a wow_data::SpellCategoryStore>,
     spell_class_options_store: Option<&'a wow_data::SpellClassOptionsStore>,
     spell_duration_store: Option<&'a wow_data::SpellDurationStore>,
     spell_proc_store: Option<&'a wow_data::SpellProcStoreLikeCpp>,

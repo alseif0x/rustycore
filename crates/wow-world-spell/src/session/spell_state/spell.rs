@@ -15,15 +15,18 @@ impl crate::SessionSpellState {
         let Ok(manager) = manager.lock() else {
             return None;
         };
-        let caster_combat_reach = hub
+        let (caster_combat_reach, caster_phase_shift) = hub
             .core
             .player_handle_like_cpp
             .and_then(|handle| {
                 manager.with_player_like_cpp(handle, |player| {
-                    player.unit().data().combat_reach.max(0.0)
+                    (
+                        player.unit().data().combat_reach.max(0.0),
+                        player.unit().world().phase_shift().clone(),
+                    )
                 })
             })
-            .unwrap_or(0.0);
+            .unwrap_or_else(|| (0.0, wow_entities::PhaseShift::default()));
         let managed = manager.find_map(player_map_key.map_id, player_map_key.instance_id)?;
         let map = managed.map();
         let nearby = map.nearby_cell_guids_like_cpp(
@@ -36,9 +39,12 @@ impl crate::SessionSpellState {
                 continue;
             };
             let world = gameobject.world();
-            // C++ `GameObjectFocusCheck` (`GridNotifiers.h:703-710`): requires
-            // matching `GetSpellFocusType()`, `isSpawned()`, and `IsWithinDist(caster, dist)`.
-            if !world.object().is_in_world() || !gameobject.is_spawned_like_cpp() {
+            // C++ `GameObjectFocusCheck` (`GridNotifiers.h:703-710`, `GridNotifiersImpl.h:208-226`):
+            // requires matching `GetSpellFocusType()`, `isSpawned()`, `InSamePhase`, and `IsWithinDist`.
+            if !world.object().is_in_world()
+                || !gameobject.is_spawned_like_cpp()
+                || !caster_phase_shift.can_see(world.phase_shift())
+            {
                 continue;
             }
             let Some(source) = gameobject.represented_spell_focus_use_source_like_cpp() else {

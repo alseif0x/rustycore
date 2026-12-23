@@ -763,6 +763,7 @@ fn p2_168_creature_aggro_addon_visibility_auras_and_stealth_alert_aggro_cap() {
             player_damage_immunity_mask: 0,
             player_has_confuse_aura: false,
             player_has_breakable_stun_aura: false,
+            player_vehicle_guid: None,
         };
         c.player_gray_level = level.saturating_sub(10);
         c
