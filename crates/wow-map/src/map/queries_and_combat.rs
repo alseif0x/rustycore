@@ -860,6 +860,15 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
             .collect()
     }
 
+    pub fn typed_pet_guids_like_cpp(&self) -> Vec<ObjectGuid> {
+        self.entity_world
+            .iter()
+            .filter_map(|(guid, record)| {
+                (record.kind() == AccessorObjectKind::Pet).then_some(*guid)
+            })
+            .collect()
+    }
+
     pub fn get_dynamic_object(&self, guid: ObjectGuid) -> Option<&WorldObject> {
         self.map_object_by_kind(guid, &[AccessorObjectKind::DynamicObject])
     }

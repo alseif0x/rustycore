@@ -125,17 +125,25 @@ pub fn apply_reputation_effect_like_cpp<H: SocialSessionHostLikeCpp>(
     outcome.applied
 }
 
-/// C++ `Spell::EffectForceDeselect`.
-///
-/// Represented boundary: packet construction and effect evidence only.
-/// C++ delivers `SMSG_BREAK_TARGET` and `SMSG_CLEAR_TARGET` to hostile
-/// visible clients around the caster, then stops attacker pets without
-/// threat lists. The hostile visible-set fanout and attacker traversal are
-/// deferred to the live visibility/combat runtime.
+/// C++ `Spell::EffectForceDeselect` (`SpellEffects.cpp:3722-3755`):
+/// delivers `SMSG_BREAK_TARGET` + `SMSG_CLEAR_TARGET` on `CONNECTION_TYPE_INSTANCE`
+/// strictly outside `MapManager` to nearby same-phase hostile players with
+/// `HaveAtClient(caster)`, and stops attacking non-threat-list units (pets/charmed
+/// attackers targeting the caster).
 pub fn apply_force_deselect_effect_like_cpp<H: SocialSessionHostLikeCpp>(host: &mut H) -> bool {
     let Some(caster_guid) = host.player_guid() else {
         return false;
     };
+    let faction_templates = host
+        .hub_ref()
+        .catalogs
+        .faction_template_store()
+        .map(Arc::clone);
+    let live_outcome = wow_world_core::session::execute_force_deselect_on_canonical_map_like_cpp(
+        host.core(),
+        caster_guid,
+        faction_templates.as_deref(),
+    );
 
     #[cfg(any(test, feature = "test-fixtures"))]
     if let Some(social) = host.social_limits_for_test_like_cpp() {
@@ -150,16 +158,19 @@ pub fn apply_force_deselect_effect_like_cpp<H: SocialSessionHostLikeCpp>(host: &
         social.record_represented_force_deselect_for_test_like_cpp(
             crate::RepresentedForceDeselectLikeCpp {
                 caster_guid,
-                visibility_range_yards: DEFAULT_VISIBILITY_DISTANCE_YARDS_LIKE_CPP,
+                visibility_range_yards: live_outcome.map_or(
+                    DEFAULT_VISIBILITY_DISTANCE_YARDS_LIKE_CPP,
+                    |o| o.visibility_range_yards,
+                ),
                 break_target_packet_bytes,
                 clear_target_packet_bytes,
-                hostile_visible_fanout_unrepresented: true,
-                attacker_pet_attack_stop_unrepresented: true,
+                hostile_visible_fanout_unrepresented: live_outcome.is_none(),
+                attacker_pet_attack_stop_unrepresented: live_outcome.is_none(),
             },
         );
     }
     #[cfg(not(any(test, feature = "test-fixtures")))]
-    let _ = caster_guid;
+    let _ = live_outcome;
     true
 }
 

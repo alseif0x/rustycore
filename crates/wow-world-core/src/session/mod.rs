@@ -70,6 +70,9 @@ pub use canonical_access::{
     apply_battleground_leave_encounter_cleanup_like_cpp, apply_player_stat_computation,
     looted_corpse_decay_secs_like_cpp, trigger_delayed_scenes_for_core_like_cpp,
 };
+pub use canonical_access::{
+    ForceDeselectRuntimeOutcomeLikeCpp, execute_force_deselect_on_canonical_map_like_cpp,
+};
 pub use canonical_access::AllocatedSceneDeliveryLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use canonical_access::{CoreXPGainFixtureRefsLikeCpp, PlayerConditionFixtureRefsLikeCpp};

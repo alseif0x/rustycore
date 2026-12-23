@@ -115,6 +115,12 @@ impl SessionCatalogs {
         self.factions.store.as_ref()
     }
 
+    pub fn faction_template_store(
+        &self,
+    ) -> Option<&Arc<wow_data::progression_rewards::FactionTemplateStore>> {
+        self.factions.template_store.as_ref()
+    }
+
     pub fn mount_store(&self) -> Option<&Arc<MountStore>> {
         self.mount_store.as_ref()
     }

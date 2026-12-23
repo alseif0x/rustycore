@@ -65,6 +65,7 @@ use wow_world_entities::creature_spell_metadata::{
     creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp,
     creature_ai_spell_initial_cooldown_like_cpp, creature_ai_spell_is_combat_forbidden_like_cpp,
     creature_ai_spell_repeat_cooldown_like_cpp, creature_ai_spell_target_like_cpp,
+    creature_ai_spells_difficulty_metadata_unrepresented_like_cpp,
 };
 use wow_world_entities::creature_spell_planning::{
     CreatureAiSpellRepresentationRejectionLikeCpp, CreatureSpellCastPlanLikeCpp,
@@ -76,10 +77,11 @@ use wow_world_entities::creature_spell_planning::{
     creature_spell_take_power_like_cpp,
 };
 use wow_world_entities::creature_spell_publication::{
+    CreatureSpellHitInputLikeCpp, CreatureSpellHitProfileLikeCpp,
     append_committed_creature_spell_packets_like_cpp, append_creature_spell_go_packet_like_cpp,
     append_creature_spell_interrupted_packets_like_cpp, append_creature_spell_start_packet_like_cpp,
-    creature_spell_cast_log_data_with_costs_like_cpp,
-    represented_creature_spell_hit_profile_like_cpp, resolve_creature_spell_hit_profile_like_cpp,
+    creature_spell_cast_log_data_with_costs_like_cpp, evaluate_creature_spell_hit_profile_like_cpp,
+    resolve_creature_spell_hit_profile_like_cpp,
 };
 use wow_world_spell::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp;
 

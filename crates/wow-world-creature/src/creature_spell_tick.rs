@@ -328,11 +328,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
 
             match ai_kind {
                 CreatureAiKindLikeCpp::CombatAI => {
-                    if difficulty_id != 0 && spells.iter().any(|spell_id| *spell_id != 0) {
-                        // Effects/range/cooldowns have difficulty-aware stores,
-                        // but cast time, focus and SpellPower rows are still
-                        // hydrated only from difficulty 0. Do not claim a
-                        // successful active-difficulty cast from mixed metadata.
+                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(&spells, difficulty_id, config) {
                         outcome.spell_effects_unrepresented += 1;
                         continue;
                     }
@@ -881,9 +877,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                     }
                 }
                 CreatureAiKindLikeCpp::TurretAI => {
-                    if difficulty_id != 0 && spells[0] != 0 {
-                        // See the CombatAI gate above: TurretAI has the same
-                        // unhydrated difficulty-specific cast metadata.
+                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(&spells[..1], difficulty_id, config) {
                         outcome.spell_effects_unrepresented += 1;
                         continue;
                     }

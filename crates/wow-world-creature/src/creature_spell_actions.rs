@@ -202,7 +202,7 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
                             );
                         }
                     }
-                    CreatureSpellTargetHitResultLikeCpp::Miss => outcome.spell_misses += 1,
+                    _ => outcome.spell_misses += 1,
                 }
             }
             CreatureSpellCastValidationResultLikeCpp::StartedNonInstant => {

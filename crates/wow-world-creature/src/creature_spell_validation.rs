@@ -7,6 +7,101 @@
 use super::*;
 use wow_world_entities::creature_spell_admission::CanonicalCreatureSpellCastersLikeCpp;
 
+/// Build the live C++ 3.4.3 `WorldObject::SpellHitResult` profile for a canonical
+/// `(caster, victim)` pair (`Object.cpp:2527-2670`, `Unit.cpp:2500-2637`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_creature_spell_hit_profile_for_live_pair_like_cpp(
+    caster: &wow_entities::Creature,
+    victim: &wow_entities::Player,
+    spell_id: i32,
+    difficulty_id: u8,
+    effective_attributes: Option<[u32; 15]>,
+    caster_hit_aura_sources_are_empty: bool,
+    caster_has_no_owner_or_charmer: bool,
+    config: &CreatureAggroConfigLikeCpp,
+) -> Option<CreatureSpellHitProfileLikeCpp> {
+    let spell_store = config.spell_store.as_ref()?;
+    let base_spell = spell_store.get(spell_id)?;
+    let spell = creature_ai_effective_spell_info_like_cpp(base_spell, difficulty_id, config);
+    let metadata = spell_store.hit_metadata_for_difficulty_like_cpp(
+        spell_id,
+        difficulty_id,
+        config.difficulty_store.as_deref(),
+    )?;
+    let attributes = effective_attributes?;
+    let active_effects: Vec<&wow_data::SpellEffectInfo> = spell
+        .effects()
+        .iter()
+        .filter(|effect| {
+            effect.effect != 0
+                && !wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(effect.effect)
+        })
+        .collect();
+    let active_effect_indices: Vec<u32> = active_effects.iter().map(|e| e.effect_index).collect();
+    let has_only_damage_effects = !active_effects.is_empty()
+        && active_effects.iter().all(|e| {
+            matches!(
+                e.effect,
+                wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_ENVIRONMENTAL_DAMAGE
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG
+            )
+        });
+    let victim_auras = &victim.unit().subsystems().auras;
+    let victim_hit_authority_represented =
+        victim_auras.has_represented_spell_hit_aura_authority_like_cpp();
+    let target_has_no_vehicle_kit = victim.unit().subsystems().vehicle.kit.is_none();
+    if !caster_hit_aura_sources_are_empty
+        || !caster_has_no_owner_or_charmer
+        || !victim_hit_authority_represented
+        || !target_has_no_vehicle_kit
+    {
+        return None;
+    }
+    let school_mask = u32::from(metadata.school_mask.max(1));
+    let stats = victim.effective_combat_stats_like_cpp();
+    let victim_unit = victim.unit();
+    let victim_in_front =
+        victim_unit
+            .world()
+            .has_in_arc(std::f32::consts::PI, caster.unit().world(), 2.0);
+    let victim_is_casting = victim_unit
+        .current_spell(wow_entities::CurrentSpellSlot::Generic)
+        .is_some()
+        || victim_unit
+            .current_spell(wow_entities::CurrentSpellSlot::Channeled)
+            .is_some();
+    let victim_is_controlled = victim_unit.has_unit_state(
+        UnitState::STUNNED.bits() | UnitState::CONFUSED.bits() | UnitState::FLEEING.bits(),
+    ) || victim_unit.subsystems().control.charmer_guid.is_some();
+    let hit_input = CreatureSpellHitInputLikeCpp {
+        metadata: &metadata,
+        active_effect_indices: &active_effect_indices,
+        attributes,
+        has_only_damage_effects,
+        self_cast: false,
+        caster_level: caster.unit().data().level,
+        victim_level: victim_unit.data().level,
+        victim_is_player: true,
+        victim_is_alive: victim_unit.is_alive(),
+        victim_in_front,
+        victim_is_casting,
+        victim_is_controlled,
+        victim_ignore_hit_direction: victim_auras.has_aura_type_like_cpp(288),
+        victim_school_immunity_mask: victim_auras.aura_school_mask_like_cpp(39),
+        victim_damage_immunity_mask: victim_auras.aura_school_mask_like_cpp(40),
+        victim_reflect_chance_pct: victim_auras.spell_reflect_chance_like_cpp(school_mask),
+        victim_deflect_spells_pct: victim_auras.total_aura_modifier_like_cpp(287),
+        victim_dodge_pct: stats.dodge_pct,
+        victim_parry_pct: stats.parry_pct,
+        victim_block_pct: stats.block_pct,
+    };
+    evaluate_creature_spell_hit_profile_like_cpp(&hit_input)
+}
+
 /// Run one caster operation for `command`; `None` when the caster is gone.
 fn with_command_caster_mut_like_cpp<R>(
     manager: &mut wow_map::MapManager,
@@ -270,9 +365,11 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 .and_then(|store| store.get(command.spell_id))
             {
                 Some(spell) => {
+                    let effective_spell =
+                        creature_ai_effective_spell_info_like_cpp(spell, difficulty_id, config);
                     match creature_calc_spell_power_costs_like_cpp(
                         caster,
-                        spell,
+                        &effective_spell,
                         difficulty_id,
                         config,
                     ) {
@@ -378,55 +475,21 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
             }
 
             let represented_cast = (|| {
-                let spell_store = config.spell_store.as_ref()?;
-                let spell = spell_store.get(command.spell_id)?;
-                let metadata = spell_store.hit_metadata_for_difficulty_like_cpp(
+                let hit_profile = build_creature_spell_hit_profile_for_live_pair_like_cpp(
+                    caster,
+                    victim,
                     command.spell_id,
                     difficulty_id,
-                    config.difficulty_store.as_deref(),
+                    effective_attributes,
+                    caster_hit_aura_sources_are_empty,
+                    caster_has_no_owner_or_charmer,
+                    config,
                 )?;
-                let attributes = effective_attributes?;
-                let active_effect_indices: Vec<u32> = spell
-                    .effects()
-                    .iter()
-                    .filter(|effect| {
-                        effect.effect != 0
-                            && !wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(
-                                effect.effect,
-                            )
-                    })
-                    .map(|effect| effect.effect_index)
-                    .collect();
-                let victim_hit_aura_sources_are_hit_inert = victim
+                let can_build_log_data = caster
                     .unit()
                     .subsystems()
                     .auras
-                    .has_complete_spell_hit_inert_aura_authority_like_cpp();
-                let target_has_no_vehicle_kit = victim.unit().subsystems().vehicle.kit.is_none();
-                let caster_is_behind_player = !victim.unit().world().has_in_arc(
-                    std::f32::consts::PI,
-                    caster.unit().world(),
-                    2.0,
-                );
-                if !caster_hit_aura_sources_are_empty
-                    || !caster_has_no_owner_or_charmer
-                    || !victim_hit_aura_sources_are_hit_inert
-                    || !target_has_no_vehicle_kit
-                    || !caster_is_behind_player
-                {
-                    return None;
-                }
-                let hit_profile = represented_creature_spell_hit_profile_like_cpp(
-                    &metadata,
-                    &active_effect_indices,
-                    attributes,
-                )?;
-                let can_build_log_data = difficulty_id == 0
-                    && caster
-                        .unit()
-                        .subsystems()
-                        .auras
-                        .has_complete_spell_cast_log_aura_authority_like_cpp();
+                    .has_complete_spell_cast_log_aura_authority_like_cpp();
                 Some((hit_profile, can_build_log_data))
             })();
             let (hit_profile, can_build_log_data) =
@@ -526,19 +589,23 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         }
         return CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented;
     };
-    let Some(roll) = with_command_caster_mut_like_cpp(
-        manager,
-        casters,
-        command,
-        wow_entities::Creature::random_creature_spell_hit_roll_like_cpp,
-    ) else {
-        return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
+    let roll = if hit_profile.requires_roll_like_cpp() {
+        let Some(roll) = with_command_caster_mut_like_cpp(
+            manager,
+            casters,
+            command,
+            wow_entities::Creature::random_creature_spell_hit_roll_like_cpp,
+        ) else {
+            return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
+        };
+        let Some(roll) = roll else {
+            return CreatureSpellCastValidationResultLikeCpp::RuntimeRngAuthorityRejected;
+        };
+        Some(roll)
+    } else {
+        None
     };
-    let Some(roll) = roll else {
-        return CreatureSpellCastValidationResultLikeCpp::RuntimeRngAuthorityRejected;
-    };
-    let Some(hit_result) = resolve_creature_spell_hit_profile_like_cpp(hit_profile, Some(roll))
-    else {
+    let Some(hit_result) = resolve_creature_spell_hit_profile_like_cpp(hit_profile, roll) else {
         let _ = with_command_caster_mut_like_cpp(
             manager,
             casters,
@@ -547,6 +614,34 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         );
         return CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented;
     };
+    if hit_profile.reflected_by_aura_like_cpp()
+        && matches!(
+            hit_result,
+            CreatureSpellTargetHitResultLikeCpp::Reflect
+                | CreatureSpellTargetHitResultLikeCpp::Deflect
+        )
+    {
+        let school_mask = config
+            .spell_store
+            .as_ref()
+            .and_then(|store| {
+                store.hit_metadata_for_difficulty_like_cpp(
+                    command.spell_id,
+                    difficulty_id,
+                    config.difficulty_store.as_deref(),
+                )
+            })
+            .map_or(1_u32, |m| u32::from(m.school_mask.max(1)));
+        if let Some(managed) = manager.find_map_mut(u32::from(command.map_id), command.instance_id)
+            && let Some(victim) = managed.map_mut().get_typed_player_mut(command.target_guid)
+        {
+            let _ = victim
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .consume_one_spell_reflect_charge_like_cpp(school_mask);
+        }
+    }
     // C++ `Spell::cast`: `TakePower()` (`Spell.cpp:3819`) deducts power BEFORE
     // `SendSpellCooldown()` (`3831`) and `SendSpellGo()` (`3843`), so
     // `SpellCastLogData::Initialize` observes post-deduction power amounts.

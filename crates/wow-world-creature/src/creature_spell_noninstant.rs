@@ -445,24 +445,31 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                 .as_ref()
                 .and_then(|store| store.get(pending.spell_id))
             {
-                Some(spell) => match creature_calc_spell_power_costs_like_cpp(
-                    caster,
-                    spell,
-                    pending.difficulty_id,
-                    config,
-                ) {
-                    Ok(costs) => {
-                        if !creature_spell_check_power_like_cpp(caster, &costs) {
-                            return Err(CreatureSpellCastValidationResultLikeCpp::PowerRejected);
+                Some(spell) => {
+                    let effective_spell = creature_ai_effective_spell_info_like_cpp(
+                        spell,
+                        pending.difficulty_id,
+                        config,
+                    );
+                    match creature_calc_spell_power_costs_like_cpp(
+                        caster,
+                        &effective_spell,
+                        pending.difficulty_id,
+                        config,
+                    ) {
+                        Ok(costs) => {
+                            if !creature_spell_check_power_like_cpp(caster, &costs) {
+                                return Err(CreatureSpellCastValidationResultLikeCpp::PowerRejected);
+                            }
+                            costs
                         }
-                        costs
+                        Err(()) => {
+                            return Err(
+                                CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented,
+                            );
+                        }
                     }
-                    Err(()) => {
-                        return Err(
-                            CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented,
-                        );
-                    }
-                },
+                }
                 None => Vec::new(),
             };
 
@@ -537,26 +544,7 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                 return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
             }
 
-            let hit_profile = (|| {
-                let spell_store = config.spell_store.as_ref()?;
-                let spell = spell_store.get(pending.spell_id)?;
-                let metadata = spell_store.hit_metadata_for_difficulty_like_cpp(
-                    pending.spell_id,
-                    pending.difficulty_id,
-                    config.difficulty_store.as_deref(),
-                )?;
-                let attributes = effective_attributes?;
-                let active_effect_indices: Vec<u32> = spell
-                    .effects()
-                    .iter()
-                    .filter(|e| {
-                        e.effect != 0
-                            && !wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(
-                                e.effect,
-                            )
-                    })
-                    .map(|e| e.effect_index)
-                    .collect();
+            let hit_profile = {
                 let control = &caster.unit().subsystems().control;
                 let caster_uncontrolled = control.owner_guid.is_none()
                     && control.charmer_guid.is_none()
@@ -567,31 +555,17 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                     .subsystems()
                     .auras
                     .has_complete_spell_hit_inert_aura_authority_like_cpp();
-                let victim_inert = victim
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .has_complete_spell_hit_inert_aura_authority_like_cpp();
-                let target_no_vehicle = victim.unit().subsystems().vehicle.kit.is_none();
-                let caster_behind = !victim.unit().world().has_in_arc(
-                    std::f32::consts::PI,
-                    caster.unit().world(),
-                    2.0,
-                );
-                if !caster_inert
-                    || !caster_uncontrolled
-                    || !victim_inert
-                    || !target_no_vehicle
-                    || !caster_behind
-                {
-                    return None;
-                }
-                represented_creature_spell_hit_profile_like_cpp(
-                    &metadata,
-                    &active_effect_indices,
-                    attributes,
+                creature_spell_validation::build_creature_spell_hit_profile_for_live_pair_like_cpp(
+                    caster,
+                    victim,
+                    pending.spell_id,
+                    pending.difficulty_id,
+                    effective_attributes,
+                    caster_inert,
+                    caster_uncontrolled,
+                    config,
                 )
-            })();
+            };
 
             Ok((hit_profile, computed_power_costs, effective_attributes))
         })
@@ -686,21 +660,25 @@ fn complete_due_creature_noninstant_cast_like_cpp(
         return;
     };
 
-    let roll = casters
-        .with_spell_caster_mut_like_cpp(
-            manager,
-            map_id,
-            instance_id,
-            caster_guid,
-            wow_entities::Creature::random_creature_spell_hit_roll_like_cpp,
-        )
-        .flatten();
-    let Some(roll) = roll else {
-        outcome.runtime_rng_authority_rejections += 1;
-        return;
+    let roll = if hit_profile.requires_roll_like_cpp() {
+        let roll = casters
+            .with_spell_caster_mut_like_cpp(
+                manager,
+                map_id,
+                instance_id,
+                caster_guid,
+                wow_entities::Creature::random_creature_spell_hit_roll_like_cpp,
+            )
+            .flatten();
+        let Some(roll) = roll else {
+            outcome.runtime_rng_authority_rejections += 1;
+            return;
+        };
+        Some(roll)
+    } else {
+        None
     };
-    let Some(hit_result) = resolve_creature_spell_hit_profile_like_cpp(hit_profile, Some(roll))
-    else {
+    let Some(hit_result) = resolve_creature_spell_hit_profile_like_cpp(hit_profile, roll) else {
         let _ = casters.with_spell_caster_mut_like_cpp(
             manager,
             map_id,
@@ -711,6 +689,34 @@ fn complete_due_creature_noninstant_cast_like_cpp(
         outcome.spell_hit_results_unrepresented += 1;
         return;
     };
+    if hit_profile.reflected_by_aura_like_cpp()
+        && matches!(
+            hit_result,
+            CreatureSpellTargetHitResultLikeCpp::Reflect
+                | CreatureSpellTargetHitResultLikeCpp::Deflect
+        )
+    {
+        let school_mask = config
+            .spell_store
+            .as_ref()
+            .and_then(|store| {
+                store.hit_metadata_for_difficulty_like_cpp(
+                    pending.spell_id,
+                    pending.difficulty_id,
+                    config.difficulty_store.as_deref(),
+                )
+            })
+            .map_or(1_u32, |m| u32::from(m.school_mask.max(1)));
+        if let Some(managed) = manager.find_map_mut(u32::from(map_id), instance_id)
+            && let Some(victim) = managed.map_mut().get_typed_player_mut(pending.target_guid)
+        {
+            let _ = victim
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .consume_one_spell_reflect_charge_like_cpp(school_mask);
+        }
+    }
 
     // C++ `Spell::_cast`: `TakePower()` (`Spell.cpp:3819`) before `SendSpellCooldown()` (`3831`)
     // and `SendSpellGo()` (`3843`).
@@ -791,7 +797,7 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                 wow_entities::Creature::invalidate_runtime_rng_authority_like_cpp,
             );
         }
-        CreatureSpellTargetHitResultLikeCpp::Miss => {
+        _ => {
             outcome.spell_misses += 1;
         }
     }
