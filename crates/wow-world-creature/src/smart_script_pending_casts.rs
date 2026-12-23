@@ -275,6 +275,34 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
     difficulty_store: Option<&DifficultyStore>,
     now_ms: u64,
 ) -> Vec<SmartScriptExecutedCastLikeCpp> {
+    execute_smart_pending_casts_with_targeting_like_cpp(
+        map_guard,
+        pending_casts,
+        spell_store,
+        spell_duration_store,
+        difficulty_store,
+        None,
+        None,
+        None,
+        now_ms,
+    )
+}
+
+/// Full targeting sibling of [`execute_smart_pending_casts_at_ms_like_cpp`] supporting
+/// DB2 `SpellRadiusStore`, `SpellTargetRestrictionsStore`, and `FactionTemplateStore`
+/// for creature/boss AoE and cone casts (`Spell.cpp:1287-1469`).
+#[allow(clippy::too_many_arguments)]
+pub fn execute_smart_pending_casts_with_targeting_like_cpp(
+    map_guard: &mut MapManager,
+    pending_casts: &[SmartScriptPendingCastLikeCpp],
+    spell_store: Option<&SpellStore>,
+    spell_duration_store: Option<&SpellDurationStore>,
+    difficulty_store: Option<&DifficultyStore>,
+    spell_radius_store: Option<&wow_data::SpellRadiusStore>,
+    spell_target_restrictions_store: Option<&wow_data::SpellTargetRestrictionsStore>,
+    faction_template_store: Option<&wow_data::progression_rewards::FactionTemplateStore>,
+    now_ms: u64,
+) -> Vec<SmartScriptExecutedCastLikeCpp> {
     let mut executed = Vec::new();
     for cast in pending_casts {
         if cast.spell_id == 0 {
@@ -485,6 +513,28 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                 difficulty_store,
             )
         };
+        let cast_id = next_smart_cast_guid_like_cpp(
+            cast.caster_guid.realm_id(),
+            cast.map_id,
+            cast.spell_id as i32,
+        );
+        let resolved_targets =
+            crate::creature_spell_area_targets::resolve_creature_smart_cast_targets_like_cpp(
+                map_entry.map(),
+                cast.caster_guid,
+                caster_position,
+                target_guid,
+                spell_info,
+                cast.spell_id,
+                map_difficulty_id,
+                spell_store,
+                difficulty_store,
+                spell_radius_store,
+                spell_target_restrictions_store,
+                faction_template_store,
+            );
+        let caster_level_u8 = caster_level.clamp(1, u16::from(u8::MAX)) as u8;
+        for target_guid in resolved_targets {
         let aura_is_positive = if let Some(info) = spell_info {
             target_guid == cast.caster_guid
                 || (damage_amt == 0
@@ -492,12 +542,6 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
         } else {
             target_guid == cast.caster_guid || (damage_amt == 0 && heal_amt > 0)
         };
-        let cast_id = next_smart_cast_guid_like_cpp(
-            cast.caster_guid.realm_id(),
-            cast.map_id,
-            cast.spell_id as i32,
-        );
-        let caster_level_u8 = caster_level.clamp(1, u16::from(u8::MAX)) as u8;
         let is_hostile_external = target_guid != cast.caster_guid
             && (damage_amt > 0 || (!aura_effects.is_empty() && !aura_is_positive));
 
@@ -801,15 +845,16 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
             },
             heal_overheal: heal_amt.saturating_sub(heal_applied),
             caster_position,
-            caster_phase,
+            caster_phase: caster_phase.clone(),
             cast_time_ms,
             visibility_range,
             map_difficulty_id,
-            caster_log_data,
+            caster_log_data: caster_log_data.clone(),
             target_log_data,
             applied_aura,
-            triggered_spell_script_effects,
+            triggered_spell_script_effects: triggered_spell_script_effects.clone(),
         });
+        }
     }
     executed
 }

@@ -95,12 +95,48 @@ pub(super) async fn apply_weapon_damage_effects_like_cpp<H: SpellExecutionHostLi
     spell_info: &wow_data::SpellInfo,
     spell_id: i32,
     direct_effect_index: u32,
+    direct_effect_bonus_coefficient_from_ap: f32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    cast_id: ObjectGuid,
+    spell_visual_id: u32,
+    metadata: SpellCastMetadata,
+) -> Result<u32, &'static str> {
+    apply_weapon_damage_effects_scaled_like_cpp(
+        host,
+        item_guid_generator,
+        spell_info,
+        spell_id,
+        direct_effect_index,
+        direct_effect_bonus_coefficient_from_ap,
+        caster_guid,
+        target_guid,
+        cast_id,
+        spell_visual_id,
+        metadata,
+        1.0,
+        1,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    spell_info: &wow_data::SpellInfo,
+    spell_id: i32,
+    direct_effect_index: u32,
     _direct_effect_bonus_coefficient_from_ap: f32,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
     cast_id: ObjectGuid,
     spell_visual_id: u32,
     metadata: SpellCastMetadata,
+    chain_multiplier: f32,
+    target_count: usize,
+    apply_aoe_cap: bool,
 ) -> Result<u32, &'static str> {
     if target_guid.is_empty() {
         return Ok(0);
@@ -230,6 +266,12 @@ pub(super) async fn apply_weapon_damage_effects_like_cpp<H: SpellExecutionHostLi
         is_ranged,
         speed_sec,
         damage_amount,
+    );
+    damage_amount = super::area_targets::scale_multi_target_amount_like_cpp(
+        damage_amount,
+        chain_multiplier,
+        target_count,
+        apply_aoe_cap,
     );
 
     if damage_amount > 0 {

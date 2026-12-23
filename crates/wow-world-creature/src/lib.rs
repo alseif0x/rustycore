@@ -115,6 +115,7 @@ mod creature_melee_tick;
 mod creature_movement_tick;
 mod creature_phase_store;
 mod creature_spell_actions;
+mod creature_spell_area_targets;
 mod creature_spell_effects;
 mod creature_spell_noninstant;
 mod creature_spell_tick;
@@ -198,7 +199,7 @@ pub use smart_script_world_effects::load_creature_waypoint_path_like_cpp;
 pub use smart_script_pending_casts::{
     SmartScriptAppliedAuraLikeCpp, SmartScriptExecutedCastLikeCpp,
     append_executed_smart_cast_deliveries_like_cpp, execute_smart_pending_casts_at_ms_like_cpp,
-    execute_smart_pending_casts_like_cpp,
+    execute_smart_pending_casts_like_cpp, execute_smart_pending_casts_with_targeting_like_cpp,
 };
 pub use smart_script_summon::{
     summon_temporary_creature_like_cpp, summon_temporary_creature_with_type_like_cpp,

@@ -23,6 +23,8 @@ impl SpellStore {
             regular_visual_override_targets: BTreeSet::new(),
             spell_effects_by_difficulty: HashMap::new(),
             spell_effect_item_types_like_cpp: HashMap::new(),
+            spell_effect_radius_index_2_like_cpp: HashMap::new(),
+            spell_effect_chain_amplitude_like_cpp: HashMap::new(),
             spell_misc_attributes: HashMap::new(),
             spell_misc_attributes_by_difficulty: HashMap::new(),
             spell_interrupt_flags: HashMap::new(),

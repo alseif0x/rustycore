@@ -102,6 +102,7 @@ pub(super) struct SpellAuraEffectsContextLikeCpp<'a> {
     pub(super) spell_info: &'a wow_data::SpellInfo,
     pub(super) spell_difficulty_id: u8,
     pub(super) spell_visual_id: u32,
+    pub(super) resolved_multi_targets: &'a super::area_targets::ResolvedMultiTargetsLikeCpp,
 }
 
 pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
@@ -120,7 +121,29 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         spell_info,
         spell_difficulty_id,
         spell_visual_id,
+        resolved_multi_targets,
     } = ctx;
+    if resolved_multi_targets.has_multi_target_effects
+        && !player_resurrection_sickness
+        && !server_triggered_player_ghost_wisp
+        && spell_info.effects().iter().any(|e| {
+            e.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                && resolved_multi_targets.effect_is_multi_target(e.effect_index)
+        })
+    {
+        return apply_multi_target_spell_auras_like_cpp(
+            host,
+            spell_id,
+            cast_id,
+            metadata,
+            player_guid,
+            caster_guid,
+            spell_info,
+            spell_difficulty_id,
+            spell_visual_id,
+            resolved_multi_targets,
+        );
+    }
     if !spell_info.effects().is_empty() {
         let apply_aura_rows_like_cpp = spell_info
             .effects()
@@ -804,4 +827,106 @@ fn sync_mixed_explicit_player_aura_side_effects_like_cpp<H: SpellExecutionHostLi
         host.hub_mut()
             .recompute_represented_flight_speed_rate_like_cpp();
     }
+}
+
+/// Apply `SPELL_EFFECT_APPLY_AURA` across all resolved multi-target units
+/// (AoE debuffs/slows/roots, party/raid buffs like Power Word: Fortitude /
+/// Arcane Brilliance, cone slows like Cone of Cold, etc.).
+#[allow(clippy::too_many_arguments)]
+fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+    cast_id: ObjectGuid,
+    metadata: SpellCastMetadata,
+    player_guid: ObjectGuid,
+    caster_guid: ObjectGuid,
+    spell_info: &wow_data::SpellInfo,
+    spell_difficulty_id: u8,
+    spell_visual_id: u32,
+    resolved_multi_targets: &super::area_targets::ResolvedMultiTargetsLikeCpp,
+) -> Result<(), &'static str> {
+    use std::collections::BTreeMap;
+
+    let aura_caster_guid =
+        resolve_original_aura_caster_guid(host, caster_guid, metadata.original_caster_guid)
+            .unwrap_or(caster_guid);
+    let mut target_masks: BTreeMap<[u8; 16], (ObjectGuid, u32)> = BTreeMap::new();
+    for effect in spell_info.effects().iter().filter(|e| {
+        e.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA
+            && e.effect_index < 32
+    }) {
+        let bit = 1u32 << effect.effect_index;
+        let targets = resolved_multi_targets.targets_for_effect(effect.effect_index, player_guid);
+        for t in targets {
+            let entry = target_masks
+                .entry(t.guid.to_raw_bytes())
+                .or_insert((t.guid, 0));
+            entry.1 |= bit;
+        }
+    }
+    if target_masks.is_empty() {
+        return Ok(());
+    }
+
+    let duration_ms = resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
+    let provenance = wow_entities::AuraCastProvenanceLikeCpp {
+        cast_id,
+        spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
+        caster_level: None,
+    };
+    let player_aura_flags = {
+        let hub = host.hub_ref();
+        let attrs = hub.catalogs.spell_store().and_then(|store| {
+            store.misc_attributes_for_difficulty_like_cpp(
+                spell_id,
+                spell_difficulty_id,
+                hub.catalogs.difficulty_store().map(AsRef::as_ref),
+            )
+        });
+        crate::aura_session::single_effect_player_aura_flags_like_cpp(
+            spell_info,
+            attrs,
+            aura_caster_guid == player_guid,
+        )
+    };
+
+    for (_, (target_guid, effect_mask)) in target_masks {
+        if effect_mask == 0 {
+            continue;
+        }
+        if target_guid == player_guid {
+            host.apply_aura_with_effect_mask_and_provenance_like_cpp(
+                spell_id,
+                aura_caster_guid,
+                duration_ms,
+                player_aura_flags,
+                effect_mask,
+                provenance,
+                true,
+            )?;
+            crate::sync_player_cc_unit_flags_like_cpp(host);
+        } else if target_guid.is_creature() {
+            host.apply_creature_aura_with_provenance_like_cpp(
+                spell_id,
+                aura_caster_guid,
+                target_guid,
+                effect_mask,
+                duration_ms,
+                provenance,
+            )?;
+            crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
+        } else if target_guid.is_player() {
+            let _ = super::area_aura_tick::apply_remote_player_area_aura_like_cpp(
+                host,
+                target_guid,
+                spell_id,
+                spell_difficulty_id,
+                aura_caster_guid,
+                duration_ms,
+                player_aura_flags,
+                effect_mask,
+            );
+        }
+    }
+    Ok(())
 }

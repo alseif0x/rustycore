@@ -203,11 +203,26 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         represented_focus_object,
         selected_full_server_aura,
     );
-    let hit_targets = super::target_resolution::spell_go_hit_targets_like_cpp(
-        &spell_info,
-        &target_data,
-        target_guid,
-    );
+    let resolved_multi_targets =
+        super::area_targets::resolve_multi_target_spell_unit_targets_like_cpp(
+            host,
+            &spell_info,
+            spell_id,
+            spell_difficulty_id,
+            caster_guid,
+            target_guid,
+            &target_data,
+            &effect_target_data_like_cpp,
+        );
+    let hit_targets = if resolved_multi_targets.has_multi_target_effects {
+        resolved_multi_targets.hit_targets.clone()
+    } else {
+        super::target_resolution::spell_go_hit_targets_like_cpp(
+            &spell_info,
+            &target_data,
+            target_guid,
+        )
+    };
 
     let spell_visual_id = spell_visual.spell_visual_id;
     let mut deferred_server_normal_cast_item_use = false;
@@ -490,6 +505,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                 effect_base_points,
                 spell_difficulty_id,
                 effect_target_data_like_cpp: &effect_target_data_like_cpp,
+                resolved_multi_targets: &resolved_multi_targets,
                 spell_visual_id,
             },
         )
@@ -509,6 +525,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             spell_info: &spell_info,
             spell_difficulty_id,
             spell_visual_id,
+            resolved_multi_targets: &resolved_multi_targets,
         },
     )?;
 
