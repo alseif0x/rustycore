@@ -146,11 +146,15 @@ pub async fn handle_text_emote_with_catalogs_like_cpp<H: SocialSessionHostLikeCp
     host.send_packet(&text_emote);
     host.hub_ref()
         .broadcast_to_movement_set_in_range_like_cpp(text_emote.to_bytes(), text_emote_range);
-    // C++ then resolves `ObjectAccessor::GetUnit(*_player, packet.Target)` for
-    // `CriteriaType::DoEmote` and `CreatureAI::ReceiveEmote`. Rust has no
-    // live chat->criteria/CreatureAI bridge here yet; keep the C++ packet
-    // order, target GUID, and fanout gates above while leaving those
-    // post-broadcast side effects explicit.
+    // C++ `ChatHandler.cpp:721-728`: resolve `packet.Target` on the player's map
+    // and invoke `CreatureAI::ReceiveEmote(_player, packet.EmoteID)`.
+    if msg.target.is_any_type_creature() {
+        wow_world_core::session::dispatch_receive_emote_smart_ai_hook_like_cpp(
+            host.core(),
+            msg.target,
+            text_emote_id,
+        );
+    }
     if emote != EMOTE_ONESHOT_NONE_LIKE_CPP {
         host.remove_auras_with_interrupt_flags_like_cpp(SPELL_AURA_INTERRUPT_FLAG_ANIM_LIKE_CPP, 0);
     }

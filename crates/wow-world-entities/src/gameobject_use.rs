@@ -69,11 +69,25 @@ impl WorldEntitiesState {
         gameobject_guid: ObjectGuid,
         player_guid: ObjectGuid,
     ) -> bool {
-        let handled = self
-            .represented_gameobject_use_states
-            .get(&gameobject_guid)
-            .map(|state| state.report_use_ai_returns_true)
-            .unwrap_or(false);
+        self.record_represented_gameobject_report_use_ai_with_override_like_cpp(
+            gameobject_guid,
+            player_guid,
+            false,
+        )
+    }
+
+    pub fn record_represented_gameobject_report_use_ai_with_override_like_cpp(
+        &mut self,
+        gameobject_guid: ObjectGuid,
+        player_guid: ObjectGuid,
+        ai_handled: bool,
+    ) -> bool {
+        let handled = ai_handled
+            || self
+                .represented_gameobject_use_states
+                .get(&gameobject_guid)
+                .map(|state| state.report_use_ai_returns_true)
+                .unwrap_or(false);
         self.represented_gameobject_use_effects
             .push(RepresentedGameObjectUseEffect::ReportUseAi {
                 gameobject_guid,

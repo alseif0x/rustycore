@@ -26,11 +26,7 @@ use wow_data::{ConditionEntriesByTypeStore, ConditionId};
 use wow_entities::SpellCastMetadata;
 use wow_packet::packets::gossip::{GossipMessage, Hello};
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
-use wow_persistence::{
-    GossipBroadcastTextLocaleRequestLikeCpp, GossipCatalogReadOutcomeLikeCpp,
-    GossipCreatureMenuRequestLikeCpp, GossipMenuCatalogRequestLikeCpp,
-    GossipNpcTextCatalogRequestLikeCpp,
-};
+use wow_persistence::{GossipCatalogReadOutcomeLikeCpp, GossipCreatureMenuRequestLikeCpp};
 use wow_world_entities::{
     CreatureSpawnCatalogsLikeCpp, represented_gameobject_gossip_can_interact_with_like_cpp,
 };
@@ -95,7 +91,7 @@ fn represented_trainer_gossip_option_info_like_cpp() -> wow_entities::PlayerGoss
     }
 }
 
-fn add_represented_trainer_gossip_option_if_missing_like_cpp(
+pub(crate) fn add_represented_trainer_gossip_option_if_missing_like_cpp(
     gossip_options: &mut Vec<wow_packet::packets::gossip::ClientGossipOption>,
     stored_options: &mut Vec<wow_entities::PlayerGossipOptionLikeCpp>,
     npc_flags: u32,
@@ -358,6 +354,24 @@ pub async fn handle_gossip_hello<H: CharacterLoginHostLikeCpp>(host: &mut H, hel
         });
     crate::clear_player_gossip_options_like_cpp(host);
 
+    // C++ `NPCHandler.cpp:237`: `if (!unit->AI()->OnGossipHello(_player))`.
+    let smart_outcome = wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(
+        host.core(),
+        hello.unit,
+        false,
+    );
+    if crate::gossip_smart_ai::apply_smart_gossip_hook_outcome_like_cpp(
+        host,
+        hello.unit,
+        resolved_entry,
+        resolved_npc_flags,
+        smart_outcome,
+    )
+    .await
+    {
+        return;
+    }
+
     if let Some(access) = gossip_access.as_ref() {
         if let Some(msg) = build_gossip_menu(host, access.entry, access.npc_flags, hello.unit).await
         {
@@ -432,7 +446,7 @@ pub async fn handle_gossip_hello<H: CharacterLoginHostLikeCpp>(host: &mut H, hel
     .await;
 }
 
-fn gossip_conditions_meet_like_cpp<H: CharacterLoginHostLikeCpp>(
+pub(crate) fn gossip_conditions_meet_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &mut H,
     condition_store: &ConditionEntriesByTypeStore,
     source_type: ConditionSourceType,
@@ -510,7 +524,7 @@ fn gossip_conditions_meet_like_cpp<H: CharacterLoginHostLikeCpp>(
     )
 }
 
-fn gossip_menu_text_conditions_meet_like_cpp<H: CharacterLoginHostLikeCpp>(
+pub(crate) fn gossip_menu_text_conditions_meet_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &mut H,
     condition_store: &ConditionEntriesByTypeStore,
     menu_id: u32,
@@ -576,9 +590,6 @@ async fn build_gossip_menu_with_empty_policy_like_cpp<H: CharacterLoginHostLikeC
     npc_guid: wow_core::ObjectGuid,
     allow_empty: bool,
 ) -> Option<GossipMessage> {
-    use wow_entities::PlayerGossipOptionLikeCpp as GossipOptionInfo;
-    use wow_packet::packets::gossip::ClientGossipOption;
-
     let catalog = host
         .lifecycle()
         .gossip_catalog_persistence_port_like_cpp()?;
@@ -596,192 +607,17 @@ async fn build_gossip_menu_with_empty_policy_like_cpp<H: CharacterLoginHostLikeC
         _ => return None,
     };
 
-    let condition_store = host.hub_ref().catalogs.condition_store().cloned();
-
-    // 2. Get TextID from gossip_menu, then resolve BroadcastTextID from npc_text.
-    // C++ Player::GetGossipTextId iterates every gossip_menu row and keeps the last row whose
-    // attached GossipMenu conditions meet for (player, source).
-    let text_ids = match tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        catalog.load_gossip_menu_text_ids_like_cpp(GossipMenuCatalogRequestLikeCpp { menu_id }),
-    )
-    .await
-    {
-        Ok(GossipCatalogReadOutcomeLikeCpp::Found(text_ids)) => text_ids,
-        Ok(GossipCatalogReadOutcomeLikeCpp::Missing) => Vec::new(),
-        _ => return None,
-    };
-    let npc_text_id: u32 = if text_ids.is_empty() {
-        1
-    } else {
-        let mut selected = 1;
-        for text_id in text_ids {
-            let meets = condition_store.as_ref().is_none_or(|store| {
-                gossip_menu_text_conditions_meet_like_cpp(
-                    host,
-                    store.as_ref(),
-                    menu_id,
-                    text_id,
-                    npc_guid,
-                )
-            });
-            if meets {
-                selected = text_id;
-            }
-        }
-        selected
-    };
-
-    // Resolve BroadcastTextID from npc_text; C++ `GossipMessage::Write`
-    // carries optional TextID and BroadcastTextID separately
-    // (`Server/Packets/NPCPackets.cpp:106-130`).
-    let broadcast_text_id = match tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        catalog.load_npc_text_broadcast_id_like_cpp(GossipNpcTextCatalogRequestLikeCpp {
-            npc_text_id,
-        }),
-    )
-    .await
-    {
-        Ok(GossipCatalogReadOutcomeLikeCpp::Found(broadcast_text_id)) => Some(broadcast_text_id),
-        _ => None,
-    };
-    info!(
-        "Gossip menu_id={} npc_text_id={} broadcast_text_id={:?}",
-        menu_id, npc_text_id, broadcast_text_id
-    );
-
-    // 3. Get options from gossip_menu_option
-    let raw_options = match tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        catalog.load_gossip_menu_options_like_cpp(GossipMenuCatalogRequestLikeCpp { menu_id }),
-    )
-    .await
-    {
-        Ok(GossipCatalogReadOutcomeLikeCpp::Found(options)) => options,
-        Ok(GossipCatalogReadOutcomeLikeCpp::Missing) => Vec::new(),
-        _ => return None,
-    };
-
-    // Resolve localized text for each option via OptionBroadcastTextID.
-    let locale = host.core().locale.clone();
-    info!(
-        "Gossip locale='{}' for {} options",
-        locale,
-        raw_options.len()
-    );
-    let mut gossip_options = Vec::new();
-    let mut stored_options = Vec::new();
-    for opt in &raw_options {
-        if let Some(store) = condition_store.as_ref()
-            && !gossip_conditions_meet_like_cpp(
-                host,
-                store.as_ref(),
-                ConditionSourceType::GossipMenuOption,
-                menu_id,
-                opt.option_id as i32,
-                npc_guid,
-            )
-        {
-            continue;
-        }
-
-        let mut text = opt.option_text.clone();
-
-        if opt.option_broadcast_text_id != 0 && locale != "enUS" {
-            if let Ok(GossipCatalogReadOutcomeLikeCpp::Found(localized)) = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                catalog.load_broadcast_text_locale_like_cpp(
-                    GossipBroadcastTextLocaleRequestLikeCpp {
-                        broadcast_text_id: opt.option_broadcast_text_id,
-                        locale: locale.clone(),
-                    },
-                ),
-            )
-            .await
-            {
-                if !localized.is_empty() {
-                    text = localized;
-                }
-            }
-        }
-
-        gossip_options.push(ClientGossipOption {
-            gossip_option_id: opt.gossip_option_id,
-            option_npc: opt.option_npc,
-            option_flags: i8::from(opt.box_coded),
-            option_cost: opt.box_money as i32,
-            option_language: i32::try_from(opt.language).unwrap_or(i32::MAX),
-            flags: opt.flags,
-            order_index: opt.option_id as i32,
-            status: 0,
-            text,
-            confirm: opt.box_text.clone(),
-            spell_id: opt.spell_id,
-            override_icon_id: opt.override_icon_id,
-        });
-
-        stored_options.push(GossipOptionInfo {
-            gossip_option_id: opt.gossip_option_id,
-            menu_id: opt.menu_id,
-            order_index: opt.option_id,
-            option_npc: opt.option_npc,
-            action_menu_id: opt.action_menu_id,
-        });
-
-        if opt.action_poi_id != 0
-            || opt.gossip_npc_option_id.is_some()
-            || opt.box_broadcast_text_id != 0
-        {
-            debug!(
-                account = host.core().account_id,
-                menu_id = opt.menu_id,
-                option_id = opt.option_id,
-                action_poi_id = opt.action_poi_id,
-                gossip_npc_option_id = ?opt.gossip_npc_option_id,
-                box_broadcast_text_id = opt.box_broadcast_text_id,
-                "Gossip option loaded C++ auxiliary fields for represented runtime"
-            );
-        }
-    }
-
-    // C++ `Player::PrepareGossipMenu` adds a trainer menu option automatically when
-    // a creature has trainer flags but no DB gossip option for `GossipOptionNpc::Trainer`.
-    // This is required for mixed questgiver+trainer NPCs such as Ranger Sallina.
-    add_represented_trainer_gossip_option_if_missing_like_cpp(
-        &mut gossip_options,
-        &mut stored_options,
+    crate::gossip_smart_ai::build_gossip_menu_for_menu_id_like_cpp(
+        host,
+        &catalog,
+        entry,
         npc_flags,
-    );
-
-    let gossip_text = if npc_flags & NPCFlags1::QUEST_GIVER.bits() != 0 {
-        host.represented_creature_gossip_text_like_cpp(entry)
-    } else {
-        Vec::new()
-    };
-
-    if !allow_empty && gossip_options.is_empty() && gossip_text.is_empty() {
-        return None;
-    }
-
-    // Store gossip state for when the player selects an option.
-    if !crate::replace_player_gossip_options_like_cpp(host, stored_options) {
-        return None;
-    }
-    {
-        let (state, hub) = host.split_interaction();
-        state.set_player_interaction_source_like_cpp(hub, npc_guid)
-    };
-
-    Some(GossipMessage {
-        gossip_guid: npc_guid,
-        gossip_id: menu_id as i32,
-        friendship_faction_id: 0,
-        text_id: None,
-        broadcast_text_id,
-        gossip_options,
-        gossip_text,
-    })
+        npc_guid,
+        menu_id,
+        None,
+        allow_empty,
+    )
+    .await
 }
 
 /// Handle CMSG_GOSSIP_SELECT_OPTION — player selects a gossip menu option.
@@ -855,6 +691,32 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
     // C++ removes fake death after revalidating the interaction source and
     // before `Player::OnGossipSelect` validates the menu ID.
     host.remove_represented_feign_death_if_needed_like_cpp();
+    // C++ `NPCHandler.cpp:318-328`: invoke `unit->AI()->OnGossipSelect` /
+    // `go->AI()->OnGossipSelect` with `(packet.GossipID, gossipMenuItem->OrderIndex)`
+    // before falling through to `Player::OnGossipSelect`.
+    if select.promotion_code.is_empty() {
+        let smart_outcome = wow_world_core::session::dispatch_gossip_select_smart_ai_hook_like_cpp(
+            host.core(),
+            npc_guid,
+            select.gossip_id as u32,
+            opt.order_index,
+        );
+        let (entry, npc_flags) = canonical_creature_access
+            .as_ref()
+            .map(|access| (access.entry, access.npc_flags))
+            .unwrap_or((0, 0));
+        if crate::gossip_smart_ai::apply_smart_gossip_hook_outcome_like_cpp(
+            host,
+            npc_guid,
+            entry,
+            npc_flags,
+            smart_outcome,
+        )
+        .await
+        {
+            return;
+        }
+    }
     // The C++ base gossip path rejects a packet menu that is not the
     // currently published menu before executing its built-in action.
     if opt.menu_id != select.gossip_id as u32 {

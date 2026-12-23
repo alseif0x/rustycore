@@ -328,6 +328,16 @@ pub use quest_smart_ai_hook::{
     QuestSmartAiDispatchHookLikeCpp, dispatch_quest_smart_ai_hook_like_cpp,
     register_quest_smart_ai_dispatch_hook_like_cpp,
 };
+mod smart_ai_interactive_hook;
+pub use smart_ai_interactive_hook::{
+    GossipHelloSmartAiDispatchHookLikeCpp, GossipSelectSmartAiDispatchHookLikeCpp,
+    ReceiveEmoteSmartAiDispatchHookLikeCpp, SmartGossipHookOutcomeLikeCpp,
+    dispatch_gossip_hello_smart_ai_hook_like_cpp, dispatch_gossip_select_smart_ai_hook_like_cpp,
+    dispatch_receive_emote_smart_ai_hook_like_cpp,
+    register_gossip_hello_smart_ai_dispatch_hook_like_cpp,
+    register_gossip_select_smart_ai_dispatch_hook_like_cpp,
+    register_receive_emote_smart_ai_dispatch_hook_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

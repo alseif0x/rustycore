@@ -839,3 +839,105 @@ fn accepted_quest_and_reward_quest_filter_cooldown_and_repeat_like_cpp() {
     assert_eq!(rew2.len(), 1);
     assert!(matches!(rew2[0], SmartActionOutput::SetData { field: 2, data: 9, .. }));
 }
+
+#[test]
+fn p2_181_gossip_hello_select_and_receive_emote_filters_and_cooldowns_like_cpp() {
+    // Event 0: GossipHello filter 0 (any: hello + report_use) -> Talk(1).
+    let mut ev_any = row(
+        902,
+        SmartScriptType::GameObject,
+        0,
+        SmartEventType::GossipHello,
+        SmartActionType::Talk,
+    );
+    ev_any.event_params[0] = 0;
+    ev_any.action_params[0] = 1;
+    // Event 1: GossipHello filter 1 (OnGossipHello only) -> Talk(2).
+    let mut ev_hello_only = row(
+        902,
+        SmartScriptType::GameObject,
+        1,
+        SmartEventType::GossipHello,
+        SmartActionType::Talk,
+    );
+    ev_hello_only.event_params[0] = 1;
+    ev_hello_only.action_params[0] = 2;
+    // Event 2: GossipHello filter 2 (OnReportUse only) -> Talk(3).
+    let mut ev_report_only = row(
+        902,
+        SmartScriptType::GameObject,
+        2,
+        SmartEventType::GossipHello,
+        SmartActionType::Talk,
+    );
+    ev_report_only.event_params[0] = 2;
+    ev_report_only.action_params[0] = 3;
+    // Event 3: GossipSelect (menu 500, option 2) -> CloseGossip (repeatable).
+    let mut ev_select = row(
+        902,
+        SmartScriptType::GameObject,
+        3,
+        SmartEventType::GossipSelect,
+        SmartActionType::CloseGossip,
+    );
+    ev_select.event_params[0] = 500;
+    ev_select.event_params[1] = 2;
+    // Event 4: ReceiveEmote (emote 78 /salute, cooldown 3000..3000ms) -> Talk(4).
+    let mut ev_emote = row(
+        903,
+        SmartScriptType::Creature,
+        0,
+        SmartEventType::ReceiveEmote,
+        SmartActionType::Talk,
+    );
+    ev_emote.event_params[0] = 78;
+    ev_emote.event_params[1] = 3_000;
+    ev_emote.event_params[2] = 3_000;
+    ev_emote.action_params[0] = 4;
+
+    let store = SmartScriptStore::from_rows(vec![
+        ev_any,
+        ev_hello_only,
+        ev_report_only,
+        ev_select,
+        ev_emote,
+    ]);
+    let player = ObjectGuid::create_player(1, 902);
+    let ctx = SmartEventContext::default();
+
+    let mut go_rt = SmartScriptRuntime::new(store.get_script(902, SmartScriptType::GameObject), 17);
+    // OnGossipHello (report_use = false): fires filter 0 and filter 1, skips filter 2.
+    let hello = go_rt.on_gossip_hello_like_cpp(player, false, &ctx, Some(&store));
+    assert_eq!(hello.len(), 2);
+    assert!(matches!(hello[0], SmartActionOutput::Talk { group_id: 1, .. }));
+    assert!(matches!(hello[1], SmartActionOutput::Talk { group_id: 2, .. }));
+    // Repeats on second OnGossipHello because GossipHello has no cooldown / NOT_REPEATABLE.
+    let hello2 = go_rt.on_gossip_hello_like_cpp(player, false, &ctx, Some(&store));
+    assert_eq!(hello2.len(), 2);
+
+    // OnReportUse (report_use = true): fires filter 0 and filter 2, skips filter 1.
+    let report = go_rt.on_gossip_hello_like_cpp(player, true, &ctx, Some(&store));
+    assert_eq!(report.len(), 2);
+    assert!(matches!(report[0], SmartActionOutput::Talk { group_id: 1, .. }));
+    assert!(matches!(report[1], SmartActionOutput::Talk { group_id: 3, .. }));
+
+    // GossipSelect requires exact (menu_id, option_id) and repeats without NOT_REPEATABLE.
+    assert!(go_rt.on_gossip_select_like_cpp(player, 500, 1, &ctx, Some(&store)).is_empty());
+    assert!(go_rt.on_gossip_select_like_cpp(player, 501, 2, &ctx, Some(&store)).is_empty());
+    assert_eq!(go_rt.on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store)).len(), 1);
+    assert_eq!(go_rt.on_gossip_select_like_cpp(player, 500, 2, &ctx, Some(&store)).len(), 1);
+
+    // ReceiveEmote requires exact emote match and respects cooldown countdown via on_update.
+    let mut c_rt = SmartScriptRuntime::new(store.get_script(903, SmartScriptType::Creature), 19);
+    assert!(c_rt.on_receive_emote_like_cpp(player, 101, &ctx, Some(&store)).is_empty());
+    let em1 = c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store));
+    assert_eq!(em1.len(), 1);
+    assert!(matches!(em1[0], SmartActionOutput::Talk { group_id: 4, .. }));
+    // Immediate repeat suppressed by 3000ms cooldown.
+    assert!(c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store)).is_empty());
+    let _ = c_rt.on_update(2_999, &ctx, Some(&store));
+    assert!(c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store)).is_empty());
+    let _ = c_rt.on_update(1, &ctx, Some(&store));
+    let em2 = c_rt.on_receive_emote_like_cpp(player, 78, &ctx, Some(&store));
+    assert_eq!(em2.len(), 1);
+}
