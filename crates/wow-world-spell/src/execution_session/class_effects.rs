@@ -508,7 +508,7 @@ pub(super) fn apply_interrupt_cast_effect_like_cpp<H: SpellExecutionHostLikeCpp>
                                 None
                             };
                             if let Some(unit) = unit_mut {
-                                unit.subsystems_mut().spells.clear_current_spell(slot);
+                                let _ = unit.finish_spell(slot);
                                 if lockout_ms > 0 {
                                     unit.subsystems_mut().spells.history.lock_spell_school(
                                         school_mask,

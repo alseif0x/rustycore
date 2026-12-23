@@ -584,7 +584,8 @@ fn legacy_creature_spell_wire_slice_fails_closed_for_unrepresented_topology_like
     spell.cast_time_ms = 1_000;
     assert_eq!(
         creature_ai_spell_single_unit_topology_like_cpp(&spell, victim_guid, victim_guid, false),
-        Err(CreatureAiSpellRepresentationRejectionLikeCpp::NonInstant)
+        Ok(()),
+        "non-instant single-unit damage spells are scheduled via PendingCreatureNonInstantCastLikeCpp (P2.180)"
     );
     spell.cast_time_ms = 0;
     spell.effects[0].implicit_target_1 = 1;

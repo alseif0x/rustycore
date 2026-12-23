@@ -175,8 +175,8 @@ pub fn creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(
 
 /// Companion to [`creature_ai_spell_has_unrepresented_target_restrictions_like_cpp`]
 /// for the live creature-spell runtime that evaluates
-/// `SpellInfo::CheckTargetCreatureType` and living-enemy `Targets` mismatches
-/// against canonical player targets when `chr_races_store` is installed.
+/// `SpellInfo::CheckTargetCreatureType` and `SpellInfo::CheckExplicitTarget`
+/// (`Targets` flags) against canonical living hostile player targets.
 pub fn creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
     spell_id: u32,
     difficulty_id: u8,
@@ -185,9 +185,6 @@ pub fn creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_lik
     let Some(store) = config.spell_target_restrictions_store.as_ref() else {
         return true;
     };
-    const REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP: u32 = 0x0000_0002 | 0x0000_0080;
-    const LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP: u32 =
-        0x0000_0100 | 0x0000_0200 | 0x0000_8000;
 
     store
         .resolved_for_difficulty_chain_like_cpp(
@@ -201,8 +198,7 @@ pub fn creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_lik
                 restriction.target_creature_type_mask_like_cpp() != 0
                     && config.chr_races_store.is_none();
             let targets_unrepresented = (restriction.targets as u32
-                & !(REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP
-                    | LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP))
+                & !wow_world_core::session::CREATURE_SPELL_LIVE_EVALUABLE_TARGET_FLAGS_LIKE_CPP)
                 != 0;
             creature_type_unrepresented || targets_unrepresented
         })
@@ -380,11 +376,17 @@ pub fn creature_ai_has_temporally_unrepresented_noninstant_spell_like_cpp(
     difficulty_id: u8,
     config: &CreatureAggroConfigLikeCpp,
 ) -> bool {
-    // M2.6 has no cast-completion/cancellation state. If one template slot
-    // could start a non-instant Aggro/Combat cast, merely dropping that slot
-    // would leave Rust free to emit another slot while C++ still owns
-    // UNIT_STATE_CASTING. Suppress this creature's whole spell surface until
-    // M3.1 can represent that temporal state.
+    // Non-instant (`cast_time_ms > 0`) single-unit spells are now scheduled and
+    // tracked via `PendingCreatureNonInstantCastLikeCpp` + `UnitState::CASTING`
+    // (`SMSG_SPELL_START` -> completion `SMSG_SPELL_GO` or cancel
+    // `SMSG_SPELL_FAILURE` + `SMSG_SPELL_FAILED_OTHER`). Keep a creature
+    // fail-closed only when a template slot has a non-instant Aggro/Combat
+    // spell whose cast lifecycle is STILL unrepresented (channeled, projectile,
+    // unsupported effect/target topology, unrepresented target/cooldown/visual
+    // metadata), so another slot cannot fire while C++ would hold
+    // `UNIT_STATE_CASTING`.
+    const SPELL_ATTR1_CHANNELLED_MASK_LIKE_CPP: u32 = 0x0000_0004 | 0x0000_0040;
+
     spells
         .iter()
         .copied()
@@ -400,12 +402,50 @@ pub fn creature_ai_has_temporally_unrepresented_noninstant_spell_like_cpp(
                 return false;
             };
             let spell = creature_ai_effective_spell_info_like_cpp(spell, difficulty_id, config);
-            spell.cast_time_ms != 0
-                && matches!(
+            if spell.cast_time_ms == 0
+                || !matches!(
                     creature_ai_spell_condition_like_cpp(spell_id, difficulty_id, config),
                     CreatureAiSpellConditionLikeCpp::Aggro
                         | CreatureAiSpellConditionLikeCpp::Combat
                 )
+            {
+                return false;
+            }
+            let is_channeled = spell_store.has_attribute_for_difficulty_like_cpp(
+                spell_id_i32,
+                difficulty_id,
+                config.difficulty_store.as_deref(),
+                1,
+                SPELL_ATTR1_CHANNELLED_MASK_LIKE_CPP,
+            );
+            if is_channeled {
+                return true;
+            }
+            let requires_projectile =
+                crate::creature_spell_planning::creature_ai_spell_requires_projectile_payload_like_cpp(
+                    spell_id,
+                    difficulty_id,
+                    config,
+                );
+            crate::creature_spell_planning::creature_ai_spell_single_unit_topology_like_cpp(
+                &spell,
+                ObjectGuid::EMPTY,
+                ObjectGuid::EMPTY,
+                requires_projectile,
+            )
+            .is_err()
+                || creature_ai_spell_has_unrepresented_target_restrictions_for_live_eval_like_cpp(
+                    spell_id,
+                    difficulty_id,
+                    config,
+                )
+                || !creature_ai_spell_has_represented_cooldown_semantics_like_cpp(
+                    spell_id,
+                    difficulty_id,
+                    config,
+                )
+                || creature_ai_spell_x_spell_visual_id_like_cpp(spell_id, difficulty_id, config)
+                    .is_err()
         })
 }
 

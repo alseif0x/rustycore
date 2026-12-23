@@ -417,6 +417,36 @@ impl Creature {
             .wrapping_add(1);
         self.runtime_like_cpp_mut()
             .creature_spell_engagement_epoch_like_cpp = engagement_epoch;
+        if self
+            .unit
+            .is_non_melee_spell_cast_like_cpp(false, false, false, true)
+        {
+            self.unit.interrupt_non_melee_spells(None, false, true);
+        }
+    }
+
+    pub fn active_creature_noninstant_cast_like_cpp(
+        &self,
+    ) -> Option<&PendingCreatureNonInstantCastLikeCpp> {
+        self.runtime_like_cpp()
+            .active_creature_noninstant_cast_like_cpp
+            .as_ref()
+    }
+
+    pub fn set_active_creature_noninstant_cast_like_cpp(
+        &mut self,
+        pending: Option<PendingCreatureNonInstantCastLikeCpp>,
+    ) {
+        self.runtime_like_cpp_mut()
+            .active_creature_noninstant_cast_like_cpp = pending;
+    }
+
+    pub fn take_active_creature_noninstant_cast_like_cpp(
+        &mut self,
+    ) -> Option<PendingCreatureNonInstantCastLikeCpp> {
+        self.runtime_like_cpp_mut()
+            .active_creature_noninstant_cast_like_cpp
+            .take()
     }
 
     pub fn creature_spell_engagement_epoch_like_cpp(&self) -> u64 {

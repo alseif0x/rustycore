@@ -29,6 +29,32 @@ pub enum CreatureSpellAuraRestrictionDecisionLikeCpp {
 /// Outcome of evaluating C++ `SpellInfo::CheckTargetCreatureType` and
 /// `SpellTargetRestrictions::Targets` (`SpellInfo.cpp:2269-2275, 2416-2434`)
 /// for a creature spell cast.
+/// C++ `SpellCastTargetFlags` (`SpellDefines.h:274-303`) that the live
+/// creature-spell runtime evaluates directly against a canonical living
+/// hostile player target (`SpellInfo::CheckExplicitTarget`, `SpellInfo.cpp:2330-2364`;
+/// `Spell::InitExplicitTargets`, `Spell.cpp:644-680`).
+///
+/// Covers `UNIT` (`0x2`), `UNIT_RAID` (`0x4`), `UNIT_PARTY` (`0x8`), `ITEM` (`0x10`),
+/// `UNIT_ENEMY` (`0x80`), `UNIT_ALLY` (`0x100`), `CORPSE_ENEMY` (`0x200`),
+/// `UNIT_DEAD` (`0x400`), `GAMEOBJECT` (`0x800`), `TRADE_ITEM` (`0x1000`),
+/// `GAMEOBJECT_ITEM` (`0x4000`), `CORPSE_ALLY` (`0x8000`), `UNIT_MINIPET` (`0x10000`),
+/// and `UNIT_PASSENGER` (`0x100000`). Location/string/glyph/extra-target wire flags
+/// remain fail-closed (`Unrepresented`).
+pub const CREATURE_SPELL_LIVE_EVALUABLE_TARGET_FLAGS_LIKE_CPP: u32 = 0x0000_0002
+    | 0x0000_0004
+    | 0x0000_0008
+    | 0x0000_0010
+    | 0x0000_0080
+    | 0x0000_0100
+    | 0x0000_0200
+    | 0x0000_0400
+    | 0x0000_0800
+    | 0x0000_1000
+    | 0x0000_4000
+    | 0x0000_8000
+    | 0x0001_0000
+    | 0x0010_0000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CreatureSpellTargetRestrictionDecisionLikeCpp {
     Allowed,
@@ -381,8 +407,8 @@ impl CreatureAggroConfigLikeCpp {
     }
 
     /// Live C++ `SpellInfo::CheckTargetCreatureType` (`SpellInfo.cpp:2416-2434`)
-    /// and `SpellTargetRestrictions::Targets` validation against a living hostile
-    /// canonical player target.
+    /// and `SpellInfo::CheckExplicitTarget` (`SpellInfo.cpp:2330-2364`) validation
+    /// against a living hostile canonical player target (not a passenger of caster).
     pub fn evaluate_creature_target_restrictions_like_cpp(
         &self,
         spell_id: u32,
@@ -391,11 +417,43 @@ impl CreatureAggroConfigLikeCpp {
         target_shapeshift_form: u8,
         target_ignores_creature_type: bool,
     ) -> CreatureSpellTargetRestrictionDecisionLikeCpp {
-        const REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP: u32 = 0x0000_0002 | 0x0000_0080;
-        // TARGET_FLAG_UNIT_ALLY (0x100) | TARGET_FLAG_CORPSE_ENEMY (0x200)
-        // | TARGET_FLAG_CORPSE_ALLY (0x8000): always rejected on a living hostile enemy.
-        const LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP: u32 =
-            0x0000_0100 | 0x0000_0200 | 0x0000_8000;
+        self.evaluate_creature_target_restrictions_with_context_like_cpp(
+            spell_id,
+            difficulty_id,
+            target_race,
+            target_shapeshift_form,
+            target_ignores_creature_type,
+            false,
+        )
+    }
+
+    /// Live C++ `SpellInfo::CheckTargetCreatureType` (`SpellInfo.cpp:2416-2434`)
+    /// and `SpellInfo::CheckExplicitTarget` (`SpellInfo.cpp:2330-2364`) validation
+    /// against a living hostile canonical player target with explicit vehicle-passenger
+    /// context (`TARGET_FLAG_UNIT_PASSENGER`).
+    pub fn evaluate_creature_target_restrictions_with_context_like_cpp(
+        &self,
+        spell_id: u32,
+        difficulty_id: u8,
+        target_race: u8,
+        target_shapeshift_form: u8,
+        target_ignores_creature_type: bool,
+        target_is_passenger_of_caster: bool,
+    ) -> CreatureSpellTargetRestrictionDecisionLikeCpp {
+        const TARGET_FLAG_UNIT: u32 = 0x0000_0002;
+        const TARGET_FLAG_UNIT_RAID: u32 = 0x0000_0004;
+        const TARGET_FLAG_UNIT_PARTY: u32 = 0x0000_0008;
+        const TARGET_FLAG_UNIT_ENEMY: u32 = 0x0000_0080;
+        const TARGET_FLAG_UNIT_ALLY: u32 = 0x0000_0100;
+        const TARGET_FLAG_UNIT_DEAD: u32 = 0x0000_0400;
+        const TARGET_FLAG_UNIT_MINIPET: u32 = 0x0001_0000;
+        const TARGET_FLAG_UNIT_PASSENGER: u32 = 0x0010_0000;
+        const UNIT_RELATION_TARGETS_LIKE_CPP: u32 = TARGET_FLAG_UNIT_ENEMY
+            | TARGET_FLAG_UNIT_ALLY
+            | TARGET_FLAG_UNIT_RAID
+            | TARGET_FLAG_UNIT_PARTY
+            | TARGET_FLAG_UNIT_MINIPET
+            | TARGET_FLAG_UNIT_PASSENGER;
 
         let Some(store) = self.spell_target_restrictions_store.as_deref() else {
             return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
@@ -410,15 +468,27 @@ impl CreatureAggroConfigLikeCpp {
         };
 
         let targets = restriction.targets as u32;
-        if targets
-            & !(REPRESENTED_HOSTILE_UNIT_TARGETS_LIKE_CPP
-                | LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP)
-            != 0
-        {
+        if targets & !CREATURE_SPELL_LIVE_EVALUABLE_TARGET_FLAGS_LIKE_CPP != 0 {
             return CreatureSpellTargetRestrictionDecisionLikeCpp::Unrepresented;
         }
-        if targets & LIVE_REJECTED_ON_LIVING_ENEMY_TARGETS_LIKE_CPP != 0 {
-            return CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected;
+        if targets != 0 {
+            if targets & UNIT_RELATION_TARGETS_LIKE_CPP != 0 {
+                // C++ `SpellInfo::CheckExplicitTarget` (`SpellInfo.cpp:2343-2361`):
+                // unit-relation flags form an OR-disjunction. On a valid living
+                // hostile enemy player, `IsValidAttackTarget` is true (`UNIT_ENEMY`),
+                // `IsValidAssistTarget` / party / raid / critter are false, and
+                // `UNIT_PASSENGER` holds iff the target is riding on this caster.
+                let matched = (targets & TARGET_FLAG_UNIT_ENEMY != 0)
+                    || (targets & TARGET_FLAG_UNIT_PASSENGER != 0
+                        && target_is_passenger_of_caster);
+                if !matched {
+                    return CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected;
+                }
+            } else if targets & (TARGET_FLAG_UNIT | TARGET_FLAG_UNIT_DEAD) == 0 {
+                // Only corpse / gameobject / item flags remained without any living
+                // unit target acceptance -> rejected on a living hostile unit.
+                return CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected;
+            }
         }
 
         let required_mask = restriction.target_creature_type_mask_like_cpp();
