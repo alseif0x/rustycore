@@ -245,6 +245,7 @@ pub(super) struct SessionSpellCatalogCapabilitiesLikeCpp {
     pub(super) spell_threat_store: Arc<wow_data::SpellThreatStoreLikeCpp>,
     pub(super) spell_duration_store: Arc<wow_data::SpellDurationStore>,
     pub(super) spell_radius_store: Arc<wow_data::SpellRadiusStore>,
+    pub(super) summon_properties_store: Arc<wow_data::SummonPropertiesStore>,
     pub(super) spell_range_store: Arc<wow_data::SpellRangeStore>,
     pub(super) spell_target_position_store: Arc<wow_data::SpellTargetPositionStoreLikeCpp>,
     pub(super) movie_store: Arc<wow_data::MovieStore>,
@@ -513,6 +514,7 @@ impl SessionSpellCatalogCapabilitiesLikeCpp {
         session.set_spell_threat_store(Arc::clone(&self.spell_threat_store));
         session.set_spell_duration_store(Arc::clone(&self.spell_duration_store));
         session.set_spell_radius_store(Arc::clone(&self.spell_radius_store));
+        wow_world::install_summon_properties_store_like_cpp(session, Arc::clone(&self.summon_properties_store));
         session.set_spell_range_store(Arc::clone(&self.spell_range_store));
         session.set_spell_target_position_store(Arc::clone(&self.spell_target_position_store));
         session.set_movie_store(Arc::clone(&self.movie_store));

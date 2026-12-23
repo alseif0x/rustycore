@@ -97,12 +97,24 @@ mod selected_creation;
 mod selected_effects;
 mod summon_and_world_effects;
 mod target_resolution;
+pub(crate) mod totem_and_summon;
+mod totem_summon_helpers;
 mod unit_area_aura_targets;
 mod unit_area_aura_tick;
 pub use summon_and_world_effects::{
     RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
     lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
     take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
+};
+pub use totem_and_summon::{
+    SPELL_TOTEMIC_RECALL_ENERGIZE_LIKE_CPP, SUMMON_CATEGORY_ALLY_LIKE_CPP,
+    SUMMON_CATEGORY_PET_LIKE_CPP, SUMMON_CATEGORY_PUPPET_LIKE_CPP, SUMMON_CATEGORY_UNK_LIKE_CPP,
+    SUMMON_CATEGORY_VEHICLE_LIKE_CPP, SUMMON_CATEGORY_WILD_LIKE_CPP,
+    SUMMON_TITLE_COMPANION_LIKE_CPP, SUMMON_TITLE_GUARDIAN_LIKE_CPP,
+    SUMMON_TITLE_LIGHTWELL_LIKE_CPP, SUMMON_TITLE_MINION_LIKE_CPP, SUMMON_TITLE_MOUNT_LIKE_CPP,
+    SUMMON_TITLE_NONE_LIKE_CPP, SUMMON_TITLE_PET_LIKE_CPP, SUMMON_TITLE_RUNEBLADE_LIKE_CPP,
+    SUMMON_TITLE_TOTEM_LIKE_CPP, SUMMON_TITLE_VEHICLE_LIKE_CPP,
+    is_multi_summon_properties_id_like_cpp, totem_is_immuned_to_spell_effect_like_cpp,
 };
 pub(crate) mod wotlk_effects;
 mod wotlk_effects_batch2;

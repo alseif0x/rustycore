@@ -125,6 +125,7 @@ pub use creature::{
     CreatureRuntimeUpdateContext, CreatureSearchFormationOutcomeLikeCpp,
     PendingCreatureNonInstantCastLikeCpp,
     CreatureSpawnLifecycleRecord, CreatureSpellClickInform, CreatureTemplateLifecycleRecord,
+    CreatureTotemRuntimeLikeCpp,
     DEFAULT_BOUNDARY_CHECK_TIME_MS, DEFAULT_CORPSE_DELAY_SECS,
     DEFAULT_CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP, DEFAULT_MONSTER_SIGHT_DISTANCE,
     DEFAULT_RESPAWN_DELAY_SECS, LOOT_MODE_DEFAULT, MAX_AGGRO_RESET_TIME_SECS_LIKE_CPP,

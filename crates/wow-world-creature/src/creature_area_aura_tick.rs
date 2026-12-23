@@ -29,13 +29,13 @@ use crate::smart_script_pending_casts::apply_smart_cast_aura_to_unit_state_like_
 
 const AREA_AURA_BROADCAST_RANGE_LIKE_CPP: f32 = 100.0;
 
-struct AreaAuraBroadcastLikeCpp {
-    map_id: u16,
-    instance_id: u32,
-    origin: Position,
-    phase: PhaseShift,
-    direct_player: Option<ObjectGuid>,
-    bytes: Vec<u8>,
+pub(crate) struct AreaAuraBroadcastLikeCpp {
+    pub(crate) map_id: u16,
+    pub(crate) instance_id: u32,
+    pub(crate) origin: Position,
+    pub(crate) phase: PhaseShift,
+    pub(crate) direct_player: Option<ObjectGuid>,
+    pub(crate) bytes: Vec<u8>,
 }
 
 /// Register a creature-cast spell's unit area aura effects (`SPELL_EFFECT_APPLY_AREA_AURA_*`
@@ -632,7 +632,7 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn strip_target_area_aura_on_map_like_cpp(
+pub(crate) fn strip_target_area_aura_on_map_like_cpp(
     map: &mut Map,
     map_id: u16,
     instance_id: u32,
@@ -700,7 +700,7 @@ fn strip_target_area_aura_on_map_like_cpp(
     });
 }
 
-fn deliver_area_aura_broadcasts_like_cpp(
+pub(crate) fn deliver_area_aura_broadcasts_like_cpp(
     broadcasts: &[AreaAuraBroadcastLikeCpp],
     recipients: &[wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp],
     recipient_phases: &HashMap<ObjectGuid, PhaseShift>,
@@ -793,7 +793,7 @@ fn unit_has_competing_aura_like_cpp(
             .any(|r| r.spell_id == spell_u32 && r.caster_guid != caster_guid)
 }
 
-fn units_are_hostile_like_cpp(
+pub(crate) fn units_are_hostile_like_cpp(
     owner_faction: u32,
     target_faction: u32,
     faction_templates: Option<&FactionTemplateStore>,

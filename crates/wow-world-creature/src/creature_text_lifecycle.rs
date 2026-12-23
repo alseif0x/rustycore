@@ -262,6 +262,14 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     let mut all_despawned = phases.lifecycle.despawned_temp_summons_like_cpp.clone();
     let corpse_decayed_temp_summon_count = all_despawned.len();
     if phases.admitted_diff_ms > 0 {
+        delivered += crate::totem_ai_tick::tick_live_totems_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            phases.admitted_diff_ms,
+            &mut dirty_maps,
+        );
         all_despawned.extend(
             crate::smart_script_summon::tick_temporary_summons_with_entry_on_maps_like_cpp(
                 manager,

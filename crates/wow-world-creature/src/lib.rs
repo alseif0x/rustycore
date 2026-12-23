@@ -150,9 +150,13 @@ mod smart_script_triggers;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
+mod totem_ai_tick;
 pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,
+};
+pub use totem_ai_tick::{
+    tick_live_totems_on_maps_like_cpp, tick_live_totems_on_maps_with_stores_like_cpp,
 };
 pub use creature_text_catalogs::{
     CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,

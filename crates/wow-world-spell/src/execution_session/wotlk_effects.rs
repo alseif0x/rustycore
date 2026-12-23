@@ -14,7 +14,6 @@
 //! - `SPELL_EFFECT_REMOVE_AURA` (`164`, `SpellEffects.cpp:5113-5122`)
 //! - `SPELL_EFFECT_DAMAGE_FROM_MAX_HEALTH_PCT` (`165`, `SpellEffects.cpp:5124-5133`)
 
-use tracing::debug;
 use wow_core::ObjectGuid;
 use wow_packet::packets::misc::{NewTaxiPath, PlayMusic, PlaySound};
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
@@ -193,15 +192,13 @@ pub(super) fn apply_destroy_all_totems_effect_like_cpp<H: SpellExecutionHostLike
     host: &mut H,
     caster_guid: ObjectGuid,
     player_guid: ObjectGuid,
+    refund_pct: i32,
 ) {
-    if caster_guid != player_guid {
-        return;
-    }
-    let destroyed = host.hub_mut().destroy_all_represented_totems_like_cpp();
-    debug!(
-        account = host.core().account_id,
-        destroyed,
-        "EffectDestroyAllTotems processed"
+    super::totem_and_summon::apply_destroy_all_totems_with_refund_like_cpp(
+        host,
+        caster_guid,
+        player_guid,
+        refund_pct,
     );
 }
 

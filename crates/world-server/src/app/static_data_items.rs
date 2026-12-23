@@ -72,6 +72,7 @@ pub(super) struct StaticDataItemsLikeCpp {
     pub tact_key_store: Arc<wow_data::TactKeyStore>,
     pub spell_radius_store: Arc<wow_data::SpellRadiusStore>,
     pub spell_range_store: Arc<wow_data::SpellRangeStore>,
+    pub summon_properties_store: Arc<wow_data::SummonPropertiesStore>,
     pub serverside_spell_store: Arc<wow_data::ServersideSpellStoreLikeCpp>,
     pub spell_acquisition_catalog: Arc<wow_data::SpellAcquisitionCatalogLikeCpp>,
     pub spell_chain_store: Arc<wow_data::SpellChainStoreLikeCpp>,
@@ -761,6 +762,7 @@ pub(super) async fn load_like_cpp(
         "Loaded {} TactKey rows from TactKey.db2",
         len
     );
+    let summon_properties_store = load_db2_arc_like_cpp!(wow_data::SummonPropertiesStore, d, l, "Failed to load SummonProperties.db2", "Loaded {} SummonProperties rows from SummonProperties.db2", len);
     // Load spell metadata (cast time, cooldown, effects, etc.) — Phase 2
     let spell_radius_store = load_async_arc_logged(
         spell::core_db2_hotfix::load_spell_radius_store_like_cpp(
@@ -939,6 +941,7 @@ pub(super) async fn load_like_cpp(
         tact_key_store,
         spell_radius_store,
         spell_range_store,
+        summon_properties_store,
         serverside_spell_store,
         spell_acquisition_catalog,
         spell_chain_store,

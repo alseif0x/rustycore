@@ -158,6 +158,14 @@ pub use effect_session::{
 };
 pub use execution_session::take_spell_power_like_cpp;
 pub use execution_session::{
+    SPELL_TOTEMIC_RECALL_ENERGIZE_LIKE_CPP, SUMMON_CATEGORY_ALLY_LIKE_CPP,
+    SUMMON_CATEGORY_PET_LIKE_CPP, SUMMON_CATEGORY_PUPPET_LIKE_CPP, SUMMON_CATEGORY_UNK_LIKE_CPP,
+    SUMMON_CATEGORY_VEHICLE_LIKE_CPP, SUMMON_CATEGORY_WILD_LIKE_CPP,
+    SUMMON_TITLE_COMPANION_LIKE_CPP, SUMMON_TITLE_GUARDIAN_LIKE_CPP,
+    SUMMON_TITLE_LIGHTWELL_LIKE_CPP, SUMMON_TITLE_MINION_LIKE_CPP, SUMMON_TITLE_MOUNT_LIKE_CPP,
+    SUMMON_TITLE_NONE_LIKE_CPP, SUMMON_TITLE_PET_LIKE_CPP, SUMMON_TITLE_RUNEBLADE_LIKE_CPP,
+    SUMMON_TITLE_TOTEM_LIKE_CPP, SUMMON_TITLE_VEHICLE_LIKE_CPP,
+    is_multi_summon_properties_id_like_cpp, totem_is_immuned_to_spell_effect_like_cpp,
     DamagePushbackOutcomeLikeCpp, ServerNormalPreGoFailureLikeCpp, ServerNormalPreGoPlanLikeCpp,
     SpellExecutionHostLikeCpp, apply_damage_pushback_and_interrupt_like_cpp,
     apply_durability_damage_effect_like_cpp,

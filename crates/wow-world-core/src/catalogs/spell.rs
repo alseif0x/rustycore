@@ -64,6 +64,7 @@ pub struct SpellCatalogsLikeCpp {
     pub spell_target_restrictions_store: Option<Arc<wow_data::SpellTargetRestrictionsStore>>,
     pub spell_threat_store: Option<Arc<wow_data::SpellThreatStoreLikeCpp>>,
     pub spell_totem_model_store: Option<Arc<wow_data::SpellTotemModelStoreLikeCpp>>,
+    pub summon_properties_store: Option<Arc<wow_data::SummonPropertiesStore>>,
 }
 
 impl SpellCatalogsLikeCpp {
@@ -112,6 +113,12 @@ impl SpellCatalogsLikeCpp {
     }
     pub fn spell_class_options_store(&self) -> Option<&Arc<wow_data::SpellClassOptionsStore>> {
         self.spell_class_options_store.as_ref()
+    }
+    pub fn set_summon_properties_store(&mut self, store: Arc<wow_data::SummonPropertiesStore>) {
+        self.summon_properties_store = Some(store);
+    }
+    pub fn summon_properties_store(&self) -> Option<&Arc<wow_data::SummonPropertiesStore>> {
+        self.summon_properties_store.as_ref()
     }
     pub fn set_spell_custom_attribute_store(
         &mut self,

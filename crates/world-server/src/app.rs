@@ -1195,7 +1195,7 @@ async fn run_inner(
             spell_required_store: Arc::clone(&spell_required_store),
             spell_threat_store: Arc::clone(&spell_threat_store),
             spell_duration_store: Arc::clone(&skills.spell_duration_store),
-            spell_radius_store: Arc::clone(&items.spell_radius_store),
+            spell_radius_store: Arc::clone(&items.spell_radius_store), summon_properties_store: Arc::clone(&items.summon_properties_store),
             spell_range_store: Arc::clone(&items.spell_range_store),
             spell_target_position_store: Arc::clone(&spell_target_position_store),
             movie_store: Arc::clone(&core.movie_store),

@@ -137,6 +137,18 @@ pub fn install_conversation_store_like_cpp(
     session.catalogs.conversation_store = Some(store);
 }
 
+/// Install an immutable `SummonPropertiesStore` (`SummonProperties.db2`) onto
+/// `session` for `SPELL_EFFECT_SUMMON` (`28`, `Spell::EffectSummonType`).
+pub fn install_summon_properties_store_like_cpp(
+    session: &mut WorldSession,
+    store: std::sync::Arc<wow_data::SummonPropertiesStore>,
+) {
+    session
+        .catalogs
+        .spell_catalogs
+        .set_summon_properties_store(store);
+}
+
 /// Dispatch live `SmartAI::OnSpellClick` (`SMART_EVENT_ON_SPELLCLICK = 73`) after
 /// a handled `CMSG_SPELL_CLICK` completes, outside all session/map locks.
 pub fn dispatch_spell_click_smart_ai_for_session_like_cpp(

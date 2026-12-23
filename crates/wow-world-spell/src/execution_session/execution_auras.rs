@@ -294,6 +294,9 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     .fold(0u32, |mask, candidate| {
                         mask | 1u32.checked_shl(candidate.effect_index).unwrap_or(0)
                     });
+                if super::totem_and_summon::is_creature_totem_immuned_to_spell_auras_like_cpp(host, target_guid, spell_info, effect_mask) {
+                    continue;
+                }
                 let creature_aura_duration_ms = {
                     let hub = host.hub_ref();
                     let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
@@ -972,7 +975,9 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
             )?;
             crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, player_guid, dr_group);
             crate::sync_player_cc_unit_flags_like_cpp(host);
-        } else if target_guid.is_creature() {
+        } else if target_guid.is_creature()
+            && !super::totem_and_summon::is_creature_totem_immuned_to_spell_auras_like_cpp(host, target_guid, spell_info, effect_mask)
+        {
             host.apply_creature_aura_with_provenance_like_cpp(
                 spell_id, aura_caster_guid, target_guid, effect_mask, final_dur, provenance,
             )?;

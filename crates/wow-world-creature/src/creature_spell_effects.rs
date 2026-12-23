@@ -802,7 +802,8 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
             )
             .map(|pkt| pkt.to_bytes());
         }
-        if heal_raw > 0 && creature.is_alive() {
+        let is_totem_target = creature.is_totem_unit_type_like_cpp();
+        if heal_raw > 0 && creature.is_alive() && !(is_totem_target && effective_spell.effects().iter().any(|e| e.effect == spell_effect_types::SPELL_EFFECT_HEAL && wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(&effective_spell, e))) {
             let cur_hp = creature.current_health();
             let max_hp = creature.max_health();
             let next = cur_hp.saturating_add(u64::from(heal_raw)).min(max_hp);
@@ -816,7 +817,8 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
             )
             .map(|pkt| pkt.to_bytes());
         }
-        if !aura_effects.is_empty() && creature.is_alive() {
+        let totem_aura_immune = is_totem_target && effective_spell.effects().iter().filter(|e| e.effect == spell_effect_types::SPELL_EFFECT_APPLY_AURA).all(|e| wow_world_spell::totem_is_immuned_to_spell_effect_like_cpp(&effective_spell, e));
+        if !aura_effects.is_empty() && creature.is_alive() && !totem_aura_immune {
             applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
                 &mut creature.unit_mut().subsystems_mut().auras,
                 caster_guid,

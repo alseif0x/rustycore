@@ -525,6 +525,15 @@ impl Unit {
             |data| &mut data.battle_pet_companion_name_timestamp,
         );
     }
+    pub fn set_summoned_by_like_cpp(&mut self, guid: ObjectGuid) {
+        self.data.summoned_by = guid;
+    }
+    pub fn set_created_by_like_cpp(&mut self, guid: ObjectGuid) {
+        self.data.created_by = guid;
+    }
+    pub fn set_created_by_spell_like_cpp(&mut self, spell_id: i32) {
+        self.data.created_by_spell = spell_id;
+    }
     pub fn set_unit_flags_like_cpp(&mut self, flags: UnitFlags) {
         if self.data.flags != flags.bits() {
             self.data.flags = flags.bits();
