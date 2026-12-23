@@ -233,6 +233,41 @@ impl SmartScriptRuntime {
         self.process_events_for(SmartEventType::OnSpellClick, &event_ctx, store)
     }
 
+    /// C++ `SmartAI::OnQuestAccept` / `SmartGameObjectAI::OnQuestAccept`
+    /// (`SmartAI.cpp:766-769, 1039-1042`, `SMART_EVENT_ACCEPTED_QUEST = 19`).
+    pub fn on_accepted_quest_like_cpp(
+        &mut self,
+        player: ObjectGuid,
+        quest_id: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(player);
+        event_ctx.is_player_invoker = player.is_player();
+        event_ctx.var0 = quest_id;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::AcceptedQuest, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::OnQuestReward` / `SmartGameObjectAI::OnQuestReward`
+    /// (`SmartAI.cpp:771-774, 1045-1048`, `SMART_EVENT_REWARD_QUEST = 20`).
+    pub fn on_reward_quest_like_cpp(
+        &mut self,
+        player: ObjectGuid,
+        quest_id: u32,
+        reward_opt: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(player);
+        event_ctx.is_player_invoker = player.is_player();
+        event_ctx.var0 = quest_id;
+        event_ctx.var1 = reward_opt;
+        self.process_events_for(SmartEventType::RewardQuest, &event_ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
@@ -291,6 +326,8 @@ impl SmartScriptRuntime {
                 SmartEventType::SummonedUnit
                     | SmartEventType::SummonDespawned
                     | SmartEventType::SummonedUnitDies
+                    | SmartEventType::AcceptedQuest
+                    | SmartEventType::RewardQuest
             ) {
                 self.events[idx].timer_ms = self.events[idx].timer_ms.saturating_sub(diff_ms);
                 continue;
@@ -473,9 +510,11 @@ impl SmartScriptRuntime {
             Some(
                 SmartEventType::SummonedUnit
                 | SmartEventType::SummonDespawned
-                | SmartEventType::SummonedUnitDies,
+                | SmartEventType::SummonedUnitDies
+                | SmartEventType::AcceptedQuest
+                | SmartEventType::RewardQuest,
             ) => {
-                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3245-3277`):
+                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3245-3277, 3365-3373`):
                 // `param2..param3` are cooldown min/max; `max == 0` stays repeatable
                 // unless `SMART_EVENT_FLAG_NOT_REPEATABLE` was handled in `fire_event_at`.
                 self.events[idx].timer_ms = if p[2] > 0 {

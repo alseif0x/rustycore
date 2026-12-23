@@ -265,6 +265,29 @@ impl NameGenStore {
     }
 }
 
+impl CharTitlesStore {
+    /// Load C++ `sCharTitlesStore` (`CharTitles.db2`, `DB2Structure.h:551-558`,
+    /// `DB2Metadata.h:1707-1718`: `Name`, `Name1`, `MaskID`, `Flags`).
+    pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
+        load_store(data_dir, locale, "CharTitles.db2", |id, idx, r| {
+            CharTitlesEntry {
+                id,
+                name: r.get_field_string(idx, 0),
+                name1: r.get_field_string(idx, 1),
+                mask_id: r.get_field_i16(idx, 2),
+                flags: r.get_field_i8(idx, 3),
+            }
+        })
+    }
+
+    /// Resolve a `CharTitles.db2` row `ID` to its non-negative `MaskID` bit
+    /// index used by C++ `Player::SetTitle` (`Player.cpp:25512-25535`).
+    pub fn mask_id_for_title_like_cpp(&self, title_id: u32) -> Option<u32> {
+        let entry = self.entries.get(&title_id)?;
+        u32::try_from(entry.mask_id).ok()
+    }
+}
+
 impl PowerDisplayStore {
     pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
         load_store(data_dir, locale, "PowerDisplay.db2", |id, idx, r| {
@@ -426,6 +449,7 @@ macro_rules! impl_from_entries {
 }
 
 impl_from_entries!(BarberShopStyleStore, BarberShopStyleEntry);
+impl_from_entries!(CharTitlesStore, CharTitlesEntry);
 impl_from_entries!(CharacterLoadoutStore, CharacterLoadoutEntry);
 impl_from_entries!(CharacterLoadoutItemStore, CharacterLoadoutItemEntry);
 impl_from_entries!(ChrClassUiDisplayStore, ChrClassUiDisplayEntry);
@@ -594,6 +618,7 @@ mod tests {
         }
 
         load_if_exists!("BarberShopStyle.db2", BarberShopStyleStore);
+        load_if_exists!("CharTitles.db2", CharTitlesStore);
         load_if_exists!("CharacterLoadout.db2", CharacterLoadoutStore);
         load_if_exists!("CharacterLoadoutItem.db2", CharacterLoadoutItemStore);
         load_if_exists!("ChrClassUIDisplay.db2", ChrClassUiDisplayStore);
@@ -617,5 +642,58 @@ mod tests {
         load_if_exists!("NameGen.db2", NameGenStore);
         load_if_exists!("PowerDisplay.db2", PowerDisplayStore);
         load_if_exists!("PowerType.db2", PowerTypeStore);
+    }
+
+    #[test]
+    fn char_titles_store_resolves_mask_id_and_rejects_negative_or_missing_like_cpp() {
+        let store = CharTitlesStore::from_entries([
+            CharTitlesEntry {
+                id: 1,
+                name: "Private %s".into(),
+                name1: "Private %s".into(),
+                mask_id: 0,
+                flags: 0,
+            },
+            CharTitlesEntry {
+                id: 77,
+                name: "Champion of the Frozen Wastes %s".into(),
+                name1: "Champion of the Frozen Wastes %s".into(),
+                mask_id: 42,
+                flags: 0,
+            },
+            CharTitlesEntry {
+                id: 99,
+                name: "Unindexed %s".into(),
+                name1: "Unindexed %s".into(),
+                mask_id: -1,
+                flags: 0,
+            },
+        ]);
+        assert_eq!(store.mask_id_for_title_like_cpp(1), Some(0));
+        assert_eq!(store.mask_id_for_title_like_cpp(77), Some(42));
+        assert_eq!(store.mask_id_for_title_like_cpp(99), None);
+        assert_eq!(store.mask_id_for_title_like_cpp(1234), None);
+
+        // If the real 3.4.3 CharTitles.db2 is present on disk, verify field offsets
+        // against ID 1 ("Private %s", MaskID 1) and confirm real rows where MaskID != ID.
+        let data_dir = "/home/server/woltk-server-core/Data";
+        if std::path::Path::new(&format!("{data_dir}/dbc/enUS/CharTitles.db2")).exists() {
+            let live = CharTitlesStore::load(data_dir, "enUS").expect("CharTitles.db2 loads");
+            assert!(!live.is_empty());
+            let private = live.get(1).expect("CharTitles ID 1 (Private)");
+            assert!(
+                private.name.contains("Private"),
+                "expected Private title name, got {:?}",
+                private.name
+            );
+            assert_eq!(private.mask_id, 1);
+            assert_eq!(live.mask_id_for_title_like_cpp(1), Some(1));
+            assert!(
+                live.entries
+                    .values()
+                    .any(|entry| entry.mask_id >= 0 && u32::from(entry.mask_id as u16) != entry.id),
+                "real 3.4.3 CharTitles.db2 must have rows whose MaskID differs from row ID"
+            );
+        }
     }
 }

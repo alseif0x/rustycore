@@ -149,24 +149,31 @@ pub fn apply_player_choice_response_pre_xp_like_cpp(
     let mut xp_to_grant = 0u32;
 
     if let Some(ref rew) = reward {
-        // 1. Title (`QuestHandler.cpp:815-816`)
+        // 1. Title (`QuestHandler.cpp:815-816`, `sCharTitlesStore.LookupEntry(TitleId)` -> `MaskID`)
         if let Ok(title_id) = u32::try_from(rew.title_id)
             && title_id > 0
         {
-            let learned = hub
-                .core
-                .with_owned_player_mut_like_cpp(|player| {
-                    if player.has_title_like_cpp(title_id) {
-                        false
-                    } else {
-                        player.learn_title_like_cpp(title_id);
-                        true
-                    }
-                })
-                .unwrap_or(false);
-            if learned {
-                hub.core.send_packet(&TitleEarnedPkt { index: title_id });
-                rewarded_title = Some(title_id);
+            let resolved_mask_id = if let Some(titles) = hub.catalogs.char_titles_store.as_deref() {
+                titles.mask_id_for_title_like_cpp(title_id)
+            } else {
+                Some(title_id)
+            };
+            if let Some(mask_id) = resolved_mask_id {
+                let learned = hub
+                    .core
+                    .with_owned_player_mut_like_cpp(|player| {
+                        if player.has_title_like_cpp(mask_id) {
+                            false
+                        } else {
+                            player.learn_title_like_cpp(mask_id);
+                            true
+                        }
+                    })
+                    .unwrap_or(false);
+                if learned {
+                    hub.core.send_packet(&TitleEarnedPkt { index: mask_id });
+                    rewarded_title = Some(mask_id);
+                }
             }
         }
 

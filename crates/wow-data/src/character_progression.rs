@@ -28,6 +28,15 @@ pub struct BarberShopStyleEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharTitlesEntry {
+    pub id: u32,
+    pub name: String,
+    pub name1: String,
+    pub mask_id: i16,
+    pub flags: i8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterLoadoutEntry {
     pub id: u32,
     pub race_mask: i64,
@@ -307,6 +316,7 @@ macro_rules! db2_store {
 }
 
 db2_store!(BarberShopStyleStore, BarberShopStyleEntry);
+db2_store!(CharTitlesStore, CharTitlesEntry);
 db2_store!(CharacterLoadoutStore, CharacterLoadoutEntry);
 db2_store!(CharacterLoadoutItemStore, CharacterLoadoutItemEntry);
 db2_store!(ChrClassUiDisplayStore, ChrClassUiDisplayEntry);
