@@ -22,6 +22,7 @@ pub(super) struct DirectSpellEffectsContextLikeCpp<'a> {
     pub(super) effect_base_points: i32,
     pub(super) spell_difficulty_id: u8,
     pub(super) effect_target_data_like_cpp: &'a [(u32, SpellTargetData)],
+    pub(super) resolved_multi_targets: &'a super::area_targets::ResolvedMultiTargetsLikeCpp,
     pub(super) spell_visual_id: u32,
 }
 
@@ -49,6 +50,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             effect_base_points,
             spell_difficulty_id,
             effect_target_data_like_cpp,
+            resolved_multi_targets,
             spell_visual_id,
         } = ctx;
         let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, i32, f32, f32)> =
@@ -108,6 +110,21 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 .find(|(effect_index, _)| *effect_index == direct_effect_index)
                 .map(|(_, target_data)| target_data)
                 .unwrap_or(target_data);
+            if resolved_multi_targets.effect_is_multi_target(direct_effect_index) {
+                let targets =
+                    resolved_multi_targets.targets_for_effect(direct_effect_index, target_guid);
+                let (d, h) = super::multi_target_dispatch::execute_multi_target_direct_effect_like_cpp(
+                    host, item_guid_generator, creature_spawn_catalogs, spell_info, spell_id,
+                    spell_difficulty_id, cast_id, spell_visual_id, caster_guid,
+                    direct_effect_type, direct_effect_index, direct_effect_base_points,
+                    direct_effect_misc_value_1, direct_effect_bonus_coefficient_from_ap,
+                    direct_effect_amplitude, direct_effect_target_data, target_data, metadata,
+                    last_weapon_damage_effect_index, &targets,
+                ).await?;
+                proc_damage_dealt = proc_damage_dealt.saturating_add(d);
+                proc_heal_dealt = proc_heal_dealt.saturating_add(h);
+                continue;
+            }
             match direct_effect_type {
             x if wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(x) => {}
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA => {
@@ -456,29 +473,15 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 .await?;
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_STUCK => {
-                if std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() {
-                    tracing::info!(
-                        caster_guid = ?caster_guid,
-                        spell_id,
-                        direct_effect_index,
-                        "RUST_STUCK direct_spell_effect_stuck_before_host"
-                    );
+                let trace = std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some();
+                if trace {
+                    tracing::info!(?caster_guid, spell_id, direct_effect_index, "RUST_STUCK direct_spell_effect_stuck_before_host");
                 }
                 let result = host
-                    .apply_stuck_effect_like_cpp(
-                        item_guid_generator,
-                        creature_spawn_catalogs,
-                        caster_guid,
-                    )
+                    .apply_stuck_effect_like_cpp(item_guid_generator, creature_spawn_catalogs, caster_guid)
                     .await;
-                if std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() {
-                    tracing::info!(
-                        caster_guid = ?caster_guid,
-                        spell_id,
-                        direct_effect_index,
-                        ?result,
-                        "RUST_STUCK direct_spell_effect_stuck_after_host"
-                    );
+                if trace {
+                    tracing::info!(?caster_guid, spell_id, direct_effect_index, ?result, "RUST_STUCK direct_spell_effect_stuck_after_host");
                 }
                 result?;
             }

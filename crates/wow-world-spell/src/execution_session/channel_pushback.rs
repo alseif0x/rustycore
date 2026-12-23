@@ -223,10 +223,25 @@ pub fn teardown_player_spells_on_death_or_transfer_like_cpp<H: SpellExecutionHos
     }
     let _ = finish_or_cancel_active_channel_like_cpp(host, None);
 
-    host.mutate_cast_execution_like_cpp(|state| {
-        state.delayed_impacts.clear();
-        state.active_area_spells.clear();
-    });
+    let area_strips: Vec<(i32, ObjectGuid, Vec<ObjectGuid>)> = host
+        .mutate_cast_execution_like_cpp(|state| {
+            state.delayed_impacts.clear();
+            state
+                .active_area_spells
+                .drain(..)
+                .filter(|a| !a.applied_targets.is_empty())
+                .map(|a| (a.spell_id, a.caster_guid, a.applied_targets))
+                .collect()
+        })
+        .unwrap_or_default();
+    for (spell_id, caster_guid, applied) in area_strips {
+        super::super::area_aura_tick::strip_area_spell_auras_from_targets_like_cpp(
+            host,
+            spell_id,
+            caster_guid,
+            &applied,
+        );
+    }
 
     if let (Some(player_guid), Some(handle)) =
         (host.player_guid(), host.core().player_handle_like_cpp)

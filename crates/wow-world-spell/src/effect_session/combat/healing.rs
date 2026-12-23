@@ -143,6 +143,53 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         return Ok(());
     }
 
+    // Remote friendly player heal on the active map (e.g. Chain Heal, Prayer of Healing, Circle of Healing).
+    if target_guid.is_player() {
+        let remote_outcome = (|| -> Option<(u64, u32)> {
+            let core = host.core();
+            let handle = core.player_handle_like_cpp?;
+            let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
+            let wow_map::PlayerResidenceLikeCpp::Active(key) =
+                manager.player_residence_like_cpp(handle)?
+            else {
+                return None;
+            };
+            let map = manager.find_map_mut(key.map_id, key.instance_id)?.map_mut();
+            let target = map.get_typed_player_mut(target_guid)?;
+            if !target.unit().is_alive() {
+                return None;
+            }
+            let current = target.unit().data().health;
+            let max = target.unit().data().max_health;
+            let healed = current.saturating_add(u64::from(heal_amount)).min(max);
+            target.unit_mut().set_health(healed);
+            let effective = healed.saturating_sub(current).min(u64::from(u32::MAX)) as u32;
+            Some((healed, effective))
+        })();
+        if let Some((healed, effective_heal)) = remote_outcome {
+            publish_heal_spell_log_with_crit_like_cpp(
+                host,
+                spell_id,
+                healer_guid,
+                target_guid,
+                heal_amount,
+                effective_heal,
+                0,
+                is_crit,
+            );
+            host.core()
+                .send_player_health_update_like_cpp(target_guid, healed);
+            if healer_guid == player_guid && effective_heal > 0 {
+                let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::HealingDone,
+                    u64::from(effective_heal),
+                    false,
+                );
+            }
+            return Ok(());
+        }
+    }
+
     let (heal_after_absorb, absorbed) =
         apply_creature_heal_absorb_like_cpp(host, spell_id, healer_guid, target_guid, heal_amount);
     let account_id = host.core().account_id;

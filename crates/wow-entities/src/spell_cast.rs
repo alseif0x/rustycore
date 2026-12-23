@@ -281,6 +281,8 @@ pub struct PendingDelayedSpellImpactLikeCpp {
 pub struct ActiveAreaSpellLikeCpp {
     pub dynamic_object_guid: ObjectGuid,
     pub spell_id: i32,
+    pub difficulty_id: u8,
+    pub spell_visual_id: u32,
     pub cast_id: ObjectGuid,
     pub caster_guid: ObjectGuid,
     pub center: Position,
@@ -288,6 +290,9 @@ pub struct ActiveAreaSpellLikeCpp {
     pub expires_at: Instant,
     /// Units currently inside this area spell's radius (updated on tick for enter/leave).
     pub inside_targets: Vec<ObjectGuid>,
+    /// Units currently carrying this `DynamicObject`'s applied `PersistentAreaAura`
+    /// (`DynObjAura::UpdateTargetMap`, `SpellAuras.cpp:619-730`).
+    pub applied_targets: Vec<ObjectGuid>,
 }
 
 /// Existing represented cast execution policy, owned by Unit's spell subsystem.

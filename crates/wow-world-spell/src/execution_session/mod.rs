@@ -59,6 +59,8 @@ pub use target_resolution::{
     normalize_hearthstone_spell_start_target_data_like_cpp,
 };
 
+mod area_aura_tick;
+mod area_targets;
 mod cast_prerequisites;
 mod cast_state;
 mod channel_and_missile;
@@ -78,6 +80,7 @@ mod execution_effects;
 mod execution_support;
 mod farsight;
 mod item_effects;
+mod multi_target_dispatch;
 mod nearby_entry;
 mod overloads;
 mod pet_and_skill_effects;

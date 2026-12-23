@@ -1377,6 +1377,7 @@ async fn run_inner(
     creature_aggro_config.item_modified_appearance_store =
         Some(Arc::clone(&items.item_modified_appearance_store));
     creature_aggro_config.item_appearance_store = Some(Arc::clone(&items.item_appearance_store));
+    creature_aggro_config.spell_radius_store = Some(Arc::clone(&items.spell_radius_store));
     let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();
     let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
     // Spawn realm listener (existing world listener)

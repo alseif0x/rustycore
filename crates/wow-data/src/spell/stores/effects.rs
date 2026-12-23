@@ -126,12 +126,25 @@ impl SpellStore {
 
         self.regular_visual_override_targets.clear();
         self.spell_effect_item_types_like_cpp.clear();
+        self.spell_effect_radius_index_2_like_cpp.clear();
+        self.spell_effect_chain_amplitude_like_cpp.clear();
         for row in visual_effect_winners.values() {
+            let key = (
+                row.spell_id as i32,
+                row.difficulty_id as u8,
+                row.effect_index as u32,
+            );
             if row.effect_item_type != 0 {
-                self.spell_effect_item_types_like_cpp.insert(
-                    (row.spell_id as i32, row.difficulty_id as u8, row.effect_index as u32),
-                    row.effect_item_type,
-                );
+                self.spell_effect_item_types_like_cpp
+                    .insert(key, row.effect_item_type);
+            }
+            if row.effect_radius_index[1] != 0 {
+                self.spell_effect_radius_index_2_like_cpp
+                    .insert(key, row.effect_radius_index[1]);
+            }
+            if row.effect_chain_amplitude != 0.0 {
+                self.spell_effect_chain_amplitude_like_cpp
+                    .insert(key, row.effect_chain_amplitude);
             }
             if row.effect != 0
                 && super::super::visuals::is_visual_override_aura(
@@ -248,6 +261,76 @@ impl SpellStore {
                     .flatten()
             })
             .unwrap_or(0)
+    }
+
+    /// C++ `SpellEffectEntry::EffectRadiusIndex[1]` (TargetB radius index) for
+    /// one spell, difficulty, and effect index, falling back to difficulty 0.
+    pub fn effect_radius_index_2_like_cpp(
+        &self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+    ) -> u32 {
+        self.spell_effect_radius_index_2_like_cpp
+            .get(&(spell_id, difficulty_id, effect_index))
+            .copied()
+            .or_else(|| {
+                (difficulty_id != 0)
+                    .then(|| {
+                        self.spell_effect_radius_index_2_like_cpp
+                            .get(&(spell_id, 0, effect_index))
+                            .copied()
+                    })
+                    .flatten()
+            })
+            .unwrap_or(0)
+    }
+
+    /// Insert a TargetB radius index override for tests / synthetic catalogs.
+    pub fn insert_effect_radius_index_2_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+        radius_index: u32,
+    ) {
+        self.spell_effect_radius_index_2_like_cpp
+            .insert((spell_id, difficulty_id, effect_index), radius_index);
+    }
+
+    /// C++ `SpellEffectEntry::EffectChainAmplitude` (chain jump multiplier) for
+    /// one spell, difficulty, and effect index, falling back to difficulty 0.
+    pub fn effect_chain_amplitude_like_cpp(
+        &self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+    ) -> f32 {
+        self.spell_effect_chain_amplitude_like_cpp
+            .get(&(spell_id, difficulty_id, effect_index))
+            .copied()
+            .or_else(|| {
+                (difficulty_id != 0)
+                    .then(|| {
+                        self.spell_effect_chain_amplitude_like_cpp
+                            .get(&(spell_id, 0, effect_index))
+                            .copied()
+                    })
+                    .flatten()
+            })
+            .unwrap_or(0.0)
+    }
+
+    /// Insert a chain-amplitude multiplier override for tests / synthetic catalogs.
+    pub fn insert_effect_chain_amplitude_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+        chain_amplitude: f32,
+    ) {
+        self.spell_effect_chain_amplitude_like_cpp
+            .insert((spell_id, difficulty_id, effect_index), chain_amplitude);
     }
 
     pub(super) fn hydrate_primary_effect(info: &mut SpellInfo) {

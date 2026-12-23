@@ -489,6 +489,25 @@ fn remove_area_dynamic_object_for_player_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     dyn_guid: ObjectGuid,
 ) -> bool {
+    let strip_info = host
+        .mutate_cast_execution_like_cpp(|state| {
+            state
+                .active_area_spells
+                .iter()
+                .find(|area| area.dynamic_object_guid == dyn_guid)
+                .map(|area| (area.spell_id, area.caster_guid, area.applied_targets.clone()))
+        })
+        .flatten();
+    if let Some((spell_id, caster_guid, applied)) = strip_info
+        && !applied.is_empty()
+    {
+        super::area_aura_tick::strip_area_spell_auras_from_targets_like_cpp(
+            host,
+            spell_id,
+            caster_guid,
+            &applied,
+        );
+    }
     let removed_from_map = (|| {
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
@@ -623,12 +642,15 @@ pub(super) fn apply_persistent_area_aura_effect_like_cpp<H: SpellExecutionHostLi
     let area = ActiveAreaSpellLikeCpp {
         dynamic_object_guid: dyn_guid,
         spell_id,
+        difficulty_id,
+        spell_visual_id,
         cast_id,
         caster_guid,
         center,
         radius,
         expires_at: Instant::now() + Duration::from_millis(u64::from(duration_ms)),
         inside_targets,
+        applied_targets: Vec::new(),
     };
     host.mutate_cast_execution_like_cpp(|state| {
         if let Some(channel) = state.active_channel.as_mut()
@@ -638,6 +660,9 @@ pub(super) fn apply_persistent_area_aura_effect_like_cpp<H: SpellExecutionHostLi
         }
         state.active_area_spells.push(area);
     });
+    // C++ `DynObjAura::DynObjAura` -> `UpdateTargetMap` (`SpellAuras.cpp:619`):
+    // apply the persistent area aura immediately to eligible targets in radius.
+    super::area_aura_tick::reconcile_area_spell_targets_and_auras_like_cpp(host, dyn_guid);
     true
 }
 
@@ -732,8 +757,8 @@ pub async fn tick_active_channel_and_area_spells_like_cpp<H: SpellExecutionHostL
         }
     }
 
-    // 2. Ground-AOE DynamicObject expiry & target enter/leave refresh.
-    let area_snapshots: Vec<(ObjectGuid, Position, f32, bool)> = host
+    // 2. Ground-AOE DynamicObject expiry & DynObjAura::UpdateTargetMap enter/leave reconciliation.
+    let area_snapshots: Vec<(ObjectGuid, i32, ObjectGuid, bool, Vec<ObjectGuid>)> = host
         .mutate_cast_execution_like_cpp(|state| {
             let now = Instant::now();
             state
@@ -742,9 +767,10 @@ pub async fn tick_active_channel_and_area_spells_like_cpp<H: SpellExecutionHostL
                 .map(|area| {
                     (
                         area.dynamic_object_guid,
-                        area.center,
-                        area.radius,
+                        area.spell_id,
+                        area.caster_guid,
                         now >= area.expires_at,
+                        area.applied_targets.clone(),
                     )
                 })
                 .collect()
@@ -753,7 +779,8 @@ pub async fn tick_active_channel_and_area_spells_like_cpp<H: SpellExecutionHostL
 
     if !area_snapshots.is_empty() {
         let mut expired_guids = Vec::new();
-        let mut updated_targets: Vec<(ObjectGuid, Vec<ObjectGuid>)> = Vec::new();
+        let mut surviving_guids = Vec::new();
+        let mut expired_strips: Vec<(i32, ObjectGuid, Vec<ObjectGuid>)> = Vec::new();
 
         if let Some(handle) = host.core().player_handle_like_cpp
             && let Some(mut manager) = host
@@ -767,36 +794,38 @@ pub async fn tick_active_channel_and_area_spells_like_cpp<H: SpellExecutionHostL
                 .find_map_mut(key.map_id, key.instance_id)
                 .map(|e| e.map_mut())
         {
-            for (dyn_guid, center, radius, expired) in area_snapshots {
+            for (dyn_guid, spell_id, caster_guid, expired, applied) in area_snapshots {
                 if expired || map.get_typed_dynamic_object(dyn_guid).is_none() {
                     if map.remove_area_dynamic_object_like_cpp(dyn_guid) {
                         visibility_dirty = true;
                     }
                     expired_guids.push(dyn_guid);
+                    if !applied.is_empty() {
+                        expired_strips.push((spell_id, caster_guid, applied));
+                    }
                 } else {
-                    let inside = map.collect_alive_units_in_radius_like_cpp(center, radius);
-                    updated_targets.push((dyn_guid, inside));
+                    surviving_guids.push(dyn_guid);
                 }
             }
         }
 
-        if !expired_guids.is_empty() || !updated_targets.is_empty() {
+        for (spell_id, caster_guid, applied) in expired_strips {
+            super::area_aura_tick::strip_area_spell_auras_from_targets_like_cpp(
+                host,
+                spell_id,
+                caster_guid,
+                &applied,
+            );
+        }
+        if !expired_guids.is_empty() {
             host.mutate_cast_execution_like_cpp(|state| {
-                if !expired_guids.is_empty() {
-                    state
-                        .active_area_spells
-                        .retain(|area| !expired_guids.contains(&area.dynamic_object_guid));
-                }
-                for (dyn_guid, inside) in updated_targets {
-                    if let Some(area) = state
-                        .active_area_spells
-                        .iter_mut()
-                        .find(|a| a.dynamic_object_guid == dyn_guid)
-                    {
-                        area.inside_targets = inside;
-                    }
-                }
+                state
+                    .active_area_spells
+                    .retain(|area| !expired_guids.contains(&area.dynamic_object_guid));
             });
+        }
+        for dyn_guid in surviving_guids {
+            super::area_aura_tick::reconcile_area_spell_targets_and_auras_like_cpp(host, dyn_guid);
         }
     }
 

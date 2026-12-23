@@ -50,12 +50,52 @@ use crate::{
 
 /// Aura types (from AuraType enum)
 
-/// Selected `Targets` ids from C++ `SpellImplicitTargetInfo::_data`.
+/// Selected `Targets` ids from C++ `SharedDefines.h:2627-2777` / `SpellImplicitTargetInfo::_data`.
 pub mod implicit_targets {
+    pub const TARGET_UNIT_CASTER: u32 = 1;
+    pub const TARGET_UNIT_NEARBY_ENEMY: u32 = 2;
+    pub const TARGET_UNIT_NEARBY_ALLY: u32 = 3;
+    pub const TARGET_UNIT_NEARBY_PARTY: u32 = 4;
+    pub const TARGET_UNIT_PET: u32 = 5;
+    pub const TARGET_UNIT_TARGET_ENEMY: u32 = 6;
+    pub const TARGET_UNIT_SRC_AREA_ENTRY: u32 = 7;
+    pub const TARGET_UNIT_DEST_AREA_ENTRY: u32 = 8;
     pub const TARGET_DEST_HOME: u32 = 9;
+    pub const TARGET_UNIT_SRC_AREA_ENEMY: u32 = 15;
+    pub const TARGET_UNIT_DEST_AREA_ENEMY: u32 = 16;
     pub const TARGET_DEST_DB: u32 = 17;
+    pub const TARGET_DEST_CASTER: u32 = 18;
+    pub const TARGET_UNIT_CASTER_AREA_PARTY: u32 = 20;
+    pub const TARGET_UNIT_TARGET_ALLY: u32 = 21;
+    pub const TARGET_SRC_CASTER: u32 = 22;
+    pub const TARGET_UNIT_CONE_ENEMY_24: u32 = 24;
+    pub const TARGET_UNIT_TARGET_ANY: u32 = 25;
+    pub const TARGET_DEST_DYNOBJ_ENEMY: u32 = 28;
+    pub const TARGET_DEST_DYNOBJ_ALLY: u32 = 29;
+    pub const TARGET_UNIT_SRC_AREA_ALLY: u32 = 30;
+    pub const TARGET_UNIT_DEST_AREA_ALLY: u32 = 31;
+    pub const TARGET_UNIT_SRC_AREA_PARTY: u32 = 33;
+    pub const TARGET_UNIT_DEST_AREA_PARTY: u32 = 34;
+    pub const TARGET_UNIT_TARGET_PARTY: u32 = 35;
+    pub const TARGET_UNIT_LASTTARGET_AREA_PARTY: u32 = 37;
+    pub const TARGET_UNIT_TARGET_CHAINHEAL_ALLY: u32 = 45;
     pub const TARGET_DEST_NEARBY_ENTRY: u32 = 46;
+    pub const TARGET_DEST_TARGET_ENEMY: u32 = 53;
+    pub const TARGET_UNIT_CONE_180_DEG_ENEMY: u32 = 54;
+    pub const TARGET_UNIT_CASTER_AREA_RAID: u32 = 56;
+    pub const TARGET_UNIT_TARGET_RAID: u32 = 57;
+    pub const TARGET_UNIT_CONE_ALLY: u32 = 59;
+    pub const TARGET_UNIT_CONE_ENTRY: u32 = 60;
+    pub const TARGET_UNIT_TARGET_AREA_RAID_CLASS: u32 = 61;
+    pub const TARGET_DEST_CASTER_GROUND: u32 = 62;
+    pub const TARGET_DEST_TARGET_ANY: u32 = 63;
+    pub const TARGET_DEST_DYNOBJ_NONE: u32 = 88;
+    pub const TARGET_UNIT_CONE_CASTER_TO_DEST_ENEMY: u32 = 104;
     pub const TARGET_DEST_NEARBY_ENTRY_2: u32 = 107;
+    pub const TARGET_UNIT_CONE_CASTER_TO_DEST_ENTRY: u32 = 110;
+    pub const TARGET_UNIT_SRC_AREA_FURTHEST_ENEMY: u32 = 115;
+    pub const TARGET_UNIT_TARGET_ALLY_OR_RAID: u32 = 118;
+    pub const TARGET_UNIT_CONE_CASTER_TO_DEST_ALLY: u32 = 136;
     pub const TARGET_DEST_NEARBY_ENTRY_OR_DB: u32 = 142;
 }
 
@@ -126,8 +166,16 @@ pub mod attributes {
     pub const SPELL_ATTR8_AURA_POINTS_ON_CLIENT: u32 = 0x0000_1000;
     /// C++ `SPELL_ATTR2_ALLOW_DEAD_TARGET` (`SharedDefines.h`).
     pub const SPELL_ATTR2_ALLOW_DEAD_TARGET: u32 = 0x0000_0001;
-    /// C++ `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT` (`SharedDefines.h`).
+    /// C++ `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT` (`SharedDefines.h:507`).
     pub const SPELL_ATTR2_IGNORE_LINE_OF_SIGHT: u32 = 0x0000_0004;
+    /// C++ `SPELL_ATTR2_CHAIN_FROM_CASTER` (`SharedDefines.h:517`).
+    pub const SPELL_ATTR2_CHAIN_FROM_CASTER: u32 = 0x0000_1000;
+    /// C++ `SPELL_ATTR5_MELEE_CHAIN_TARGETING` (`SharedDefines.h:628`).
+    pub const SPELL_ATTR5_MELEE_CHAIN_TARGETING: u32 = 0x0000_1000;
+    /// C++ `SPELL_ATTR5_TREAT_AS_AREA_EFFECT` (`SharedDefines.h:631`).
+    pub const SPELL_ATTR5_TREAT_AS_AREA_EFFECT: u32 = 0x0000_8000;
+    /// C++ `SPELL_ATTR7_TREAT_AS_NPC_AOE` (`SharedDefines.h:716`).
+    pub const SPELL_ATTR7_TREAT_AS_NPC_AOE: u32 = 0x0400_0000;
     /// C++ `SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM` (`SharedDefines.h`).
     pub const SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM: u32 = 0x0008_0000;
     /// C++ `SPELL_ATTR2_NO_INITIAL_THREAT` (`SharedDefines.h`).
