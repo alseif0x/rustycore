@@ -711,6 +711,7 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
     };
     let now_ms = i64::from(wow_world_core::session::game_time_ms_like_cpp());
     let mut emitted_effects = Vec::new();
+    let mut loot_state_events: Vec<(ObjectGuid, u32, Option<ObjectGuid>)> = Vec::new();
     {
         let Ok(mut manager) = manager.lock() else {
             return;
@@ -744,6 +745,7 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
             if go.loot_state() == wow_entities::LootState::NotReady {
                 if source.charges == 2 || source.start_delay_secs == 0 {
                     go.set_loot_state(wow_entities::LootState::Ready, None);
+                    loot_state_events.push((guid, wow_entities::LootState::Ready as u32, None));
                 } else if go.cooldown_time() == 0 {
                     go.set_cooldown_time(
                         now_ms.saturating_add(i64::from(source.start_delay_secs) * 1_000),
@@ -751,6 +753,7 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
                 } else if go.cooldown_time() <= now_ms {
                     go.set_cooldown_time(0);
                     go.set_loot_state(wow_entities::LootState::Ready, None);
+                    loot_state_events.push((guid, wow_entities::LootState::Ready as u32, None));
                 }
             }
 
@@ -758,6 +761,7 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
             if go.loot_state() == wow_entities::LootState::Ready && go.cooldown_time() <= now_ms {
                 if source.charges == 2 {
                     go.set_loot_state(wow_entities::LootState::Activated, None);
+                    loot_state_events.push((guid, wow_entities::LootState::Activated as u32, None));
                 } else if source.radius > 0 && player_alive {
                     let owner = go.owner_guid();
                     let eligible_target = owner.is_empty() || owner != player_guid;
@@ -769,6 +773,11 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
                             .is_within_dist(&player_pos, activation_radius)
                     {
                         go.set_loot_state(wow_entities::LootState::Activated, Some(player_guid));
+                        loot_state_events.push((
+                            guid,
+                            wow_entities::LootState::Activated as u32,
+                            Some(player_guid),
+                        ));
                         emitted_effects.push(RepresentedGameObjectUseEffect::TrapTargetActivated {
                             gameobject_guid: guid,
                             target_guid: player_guid,
@@ -787,6 +796,11 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
                         });
                     }
                     go.set_loot_state(wow_entities::LootState::JustDeactivated, None);
+                    loot_state_events.push((
+                        guid,
+                        wow_entities::LootState::JustDeactivated as u32,
+                        None,
+                    ));
                 } else {
                     let target_guid = go.loot_state_unit_guid();
                     if !target_guid.is_empty() {
@@ -810,13 +824,34 @@ fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) 
                         );
                         if source.charges == 1 {
                             go.set_loot_state(wow_entities::LootState::JustDeactivated, None);
+                            loot_state_events.push((
+                                guid,
+                                wow_entities::LootState::JustDeactivated as u32,
+                                None,
+                            ));
                         } else if source.charges == 0 {
                             go.set_loot_state(wow_entities::LootState::Ready, None);
+                            loot_state_events.push((
+                                guid,
+                                wow_entities::LootState::Ready as u32,
+                                None,
+                            ));
                         }
                     }
                 }
             }
         }
+    }
+
+    for (go_guid, loot_state, unit_guid) in loot_state_events {
+        wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+            host.core(),
+            wow_world_core::session::SmartCombatHookEventLikeCpp::GoLootStateChanged {
+                go_guid,
+                loot_state,
+                unit_guid,
+            },
+        );
     }
 
     for effect in emitted_effects {

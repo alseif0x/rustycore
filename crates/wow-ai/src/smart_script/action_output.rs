@@ -26,6 +26,28 @@ pub enum FlagMutationOp {
     Remove,
 }
 
+/// Nearby friendly unit snapshot for `SMART_EVENT_FRIENDLY_HEALTH_PCT` (`74`),
+/// `SMART_EVENT_FRIENDLY_IS_CC` (`15`), and `SMART_EVENT_FRIENDLY_MISSING_BUFF` (`16`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SmartNearbyFriendlyUnitSnapshot {
+    pub guid: ObjectGuid,
+    pub distance: f32,
+    pub health_pct: u32,
+    pub in_combat: bool,
+    pub is_cc: bool,
+    pub active_auras: Vec<u32>,
+}
+
+/// Nearby creature or GameObject snapshot for `SMART_EVENT_DISTANCE_CREATURE` (`75`)
+/// and `SMART_EVENT_DISTANCE_GAMEOBJECT` (`76`).
+#[derive(Clone, Debug, Copy, PartialEq)]
+pub struct SmartNearbyObjectSnapshot {
+    pub guid: ObjectGuid,
+    pub entry: u32,
+    pub spawn_id: u64,
+    pub distance: f32,
+}
+
 /// Snapshot of world/combat context passed into SmartAI event evaluation.
 #[derive(Clone, Debug, Default)]
 pub struct SmartEventContext {
@@ -41,6 +63,18 @@ pub struct SmartEventContext {
     pub is_player_invoker: bool,
     pub is_charmed: bool,
     pub active_auras: Vec<u32>,
+    /// Owner's active aura stack counts `(spell_id, stacks)` for `SMART_EVENT_HAS_AURA` (`23`).
+    pub active_aura_stacks: Vec<(u32, u32)>,
+    /// Victim's active non-melee cast spell ID (`Some(0)` if non-generic cast, `Some(id)` for generic).
+    pub target_casting_spell_id: Option<u32>,
+    /// Victim's active aura stack counts `(spell_id, stacks)` for `SMART_EVENT_TARGET_BUFFED` (`24`).
+    pub target_aura_stacks: Vec<(u32, u32)>,
+    /// Lazily populated only when script rows contain `FriendlyHealthPct`/`FriendlyIsCc`/`FriendlyMissingBuff`.
+    pub nearby_friendly_units: Vec<SmartNearbyFriendlyUnitSnapshot>,
+    /// Lazily populated only when script rows contain `DistanceCreature`.
+    pub nearby_creatures: Vec<SmartNearbyObjectSnapshot>,
+    /// Lazily populated only when script rows contain `DistanceGameObject`.
+    pub nearby_gameobjects: Vec<SmartNearbyObjectSnapshot>,
 }
 
 /// Typed world/entity effect emitted by [`SmartScriptRuntime`] for host execution.

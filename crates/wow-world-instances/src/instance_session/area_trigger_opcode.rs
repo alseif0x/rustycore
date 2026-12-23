@@ -130,6 +130,23 @@ pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCp
         match host.dispatch_area_trigger_script_like_cpp(catalogs, script_id, trigger_id, entered) {
             Some(true) => return,
             Some(false) => {}
+            None if catalogs.scripts().is_smart_trigger_like_cpp(trigger_id) => {
+                // C++ `SmartTrigger::OnTrigger` (`SmartAI.cpp:1108-1125`):
+                // triggers only when entering and player is alive, returning `true` to consume.
+                if entered
+                    && host.hub_ref().resolved_player_is_alive_like_cpp() == Some(true)
+                    && let Some(player_guid) = host.player_guid()
+                {
+                    wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                        host.core(),
+                        wow_world_core::session::SmartCombatHookEventLikeCpp::AreaTrigger {
+                            trigger_id,
+                            player_guid,
+                        },
+                    );
+                    return;
+                }
+            }
             None => warn!(
                 trigger_id,
                 entered,

@@ -733,6 +733,46 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
         }
     }
 
+    // Drain any `SmartGameObjectAI::OnLootStateChanged` (`70`) events recorded during map actions.
+    if !summary.pending_go_loot_state_events.is_empty() {
+        let go_events = std::mem::take(&mut summary.pending_go_loot_state_events);
+        for (m_id, i_id, go_guid, loot_state, unit_guid) in go_events {
+            let _ = crate::smart_script_triggers::dispatch_smart_go_loot_state_changed_on_locked_map_like_cpp(
+                map_guard,
+                state,
+                m_id,
+                i_id,
+                go_guid,
+                loot_state,
+                unit_guid,
+                catalogs,
+                summary,
+            );
+        }
+        if !summary.deferred_actions.is_empty() {
+            let chained_go = std::mem::take(&mut summary.deferred_actions);
+            for (m_id, i_id, g, action) in chained_go {
+                if let Some(remaining) =
+                    crate::smart_script_world_actions::execute_world_smart_action_like_cpp(
+                        map_guard,
+                        state,
+                        m_id,
+                        i_id,
+                        g,
+                        action,
+                        catalogs,
+                        recipients,
+                        creature_names,
+                        deliveries,
+                        summary,
+                    )
+                {
+                    still_deferred.push((m_id, i_id, g, remaining));
+                }
+            }
+        }
+    }
+
     // Preserve any newly deferred actions emitted by chained events plus unhandled actions.
     still_deferred.extend(summary.deferred_actions.drain(..));
     summary.deferred_actions = still_deferred;

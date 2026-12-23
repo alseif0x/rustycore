@@ -488,13 +488,25 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let go_guids = resolve_gameobject_targets_like_cpp(map_entry.map(), guid, source_pos, &target);
             let now = unix_now();
             for go_guid in go_guids {
-                if map_entry
-                    .map_mut()
-                    .set_gameobject_loot_state_like_cpp(go_guid, loot_state, Some(guid), now, 0, false)
-                    .new_loot_state
-                    == Some(loot_state)
-                {
+                let outcome = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
+                    go_guid,
+                    loot_state,
+                    Some(guid),
+                    now,
+                    0,
+                    false,
+                );
+                if outcome.new_loot_state == Some(loot_state) {
                     summary.state_mutations += 1;
+                    if outcome.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+                        summary.pending_go_loot_state_events.push((
+                            map_id,
+                            instance_id,
+                            go_guid,
+                            loot_state as u32,
+                            Some(guid),
+                        ));
+                    }
                 }
             }
             None
@@ -536,7 +548,7 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
             let now = unix_now();
             for go_guid in go_guids {
                 // C++ SmartScript.cpp:714-715: SetLootState(GO_READY); UseDoorOrButton(0, false, unit);
-                let _ = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
+                let ready_out = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
                     go_guid,
                     LootState::Ready,
                     None,
@@ -544,10 +556,19 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                     0,
                     false,
                 );
+                if ready_out.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+                    summary.pending_go_loot_state_events.push((
+                        map_id,
+                        instance_id,
+                        go_guid,
+                        LootState::Ready as u32,
+                        None,
+                    ));
+                }
                 let _ = map_entry
                     .map_mut()
                     .set_gameobject_go_state_like_cpp(go_guid, GoState::Active);
-                let _ = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
+                let act_out = map_entry.map_mut().set_gameobject_loot_state_like_cpp(
                     go_guid,
                     LootState::Activated,
                     Some(guid),
@@ -555,6 +576,15 @@ pub(crate) fn execute_go_and_player_smart_action_like_cpp(
                     0,
                     false,
                 );
+                if act_out.status == wow_map::map::GameObjectSetLootStateStatusLikeCpp::Updated {
+                    summary.pending_go_loot_state_events.push((
+                        map_id,
+                        instance_id,
+                        go_guid,
+                        LootState::Activated as u32,
+                        Some(guid),
+                    ));
+                }
                 summary.state_mutations += 1;
             }
             None
