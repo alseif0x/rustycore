@@ -44,6 +44,9 @@ pub fn register_live_creature_text_catalogs_like_cpp(catalogs: Arc<CreatureTextC
     wow_world_core::session::register_receive_emote_smart_ai_dispatch_hook_like_cpp(
         crate::smart_script_interactive::dispatch_receive_emote_smart_ai_from_session_core_hook_like_cpp,
     );
+    wow_world_core::session::register_combat_smart_ai_dispatch_hook_like_cpp(
+        crate::smart_script_combat::dispatch_combat_smart_ai_from_session_core_hook_like_cpp,
+    );
 }
 
 /// Read the startup-registered `CreatureTextCatalogsLikeCpp`, if installed.

@@ -726,6 +726,29 @@ fn complete_due_creature_noninstant_cast_like_cpp(
     match hit_result {
         CreatureSpellTargetHitResultLikeCpp::Hit => {
             outcome.spell_hits += 1;
+            if pending.spell_id > 0 {
+                let school_mask = config
+                    .spell_store
+                    .as_ref()
+                    .and_then(|store| {
+                        store.hit_metadata_for_difficulty_like_cpp(
+                            pending.spell_id,
+                            pending.difficulty_id,
+                            config.difficulty_store.as_deref(),
+                        )
+                    })
+                    .map_or(1_u32, |m| u32::from(m.school_mask.max(1)));
+                outcome.spell_hit_targets.push(
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartSpellHitTargetEventLikeCpp {
+                        map_id,
+                        instance_id,
+                        caster_guid,
+                        target_guid: pending.target_guid,
+                        spell_id: pending.spell_id as u32,
+                        school_mask,
+                    },
+                );
+            }
             let _ = casters.with_spell_caster_mut_like_cpp(
                 manager,
                 map_id,

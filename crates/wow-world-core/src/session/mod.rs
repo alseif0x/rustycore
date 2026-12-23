@@ -338,6 +338,11 @@ pub use smart_ai_interactive_hook::{
     register_gossip_select_smart_ai_dispatch_hook_like_cpp,
     register_receive_emote_smart_ai_dispatch_hook_like_cpp,
 };
+mod smart_ai_combat_hook;
+pub use smart_ai_combat_hook::{
+    CombatSmartAiDispatchHookLikeCpp, SmartCombatHookEventLikeCpp,
+    dispatch_combat_smart_ai_hook_like_cpp, register_combat_smart_ai_dispatch_hook_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

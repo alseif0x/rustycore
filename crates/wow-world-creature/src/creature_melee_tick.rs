@@ -877,6 +877,17 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
     } else {
         if !state.creature_victim_avoided {
             outcome.canonical_creature_hits += 1;
+            if victim_health_after == 0 && swing.attacker_guid.is_any_type_creature() {
+                outcome.creature_kills.push(
+                    wow_world_entities::creature_aggro_contracts::CreatureSmartKillEventLikeCpp {
+                        map_id: swing.map_id,
+                        instance_id: swing.instance_id,
+                        killer_guid: swing.attacker_guid,
+                        victim_guid: swing.victim_guid,
+                        victim_entry: swing.victim_guid.entry(),
+                    },
+                );
+            }
         }
         if !prefix_already_published {
             outcome

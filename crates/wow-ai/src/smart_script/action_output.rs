@@ -39,6 +39,7 @@ pub struct SmartEventContext {
     pub distance: Option<f32>,
     pub difficulty_id: u32,
     pub is_player_invoker: bool,
+    pub is_charmed: bool,
     pub active_auras: Vec<u32>,
 }
 

@@ -560,10 +560,6 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         }
     }
 
-    if deferred_server_normal_cast_item_use && !take_server_normal_cast_item_before_effects {
-        metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
-    }
-
     let proc_school_mask = host
         .hub_ref()
         .catalogs
@@ -579,6 +575,58 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             )
         })
         .map_or(1u8, |m| m.school_mask.max(1));
+
+    // C++ `Spell::TargetInfo::DoDamageAndTriggers` (`Spell.cpp:3003-3007`) and
+    // `Spell::GOTargetInfo::DoTargetSpellHit` (`Spell.cpp:3049-3053`): dispatch
+    // `SMART_EVENT_SPELLHIT` (`8`) for GameObjects and non-direct-damage creature
+    // spells (direct-damage creature spells fire strictly on Hit in `creature_damage.rs`),
+    // plus `SMART_EVENT_SPELLHIT_TARGET` (`31`) when the caster is a creature.
+    if spell_id > 0 {
+        let smart_target = if !target_guid.is_empty() {
+            target_guid
+        } else if !target_data.unit.is_empty() {
+            target_data.unit
+        } else {
+            ObjectGuid::EMPTY
+        };
+        let has_direct_damage_effect = if spell_info.effects().is_empty() {
+            is_direct_pvp_damage_effect_like_cpp(effect_type)
+        } else {
+            spell_info
+                .effects()
+                .iter()
+                .any(|eff| is_direct_pvp_damage_effect_like_cpp(eff.effect))
+        };
+        if smart_target.is_game_object()
+            || (smart_target.is_any_type_creature() && !has_direct_damage_effect)
+        {
+            wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                host.core(),
+                wow_world_core::session::SmartCombatHookEventLikeCpp::SpellHit {
+                    target_guid: smart_target,
+                    caster_guid: (!caster_guid.is_empty()).then_some(caster_guid),
+                    spell_id: spell_id as u32,
+                    school_mask: u32::from(proc_school_mask),
+                },
+            );
+        }
+        if caster_guid.is_any_type_creature() && !smart_target.is_empty() {
+            wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                host.core(),
+                wow_world_core::session::SmartCombatHookEventLikeCpp::SpellHitTarget {
+                    caster_guid,
+                    target_guid: smart_target,
+                    spell_id: spell_id as u32,
+                    school_mask: u32::from(proc_school_mask),
+                },
+            );
+        }
+    }
+
+    if deferred_server_normal_cast_item_use && !take_server_normal_cast_item_before_effects {
+        metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
+    }
+
     let proc_has_power_cost = spell_info
         .power_costs
         .iter()

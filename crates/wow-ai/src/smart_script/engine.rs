@@ -324,6 +324,85 @@ impl SmartScriptRuntime {
         self.process_events_for(SmartEventType::ReceiveEmote, &event_ctx, store)
     }
 
+    /// C++ `SmartAI::SpellHit` (`SmartAI.cpp:594-597`) and
+    /// `SmartGameObjectAI::SpellHit` (`SmartAI.cpp:1088-1091`): dispatches
+    /// `SMART_EVENT_SPELLHIT` (`8`) with `var0 = spell_id`, `var1 = school_mask`.
+    pub fn on_spell_hit_like_cpp(
+        &mut self,
+        caster: Option<ObjectGuid>,
+        spell_id: u32,
+        school_mask: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        if spell_id == 0 {
+            return Vec::new();
+        }
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = caster;
+        event_ctx.is_player_invoker = caster.is_some_and(|g| g.is_player());
+        event_ctx.var0 = spell_id;
+        event_ctx.var1 = school_mask;
+        self.process_events_for(SmartEventType::SpellHit, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::SpellHitTarget` (`SmartAI.cpp:599-602`): dispatches
+    /// `SMART_EVENT_SPELLHIT_TARGET` (`31`) with `var0 = spell_id`, `var1 = school_mask`.
+    pub fn on_spell_hit_target_like_cpp(
+        &mut self,
+        target: ObjectGuid,
+        spell_id: u32,
+        school_mask: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        if spell_id == 0 {
+            return Vec::new();
+        }
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(target);
+        event_ctx.is_player_invoker = target.is_player();
+        event_ctx.var0 = spell_id;
+        event_ctx.var1 = school_mask;
+        self.process_events_for(SmartEventType::SpellHitTarget, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::HealReceived` (`SmartAI.cpp:630-633`): dispatches
+    /// `SMART_EVENT_RECEIVE_HEAL` (`53`) with `var0 = heal_amount`.
+    pub fn on_receive_heal_like_cpp(
+        &mut self,
+        healer: Option<ObjectGuid>,
+        heal_amount: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = healer;
+        event_ctx.is_player_invoker = healer.is_some_and(|g| g.is_player());
+        event_ctx.var0 = heal_amount;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::ReceiveHeal, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::KilledUnit` (`SmartAI.cpp:556-559`): dispatches
+    /// `SMART_EVENT_KILL` (`5`) with `invoker = victim`, `is_player_invoker = victim_is_player`,
+    /// and `var0 = victim_entry` (`0` for players).
+    pub fn on_kill_like_cpp(
+        &mut self,
+        victim: ObjectGuid,
+        victim_is_player: bool,
+        victim_entry: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(victim);
+        event_ctx.is_player_invoker = victim_is_player;
+        event_ctx.var0 = if victim_is_player { 0 } else { victim_entry };
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::Kill, &event_ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
@@ -385,8 +464,19 @@ impl SmartScriptRuntime {
                     | SmartEventType::AcceptedQuest
                     | SmartEventType::RewardQuest
                     | SmartEventType::ReceiveEmote
+                    | SmartEventType::Kill
+                    | SmartEventType::SpellHit
+                    | SmartEventType::SpellHitTarget
+                    | SmartEventType::ReceiveHeal
+                    | SmartEventType::Damaged
+                    | SmartEventType::DamagedTarget
             ) {
                 self.events[idx].timer_ms = self.events[idx].timer_ms.saturating_sub(diff_ms);
+                continue;
+            }
+            if ctx.is_charmed
+                && (self.events[idx].holder.event_flags & smart_event_flags::WHILE_CHARMED) == 0
+            {
                 continue;
             }
             let tick_eligible = match ev_type {
@@ -494,6 +584,11 @@ impl SmartScriptRuntime {
             if !difficulty_matches(holder, ctx.difficulty_id) {
                 continue;
             }
+            // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3020-3021`):
+            // charmed creatures skip events unless `SMART_EVENT_FLAG_WHILE_CHARMED` is set.
+            if ctx.is_charmed && (holder.event_flags & smart_event_flags::WHILE_CHARMED) == 0 {
+                continue;
+            }
             if !event_condition_matches(event_type, holder, ctx) {
                 continue;
             }
@@ -563,6 +658,31 @@ impl SmartScriptRuntime {
                 } else {
                     self.events[idx].run_once = true;
                 }
+            }
+            Some(SmartEventType::Kill) => {
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3213`):
+                // `kill.cooldownMin..kill.cooldownMax` live in `param1..param2` (`p[0], p[1]`).
+                self.events[idx].timer_ms = if p[1] > 0 {
+                    roll_range(&mut self.rng, p[0], p[1])
+                } else {
+                    0
+                };
+            }
+            Some(
+                SmartEventType::SpellHit
+                | SmartEventType::SpellHitTarget
+                | SmartEventType::ReceiveHeal
+                | SmartEventType::Damaged
+                | SmartEventType::DamagedTarget,
+            ) => {
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3225, 3319, 3328`):
+                // cooldown min/max live in `param3..param4` (`p[2], p[3]`); `0` stays repeatable
+                // unless `SMART_EVENT_FLAG_NOT_REPEATABLE` was handled in `fire_event_at`.
+                self.events[idx].timer_ms = if p[3] > 0 {
+                    roll_range(&mut self.rng, p[2], p[3])
+                } else {
+                    0
+                };
             }
             Some(
                 SmartEventType::SummonedUnit
@@ -696,13 +816,20 @@ fn event_condition_matches(
     let p = holder.event_params;
     match event_type {
         SmartEventType::SpellHit | SmartEventType::SpellHitTarget => {
-            (p[0] == 0 || p[0] == ctx.var0) && (p[1] == 0 || (p[1] & ctx.var1) != 0)
+            ctx.var0 != 0
+                && (p[0] == 0 || p[0] == ctx.var0)
+                && (p[1] == 0 || (p[1] & ctx.var1) != 0)
         }
         SmartEventType::Kill => {
+            // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3205-3212`):
+            // requires victim unit, enforces `playerOnly` (`p[2]`) and `creature` entry (`p[3]`).
+            if ctx.invoker.is_none() {
+                return false;
+            }
             if p[2] != 0 && !ctx.is_player_invoker {
                 return false;
             }
-            p[2] != 0 || p[3] == 0 || p[3] == ctx.var0
+            p[3] == 0 || (!ctx.is_player_invoker && p[3] == ctx.var0)
         }
         SmartEventType::AcceptedQuest | SmartEventType::RewardQuest => {
             p[0] == 0 || p[0] == ctx.var0
@@ -730,9 +857,12 @@ fn event_condition_matches(
         | SmartEventType::OnSpellCast
         | SmartEventType::OnSpellFailed
         | SmartEventType::OnSpellStart => p[0] == 0 || p[0] == ctx.var0,
-        SmartEventType::Damaged | SmartEventType::DamagedTarget | SmartEventType::ReceiveHeal => {
+        SmartEventType::Damaged | SmartEventType::DamagedTarget => {
             ctx.var0 >= p[0] && (p[1] == 0 || ctx.var0 <= p[1])
         }
+        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3314-3323`):
+        // strict `[min, max]` bounds (`var0 >= min && var0 <= max`).
+        SmartEventType::ReceiveHeal => ctx.var0 >= p[0] && ctx.var0 <= p[1],
         SmartEventType::MovementInform
         | SmartEventType::WaypointStart
         | SmartEventType::WaypointReached

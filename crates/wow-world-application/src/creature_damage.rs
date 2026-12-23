@@ -841,6 +841,17 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     // the kill cascade (`Unit.cpp:1250-1260`, `Unit::SendSpellNonMeleeDamageLog`
     // `Unit.cpp:5353-5380`), carrying `resisted` and `SPELL_HIT_TYPE_CRIT` (`0x02`).
     if let Some(spell_id) = spell_id {
+        if spell_id > 0 {
+            wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                host.core(),
+                wow_world_core::session::SmartCombatHookEventLikeCpp::SpellHit {
+                    target_guid,
+                    caster_guid: Some(caster_guid),
+                    spell_id: spell_id as u32,
+                    school_mask: u32::from(spell_school_mask.max(1)),
+                },
+            );
+        }
         let damage = final_damage.min(i32::MAX as u32) as i32;
         let original_damage = pre_resist_damage.min(i32::MAX as u32) as i32;
         let resisted = resisted_amount.min(i32::MAX as u32) as i32;

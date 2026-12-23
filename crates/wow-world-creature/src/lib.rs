@@ -128,6 +128,7 @@ mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
 mod smart_script_cast_dispatch;
+mod smart_script_combat;
 mod smart_script_conversations_and_clones;
 mod smart_script_follow_and_scenes;
 mod smart_script_game_event;
@@ -149,6 +150,10 @@ pub use creature_text_catalogs::{
 pub use smart_script_game_event::{
     GameEventSmartAiDispatchSummaryLikeCpp, dispatch_game_event_smart_ai_scripts_like_cpp,
     live_creature_text_catalogs_like_cpp, register_live_creature_text_catalogs_like_cpp,
+};
+pub use smart_script_combat::{
+    CombatSmartAiDispatchSummaryLikeCpp, dispatch_combat_smart_ai_like_cpp,
+    executed_smart_cast_combat_events_like_cpp,
 };
 pub use smart_script_interactive::{
     InteractiveSmartAiDispatchSummaryLikeCpp, dispatch_gossip_hello_smart_ai_like_cpp,

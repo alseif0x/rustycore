@@ -488,6 +488,16 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     })
                     .flatten();
                 if let Some((amount, overheal, after_hp)) = outcome {
+                    // C++ `Unit::DealHeal` (`Unit.cpp:6313`, reached from periodic heals):
+                    // invoke `CreatureAI::HealReceived(doneBy, addhealth)` strictly outside MapManager.
+                    wow_world_core::session::dispatch_combat_smart_ai_hook_like_cpp(
+                        host.core(),
+                        wow_world_core::session::SmartCombatHookEventLikeCpp::ReceiveHeal {
+                            target_guid: tick.target_guid,
+                            healer_guid: Some(tick.caster_guid),
+                            heal_amount: heal.min(u64::from(u32::MAX)) as u32,
+                        },
+                    );
                     host.core()
                         .send_player_health_update_like_cpp(tick.target_guid, after_hp);
                     let pkt = SpellPeriodicAuraLogPkt {
