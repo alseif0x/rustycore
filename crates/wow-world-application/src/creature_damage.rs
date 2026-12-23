@@ -18,7 +18,9 @@ use wow_world_loot_ops::LootSessionHostLikeCpp;
 use wow_world_spell::SpellEffectHostLikeCpp;
 
 /// The World operation the kill cascade calls beyond its hosts.
-pub trait CreatureDamageHostLikeCpp: SpellEffectHostLikeCpp + LootSessionHostLikeCpp {
+pub trait CreatureDamageHostLikeCpp:
+    SpellEffectHostLikeCpp + LootSessionHostLikeCpp + Send + Sync
+{
     /// C++ `Player::GetGroup()` members other than the player, for tap rights.
     fn current_group_member_guids_for_tap_like_cpp(
         &self,
@@ -914,100 +916,26 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         }
     }
 
+    if kill_info.is_none() && (final_damage > 0 || absorbed_amount > 0) {
+        let _ = wow_world_spell::interrupt_creature_auras_on_damage_like_cpp(
+            host, target_guid, spell_id, true, final_damage > 0, true,
+        );
+    }
+
     // Process creature death outside the mutable borrow
     if let Some((entry, guid, move_stop)) = kill_info {
-        if let Some(bytes) = move_stop {
-            let _ = host.core().send_tx().send(bytes);
-        }
-        wow_world_loot_ops::ensure_represented_creature_kill_loot_like_cpp(host, guid).await;
-        // Give XP for the kill
-        let (mob_level, can_give_experience, meta_creature_type) = host
-            .core_mut()
-            .mutate_world_creature(guid, |creature| {
-                (
-                    creature.level(),
-                    creature.can_give_experience_like_cpp(),
-                    creature.lifecycle_metadata().creature_type,
-                )
-            })
-            .unwrap_or((1, false, 0));
-        let creature_type = {
-            let h = host.hub_ref();
-            wow_world_entities::WorldEntitiesState::resolve_creature_type_for_kill_xp_like_cpp(
-                h,
-                entry,
-                meta_creature_type,
-            )
-        };
-        let xp = can_give_experience
-            .then(|| {
-                let (s, h) = WorldEntitiesHostLikeCpp::split_world_entities_ref(host);
-                s.creature_kill_xp(h, mob_level, creature_type)
-            })
-            .unwrap_or(0);
-        if caster_rewards_session_player && xp > 0 {
-            // This direct spell-damage kill path has no represented
-            // KillRewarder group fanout yet; do not advertise a group
-            // rate until the XP amount is scaled per member like C++.
-            host.give_xp(xp, guid, 1.0).await;
-        }
-        if caster_rewards_session_player {
-            let reputation_rate =
-                wow_world_entities::represented_creature_kill_reputation_rate_like_cpp(
-                    host,
-                    player_guid,
-                    guid,
-                );
-            wow_world_entities::reward_reputation_from_creature_kill_like_cpp(
-                host,
-                entry,
-                guid,
-                mob_level,
-                reputation_rate,
-            );
-            // C++ `KillRewarder::_RewardKillCredit` (`KillRewarder.cpp:186-187`, `Player.cpp:16136`).
-            let in_battleground = host
-                .core()
-                .with_owned_player_like_cpp(|p| p.battleground_instance_id_like_cpp().is_some())
-                .unwrap_or(false);
-            if !in_battleground {
-                let hub = host.hub_ref();
-                let _ = hub.update_achievement_criteria_with_asset_like_cpp(
-                    wow_world_core::session::CriteriaTypeLikeCpp::KillCreature,
-                    entry,
-                    1,
-                );
-                let _ = hub.update_achievement_criteria_with_asset_like_cpp(
-                    wow_world_core::session::CriteriaTypeLikeCpp::KillAnyCreature,
-                    creature_type.and_then(|t| u32::try_from(t).ok()).unwrap_or(0),
-                    1,
-                );
-            }
-            SpellEffectHostLikeCpp::on_creature_killed_with_generator_like_cpp(
-                host,
-                item_guid_generator,
-                entry,
-                guid,
-            )
-            .await;
-            #[cfg(any(test, feature = "test-fixtures"))]
-            if host.test_fixtures_ref_like_cpp().is_some() {
-                wow_world_entities::record_represented_creature_kill_hooks_like_cpp(
-                    host,
-                    player_guid,
-                    guid,
-                );
-            }
-        }
-        if let Some(death_values_update) =
-            wow_world_entities::complete_represented_creature_death_state_after_kill_hooks_like_cpp(
-                host,
-                caster_guid,
-                guid,
-            )
-        {
-            values_update = death_values_update;
-        }
+        crate::creature_damage_kill::finalize_creature_spell_kill_like_cpp(
+            host,
+            item_guid_generator,
+            caster_guid,
+            player_guid,
+            caster_rewards_session_player,
+            entry,
+            guid,
+            move_stop,
+            &mut values_update,
+        )
+        .await;
     }
 
     if host

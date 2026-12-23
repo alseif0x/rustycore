@@ -275,6 +275,15 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             );
                         }
                     }
+                    if !killed && (post_absorb_u32 > 0 || absorbed_u32 > 0) {
+                        let _ = crate::interrupt_player_auras_on_damage_like_cpp(
+                            host,
+                            Some(tick.spell_id),
+                            false,
+                            post_absorb_u32 > 0,
+                            true,
+                        );
+                    }
                     if !killed {
                         dispatch_periodic_proc_like_cpp(
                             host,

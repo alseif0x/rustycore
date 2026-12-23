@@ -255,6 +255,10 @@ pub mod attributes {
     pub const SPELL_ATTR4_NO_HARMFUL_THREAT: u32 = 0x0000_0010;
     /// C++ `SPELL_ATTR4_CANNOT_BE_STOLEN` (`SharedDefines.h:585`).
     pub const SPELL_ATTR4_CANNOT_BE_STOLEN: u32 = 0x0000_0040;
+    /// C++ `SPELL_ATTR4_REACTIVE_DAMAGE_PROC` (`SharedDefines.h:593`): damage
+    /// from spells carrying this attribute does not break auras with
+    /// `SpellAuraInterruptFlags::Damage`.
+    pub const SPELL_ATTR4_REACTIVE_DAMAGE_PROC: u32 = 0x0000_4000;
     pub const SPELL_ATTR4_USE_FACING_FROM_SPELL: u32 = 0x8000_0000;
 }
 

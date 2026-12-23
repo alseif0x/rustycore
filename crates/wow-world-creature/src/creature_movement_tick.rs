@@ -125,6 +125,20 @@ pub fn step_creature_movement_on_view_like_cpp(
         };
     }
 
+    // C++ `Unit::SetControlled` CC movement priority (`STUNNED | ROOT` > `CONFUSED` > `FLEEING`):
+    // halts splines on NOT_MOVE, drives Confused/FleeingMovementGenerator while active, and
+    // cleans up CC generators so Chase/Random/Waypoint resumes once CC clears.
+    match super::creature_cc_movement::step_creature_cc_movement_like_cpp(
+        creature,
+        guid,
+        None,
+        chase_target,
+        diff_ms,
+    ) {
+        super::creature_cc_movement::CcMovementTickDecisionLikeCpp::Handled(pkt) => return pkt,
+        super::creature_cc_movement::CcMovementTickDecisionLikeCpp::FallThrough => {}
+    }
+
     if creature.state() == wow_entities::CreatureAiState::WalkingRandom
         && current_generator != Some(wow_movement::MovementGeneratorType::Random)
         && creature.movement_finished()

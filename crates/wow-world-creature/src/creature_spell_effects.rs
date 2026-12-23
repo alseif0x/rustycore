@@ -9,8 +9,6 @@
 //! CC `UnitFlags` sync, and lethal player death admission) shared across `CombatAI`,
 //! `TurretAI`, `SmartAI`, and `BossAI`.
 
-use wow_constants::movement::MovementFlag;
-use wow_constants::unit::UnitFlags;
 use wow_constants::{DeathState, PowerType, UnitState};
 use wow_core::{
     ObjectGuid, Position, irand_like_cpp, rand_norm_like_cpp, urand_like_cpp,
@@ -50,13 +48,6 @@ const SPELL_ATTR0_NO_IMMUNITIES_LIKE_CPP: u32 = 0x2000_0000;
 const SPELL_ATTR2_NO_SCHOOL_IMMUNITIES_LIKE_CPP: u32 = 0x0400_0000;
 /// C++ `SPELL_ATTR1_NO_REFLECTION` (`SharedDefines.h`).
 const SPELL_ATTR1_NO_REFLECTION_LIKE_CPP: u32 = 0x0000_0080;
-
-/// Bitmask of CC `UnitFlags` controlled by active unit auras (`periodic_and_cc.rs`).
-const CC_UNIT_FLAGS_MASK_LIKE_CPP: UnitFlags = UnitFlags::STUNNED
-    .union(UnitFlags::CONFUSED)
-    .union(UnitFlags::FLEEING)
-    .union(UnitFlags::SILENCED)
-    .union(UnitFlags::PACIFIED);
 
 /// Resolved damage breakdown after C++ armor, school resist, victim damage-taken
 /// modifiers (`14`/`87`/`255`), and absorb pools (`69` `SCHOOL_ABSORB`, `97` `MANA_SHIELD`).
@@ -128,49 +119,10 @@ fn first_resistance_school_index_like_cpp(school_mask: u32) -> Option<usize> {
     (1..7).find(|&school| (school_mask & (1u32 << school)) != 0)
 }
 
-/// Recompute unit CC `UnitFlags` (`STUNNED`, `CONFUSED`, `FLEEING`, `SILENCED`,
-/// `PACIFIED`) and `MovementFlag::ROOT` from active runtime + applied auras.
+/// Recompute unit CC `UnitFlags`, `MovementFlag::ROOT`, and `UnitState`
+/// (`STUNNED`, `CONFUSED`, `FLEEING`, `ROOT`) from active runtime + applied auras.
 pub(crate) fn sync_unit_cc_flags_from_auras_like_cpp(unit: &mut Unit) {
-    let auras = &unit.subsystems().auras;
-    let mut flags = UnitFlags::empty();
-    let mut rooted = false;
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_STUN) {
-        flags |= UnitFlags::STUNNED;
-    }
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_CONFUSE) {
-        flags |= UnitFlags::CONFUSED;
-    }
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_FEAR) {
-        flags |= UnitFlags::FLEEING;
-    }
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_SILENCE) {
-        flags |= UnitFlags::SILENCED;
-    }
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_PACIFY)
-        || auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_PACIFY_SILENCE)
-    {
-        flags |= UnitFlags::PACIFIED;
-        if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_PACIFY_SILENCE) {
-            flags |= UnitFlags::SILENCED;
-        }
-    }
-    if auras.has_aura_type_like_cpp(aura_types::SPELL_AURA_MOD_ROOT) {
-        rooted = true;
-    }
-    let current = unit.unit_flags_like_cpp();
-    let updated = (current & !CC_UNIT_FLAGS_MASK_LIKE_CPP) | flags;
-    if updated != current {
-        unit.set_unit_flags_like_cpp(updated);
-    }
-    let mut mov = unit.movement_flags_like_cpp();
-    if rooted {
-        mov.insert(MovementFlag::ROOT);
-    } else {
-        mov.remove(MovementFlag::ROOT);
-    }
-    if mov != unit.movement_flags_like_cpp() {
-        unit.set_movement_flags_like_cpp(mov);
-    }
+    wow_world_spell::sync_unit_cc_flags_and_states_from_auras_like_cpp(unit, None, None, 0);
 }
 
 /// Apply C++ `Unit::CalcArmorReducedDamage` (`Unit.cpp:1623`),
@@ -689,6 +641,7 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
     let mut damage_overkill = 0u32;
     let mut heal_applied = 0u32;
     let mut applied_aura: Option<SmartScriptAppliedAuraLikeCpp> = None;
+    let mut damage_broken_slots: Vec<u8> = Vec::new();
     let mut target_health_after: Option<u64> = None;
     let mut target_values_update: Option<Vec<u8>> = None;
     let mut heal_target_log = None;
@@ -731,6 +684,18 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
                     player.unit_mut().set_health(next);
                     target_health_after = Some(next);
                 }
+                if !lethal_player_victim && (final_dmg > 0 || damage_res.absorbed > 0) {
+                    let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
+                    let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
+                        player.unit_mut(), true, Some(spell_store),
+                        config.difficulty_store.as_deref(), None, difficulty_id,
+                        Some(spell_id), true, final_dmg > 0, true, now_ms,
+                    );
+                    if !broken.is_empty() {
+                        damage_broken_slots.extend(broken.into_iter().map(|(s, _)| s));
+                        sync_unit_cc_flags_from_auras_like_cpp(player.unit_mut());
+                    }
+                }
             }
             if heal_raw > 0 && !lethal_player_victim && player.unit().is_alive() {
                 let cur_hp = player.unit().data().health;
@@ -742,19 +707,23 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
                 heal_target_log = Some(unit_combat_log_data_for_player_like_cpp(player));
             }
             if !aura_effects.is_empty() && !lethal_player_victim && player.unit().is_alive() {
-                applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
-                    &mut player.unit_mut().subsystems_mut().auras,
-                    caster_guid,
-                    effective_target_guid,
-                    cast_id,
-                    spell_id,
-                    difficulty_id,
-                    u16::from(caster_level),
-                    aura_duration_ms,
-                    aura_is_positive,
-                    &aura_effects,
+                let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
+                let dr = wow_world_spell::resolve_and_advance_diminishing_on_unit_like_cpp(
+                    &mut player.unit_mut().subsystems_mut().auras, true, 0, false,
+                    &effective_spell, aura_duration_ms, now_ms, difficulty_id,
+                    config.difficulty_store.as_deref(), None,
                 );
-                sync_unit_cc_flags_from_auras_like_cpp(player.unit_mut());
+                if !dr.immune && dr.duration_ms != 0 {
+                    applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
+                        &mut player.unit_mut().subsystems_mut().auras, caster_guid,
+                        effective_target_guid, cast_id, spell_id, difficulty_id,
+                        u16::from(caster_level), dr.duration_ms, aura_is_positive, &aura_effects,
+                    );
+                    if dr.group != wow_entities::DIMINISHING_NONE {
+                        player.unit_mut().subsystems_mut().auras.apply_diminishing_aura(dr.group, true, now_ms);
+                    }
+                    sync_unit_cc_flags_from_auras_like_cpp(player.unit_mut());
+                }
             }
         }
         // Admit lethal native player death BEFORE zeroing HP when running under the
@@ -803,6 +772,17 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
             if died {
                 creature.unit_mut().set_death_state(DeathState::JustDied);
                 creature.combat_stop();
+            } else if final_dmg > 0 || damage_res.absorbed > 0 {
+                let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
+                let broken = wow_world_spell::interrupt_unit_auras_on_damage_like_cpp(
+                    creature.unit_mut(), false, Some(spell_store),
+                    config.difficulty_store.as_deref(), None, difficulty_id,
+                    Some(spell_id), true, final_dmg > 0, true, now_ms,
+                );
+                if !broken.is_empty() {
+                    damage_broken_slots.extend(broken.into_iter().map(|(s, _)| s));
+                    sync_unit_cc_flags_from_auras_like_cpp(creature.unit_mut());
+                }
             }
             target_values_update = unit_values_update_to_update_object(
                 effective_target_guid,
@@ -843,6 +823,20 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
     }
 
     // Emit follow-up combat log, aura, and health update packets onto `plan`.
+    if !damage_broken_slots.is_empty() {
+        let clear_pkt = wow_packet::packets::misc::AuraUpdate {
+            unit_guid: effective_target_guid,
+            update_all: false,
+            auras: damage_broken_slots
+                .into_iter()
+                .map(|slot| AuraInfoLikeCpp { slot, aura_data: None })
+                .collect(),
+        };
+        push_nearby_spell_effect_event_like_cpp(
+            plan, effective_target_guid, map_id, instance_id,
+            source_position, visibility_range, clear_pkt.to_bytes(),
+        );
+    }
     if damage_raw > 0 {
         let dmg_pkt = SpellNonMeleeDamageLog {
             target: effective_target_guid,

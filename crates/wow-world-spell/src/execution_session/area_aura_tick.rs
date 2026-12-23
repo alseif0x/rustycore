@@ -418,23 +418,28 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
     aura_flags: u32,
     effect_mask: u32,
 ) -> bool {
-    let effects: Vec<(u32, i32, i32, i32)> = {
+    let (effects, interrupt_flags, spell_store, diffs) = {
         let hub = host.hub_ref();
-        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        hub.catalogs
-            .spell_store()
-            .and_then(|store| {
-                store
-                    .effects_for_difficulty_like_cpp(spell_id, difficulty_id, difficulties)
-                    .or_else(|| store.get(spell_id).map(wow_data::SpellInfo::effects))
+        let store = hub.catalogs.spell_store().cloned();
+        let diffs = hub.catalogs.difficulty_store().cloned();
+        let effects = store
+            .as_deref()
+            .and_then(|s| {
+                s.effects_for_difficulty_like_cpp(spell_id, difficulty_id, diffs.as_deref())
+                    .or_else(|| s.get(spell_id).map(wow_data::SpellInfo::effects))
             })
             .map(|list| {
                 list.iter()
                     .filter(|e| e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0)
                     .map(|e| (e.effect_index, e.effect_aura, e.effect_base_points, e.effect_misc_value_1))
-                    .collect()
+                    .collect::<Vec<_>>()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let intr = store
+            .as_deref()
+            .and_then(|s| s.aura_interrupt_flags_for_difficulty_like_cpp(spell_id, difficulty_id, diffs.as_deref()))
+            .unwrap_or([0, 0]);
+        (effects, intr, store, diffs)
     };
     let applied_slot = (|| -> Option<u8> {
         let core = host.core();
@@ -472,8 +477,8 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
             stack_count: 1,
             aura_flags,
             effect_mask,
-            aura_interrupt_flags: 0,
-            aura_interrupt_flags2: 0,
+            aura_interrupt_flags: interrupt_flags[0],
+            aura_interrupt_flags2: interrupt_flags[1],
             represented_effect: None,
             represented_amount: effects.first().map_or(0, |e| e.2),
             represented_effect_amounts: Vec::new(),
@@ -486,6 +491,12 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
                 wow_entities::AppliedAuraRef::new(spell_id as u32, caster_guid, slot, 1u32 << eff_idx);
             auras.register_applied_aura_effect_like_cpp(applied, aura_type, bp, misc1);
         }
+        crate::sync_unit_cc_flags_and_states_from_auras_like_cpp(
+            target.unit_mut(),
+            spell_store.as_deref(),
+            diffs.as_deref(),
+            difficulty_id,
+        );
         Some(slot)
     })();
     applied_slot.is_some()

@@ -718,6 +718,11 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
             host.send_packet(&log);
         }
     }
+    if !hit.killed && (hit.final_damage > 0 || hit.absorbed > 0) {
+        let _ = wow_world_spell::interrupt_remote_player_auras_on_damage_like_cpp(
+            host, target_guid, spell_id, true, hit.final_damage > 0, true,
+        );
+    }
 
     if !hit.killed || !caster_is_session_player {
         return Ok(());

@@ -17,10 +17,10 @@
 //!   with `DispelType` / `DISPEL_ALL_MASK` filtering and `SMSG_SPELL_DISPELL_LOG`.
 
 use num_traits::FromPrimitive;
-use wow_constants::{DeathState, PowerType, UnitFlags, movement::MovementFlag};
+use wow_constants::{DeathState, PowerType, UnitFlags, UnitState, movement::MovementFlag};
 use wow_core::ObjectGuid;
 use wow_data::spell::{attributes, aura_types, dispel_types};
-use wow_entities::{SpellCastMetadata, TRIGGERED_FULL_MASK_LIKE_CPP};
+use wow_entities::{CurrentSpellSlot, SpellCastMetadata, TRIGGERED_FULL_MASK_LIKE_CPP};
 use wow_packet::ServerPacket;
 use wow_packet::packets::spell::{
     SpellCastVisual, SpellDispellData, SpellDispellLogPkt, SpellPeriodicAuraLogEffect,
@@ -52,9 +52,11 @@ fn is_periodic_aura_type(aura_type: i32) -> bool {
     )
 }
 
-fn cc_flags_from_aura_type(aura_type: i32) -> (UnitFlags, bool) {
+pub(super) fn cc_flags_from_aura_type(aura_type: i32) -> (UnitFlags, bool) {
     match aura_type {
-        aura_types::SPELL_AURA_MOD_STUN => (UnitFlags::STUNNED, false),
+        aura_types::SPELL_AURA_MOD_STUN | aura_types::SPELL_AURA_MOD_STUN_DISABLE_GRAVITY => {
+            (UnitFlags::STUNNED, false)
+        }
         aura_types::SPELL_AURA_MOD_CONFUSE => (UnitFlags::CONFUSED, false),
         aura_types::SPELL_AURA_MOD_FEAR => (UnitFlags::FLEEING, false),
         aura_types::SPELL_AURA_MOD_SILENCE => (UnitFlags::SILENCED, false),
@@ -62,7 +64,9 @@ fn cc_flags_from_aura_type(aura_type: i32) -> (UnitFlags, bool) {
         aura_types::SPELL_AURA_MOD_PACIFY_SILENCE => {
             (UnitFlags::PACIFIED | UnitFlags::SILENCED, false)
         }
-        aura_types::SPELL_AURA_MOD_ROOT => (UnitFlags::empty(), true),
+        aura_types::SPELL_AURA_MOD_ROOT
+        | aura_types::SPELL_AURA_MOD_ROOT_2
+        | aura_types::SPELL_AURA_MOD_ROOT_DISABLE_GRAVITY => (UnitFlags::empty(), true),
         _ => (UnitFlags::empty(), false),
     }
 }
@@ -191,6 +195,11 @@ pub fn sync_player_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(host: &m
             mov.remove(MovementFlag::ROOT);
         }
         unit.set_movement_flags_like_cpp(mov);
+        super::damage_break::sync_unit_cc_states_from_flags_like_cpp(
+            unit,
+            desired_cc_flags,
+            desired_rooted,
+        );
     });
 
     super::wotlk_aura_sync::sync_player_wotlk_aura_effects_like_cpp(host);
@@ -363,6 +372,15 @@ pub fn sync_creature_cc_unit_flags_like_cpp<H: SpellExecutionHostLikeCpp>(
                 mov.remove(MovementFlag::ROOT);
             }
             unit.set_movement_flags_like_cpp(mov);
+            super::damage_break::sync_unit_cc_states_from_flags_like_cpp(unit, flags, rooted);
+            if flags.intersects(
+                UnitFlags::STUNNED | UnitFlags::CONFUSED | UnitFlags::FLEEING | UnitFlags::SILENCED,
+            ) {
+                unit.subsystems_mut()
+                    .spells
+                    .clear_current_spell(CurrentSpellSlot::Generic);
+                unit.clear_unit_state(UnitState::CASTING.bits());
+            }
         });
     super::wotlk_aura_sync::sync_creature_wotlk_aura_effects_like_cpp(host, creature_guid);
 }

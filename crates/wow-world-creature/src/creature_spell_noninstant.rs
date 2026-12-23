@@ -233,7 +233,11 @@ pub(crate) fn advance_pending_creature_noninstant_casts_on_manager_like_cpp(
                         curr.cast_id == Some(pending.cast_id)
                             && i32::try_from(curr.spell_id).ok() == Some(pending.spell_id)
                     });
+                let cc_interrupted = caster.unit().has_unit_state(
+                    (UnitState::STUNNED | UnitState::CONFUSED | UnitState::FLEEING).bits(),
+                ) || caster.unit().unit_flags_like_cpp().contains(UnitFlags::SILENCED);
                 if !current_matches
+                    || cc_interrupted
                     || !caster.is_alive()
                     || caster.state() != wow_entities::CreatureAiState::InCombat
                     || caster.creature_spell_engagement_epoch_like_cpp() != pending.engagement_epoch

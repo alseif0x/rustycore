@@ -26,6 +26,8 @@ use crate::{SpellbookHostLikeCpp, represented_aura_effect_amounts_like_cpp};
 mod application;
 mod aura_state;
 mod combat_aura_rules;
+mod damage_break;
+mod diminishing;
 mod duration;
 mod mount;
 mod periodic_and_cc;
@@ -56,6 +58,20 @@ pub(crate) use power_cost_auras::compute_player_healing_taken_multiplier_like_cp
 pub(crate) use power_cost_auras::{
     adjust_spell_power_costs_for_player_auras_like_cpp,
     player_healing_taken_from_caster_multiplier_like_cpp,
+};
+pub use damage_break::{
+    SPELL_AURA_INTERRUPT_FLAG_DAMAGE_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAG_NON_PERIODIC_DAMAGE_LIKE_CPP,
+    interrupt_creature_auras_on_damage_like_cpp, interrupt_player_auras_on_damage_like_cpp,
+    interrupt_remote_player_auras_on_damage_like_cpp, interrupt_unit_auras_on_damage_like_cpp,
+    sync_unit_cc_flags_and_states_from_auras_like_cpp, sync_unit_cc_states_from_flags_like_cpp,
+};
+pub use diminishing::{
+    DiminishingResolutionLikeCpp, DiminishingReturnsTypeLikeCpp, SpellDiminishInfoLikeCpp,
+    classify_spell_diminish_info_like_cpp, on_creature_auras_expired_like_cpp,
+    on_player_aura_removed_diminishing_like_cpp,
+    record_diminishing_aura_applied_for_host_target_like_cpp,
+    resolve_and_advance_diminishing_on_unit_like_cpp, resolve_diminishing_for_host_target_like_cpp,
 };
 pub use power_cost_auras::{
     collect_crit_chance_versus_target_health_auras_like_cpp,

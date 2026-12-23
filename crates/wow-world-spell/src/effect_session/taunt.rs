@@ -88,7 +88,7 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
                 })
             })
     });
-    let duration_ms = {
+    let base_duration_ms = {
         let duration_index = host
             .hub_ref()
             .catalogs
@@ -112,6 +112,55 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
                 .as_deref(),
         )
     };
+    // C++ `Unit::ApplyDiminishingToDuration` for `DIMINISHING_TAUNT` (`Unit.cpp:8698-8714`):
+    // creatures with `CREATURE_FLAG_EXTRA_OBEYS_TAUNT_DIMINISHING_RETURNS` diminish
+    // `100% -> 65% -> 42.25% -> 27.4625% -> Immune` (`SMSG_SPELL_MISS_LOG(Immune)`).
+    let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
+    let (spell_info_opt, difficulties, class_options) = {
+        let hub = host.hub_ref();
+        (
+            hub.catalogs.spell_store().and_then(|s| s.get(spell_id)).cloned(),
+            hub.catalogs.difficulty_store().cloned(),
+            hub.catalogs.spell_class_options_store().cloned(),
+        )
+    };
+    let dr_outcome = if let Some(ref spell_info) = spell_info_opt
+        && base_duration_ms > 0
+    {
+        host.core_mut()
+            .mutate_world_creature(target_guid, |creature| {
+                let flags_extra = creature.lifecycle_metadata().flags_extra;
+                crate::resolve_and_advance_diminishing_on_unit_like_cpp(
+                    &mut creature.unit_mut().subsystems_mut().auras,
+                    false,
+                    flags_extra,
+                    true,
+                    spell_info,
+                    base_duration_ms,
+                    now_ms,
+                    difficulty,
+                    difficulties.as_deref(),
+                    class_options.as_deref(),
+                )
+            })
+    } else {
+        None
+    };
+    if let Some(dr) = dr_outcome
+        && dr.duration_ms == 0
+    {
+        host.send_packet(&wow_packet::packets::combat::SpellMissLog {
+            spell_id,
+            caster: player_guid,
+            entries: vec![wow_packet::packets::combat::SpellMissLogEntry {
+                victim: target_guid,
+                miss_reason: 4, // SPELL_MISS_IMMUNE
+            }],
+        });
+        return Ok(());
+    }
+    let duration_ms = dr_outcome.map_or(base_duration_ms, |dr| dr.duration_ms);
+    let dr_group = dr_outcome.map_or(wow_entities::DIMINISHING_NONE, |dr| dr.group);
     let visible_duration = if duration_ms == -1 {
         Some((-1, -1))
     } else {
@@ -146,14 +195,22 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
             }
             let taunt_slot = taunt_effect_mask.filter(|_| duration_ms != 0).and_then(
                 |effect_mask| {
-                    wow_world_core::creature_projection::apply_taunt_aura_with_provenance_like_cpp(
+                    let slot = wow_world_core::creature_projection::apply_taunt_aura_with_provenance_like_cpp(
                         creature,
                         player_guid,
                         u32::try_from(spell_id).ok()?,
                         effect_mask,
                         duration_ms,
                         provenance,
-                    )
+                    )?;
+                    if dr_group != wow_entities::DIMINISHING_NONE {
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .auras
+                            .apply_diminishing_aura(dr_group, true, now_ms);
+                    }
+                    Some(slot)
                 },
             );
             Some((threat, taunt_slot))
