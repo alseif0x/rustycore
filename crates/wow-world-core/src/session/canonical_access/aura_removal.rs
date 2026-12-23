@@ -3,6 +3,8 @@
 
 //! Selected canonical authority for aura-removal transitions.
 
+#[path = "aura_removal/area_aura_strip.rs"]
+mod area_aura_strip;
 #[path = "aura_removal/aura_refresh.rs"]
 mod aura_refresh;
 mod mount_control;

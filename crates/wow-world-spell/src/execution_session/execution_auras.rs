@@ -145,6 +145,15 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
         );
     }
     if !spell_info.effects().is_empty() {
+        if super::unit_area_aura_tick::spell_has_unit_area_aura_effects_like_cpp(spell_info) {
+            let aura_caster =
+                resolve_original_aura_caster_guid(host, caster_guid, metadata.original_caster_guid)
+                    .unwrap_or(caster_guid);
+            let _ = super::unit_area_aura_tick::register_and_apply_unit_area_aura_on_cast_like_cpp(
+                host, spell_id, spell_difficulty_id, aura_caster, target_guid, cast_id,
+                spell_visual_id, spell_info,
+            );
+        }
         let apply_aura_rows_like_cpp = spell_info
             .effects()
             .iter()

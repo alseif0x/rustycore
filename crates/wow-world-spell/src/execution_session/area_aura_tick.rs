@@ -441,7 +441,7 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
             .unwrap_or([0, 0]);
         (effects, intr, store, diffs)
     };
-    let applied_slot = (|| -> Option<u8> {
+    let applied_info = (|| -> Option<(u8, Position, wow_entities::AuraApplicationLikeCpp)> {
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
         let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
@@ -454,6 +454,7 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
         if !target.unit().is_alive() {
             return None;
         }
+        let target_pos = target.unit().world().position();
         let auras = &mut target.unit_mut().subsystems_mut().auras;
         let slot = auras
             .runtime_applications_like_cpp()
@@ -466,8 +467,12 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
                         && !auras.runtime_applications_like_cpp().contains_key(s)
                 })
             })?;
-        let dur_i32 = duration_ms.min(i32::MAX as u32) as i32;
-        auras.insert_runtime_application_like_cpp(wow_entities::AuraApplicationLikeCpp {
+        let dur_i32 = if duration_ms == 0 {
+            -1
+        } else {
+            duration_ms.min(i32::MAX as u32) as i32
+        };
+        let app = wow_entities::AuraApplicationLikeCpp {
             spell_id,
             difficulty_id,
             caster_guid,
@@ -485,7 +490,8 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
             represented_misc_value: effects.first().map(|e| e.3),
             represented_multiplier: 1.0,
             applied_at: std::time::Instant::now(),
-        });
+        };
+        auras.insert_runtime_application_like_cpp(app.clone());
         for &(eff_idx, aura_type, bp, misc1) in &effects {
             let applied =
                 wow_entities::AppliedAuraRef::new(spell_id as u32, caster_guid, slot, 1u32 << eff_idx);
@@ -497,49 +503,57 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
             diffs.as_deref(),
             difficulty_id,
         );
-        Some(slot)
+        Some((slot, target_pos, app))
     })();
-    applied_slot.is_some()
+    if let Some((_, target_pos, app)) = applied_info {
+        let info = crate::session::player_aura_info_like_cpp(
+            &app,
+            host.hub_ref().player_level_like_cpp(),
+            host.core().player_map_id_like_cpp(),
+        );
+        let pkt = AuraUpdate {
+            unit_guid: target_guid,
+            update_all: false,
+            auras: vec![info],
+        };
+        let bytes = pkt.to_bytes();
+        host.send_packet(&pkt);
+        host.core()
+            .packet_publication_access_like_cpp()
+            .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                target_guid,
+                target_pos,
+                bytes,
+                false,
+            );
+        return true;
+    }
+    false
 }
 
-fn remove_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
+pub(super) fn remove_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     target_guid: ObjectGuid,
     spell_id: i32,
     caster_guid: ObjectGuid,
 ) {
-    let core = host.core();
-    let Some(handle) = core.player_handle_like_cpp else {
-        return;
-    };
-    let Some(mut manager) = core
-        .canonical_map_manager
-        .as_ref()
-        .and_then(|m| m.lock().ok())
-    else {
-        return;
-    };
-    let Some(wow_map::PlayerResidenceLikeCpp::Active(key)) =
-        manager.player_residence_like_cpp(handle)
-    else {
-        return;
-    };
-    let Some(map) = manager
-        .find_map_mut(key.map_id, key.instance_id)
-        .map(|e| e.map_mut())
-    else {
-        return;
-    };
-    let Some(target) = map.get_typed_player_mut(target_guid) else {
-        return;
-    };
-    let auras = &mut target.unit_mut().subsystems_mut().auras;
-    let found = auras
-        .runtime_applications_like_cpp()
-        .values()
-        .find(|a| a.spell_id == spell_id && a.caster_guid == caster_guid)
-        .map(|a| (a.slot, a.effect_mask));
-    if let Some((slot, effect_mask)) = found {
+    let removed = (|| -> Option<(u8, Position)> {
+        let core = host.core();
+        let handle = core.player_handle_like_cpp?;
+        let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
+        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        else {
+            return None;
+        };
+        let map = manager.find_map_mut(key.map_id, key.instance_id)?.map_mut();
+        let target = map.get_typed_player_mut(target_guid)?;
+        let pos = target.unit().world().position();
+        let auras = &mut target.unit_mut().subsystems_mut().auras;
+        let (slot, effect_mask) = auras
+            .runtime_applications_like_cpp()
+            .values()
+            .find(|a| a.spell_id == spell_id && a.caster_guid == caster_guid)
+            .map(|a| (a.slot, a.effect_mask))?;
         let spell_u32 = u32::try_from(spell_id).unwrap_or(0);
         for eff_idx in 0..u32::BITS {
             let bit = 1u32 << eff_idx;
@@ -551,5 +565,209 @@ fn remove_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
         }
         let _ = auras.clear_visible(slot);
         let _ = auras.remove_runtime_application_like_cpp(slot);
+        Some((slot, pos))
+    })();
+    if let Some((slot, pos)) = removed {
+        let pkt = AuraUpdate {
+            unit_guid: target_guid,
+            update_all: false,
+            auras: vec![AuraInfoLikeCpp {
+                slot,
+                aura_data: None,
+            }],
+        };
+        let bytes = pkt.to_bytes();
+        host.send_packet(&pkt);
+        host.core()
+            .packet_publication_access_like_cpp()
+            .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                target_guid,
+                pos,
+                bytes,
+                false,
+            );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn apply_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    target_guid: ObjectGuid,
+    spell_id: i32,
+    difficulty_id: u8,
+    caster_guid: ObjectGuid,
+    duration_ms: u32,
+    effect_mask: u32,
+) -> bool {
+    let (effects, spell_store, diffs) = {
+        let hub = host.hub_ref();
+        let store = hub.catalogs.spell_store().cloned();
+        let diffs = hub.catalogs.difficulty_store().cloned();
+        let effects = store
+            .as_deref()
+            .and_then(|s| {
+                s.effects_for_difficulty_like_cpp(spell_id, difficulty_id, diffs.as_deref())
+                    .or_else(|| s.get(spell_id).map(wow_data::SpellInfo::effects))
+            })
+            .map(|list| {
+                list.iter()
+                    .filter(|e| e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0)
+                    .map(|e| (e.effect_index, e.effect_aura, e.calc_value_no_caster_like_cpp(), e.effect_misc_value_1))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        (effects, store, diffs)
+    };
+    let spell_u32 = u32::try_from(spell_id).unwrap_or(0);
+    let applied = (|| -> Option<(u8, Position)> {
+        let core = host.core();
+        let handle = core.player_handle_like_cpp?;
+        let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
+        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        else {
+            return None;
+        };
+        let map = manager.find_map_mut(key.map_id, key.instance_id)?.map_mut();
+        let pet = map.get_typed_pet_mut(target_guid)?;
+        if !pet.creature().unit().is_alive() {
+            return None;
+        }
+        let pos = pet.creature().unit().world().position();
+        let auras = &mut pet.creature_mut().unit_mut().subsystems_mut().auras;
+        let aura_ref = wow_entities::AuraRef::new(spell_u32, caster_guid);
+        let slot = auras
+            .visible_auras
+            .iter()
+            .find(|(_, r)| r.spell_id == spell_u32 && r.caster_guid == caster_guid)
+            .map(|(&s, _)| s)
+            .or_else(|| (0u8..=254u8).find(|s| !auras.visible_auras.contains_key(s)))?;
+        let dur_i32 = if duration_ms == 0 {
+            -1
+        } else {
+            duration_ms.min(i32::MAX as u32) as i32
+        };
+        for &(eff_idx, aura_type, bp, misc1) in &effects {
+            let applied_ref =
+                wow_entities::AppliedAuraRef::new(spell_u32, caster_guid, slot, 1u32 << eff_idx);
+            auras.register_applied_aura_effect_like_cpp(applied_ref, aura_type, bp, misc1);
+        }
+        auras.set_loaded_aura_state_like_cpp(
+            aura_ref,
+            wow_entities::LoadedAuraStateLikeCpp::new(dur_i32, dur_i32, 0, 1, 0),
+        );
+        auras.set_visible_with_application_like_cpp(
+            slot,
+            aura_ref,
+            wow_entities::VisibleAuraApplicationLikeCpp::new(0, Vec::new()),
+        );
+        crate::sync_unit_cc_flags_and_states_from_auras_like_cpp(
+            pet.creature_mut().unit_mut(),
+            spell_store.as_deref(),
+            diffs.as_deref(),
+            difficulty_id,
+        );
+        Some((slot, pos))
+    })();
+    if let Some((slot, pos)) = applied {
+        let dur_i32 = if duration_ms == 0 { -1 } else { duration_ms.min(i32::MAX as u32) as i32 };
+        let app = wow_entities::AuraApplicationLikeCpp {
+            spell_id,
+            difficulty_id,
+            caster_guid,
+            slot,
+            duration_total: dur_i32,
+            duration_remaining: dur_i32,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: Vec::new(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: std::time::Instant::now(),
+        };
+        let info = crate::session::player_aura_info_like_cpp(
+            &app,
+            host.hub_ref().player_level_like_cpp(),
+            host.core().player_map_id_like_cpp(),
+        );
+        let pkt = AuraUpdate {
+            unit_guid: target_guid,
+            update_all: false,
+            auras: vec![info],
+        };
+        let bytes = pkt.to_bytes();
+        host.send_packet(&pkt);
+        host.core()
+            .packet_publication_access_like_cpp()
+            .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                target_guid,
+                pos,
+                bytes,
+                false,
+            );
+        return true;
+    }
+    false
+}
+
+pub(super) fn remove_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    target_guid: ObjectGuid,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+) {
+    let spell_u32 = u32::try_from(spell_id).unwrap_or(0);
+    let removed = (|| -> Option<(u8, Position)> {
+        let core = host.core();
+        let handle = core.player_handle_like_cpp?;
+        let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
+        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        else {
+            return None;
+        };
+        let map = manager.find_map_mut(key.map_id, key.instance_id)?.map_mut();
+        let pet = map.get_typed_pet_mut(target_guid)?;
+        let pos = pet.creature().unit().world().position();
+        let auras = &mut pet.creature_mut().unit_mut().subsystems_mut().auras;
+        let slot = auras
+            .visible_auras
+            .iter()
+            .find(|(_, r)| r.spell_id == spell_u32 && r.caster_guid == caster_guid)
+            .map(|(&s, _)| s)?;
+        let matching: Vec<wow_entities::AppliedAuraRef> = auras
+            .applied_auras
+            .iter()
+            .copied()
+            .filter(|a| a.spell_id == spell_u32 && a.caster_guid == caster_guid)
+            .collect();
+        for applied in matching {
+            let _ = auras.unapply_aura(applied, 0);
+        }
+        let _ = auras.clear_visible(slot);
+        Some((slot, pos))
+    })();
+    if let Some((slot, pos)) = removed {
+        let pkt = AuraUpdate {
+            unit_guid: target_guid,
+            update_all: false,
+            auras: vec![AuraInfoLikeCpp {
+                slot,
+                aura_data: None,
+            }],
+        };
+        let bytes = pkt.to_bytes();
+        host.send_packet(&pkt);
+        host.core()
+            .packet_publication_access_like_cpp()
+            .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                target_guid,
+                pos,
+                bytes,
+                false,
+            );
     }
 }

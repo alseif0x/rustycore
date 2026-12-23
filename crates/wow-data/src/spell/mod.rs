@@ -227,6 +227,9 @@ pub mod attributes {
     /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
     pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
     /// C++ `SPELL_ATTR7_NO_ATTACK_MISS` (`SharedDefines.h:715`).
+    /// C++ `SPELL_ATTR7_DISABLE_AURA_WHILE_DEAD` (`SharedDefines.h:692`,
+    /// checked by `UnitAura::FillTargetMap`, `SpellAuras.cpp:2495`).
+    pub const SPELL_ATTR7_DISABLE_AURA_WHILE_DEAD: u32 = 0x0000_0004;
     pub const SPELL_ATTR7_NO_ATTACK_MISS: u32 = 0x0200_0000;
     /// C++ `SPELL_ATTR7_REFLECTION_ONLY_DEFENDS` (`SharedDefines.h:719`).
     pub const SPELL_ATTR7_REFLECTION_ONLY_DEFENDS: u32 = 0x2000_0000;

@@ -253,6 +253,14 @@ pub fn teardown_player_spells_on_death_or_transfer_like_cpp<H: SpellExecutionHos
             &applied,
         );
     }
+    let player_is_dead = host
+        .core()
+        .with_owned_player_like_cpp(|p| !p.unit().is_alive())
+        .unwrap_or(false);
+    super::super::unit_area_aura_tick::teardown_player_owned_unit_area_auras_like_cpp(
+        host,
+        player_is_dead,
+    );
 
     if let (Some(player_guid), Some(handle)) =
         (host.player_guid(), host.core().player_handle_like_cpp)

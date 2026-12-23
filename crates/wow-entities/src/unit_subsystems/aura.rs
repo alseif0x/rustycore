@@ -9,12 +9,17 @@ use super::*;
 use std::collections::BTreeMap;
 
 mod application_order;
+mod area_aura;
 mod duration;
 mod healing_mods;
 mod periodic;
 mod proc_state;
 mod trigger_on_change;
 
+pub use area_aura::{
+    OwnedUnitAreaAuraEffectLikeCpp, OwnedUnitAreaAuraLikeCpp,
+    UPDATE_TARGET_MAP_INTERVAL_MS_LIKE_CPP,
+};
 pub use duration::legacy_aura_duration_pair;
 pub use periodic::PeriodicAuraTickStateLikeCpp;
 pub use proc_state::AuraProcRuntimeStateLikeCpp;
@@ -105,6 +110,9 @@ pub struct AuraSubsystem {
     pending_health_change_transitions_like_cpp: Vec<(u64, u64)>,
     pending_power_change_transitions_like_cpp: Vec<(wow_constants::PowerType, i32, i32)>,
     pending_aura_trigger_spells_like_cpp: Vec<PendingAuraTriggerSpellLikeCpp>,
+    /// Canonical `UnitAura` area-aura ownership records (`UnitAura::FillTargetMap` /
+    /// `Aura::UpdateTargetMap`, Wave P2.191).
+    owned_unit_area_auras_like_cpp: Vec<OwnedUnitAreaAuraLikeCpp>,
 }
 
 /// Represented C++ aura effect families consumed by Player/Unit rules that

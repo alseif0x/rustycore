@@ -579,6 +579,7 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
     let mut heal_raw = 0u32;
     let mut mechanic_mask = 0u32;
     let mut aura_effects: Vec<(u32, i32, i32, i32)> = Vec::new();
+    let mut has_unit_area_aura = false;
     for eff in effective_spell.effects() {
         if let Ok(mech) = u32::try_from(eff.effect_mechanic)
             && mech > 0
@@ -619,11 +620,14 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
                     eff.effect_misc_value_1,
                 ));
             }
+            e if spell_effect_types::is_unit_area_aura_effect_like_cpp(e) => {
+                has_unit_area_aura = true;
+            }
             _ => {}
         }
     }
 
-    let aura_duration_ms = if aura_effects.is_empty() {
+    let aura_duration_ms = if aura_effects.is_empty() && !has_unit_area_aura {
         -1
     } else {
         resolve_aura_duration_ms_like_cpp(
@@ -634,6 +638,13 @@ pub(crate) fn execute_creature_spell_effects_on_map_like_cpp(
             config.difficulty_store.as_deref(),
         )
     };
+    if has_unit_area_aura && !reflected {
+        let _ = crate::creature_area_aura_tick::register_creature_owned_unit_area_aura_like_cpp(
+            manager, map_id, instance_id, effective_target_guid, caster_guid, cast_id,
+            spell_id, difficulty_id, spell_x_spell_visual_id, aura_duration_ms, attributes,
+            &effective_spell, config,
+        );
+    }
     let aura_is_positive = wow_data::represented_spell_is_positive_like_cpp(&effective_spell);
 
     let mut damage_res = CreatureSpellDamageResolutionLikeCpp::default();

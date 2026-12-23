@@ -567,3 +567,26 @@ pub fn is_cpp_null_or_unused_noop(effect: u32) -> bool {
             | SPELL_EFFECT_LEARN_TRANSMOG_APPEARANCE_FROM_ITEM_MOD_APPEARANCE_GROUP
     )
 }
+
+/// C++ `SpellEffectInfo::IsAreaAuraEffect` (`SpellInfo.cpp:476-488`) plus
+/// `SPELL_EFFECT_APPLY_AURA_ON_PET` (`SpellAuras.cpp:2563-2567`) — the unit-owned
+/// area aura effects reconciled by `UnitAura::FillTargetMap` / `Aura::UpdateTargetMap`.
+pub const fn is_unit_area_aura_effect_like_cpp(effect: u32) -> bool {
+    matches!(
+        effect,
+        SPELL_EFFECT_APPLY_AREA_AURA_PARTY
+            | SPELL_EFFECT_APPLY_AREA_AURA_RAID
+            | SPELL_EFFECT_APPLY_AREA_AURA_PET
+            | SPELL_EFFECT_APPLY_AREA_AURA_FRIEND
+            | SPELL_EFFECT_APPLY_AREA_AURA_ENEMY
+            | SPELL_EFFECT_APPLY_AREA_AURA_OWNER
+            | SPELL_EFFECT_APPLY_AURA_ON_PET
+            | SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS
+            | SPELL_EFFECT_APPLY_AREA_AURA_PARTY_NONRANDOM
+    )
+}
+
+/// C++ `SpellEffectInfo::IsUnitOwnedAuraEffect` (`SpellInfo.cpp:490-493`).
+pub const fn is_unit_owned_aura_effect_like_cpp(effect: u32) -> bool {
+    effect == SPELL_EFFECT_APPLY_AURA || is_unit_area_aura_effect_like_cpp(effect)
+}
