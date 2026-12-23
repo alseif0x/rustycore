@@ -147,6 +147,28 @@ impl ServerPacket for SpellInterruptLogPkt {
     }
 }
 
+/// C++ `WorldPackets::CombatLog::SpellOrDamageImmune` (`CombatLogPackets.cpp:318-327`,
+/// `SMSG_SPELL_OR_DAMAGE_IMMUNE = 0x2C2C`, emitted by `AuraEffect::SendTickImmune`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpellOrDamageImmunePkt {
+    pub caster_guid: ObjectGuid,
+    pub victim_guid: ObjectGuid,
+    pub spell_id: u32,
+    pub is_periodic: bool,
+}
+
+impl ServerPacket for SpellOrDamageImmunePkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::SpellOrDamageImmune;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.caster_guid);
+        pkt.write_packed_guid(&self.victim_guid);
+        pkt.write_uint32(self.spell_id);
+        pkt.write_bit(self.is_periodic);
+        pkt.flush_bits();
+    }
+}
+
 /// C++ `WorldPackets::Spells::DispelFailed` (`SpellPackets.cpp:982-992`,
 /// `SMSG_DISPEL_FAILED = 0x2C2D`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,5 +293,24 @@ mod tests {
         assert_eq!(&bytes[10..14], &2_u32.to_le_bytes());
         assert_eq!(&bytes[14..18], &172_i32.to_le_bytes());
         assert_eq!(&bytes[18..22], &30108_i32.to_le_bytes());
+    }
+
+    #[test]
+    fn spell_or_damage_immune_matches_cpp_343_wire_layout() {
+        let bytes = SpellOrDamageImmunePkt {
+            caster_guid: ObjectGuid::EMPTY,
+            victim_guid: ObjectGuid::EMPTY,
+            spell_id: 172,
+            is_periodic: true,
+        }
+        .to_bytes();
+        assert_eq!(
+            &bytes[..2],
+            &(ServerOpcodes::SpellOrDamageImmune as u16).to_le_bytes()
+        );
+        // 2 (opcode) + 2 (empty caster) + 2 (empty victim) + 4 (spell_id) + 1 (is_periodic=1 -> 0x80) = 11
+        assert_eq!(bytes.len(), 11);
+        assert_eq!(&bytes[6..10], &172_u32.to_le_bytes());
+        assert_eq!(bytes[10], 0x80);
     }
 }

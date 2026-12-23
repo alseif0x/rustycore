@@ -100,6 +100,7 @@ mod creature_damage;
 mod inebriation;
 mod inventory_move_planning;
 pub use creature_damage::{CreatureDamageHostLikeCpp, apply_damage_from_caster_like_cpp};
+pub use creature_damage_kill::tick_periodic_auras_and_finalize_kills_like_cpp;
 pub use inebriation::{PlayerDrunkValueInput, set_player_drunk_value_like_cpp};
 mod player_items_session;
 pub use player_items_session::*;

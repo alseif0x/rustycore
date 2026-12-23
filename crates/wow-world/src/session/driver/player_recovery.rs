@@ -61,7 +61,7 @@ pub(super) async fn run_current_player_ticks(
         }
     }
 
-    wow_world_spell::tick_periodic_auras_like_cpp(
+    wow_world_application::tick_periodic_auras_and_finalize_kills_like_cpp(
         session,
         diff_ms,
         catalogs.id_generators.item.as_ref(),

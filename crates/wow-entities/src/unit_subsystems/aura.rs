@@ -537,14 +537,44 @@ impl AuraSubsystem {
         duration_total_ms: i32,
         diff_ms: u32,
     ) -> u32 {
+        self.advance_periodic_aura_tick_with_options_like_cpp(
+            slot,
+            effect_index,
+            period_ms,
+            duration_total_ms,
+            false,
+            diff_ms,
+        )
+        .0
+    }
+
+    /// Advance the canonical periodic tick timer with C++ `SPELL_ATTR5_EXTRA_INITIAL_PERIOD`
+    /// support, returning `(ticks_fired, ticks_done_before_first_fired)`.
+    pub fn advance_periodic_aura_tick_with_options_like_cpp(
+        &mut self,
+        slot: u8,
+        effect_index: u32,
+        period_ms: u32,
+        duration_total_ms: i32,
+        extra_initial_period: bool,
+        diff_ms: u32,
+    ) -> (u32, u32) {
         if period_ms == 0 {
-            return 0;
+            return (0, 0);
         }
         let state = self
             .periodic_ticks_like_cpp
             .entry((slot, effect_index))
-            .or_insert_with(|| PeriodicAuraTickStateLikeCpp::new(period_ms, duration_total_ms));
-        state.advance(diff_ms)
+            .or_insert_with(|| {
+                PeriodicAuraTickStateLikeCpp::new_with_extra_initial_period(
+                    period_ms,
+                    duration_total_ms,
+                    extra_initial_period,
+                )
+            });
+        let before = state.ticks_done;
+        let fired = state.advance(diff_ms);
+        (fired, before)
     }
 
     pub fn remove_runtime_application_like_cpp(

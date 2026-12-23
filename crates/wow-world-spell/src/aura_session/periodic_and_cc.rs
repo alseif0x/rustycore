@@ -16,40 +16,27 @@
 //! - `SPELL_EFFECT_DISPEL` (`Spell::EffectDispel`, `SpellEffects.cpp:2071-2175`)
 //!   with `DispelType` / `DISPEL_ALL_MASK` filtering and `SMSG_SPELL_DISPELL_LOG`.
 
-use num_traits::FromPrimitive;
-use wow_constants::{DeathState, PowerType, UnitFlags, UnitState, movement::MovementFlag};
+use wow_constants::{DeathState, UnitFlags, UnitState, movement::MovementFlag};
 use wow_core::ObjectGuid;
 use wow_data::spell::{attributes, aura_types};
-use wow_entities::{CurrentSpellSlot, SpellCastMetadata, TRIGGERED_FULL_MASK_LIKE_CPP};
+use wow_entities::{CurrentSpellSlot, SpellCastMetadata};
 use wow_packet::ServerPacket;
-use wow_packet::packets::spell::{
-    SpellCastVisual, SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt, SpellTargetData,
-};
+use wow_packet::packets::spell::{SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt};
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
 use crate::SpellExecutionHostLikeCpp;
 use crate::execution_session::publish_player_cast_frame_like_cpp;
+
+use super::periodic_math::{
+    PeriodicCreatureKillLikeCpp, calculate_effective_period_ms_like_cpp,
+    is_periodic_aura_type_like_cpp,
+};
 
 const CC_UNIT_FLAGS_MASK: UnitFlags = UnitFlags::STUNNED
     .union(UnitFlags::CONFUSED)
     .union(UnitFlags::FLEEING)
     .union(UnitFlags::SILENCED)
     .union(UnitFlags::PACIFIED);
-
-fn is_periodic_aura_type(aura_type: i32) -> bool {
-    matches!(
-        aura_type,
-        aura_types::SPELL_AURA_PERIODIC_DAMAGE
-            | aura_types::SPELL_AURA_PERIODIC_DAMAGE_PERCENT
-            | aura_types::SPELL_AURA_PERIODIC_HEAL
-            | aura_types::SPELL_AURA_OBS_MOD_HEALTH
-            | aura_types::SPELL_AURA_PERIODIC_ENERGIZE
-            | aura_types::SPELL_AURA_OBS_MOD_POWER
-            | aura_types::SPELL_AURA_PERIODIC_LEECH
-            | aura_types::SPELL_AURA_PERIODIC_TRIGGER_SPELL
-            | aura_types::SPELL_AURA_PERIODIC_TRIGGER_SPELL_WITH_VALUE
-    )
-}
 
 pub(super) fn cc_flags_from_aura_type(aura_type: i32) -> (UnitFlags, bool) {
     match aura_type {
@@ -104,7 +91,7 @@ fn resolve_effect_period_ms(
     0
 }
 
-fn frame_metadata_with_current_revision<H: SpellExecutionHostLikeCpp>(
+pub(super) fn frame_metadata_with_current_revision<H: SpellExecutionHostLikeCpp>(
     host: &H,
 ) -> SpellCastMetadata {
     let revision = host.core().player_handle_like_cpp.and_then(|handle| {
@@ -119,7 +106,7 @@ fn frame_metadata_with_current_revision<H: SpellExecutionHostLikeCpp>(
     }
 }
 
-fn publish_periodic_aura_log_like_cpp<H: SpellExecutionHostLikeCpp>(
+pub(super) fn publish_periodic_aura_log_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     pkt: &SpellPeriodicAuraLogPkt,
 ) {
@@ -422,129 +409,195 @@ pub fn clear_non_death_persistent_player_auras_on_death_like_cpp<H: SpellExecuti
 }
 
 #[derive(Debug, Clone)]
-struct DuePeriodicTick {
-    target_guid: ObjectGuid,
-    target_is_player: bool,
-    caster_guid: ObjectGuid,
-    spell_id: i32,
-    aura_type: i32,
-    base_amount: i32,
-    amplitude: f32,
-    misc_value_1: i32,
-    trigger_spell: i32,
-    school_mask: i32,
-    stack_count: u8,
-    ticks: u32,
+pub(super) struct DuePeriodicTick {
+    pub(super) target_guid: ObjectGuid,
+    pub(super) target_is_player: bool,
+    pub(super) caster_guid: ObjectGuid,
+    pub(super) spell_id: i32,
+    pub(super) effect_index: u32,
+    pub(super) effect_type: u32,
+    pub(super) aura_type: i32,
+    pub(super) base_amount: i32,
+    pub(super) bonus_coefficient: f32,
+    pub(super) bonus_coefficient_from_ap: f32,
+    pub(super) amplitude: f32,
+    pub(super) misc_value_1: i32,
+    pub(super) trigger_spell: i32,
+    pub(super) school_mask: i32,
+    pub(super) stack_count: u8,
+    pub(super) is_permanent: bool,
+    pub(super) ticks: u32,
 }
 
 /// Advance periodic aura timers (`AuraEffect::Update` / `PeriodicTick`,
 /// `SpellAuraEffects.cpp:1080-1215`) on the logged-in player and on tracked
 /// creatures using the existing session tick `diff_ms` (zero parallel timers).
+///
+/// For production callers with loot/XP/reputation access, prefer
+/// `wow_world_application::tick_periodic_auras_and_finalize_kills_like_cpp`
+/// which runs the full `finalize_creature_spell_kill_like_cpp` cascade on any
+/// lethal periodic creature kills.
 pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     diff_ms: u32,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
 ) {
+    let kills = tick_periodic_auras_collecting_kills_like_cpp(
+        host,
+        diff_ms,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
+    let player_guid = host.player_guid();
+    for kill in kills {
+        if let Some(bytes) = kill.move_stop {
+            let _ = host.core().send_tx().send(bytes);
+        }
+        if Some(kill.caster_guid) == player_guid {
+            host.on_creature_killed_with_generator_like_cpp(
+                item_guid_generator,
+                kill.creature_entry,
+                kill.creature_guid,
+            )
+            .await;
+        }
+    }
+}
+
+/// Same as [`tick_periodic_auras_like_cpp`], returning any lethal periodic
+/// creature kills so the application layer can run full XP, loot, reputation,
+/// quest credit, achievement criteria, and `DeathState::Corpse` finalization.
+pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    diff_ms: u32,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+) -> Vec<PeriodicCreatureKillLikeCpp> {
     if diff_ms == 0 {
-        return;
+        return Vec::new();
     }
     let Some(player_guid) = host.player_guid() else {
-        return;
+        return Vec::new();
     };
     let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
     let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
-        return;
+        return Vec::new();
     };
     let difficulty_store = host.hub_ref().catalogs.difficulty_store().cloned();
 
     let mut due_ticks: Vec<DuePeriodicTick> = Vec::new();
 
-    // 1. Advance player periodic auras (lock held only to read/advance timers, dropped before effects).
-    let player_snapshots: Vec<(u8, i32, u8, ObjectGuid, i32, u32, u8)> = host
+    // 1. Pre-resolve effective hasted periods OUTSIDE any entity mutation lock, then advance player timers.
+    let player_plans: Vec<(u8, i32, ObjectGuid, i32, u8, i32, bool, Vec<(wow_data::SpellEffectInfo, u32, f32)>)> = host
         .hub_ref()
         .resolved_player_visible_auras_like_cpp()
-        .map(|auras| {
-            auras
-                .values()
-                .map(|a| {
-                    (
-                        a.slot,
+        .map(|auras| auras.values().cloned().collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|a| {
+            let effects = resolve_spell_effects_slice(
+                &spell_store,
+                a.spell_id,
+                a.difficulty_id,
+                difficulty_store.as_deref(),
+            )?;
+            let attrs = spell_store
+                .misc_attributes_for_difficulty_like_cpp(
+                    a.spell_id,
+                    a.difficulty_id,
+                    difficulty_store.as_deref(),
+                )
+                .unwrap_or([0; 15]);
+            let extra_initial = (attrs[5] & attributes::SPELL_ATTR5_EXTRA_INITIAL_PERIOD) != 0;
+            let school_mask = i32::from(
+                spell_store
+                    .hit_metadata_for_difficulty_like_cpp(
                         a.spell_id,
                         a.difficulty_id,
-                        a.caster_guid,
-                        a.duration_total,
-                        a.effect_mask,
-                        a.stack_count.max(1),
+                        difficulty_store.as_deref(),
                     )
-                })
-                .collect()
+                    .map_or(1, |m| m.school_mask.max(1)),
+            );
+            let mut periodic_effects = Vec::new();
+            for eff in effects {
+                if a.effect_mask & (1u32 << eff.effect_index) == 0
+                    || !is_periodic_aura_type_like_cpp(eff.effect_aura)
+                {
+                    continue;
+                }
+                let base_period = resolve_effect_period_ms(
+                    &spell_store,
+                    a.spell_id,
+                    a.difficulty_id,
+                    eff,
+                    difficulty_store.as_deref(),
+                );
+                let period_ms = calculate_effective_period_ms_like_cpp(
+                    host,
+                    a.spell_id,
+                    a.caster_guid,
+                    base_period,
+                    &attrs,
+                );
+                if period_ms > 0 {
+                    let bonus_coeff = spell_store.effect_bonus_coefficient_like_cpp(
+                        a.spell_id,
+                        a.difficulty_id,
+                        eff.effect_index,
+                    );
+                    periodic_effects.push((eff.clone(), period_ms, bonus_coeff));
+                }
+            }
+            (!periodic_effects.is_empty()).then_some((
+                a.slot,
+                a.spell_id,
+                a.caster_guid,
+                a.duration_total,
+                a.stack_count.max(1),
+                school_mask,
+                extra_initial,
+                periodic_effects,
+            ))
         })
-        .unwrap_or_default();
+        .collect();
 
-    if !player_snapshots.is_empty() {
+    if !player_plans.is_empty() {
         let mut player_due = Vec::new();
         let _ = host.core().mutate_canonical_player_like_cpp(|player| {
             if !player.unit().is_alive() {
                 return;
             }
             let auras = &mut player.unit_mut().subsystems_mut().auras;
-            for &(slot, spell_id, aura_diff, caster_guid, duration_total, effect_mask, stacks) in
-                &player_snapshots
-            {
-                let Some(effects) = resolve_spell_effects_slice(
-                    &spell_store,
-                    spell_id,
-                    aura_diff,
-                    difficulty_store.as_deref(),
-                ) else {
-                    continue;
-                };
-                let school_mask = i32::from(
-                    spell_store
-                        .hit_metadata_for_difficulty_like_cpp(
-                            spell_id,
-                            aura_diff,
-                            difficulty_store.as_deref(),
-                        )
-                        .map_or(1, |m| m.school_mask.max(1)),
-                );
-                for eff in effects {
-                    if effect_mask & (1u32 << eff.effect_index) == 0
-                        || !is_periodic_aura_type(eff.effect_aura)
-                    {
-                        continue;
-                    }
-                    let period_ms = resolve_effect_period_ms(
-                        &spell_store,
-                        spell_id,
-                        aura_diff,
-                        eff,
-                        difficulty_store.as_deref(),
-                    );
-                    if period_ms == 0 {
-                        continue;
-                    }
-                    let ticks = auras.advance_periodic_aura_tick_like_cpp(
-                        slot,
+            for (slot, spell_id, caster_guid, duration_total, stacks, school_mask, extra_initial, effects) in &player_plans {
+                for (eff, period_ms, bonus_coeff) in effects {
+                    let (ticks, _) = auras.advance_periodic_aura_tick_with_options_like_cpp(
+                        *slot,
                         eff.effect_index,
-                        period_ms,
-                        duration_total,
+                        *period_ms,
+                        *duration_total,
+                        *extra_initial,
                         diff_ms,
                     );
                     if ticks > 0 {
                         player_due.push(DuePeriodicTick {
                             target_guid: player_guid,
                             target_is_player: true,
-                            caster_guid,
-                            spell_id,
+                            caster_guid: *caster_guid,
+                            spell_id: *spell_id,
+                            effect_index: eff.effect_index,
+                            effect_type: eff.effect,
                             aura_type: eff.effect_aura,
                             base_amount: eff.effect_base_points,
+                            bonus_coefficient: *bonus_coeff,
+                            bonus_coefficient_from_ap: eff.effect_bonus_coefficient_from_ap,
                             amplitude: eff.effect_amplitude,
                             misc_value_1: eff.effect_misc_value_1,
                             trigger_spell: eff.effect_trigger_spell,
-                            school_mask,
-                            stack_count: stacks,
+                            school_mask: *school_mask,
+                            stack_count: *stacks,
+                            is_permanent: *duration_total <= 0,
                             ticks,
                         });
                     }
@@ -568,6 +621,14 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
         ) else {
             continue;
         };
+        let attrs = spell_store
+            .misc_attributes_for_difficulty_like_cpp(
+                tracked.spell_id,
+                difficulty_id,
+                difficulty_store.as_deref(),
+            )
+            .unwrap_or([0; 15]);
+        let extra_initial = (attrs[5] & attributes::SPELL_ATTR5_EXTRA_INITIAL_PERIOD) != 0;
         let school_mask = i32::from(
             spell_store
                 .hit_metadata_for_difficulty_like_cpp(
@@ -577,7 +638,41 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
                 )
                 .map_or(1, |m| m.school_mask.max(1)),
         );
+        let planned_effects: Vec<(&wow_data::SpellEffectInfo, u32, f32)> = effects
+            .iter()
+            .filter_map(|eff| {
+                if tracked.effect_mask & (1u32 << eff.effect_index) == 0
+                    || !is_periodic_aura_type_like_cpp(eff.effect_aura)
+                {
+                    return None;
+                }
+                let base_period = resolve_effect_period_ms(
+                    &spell_store,
+                    tracked.spell_id,
+                    difficulty_id,
+                    eff,
+                    difficulty_store.as_deref(),
+                );
+                let period_ms = calculate_effective_period_ms_like_cpp(
+                    host,
+                    tracked.spell_id,
+                    tracked.caster_guid,
+                    base_period,
+                    &attrs,
+                );
+                let bonus_coeff = spell_store.effect_bonus_coefficient_like_cpp(
+                    tracked.spell_id,
+                    difficulty_id,
+                    eff.effect_index,
+                );
+                (period_ms > 0).then_some((eff, period_ms, bonus_coeff))
+            })
+            .collect();
+        if planned_effects.is_empty() {
+            continue;
+        }
         let mut creature_due = Vec::new();
+        let duration_i32 = tracked.duration_ms.min(i32::MAX as u32) as i32;
         let _ = host.core_mut().mutate_canonical_creature_by_guid_like_cpp(
             tracked.target_guid,
             |creature| {
@@ -585,27 +680,13 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
                     return;
                 }
                 let auras = &mut creature.unit_mut().subsystems_mut().auras;
-                for eff in effects {
-                    if tracked.effect_mask & (1u32 << eff.effect_index) == 0
-                        || !is_periodic_aura_type(eff.effect_aura)
-                    {
-                        continue;
-                    }
-                    let period_ms = resolve_effect_period_ms(
-                        &spell_store,
-                        tracked.spell_id,
-                        difficulty_id,
-                        eff,
-                        difficulty_store.as_deref(),
-                    );
-                    if period_ms == 0 {
-                        continue;
-                    }
-                    let ticks = auras.advance_periodic_aura_tick_like_cpp(
+                for &(eff, period_ms, bonus_coeff) in &planned_effects {
+                    let (ticks, _) = auras.advance_periodic_aura_tick_with_options_like_cpp(
                         tracked.slot,
                         eff.effect_index,
                         period_ms,
-                        tracked.duration_ms.min(i32::MAX as u32) as i32,
+                        duration_i32,
+                        extra_initial,
                         diff_ms,
                     );
                     if ticks > 0 {
@@ -623,13 +704,18 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
                             target_is_player: false,
                             caster_guid: tracked.caster_guid,
                             spell_id: tracked.spell_id,
+                            effect_index: eff.effect_index,
+                            effect_type: eff.effect,
                             aura_type: eff.effect_aura,
                             base_amount: eff.effect_base_points,
+                            bonus_coefficient: bonus_coeff,
+                            bonus_coefficient_from_ap: eff.effect_bonus_coefficient_from_ap,
                             amplitude: eff.effect_amplitude,
                             misc_value_1: eff.effect_misc_value_1,
                             trigger_spell: eff.effect_trigger_spell,
                             school_mask,
                             stack_count: creature_stacks,
+                            is_permanent: duration_i32 <= 0,
                             ticks,
                         });
                     }
@@ -640,6 +726,7 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 
     // 3. Execute all due periodic ticks cleanly outside any map/entity lock!
+    let mut kills = Vec::new();
     for tick in due_ticks {
         for _ in 0..tick.ticks {
             execute_single_periodic_tick_like_cpp(
@@ -647,6 +734,7 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
                 &tick,
                 item_guid_generator,
                 creature_spawn_catalogs,
+                &mut kills,
             )
             .await;
         }
@@ -660,13 +748,16 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
         creature_spawn_catalogs,
     )
     .await;
+
+    kills
 }
 
-async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
+pub(super) async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     tick: &DuePeriodicTick,
     harmful: bool,
     amount: u32,
+    is_crit: bool,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
 ) {
@@ -692,6 +783,11 @@ async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
                 amount,
             )
         };
+    let hit_mask = if is_crit {
+        wow_data::spell::PROC_HIT_CRITICAL_LIKE_CPP
+    } else {
+        wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP
+    };
     let proc_event = crate::ProcEventRuntimeInfoLikeCpp {
         actor_guid: tick.caster_guid,
         action_target_guid: tick.target_guid,
@@ -699,7 +795,7 @@ async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
         type_mask_action_target,
         spell_type_mask,
         spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,
-        hit_mask: wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP,
+        hit_mask,
         school_mask: tick.school_mask.clamp(1, i32::from(u8::MAX)) as u8,
         triggering_spell_id: Some(tick.spell_id),
         damage_amount,
@@ -715,249 +811,7 @@ async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
     .await;
 }
 
-fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    target_guid: ObjectGuid,
-    target_is_player: bool,
-    school_mask: u32,
-    raw_damage: u32,
-) -> (u32, u32) {
-    if raw_damage == 0 {
-        return (0, 0);
-    }
-    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
-        return (raw_damage, 0);
-    };
-    let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
-    let difficulty_store = host.hub_ref().catalogs.difficulty_store().cloned();
-
-    if target_is_player {
-        let Some(auras) = host.core().canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .clone()
-        }) else {
-            return (raw_damage, 0);
-        };
-        let shields = crate::aura_effects::player_absorb_shields_like_cpp(
-            &auras,
-            spell_store.as_ref(),
-            difficulty_id,
-            difficulty_store.as_deref(),
-            school_mask,
-        );
-        let absorb =
-            crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0);
-        if absorb.absorbed == 0 {
-            return (absorb.damage, 0);
-        }
-        for consumption in &absorb.consumed {
-            let _ = host.core().with_owned_player_mut_like_cpp(|player| {
-                crate::aura_effects::write_absorbed_shield_amount_like_cpp(
-                    player,
-                    consumption.slot,
-                    consumption.effect_index,
-                    consumption.remaining,
-                );
-            });
-            if consumption.removed {
-                let _ = host.remove_aura(consumption.slot);
-            }
-        }
-        (absorb.damage, absorb.absorbed)
-    } else {
-        let Some(shields) =
-            host.core()
-                .with_represented_creature_like_cpp(target_guid, |creature| {
-                    crate::aura_effects::creature_absorb_shields_like_cpp(
-                        &creature.unit().subsystems().auras,
-                        spell_store.as_ref(),
-                        difficulty_id,
-                        difficulty_store.as_deref(),
-                        school_mask,
-                    )
-                })
-        else {
-            return (raw_damage, 0);
-        };
-        let absorb =
-            crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0);
-        if absorb.absorbed == 0 {
-            return (absorb.damage, 0);
-        }
-        let mut removed_slots = Vec::new();
-        for consumption in &absorb.consumed {
-            let _ = host.core_mut().mutate_canonical_creature_by_guid_like_cpp(
-                target_guid,
-                |creature| {
-                    crate::aura_effects::write_creature_absorbed_shield_amount_like_cpp(
-                        creature,
-                        consumption.slot,
-                        consumption.effect_index,
-                        consumption.remaining,
-                        consumption.removed,
-                    )
-                },
-            );
-            if consumption.removed {
-                removed_slots.push(consumption.slot);
-            }
-        }
-        for slot in removed_slots {
-            host.core()
-                .send_packet(&wow_packet::packets::misc::AuraUpdate {
-                    unit_guid: target_guid,
-                    update_all: false,
-                    auras: vec![wow_packet::packets::misc::AuraInfoLikeCpp {
-                        slot,
-                        aura_data: None,
-                    }],
-                });
-        }
-        (absorb.damage, absorb.absorbed)
-    }
-}
-
-fn apply_periodic_heal_absorb_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    healer_guid: ObjectGuid,
-    spell_id: i32,
-    target_guid: ObjectGuid,
-    target_is_player: bool,
-    school_mask: u32,
-    raw_heal: u32,
-) -> (u32, u32) {
-    if raw_heal == 0 {
-        return (0, 0);
-    }
-    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
-        return (raw_heal, 0);
-    };
-    let original_heal = i32::try_from(raw_heal).unwrap_or(i32::MAX);
-    if target_is_player {
-        let Some(auras) = host.core().canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .clone()
-        }) else {
-            return (raw_heal, 0);
-        };
-        let shields = crate::aura_effects::player_heal_absorb_shields_like_cpp(
-            &auras,
-            spell_store.as_ref(),
-            school_mask,
-        );
-        let absorb = crate::melee_rules::represented_heal_absorb_like_cpp(&shields, raw_heal);
-        if absorb.absorbed == 0 {
-            return (absorb.heal, 0);
-        }
-        for consumption in &absorb.consumed {
-            let shield = host
-                .core()
-                .canonical_player_snapshot_like_cpp(|player| {
-                    player
-                        .unit()
-                        .subsystems()
-                        .auras
-                        .runtime_application_like_cpp(consumption.slot)
-                        .map(|aura| (aura.caster_guid, aura.spell_id))
-                })
-                .flatten();
-            if let Some((absorb_caster, absorb_spell_id)) = shield
-                && consumption.consumed > 0
-            {
-                host.send_packet(&wow_packet::packets::combat::SpellHealAbsorbLog {
-                    target: target_guid,
-                    absorb_caster,
-                    healer: healer_guid,
-                    absorb_spell_id,
-                    absorbed_spell_id: spell_id,
-                    absorbed: consumption.consumed,
-                    original_heal,
-                });
-            }
-            let _ = host.core().with_owned_player_mut_like_cpp(|player| {
-                crate::aura_effects::write_absorbed_shield_amount_like_cpp(
-                    player,
-                    consumption.slot,
-                    consumption.effect_index,
-                    consumption.remaining,
-                );
-            });
-            if consumption.removed {
-                let _ = host.remove_aura(consumption.slot);
-            }
-        }
-        (absorb.heal, absorb.absorbed)
-    } else {
-        let Some(shields) =
-            host.core()
-                .with_represented_creature_like_cpp(target_guid, |creature| {
-                    crate::aura_effects::creature_heal_absorb_shields_like_cpp(
-                        &creature.unit().subsystems().auras,
-                        spell_store.as_ref(),
-                        school_mask,
-                    )
-                })
-        else {
-            return (raw_heal, 0);
-        };
-        let absorb = crate::melee_rules::represented_heal_absorb_like_cpp(&shields, raw_heal);
-        if absorb.absorbed == 0 {
-            return (absorb.heal, 0);
-        }
-        let mut removed_slots = Vec::new();
-        for consumption in &absorb.consumed {
-            let shield = host
-                .core_mut()
-                .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
-                    crate::aura_effects::write_creature_absorbed_shield_amount_like_cpp(
-                        creature,
-                        consumption.slot,
-                        consumption.effect_index,
-                        consumption.remaining,
-                        consumption.removed,
-                    )
-                })
-                .flatten();
-            if let Some((absorb_caster, absorb_spell_id)) = shield
-                && consumption.consumed > 0
-            {
-                host.send_packet(&wow_packet::packets::combat::SpellHealAbsorbLog {
-                    target: target_guid,
-                    absorb_caster,
-                    healer: healer_guid,
-                    absorb_spell_id,
-                    absorbed_spell_id: spell_id,
-                    absorbed: consumption.consumed,
-                    original_heal,
-                });
-            }
-            if consumption.removed {
-                removed_slots.push(consumption.slot);
-            }
-        }
-        for slot in removed_slots {
-            host.core()
-                .send_packet(&wow_packet::packets::misc::AuraUpdate {
-                    unit_guid: target_guid,
-                    update_all: false,
-                    auras: vec![wow_packet::packets::misc::AuraInfoLikeCpp {
-                        slot,
-                        aura_data: None,
-                    }],
-                });
-        }
-        (absorb.heal, absorb.absorbed)
-    }
-}
-
 #[path = "periodic_tick_and_dispel.rs"]
 mod tick_and_dispel;
+pub(super) use tick_and_dispel::apply_periodic_damage_taken_like_cpp;
 use tick_and_dispel::execute_single_periodic_tick_like_cpp;

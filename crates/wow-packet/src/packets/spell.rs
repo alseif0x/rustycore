@@ -32,7 +32,7 @@ pub use channel_and_delay::{
 mod periodic_and_dispel;
 pub use periodic_and_dispel::{
     DispelFailedPkt, SpellDispellData, SpellDispellLogPkt, SpellInterruptLogPkt,
-    SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt,
+    SpellOrDamageImmunePkt, SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt,
 };
 
 mod cast_payload;

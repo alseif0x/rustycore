@@ -119,6 +119,12 @@ pub mod attributes {
     pub const SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA: u32 = 0x0000_0002;
     /// C++ `SPELL_ATTR5_ALLOW_WHILE_STUNNED` (`SharedDefines.h`).
     pub const SPELL_ATTR5_ALLOW_WHILE_STUNNED: u32 = 0x0000_0008;
+    /// C++ `SPELL_ATTR5_EXTRA_INITIAL_PERIOD` (`SharedDefines.h:625`): immediately
+    /// fire an initial periodic tick on apply and increase total tick count by 1.
+    pub const SPELL_ATTR5_EXTRA_INITIAL_PERIOD: u32 = 0x0000_0200;
+    /// C++ `SPELL_ATTR5_SPELL_HASTE_AFFECTS_PERIODIC` (`SharedDefines.h:629`):
+    /// scales periodic aura interval by caster `ModCastingSpeed`.
+    pub const SPELL_ATTR5_SPELL_HASTE_AFFECTS_PERIODIC: u32 = 0x0000_2000;
     /// C++ `SPELL_ATTR5_ALLOW_WHILE_FLEEING` (`SharedDefines.h`).
     pub const SPELL_ATTR5_ALLOW_WHILE_FLEEING: u32 = 0x0002_0000;
     /// C++ `SPELL_ATTR5_ALLOW_WHILE_CONFUSED` (`SharedDefines.h`).
@@ -166,8 +172,15 @@ pub mod attributes {
     pub const SPELL_ATTR1_NO_AURA_ICON: u32 = 0x1000_0000;
     /// C++ `SPELL_ATTR7_ALWAYS_CAST_LOG` (`SharedDefines.h`).
     pub const SPELL_ATTR7_ALWAYS_CAST_LOG: u32 = 0x8000_0000;
+    /// C++ `SPELL_ATTR8_PERIODIC_CAN_CRIT` (`SharedDefines.h:736`): enables
+    /// periodic damage/heal/leech aura ticks to critically strike unless
+    /// `SPELL_ATTR2_CANT_CRIT` is also set.
+    pub const SPELL_ATTR8_PERIODIC_CAN_CRIT: u32 = 0x0000_0200;
     /// C++ `SPELL_ATTR8_AURA_POINTS_ON_CLIENT` (`SharedDefines.h`).
     pub const SPELL_ATTR8_AURA_POINTS_ON_CLIENT: u32 = 0x0000_1000;
+    /// C++ `SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC` (`SharedDefines.h:749`):
+    /// scales periodic aura interval by caster `ModHaste`.
+    pub const SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC: u32 = 0x0040_0000;
     /// C++ `SPELL_ATTR2_ALLOW_DEAD_TARGET` (`SharedDefines.h`).
     pub const SPELL_ATTR2_ALLOW_DEAD_TARGET: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT` (`SharedDefines.h:507`).
