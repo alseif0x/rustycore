@@ -359,17 +359,17 @@ impl CreatureAggroConfigLikeCpp {
     }
 
     /// Live C++ `SpellInfo::CheckLocation` (`RequiredAreasID`, `SpellInfo.cpp:1973-1988`)
-    /// and `Spell::CheckCast` (`RequiresSpellFocus` via `SPELL_AURA_PROVIDE_SPELL_FOCUS`,
-    /// `Spell.cpp:5951-5959`) for a canonical creature caster.
+    /// and `Spell::CheckCast` (`RequiresSpellFocus` via `SPELL_AURA_PROVIDE_SPELL_FOCUS`
+    /// or nearby spawned same-phase `SpellFocus` / `UILink` GameObject, `Spell.cpp:2308-2315,
+    /// 5951-5959`) for a canonical creature caster.
     ///
-    /// Fails closed as `Unrepresented` when required DB2 stores or the creature's
-    /// canonical `area_id` are absent, or when `RequiresSpellFocus` is not satisfied
-    /// by a caster aura (keeping nearby-GameObject focus scans fail-closed).
+    /// Fails closed as `Unrepresented` only when required DB2 stores, unsupported facing
+    /// flags, or the creature's canonical `area_id` are absent.
     pub fn evaluate_creature_casting_requirements_like_cpp(
         &self,
         spell_id: u32,
         caster_area_id: u32,
-        has_provide_spell_focus_aura: impl Fn(u16) -> bool,
+        has_spell_focus: impl Fn(u16) -> bool,
     ) -> CreatureSpellLocationRequirementDecisionLikeCpp {
         let Some(store) = self.spell_casting_requirements_store.as_deref() else {
             return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
@@ -399,9 +399,9 @@ impl CreatureAggroConfigLikeCpp {
             }
         }
         if requirement.requires_spell_focus > 0
-            && !has_provide_spell_focus_aura(requirement.requires_spell_focus)
+            && !has_spell_focus(requirement.requires_spell_focus)
         {
-            return CreatureSpellLocationRequirementDecisionLikeCpp::Unrepresented;
+            return CreatureSpellLocationRequirementDecisionLikeCpp::Rejected;
         }
         CreatureSpellLocationRequirementDecisionLikeCpp::Allowed
     }

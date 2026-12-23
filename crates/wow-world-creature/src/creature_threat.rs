@@ -5,6 +5,24 @@
 use super::*;
 use wow_data::reputation::ReputationRankLikeCpp;
 
+/// C++ `Creature::_IsTargetAcceptable` (`Creature.cpp:2631`):
+/// `m_vehicle && (IsOnVehicle(target) || m_vehicle->GetBase()->IsOnVehicle(target))` —
+/// a creature riding `target` directly (or riding a vehicle that is itself riding
+/// `target`) must never keep `target` as an online threat or aggro victim.
+pub(crate) fn creature_is_on_target_vehicle_like_cpp(
+    creature: &wow_entities::Creature,
+    target_guid: ObjectGuid,
+    owner_snapshots: &HashMap<ObjectGuid, CreatureAggroOwnerSnapshotLikeCpp>,
+) -> bool {
+    let Some(vehicle_guid) = creature.unit().subsystems().vehicle.vehicle_guid else {
+        return false;
+    };
+    vehicle_guid == target_guid
+        || owner_snapshots
+            .get(&vehicle_guid)
+            .is_some_and(|base| base.vehicle_guid == Some(target_guid))
+}
+
 pub(crate) fn creature_update_threat_victim_like_cpp(
     creature: &mut wow_entities::Creature,
     candidates: &[&CreatureAggroCandidateLikeCpp],
@@ -43,10 +61,11 @@ pub(crate) fn creature_update_threat_victim_like_cpp(
         }
     };
     let target_acceptable = |guid: ObjectGuid, reaction: Option<ReputationRankLikeCpp>| {
-        reaction.is_some_and(|rank| {
-            rank < ReputationRankLikeCpp::Friendly
-                && (is_engaged_by(guid) || rank <= ReputationRankLikeCpp::Hostile)
-        })
+        !creature_is_on_target_vehicle_like_cpp(creature, guid, owner_snapshots)
+            && reaction.is_some_and(|rank| {
+                rank < ReputationRankLikeCpp::Friendly
+                    && (is_engaged_by(guid) || rank <= ReputationRankLikeCpp::Hostile)
+            })
     };
     let mut eligible_candidate_guids: HashSet<_> = candidates
         .iter()

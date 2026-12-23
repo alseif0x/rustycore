@@ -744,6 +744,7 @@ pub(crate) fn collect_creature_aggro_candidates_with_canonical_like_cpp(
                 player_damage_immunity_mask: 0,
                 player_has_confuse_aura: false,
                 player_has_breakable_stun_aura: false,
+                player_vehicle_guid: None,
             },
         )
         .collect();
@@ -768,10 +769,7 @@ pub(crate) fn collect_creature_aggro_candidates_with_canonical_like_cpp(
             candidate.player_reputation_standings = cpa::canonical_player_reputation_standings_like_cpp(player);
             candidate.player_reputation_state_flags = cpa::canonical_player_reputation_state_flags_like_cpp(player);
             candidate.player_forced_reputation_faction_ids = cpa::canonical_player_forced_reputation_faction_ids_like_cpp(player);
-            let canonical_forced_ranks = cpa::canonical_player_forced_reputation_ranks_like_cpp(player);
-            if !canonical_forced_ranks.is_empty() {
-                candidate.player_forced_reputation_ranks = canonical_forced_ranks;
-            }
+            candidate.player_forced_reputation_ranks = cpa::canonical_player_forced_reputation_ranks_like_cpp(player);
             candidate.player_phase_shift = player.unit().world().phase_shift().clone();
             candidate.player_visibility_detection =
                 player.unit().visibility_detection_like_cpp().clone();
@@ -798,6 +796,7 @@ pub(crate) fn collect_creature_aggro_candidates_with_canonical_like_cpp(
                 .has_breakable_by_damage_aura_type_like_cpp(
                     wow_data::spell::aura_types::SPELL_AURA_MOD_STUN,
                 );
+            candidate.player_vehicle_guid = player.unit().subsystems().vehicle.vehicle_guid;
         }
     }
 

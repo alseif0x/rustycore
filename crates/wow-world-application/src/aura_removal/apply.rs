@@ -382,6 +382,12 @@ impl AuraRemovalCxLikeCpp<'_> {
         // `HandleModSpellCategoryCooldown` (`SpellAuraEffects.cpp:6042-6055`):
         // run only on `AURA_EFFECT_HANDLE_REAL` (not refresh).
         if refreshed_slot_and_stacks.is_none() {
+            self.apply_event_start_cooldown_phase_like_cpp(
+                spell_id,
+                caster_guid,
+                aura_difficulty_id,
+                0,
+            );
             self.apply_play_scene_phase_like_cpp(spell_id, aura_difficulty_id, effect_mask);
             self.sync_category_cooldown_mod_phase_like_cpp(
                 spell_id,

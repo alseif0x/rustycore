@@ -60,6 +60,7 @@ pub fn aggro_candidate_like_cpp(
         player_damage_immunity_mask: 0,
         player_has_confuse_aura: false,
         player_has_breakable_stun_aura: false,
+        player_vehicle_guid: None,
     }
 }
 

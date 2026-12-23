@@ -219,6 +219,9 @@ impl SpellHistory {
         };
 
         if cooldown_end_ms == now_ms && category_end_ms == now_ms {
+            if !on_hold && self.cooldowns.get(&spell_id).is_some_and(|cd| cd.on_hold) {
+                return self.clear_cooldown(spell_id);
+            }
             return false;
         }
 
@@ -257,6 +260,11 @@ impl SpellHistory {
             cooldown_end_ms > current.cooldown_end_ms
                 || category_end_ms > current.category_end_ms
                 || on_hold
+                // Explicit parity bug-fix over `woltk-trinity-legacy` (`SpellHistory.cpp:558`):
+                // an `on_hold` entry stores `now + InfinityCooldownDelay` (~1 month), so
+                // releasing it via `SendCooldownEvent` -> `StartCooldown(..., onHold = false)`
+                // must overwrite the placeholder end time with the real recovery duration.
+                || (current.on_hold && !on_hold)
         });
 
         if !should_replace {
@@ -280,6 +288,63 @@ impl SpellHistory {
         }
 
         true
+    }
+
+    /// C++ `SpellHistory::SendCooldownEvent` (`SpellHistory.cpp:529-552`):
+    /// releases an event-gated cooldown (and any differing spell holding the same
+    /// category) from `on_hold` into its real recovery timer, returning the exact
+    /// ordered list of spell IDs to publish in `SMSG_COOLDOWN_EVENT` packets.
+    ///
+    /// `resolve_spell_cooldown(id)` returns `(cooldown_ms, category_id, category_cooldown_ms)`
+    /// for any differing spell found in `category_cooldowns[category_id]`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_cooldown_event_like_cpp(
+        &mut self,
+        now_ms: u64,
+        spell_id: u32,
+        item_id: u32,
+        cooldown_ms: u64,
+        category_id: u32,
+        category_cooldown_ms: u64,
+        start_cooldown: bool,
+        has_player_owner: bool,
+        resolve_spell_cooldown: impl Fn(u32) -> (u64, u32, u64),
+    ) -> Vec<u32> {
+        let mut emitted_events = Vec::new();
+        if has_player_owner {
+            if category_id != 0
+                && let Some(&other_spell_id) = self.category_cooldowns.get(&category_id)
+                && other_spell_id != spell_id
+            {
+                emitted_events.push(other_spell_id);
+                if start_cooldown {
+                    let (other_cd_ms, other_cat_id, other_cat_cd_ms) =
+                        resolve_spell_cooldown(other_spell_id);
+                    let _ = self.start_cooldown(
+                        now_ms,
+                        other_spell_id,
+                        item_id,
+                        other_cd_ms,
+                        other_cat_id,
+                        other_cat_cd_ms,
+                        false,
+                    );
+                }
+            }
+            emitted_events.push(spell_id);
+        }
+        if start_cooldown {
+            let _ = self.start_cooldown(
+                now_ms,
+                spell_id,
+                item_id,
+                cooldown_ms,
+                category_id,
+                category_cooldown_ms,
+                false,
+            );
+        }
+        emitted_events
     }
 
     pub fn cooldown(&self, spell_id: u32) -> Option<SpellCooldown> {
@@ -602,7 +667,24 @@ impl SpellHistory {
     }
 
     pub fn restore_cooldown_state_after_duel(&mut self) {
-        self.cooldowns = self.cooldowns_before_duel.clone();
+        // C++ `SpellHistory::RestoreCooldownStateAfterDuel` (`SpellHistory.cpp:1060-1084`):
+        // preserve currently active `on_hold` cooldowns across duel restoration and
+        // never resurrect pre-duel `on_hold` entries whose aura already ended.
+        let active_on_hold: Vec<(u32, SpellCooldown)> = self
+            .cooldowns
+            .iter()
+            .filter(|(_, cooldown)| cooldown.on_hold)
+            .map(|(&spell_id, &cooldown)| (spell_id, cooldown))
+            .collect();
+        self.cooldowns = self
+            .cooldowns_before_duel
+            .iter()
+            .filter(|(_, cooldown)| !cooldown.on_hold)
+            .map(|(&spell_id, &cooldown)| (spell_id, cooldown))
+            .collect();
+        for (spell_id, cooldown) in active_on_hold {
+            self.cooldowns.insert(spell_id, cooldown);
+        }
         self.category_cooldowns.clear();
         for (spell_id, cooldown) in &self.cooldowns {
             if cooldown.category_id != 0 {

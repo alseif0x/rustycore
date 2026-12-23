@@ -227,6 +227,31 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
         })
     }
 
+    pub fn mutate_player_spell_history_like_cpp<R>(
+        &self,
+        f: impl FnOnce(&mut wow_entities::SpellHistory) -> R,
+    ) -> Option<R> {
+        self.core.with_owned_player_mut_like_cpp(|player| {
+            f(&mut player.unit_mut().subsystems_mut().spells.history)
+        })
+    }
+
+    pub fn mutate_creature_spell_history_like_cpp<R>(
+        &self,
+        creature_guid: wow_core::ObjectGuid,
+        f: impl FnOnce(&mut wow_entities::SpellHistory) -> R,
+    ) -> Option<R> {
+        let manager = self.core.canonical_map_manager.as_ref()?;
+        let (map_id, instance_id) = self.core.current_runtime_map_key_like_cpp();
+        let mut guard = manager.lock().ok()?;
+        let managed = guard.find_map_mut(u32::from(map_id), instance_id)?;
+        managed
+            .map_mut()
+            .with_creature_mut_like_cpp(creature_guid, |creature| {
+                f(&mut creature.unit_mut().subsystems_mut().spells.history)
+            })
+    }
+
     pub fn inventory_valuation_access_like_cpp(
         &self,
     ) -> crate::session::InventoryValuationAccessLikeCpp<'_> {

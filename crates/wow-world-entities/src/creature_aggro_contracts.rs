@@ -94,6 +94,7 @@ pub struct CreatureAggroCandidateLikeCpp {
     pub player_damage_immunity_mask: u32,
     pub player_has_confuse_aura: bool,
     pub player_has_breakable_stun_aura: bool,
+    pub player_vehicle_guid: Option<ObjectGuid>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,6 +113,7 @@ pub struct CreatureAggroOwnerSnapshotLikeCpp {
     pub damage_immunity_mask: u32,
     pub has_confuse_aura: bool,
     pub has_breakable_stun_aura: bool,
+    pub vehicle_guid: Option<ObjectGuid>,
 }
 
 #[derive(Debug, Clone, Default)]

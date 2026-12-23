@@ -294,6 +294,11 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
             .get(&(map_id, instance_id))
             .copied()
             .unwrap_or(0);
+        let map_focus_objects = snapshot_map_spell_focus_objects_like_cpp(
+            store.manager_like_cpp(),
+            map_id,
+            instance_id,
+        );
         for guid in store.phase_creature_guids_like_cpp(map_id, instance_id) {
             let Some(creature) = store.phase_creature_mut_like_cpp(map_id, instance_id, guid)
             else {
@@ -391,11 +396,12 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                     match config.evaluate_creature_casting_requirements_like_cpp(
                                         spell_id,
                                         creature.unit().world().area_id(),
-                                        |focus| {
-                                            unit_has_provide_spell_focus_aura_like_cpp(
-                                                creature.unit(),
-                                                focus,
+                                        |f| {
+                                            creature_has_spell_focus_like_cpp(
+                                                creature,
+                                                f,
                                                 config.spell_store.as_deref(),
+                                                &map_focus_objects,
                                             )
                                         },
                                     ) {
@@ -715,13 +721,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                         match config.evaluate_creature_casting_requirements_like_cpp(
                             spell_id,
                             creature.unit().world().area_id(),
-                            |focus| {
-                                unit_has_provide_spell_focus_aura_like_cpp(
-                                    creature.unit(),
-                                    focus,
-                                    config.spell_store.as_deref(),
-                                )
-                            },
+                            |f| creature_has_spell_focus_like_cpp(creature, f, config.spell_store.as_deref(), &map_focus_objects),
                         ) {
                             wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Allowed => {}
                             wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Rejected => {
@@ -954,13 +954,7 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                     match config.evaluate_creature_casting_requirements_like_cpp(
                         spell_id,
                         creature.unit().world().area_id(),
-                        |focus| {
-                            unit_has_provide_spell_focus_aura_like_cpp(
-                                creature.unit(),
-                                focus,
-                                config.spell_store.as_deref(),
-                            )
-                        },
+                        |f| creature_has_spell_focus_like_cpp(creature, f, config.spell_store.as_deref(), &map_focus_objects),
                     ) {
                         wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Allowed => {}
                         wow_world_core::session::CreatureSpellLocationRequirementDecisionLikeCpp::Rejected => {

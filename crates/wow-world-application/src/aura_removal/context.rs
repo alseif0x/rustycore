@@ -11,6 +11,7 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     serverside_spell_store: Option<&'a Arc<wow_data::ServersideSpellStoreLikeCpp>>,
     spell_aura_options_store: Option<&'a wow_data::SpellAuraOptionsStore>,
     spell_misc_store: Option<&'a wow_data::SpellMiscStore>,
+    spell_category_store: Option<&'a wow_data::SpellCategoryStore>,
     spell_class_options_store: Option<&'a wow_data::SpellClassOptionsStore>,
     spell_duration_store: Option<&'a wow_data::SpellDurationStore>,
     spell_proc_store: Option<&'a wow_data::SpellProcStoreLikeCpp>,
@@ -72,6 +73,7 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             serverside_spell_store: None,
             spell_aura_options_store,
             spell_misc_store,
+            spell_category_store: None,
             spell_class_options_store,
             spell_duration_store,
             spell_proc_store,
@@ -100,6 +102,14 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             phase_group_store: None,
             item_mod_catalogs,
         }
+    }
+
+    pub fn with_spell_category_store_like_cpp(
+        mut self,
+        store: Option<&'a wow_data::SpellCategoryStore>,
+    ) -> Self {
+        self.spell_category_store = store;
+        self
     }
 
     pub fn with_serverside_spell_store_like_cpp(
@@ -253,6 +263,7 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             serverside_spell_store: catalogs.serverside_spell_store,
             spell_aura_options_store: catalogs.spell_aura_options_store,
             spell_misc_store: catalogs.spell_misc_store,
+            spell_category_store: catalogs.spell_category_store,
             spell_class_options_store: catalogs.spell_class_options_store,
             spell_duration_store: catalogs.spell_duration_store,
             spell_proc_store: catalogs.spell_proc_store,
@@ -453,6 +464,7 @@ pub fn player_aura_application_cx_like_cpp<'a>(
             catalogs.spell_catalogs.spell_shapeshift_form_store(),
         ),
     )
+    .with_spell_category_store_like_cpp(catalogs.spell_catalogs.spell_category_store.as_deref())
     .with_serverside_spell_store_like_cpp(catalogs.spell_catalogs.serverside_spell_store.as_ref())
     .with_spell_group_stores_like_cpp(
         catalogs.spell_catalogs.spell_group_store.as_deref(),

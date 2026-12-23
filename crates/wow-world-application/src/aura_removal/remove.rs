@@ -79,6 +79,14 @@ impl AuraRemovalCxLikeCpp<'_> {
         if !selected_update {
             self.publish_aura_removal_like_cpp(&removed, false);
         }
+        // C++ `Aura::_UnapplyForTarget` (`SpellAuras.cpp:592-594`): release any
+        // `IsCooldownStartedOnEvent()` cooldown from `on_hold`, send `SMSG_COOLDOWN_EVENT`,
+        // and start the real recovery countdown.
+        self.unapply_event_start_cooldown_phase_like_cpp(
+            removed.aura.spell_id,
+            removed.aura.caster_guid,
+            removed.aura.difficulty_id,
+        );
         // C++ `AuraEffect::HandlePlayScene` removal (`SpellAuraEffects.cpp:6121-6122`):
         // emit `SMSG_CANCEL_SCENE` after `SMSG_AURA_UPDATE`.
         self.remove_play_scene_phase_like_cpp(

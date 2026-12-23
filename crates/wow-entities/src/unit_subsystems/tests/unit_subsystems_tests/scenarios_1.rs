@@ -527,6 +527,67 @@ fn spell_history_charges_school_locks_gcd_and_duel_snapshot_match_cpp_shape() {
 }
 
 #[test]
+fn spell_history_event_cooldown_on_hold_release_category_sibling_and_duel_restore_like_cpp() {
+    let mut history = SpellHistory::default();
+
+    // 1. Apply places event-gated spell 1001 on hold (+InfinityCooldownDelay).
+    assert!(history.start_cooldown(10_000, 1001, 0, 30_000, 77, 30_000, true));
+    let held = history.cooldown(1001).expect("on_hold entry inserted");
+    assert!(held.on_hold);
+    assert!(history.has_cooldown(1001, 77, 10_000));
+    assert!(held.cooldown_end_ms > 10_000 + 30_000);
+
+    // 2. SendCooldownEvent on spell 1002 sharing category 77 releases BOTH sibling 1001
+    //    and spell 1002 from on_hold into real 30s countdowns (explicit bug-fix contract
+    //    over woltk-trinity-legacy:558 where AddCooldown refused shorter real end time).
+    let emitted = history.send_cooldown_event_like_cpp(
+        20_000,
+        1002,
+        0,
+        15_000,
+        77,
+        15_000,
+        true,
+        true,
+        |other| {
+            assert_eq!(other, 1001);
+            (30_000, 77, 30_000)
+        },
+    );
+    assert_eq!(emitted, vec![1001, 1002]);
+    let released_1001 = history.cooldown(1001).expect("released 1001");
+    assert!(!released_1001.on_hold);
+    assert_eq!(released_1001.cooldown_end_ms, 50_000);
+    let released_1002 = history.cooldown(1002).expect("started 1002");
+    assert!(!released_1002.on_hold);
+    assert_eq!(released_1002.cooldown_end_ms, 35_000);
+
+    // 3. Zero-recovery release clears an on_hold spell completely instead of leaving it stuck.
+    assert!(history.start_cooldown(20_000, 1003, 0, 5_000, 0, 0, true));
+    assert!(history.cooldown(1003).unwrap().on_hold);
+    let emitted_zero =
+        history.send_cooldown_event_like_cpp(21_000, 1003, 0, 0, 0, 0, true, true, |_| (0, 0, 0));
+    assert_eq!(emitted_zero, vec![1003]);
+    assert!(history.cooldown(1003).is_none());
+
+    // 4. Duel restore preserves currently active on_hold entries and never resurrects a
+    //    pre-duel on_hold entry whose aura ended during the duel.
+    let mut duel = SpellHistory::default();
+    duel.start_cooldown(1_000, 2001, 0, 10_000, 0, 0, false); // normal pre-duel cd
+    duel.start_cooldown(1_000, 2002, 0, 20_000, 0, 0, true); // pre-duel on_hold that ends in duel
+    duel.save_cooldown_state_before_duel();
+    duel.clear_cooldown(2002); // aura ended during duel
+    duel.start_cooldown(2_000, 2003, 0, 30_000, 88, 30_000, true); // active on_hold during duel
+    duel.start_cooldown(2_000, 2004, 0, 10_000, 0, 0, false); // normal duel-only cd
+    duel.restore_cooldown_state_after_duel();
+    assert!(duel.has_cooldown(2001, 0, 2_000));
+    assert!(duel.cooldown(2002).is_none(), "ended pre-duel on_hold must not resurrect");
+    assert!(duel.cooldown(2003).is_some_and(|cd| cd.on_hold), "active on_hold must survive duel restore");
+    assert_eq!(duel.category_cooldowns.get(&88), Some(&2003));
+    assert!(duel.cooldown(2004).is_none(), "normal duel-only cd must be cleared");
+}
+
+#[test]
 fn spell_history_add_charge_state_preserves_loaded_order_like_cpp() {
     let mut history = SpellHistory::default();
 

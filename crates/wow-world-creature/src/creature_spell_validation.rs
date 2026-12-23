@@ -585,7 +585,8 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 cooldown_now_ms,
                 profile.charge_recovery_time_ms,
                 profile.max_charges,
-            ) && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
+            ) && !profile.cooldown_starts_on_event
+                && (profile.recovery_time_ms != 0 || profile.category_recovery_time_ms != 0)
             {
                 history.start_cooldown(
                     cooldown_now_ms,
@@ -646,4 +647,84 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
         );
     }
     CreatureSpellCastValidationResultLikeCpp::Ready(hit_result)
+}
+
+/// Read-only snapshot of a spawned in-world `GAMEOBJECT_TYPE_SPELL_FOCUS` (`8`)
+/// or `GAMEOBJECT_TYPE_UI_LINK` (`48`) object for `Spell::SearchSpellFocus`
+/// (`Spell.cpp:2308-2315`, `GridNotifiers.h:696-716`).
+pub(crate) struct SpawnedSpellFocusLikeCpp {
+    pub position: wow_core::Position,
+    pub phase_shift: wow_entities::PhaseShift,
+    pub combat_reach: f32,
+    pub focus_type: u32,
+    pub radius: u32,
+    pub map_visibility_range: f32,
+}
+
+/// Snapshot all spawned in-world spell-focus GameObjects on `(map_id, instance_id)`
+/// once before borrowing `&mut Creature` in `collect_creature_spell_actions_on_store_like_cpp`.
+pub(crate) fn snapshot_map_spell_focus_objects_like_cpp(
+    manager: &wow_map::MapManager,
+    map_id: u16,
+    instance_id: u32,
+) -> Vec<SpawnedSpellFocusLikeCpp> {
+    let Some(managed) = manager.find_map(u32::from(map_id), instance_id) else {
+        return Vec::new();
+    };
+    let map = managed.map();
+    let vis_range = map.visibility_range();
+    let mut out = Vec::new();
+    for guid in map.game_event_smart_ai_target_guids_like_cpp().1 {
+        let Some(go) = map.get_typed_game_object(guid) else {
+            continue;
+        };
+        let world = go.world();
+        if !world.object().is_in_world() || !go.is_spawned_like_cpp() {
+            continue;
+        }
+        let Some(source) = go.represented_spell_focus_use_source_like_cpp() else {
+            continue;
+        };
+        out.push(SpawnedSpellFocusLikeCpp {
+            position: world.position(),
+            phase_shift: world.phase_shift().clone(),
+            combat_reach: world.combat_reach(),
+            focus_type: source.focus_type,
+            radius: source.radius,
+            map_visibility_range: vis_range,
+        });
+    }
+    out
+}
+
+/// C++ `Spell::CheckCast` (`Spell.cpp:5951-5959`) + `Spell::SearchSpellFocus`
+/// (`Spell.cpp:2308-2315`) + `GameObjectFocusCheck` (`GridNotifiers.h:696-716`,
+/// `GridNotifiersImpl.h:208-226`): satisfied by `SPELL_AURA_PROVIDE_SPELL_FOCUS`
+/// OR a nearby spawned same-phase `SpellFocus`/`UILink` GameObject within 3D
+/// `radius + go.combat_reach + caster.combat_reach` and map visibility range.
+pub(crate) fn creature_has_spell_focus_like_cpp(
+    creature: &wow_entities::Creature,
+    focus_id: u16,
+    spell_store: Option<&wow_data::SpellStore>,
+    map_focus_objects: &[SpawnedSpellFocusLikeCpp],
+) -> bool {
+    if crate::creature_spell_tick::unit_has_provide_spell_focus_aura_like_cpp(
+        creature.unit(),
+        focus_id,
+        spell_store,
+    ) {
+        return true;
+    }
+    let caster_pos = creature.position();
+    let caster_phase = creature.phase_shift();
+    let caster_reach = creature.unit().world().combat_reach().max(0.0);
+    let want = u32::from(focus_id);
+    map_focus_objects.iter().any(|go| {
+        if go.focus_type != want || !caster_phase.can_see(&go.phase_shift) {
+            return false;
+        }
+        let max_dist = (go.radius as f32 + go.combat_reach.max(0.0) + caster_reach)
+            .min(go.map_visibility_range.max(0.0));
+        go.position.is_within_dist(&caster_pos, max_dist)
+    })
 }

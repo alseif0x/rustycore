@@ -237,12 +237,10 @@ pub(crate) fn creature_reaction_to_candidate_like_cpp(
     let player_faction_template =
         faction_template_store.get(candidate.player_faction_template_id)?;
 
-    if creature_faction_template.is_contested_guard_faction_like_cpp()
-        && candidate.player_is_contested_pvp
-    {
-        return Some(ReputationRankLikeCpp::Hostile);
-    }
-
+    // C++ `WorldObject::GetFactionReactionTo` (`Object.cpp:2748-2765`):
+    // `ReputationMgr::GetForcedRankIfAny` takes highest precedence (beating
+    // `CONTESTED_GUARD` + `PLAYER_FLAGS_CONTESTED_PVP`, `IGNORE_REPUTATION`,
+    // `CanHaveReputation()`, `IsAtWar`, and `FactionTemplate`).
     let creature_faction_id = u32::from(creature_faction_template.faction);
     if creature_faction_id != 0 {
         if let Some(forced_rank) = creature_aggro_candidate_has_forced_reputation_rank_like_cpp(
@@ -257,6 +255,15 @@ pub(crate) fn creature_reaction_to_candidate_like_cpp(
         {
             return None;
         }
+    }
+
+    if creature_faction_template.is_contested_guard_faction_like_cpp()
+        && candidate.player_is_contested_pvp
+    {
+        return Some(ReputationRankLikeCpp::Hostile);
+    }
+
+    if creature_faction_id != 0 {
 
         let player_flags2 = UnitFlags2::from_bits_truncate(candidate.player_unit_flags2);
         if !player_flags2.contains(UnitFlags2::IGNORE_REPUTATION)
@@ -354,6 +361,7 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                     damage_immunity_mask: candidate.player_damage_immunity_mask,
                     has_confuse_aura: candidate.player_has_confuse_aura,
                     has_breakable_stun_aura: candidate.player_has_breakable_stun_aura,
+                    vehicle_guid: candidate.player_vehicle_guid,
                 },
             )
         })
@@ -411,6 +419,7 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                             .has_breakable_by_damage_aura_type_like_cpp(
                                 wow_data::spell::aura_types::SPELL_AURA_MOD_STUN,
                             ),
+                        vehicle_guid: owner.unit().subsystems().vehicle.vehicle_guid,
                     },
                 );
                 creature_factions.insert(*owner_guid, owner.unit().data().faction_template);
@@ -491,7 +500,11 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                         && creature_factions.get(&guid)
                             == Some(&assistant.unit().data().faction_template)
                         && if let Some(victim) = victim {
-                            creature_aggro_candidate_is_targetable_for_attack_like_cpp(
+                            !creature_is_on_target_vehicle_like_cpp(
+                                assistant,
+                                victim.player_guid,
+                                &owner_snapshots,
+                            ) && creature_aggro_candidate_is_targetable_for_attack_like_cpp(
                                 assistant, victim,
                             ) && creature_aggro_candidate_is_hostile_to_creature_like_cpp(
                                 assistant, victim, config,
@@ -499,7 +512,11 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                             .unwrap_or(false)
                         } else {
                             victim_snapshot.is_some_and(|victim| {
-                                victim.alive
+                                !creature_is_on_target_vehicle_like_cpp(
+                                    assistant,
+                                    victim_guid,
+                                    &owner_snapshots,
+                                ) && victim.alive
                                     && !victim.in_evade_mode
                                     && creature_snapshot_is_hostile_to_creature_like_cpp(
                                         assistant, victim, config,
@@ -708,7 +725,11 @@ pub fn run_creature_aggro_phase_on_store_like_cpp(
                 else {
                     break;
                 };
-                if !creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate)
+                if creature_is_on_target_vehicle_like_cpp(
+                    creature,
+                    candidate.player_guid,
+                    &owner_snapshots,
+                ) || !creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate)
                 {
                     outcome.targetability_rejections += 1;
                     continue;
