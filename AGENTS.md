@@ -69,6 +69,10 @@ does not override explicit user scope or approval gates.
   `target/` cache; avoid extra worktrees unless strictly required for parallel work.
 - Run Cargo **sequentially** across invocations with `CARGO_BUILD_JOBS=2` (drop to `1` under
   RAM pressure) and `PROTOC=/home/ubuntu/.local/protoc/bin/protoc`.
+- **Long-command heartbeat:** always configure a **180-second** heartbeat whenever running any
+  long command, build, or test (`NotificationTimeoutSeconds: 180` on `run_command`; if the
+  command is still running when notified, re-arm a 180s `schedule` timer conditioned on that
+  task ID so it cancels on completion) to prevent the cache from going cold.
 - **While coding:** run focused `cargo test` against the owning package, target (`--lib`,
   `--bin`, `--test`), features, and filter (confirm non-zero tests ran), or scoped `cargo check`.
 - **Candidate acceptance:** run ONE `./tools/validate-full` on the committed candidate before
