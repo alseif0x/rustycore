@@ -159,6 +159,13 @@ pub(super) fn drain_creature_spell_actions_like_cpp(
                     CreatureSpellTargetHitResultLikeCpp::Miss => outcome.spell_misses += 1,
                 }
             }
+            CreatureSpellCastValidationResultLikeCpp::StartedNonInstant => {
+                outcome.canonical_cast_preconditions_passed += 1;
+            }
+            CreatureSpellCastValidationResultLikeCpp::CastingInProgress => {
+                outcome.unit_state_casting_skips += 1;
+                outcome.casts_ready = outcome.casts_ready.saturating_sub(1);
+            }
             CreatureSpellCastValidationResultLikeCpp::OutOfRange => {
                 outcome.spell_range_rejections += 1;
                 outcome.casts_ready = outcome.casts_ready.saturating_sub(1);

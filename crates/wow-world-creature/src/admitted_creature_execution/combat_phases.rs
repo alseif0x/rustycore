@@ -455,6 +455,16 @@ pub fn run_creature_spell_phase_on_manager_like_cpp(
         return;
     };
     let map_difficulties = creature_spell_map_difficulties_like_cpp(manager);
+    // C++ `Unit::Update` updates `m_Events` / `Spell::update` before
+    // `Creature::AI()->UpdateAI`, so due/cancelled non-instant casts resolve
+    // before new AI spell selections run.
+    crate::creature_spell_noninstant::advance_pending_creature_noninstant_casts_on_manager_like_cpp(
+        manager,
+        maps,
+        selection,
+        config,
+        outcome,
+    );
     let actions = {
         let mut store =
             AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(manager, maps, selection);

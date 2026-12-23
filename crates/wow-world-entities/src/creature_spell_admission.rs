@@ -13,6 +13,13 @@ use crate::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp;
 
 pub enum CreatureSpellCastValidationResultLikeCpp {
     Ready(CreatureSpellTargetHitResultLikeCpp),
+    /// Non-instant (`cast_time_ms > 0`) cast entered `SPELL_STATE_PREPARING`:
+    /// `SMSG_SPELL_START` was queued, `UnitState::CASTING` was set, and cast
+    /// completion is tracked on the canonical creature until `cast_end_ms`.
+    StartedNonInstant,
+    /// Caster already has an active non-instant cast / `UnitState::CASTING`
+    /// (`Spell::prepare`, `Spell.cpp:3453`).
+    CastingInProgress,
     OutOfRange,
     LosRejected,
     MissingTarget,

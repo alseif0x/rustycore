@@ -166,6 +166,174 @@ pub fn append_committed_creature_spell_packets_like_cpp(
     });
 }
 
+/// Emit `SMSG_SPELL_START` alone when a non-instant (`cast_time_ms > 0`)
+/// creature spell enters `SPELL_STATE_PREPARING` (`Spell::prepare`, `Spell.cpp:3562`).
+pub fn append_creature_spell_start_packet_like_cpp(
+    plan: &mut RuntimePlan,
+    command: &CreatureSpellCastPlanLikeCpp,
+    cast_id: ObjectGuid,
+    source_position: Position,
+    visibility_range: f32,
+) {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::spell::{SpellCastVisual, SpellStartPkt, SpellTargetData};
+
+    let start = SpellStartPkt {
+        cast_data: Default::default(),
+        caster: command.caster_guid,
+        cast_id,
+        original_cast_id: ObjectGuid::EMPTY,
+        spell_id: command.spell_id,
+        visual: SpellCastVisual {
+            spell_visual_id: command.spell_x_spell_visual_id,
+            script_visual_id: 0,
+        },
+        cast_flags: 0x0000_0002,
+        cast_flags_ex: 0,
+        cast_time_ms: command.cast_time_ms,
+        target: SpellTargetData {
+            flags: 0x2,
+            unit: command.target_guid,
+            item: ObjectGuid::EMPTY,
+            ..Default::default()
+        },
+    };
+    plan.events.push(RuntimeEvent {
+        source_guid: command.caster_guid,
+        recipients: RecipientRule::NearbyVisibleDurable {
+            source_guid: command.caster_guid,
+            map_id: command.map_id,
+            instance_id: command.instance_id,
+            source_position,
+            range: visibility_range,
+            required_3d: false,
+        },
+        packet_bytes: start.to_bytes(),
+    });
+}
+
+/// Emit `SMSG_SPELL_GO` when a non-instant creature cast completes (`Spell::cast`, `Spell.cpp:3843`)
+/// using the exact `cast_id` previously emitted in `SMSG_SPELL_START`.
+#[allow(clippy::too_many_arguments)]
+pub fn append_creature_spell_go_packet_like_cpp(
+    plan: &mut RuntimePlan,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    spell_id: i32,
+    spell_x_spell_visual_id: u32,
+    spell_go_cast_flags: u32,
+    cast_id: ObjectGuid,
+    hit_result: CreatureSpellTargetHitResultLikeCpp,
+    source_position: Position,
+    visibility_range: f32,
+) {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::spell::{
+        SpellCastVisual, SpellGoPkt, SpellMissReason, SpellMissTarget, SpellTargetData,
+    };
+
+    let (hit_targets, miss_targets) = match hit_result {
+        CreatureSpellTargetHitResultLikeCpp::Hit => (vec![target_guid], Vec::new()),
+        CreatureSpellTargetHitResultLikeCpp::Miss => (
+            Vec::new(),
+            vec![SpellMissTarget::new(target_guid, SpellMissReason::Miss)],
+        ),
+    };
+    let go = SpellGoPkt {
+        cast_data: Default::default(),
+        caster: caster_guid,
+        cast_id,
+        original_cast_id: ObjectGuid::EMPTY,
+        spell_id,
+        visual: SpellCastVisual {
+            spell_visual_id: spell_x_spell_visual_id,
+            script_visual_id: 0,
+        },
+        cast_flags: spell_go_cast_flags,
+        cast_flags_ex: 0,
+        cast_time_ms: wow_world_core::session::game_time_ms_like_cpp(),
+        target: SpellTargetData {
+            flags: 0x2,
+            unit: target_guid,
+            item: ObjectGuid::EMPTY,
+            ..Default::default()
+        },
+        hit_targets,
+        miss_targets,
+    };
+    plan.events.push(RuntimeEvent {
+        source_guid: caster_guid,
+        recipients: RecipientRule::NearbyVisibleDurable {
+            source_guid: caster_guid,
+            map_id,
+            instance_id,
+            source_position,
+            range: visibility_range,
+            required_3d: false,
+        },
+        packet_bytes: go.to_bytes(),
+    });
+}
+
+/// Emit `SMSG_SPELL_FAILURE` + `SMSG_SPELL_FAILED_OTHER` (`Spell::SendInterrupted`,
+/// `Spell.cpp:5166-5183`) when a non-instant creature cast is interrupted,
+/// cancelled by death/evade, or fails cast-completion validation.
+#[allow(clippy::too_many_arguments)]
+pub fn append_creature_spell_interrupted_packets_like_cpp(
+    plan: &mut RuntimePlan,
+    caster_guid: ObjectGuid,
+    map_id: u16,
+    instance_id: u32,
+    spell_id: i32,
+    spell_x_spell_visual_id: u32,
+    cast_id: ObjectGuid,
+    reason: u8,
+    source_position: Position,
+    visibility_range: f32,
+) {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::spell::{SpellCastVisual, SpellFailedOtherPkt, SpellFailurePkt};
+
+    let visual = SpellCastVisual {
+        spell_visual_id: spell_x_spell_visual_id,
+        script_visual_id: 0,
+    };
+    let failure = SpellFailurePkt {
+        caster: caster_guid,
+        cast_id,
+        spell_id,
+        visual: visual.clone(),
+        reason: u16::from(reason),
+    };
+    let failed_other = SpellFailedOtherPkt {
+        caster: caster_guid,
+        cast_id,
+        spell_id: spell_id.max(0) as u32,
+        visual,
+        reason,
+    };
+    let recipients = RecipientRule::NearbyVisibleDurable {
+        source_guid: caster_guid,
+        map_id,
+        instance_id,
+        source_position,
+        range: visibility_range,
+        required_3d: false,
+    };
+    plan.events.push(RuntimeEvent {
+        source_guid: caster_guid,
+        recipients: recipients.clone(),
+        packet_bytes: failure.to_bytes(),
+    });
+    plan.events.push(RuntimeEvent {
+        source_guid: caster_guid,
+        recipients,
+        packet_bytes: failed_other.to_bytes(),
+    });
+}
+
 /// A canonical source unit that can populate C++ `SpellCastLogData`.
 #[derive(Clone, Copy)]
 pub(crate) enum CombatLogUnitSource<'a> {

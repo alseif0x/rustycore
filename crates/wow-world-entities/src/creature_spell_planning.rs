@@ -886,11 +886,6 @@ pub fn creature_ai_spell_single_unit_topology_like_cpp(
     recipient_guid: ObjectGuid,
     requires_projectile_payload: bool,
 ) -> Result<(), CreatureAiSpellRepresentationRejectionLikeCpp> {
-    // Cast-time completion belongs to M3.1. M2.6 must fail closed rather than
-    // emitting START and an immediate, premature GO for a non-instant spell.
-    if spell.cast_time_ms != 0 {
-        return Err(CreatureAiSpellRepresentationRejectionLikeCpp::NonInstant);
-    }
     if requires_projectile_payload {
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo);
     }

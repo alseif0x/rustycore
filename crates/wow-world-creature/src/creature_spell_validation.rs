@@ -58,6 +58,14 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
             {
                 return Err(CreatureSpellCastValidationResultLikeCpp::MissingTarget);
             }
+            // C++ `Spell::prepare` (`Spell.cpp:3453`): reject starting a second
+            // non-melee cast while `UnitState::CASTING` or a tracked non-instant
+            // cast is already active on this creature.
+            if caster.unit().has_unit_state(UnitState::CASTING.bits())
+                || caster.active_creature_noninstant_cast_like_cpp().is_some()
+            {
+                return Err(CreatureSpellCastValidationResultLikeCpp::CastingInProgress);
+            }
             // The planning phase read this creature before the canonical tick
             // could replace it. Prove the live caster is still that incarnation
             // before any cooldown, timer or RNG state is consumed from it.
@@ -181,6 +189,30 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 // whether Spell::CheckRange/CheckCast rejects min range or LOS.
                 turret_attempt_resets_swing = true;
             }
+            let spell_school_mask = config
+                .spell_store
+                .as_ref()
+                .and_then(|store| {
+                    store.hit_metadata_for_difficulty_like_cpp(
+                        command.spell_id,
+                        difficulty_id,
+                        config.difficulty_store.as_deref(),
+                    )
+                })
+                .map_or(0_u32, |meta| u32::from(meta.school_mask));
+            if spell_school_mask != 0
+                && caster
+                    .unit()
+                    .subsystems()
+                    .spells
+                    .history
+                    .is_school_locked(
+                        spell_school_mask,
+                        wow_world_core::session::unix_now_ms_like_cpp(),
+                    )
+            {
+                return Err(CreatureSpellCastValidationResultLikeCpp::CooldownRejected);
+            }
             if cooldown_profile.is_some_and(|profile| {
                 !profile.passive
                     && (caster.unit().subsystems().spells.history.has_cooldown(
@@ -292,12 +324,15 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 wow_data::spell::aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS,
                 config.spell_store.as_deref(),
             );
-            match config.evaluate_creature_target_restrictions_like_cpp(
+            let target_is_passenger_of_caster =
+                victim.unit().subsystems().vehicle.vehicle_guid == Some(command.caster_guid);
+            match config.evaluate_creature_target_restrictions_with_context_like_cpp(
                 spell_id_u32,
                 difficulty_id,
                 victim.race_like_cpp(),
                 victim.unit().shapeshift_form_id_like_cpp(),
                 target_ignores_creature_type,
+                target_is_passenger_of_caster,
             ) {
                 wow_world_core::session::CreatureSpellTargetRestrictionDecisionLikeCpp::Allowed => {
                 }
@@ -422,6 +457,39 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
             Some(Err(result)) => return result,
             None => return CreatureSpellCastValidationResultLikeCpp::MissingTarget,
         };
+    if command.cast_time_ms > 0 {
+        // Non-instant (`cast_time_ms > 0`) cast (`Spell::prepare`, `Spell.cpp:3526-3574`):
+        // verify hit-profile & cast-log authority before committing `SMSG_SPELL_START`
+        // so an unrepresented avoidance/log case fails closed cleanly instead of
+        // stranding a live cast bar. Hit roll, `TakePower`, cooldowns (unless
+        // `SPELL_ATTR12_START_COOLDOWN_ON_CAST_START`), and `SMSG_SPELL_GO` run
+        // on completion in `advance_pending_creature_noninstant_casts_on_manager_like_cpp`.
+        if hit_profile.filter(|_| can_build_log_data).is_none() {
+            if with_command_caster_mut_like_cpp(
+                manager,
+                casters,
+                command,
+                wow_entities::Creature::invalidate_runtime_rng_authority_like_cpp,
+            )
+            .is_none()
+            {
+                return CreatureSpellCastValidationResultLikeCpp::MissingTarget;
+            }
+            return CreatureSpellCastValidationResultLikeCpp::HitResultUnrepresented;
+        }
+        return creature_spell_noninstant::start_creature_noninstant_cast_on_manager_like_cpp(
+            manager,
+            command,
+            difficulty_id,
+            turret_ai,
+            cooldown_now_ms,
+            cooldown_profile,
+            source_position,
+            visibility_range,
+            config,
+            plan,
+        );
+    }
     if !turret_ai
         && creature_ai_successful_untriggered_spell_resets_combat_timers_like_cpp(
             command,

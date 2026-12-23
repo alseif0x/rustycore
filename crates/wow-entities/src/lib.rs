@@ -123,6 +123,7 @@ pub use creature::{
     CreatureMovementInform, CreatureOwnedLoot, CreatureRuntimeAction, CreatureRuntimeEvadeReason,
     CreatureRuntimeLikeCpp, CreatureRuntimePlan, CreatureRuntimeState,
     CreatureRuntimeUpdateContext, CreatureSearchFormationOutcomeLikeCpp,
+    PendingCreatureNonInstantCastLikeCpp,
     CreatureSpawnLifecycleRecord, CreatureSpellClickInform, CreatureTemplateLifecycleRecord,
     DEFAULT_BOUNDARY_CHECK_TIME_MS, DEFAULT_CORPSE_DELAY_SECS,
     DEFAULT_CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP, DEFAULT_MONSTER_SIGHT_DISTANCE,

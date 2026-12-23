@@ -76,7 +76,8 @@ use wow_world_entities::creature_spell_planning::{
     creature_spell_take_power_like_cpp,
 };
 use wow_world_entities::creature_spell_publication::{
-    append_committed_creature_spell_packets_like_cpp,
+    append_committed_creature_spell_packets_like_cpp, append_creature_spell_go_packet_like_cpp,
+    append_creature_spell_interrupted_packets_like_cpp, append_creature_spell_start_packet_like_cpp,
     creature_spell_cast_log_data_with_costs_like_cpp,
     represented_creature_spell_hit_profile_like_cpp, resolve_creature_spell_hit_profile_like_cpp,
 };
@@ -112,6 +113,7 @@ mod creature_melee_tick;
 mod creature_movement_tick;
 mod creature_phase_store;
 mod creature_spell_actions;
+mod creature_spell_noninstant;
 mod creature_spell_tick;
 mod creature_spell_validation;
 mod creature_text_catalogs;

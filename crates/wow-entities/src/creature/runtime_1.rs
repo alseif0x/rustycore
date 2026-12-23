@@ -33,6 +33,26 @@ use wow_movement::{
 
 use super::*;
 
+/// Canonical in-flight non-instant (`cast_time_ms > 0`) creature AI cast
+/// tracked on [`CreatureRuntimeLikeCpp`] between `SMSG_SPELL_START`
+/// (`Spell::prepare`) and completion (`Spell::cast` -> `SMSG_SPELL_GO`) or
+/// cancellation (`Spell::cancel` -> `SMSG_SPELL_FAILURE` + `SMSG_SPELL_FAILED_OTHER`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingCreatureNonInstantCastLikeCpp {
+    pub spell_id: i32,
+    pub target_guid: ObjectGuid,
+    pub cast_id: ObjectGuid,
+    pub spell_x_spell_visual_id: u32,
+    pub cast_time_ms: u32,
+    pub cast_end_ms: u64,
+    pub spell_go_cast_flags: u32,
+    pub difficulty_id: u8,
+    pub engagement_epoch: u64,
+    pub turret_ai: bool,
+    pub cooldown_started_on_cast_start: bool,
+    pub swing_reset_on_cast_start: bool,
+}
+
 /// One active `SPELL_AURA_MOD_TAUNT` in application order.
 ///
 /// Moved verbatim out of the legacy map owner under #1263 F6-8A; the type now
@@ -196,6 +216,10 @@ pub struct CreatureRuntimeLikeCpp {
     /// invalidates a queued cast after evade/death/reset even when the same
     /// creature later attacks the same player again.
     pub creature_spell_engagement_epoch_like_cpp: u64,
+    /// Canonical in-flight non-instant creature cast (`Spell::prepare` ->
+    /// `Spell::update` -> `Spell::cast`/`Spell::cancel`), aligned with
+    /// `CurrentSpellSlot::Generic` and `UnitState::CASTING`.
+    pub active_creature_noninstant_cast_like_cpp: Option<PendingCreatureNonInstantCastLikeCpp>,
     /// Owned runtime RNG for C++ `urand`/`frand`-style gameplay rolls.
     ///
     /// #1263 F6-8A completion: the reviewer required the RNG to move in A. It
@@ -285,6 +309,7 @@ impl CreatureRuntimeLikeCpp {
             creature_spell_due_at_ms_like_cpp: [None; MAX_CREATURE_SPELLS],
             creature_spell_schedule_initialized_like_cpp: false,
             creature_spell_engagement_epoch_like_cpp: 0,
+            active_creature_noninstant_cast_like_cpp: None,
             runtime_rng_like_cpp: StdRng::from_entropy(),
             runtime_rng_authority_complete_like_cpp: true,
             runtime_elapsed_ms_like_cpp: 0,
@@ -326,6 +351,9 @@ impl CreatureRuntimeLikeCpp {
                 .creature_spell_schedule_initialized_like_cpp,
             creature_spell_engagement_epoch_like_cpp: source
                 .creature_spell_engagement_epoch_like_cpp,
+            active_creature_noninstant_cast_like_cpp: source
+                .active_creature_noninstant_cast_like_cpp
+                .clone(),
             runtime_rng_like_cpp: source.runtime_rng_like_cpp.clone(),
             runtime_rng_authority_complete_like_cpp: source.runtime_rng_authority_complete_like_cpp,
             runtime_elapsed_ms_like_cpp: source.runtime_elapsed_ms_like_cpp,
