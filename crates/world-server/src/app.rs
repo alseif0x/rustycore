@@ -1373,6 +1373,10 @@ async fn run_inner(
     creature_aggro_config.power_type_store = Some(Arc::clone(&skills.power_type_store));
     creature_aggro_config.spell_levels_store = Some(Arc::clone(&skills.spell_levels_store));
     creature_aggro_config.spell_class_options_store = Some(Arc::clone(&skills.spell_class_options_store));
+    creature_aggro_config.item_store = Some(Arc::clone(&core.item_store));
+    creature_aggro_config.item_modified_appearance_store =
+        Some(Arc::clone(&items.item_modified_appearance_store));
+    creature_aggro_config.item_appearance_store = Some(Arc::clone(&items.item_appearance_store));
     let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();
     let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
     // Spawn realm listener (existing world listener)

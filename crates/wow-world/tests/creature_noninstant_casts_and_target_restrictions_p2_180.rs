@@ -465,11 +465,17 @@ fn creature_noninstant_cast_start_hold_complete_and_cooldown_power_parity_like_c
         .with_creature_mut_like_cpp(creature_guid, |c| c.advance_runtime_clock_like_cpp(1_000));
     let tick3 = run_spell_tick(&mut manager, &config);
     assert_eq!(tick3.spell_hits + tick3.spell_misses, 1);
-    assert_eq!(
-        event_opcodes(&tick3),
-        vec![ServerOpcodes::SpellGo as u16],
-        "completed non-instant cast must emit SMSG_SPELL_GO"
-    );
+    let opcodes = event_opcodes(&tick3);
+    let expected = if tick3.spell_hits == 1 {
+        vec![
+            ServerOpcodes::SpellGo as u16,
+            ServerOpcodes::SpellNonMeleeDamageLog as u16,
+            ServerOpcodes::HealthUpdate as u16,
+        ]
+    } else {
+        vec![ServerOpcodes::SpellGo as u16]
+    };
+    assert_eq!(opcodes, expected, "unexpected completed non-instant cast packets");
     let go_cast_id = extract_cast_id_from_spell_packet(&tick3.plan.events[0].packet_bytes);
     assert_eq!(
         go_cast_id, start_cast_id,

@@ -77,6 +77,8 @@ pub struct CreatureSpellCastPlanLikeCpp {
     pub spell_x_spell_visual_id: u32,
     pub cast_time_ms: u32,
     pub spell_go_cast_flags: u32,
+    pub ammo_display_id: Option<i32>,
+    pub ammo_inventory_type: Option<i32>,
     pub engagement_epoch: u64,
     pub caster_incarnation: CreatureSpellCasterIncarnationLikeCpp,
 }
@@ -120,6 +122,21 @@ pub fn creature_ai_spell_plan_like_cpp(
     difficulty_id: u8,
     config: &CreatureAggroConfigLikeCpp,
 ) -> Result<CreatureSpellCastPlanLikeCpp, ()> {
+    let requires_projectile =
+        creature_ai_spell_requires_projectile_payload_like_cpp(spell_id, difficulty_id, config);
+    let (ammo_display_id, ammo_inventory_type) = if requires_projectile {
+        crate::creature_spell_publication::resolve_creature_spell_cast_ammo_like_cpp(
+            creature, config,
+        )
+    } else {
+        (None, None)
+    };
+    let mut spell_go_cast_flags =
+        creature_ai_spell_go_cast_flags_like_cpp(spell_id, difficulty_id, config);
+    if requires_projectile {
+        // C++ `CAST_FLAG_PROJECTILE` (`SpellDefines.h`, `Spell.cpp:4750-4751`).
+        spell_go_cast_flags |= 0x0000_0020;
+    }
     Ok(CreatureSpellCastPlanLikeCpp {
         caster_guid,
         target_guid,
@@ -132,11 +149,9 @@ pub fn creature_ai_spell_plan_like_cpp(
             config,
         )?,
         cast_time_ms: spell.cast_time_ms,
-        spell_go_cast_flags: creature_ai_spell_go_cast_flags_like_cpp(
-            spell_id,
-            difficulty_id,
-            config,
-        ),
+        spell_go_cast_flags,
+        ammo_display_id,
+        ammo_inventory_type,
         engagement_epoch: creature.creature_spell_engagement_epoch_like_cpp(),
         caster_incarnation: CreatureSpellCasterIncarnationLikeCpp::capture_like_cpp(creature),
     })
@@ -884,11 +899,10 @@ pub fn creature_ai_spell_single_unit_topology_like_cpp(
     spell: &wow_data::SpellInfo,
     target_guid: ObjectGuid,
     recipient_guid: ObjectGuid,
-    requires_projectile_payload: bool,
+    _requires_projectile_payload: bool,
 ) -> Result<(), CreatureAiSpellRepresentationRejectionLikeCpp> {
-    if requires_projectile_payload {
-        return Err(CreatureAiSpellRepresentationRejectionLikeCpp::ProjectileOrAmmo);
-    }
+    use wow_data::spell::spell_effect_types;
+
     if creature_ai_spell_has_unrepresented_power_cost_fields_like_cpp(spell) {
         // Unrepresented periodic/optional/per-level power-cost fields remain fail-closed;
         // flat `ManaCost`, `PowerCostPct`, and `RequiredAuraSpellID` are evaluated live
@@ -899,21 +913,30 @@ pub fn creature_ai_spell_single_unit_topology_like_cpp(
         return Err(CreatureAiSpellRepresentationRejectionLikeCpp::EffectOrTarget);
     }
 
-    // M2.6 owns AI selection, cooldowns and cast wire. Damage calculation is
-    // deliberately left to M3.2: raw EffectBasePoints is not CalcValue and
-    // omits dice, scaling, bonuses, mitigation, hit, absorb and resist. Until
-    // that pipeline exists, only a topology whose START/GO target lists can be
-    // proven from hydrated metadata is emitted, with no fabricated health
-    // mutation. TargetA=6 is C++ TARGET_UNIT_TARGET_ENEMY; TargetB must be
-    // empty, and chained/radius/triggered effects would add unsupported target
-    // or follow-up topology.
+    // Single-unit creature spell execution supports damage, weapon-damage,
+    // heal, and aura effects targeting `TARGET_UNIT_TARGET_ENEMY` (6) or
+    // `TARGET_UNIT_TARGET_ANY` (25) with no secondary/area/chain/trigger
+    // topology. Projectile/ammo spells carry `CAST_FLAG_PROJECTILE` and
+    // `Spell::GetSpellCastDataAmmo` payloads on `START` and `GO`.
     let mut represented_effects = 0usize;
     for effect in spell.effects().iter().filter(|effect| effect.effect != 0) {
-        if wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(effect.effect) {
+        if spell_effect_types::is_cpp_null_or_unused_noop(effect.effect) {
             continue;
         }
-        if effect.effect != wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
-            || effect.implicit_target_1 != 6
+        let supported_effect = matches!(
+            effect.effect,
+            spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
+                | spell_effect_types::SPELL_EFFECT_APPLY_AURA
+                | spell_effect_types::SPELL_EFFECT_HEAL
+                | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
+                | spell_effect_types::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE
+                | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE
+                | spell_effect_types::SPELL_EFFECT_HEAL_MECHANICAL
+                | spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG
+        );
+        let supported_target = matches!(effect.implicit_target_1, 6 | 25);
+        if !supported_effect
+            || !supported_target
             || effect.implicit_target_2 != 0
             || effect.chain_targets != 0
             || effect.effect_radius_index_1 != 0

@@ -7,15 +7,31 @@
 //! enqueueing (`SMART_ACTION_INVOKER_CAST` `134`, `SMART_ACTION_SELF_CAST` `85`,
 //! and GameObject-origin `SMART_ACTION_CAST` `11`) for SmartAI pending casts.
 
+use std::collections::HashMap;
+
 use wow_core::{ObjectGuid, Position};
+use wow_data::spell::resolve_spell_visual_rows;
+use wow_data::{DifficultyStore, SpellXSpellVisualStore};
 use wow_entities::PhaseShift;
 use wow_map::MapManager;
-use wow_packet::packets::spell::SpellCastLogData;
+use wow_packet::ServerPacket;
+use wow_packet::packets::combat::{HealthUpdate, SpellHealLog, SpellNonMeleeDamageLog};
+use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate};
+use wow_packet::packets::spell::{
+    SpellCastLogData, SpellCastVisual, SpellGoPkt, SpellMissTarget, SpellStartPkt, SpellTargetData,
+};
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
+use wow_world_core::session::game_time_ms_like_cpp;
+use wow_world_entities::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp;
 use wow_world_entities::creature_spell_publication::{
     creature_spell_cast_log_data_unrestricted_like_cpp, unit_combat_log_data_for_player_like_cpp,
 };
 
+use crate::creature_text_runtime::CreatureTextDeliveryLikeCpp;
+use crate::smart_script_pending_casts::{
+    SMART_CAST_GO_FLAGS_LIKE_CPP, SMART_CAST_START_FLAGS_LIKE_CPP, SmartScriptExecutedCastLikeCpp,
+    next_smart_cast_guid_like_cpp,
+};
 use crate::smart_script_runtime::{SmartScriptPendingCastLikeCpp, SmartScriptTickSummaryLikeCpp};
 
 pub(crate) fn should_defer_creature_smart_cast_like_cpp(
@@ -390,6 +406,354 @@ pub(crate) fn apply_deferred_smart_cast_action_like_cpp(
                 invoker_guid: Some(target_guid),
             });
             summary.state_mutations += 1;
+        }
+    }
+}
+
+fn resolve_creature_spell_x_spell_visual_id_like_cpp(
+    spell_id: u32,
+    map_difficulty_id: u8,
+    visual_store: Option<&SpellXSpellVisualStore>,
+    difficulty_store: Option<&DifficultyStore>,
+) -> u32 {
+    let Some(store) = visual_store else {
+        return 0;
+    };
+    let Ok(rows) = resolve_spell_visual_rows(store, spell_id, map_difficulty_id, difficulty_store)
+    else {
+        return 0;
+    };
+    rows.into_iter()
+        .find(|row| {
+            row.caster_player_condition_id == 0
+                && row.caster_unit_condition_id == 0
+                && row.viewer_player_condition_id == 0
+                && row.viewer_unit_condition_id == 0
+        })
+        .map_or(0, |row| row.id)
+}
+
+/// Encode `SMSG_SPELL_START` (`0x2C37`), `SMSG_SPELL_GO` (`0x2C36`, basic vs `SpellCastLogData`
+/// full log per viewer), `SMSG_SPELL_NON_MELEE_DAMAGE_LOG`, `SMSG_SPELL_HEAL_LOG`,
+/// `SMSG_HEALTH_UPDATE`, and `SMSG_AURA_UPDATE` (`CONNECTION_TYPE_INSTANCE`) for executed
+/// boss / SmartAI casts to every online in-world player on the same `(map_id, instance_id)`
+/// within 2D `visibility_range` (`Trinity::MessageDistDeliverer`, `req3dDist = false`,
+/// `Spell.cpp:4160, 4275`), matching `PhaseShift` (`rp.can_see(&cast.caster_phase)`), and
+/// having the source object committed at client (`Player::HaveAtClient`).
+///
+/// Must be called strictly outside all `MapManager` locks.
+pub fn append_executed_smart_cast_deliveries_like_cpp(
+    executed: &[SmartScriptExecutedCastLikeCpp],
+    recipients: &[PlayerCreatureTextRecipientLikeCpp],
+    recipient_phases: &HashMap<ObjectGuid, PhaseShift>,
+    spell_x_spell_visual_store: Option<&SpellXSpellVisualStore>,
+    difficulty_store: Option<&DifficultyStore>,
+    deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
+) {
+    if executed.is_empty() || recipients.is_empty() {
+        return;
+    }
+    let now_ms = game_time_ms_like_cpp();
+    for cast in executed {
+        let range = cast.visibility_range.max(0.0);
+        let range_sq = range * range;
+        let mut eligible = Vec::new();
+        for r in recipients {
+            if !r.is_in_world || r.map_id != cast.map_id || r.instance_id != cast.instance_id {
+                continue;
+            }
+            let dx = r.position.x - cast.caster_position.x;
+            let dy = r.position.y - cast.caster_position.y;
+            if (dx * dx + dy * dy) > range_sq {
+                continue;
+            }
+            if !recipient_phases
+                .get(&r.guid)
+                .is_some_and(|rp| rp.can_see(&cast.caster_phase))
+            {
+                continue;
+            }
+            let caster_visible =
+                cast.caster_guid == r.guid || r.committed_visibility.contains(&cast.caster_guid);
+            let aura_target_visible = cast.applied_aura.as_ref().is_some_and(|aura| {
+                aura.target_guid == r.guid || r.committed_visibility.contains(&aura.target_guid)
+            });
+            if !caster_visible && !aura_target_visible {
+                continue;
+            }
+            eligible.push((
+                r.guid,
+                r.registration,
+                r.advanced_combat_logging,
+                caster_visible,
+                aura_target_visible,
+            ));
+        }
+        if eligible.is_empty() {
+            continue;
+        }
+        let cast_id = if cast.cast_id.is_empty() {
+            next_smart_cast_guid_like_cpp(
+                cast.caster_guid.realm_id(),
+                cast.map_id,
+                cast.spell_id as i32,
+            )
+        } else {
+            cast.cast_id
+        };
+        let spell_visual_id = resolve_creature_spell_x_spell_visual_id_like_cpp(
+            cast.spell_id,
+            cast.map_difficulty_id,
+            spell_x_spell_visual_store,
+            difficulty_store,
+        );
+        let visual = SpellCastVisual {
+            spell_visual_id,
+            script_visual_id: 0,
+        };
+        let target = SpellTargetData {
+            flags: 0x2,
+            unit: cast.target_guid,
+            item: ObjectGuid::EMPTY,
+            ..Default::default()
+        };
+        let start_bytes = SpellStartPkt {
+            cast_data: Default::default(),
+            caster: cast.caster_guid,
+            cast_id,
+            original_cast_id: ObjectGuid::EMPTY,
+            spell_id: cast.spell_id as i32,
+            visual: visual.clone(),
+            cast_flags: SMART_CAST_START_FLAGS_LIKE_CPP,
+            cast_flags_ex: 0,
+            cast_time_ms: cast.cast_time_ms,
+            target: target.clone(),
+        }
+        .to_bytes();
+        let (hit_targets, miss_targets) = match cast.hit_result {
+            CreatureSpellTargetHitResultLikeCpp::Hit => (vec![cast.target_guid], Vec::new()),
+            miss => (
+                Vec::new(),
+                vec![SpellMissTarget::new(
+                    cast.target_guid,
+                    miss.to_spell_miss_reason_like_cpp(),
+                )],
+            ),
+        };
+        let go_pkt = SpellGoPkt {
+            cast_data: Default::default(),
+            caster: cast.caster_guid,
+            cast_id,
+            original_cast_id: ObjectGuid::EMPTY,
+            spell_id: cast.spell_id as i32,
+            visual,
+            cast_flags: SMART_CAST_GO_FLAGS_LIKE_CPP,
+            cast_flags_ex: 0,
+            cast_time_ms: now_ms,
+            target,
+            hit_targets,
+            miss_targets,
+        };
+        let go_basic_bytes = go_pkt.to_bytes();
+        let go_full_bytes = go_pkt.to_full_log_bytes_like_cpp(&cast.caster_log_data);
+
+        let dmg_pair = (cast.damage_raw > 0 || cast.damage_absorbed > 0 || cast.damage_resisted > 0)
+            .then(|| {
+                let original_damage = cast
+                    .damage_raw
+                    .saturating_add(cast.damage_absorbed)
+                    .saturating_add(cast.damage_resisted);
+                let dmg_pkt = SpellNonMeleeDamageLog {
+                    target: cast.target_guid,
+                    caster: cast.caster_guid,
+                    cast_id,
+                    spell_id: cast.spell_id as i32,
+                    visual_id: spell_visual_id as i32,
+                    damage: cast.damage_raw.min(i32::MAX as u32) as i32,
+                    original_damage: original_damage.min(i32::MAX as u32) as i32,
+                    overkill: if cast.damage_overkill > 0 {
+                        cast.damage_overkill.min(i32::MAX as u32) as i32
+                    } else {
+                        -1
+                    },
+                    school_mask: cast.school_mask,
+                    absorbed: cast.damage_absorbed.min(i32::MAX as u32) as i32,
+                    resisted: cast.damage_resisted.min(i32::MAX as u32) as i32,
+                    shield_block: 0,
+                    periodic: false,
+                    flags: 0,
+                };
+                (dmg_pkt.to_bytes(), dmg_pkt.to_full_log_bytes_like_cpp())
+            });
+        let reflected_dmg_pair = (cast.reflected_damage_raw > 0).then(|| {
+            let dmg_pkt = SpellNonMeleeDamageLog {
+                target: cast.caster_guid,
+                caster: cast.caster_guid,
+                cast_id,
+                spell_id: cast.spell_id as i32,
+                visual_id: spell_visual_id as i32,
+                damage: cast.reflected_damage_raw.min(i32::MAX as u32) as i32,
+                original_damage: cast.reflected_damage_raw.min(i32::MAX as u32) as i32,
+                overkill: if cast.reflected_damage_overkill > 0 {
+                    cast.reflected_damage_overkill.min(i32::MAX as u32) as i32
+                } else {
+                    -1
+                },
+                school_mask: cast.school_mask,
+                absorbed: 0,
+                resisted: 0,
+                shield_block: 0,
+                periodic: false,
+                flags: 0,
+            };
+            (dmg_pkt.to_bytes(), dmg_pkt.to_full_log_bytes_like_cpp())
+        });
+        let target_health_update = (cast.target_guid.is_player()
+            && (cast.damage_applied > 0 || cast.heal_applied > 0))
+            .then(|| {
+                cast.target_log_data.as_ref().map(|log| {
+                    HealthUpdate {
+                        guid: cast.target_guid,
+                        health: log.health.max(0),
+                    }
+                    .to_bytes()
+                })
+            })
+            .flatten();
+        let heal_pair = (cast.heal_raw > 0).then(|| {
+            let heal_pkt = SpellHealLog {
+                target: cast.target_guid,
+                caster: cast.caster_guid,
+                spell_id: cast.spell_id as i32,
+                health: cast.heal_raw.min(i32::MAX as u32) as i32,
+                original_heal: cast.heal_raw.min(i32::MAX as u32) as i32,
+                over_heal: cast.heal_overheal.min(i32::MAX as u32) as i32,
+                absorbed: 0,
+                crit: false,
+            };
+            let log_data = cast
+                .target_log_data
+                .as_ref()
+                .unwrap_or(&cast.caster_log_data);
+            (
+                heal_pkt.to_bytes(),
+                heal_pkt.to_full_log_bytes_like_cpp(log_data),
+            )
+        });
+        let encode_aura = |aura: &crate::smart_script_pending_casts::SmartScriptAppliedAuraLikeCpp| {
+            AuraUpdate {
+                unit_guid: aura.target_guid,
+                update_all: false,
+                auras: vec![AuraInfoLikeCpp {
+                    slot: aura.slot,
+                    aura_data: Some(AuraDataInfoLikeCpp {
+                        cast_id,
+                        spell_id: cast.spell_id as i32,
+                        spell_visual_id: spell_visual_id as i32,
+                        flags: aura.aura_flags,
+                        active_flags: aura.effect_mask,
+                        caster_guid: cast.caster_guid,
+                        cast_level: aura.cast_level,
+                        applications: aura.stack_count,
+                        duration_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
+                        remaining_ms: (aura.duration_ms >= 0).then_some(aura.duration_ms),
+                        points: aura.points.clone(),
+                    }),
+                }],
+            }
+            .to_bytes()
+        };
+        let aura_bytes = cast.applied_aura.as_ref().map(encode_aura);
+        let reflected_aura_bytes = cast.reflected_applied_aura.as_ref().map(encode_aura);
+
+        for (
+            recipient_guid,
+            registration,
+            advanced_combat_logging,
+            caster_visible,
+            aura_target_visible,
+        ) in eligible
+        {
+            if caster_visible {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid,
+                    registration,
+                    packet_bytes: start_bytes.clone(),
+                    realm: false,
+                });
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid,
+                    registration,
+                    packet_bytes: if advanced_combat_logging {
+                        go_full_bytes.clone()
+                    } else {
+                        go_basic_bytes.clone()
+                    },
+                    realm: false,
+                });
+                if let Some((basic, full)) = &dmg_pair {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: if advanced_combat_logging {
+                            full.clone()
+                        } else {
+                            basic.clone()
+                        },
+                        realm: false,
+                    });
+                }
+                if let Some((basic, full)) = &reflected_dmg_pair {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: if advanced_combat_logging {
+                            full.clone()
+                        } else {
+                            basic.clone()
+                        },
+                        realm: false,
+                    });
+                }
+                if let Some((basic, full)) = &heal_pair {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: if advanced_combat_logging {
+                            full.clone()
+                        } else {
+                            basic.clone()
+                        },
+                        realm: false,
+                    });
+                }
+                if let Some(bytes) = &reflected_aura_bytes {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid,
+                        registration,
+                        packet_bytes: bytes.clone(),
+                        realm: false,
+                    });
+                }
+            }
+            if recipient_guid == cast.target_guid
+                && let Some(bytes) = &target_health_update
+            {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid,
+                    registration,
+                    packet_bytes: bytes.clone(),
+                    realm: false,
+                });
+            }
+            if aura_target_visible && let Some(bytes) = &aura_bytes {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid,
+                    registration,
+                    packet_bytes: bytes.clone(),
+                    realm: false,
+                });
+            }
         }
     }
 }

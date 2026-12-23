@@ -203,23 +203,48 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
             );
             let post_absorb = u64::from(post_absorb_u32);
             if tick.target_is_player {
-                let outcome = host.core().mutate_canonical_player_like_cpp(|player| {
-                    if !player.unit().is_alive() {
-                        return None;
+                let alive_and_ready = host
+                    .core()
+                    .canonical_player_snapshot_like_cpp(|player| {
+                        player.unit().is_alive() && !player.has_unresolved_native_death_operation()
+                    })
+                    .unwrap_or(false);
+                if !alive_and_ready {
+                    return;
+                }
+                let applied_outcome: Option<(i32, i32, bool)> = if post_absorb_u32 > 0 {
+                    // C++ `AuraEffect::HandlePeriodicDamageAurasTick` -> `Unit::DealDamage`
+                    // (`Unit.cpp:950-1056`): routes lethal periodic damage through the full
+                    // native player death transition (`DeathState::JustDied` -> `KillPlayer` ->
+                    // `DeathState::Corpse` + spell teardown + CC flag resync) outside map locks.
+                    let durability_loss = tick.caster_guid != tick.target_guid;
+                    let context = wow_entities::PlayerDeathOperationContext::new(
+                        tick.caster_guid,
+                        durability_loss,
+                    );
+                    match crate::SpellClickHostLikeCpp::apply_native_player_damage_like_cpp(
+                        host,
+                        post_absorb_u32,
+                        context,
+                        creature_spawn_catalogs,
+                        item_guid_generator,
+                    )
+                    .await
+                    {
+                        Ok(res) => {
+                            let overkill = if post_absorb > res.health_before {
+                                (post_absorb - res.health_before).min(i32::MAX as u64) as i32
+                            } else {
+                                0
+                            };
+                            Some((post_absorb.min(i32::MAX as u64) as i32, overkill, res.killed))
+                        }
+                        Err(_) => None,
                     }
-                    let pre_hp = player.unit().data().health;
-                    let after_hp = pre_hp.saturating_sub(post_absorb);
-                    let overkill = if post_absorb > pre_hp {
-                        (post_absorb - pre_hp).min(i32::MAX as u64) as i32
-                    } else {
-                        0
-                    };
-                    player.unit_mut().set_health(after_hp);
-                    Some((post_absorb.min(i32::MAX as u64) as i32, overkill, after_hp))
-                });
-                if let Some(Some((dmg, overkill, after_hp))) = outcome {
-                    host.core()
-                        .send_player_health_update_like_cpp(tick.target_guid, after_hp);
+                } else {
+                    Some((0, 0, false))
+                };
+                if let Some((dmg, overkill, killed)) = applied_outcome {
                     let pkt = SpellPeriodicAuraLogPkt {
                         target_guid: tick.target_guid,
                         caster_guid: tick.caster_guid,
@@ -250,15 +275,17 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             );
                         }
                     }
-                    dispatch_periodic_proc_like_cpp(
-                        host,
-                        tick,
-                        true,
-                        dmg.max(0) as u32,
-                        item_guid_generator,
-                        creature_spawn_catalogs,
-                    )
-                    .await;
+                    if !killed {
+                        dispatch_periodic_proc_like_cpp(
+                            host,
+                            tick,
+                            true,
+                            dmg.max(0) as u32,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                        )
+                        .await;
+                    }
                 }
             } else {
                 let outcome = host

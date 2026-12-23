@@ -147,6 +147,8 @@ pub(crate) fn start_creature_noninstant_cast_on_manager_like_cpp(
             cast_time_ms: command.cast_time_ms,
             cast_end_ms,
             spell_go_cast_flags: command.spell_go_cast_flags,
+            ammo_display_id: command.ammo_display_id,
+            ammo_inventory_type: command.ammo_inventory_type,
             difficulty_id,
             engagement_epoch: command.engagement_epoch,
             turret_ai,
@@ -189,6 +191,7 @@ pub(crate) fn advance_pending_creature_noninstant_casts_on_manager_like_cpp(
     selection: &[AdmittedCreatureExecutionObjectLikeCpp],
     config: &CreatureAggroConfigLikeCpp,
     outcome: &mut CreatureSpellTickOutcomeLikeCpp,
+    mut pending_deaths: Option<&mut Vec<Result<super::PendingMapPlayerDeath, &'static str>>>,
 ) {
     let mut candidates: Vec<(u16, u32, ObjectGuid)> = Vec::new();
     for map_entry in maps {
@@ -331,6 +334,7 @@ pub(crate) fn advance_pending_creature_noninstant_casts_on_manager_like_cpp(
                     visibility_range,
                     config,
                     outcome,
+                    pending_deaths.as_deref_mut(),
                 );
             }
         }
@@ -348,6 +352,7 @@ fn complete_due_creature_noninstant_cast_like_cpp(
     visibility_range: f32,
     config: &CreatureAggroConfigLikeCpp,
     outcome: &mut CreatureSpellTickOutcomeLikeCpp,
+    pending_deaths: Option<&mut Vec<Result<super::PendingMapPlayerDeath, &'static str>>>,
 ) {
     const SPELL_RANGE_MELEE_LIKE_CPP: u8 = 0x01;
     const SPELL_RANGE_RANGED_LIKE_CPP: u8 = 0x02;
@@ -554,7 +559,7 @@ fn complete_due_creature_noninstant_cast_like_cpp(
                     .unit()
                     .subsystems()
                     .auras
-                    .has_complete_spell_hit_inert_aura_authority_like_cpp();
+                    .has_represented_spell_hit_aura_authority_like_cpp();
                 creature_spell_validation::build_creature_spell_hit_profile_for_live_pair_like_cpp(
                     caster,
                     victim,
@@ -746,10 +751,30 @@ fn complete_due_creature_noninstant_cast_like_cpp(
         pending.spell_id,
         pending.spell_x_spell_visual_id,
         pending.spell_go_cast_flags,
+        pending.ammo_display_id,
+        pending.ammo_inventory_type,
         pending.cast_id,
         hit_result,
         source_position,
         visibility_range,
+    );
+    crate::creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp(
+        manager,
+        map_id,
+        instance_id,
+        caster_guid,
+        pending.target_guid,
+        pending.spell_id,
+        pending.difficulty_id,
+        pending.spell_x_spell_visual_id,
+        pending.cast_id,
+        hit_result,
+        source_position,
+        visibility_range,
+        config,
+        &mut outcome.plan,
+        &mut outcome.damaged_targets,
+        pending_deaths,
     );
     outcome.canonical_cast_preconditions_passed += 1;
     if pending.spell_id > 0 && caster_guid.is_any_type_creature() {

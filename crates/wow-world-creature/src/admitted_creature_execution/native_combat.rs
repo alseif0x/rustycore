@@ -95,7 +95,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
             .collect();
     }
     submit_respawns(&mut outcome.lifecycle.respawn_db_mutations);
-    {
+    let spell_pending_deaths = {
         let mut manager = manager
             .lock()
             .map_err(|_| "Creature phase Map lock is unavailable")?;
@@ -134,14 +134,20 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
         outcome.aggro = aggro.outcome;
         outcome.aggro_committed_starts = aggro.committed_starts;
         outcome.aggro_committed_stops = aggro.committed_stops;
-        run_creature_spell_phase_on_manager_like_cpp(
+        let mut spell_deaths = Vec::new();
+        super::combat_phases::run_creature_spell_phase_on_manager_with_native_death_like_cpp(
             &mut manager,
             &admission.maps,
             &selection,
             inputs.config,
             &mut outcome.spell,
+            Some(&mut spell_deaths),
         );
         outcome.spell_phase_executed = true;
+        spell_deaths
+    };
+    for death in spell_pending_deaths {
+        combat_call(MapPlayerCombatCall::NativeDeath(death?)).await?;
     }
     let pending = {
         let mut manager = manager

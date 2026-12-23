@@ -115,6 +115,7 @@ mod creature_melee_tick;
 mod creature_movement_tick;
 mod creature_phase_store;
 mod creature_spell_actions;
+mod creature_spell_effects;
 mod creature_spell_noninstant;
 mod creature_spell_tick;
 mod creature_spell_validation;

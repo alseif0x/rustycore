@@ -718,10 +718,24 @@ impl AuraSubsystem {
         self.applied_aura_types.keys().all(|&aura_type| {
             matches!(
                 aura_type,
-                28 /* SPELL_AURA_REFLECT_SPELLS */
+                3 /* SPELL_AURA_PERIODIC_DAMAGE */
+                    | 5 /* SPELL_AURA_MOD_CONFUSE */
+                    | 7 /* SPELL_AURA_MOD_FEAR */
+                    | 8 /* SPELL_AURA_PERIODIC_HEAL */
+                    | 12 /* SPELL_AURA_MOD_STUN */
+                    | 14 /* SPELL_AURA_MOD_DAMAGE_TAKEN */
+                    | 25 /* SPELL_AURA_MOD_PACIFY */
+                    | 26 /* SPELL_AURA_MOD_ROOT */
+                    | 27 /* SPELL_AURA_MOD_SILENCE */
+                    | 28 /* SPELL_AURA_REFLECT_SPELLS */
+                    | 31 /* SPELL_AURA_MOD_PACIFY_SILENCE */
                     | 39 /* SPELL_AURA_SCHOOL_IMMUNITY */
                     | 40 /* SPELL_AURA_DAMAGE_IMMUNITY */
+                    | 69 /* SPELL_AURA_SCHOOL_ABSORB */
                     | 74 /* SPELL_AURA_REFLECT_SPELLS_SCHOOL */
+                    | 87 /* SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN */
+                    | 97 /* SPELL_AURA_MANA_SHIELD */
+                    | 255 /* SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT */
                     | 287 /* SPELL_AURA_DEFLECT_SPELLS */
                     | 288 /* SPELL_AURA_IGNORE_HIT_DIRECTION */
             )

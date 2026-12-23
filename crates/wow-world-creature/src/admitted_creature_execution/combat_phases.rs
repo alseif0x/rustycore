@@ -451,6 +451,19 @@ pub fn run_creature_spell_phase_on_manager_like_cpp(
     config: &CreatureAggroConfigLikeCpp,
     outcome: &mut CreatureSpellTickOutcomeLikeCpp,
 ) {
+    run_creature_spell_phase_on_manager_with_native_death_like_cpp(
+        manager, maps, selection, config, outcome, None,
+    );
+}
+
+pub(crate) fn run_creature_spell_phase_on_manager_with_native_death_like_cpp(
+    manager: &mut wow_map::MapManager,
+    maps: &[AdmittedCreatureExecutionMapLikeCpp],
+    selection: &[AdmittedCreatureExecutionObjectLikeCpp],
+    config: &CreatureAggroConfigLikeCpp,
+    outcome: &mut CreatureSpellTickOutcomeLikeCpp,
+    mut pending_deaths: Option<&mut Vec<Result<super::super::PendingMapPlayerDeath, &'static str>>>,
+) {
     let Some(spell_store) = config.spell_store.as_ref() else {
         return;
     };
@@ -464,6 +477,7 @@ pub fn run_creature_spell_phase_on_manager_like_cpp(
         selection,
         config,
         outcome,
+        pending_deaths.as_deref_mut(),
     );
     let actions = {
         let mut store =
@@ -481,6 +495,7 @@ pub fn run_creature_spell_phase_on_manager_like_cpp(
         actions,
         config,
         outcome,
+        pending_deaths,
     );
 }
 

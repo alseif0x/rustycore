@@ -202,6 +202,15 @@ pub struct CreatureAggroConfigLikeCpp {
     /// C++ `sSpellClassOptionsStore` (`SpellClassOptions.db2`) source for
     /// `AuraEffect::IsAffectingSpell` (`SPELL_AURA_MOD_ADDITIONAL_POWER_COST` `63`, `SpellInfo.cpp:4067-4072`).
     pub spell_class_options_store: Option<Arc<wow_data::SpellClassOptionsStore>>,
+    /// C++ `sItemStore` (`Item.db2`) source for creature `Spell::GetSpellCastDataAmmo`
+    /// (`Spell.cpp:4920-4968`) inspecting `virtual_items`.
+    pub item_store: Option<Arc<wow_data::ItemStore>>,
+    /// C++ `sItemModifiedAppearanceStore` (`ItemModifiedAppearance.db2`) source for
+    /// creature thrown-weapon ammo display ID resolution (`Spell.cpp:4920-4968`).
+    pub item_modified_appearance_store: Option<Arc<wow_data::ItemModifiedAppearanceStore>>,
+    /// C++ `sItemAppearanceStore` (`ItemAppearance.db2`) source for creature
+    /// thrown-weapon ammo display ID resolution (`Spell.cpp:4920-4968`).
+    pub item_appearance_store: Option<Arc<wow_data::ItemAppearanceStore>>,
     pub visibility_distance_continents: f32,
     pub visibility_distance_instances: f32,
     pub visibility_distance_battlegrounds: f32,
@@ -251,6 +260,9 @@ impl Default for CreatureAggroConfigLikeCpp {
             power_type_store: None,
             spell_levels_store: None,
             spell_class_options_store: None,
+            item_store: None,
+            item_modified_appearance_store: None,
+            item_appearance_store: None,
             visibility_distance_continents: wow_entities::DEFAULT_VISIBILITY_DISTANCE,
             visibility_distance_instances: wow_entities::DEFAULT_VISIBILITY_INSTANCE,
             visibility_distance_battlegrounds: DEFAULT_VISIBILITY_BGARENAS_LIKE_CPP,
