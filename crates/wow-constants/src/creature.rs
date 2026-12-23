@@ -364,6 +364,7 @@ bitflags! {
         const CANNOT_ENTER_COMBAT       = 0x2000;
         const WORLDEVENT                = 0x4000;
         const GUARD                     = 0x8000;
+        const IGNORE_FEIGN_DEATH        = 0x10000;
         const IGNORE_FEIGH_DEATH        = 0x10000;
         const NO_CRIT                   = 0x20000;
         const NO_SKILL_GAINS            = 0x40000;

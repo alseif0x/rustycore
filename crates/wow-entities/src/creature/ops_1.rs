@@ -515,6 +515,11 @@ impl Creature {
         CreatureFlagsExtra::from_bits_truncate(self.lifecycle_metadata.flags_extra)
             .contains(CreatureFlagsExtra::CIVILIAN)
     }
+    /// C++ `Creature::CanIgnoreFeignDeath()` (`Creature.h:281`).
+    pub fn can_ignore_feign_death_like_cpp(&self) -> bool {
+        CreatureFlagsExtra::from_bits_truncate(self.lifecycle_metadata.flags_extra)
+            .contains(CreatureFlagsExtra::IGNORE_FEIGN_DEATH)
+    }
     pub fn flight_movement_type_like_cpp(&self) -> u8 {
         self.lifecycle_metadata.flight_movement_type
     }

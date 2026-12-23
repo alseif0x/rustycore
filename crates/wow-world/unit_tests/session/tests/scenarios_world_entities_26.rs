@@ -84,60 +84,58 @@ fn legacy_creature_combat_ai_successful_cast_resets_swing_before_same_tick_melee
     assert_eq!(melee.canonical_hits, 0);
     assert!(melee.commands.is_empty());
 
-    let mut implicit_cost_attributes = represented_creature_spell_test_attributes_like_cpp(false);
-    implicit_cost_attributes[1] = 0x0000_0002; // SPELL_ATTR1_USE_ALL_MANA
+    // SPELL_ATTR4_WEAPON_SPEED_COST_SCALING (P2.176): 0 Energy vs 2000ms base speed (cost 20)
+    // fails CheckPower without marking the spell unrepresented.
+    let mut attrs = represented_creature_spell_test_attributes_like_cpp(false);
+    attrs[4] = 0x0000_0400;
     Arc::get_mut(config.spell_store.as_mut().unwrap())
         .unwrap()
-        .insert_spell_misc_attributes_like_cpp(spell_id, implicit_cost_attributes);
-    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |creature| {
-        creature.backdate_runtime_clock_for_test(Duration::from_secs(120));
+        .insert_spell_misc_attributes_like_cpp(spell_id, attrs);
+    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |c| {
+        let u = c.creature.unit_mut();
+        u.set_power_index(wow_constants::PowerType::Energy, Some(1));
+        u.set_max_power(wow_constants::PowerType::Energy, 100);
+        u.set_power(wow_constants::PowerType::Energy, 0);
+        c.backdate_runtime_clock_for_test(Duration::from_secs(120));
     })
     .unwrap();
-    let implicit_cost_rejected =
-        run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
-    assert_eq!(implicit_cost_rejected.casts_ready, 0);
-    assert_eq!(implicit_cost_rejected.spell_effects_unrepresented, 1);
-    assert!(implicit_cost_rejected.plan.events.is_empty());
+    let ws = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
+    assert_eq!((ws.casts_ready, ws.canonical_cast_power_rejections, ws.spell_effects_unrepresented), (0, 1, 0));
+    assert!(ws.plan.events.is_empty());
 
-    let mut weapon_speed_cost_attributes =
-        represented_creature_spell_test_attributes_like_cpp(false);
-    weapon_speed_cost_attributes[4] = 0x0000_0400; // SPELL_ATTR4_WEAPON_SPEED_COST_SCALING
+    // SPELL_ATTR1_USE_ALL_MANA (P2.173): drains current Energy (55 -> 0) and casts.
+    let mut attrs = represented_creature_spell_test_attributes_like_cpp(false);
+    attrs[1] = 0x0000_0002;
     Arc::get_mut(config.spell_store.as_mut().unwrap())
         .unwrap()
-        .insert_spell_misc_attributes_like_cpp(spell_id, weapon_speed_cost_attributes);
-    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |creature| {
-        creature.backdate_runtime_clock_for_test(Duration::from_secs(180));
+        .insert_spell_misc_attributes_like_cpp(spell_id, attrs);
+    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |c| {
+        c.creature.unit_mut().set_power(wow_constants::PowerType::Energy, 55);
+        c.backdate_runtime_clock_for_test(Duration::from_secs(180));
     })
     .unwrap();
-    let weapon_speed_cost_rejected =
-        run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
-    assert_eq!(weapon_speed_cost_rejected.casts_ready, 0);
-    assert_eq!(weapon_speed_cost_rejected.spell_effects_unrepresented, 1);
-    assert!(weapon_speed_cost_rejected.plan.events.is_empty());
+    let ua = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
+    assert_eq!((ua.casts_ready, ua.spell_effects_unrepresented), (1, 0));
+    let rem = mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |c| {
+        c.creature.unit().get_power(wow_constants::PowerType::Energy)
+    });
+    assert_eq!(rem, Some(0));
 
     Arc::get_mut(config.spell_store.as_mut().unwrap())
         .unwrap()
-        .insert_spell_misc_attributes_like_cpp(
-            spell_id,
-            represented_creature_spell_test_attributes_like_cpp(false),
+        .insert_spell_misc_attributes_like_cpp(spell_id, represented_creature_spell_test_attributes_like_cpp(false));
+    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |c| {
+        c.creature.unit_mut().subsystems_mut().auras.register_applied_aura_type_like_cpp(
+            wow_entities::AppliedAuraRef::new(91_999, creature_guid, 0, 1),
+            63, // SPELL_AURA_MOD_ADDITIONAL_POWER_COST
         );
-    mutate_canonical_creature_for_test_like_cpp(&manager, creature_guid, |creature| {
-        creature
-            .creature
-            .unit_mut()
-            .subsystems_mut()
-            .auras
-            .register_applied_aura_type_like_cpp(
-                wow_entities::AppliedAuraRef::new(91_999, creature_guid, 0, 1),
-                63, // SPELL_AURA_MOD_ADDITIONAL_POWER_COST
-            );
-        creature.backdate_runtime_clock_for_test(Duration::from_secs(240));
+        c.backdate_runtime_clock_for_test(Duration::from_secs(240));
+        c.creature.schedule_creature_spell_slot_after_like_cpp(0, 0);
     })
     .unwrap();
     let aura_cost_rejected =
         run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
-    assert_eq!(aura_cost_rejected.casts_ready, 0);
-    assert_eq!(aura_cost_rejected.spell_effects_unrepresented, 1);
+    assert_eq!((aura_cost_rejected.casts_ready, aura_cost_rejected.spell_effects_unrepresented), (0, 1));
     assert!(aura_cost_rejected.plan.events.is_empty());
 }
 #[test]

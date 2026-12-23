@@ -296,7 +296,7 @@ pub(crate) fn creature_alert_orientation_like_cpp(
     ) {
         return None;
     }
-    if !creature_aggro_candidate_is_targetable_for_attack_like_cpp(candidate) {
+    if !creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate) {
         return None;
     }
     if !creature_aggro_candidate_is_hostile_to_creature_like_cpp(creature, candidate, config)

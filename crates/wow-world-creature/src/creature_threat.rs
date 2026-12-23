@@ -51,7 +51,7 @@ pub(crate) fn creature_update_threat_victim_like_cpp(
     let mut eligible_candidate_guids: HashSet<_> = candidates
         .iter()
         .filter(|candidate| {
-            creature_aggro_candidate_is_targetable_for_attack_like_cpp(candidate)
+            creature_aggro_candidate_is_targetable_for_attack_like_cpp(creature, candidate)
                 && target_acceptable(
                     candidate.player_guid,
                     creature_reaction_to_candidate_like_cpp(creature, candidate, config),

@@ -6,11 +6,11 @@
 //! `Spell::CheckPower`, and `Spell::TakePower` parity tests.
 
 use super::*;
+use wow_data::SpellPowerCostInfoLikeCpp;
 use wow_data::character_progression::{PowerTypeEntry, PowerTypeStore};
 use wow_data::spell::aura_types::{
     SPELL_AURA_MOD_POWER_COST_SCHOOL, SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
 };
-use wow_data::SpellPowerCostInfoLikeCpp;
 use wow_world_core::runtime_plan::RecipientRule;
 use wow_world_entities::creature_spell_planning::{
     creature_calc_spell_power_costs_like_cpp, creature_spell_check_power_like_cpp,
@@ -33,7 +33,7 @@ fn power_cost_row(power_type: i8) -> SpellPowerCostInfoLikeCpp {
     }
 }
 
-fn spell_config_with_power_and_attrs(
+pub(super) fn spell_config_with_power_and_attrs(
     spell_id: u32,
     power_costs: Vec<SpellPowerCostInfoLikeCpp>,
     attributes: [u32; 15],
@@ -123,7 +123,10 @@ fn p2_173_creature_spell_flat_mana_check_power_take_power_and_log_data() {
             )
         })
         .unwrap();
-    assert_eq!(mana_after_1, 20, "TakePower must deduct 100 mana (120 -> 20)");
+    assert_eq!(
+        mana_after_1, 20,
+        "TakePower must deduct 100 mana (120 -> 20)"
+    );
     let post_log = post_log.expect("accredited post-TakePower SpellCastLogData");
     assert!(
         post_log.power_data.iter().any(|row| {
@@ -170,7 +173,8 @@ fn p2_173_creature_spell_flat_mana_check_power_take_power_and_log_data() {
         c.advance_runtime_clock_like_cpp(15_000);
         c.ai_ownership_mut().last_swing_ms = 0;
         c.ai_ownership_mut().swing_timer_ms = 0;
-        c.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(0x73_0002);
+        c.runtime_like_cpp_mut()
+            .seed_runtime_rng_like_cpp(0x73_0002);
     }
 
     // Cast 2: 20 < 100 mana -> CheckPower rejects with PowerRejected; mana unchanged;
@@ -247,7 +251,9 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     caster.unit_mut().set_create_mana_like_cpp(500);
     caster.unit_mut().set_max_power(PowerType::Mana, 600);
     caster.unit_mut().set_power(PowerType::Mana, 250);
-    caster.unit_mut().set_power_index(PowerType::Energy, Some(1));
+    caster
+        .unit_mut()
+        .set_power_index(PowerType::Energy, Some(1));
     caster.unit_mut().set_max_power(PowerType::Energy, 100);
     caster.unit_mut().set_power(PowerType::Energy, 30);
 
@@ -255,7 +261,12 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     let mut hp_row = power_cost_row(PowerType::Health as i8);
     hp_row.power_cost_pct = 10.0;
     let cfg_hp = spell_config_with_power_and_attrs(SPELL_ID, vec![hp_row], [0; 15], 1);
-    let spell_hp = cfg_hp.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_hp = cfg_hp
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let costs_hp = creature_calc_spell_power_costs_like_cpp(&caster, spell_hp, 0, &cfg_hp).unwrap();
     assert_eq!(costs_hp.len(), 1);
     assert_eq!(costs_hp[0].amount, 100);
@@ -272,7 +283,12 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     let mut mana_pct = power_cost_row(PowerType::Mana as i8);
     mana_pct.power_cost_pct = 20.0;
     let cfg_mana = spell_config_with_power_and_attrs(SPELL_ID, vec![mana_pct], [0; 15], 1);
-    let spell_mana = cfg_mana.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_mana = cfg_mana
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let costs_mana =
         creature_calc_spell_power_costs_like_cpp(&caster, spell_mana, 0, &cfg_mana).unwrap();
     assert_eq!(costs_mana[0].amount, 100);
@@ -281,7 +297,12 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     let mut energy_pct = power_cost_row(PowerType::Energy as i8);
     energy_pct.power_cost_pct = 25.0;
     let mut cfg_energy = spell_config_with_power_and_attrs(SPELL_ID, vec![energy_pct], [0; 15], 1);
-    let spell_energy = cfg_energy.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_energy = cfg_energy
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     assert!(
         creature_calc_spell_power_costs_like_cpp(&caster, spell_energy, 0, &cfg_energy).is_err(),
         "non-mana/non-health PowerCostPct must fail closed when PowerTypeStore is absent"
@@ -310,7 +331,12 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     req_row.mana_cost = 75;
     req_row.required_aura_spell_id = 8888;
     let cfg_req = spell_config_with_power_and_attrs(SPELL_ID, vec![req_row], [0; 15], 1);
-    let spell_req = cfg_req.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_req = cfg_req
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     assert!(
         creature_calc_spell_power_costs_like_cpp(&caster, spell_req, 0, &cfg_req)
             .unwrap()
@@ -335,7 +361,12 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
         attrs_all,
         1,
     );
-    let spell_all = cfg_all.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_all = cfg_all
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let costs_all =
         creature_calc_spell_power_costs_like_cpp(&caster, spell_all, 0, &cfg_all).unwrap();
     assert_eq!(costs_all[0].amount, 250);
@@ -344,12 +375,8 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
     // on Fire mana spell (base 100 -> 120 -> 60).
     let mut fire_mana = power_cost_row(PowerType::Mana as i8);
     fire_mana.mana_cost = 100;
-    let mut cfg_aura = spell_config_with_power_and_attrs(
-        SPELL_ID,
-        vec![fire_mana],
-        [0; 15],
-        FIRE_SCHOOL_MASK,
-    );
+    let mut cfg_aura =
+        spell_config_with_power_and_attrs(SPELL_ID, vec![fire_mana], [0; 15], FIRE_SCHOOL_MASK);
     {
         let store = Arc::get_mut(cfg_aura.spell_store.as_mut().unwrap())
             .expect("fresh test SpellStore Arc should be unique");
@@ -404,25 +431,55 @@ fn p2_173_calc_power_costs_pct_health_mana_powertype_required_aura_use_all_and_s
                 misc_value: i32::from(FIRE_SCHOOL_MASK),
             }],
         );
-    let spell_fire = cfg_aura.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell_fire = cfg_aura
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let costs_fire =
         creature_calc_spell_power_costs_like_cpp(&caster, spell_fire, 0, &cfg_aura).unwrap();
     assert_eq!(costs_fire[0].amount, 60);
 
-    // 7. Fail-closed checks: SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL on flat mana and
-    // SPELL_ATTR4_WEAPON_SPEED_COST_SCALING.
+    // 7. Fail-closed check: SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL on flat mana
+    // (awaiting sNpcManaCostScalerGameTable), while SPELL_ATTR4_WEAPON_SPEED_COST_SCALING
+    // is now evaluated live (P2.176). Use a fresh caster without section-6 auras so
+    // the fresh SpellStore tests the attribute gates directly.
+    let mut attr_caster = wow_entities::Creature::new(false);
+    attr_caster.set_power_type(PowerType::Mana);
+    attr_caster.unit_mut().set_max_power(PowerType::Mana, 600);
+    attr_caster.unit_mut().set_power(PowerType::Mana, 250);
+    attr_caster
+        .unit_mut()
+        .set_base_attack_time_like_cpp(wow_constants::WeaponAttackType::BaseAttack, 2_000);
+
     let mut attrs_scale = [0; 15];
     attrs_scale[0] = SPELL_ATTR0_SCALES_WITH_CREATURE_LEVEL;
     let mut flat_mana = power_cost_row(PowerType::Mana as i8);
     flat_mana.mana_cost = 40;
     let cfg_scale =
         spell_config_with_power_and_attrs(SPELL_ID, vec![flat_mana.clone()], attrs_scale, 1);
-    let spell_scale = cfg_scale.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
-    assert!(creature_calc_spell_power_costs_like_cpp(&caster, spell_scale, 0, &cfg_scale).is_err());
+    let spell_scale = cfg_scale
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
+    assert!(
+        creature_calc_spell_power_costs_like_cpp(&attr_caster, spell_scale, 0, &cfg_scale).is_err()
+    );
 
     let mut attrs_shiv = [0; 15];
     attrs_shiv[4] = SPELL_ATTR4_WEAPON_SPEED_COST_SCALING;
     let cfg_shiv = spell_config_with_power_and_attrs(SPELL_ID, vec![flat_mana], attrs_shiv, 1);
-    let spell_shiv = cfg_shiv.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
-    assert!(creature_calc_spell_power_costs_like_cpp(&caster, spell_shiv, 0, &cfg_shiv).is_err());
+    let spell_shiv = cfg_shiv
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
+    let costs_shiv =
+        creature_calc_spell_power_costs_like_cpp(&attr_caster, spell_shiv, 0, &cfg_shiv).unwrap();
+    // Base 40 + speed/100 (20) = 60, plus optional pass speed/100 (20) clamped to remaining mana -> 80.
+    assert_eq!(costs_shiv[0].amount, 80);
 }
