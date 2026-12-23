@@ -105,6 +105,14 @@ pub fn install_broadcast_text_stores_like_cpp(
     session.catalogs.broadcast_text_locale_store = Some(locales);
 }
 
+/// Install the startup-loaded `QuestPoolMgr` active-quest snapshot onto `session`.
+pub fn install_quest_pool_store_like_cpp(
+    session: &mut WorldSession,
+    store: std::sync::Arc<wow_data::quest::QuestPoolStoreLikeCpp>,
+) {
+    session.catalogs.quests.pool_store = Some(store);
+}
+
 pub use player_choice::{
     handle_player_choice_response_for_session_like_cpp,
     install_global_player_choice_store_like_cpp, install_player_choice_store_like_cpp,
@@ -118,4 +126,18 @@ pub fn install_conversation_store_like_cpp(
     store: std::sync::Arc<wow_data::ConversationDataStoreLikeCpp>,
 ) {
     session.catalogs.conversation_store = Some(store);
+}
+
+/// Dispatch live `SmartAI::OnSpellClick` (`SMART_EVENT_ON_SPELLCLICK = 73`) after
+/// a handled `CMSG_SPELL_CLICK` completes, outside all session/map locks.
+pub fn dispatch_spell_click_smart_ai_for_session_like_cpp(
+    session: &WorldSession,
+    creature_guid: wow_core::ObjectGuid,
+    spell_click_handled: bool,
+) -> wow_world_creature::SpellClickSmartAiDispatchSummaryLikeCpp {
+    wow_world_creature::dispatch_creature_spell_click_smart_ai_from_session_core_like_cpp(
+        &session.core,
+        creature_guid,
+        spell_click_handled,
+    )
 }

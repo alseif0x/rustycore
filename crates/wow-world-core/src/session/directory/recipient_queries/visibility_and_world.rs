@@ -106,6 +106,11 @@ impl PlayerRegistry {
                     active_quest_statuses: HashMap::new(),
                     df_quests: HashSet::new(),
                     daily_quests_completed: HashSet::new(),
+                    weekly_quests_completed: HashSet::new(),
+                    monthly_quests_completed: HashSet::new(),
+                    seasonal_quests: std::collections::BTreeMap::new(),
+                    has_active_timed_quest: false,
+                    skill_values: HashMap::new(),
                     level: entry.placement.level,
                     class: entry.identity.class,
                     race: entry.identity.race,
@@ -118,12 +123,27 @@ impl PlayerRegistry {
         };
 
         if let Some(manager) = canonical_map_manager {
-            let gameplay = with_canonical_player_at_like_cpp(
+            let (gameplay, skill_values, reputation_standings) = with_canonical_player_at_like_cpp(
                 manager,
                 guid,
                 u32::from(map_id),
                 instance_id,
-                |player| player.gameplay_state().clone(),
+                |player| {
+                    let skills = player
+                        .skill_records_like_cpp()
+                        .iter()
+                        .filter(|record| {
+                            record.state != wow_entities::PlayerSkillLoadState::Deleted
+                        })
+                        .filter_map(|record| {
+                            u16::try_from(record.skill_line_id)
+                                .ok()
+                                .map(|id| (id, record.current_value))
+                        })
+                        .collect::<HashMap<u16, u16>>();
+                    let standings = canonical_player_reputation_standings_like_cpp(player);
+                    (player.gameplay_state().clone(), skills, standings)
+                },
             )?;
             snapshot.pending_quest_sharing = gameplay.quests.pending_share_like_cpp();
             snapshot.rewarded_quests = gameplay
@@ -138,6 +158,11 @@ impl PlayerRegistry {
                 .values()
                 .map(|status| (status.quest_id, status.status))
                 .collect();
+            snapshot.has_active_timed_quest = gameplay
+                .quests
+                .statuses_like_cpp()
+                .values()
+                .any(|status| status.end_time_secs > 0);
             snapshot.df_quests = gameplay
                 .quests
                 .df_quest_ids_like_cpp()
@@ -150,13 +175,26 @@ impl PlayerRegistry {
                 .iter()
                 .copied()
                 .collect();
-            snapshot.reputation_standings = with_canonical_player_at_like_cpp(
-                manager,
-                guid,
-                u32::from(map_id),
-                instance_id,
-                canonical_player_reputation_standings_like_cpp,
-            );
+            snapshot.weekly_quests_completed = gameplay
+                .quests
+                .weekly_quest_ids_like_cpp()
+                .iter()
+                .copied()
+                .collect();
+            snapshot.monthly_quests_completed = gameplay
+                .quests
+                .monthly_quest_ids_like_cpp()
+                .iter()
+                .copied()
+                .collect();
+            snapshot.seasonal_quests = gameplay
+                .quests
+                .seasonal_quests_like_cpp()
+                .iter()
+                .map(|(&event_id, bucket)| (event_id, bucket.keys().copied().collect()))
+                .collect();
+            snapshot.skill_values = skill_values;
+            snapshot.reputation_standings = Some(reputation_standings);
         }
 
         Some(snapshot)

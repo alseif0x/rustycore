@@ -628,7 +628,9 @@ fn execute_event_script_steps_like_cpp(
                             3 => (target_guid, false, true, source_guid),
                             _ => (source_guid, false, true, target_guid),
                         };
-                        if let Some(caster_guid) = caster.filter(ObjectGuid::is_creature) {
+                        if let Some(caster_guid) = caster
+                            .filter(|g| g.is_creature() || g.is_player() || g.is_game_object())
+                        {
                             // C++ `MapScripts.cpp:695-698`: `SF_CASTSPELL_TRIGGERED = 0x1` maps
                             // to `SMARTCAST_TRIGGERED = 0x02` (`SmartScriptMgr.h:1613`).
                             let is_triggered = if step.datalong2 != 4 {

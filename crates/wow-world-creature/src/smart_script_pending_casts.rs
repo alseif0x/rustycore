@@ -27,8 +27,7 @@ use wow_packet::packets::spell::{
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::game_time_ms_like_cpp;
 use wow_world_entities::creature_spell_publication::{
-    creature_spell_cast_log_data_unrestricted_like_cpp, unit_combat_log_data_for_creature_like_cpp,
-    unit_combat_log_data_for_player_like_cpp,
+    unit_combat_log_data_for_creature_like_cpp, unit_combat_log_data_for_player_like_cpp,
 };
 use wow_world_spell::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp;
 
@@ -326,33 +325,16 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
             caster_phase,
             visibility_range,
             caster_log_data,
-        )) = map_entry
-            .map()
-            .get_typed_creature(cast.caster_guid)
-            .map(|c| {
-                let ctrl = &c.unit().subsystems().control;
-                let can_have_gcd = ctrl.controlled_by_player
-                    || ctrl.is_charmed()
-                    || c.is_charmed_owned_by_player_or_player_like_cpp();
-                let history = &c.unit().subsystems().spells.history;
-                let cd_blocked =
-                    !is_triggered && history.has_cooldown(cast.spell_id, category_id, now_ms);
-                let gcd_blocked = !is_triggered
-                    && can_have_gcd
-                    && start_recovery_category != 0
-                    && history.has_global_cooldown(start_recovery_category, now_ms);
-                (
-                    c.is_alive(),
-                    !cd_blocked && !gcd_blocked,
-                    can_have_gcd,
-                    u16::from(c.unit().data().level.max(1) as u8),
-                    c.unit().attacking(),
-                    c.unit().world().position(),
-                    c.unit().world().phase_shift().clone(),
-                    c.visibility_range_like_cpp(),
-                    creature_spell_cast_log_data_unrestricted_like_cpp(c, spell_info),
-                )
-            })
+        )) = crate::smart_script_cast_dispatch::resolve_smart_cast_caster_like_cpp(
+            map_entry.map(),
+            cast.caster_guid,
+            cast.spell_id,
+            is_triggered,
+            category_id,
+            start_recovery_category,
+            now_ms,
+            spell_info,
+        )
         else {
             continue;
         };
@@ -364,29 +346,18 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                 || category_recovery_ms > 0
                 || (can_have_gcd && gcd_ms > 0 && start_recovery_category != 0))
         {
-            let _ = map_entry
-                .map_mut()
-                .with_creature_mut_like_cpp(cast.caster_guid, |c| {
-                    let history = &mut c.unit_mut().subsystems_mut().spells.history;
-                    if recovery_ms > 0 || category_recovery_ms > 0 {
-                        let _ = history.start_cooldown(
-                            now_ms,
-                            cast.spell_id,
-                            0,
-                            u64::from(recovery_ms),
-                            category_id,
-                            u64::from(category_recovery_ms),
-                            false,
-                        );
-                    }
-                    if can_have_gcd && gcd_ms > 0 && start_recovery_category != 0 {
-                        history.add_global_cooldown(
-                            start_recovery_category,
-                            now_ms,
-                            u64::from(gcd_ms),
-                        );
-                    }
-                });
+            crate::smart_script_cast_dispatch::record_smart_cast_cooldowns_like_cpp(
+                map_entry.map_mut(),
+                cast.caster_guid,
+                cast.spell_id,
+                now_ms,
+                recovery_ms,
+                category_id,
+                category_recovery_ms,
+                can_have_gcd,
+                gcd_ms,
+                start_recovery_category,
+            );
         }
         let target_guid = if cast.self_cast {
             cast.caster_guid
@@ -399,6 +370,13 @@ pub fn execute_smart_pending_casts_at_ms_like_cpp(
                 .or(cast.invoker_guid)
                 .unwrap_or(cast.caster_guid)
         };
+        if cast.caster_guid.is_game_object()
+            && !(target_guid.is_creature() || target_guid.is_player())
+        {
+            // C++ `SmartScript::ProcessAction(SMART_ACTION_CAST)` (`SmartScript.cpp:582`):
+            // GameObject casts require a Unit target (`IsUnit(target)`).
+            continue;
+        }
 
         let mut damage_amt = 0u32;
         let mut heal_amt = 0u32;

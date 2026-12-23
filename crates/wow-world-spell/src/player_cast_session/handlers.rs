@@ -337,7 +337,10 @@ pub async fn handle_spell_click_with_generator_like_cpp<H: PlayerCastHostLikeCpp
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
     mut pkt: wow_packet::WorldPacket,
-) {
+) -> Option<(
+    wow_core::ObjectGuid,
+    wow_world_entities::spell_click_values::RepresentedSpellClickExecutionOutcomeLikeCpp,
+)> {
     let spell_click = match SpellClick::read(&mut pkt) {
         Ok(spell_click) => spell_click,
         Err(e) => {
@@ -345,7 +348,7 @@ pub async fn handle_spell_click_with_generator_like_cpp<H: PlayerCastHostLikeCpp
                 account = host.core().account_id,
                 "Failed to parse CMSG_SPELL_CLICK: {e}"
             );
-            return;
+            return None;
         }
     };
 
@@ -384,6 +387,7 @@ pub async fn handle_spell_click_with_generator_like_cpp<H: PlayerCastHostLikeCpp
         failed_casts = outcome.failed_casts,
         "CMSG_SPELL_CLICK represented execution outcome"
     );
+    Some((spell_click.unit_guid, outcome))
 }
 
 /// Handle `CMSG_SELF_RES`.

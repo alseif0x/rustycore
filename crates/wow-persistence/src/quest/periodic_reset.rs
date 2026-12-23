@@ -9,6 +9,13 @@
 
 use crate::PersistenceFutureLikeCpp;
 
+/// Row from `characters.pool_quest_save` (`QuestPoolMgr::LoadFromDB`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuestPoolSavedActivePersistenceRowLikeCpp {
+    pub pool_id: u32,
+    pub quest_id: u32,
+}
+
 /// Classified transactional outcome for periodic quest-table cleanup operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PeriodicQuestResetPersistenceOutcomeLikeCpp {
@@ -34,4 +41,14 @@ pub trait PeriodicQuestResetPersistencePortLikeCpp: Send + Sync {
     fn reset_monthly_quests_db_like_cpp(
         &self,
     ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>;
+
+    /// Load active saved quest-pool selections from `pool_quest_save` (`QuestPoolMgr::LoadFromDB`).
+    fn load_pool_quest_save_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        crate::QuestCatalogLoadOutcomeLikeCpp<QuestPoolSavedActivePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { crate::QuestCatalogLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
 }

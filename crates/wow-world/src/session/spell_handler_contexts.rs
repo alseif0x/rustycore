@@ -57,7 +57,8 @@ impl SpellHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
                 catalogs.id_generators.item.as_ref(),
                 kind,
                 pkt,
-            ).await;
+            )
+            .await;
             wow_world_application::drain_outer_post_cast_signals_like_cpp(self).await;
         })
     }
@@ -88,13 +89,20 @@ impl SpellHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
         pkt: WorldPacket,
     ) -> HandlerFuture<'a, ()> {
         Box::pin(async move {
-            wow_world_spell::handle_spell_click_with_generator_like_cpp(
-                self,
-                catalogs.id_generators.item.as_ref(),
-                catalogs.creature_spawns.as_ref(),
-                pkt,
-            )
-            .await
+            if let Some((unit_guid, outcome)) =
+                wow_world_spell::handle_spell_click_with_generator_like_cpp(
+                    self,
+                    catalogs.id_generators.item.as_ref(),
+                    catalogs.creature_spawns.as_ref(),
+                    pkt,
+                )
+                .await
+                && outcome.executed_casts > 0
+            {
+                let _ = crate::dispatch_spell_click_smart_ai_for_session_like_cpp(
+                    self, unit_guid, true,
+                );
+            }
         })
     }
 }

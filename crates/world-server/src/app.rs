@@ -1240,6 +1240,7 @@ async fn run_inner(
             quest_xp_store: Arc::clone(&world.quest_xp_store),
             quest_money_reward_store: Arc::clone(&world.quest_money_reward_store),
             quest_store: Arc::clone(&world.quest_store),
+            quest_pool_store: Arc::clone(&world.quest_pool_store),
             quest_v2_store: Arc::clone(&world.quest_v2_store),
             quest_info_store: Arc::clone(&world.quest_info_store),
             quest_package_item_store: Arc::clone(&world.quest_package_item_store),

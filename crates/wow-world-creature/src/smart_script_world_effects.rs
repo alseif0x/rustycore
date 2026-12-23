@@ -859,9 +859,11 @@ pub(crate) fn apply_smart_cross_cast_like_cpp(
     let require_absent = (cast_flags & SMARTCAST_AURA_NOT_PRESENT_LIKE_CPP) != 0;
     let interrupt_prev = (cast_flags & SMARTCAST_INTERRUPT_PREVIOUS_LIKE_CPP) != 0;
     for caster_guid in casters {
-        if !caster_guid.is_creature()
-            || map_entry.map().get_typed_creature(caster_guid).is_none()
-        {
+        let valid_unit_caster = (caster_guid.is_creature()
+            && map_entry.map().get_typed_creature(caster_guid).is_some())
+            || (caster_guid.is_player()
+                && map_entry.map().get_typed_player(caster_guid).is_some());
+        if !valid_unit_caster {
             continue;
         }
         let mut interrupted = false;
@@ -885,11 +887,17 @@ pub(crate) fn apply_smart_cross_cast_like_cpp(
                 }
             }
             if interrupt_prev && !interrupted {
-                let _ = map_entry
-                    .map_mut()
-                    .with_creature_mut_like_cpp(caster_guid, |c| {
-                        c.unit_mut().interrupt_non_melee_spells(None, false, false);
-                    });
+                if caster_guid.is_creature() {
+                    let _ = map_entry
+                        .map_mut()
+                        .with_creature_mut_like_cpp(caster_guid, |c| {
+                            c.unit_mut().interrupt_non_melee_spells(None, false, false);
+                        });
+                } else if caster_guid.is_player()
+                    && let Some(p) = map_entry.map_mut().get_typed_player_mut(caster_guid)
+                {
+                    p.unit_mut().interrupt_non_melee_spells(None, false, false);
+                }
                 interrupted = true;
             }
             summary.pending_casts.push(SmartScriptPendingCastLikeCpp {

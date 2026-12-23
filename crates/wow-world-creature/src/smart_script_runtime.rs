@@ -525,6 +525,13 @@ pub(crate) fn apply_smart_action_to_creature(
             creature.combat_stop();
             summary.state_mutations += 1;
         }
+        action @ SmartActionOutput::Cast { .. }
+            if crate::smart_script_cast_dispatch::should_defer_creature_smart_cast_like_cpp(
+                &action,
+            ) =>
+        {
+            summary.deferred_actions.push((map_id, instance_id, guid, action));
+        }
         SmartActionOutput::Cast {
             spell_id,
             cast_flags,

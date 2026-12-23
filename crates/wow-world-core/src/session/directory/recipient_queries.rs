@@ -256,6 +256,52 @@ impl PlayerRegistry {
         &self,
         group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
     ) -> Vec<PlayerCreatureTextRecipientLikeCpp> {
+        self.creature_text_recipients_with_world_lookup(
+            group_for_player,
+            |guid, map_id, instance_id| {
+                self.canonical_at(guid, map_id, instance_id, |player| {
+                    (
+                        player.gameplay_state().world_local.zone_id_like_cpp(),
+                        player.gameplay_state().world_local.area_id_like_cpp(),
+                        player.is_game_master_like_cpp(),
+                    )
+                })
+                .unwrap_or((0, 0, false))
+            },
+        )
+    }
+
+    /// Non-reentrant sibling of [`Self::creature_text_recipients`] for callers
+    /// that already hold `&MapManager` (e.g. `GameEventMgr::RunSmartAIScripts`),
+    /// avoiding a recursive `canonical_map_manager` mutex lock.
+    pub fn creature_text_recipients_with_map_manager(
+        &self,
+        manager: &wow_map::MapManager,
+        group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
+    ) -> Vec<PlayerCreatureTextRecipientLikeCpp> {
+        self.creature_text_recipients_with_world_lookup(
+            group_for_player,
+            |guid, map_id, instance_id| {
+                manager
+                    .find_map(u32::from(map_id), instance_id)
+                    .and_then(|entry| entry.map().get_typed_player(guid))
+                    .map(|player| {
+                        (
+                            player.gameplay_state().world_local.zone_id_like_cpp(),
+                            player.gameplay_state().world_local.area_id_like_cpp(),
+                            player.is_game_master_like_cpp(),
+                        )
+                    })
+                    .unwrap_or((0, 0, false))
+            },
+        )
+    }
+
+    fn creature_text_recipients_with_world_lookup(
+        &self,
+        group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
+        world_lookup: impl Fn(ObjectGuid, u16, u32) -> (u32, u32, bool),
+    ) -> Vec<PlayerCreatureTextRecipientLikeCpp> {
         let guids: Vec<_> = self.entries.iter().map(|entry| *entry.key()).collect();
         guids
             .into_iter()
@@ -298,15 +344,8 @@ impl PlayerRegistry {
                         entry.client_visible_guids_like_cpp.clone(),
                     )
                 };
-                let (zone_id, area_id, is_game_master) = self
-                    .canonical_at(guid, placement.map_id, placement.instance_id, |player| {
-                        (
-                            player.gameplay_state().world_local.zone_id_like_cpp(),
-                            player.gameplay_state().world_local.area_id_like_cpp(),
-                            player.is_game_master_like_cpp(),
-                        )
-                    })
-                    .unwrap_or((0, 0, false));
+                let (zone_id, area_id, is_game_master) =
+                    world_lookup(guid, placement.map_id, placement.instance_id);
                 let group_guid = group_for_player(guid);
                 Some(PlayerCreatureTextRecipientLikeCpp {
                     registration,

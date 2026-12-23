@@ -95,6 +95,14 @@ pub struct QuestObjectivePersistenceRowLikeCpp {
     pub completion_effect: Option<QuestObjectiveActionPersistenceRowLikeCpp>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuestPoolMemberPersistenceRowLikeCpp {
+    pub quest_id: u32,
+    pub pool_id: u32,
+    pub pool_index: u32,
+    pub num_active: Option<u32>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum QuestCatalogLoadOutcomeLikeCpp<T> {
     Loaded(Vec<T>),
@@ -132,4 +140,12 @@ pub trait QuestCatalogPersistencePortLikeCpp: Send + Sync {
     fn load_gameobject_quest_ender_rows_like_cpp(
         &self,
     ) -> PersistenceFutureLikeCpp<'_, QuestCatalogLoadOutcomeLikeCpp<(u32, u32)>>;
+    fn load_quest_pool_member_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        QuestCatalogLoadOutcomeLikeCpp<QuestPoolMemberPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { QuestCatalogLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
 }
