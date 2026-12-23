@@ -136,9 +136,43 @@ impl<'a> GameObjectHandlerCxLikeCpp<'a> {
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = gameobject_access;
 
+        // C++ `SpellHandler.cpp:221-222`: `if (go->AI()->OnReportUse(_player)) return;`.
+        let smart_outcome = wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(
+            self.hub.shared().core,
+            gameobject_guid,
+            true,
+        );
+        if smart_outcome.close_gossip {
+            self.interaction
+                .reset_player_interaction_if_source_like_cpp(self.hub.shared(), gameobject_guid);
+            self.hub
+                .shared()
+                .core
+                .send_packet(&wow_packet::packets::gossip::GossipComplete {
+                    suppress_sound: false,
+                });
+        }
+        if let Some((menu_id, text_id)) = smart_outcome.send_gossip_menu {
+            self.interaction
+                .set_player_interaction_source_like_cpp(self.hub.shared(), gameobject_guid);
+            let resolved_text_id = if text_id != 0 { text_id as i32 } else { 1 };
+            self.hub
+                .shared()
+                .core
+                .send_packet(&wow_packet::packets::gossip::GossipMessage::empty(
+                    gameobject_guid,
+                    menu_id as i32,
+                    resolved_text_id,
+                ));
+        }
+
         if self
             .world_entities
-            .record_represented_gameobject_report_use_ai_like_cpp(gameobject_guid, player_guid)
+            .record_represented_gameobject_report_use_ai_with_override_like_cpp(
+                gameobject_guid,
+                player_guid,
+                smart_outcome.gossip_return,
+            )
         {
             return;
         }

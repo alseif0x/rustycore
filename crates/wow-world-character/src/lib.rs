@@ -16,6 +16,7 @@ pub mod character_login_support;
 mod character_query_handlers;
 mod gossip_options;
 mod gossip_session;
+mod gossip_smart_ai;
 mod login_session;
 mod session_init;
 pub use session_init::send_session_init_packets_with_policy_like_cpp;

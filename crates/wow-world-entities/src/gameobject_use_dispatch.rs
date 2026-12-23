@@ -107,11 +107,20 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
     host.record_represented_gameobject_template_quest_source_like_cpp(gameobject_guid, &template);
     let icon_allows_interaction =
         represented_gameobject_icon_allows_interaction_like_cpp(&row.icon_name);
-    host.world_entities_mut()
-        .record_represented_gameobject_icon_interaction_like_cpp(
+    {
+        let entities = host.world_entities_mut();
+        entities
+            .ensure_represented_gameobject_use_state_like_cpp(gameobject_guid)
+            .go_type = u8::try_from(go_type).ok();
+        entities.record_represented_gameobject_interact_radius_override_like_cpp(
+            gameobject_guid,
+            template.get_interact_radius_override_like_cpp(),
+        );
+        entities.record_represented_gameobject_icon_interaction_like_cpp(
             gameobject_guid,
             icon_allows_interaction,
         );
+    }
     if !icon_allows_interaction {
         return;
     }

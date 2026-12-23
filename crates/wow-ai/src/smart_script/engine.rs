@@ -268,6 +268,62 @@ impl SmartScriptRuntime {
         self.process_events_for(SmartEventType::RewardQuest, &event_ctx, store)
     }
 
+    /// C++ `SmartAI::OnGossipHello` (`SmartAI.cpp:747-752`),
+    /// `SmartGameObjectAI::OnGossipHello` (`SmartAI.cpp:1017-1022`), and
+    /// `SmartGameObjectAI::OnReportUse` (`SmartAI.cpp:1050-1055`, `report_use = true`):
+    /// dispatches `SMART_EVENT_GOSSIP_HELLO` (`64`) with `var0 = u32::from(report_use)`.
+    pub fn on_gossip_hello_like_cpp(
+        &mut self,
+        player: ObjectGuid,
+        report_use: bool,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(player);
+        event_ctx.is_player_invoker = player.is_player();
+        event_ctx.var0 = u32::from(report_use);
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::GossipHello, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::OnGossipSelect` (`SmartAI.cpp:754-759`) and
+    /// `SmartGameObjectAI::OnGossipSelect` (`SmartAI.cpp:1025-1030`):
+    /// dispatches `SMART_EVENT_GOSSIP_SELECT` (`62`) with `var0 = menu_id` and
+    /// `var1 = gossip_list_id` (`OrderIndex`).
+    pub fn on_gossip_select_like_cpp(
+        &mut self,
+        player: ObjectGuid,
+        menu_id: u32,
+        gossip_list_id: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(player);
+        event_ctx.is_player_invoker = player.is_player();
+        event_ctx.var0 = menu_id;
+        event_ctx.var1 = gossip_list_id;
+        self.process_events_for(SmartEventType::GossipSelect, &event_ctx, store)
+    }
+
+    /// C++ `SmartAI::ReceiveEmote` (`SmartAI.cpp:635-638`): dispatches
+    /// `SMART_EVENT_RECEIVE_EMOTE` (`22`) with `var0 = text_emote_id`.
+    pub fn on_receive_emote_like_cpp(
+        &mut self,
+        player: ObjectGuid,
+        text_emote_id: u32,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(player);
+        event_ctx.is_player_invoker = player.is_player();
+        event_ctx.var0 = text_emote_id;
+        event_ctx.var1 = 0;
+        self.process_events_for(SmartEventType::ReceiveEmote, &event_ctx, store)
+    }
+
     /// C++ `SmartScript::OnReset`: resets phase/timers (except `DONT_RESET`) and fires `SMART_EVENT_RESET`.
     pub fn on_reset(
         &mut self,
@@ -328,6 +384,7 @@ impl SmartScriptRuntime {
                     | SmartEventType::SummonedUnitDies
                     | SmartEventType::AcceptedQuest
                     | SmartEventType::RewardQuest
+                    | SmartEventType::ReceiveEmote
             ) {
                 self.events[idx].timer_ms = self.events[idx].timer_ms.saturating_sub(diff_ms);
                 continue;
@@ -512,9 +569,10 @@ impl SmartScriptRuntime {
                 | SmartEventType::SummonDespawned
                 | SmartEventType::SummonedUnitDies
                 | SmartEventType::AcceptedQuest
-                | SmartEventType::RewardQuest,
+                | SmartEventType::RewardQuest
+                | SmartEventType::ReceiveEmote,
             ) => {
-                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3245-3277, 3365-3373`):
+                // C++ `SmartScript::RecalcTimer` (`SmartScript.cpp:3201, 3245-3277, 3365-3373`):
                 // `param2..param3` are cooldown min/max; `max == 0` stays repeatable
                 // unless `SMART_EVENT_FLAG_NOT_REPEATABLE` was handled in `fire_event_at`.
                 self.events[idx].timer_ms = if p[2] > 0 {
@@ -526,10 +584,13 @@ impl SmartScriptRuntime {
             Some(
                 SmartEventType::OnSpellClick
                 | SmartEventType::GameEventStart
-                | SmartEventType::GameEventEnd,
+                | SmartEventType::GameEventEnd
+                | SmartEventType::GossipHello
+                | SmartEventType::GossipSelect,
             ) => {
-                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3017, 3170-3174, 3426-3433`):
-                // `SMART_EVENT_ON_SPELLCLICK` and `SMART_EVENT_GAME_EVENT_{START,END}` have no
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3017, 3170-3197, 3418-3433`):
+                // `SMART_EVENT_ON_SPELLCLICK`, `SMART_EVENT_GAME_EVENT_{START,END}`,
+                // `SMART_EVENT_GOSSIP_HELLO`, and `SMART_EVENT_GOSSIP_SELECT` have no
                 // cooldown params and remain repeatable unless `SMART_EVENT_FLAG_NOT_REPEATABLE`
                 // is set.
                 self.events[idx].timer_ms = 0;
@@ -646,8 +707,18 @@ fn event_condition_matches(
         SmartEventType::AcceptedQuest | SmartEventType::RewardQuest => {
             p[0] == 0 || p[0] == ctx.var0
         }
-        SmartEventType::ReceiveEmote
-        | SmartEventType::SummonedUnit
+        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3175-3197`):
+        // `filter == 1` skips `OnReportUse` (`var0 != 0`), `filter == 2` skips
+        // `OnGossipHello` (`var0 == 0`), `0` or any other value always runs.
+        SmartEventType::GossipHello => match p[0] {
+            1 => ctx.var0 == 0,
+            2 => ctx.var0 != 0,
+            _ => true,
+        },
+        // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3198-3204`):
+        // exact `e.event.emote.emote == var0` match.
+        SmartEventType::ReceiveEmote => p[0] == ctx.var0,
+        SmartEventType::SummonedUnit
         | SmartEventType::SummonDespawned
         | SmartEventType::SummonedUnitDies
         | SmartEventType::AreaTriggerOnTrigger

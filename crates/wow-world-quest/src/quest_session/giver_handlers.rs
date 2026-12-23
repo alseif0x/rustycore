@@ -149,6 +149,32 @@ pub async fn handle_quest_giver_hello<H: QuestHandlerSessionHostLikeCpp>(
         s.pause_interacted_creature_movement_like_cpp(&mut h, guid)
     };
 
+    // C++ `QuestHandler.cpp:97-99`: `ClearMenus(); if (creature->AI()->OnGossipHello(_player)) return;`.
+    let smart_outcome =
+        wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(host.core(), guid, false);
+    if smart_outcome.close_gossip {
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            player.reset_interaction_data_like_cpp();
+        });
+        host.send_packet(&wow_packet::packets::gossip::GossipComplete {
+            suppress_sound: false,
+        });
+    }
+    if smart_outcome.gossip_return {
+        if let Some((menu_id, text_id)) = smart_outcome.send_gossip_menu {
+            let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+                player.set_interaction_source_like_cpp(guid);
+            });
+            let resolved_text_id = if text_id != 0 { text_id as i32 } else { 1 };
+            host.send_packet(&GossipMessage::empty(
+                guid,
+                menu_id as i32,
+                resolved_text_id,
+            ));
+        }
+        return;
+    }
+
     if (access.npc_flags & NPCFlags1::GOSSIP.bits()) != 0
         && let Some(msg) = host
             .build_gossip_menu(access.entry, access.npc_flags, guid)

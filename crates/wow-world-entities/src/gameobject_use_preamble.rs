@@ -78,11 +78,36 @@ pub fn apply_represented_gameobject_player_use_preamble_like_cpp<H: WorldEntitie
             },
         );
 
-    let handled = host
-        .world_entities()
-        .represented_gameobject_use_state_like_cpp(gameobject_guid)
-        .map(|state| state.gossip_hello_ai_returns_true)
-        .unwrap_or(false);
+    let smart_outcome = wow_world_core::session::dispatch_gossip_hello_smart_ai_hook_like_cpp(
+        host.core(),
+        gameobject_guid,
+        false,
+    );
+    if smart_outcome.close_gossip {
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            player.reset_interaction_data_like_cpp();
+        });
+        host.send_packet(&wow_packet::packets::gossip::GossipComplete {
+            suppress_sound: false,
+        });
+    }
+    if let Some((menu_id, text_id)) = smart_outcome.send_gossip_menu {
+        let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+            player.set_interaction_source_like_cpp(gameobject_guid);
+        });
+        let resolved_text_id = if text_id != 0 { text_id as i32 } else { 1 };
+        host.send_packet(&wow_packet::packets::gossip::GossipMessage::empty(
+            gameobject_guid,
+            menu_id as i32,
+            resolved_text_id,
+        ));
+    }
+    let handled = smart_outcome.gossip_return
+        || host
+            .world_entities()
+            .represented_gameobject_use_state_like_cpp(gameobject_guid)
+            .map(|state| state.gossip_hello_ai_returns_true)
+            .unwrap_or(false);
     host.world_entities_mut()
         .record_represented_gameobject_use_effect_like_cpp(
             RepresentedGameObjectUseEffect::GossipHelloAi {
