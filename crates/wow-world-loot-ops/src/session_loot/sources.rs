@@ -20,6 +20,7 @@ mod gameobject_authority;
 mod insignia;
 mod open_item;
 mod open_item_conditions;
+mod profession;
 
 pub use creature::*;
 pub use creature_conditions::*;
@@ -28,6 +29,7 @@ pub use gameobject_authority::*;
 pub use insignia::*;
 pub use open_item::*;
 pub(crate) use open_item_conditions::*;
+pub use profession::*;
 
 async fn open_represented_gameobject_personal_loot_like_cpp<H: LootSessionHostLikeCpp>(
     host: &mut H,

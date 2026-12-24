@@ -368,6 +368,22 @@ pub use creature_canonical_adapter::{
 };
 
 pub mod player_binding;
+pub mod profession_skills;
+pub use profession_skills::{
+    BONUS_SKILL_LEVELS_LIKE_CPP, LOCK_KEY_ITEM_LIKE_CPP, LOCK_KEY_SKILL_LIKE_CPP,
+    LOCK_KEY_SPELL_LIKE_CPP, LOCKTYPE_LOCKPICKING_LIKE_CPP, OpenLockCheckLikeCpp,
+    SKILL_ARCHAEOLOGY_LIKE_CPP, SKILL_CLASSIC_HERBALISM_LIKE_CPP, SKILL_CLASSIC_MINING_LIKE_CPP,
+    SKILL_ENGINEERING_LIKE_CPP, SKILL_FISHING_SKILL_LIKE_CPP, SKILL_HERBALISM_LIKE_CPP,
+    SKILL_INSCRIPTION_LIKE_CPP, SKILL_JEWELCRAFTING_LIKE_CPP, SKILL_LOCKPICKING_LIKE_CPP,
+    SKILL_LOGGING_LIKE_CPP, SKILL_MINING_LIKE_CPP, SKILL_NORTHREND_HERBALISM_LIKE_CPP,
+    SKILL_NORTHREND_MINING_LIKE_CPP, SKILL_OUTLAND_HERBALISM_LIKE_CPP,
+    SKILL_OUTLAND_MINING_LIKE_CPP, SKILL_SKINNING_LIKE_CPP, SPELL_ATTR1_NO_SKILL_INCREASE_LIKE_CPP,
+    SkillUpConfigLikeCpp, can_open_lock_like_cpp, clear_fishing_steps_for_player_like_cpp,
+    clear_gameobject_skillups_like_cpp, compute_gather_skill_chance_like_cpp,
+    fishing_steps_needed_to_level_up_like_cpp, gameobject_skillup_recorded_like_cpp,
+    record_gameobject_skillup_like_cpp, skill_by_lock_type_like_cpp, skill_gain_chance_like_cpp,
+    skinning_required_skill_343_like_cpp,
+};
 pub mod player_choice;
 pub use player_choice::{
     PlayerChoiceRegistryLikeCpp, PlayerChoiceResponseCallbackLikeCpp,

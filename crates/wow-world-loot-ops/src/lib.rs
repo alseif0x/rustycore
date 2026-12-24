@@ -57,7 +57,7 @@ pub use session_loot::{
     apply_pending_durable_item_loot_completions_with_generator_like_cpp,
     apply_pending_durable_item_loot_completions_with_objective_drain_like_cpp,
     creature_loot_release_values_for_viewer_like_cpp, deliver_insignia_corpse_loot_like_cpp,
-    destroy_fully_looted_direct_item,
+    deliver_profession_loot_signal_like_cpp, destroy_fully_looted_direct_item,
     ensure_represented_creature_kill_loot_like_cpp,
     evaluate_creature_loot_condition_for_player_like_cpp_representable,
     generate_loot_store_random_properties_with_rng_like_cpp,

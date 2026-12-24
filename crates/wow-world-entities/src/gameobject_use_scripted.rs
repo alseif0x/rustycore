@@ -369,6 +369,7 @@ pub fn use_represented_gameobject_fishing_node_like_cpp<H: WorldEntitiesHostLike
                     },
                 );
             if let Some(area_fishing_level) = area_fishing_level {
+                let _ = host.hub_ref().update_fishing_skill_like_cpp(0);
                 host.world_entities_mut()
                     .record_represented_gameobject_use_effect_like_cpp(
                         RepresentedGameObjectUseEffect::FishingSkillUpdated {

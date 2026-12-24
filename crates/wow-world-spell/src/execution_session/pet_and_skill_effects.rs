@@ -22,6 +22,9 @@ use wow_entities::{Creature, Pet, Player, PlayerSkillLoadState, PlayerSkillRecor
 use wow_packet::packets::spell::SpellTargetData;
 
 use super::SpellExecutionHostLikeCpp;
+use super::profession_loot_signals::{
+    PendingProfessionLootSignalLikeCpp, push_pending_profession_loot_signal_like_cpp,
+};
 use super::wotlk_effects::count_pct_from_max_health_like_cpp;
 
 /// Returns whether `effect` is handled by the Wave P2.21 pet/gathering/skill dispatcher.
@@ -60,6 +63,7 @@ pub(crate) const fn feed_pet_benefit_pct_like_cpp(
 
 /// C++ `Spell::EffectSkinning` required skinning skill value formula
 /// (`SpellEffects.cpp:3821-3832`).
+#[cfg(test)]
 #[must_use]
 pub(crate) const fn skinning_required_skill_like_cpp(creature_level: i32) -> u16 {
     let req = if creature_level <= 10 {
@@ -156,12 +160,16 @@ pub(crate) fn skin_creature_entity_like_cpp(creature: &mut Creature) -> bool {
     }
     unit.set_unit_flags_like_cpp(flags - UnitFlags::SKINNABLE);
     unit.set_unit_flags3_like_cpp(flags3 | UnitFlags3::ALREADY_SKINNED);
+    unit.world_mut()
+        .object_mut()
+        .set_dynamic_flag(wow_constants::unit::UnitDynFlags::Lootable as u32);
     true
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
+    spell_id: i32,
     effect: u32,
     base_points: i32,
     misc_value_1: i32,
@@ -319,18 +327,34 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
             if caster_guid != player_guid || !target_guid.is_creature() {
                 return;
             }
-            let (skinned, req_skill) = host
-                .core_mut()
-                .mutate_world_creature(target_guid, |creature| {
-                    let req = skinning_required_skill_like_cpp(creature.unit().data().level);
-                    (skin_creature_entity_like_cpp(creature), req)
-                })
-                .unwrap_or((false, 0));
+            let skin_outcome = host.core_mut().mutate_world_creature(target_guid, |creature| {
+                let level = creature.unit().data().level;
+                let entry = creature.unit().world().object().entry();
+                let skinned = skin_creature_entity_like_cpp(creature);
+                (skinned, entry, level)
+            });
+            if let Some((true, creature_entry, creature_level)) = skin_outcome {
+                let is_elite = host
+                    .hub_ref()
+                    .catalogs
+                    .creature_template_lifecycle_store_like_cpp()
+                    .and_then(|store| store.get(creature_entry))
+                    .is_some_and(|tpl| matches!(tpl.classification, 1 | 2 | 4));
+                push_pending_profession_loot_signal_like_cpp(
+                    player_guid,
+                    PendingProfessionLootSignalLikeCpp::Skinning {
+                        creature_guid: target_guid,
+                        creature_entry,
+                        creature_level,
+                        is_elite,
+                        spell_id,
+                    },
+                );
+            }
             debug!(
                 account = host.core().account_id,
                 target = %target_guid,
-                skinned,
-                req_skill,
+                ?skin_outcome,
                 "EffectSkinning processed"
             );
         }
@@ -338,14 +362,29 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
             if caster_guid != player_guid || !target_guid.is_creature() {
                 return;
             }
-            let alive = host
+            let pp_info = host
                 .core()
-                .with_represented_creature_like_cpp(target_guid, |c| c.is_alive())
-                .unwrap_or(false);
+                .with_represented_creature_like_cpp(target_guid, |c| {
+                    (
+                        c.is_alive(),
+                        c.unit().world().object().entry(),
+                        c.unit().data().level,
+                    )
+                });
+            if let Some((true, creature_entry, creature_level)) = pp_info {
+                push_pending_profession_loot_signal_like_cpp(
+                    player_guid,
+                    PendingProfessionLootSignalLikeCpp::Pickpocket {
+                        creature_guid: target_guid,
+                        creature_entry,
+                        creature_level,
+                    },
+                );
+            }
             debug!(
                 account = host.core().account_id,
                 target = %target_guid,
-                alive,
+                ?pp_info,
                 "EffectPickPocket processed"
             );
         }
