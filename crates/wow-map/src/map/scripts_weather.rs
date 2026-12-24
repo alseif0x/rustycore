@@ -190,11 +190,11 @@ where
         true
     }
 
-    /// C++ `Map::SetZoneWeather` (`Map.cpp:3912`): records zone dynamic weather state.
+    /// C++ `Map::SetZoneWeather` (`Map.cpp:3927-3944`); packet fanout is caller-owned.
     pub fn set_zone_weather_like_cpp(&mut self, zone_id: u32, weather_id: u32, intensity: f32) {
         let info = self.zone_dynamic_info_like_cpp.entry(zone_id).or_default();
-        info.weather_id = weather_id;
-        info.intensity = intensity;
+        (info.weather_id, info.intensity, info.pending_script_weather_broadcast) =
+            (weather_id, intensity, Some((weather_id, intensity)));
     }
 
     /// C++ `Map::SetZoneOverrideLight` (`Map.cpp:3946-3962`); packet fanout is caller-owned.
@@ -234,6 +234,7 @@ where
             return summary;
         }
 
+        let now_unix_secs = crate::weather::current_unix_secs_like_cpp();
         summary.zones_seen = self.zone_dynamic_info_like_cpp.len();
         for zone_info in self.zone_dynamic_info_like_cpp.values_mut() {
             let Some(default_weather) = zone_info.default_weather.as_mut() else {
@@ -242,7 +243,7 @@ where
             };
             summary.default_weather_updated += 1;
             summary.weather_update_call_diff_ms = Some(interval_ms);
-            if !default_weather.update_like_cpp(interval_ms) {
+            if !default_weather.update_like_cpp(interval_ms, now_unix_secs) {
                 zone_info.default_weather = None;
                 summary.default_weather_removed += 1;
             }

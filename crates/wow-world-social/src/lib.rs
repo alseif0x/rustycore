@@ -15,6 +15,7 @@ mod chat_handlers;
 mod contracts;
 mod duel;
 mod duel_publication;
+mod gm_weather_command;
 mod group;
 pub mod group_fanout;
 mod group_handlers;

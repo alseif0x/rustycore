@@ -313,6 +313,11 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         registry,
         phases.admitted_diff_ms,
     );
+    delivered += crate::weather_broadcast::drain_and_broadcast_zone_weather_updates_like_cpp(
+        manager,
+        registry,
+        catalogs.spell_store.as_deref(),
+    );
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);
         let despawn_delivered =

@@ -858,6 +858,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             self.send_gm_silence_notification_like_cpp();
             return;
         }
+        if crate::gm_weather_command::try_handle_gm_wchange_command_like_cpp(
+            &self.hub.shared(),
+            &msg.text,
+        ) {
+            return;
+        }
         if matches!(msg_type, ChatMsg::Say | ChatMsg::Yell)
             && self.hub.shared().resolved_player_is_alive_like_cpp() != Some(true)
         {

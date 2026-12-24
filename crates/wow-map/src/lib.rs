@@ -14,6 +14,7 @@ pub mod pool;
 pub mod spawn;
 pub mod terrain;
 pub mod vmap;
+pub mod weather;
 mod zone_dynamic_info;
 
 use std::fmt;
@@ -103,6 +104,22 @@ pub use vmap::{
     StaticVMapLineOfSightProvider, StaticVMapManager, VMAP_DISABLE_AREAFLAG, VMAP_DISABLE_HEIGHT,
     VMAP_DISABLE_LIQUIDSTATUS, VMAP_DISABLE_LOS, VMAP_MAGIC, VMapLineOfSightEndpoint,
     VMapLineOfSightQuery, VMapPosition, WorldModel,
+};
+
+pub use weather::{
+    DEFAULT_CHANGE_WEATHER_INTERVAL_MS_LIKE_CPP, PendingZoneWeatherBroadcastLikeCpp,
+    WEATHER_SEASONS_LIKE_CPP, WEATHER_STATE_BLACKRAIN_LIKE_CPP, WEATHER_STATE_FINE_LIKE_CPP,
+    WEATHER_STATE_HEAVY_RAIN_LIKE_CPP, WEATHER_STATE_HEAVY_SANDSTORM_LIKE_CPP,
+    WEATHER_STATE_HEAVY_SNOW_LIKE_CPP, WEATHER_STATE_LIGHT_RAIN_LIKE_CPP,
+    WEATHER_STATE_LIGHT_SANDSTORM_LIKE_CPP, WEATHER_STATE_LIGHT_SNOW_LIKE_CPP,
+    WEATHER_STATE_MEDIUM_RAIN_LIKE_CPP, WEATHER_STATE_MEDIUM_SANDSTORM_LIKE_CPP,
+    WEATHER_STATE_MEDIUM_SNOW_LIKE_CPP, WEATHER_STATE_THUNDERS_LIKE_CPP,
+    WeatherRuntimeConfigLikeCpp, WeatherSeasonChancesLikeCpp, WeatherTypeLikeCpp,
+    WeatherZoneDataLikeCpp, ZoneWeatherStateMachineLikeCpp, clamp_weather_intensity_like_cpp,
+    global_weather_config_like_cpp, global_weather_data_for_zone_like_cpp,
+    install_global_weather_data_like_cpp, remove_global_weather_zone_like_cpp,
+    set_global_weather_config_like_cpp, upsert_global_weather_zone_like_cpp,
+    weather_season_for_unix_time_like_cpp, weather_state_for_type_and_intensity_like_cpp,
 };
 
 /// Key used by `MapManager` for world and instance map lookup.
