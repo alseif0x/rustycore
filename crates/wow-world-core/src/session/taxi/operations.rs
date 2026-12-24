@@ -547,7 +547,13 @@ impl crate::session::HubRef<'_> {
         {
             return None;
         }
-        self.player_moved_unit_guid_like_cpp()
+        // C++ `GetPlayer()->GetVehicleBase()` (`VehicleHandler.cpp:133`): a non-controlling
+        // passenger still rides `subsystems.vehicle.vehicle_guid` even when `unit_moved_by_me`
+        // is empty. Fall back to `player_moved_unit_guid_like_cpp()` for legacy fixture tests.
+        self.core
+            .with_owned_player_like_cpp(|player| player.unit().subsystems().vehicle.vehicle_guid)
+            .flatten()
+            .or_else(|| self.player_moved_unit_guid_like_cpp())
     }
 
     pub fn player_taxi_state_snapshot_like_cpp(&self) -> Option<wow_entities::PlayerTaxiState> {

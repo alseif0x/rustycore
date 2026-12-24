@@ -78,6 +78,10 @@ pub fn cleanup_shared_runtime_state<H: SessionLifecycleHostLikeCpp>(
     {
         return FinalizationOutcome::Unavailable;
     }
+    // C++ `Player::CleanupsBeforeDelete`: exit any ridden vehicle, eject passengers
+    // from an owned multi-passenger mount, and release active charm/possess control
+    // before leaving the player directory and canonical map.
+    wow_world_entities::cleanup_player_vehicles_and_charms_from_core_like_cpp(host.core());
     {
         let (state, hub) = host.split_lifecycle_ref();
         state.unregister_from_player_registry(hub)

@@ -150,6 +150,10 @@ impl SessionCore {
 }
 
 impl PlayerAuraRemovalAccessLikeCpp<'_> {
+    pub fn session_core_like_cpp(&self) -> &SessionCore {
+        self.core
+    }
+
     pub fn set_no_reagent_cost_mask_like_cpp(&self, mask: [u32; 4]) -> Option<()> {
         self.core.with_owned_player_mut_like_cpp(|player| {
             player.set_no_reagent_cost_mask_like_cpp(mask);

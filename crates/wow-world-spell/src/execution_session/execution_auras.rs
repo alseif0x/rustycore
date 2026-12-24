@@ -229,6 +229,13 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                 aura_caster_guid,
                 spell_info,
             );
+            super::execution_support::apply_vehicle_and_charm_aura_side_effects_like_cpp(
+                host,
+                spell_info,
+                aura_caster_guid,
+                if target_guid.is_pet() { target_guid } else { player_guid },
+                combined_effect_mask,
+            );
             return Ok(());
         }
         for effect in spell_info.effects().iter().filter(|effect| {
@@ -309,6 +316,9 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                     dr_group,
                 );
                 crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
+                super::execution_support::apply_vehicle_and_charm_aura_side_effects_like_cpp(
+                    host, spell_info, aura_caster_guid, target_guid, effect_mask,
+                );
                 continue;
             }
             if effect.is_mounted_aura_like_cpp() {
@@ -685,6 +695,18 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                         );
                         crate::sync_player_cc_unit_flags_like_cpp(host);
                     }
+                    let side_effect_target = if target_guid.is_pet() {
+                        target_guid
+                    } else {
+                        effective_target
+                    };
+                    super::execution_support::apply_vehicle_and_charm_aura_side_effects_like_cpp(
+                        host,
+                        spell_info,
+                        aura_caster_guid,
+                        side_effect_target,
+                        combined_effect_mask,
+                    );
                     generic_player_aura_applied = true;
                 }
             } else {
@@ -963,6 +985,9 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
             );
             crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, target_guid, dr_group);
         }
+        super::execution_support::apply_vehicle_and_charm_aura_side_effects_like_cpp(
+            host, spell_info, aura_caster_guid, target_guid, effect_mask,
+        );
     }
     Ok(())
 }

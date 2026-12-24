@@ -499,6 +499,83 @@ pub fn validate_server_normal_spell_execution_availability_like_cpp<
     )
 }
 
+/// Dispatch live vehicle boarding (`SPELL_AURA_CONTROL_VEHICLE = 236`) and
+/// Mind Control / Possess / Charm (`MOD_POSSESS = 2`, `MOD_CHARM = 6`,
+/// `AOE_CHARM = 177`, `MOD_POSSESS_PET = 378`) side effects after a spell aura
+/// application (`SpellAuraEffects.cpp:3010-3154`).
+pub(super) fn apply_vehicle_and_charm_aura_side_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &H,
+    spell_info: &wow_data::SpellInfo,
+    aura_caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    effect_mask: u32,
+) {
+    use wow_data::spell::{aura_types, spell_effect_types};
+
+    let hub = host.hub_ref();
+    let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
+    let vehicle_store = hub.catalogs.vehicle_store.as_deref();
+    let vehicle_seat_store = hub.catalogs.vehicle_seat_store.as_deref();
+
+    for effect in spell_info.effects() {
+        if effect.effect != spell_effect_types::SPELL_EFFECT_APPLY_AURA {
+            continue;
+        }
+        let Some(bit) = 1u32.checked_shl(effect.effect_index) else {
+            continue;
+        };
+        if effect_mask & bit == 0 {
+            continue;
+        }
+        match effect.effect_aura {
+            aura_types::SPELL_AURA_CONTROL_VEHICLE => {
+                // C++ `HandleAuraControlVehicle` (`SpellAuraEffects.cpp:3129`):
+                // `caster->_EnterVehicle(target->GetVehicleKit(), GetAmount() - 1, aurApp)`.
+                let seat_id = (effect.effect_base_points - 1).clamp(-1, 7) as i8;
+                let _ = wow_world_entities::enter_vehicle_from_core_like_cpp(
+                    host.core(),
+                    spell_store,
+                    vehicle_store,
+                    vehicle_seat_store,
+                    aura_caster_guid,
+                    target_guid,
+                    seat_id,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_POSSESS
+            | aura_types::SPELL_AURA_MOD_CHARM
+            | aura_types::SPELL_AURA_AOE_CHARM => {
+                let _ = wow_world_entities::apply_charm_or_possess_aura_from_core_like_cpp(
+                    host.core(),
+                    spell_store,
+                    effect.effect_aura,
+                    aura_caster_guid,
+                    target_guid,
+                );
+            }
+            aura_types::SPELL_AURA_MOD_POSSESS_PET => {
+                let pet_target = if target_guid.is_pet() {
+                    target_guid
+                } else {
+                    host.core()
+                        .with_owned_player_like_cpp(|p| p.unit().subsystems().control.pet_guid())
+                        .unwrap_or(ObjectGuid::EMPTY)
+                };
+                if !pet_target.is_empty() {
+                    let _ = wow_world_entities::apply_charm_or_possess_aura_from_core_like_cpp(
+                        host.core(),
+                        spell_store,
+                        effect.effect_aura,
+                        aura_caster_guid,
+                        pet_target,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "../../unit_tests/execution_session/execution_support.rs"]
 mod tests;

@@ -314,20 +314,19 @@ where
         }
         Ok(())
     };
-    // These nonempty participants still require their own native cleanup
-    // owners. Refuse before changing the admitted Player's native fields.
+    // Non-pet totems and non-pet/non-charmed controlled units still require their
+    // own native cleanup owners. Vehicles, owned multi-passenger kits, and active
+    // charms/possesses are cleaned up directly below before pet removal.
     host.core()
         .with_owned_player_like_cpp(|player| {
             let subsystems = player.unit().subsystems();
             let pet = player.gameplay_state().pet_guid;
-            if subsystems.vehicle.vehicle_guid.is_some()
-                || subsystems.vehicle.kit.is_some()
-                || subsystems.control.charmed_guid.is_some()
-                || subsystems
-                    .control
-                    .controlled_guids
-                    .iter()
-                    .any(|guid| Some(*guid) != pet)
+            let charmed = subsystems.control.charmed_guid;
+            if subsystems
+                .control
+                .controlled_guids
+                .iter()
+                .any(|guid| Some(*guid) != pet && Some(*guid) != charmed)
                 || subsystems
                     .control
                     .summon_slots
@@ -405,6 +404,10 @@ where
             player.clear_resurrection_request_like_cpp();
         })
         .ok_or("Native death Player disappeared before pet removal")?;
+    // C++ `Unit::setDeathState(JUST_DIED)` / `Player::KillPlayer`: exit any ridden
+    // vehicle, uninstall owned multi-passenger mount kits, and release active
+    // charm/possess control before pet removal.
+    wow_world_entities::cleanup_player_vehicles_and_charms_from_core_like_cpp(host.core());
     crate::remove_pet_not_in_slot_like_cpp(host, catalogs).await?;
     validate_owner(host)?;
     if host.core().with_owned_player_like_cpp(|player| {

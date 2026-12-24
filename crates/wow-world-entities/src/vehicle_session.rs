@@ -124,6 +124,15 @@ pub fn represented_move_dismiss_vehicle_like_cpp<H: VehicleSessionHostLikeCpp>(
             });
     }
 
+    if let Some(player_guid) = host.player_guid() {
+        let _ = crate::vehicle_runtime::exit_vehicle_from_core_like_cpp(
+            host.core(),
+            player_guid,
+            false,
+            Some(status.position),
+        );
+    }
+
     if !host
         .hub_mut()
         .set_player_vehicle_seat_state_like_cpp(None, None)
@@ -227,6 +236,16 @@ pub(crate) fn record_represented_vehicle_seat_action_like_cpp<H: VehicleSessionH
 ) -> bool {
     match action {
         VehicleHandlerAction::ChangeSeat { seat_id, next } => {
+            if let Some(player_guid) = host.player_guid() {
+                let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
+                let _ = crate::vehicle_runtime::change_vehicle_seat_from_core_like_cpp(
+                    host.core(),
+                    spell_store,
+                    player_guid,
+                    seat_id,
+                    next,
+                );
+            }
             #[cfg(any(test, feature = "test-fixtures"))]
             if let Some(fixtures) = host.test_fixtures_like_cpp() {
                 fixtures
@@ -234,11 +253,19 @@ pub(crate) fn record_represented_vehicle_seat_action_like_cpp<H: VehicleSessionH
                     .represented_vehicle_seat_change_requests_like_cpp
                     .push(RepresentedVehicleSeatChangeRequestLikeCpp { seat_id, next });
             }
-            #[cfg(not(any(test, feature = "test-fixtures")))]
-            let _ = (seat_id, next);
             true
         }
         VehicleHandlerAction::ValidateMovementAndChangeSeat { next } => {
+            if let Some(player_guid) = host.player_guid() {
+                let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
+                let _ = crate::vehicle_runtime::change_vehicle_seat_from_core_like_cpp(
+                    host.core(),
+                    spell_store,
+                    player_guid,
+                    -1,
+                    next,
+                );
+            }
             #[cfg(any(test, feature = "test-fixtures"))]
             if let Some(fixtures) = host.test_fixtures_like_cpp() {
                 fixtures
@@ -246,8 +273,6 @@ pub(crate) fn record_represented_vehicle_seat_action_like_cpp<H: VehicleSessionH
                     .represented_vehicle_seat_change_requests_like_cpp
                     .push(RepresentedVehicleSeatChangeRequestLikeCpp { seat_id: -1, next });
             }
-            #[cfg(not(any(test, feature = "test-fixtures")))]
-            let _ = next;
             true
         }
         VehicleHandlerAction::HandleSpellClick { vehicle, seat_id } => {
@@ -255,6 +280,18 @@ pub(crate) fn record_represented_vehicle_seat_action_like_cpp<H: VehicleSessionH
                 host.represented_handle_spell_click_plan_with_seat_like_cpp(vehicle, Some(seat_id));
             if plan.casts.is_empty() {
                 return false;
+            }
+            if let Some(player_guid) = host.player_guid() {
+                let hub = host.hub_ref();
+                let _ = crate::vehicle_runtime::enter_vehicle_from_core_like_cpp(
+                    host.core(),
+                    hub.catalogs.spell_store().map(AsRef::as_ref),
+                    hub.catalogs.vehicle_store.as_deref(),
+                    hub.catalogs.vehicle_seat_store.as_deref(),
+                    player_guid,
+                    vehicle,
+                    seat_id,
+                );
             }
             #[cfg(any(test, feature = "test-fixtures"))]
             if let Some(fixtures) = host.test_fixtures_like_cpp() {
@@ -326,6 +363,18 @@ pub fn represented_ride_vehicle_interact_like_cpp<H: VehicleSessionHostLikeCpp>(
     );
     match action {
         VehicleHandlerAction::EnterVehicle { vehicle } => {
+            {
+                let hub = host.hub_ref();
+                let _ = crate::vehicle_runtime::enter_vehicle_from_core_like_cpp(
+                    host.core(),
+                    hub.catalogs.spell_store().map(AsRef::as_ref),
+                    hub.catalogs.vehicle_store.as_deref(),
+                    hub.catalogs.vehicle_seat_store.as_deref(),
+                    player_guid,
+                    vehicle,
+                    -1,
+                );
+            }
             #[cfg(any(test, feature = "test-fixtures"))]
             if let Some(fixtures) = host.test_fixtures_like_cpp() {
                 fixtures
@@ -335,8 +384,6 @@ pub fn represented_ride_vehicle_interact_like_cpp<H: VehicleSessionHostLikeCpp>(
                         vehicle_guid: vehicle,
                     });
             }
-            #[cfg(not(any(test, feature = "test-fixtures")))]
-            let _ = vehicle;
             true
         }
         _ => false,

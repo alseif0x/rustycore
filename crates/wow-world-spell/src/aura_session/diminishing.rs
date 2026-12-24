@@ -527,6 +527,55 @@ pub fn on_creature_auras_expired_like_cpp<H: SpellExecutionHostLikeCpp>(
                             .apply_diminishing_aura(info.group, false, now_ms);
                     });
             }
+            let has_charm_effect = spell_info.effects().iter().any(|eff| {
+                matches!(
+                    eff.effect_aura,
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_POSSESS
+                        | wow_data::spell::aura_types::SPELL_AURA_MOD_CHARM
+                        | wow_data::spell::aura_types::SPELL_AURA_AOE_CHARM
+                        | wow_data::spell::aura_types::SPELL_AURA_MOD_POSSESS_PET
+                )
+            });
+            if has_charm_effect {
+                let _ = wow_world_entities::remove_charm_or_possess_aura_from_core_like_cpp(
+                    host.core(),
+                    creature_guid,
+                    None,
+                );
+            }
+            let has_control_vehicle = spell_info.effects().iter().any(|eff| {
+                eff.effect_aura == wow_data::spell::aura_types::SPELL_AURA_CONTROL_VEHICLE
+            });
+            if has_control_vehicle {
+                let passengers: Vec<ObjectGuid> = host
+                    .core()
+                    .read_world_creature_like_cpp(creature_guid, |creature| {
+                        creature
+                            .unit()
+                            .subsystems()
+                            .vehicle
+                            .kit
+                            .as_ref()
+                            .and_then(|k| k.vehicle.as_ref())
+                            .map_or_else(Vec::new, |v| {
+                                v.seats()
+                                    .values()
+                                    .filter_map(|s| {
+                                        (!s.passenger.is_empty()).then_some(s.passenger.guid)
+                                    })
+                                    .collect()
+                            })
+                    })
+                    .unwrap_or_default();
+                for passenger in passengers {
+                    let _ = wow_world_entities::exit_vehicle_from_core_like_cpp(
+                        host.core(),
+                        passenger,
+                        false,
+                        None,
+                    );
+                }
+            }
         }
     }
     for creature_guid in touched_creatures {

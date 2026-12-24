@@ -4,6 +4,7 @@ pub(crate) const PLAYER_LOCAL_FLAG_RELEASE_TIMER: u32 = 0x0000_0008;
 
 mod aggro;
 mod catalogs;
+pub mod charm_possess_runtime;
 mod combat_handlers;
 mod combat_session;
 mod contracts;
@@ -75,6 +76,7 @@ mod teleport_session;
 pub mod threat_sync;
 mod travel_handlers;
 mod vehicle_handlers;
+pub mod vehicle_runtime;
 #[cfg(test)]
 #[path = "../unit_tests/creature_incarnation_tests.rs"]
 mod creature_incarnation_tests;
@@ -348,5 +350,22 @@ pub use threat_sync::{
     on_player_redirect_aura_removed_like_cpp, on_unit_redirect_aura_removed_like_cpp,
     register_redirect_threat_on_map_like_cpp,
     serialize_pending_threat_sync_packets_like_cpp, unregister_redirect_threat_on_map_like_cpp,
+};
+pub use charm_possess_runtime::{
+    CharmTransitionOutcomeLikeCpp, PendingControlPacketLikeCpp,
+    apply_charm_or_possess_aura_from_core_like_cpp, build_remove_control_bar_packet_like_cpp,
+    build_vehicle_spell_bar_packet_like_cpp, deliver_charm_transition_packets_from_core_like_cpp,
+    execute_controlled_creature_spell_cast_from_core_like_cpp,
+    remove_charm_or_possess_aura_from_core_like_cpp, remove_charmed_by_on_map_like_cpp,
+    set_charmed_by_on_map_like_cpp,
+};
+pub use vehicle_runtime::{
+    change_vehicle_seat_from_core_like_cpp, change_vehicle_seat_on_map_like_cpp,
+    cleanup_player_vehicles_and_charms_from_core_like_cpp, eject_passenger_from_core_like_cpp,
+    eject_passenger_on_map_like_cpp, ensure_creature_vehicle_kit_on_map_like_cpp,
+    enter_vehicle_from_core_like_cpp, enter_vehicle_on_map_like_cpp,
+    exit_vehicle_from_core_like_cpp, exit_vehicle_on_map_like_cpp,
+    pack_vehicle_seat_flags_like_cpp, uninstall_vehicle_and_eject_all_from_core_like_cpp,
+    uninstall_vehicle_and_eject_all_on_map_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

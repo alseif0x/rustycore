@@ -389,3 +389,39 @@ impl ClientPacket for MoveInitActiveMoverComplete {
         Ok(Self { ticks })
     }
 }
+
+/// C++ `WorldPackets::Movement::ControlUpdate` (`SMSG_CONTROL_UPDATE = 0x2647`,
+/// `CONNECTION_TYPE_REALM`, `MovementPackets.cpp:978-985`, `Opcodes.cpp:1301`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ControlUpdate {
+    pub guid: ObjectGuid,
+    pub on: bool,
+}
+
+impl ServerPacket for ControlUpdate {
+    const OPCODE: ServerOpcodes = ServerOpcodes::ControlUpdate;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.guid);
+        pkt.write_bit(self.on);
+        pkt.flush_bits();
+    }
+}
+
+#[cfg(test)]
+mod control_update_tests {
+    use super::*;
+
+    #[test]
+    fn control_update_packet_matches_cpp_343_wire_layout() {
+        let guid = ObjectGuid::create_creature_like_cpp(1, 0, 55_001, 9);
+        for on in [true, false] {
+            let bytes = ControlUpdate { guid, on }.to_bytes();
+            let mut pkt = WorldPacket::from_bytes(&bytes);
+            assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::ControlUpdate as u16);
+            assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+            assert_eq!(pkt.read_bit().unwrap(), on);
+            assert_eq!(pkt.remaining(), 0);
+        }
+    }
+}
