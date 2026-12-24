@@ -5,10 +5,13 @@
 
 //! Map-owned represented subset of C++ `ZoneDynamicInfo` (`Map.h`, `Map.cpp:72-73, 3912-3962`).
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use crate::weather::{WeatherZoneDataLikeCpp, ZoneWeatherStateMachineLikeCpp};
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RepresentedZoneDefaultWeatherLikeCpp {
     update_call_diffs_ms: Vec<u32>,
     next_update_returns_alive: bool,
+    pub state_machine: Option<ZoneWeatherStateMachineLikeCpp>,
 }
 
 impl Default for RepresentedZoneDefaultWeatherLikeCpp {
@@ -16,6 +19,7 @@ impl Default for RepresentedZoneDefaultWeatherLikeCpp {
         Self {
             update_call_diffs_ms: Vec::new(),
             next_update_returns_alive: true,
+            state_machine: None,
         }
     }
 }
@@ -23,6 +27,22 @@ impl Default for RepresentedZoneDefaultWeatherLikeCpp {
 impl RepresentedZoneDefaultWeatherLikeCpp {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn with_zone_data_like_cpp(
+        zone_id: u32,
+        chances: WeatherZoneDataLikeCpp,
+        change_interval_ms: u32,
+    ) -> Self {
+        Self {
+            update_call_diffs_ms: Vec::new(),
+            next_update_returns_alive: true,
+            state_machine: Some(ZoneWeatherStateMachineLikeCpp::new_like_cpp(
+                zone_id,
+                chances,
+                change_interval_ms,
+            )),
+        }
     }
 
     pub fn update_call_diffs_ms(&self) -> &[u32] {
@@ -37,10 +57,19 @@ impl RepresentedZoneDefaultWeatherLikeCpp {
         self.next_update_returns_alive = alive;
     }
 
-    pub(crate) fn update_like_cpp(&mut self, diff_ms: u32) -> bool {
+    pub fn weather_state_and_intensity_like_cpp(&self) -> Option<(u32, f32)> {
+        self.state_machine
+            .as_ref()
+            .map(|sm| (sm.weather_state_like_cpp(), sm.intensity))
+    }
+
+    pub(crate) fn update_like_cpp(&mut self, diff_ms: u32, unix_secs: i64) -> bool {
         self.update_call_diffs_ms.push(diff_ms);
         let alive = self.next_update_returns_alive;
         self.next_update_returns_alive = true;
+        if alive && let Some(sm) = self.state_machine.as_mut() {
+            sm.update_like_cpp(diff_ms, unix_secs);
+        }
         alive
     }
 }
@@ -53,16 +82,13 @@ pub struct RepresentedLightOverrideLikeCpp {
     pub transition_milliseconds: u32,
 }
 
-/// Represented durable subset of C++ `ZoneDynamicInfo` (`Map.cpp:72-73`).
-///
-/// `DefaultWeather` is map-owned and optional like the C++ unique pointer. This
-/// does not represent WeatherMgr creation, DB weather data, player counts,
-/// packet fanout, script callbacks, regeneration, or zone messaging.
+/// Map-owned C++ `ZoneDynamicInfo` (`Map.h`, `Map.cpp:72-73, 3851-3962`).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RepresentedZoneDynamicInfoLikeCpp {
     pub default_weather: Option<RepresentedZoneDefaultWeatherLikeCpp>,
     pub weather_id: u32,
     pub intensity: f32,
+    pub pending_script_weather_broadcast: Option<(u32, f32)>,
     pub light_overrides: Vec<RepresentedLightOverrideLikeCpp>,
 }
 

@@ -341,16 +341,15 @@ impl crate::session::HubRef<'_> {
             return false;
         }
 
+        let now_secs = crate::session::connection_identity::unix_now() as i64;
         let weather_state = (|| {
             let key = self.core.current_canonical_player_map_key_like_cpp()?;
-            let manager = self.core.canonical_map_manager.as_ref()?.lock().ok()?;
-            let map = manager.find_map(key.map_id, key.instance_id)?.map();
-            let info = map.represented_zone_dynamic_info_like_cpp(zone_id)?;
-            if info.weather_id != 0 {
-                Some((info.weather_id, info.intensity))
-            } else {
-                Some((wow_packet::packets::misc::WEATHER_STATE_FINE, 0.0))
-            }
+            let mut manager = self.core.canonical_map_manager.as_ref()?.lock().ok()?;
+            let map = manager.find_map_mut(key.map_id, key.instance_id)?.map_mut();
+            // C++ `Player::UpdateZone` -> `Map::GetOrGenerateZoneDefaultWeather(zoneId)`
+            // lazily creates and initializes `DefaultWeather` when `game_weather` data exists.
+            let _ = map.get_or_generate_zone_default_weather_like_cpp(zone_id, now_secs);
+            map.effective_zone_weather_like_cpp(zone_id)
         })();
 
         let Some((weather_id, intensity)) = weather_state else {
@@ -358,6 +357,110 @@ impl crate::session::HubRef<'_> {
         };
         let pkt = wow_packet::packets::misc::Weather::new(weather_id, intensity, false);
         self.core.packet_publication_access_like_cpp().send_packet(&pkt)
+    }
+
+    /// C++ `misc_commandscript::HandleChangeWeather` (`cs_misc.cpp:1535-1559`):
+    /// validates `ActivateWeather`, resolves the player's current map/zone, updates
+    /// `DefaultWeather` via `Weather::SetWeather(type, intensity)`, and snapshots
+    /// eligible recipients in that zone (skipping players carrying aura `331`) so the
+    /// caller can broadcast `SMSG_WEATHER` strictly outside the `MapManager` lock.
+    pub fn gm_set_current_zone_weather_like_cpp(
+        &self,
+        weather_type_id: u32,
+        intensity: f32,
+    ) -> Result<(u32, u32, f32, Vec<ObjectGuid>), &'static str> {
+        if !wow_map::global_weather_config_like_cpp().enabled {
+            return Err("Weather can't be changed for this zone.");
+        }
+        let Some(weather_type) = wow_map::WeatherTypeLikeCpp::from_u32(weather_type_id) else {
+            return Err("Invalid weather type. Use 0 (Fine), 1 (Rain), 2 (Snow), 3 (Storm), 86 (Thunders), or 90 (BlackRain).");
+        };
+        let Some(player_guid) = self.core.player_guid() else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        let Some(key) = self.core.current_canonical_player_map_key_like_cpp() else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        let Some(manager_arc) = self.core.canonical_map_manager.as_ref() else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        let now_secs = crate::session::connection_identity::unix_now() as i64;
+        let spell_store = self.catalogs.spell_store();
+        let difficulties = self.catalogs.difficulty_store().map(AsRef::as_ref);
+        let Ok(mut manager) = manager_arc.lock() else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        let Some(managed) = manager.find_map_mut(key.map_id, key.instance_id) else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        let map = managed.map_mut();
+        let zone_id = map
+            .get_typed_player(player_guid)
+            .map(|p| {
+                let local_zone = p.gameplay_state().world_local.zone_id_like_cpp();
+                if local_zone != 0 {
+                    local_zone
+                } else {
+                    p.unit().world().zone_id()
+                }
+            })
+            .unwrap_or(0);
+        if zone_id == 0 {
+            return Err("Weather can't be changed for this zone.");
+        }
+        let Some((weather_state, clamped_intensity)) =
+            map.set_zone_default_weather_like_cpp(zone_id, weather_type, intensity, now_secs)
+        else {
+            return Err("Weather can't be changed for this zone.");
+        };
+        // Consume the queued pending broadcast so the outer GM command delivers immediately
+        // without double-sending on the next map tick.
+        let _ = map.take_pending_weather_broadcasts_like_cpp();
+        let recipients: Vec<ObjectGuid> = map
+            .typed_combat_unit_guids_like_cpp()
+            .into_iter()
+            .filter(|guid| guid.is_player())
+            .filter(|&guid| {
+                let Some(p) = map.get_typed_player(guid) else {
+                    return false;
+                };
+                let p_zone = {
+                    let local_zone = p.gameplay_state().world_local.zone_id_like_cpp();
+                    if local_zone != 0 {
+                        local_zone
+                    } else {
+                        p.unit().world().zone_id()
+                    }
+                };
+                if p_zone != zone_id {
+                    return false;
+                }
+                let has_force = spell_store.is_some_and(|store| {
+                    p.unit()
+                        .subsystems()
+                        .auras
+                        .runtime_applications_like_cpp()
+                        .values()
+                        .any(|aura| {
+                            store
+                                .effects_for_difficulty_like_cpp(
+                                    aura.spell_id,
+                                    aura.difficulty_id,
+                                    difficulties,
+                                )
+                                .or_else(|| store.get(aura.spell_id).map(|info| info.effects()))
+                                .is_some_and(|effects| {
+                                    effects.iter().any(|eff| {
+                                        eff.effect_aura
+                                            == wow_data::spell::aura_types::SPELL_AURA_FORCE_WEATHER
+                                    })
+                                })
+                        })
+                });
+                !has_force
+            })
+            .collect();
+        Ok((zone_id, weather_state, clamped_intensity, recipients))
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

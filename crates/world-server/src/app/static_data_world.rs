@@ -362,36 +362,11 @@ pub(super) async fn load_like_cpp(
         &skills.curve_store,
     )
     .await?;
-    let quest_faction_reward_store = load_db2_plain!(
-        wow_data::progression_rewards::QuestFactionRewardStore,
-        d,
-        l,
-        "QuestFactionReward.db2"
-    );
-    let progression_faction_store = load_db2_plain!(
-        wow_data::progression_rewards::FactionStore,
-        d,
-        l,
-        "Faction.db2 progression store"
-    );
-    let faction_template_store = load_db2_plain!(
-        wow_data::progression_rewards::FactionTemplateStore,
-        d,
-        l,
-        "FactionTemplate.db2"
-    );
-    let friendship_rep_reaction_store = load_db2_plain!(
-        wow_data::progression_rewards::FriendshipRepReactionStore,
-        d,
-        l,
-        "FriendshipRepReaction.db2"
-    );
-    let paragon_reputation_store = load_db2_plain!(
-        wow_data::progression_rewards::ParagonReputationStore,
-        d,
-        l,
-        "ParagonReputation.db2"
-    );
+    let quest_faction_reward_store = load_db2_plain!(wow_data::progression_rewards::QuestFactionRewardStore, d, l, "QuestFactionReward.db2");
+    let progression_faction_store = load_db2_plain!(wow_data::progression_rewards::FactionStore, d, l, "Faction.db2 progression store");
+    let faction_template_store = load_db2_plain!(wow_data::progression_rewards::FactionTemplateStore, d, l, "FactionTemplate.db2");
+    let friendship_rep_reaction_store = load_db2_plain!(wow_data::progression_rewards::FriendshipRepReactionStore, d, l, "FriendshipRepReaction.db2");
+    let paragon_reputation_store = load_db2_plain!(wow_data::progression_rewards::ParagonReputationStore, d, l, "ParagonReputation.db2");
     let reputation_catalog_persistence =
         wow_database::MariaDbReputationCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
             &db.world_db,
@@ -438,6 +413,15 @@ pub(super) async fn load_like_cpp(
     );
     let active_realm = load_realm_info_from_snapshot_like_cpp(&db.realm_list, db.realm_id)?;
     let realm_names = realm_name_records_from_snapshot_like_cpp(&db.realm_list);
+    // Wave P2.206 (`WeatherMgr::LoadWeatherData`, `WeatherMgr.cpp:43-102`, `World.cpp:840, 1228`):
+    wow_map::set_global_weather_config_like_cpp(wow_map::WeatherRuntimeConfigLikeCpp {
+        enabled: wow_config::get_value_default("ActivateWeather", true),
+        change_interval_ms: wow_config::get_value_default("ChangeWeatherInterval", wow_map::DEFAULT_CHANGE_WEATHER_INTERVAL_MS_LIKE_CPP),
+    });
+    match wow_database::world::load_game_weather_rows_like_cpp(&db.world_db).await {
+        Ok(rows) => info!("Loaded {} weather definitions from world.game_weather", wow_map::install_global_weather_data_like_cpp(rows.into_iter().map(|r| wow_map::WeatherZoneDataLikeCpp { zone_id: r.zone_id, seasons: r.seasons.map(|(a, b, c)| wow_map::WeatherSeasonChancesLikeCpp::sanitized_like_cpp(a, b, c)), script_name: r.script_name }))),
+        Err(err) => tracing::warn!("Could not load world.game_weather definitions: {err}"),
+    }
     let realm_build = active_realm.build;
     let win64_auth_seed = load_realm_win64_auth_seed_like_cpp(&db.login_db, realm_build).await?;
     info!(

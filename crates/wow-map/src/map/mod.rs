@@ -532,7 +532,7 @@ pub struct Map<Terrain = NoopTerrainGridLoader, Lifecycle = NoopGridLifecycle> {
     /// and drops only `DefaultWeather` when represented update returns false.
     /// It does not run regeneration/RNG, packet fanout, world zone messages,
     /// script manager hooks, DB lookups, or player-count checks.
-    zone_dynamic_info_like_cpp: BTreeMap<u32, RepresentedZoneDynamicInfoLikeCpp>,
+    pub(crate) zone_dynamic_info_like_cpp: BTreeMap<u32, RepresentedZoneDynamicInfoLikeCpp>,
     weather_update_timer_current_ms_like_cpp: u32,
     weather_update_timer_interval_ms_like_cpp: u32,
     /// C++ `Map::_guidGenerators` (`Map.h:789-791`), lazy initialized by

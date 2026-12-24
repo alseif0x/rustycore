@@ -5,6 +5,7 @@
 
 pub mod auxiliary_catalog_adapter;
 pub mod creature_text_adapter;
+pub mod game_weather;
 pub mod object_catalog_adapter;
 pub mod query_catalog_adapter;
 pub mod reference_catalog_adapter;
@@ -13,6 +14,7 @@ pub mod state_startup_adapter;
 
 pub use auxiliary_catalog_adapter::*;
 pub use creature_text_adapter::*;
+pub use game_weather::*;
 pub use object_catalog_adapter::*;
 pub use query_catalog_adapter::*;
 pub use reference_catalog_adapter::*;

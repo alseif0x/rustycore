@@ -884,10 +884,9 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             })
             .unwrap_or(0);
         if zone_id != 0
-            && let Some(info) = map.represented_zone_dynamic_info_like_cpp(zone_id)
-            && info.weather_id != 0
+            && let Some((weather_id, intensity)) = map.effective_zone_weather_like_cpp(zone_id)
         {
-            return Some((info.weather_id, info.intensity));
+            return Some((weather_id, intensity));
         }
         Some((wow_packet::packets::misc::WEATHER_STATE_FINE, 0.0))
     }
