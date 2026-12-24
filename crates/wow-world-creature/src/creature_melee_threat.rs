@@ -161,26 +161,12 @@ pub(super) fn apply_creature_damage_threat_on_map_like_cpp(
     map.get_typed_creature_mut(victim_guid)?
         .enter_ai_combat(attacker_guid);
 
-    let threat_ref = {
-        let victim = map.get_typed_creature_mut(victim_guid)?;
-        victim
-            .unit_mut()
-            .subsystems_mut()
-            .combat
-            .add_threat(attacker_guid, amount);
-        victim
-            .unit()
-            .subsystems()
-            .combat
-            .threat_ref(attacker_guid)
-            .copied()
-    };
-    if let Some(threat_ref) = threat_ref {
-        map.get_typed_creature_mut(attacker_guid)?
-            .unit_mut()
-            .subsystems_mut()
-            .combat
-            .put_threatened_by_me_ref(victim_guid, threat_ref);
-    }
+    let _ = wow_world_entities::add_threat_with_redirects_on_map_like_cpp(
+        map,
+        victim_guid,
+        attacker_guid,
+        amount,
+        false,
+    );
     Some(())
 }

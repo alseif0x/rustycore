@@ -182,6 +182,11 @@ impl Default for CombatSubsystem {
             combat_disallowed: false,
             pending_suppressed_threat_like_cpp: HashMap::new(),
             reevaluate_all_suppressed_like_cpp: false,
+            redirect_registry_like_cpp: std::collections::BTreeMap::new(),
+            redirect_info_like_cpp: Vec::new(),
+            pending_threat_removes_like_cpp: Vec::new(),
+            pending_threat_clear_like_cpp: false,
+            pending_highest_threat_broadcast_like_cpp: false,
         }
     }
 }

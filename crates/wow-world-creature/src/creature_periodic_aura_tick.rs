@@ -469,16 +469,22 @@ fn execute_map_creature_periodic_tick_like_cpp(
                 false
             };
             if died {
+                let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                combat.clear_threat();
+                combat.clear_attackers();
                 creature.unit_mut().set_death_state(DeathState::JustDied);
-            } else if !tick.caster_guid.is_empty() && res.final_damage > 0 {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .combat
-                    .add_threat(tick.caster_guid, res.final_damage as f32);
             }
             let after_hp = creature.unit().data().health;
             let overkill = u64::from(res.final_damage).saturating_sub(pre_hp);
+            if !died && !tick.caster_guid.is_empty() && res.final_damage > 0 {
+                let _ = wow_world_entities::add_threat_with_redirects_on_map_like_cpp(
+                    map,
+                    tick.target_guid,
+                    tick.caster_guid,
+                    res.final_damage as f32,
+                    false,
+                );
+            }
             let hp_pkt = HealthUpdate {
                 guid: tick.target_guid,
                 health: after_hp as i64,
@@ -737,6 +743,9 @@ fn execute_map_creature_periodic_tick_like_cpp(
                 let pre_hp = creature.unit().data().health;
                 let died = raw_dmg > 0 && creature.take_damage_before_death_state_like_cpp(raw_dmg);
                 if died {
+                    let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                    combat.clear_threat();
+                    combat.clear_attackers();
                     creature.unit_mut().set_death_state(DeathState::JustDied);
                 }
                 let after_hp = creature.unit().data().health;

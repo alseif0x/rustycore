@@ -72,6 +72,7 @@ mod spirit_healer;
 mod state;
 mod taxi_flight;
 mod teleport_session;
+pub mod threat_sync;
 mod travel_handlers;
 mod vehicle_handlers;
 #[cfg(test)]
@@ -337,5 +338,15 @@ pub use pet_stable_ops::{
     pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
     reset_pet_talents_and_persist_like_cpp, set_pet_slot_durable_like_cpp,
     set_pet_slot_with_port_like_cpp,
+};
+pub use threat_sync::{
+    PendingCreatureThreatPacketLikeCpp, SPELL_HUNTER_MISDIRECTION_LIKE_CPP,
+    SPELL_HUNTER_MISDIRECTION_PROC_LIKE_CPP, SPELL_ROGUE_TRICKS_OF_THE_TRADE_LIKE_CPP,
+    SPELL_ROGUE_TRICKS_OF_THE_TRADE_PROC_LIKE_CPP, add_threat_with_redirects_on_map_like_cpp,
+    apply_creature_threat_delta_with_redirects_from_core_like_cpp,
+    flush_creatures_pending_threat_packets_from_core_like_cpp,
+    on_player_redirect_aura_removed_like_cpp, on_unit_redirect_aura_removed_like_cpp,
+    register_redirect_threat_on_map_like_cpp,
+    serialize_pending_threat_sync_packets_like_cpp, unregister_redirect_threat_on_map_like_cpp,
 };
 pub use world_entities_host::WorldEntitiesHostLikeCpp;

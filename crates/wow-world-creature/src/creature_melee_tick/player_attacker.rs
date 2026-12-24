@@ -63,11 +63,6 @@ pub(crate) fn apply_player_melee_to_creature_like_cpp(
         } else {
             -1
         };
-        creature
-            .unit_mut()
-            .subsystems_mut()
-            .combat
-            .add_threat(player_guid, damage as f32);
         swings.push((damage, died, over_damage));
         swing_presentations.push((
             swing.hit_info,

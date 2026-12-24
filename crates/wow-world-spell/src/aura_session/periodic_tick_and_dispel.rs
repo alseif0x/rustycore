@@ -406,6 +406,9 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             0
                         };
                         let kill = if died {
+                            let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                            combat.clear_threat();
+                            combat.clear_attackers();
                             creature.unit_mut().set_death_state(DeathState::JustDied);
                             let move_stop =
                                 wow_world_core::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(
@@ -427,19 +430,23 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                                 move_stop,
                             })
                         } else {
-                            if !tick.caster_guid.is_empty() && post_absorb_u32 > 0 {
-                                creature
-                                    .unit_mut()
-                                    .subsystems_mut()
-                                    .combat
-                                    .add_threat(tick.caster_guid, post_absorb_u32 as f32);
-                            }
                             None
                         };
                         Some((post_absorb.min(i32::MAX as u64) as i32, overkill, after_hp, kill))
                     })
                     .flatten();
                 if let Some((dmg, overkill, after_hp, kill)) = outcome {
+                    if kill.is_none() && !tick.caster_guid.is_empty() && dmg > 0 {
+                        let _ = wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+                            host.core(),
+                            tick.target_guid,
+                            tick.caster_guid,
+                            dmg as f32,
+                            false,
+                            false,
+                            0,
+                        );
+                    }
                     host.core()
                         .send_player_health_update_like_cpp(tick.target_guid, after_hp);
                     let pkt = SpellPeriodicAuraLogPkt {

@@ -407,3 +407,59 @@ pub fn online_who_players_from_core_like_cpp(
         .map(|reg| reg.online_who_players_like_cpp())
         .unwrap_or_default()
 }
+
+/// One pre-serialized packet targeted to nearby in-world same-phase players on a map,
+/// routing over `CONNECTION_TYPE_REALM` (`realm_connection = true`) or `INSTANCE` (`false`).
+#[derive(Debug, Clone)]
+pub struct PendingPhaseFilteredPacketLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub origin: Position,
+    pub visibility_range: f32,
+    pub phase: wow_entities::PhaseShift,
+    pub realm_connection: bool,
+    pub bytes: Vec<u8>,
+}
+
+impl PlayerRegistry {
+    /// Deliver pre-serialized phase- and distance-filtered packets strictly outside map locks.
+    pub fn deliver_phase_filtered_packets_like_cpp(
+        &self,
+        packets: &[PendingPhaseFilteredPacketLikeCpp],
+        recipient_phases: &std::collections::HashMap<ObjectGuid, wow_entities::PhaseShift>,
+    ) -> usize {
+        if packets.is_empty() {
+            return 0;
+        }
+        let recipients = self.runtime_recipients();
+        let mut delivered = 0usize;
+        for pkt in packets {
+            let range = pkt.visibility_range.max(1.0);
+            let range_sq = range * range;
+            for r in &recipients {
+                if !r.is_in_world || r.map_id != pkt.map_id || r.instance_id != pkt.instance_id {
+                    continue;
+                }
+                let dx = r.position.x - pkt.origin.x;
+                let dy = r.position.y - pkt.origin.y;
+                if dx * dx + dy * dy > range_sq {
+                    continue;
+                }
+                if let Some(rp) = recipient_phases.get(&r.guid)
+                    && !rp.can_see(&pkt.phase)
+                {
+                    continue;
+                }
+                let res = if pkt.realm_connection {
+                    self.try_send_current_realm_packet(r.registration, pkt.bytes.clone())
+                } else {
+                    self.try_send_current_packet(r.registration, pkt.bytes.clone())
+                };
+                if res.is_ok() {
+                    delivered += 1;
+                }
+            }
+        }
+        delivered
+    }
+}

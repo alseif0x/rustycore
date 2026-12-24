@@ -719,42 +719,22 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 && !suppress_harmful_threat
                 && !(no_initial_threat && !creature.is_in_combat())
                 && creature.ai_ownership().combat_target.is_none();
-            let threat_value = if !died
+            let pending_threat = if !died
                 && final_damage > 0
                 && !suppress_harmful_threat
                 && !(no_initial_threat && !creature.is_in_combat())
             {
                 // C++ `Spell::DoAllEffectOnTarget` calls `Unit::AtTargetAttacked`, then
-                // `Unit::DealDamage` adds threat for non-player hostile victims.
-                if creature.ai_ownership().combat_target.is_none() {
-                    creature.enter_combat(caster_guid);
-                }
-                creature.unit_mut().subsystems_mut().combat.add_threat(
-                    caster_guid,
-                    final_damage as f32 * spell_threat_pct_mod * caster_school_threat_mod,
-                );
-                if caster_detaunted_by_target {
-                    let _ = creature.unit_mut().subsystems_mut().combat.set_threat_taunt_state(
-                        caster_guid,
-                        wow_entities::ThreatTauntState::Detaunt,
-                    );
-                }
-                if caster_total_threat_mod != 0 {
-                    let _ = creature
-                        .unit_mut()
-                        .subsystems_mut()
-                        .combat
-                        .set_threat_temp_modifier(caster_guid, caster_total_threat_mod);
-                }
-                creature
-                    .unit()
-                    .subsystems()
-                    .combat
-                    .threat_value(caster_guid)
+                // `Unit::DealDamage` adds threat via `ThreatManager::AddThreat` (which
+                // resolves Misdirection/Tricks redirects before selecting the initial victim).
+                Some(final_damage as f32 * spell_threat_pct_mod * caster_school_threat_mod)
             } else {
                 None
             };
             let kill_info = if died {
+                let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                combat.clear_threat();
+                combat.clear_attackers();
                 info!(
                     "Creature {} (entry={}) killed",
                     target_guid,
@@ -780,7 +760,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             Some((
                 kill_info,
                 creature.unit().values_update(),
-                threat_value,
+                pending_threat,
                 newly_engaged.then(|| creature.entry()),
                 pre_hit_health,
                 pre_resist_damage,
@@ -793,7 +773,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     let Some((
         kill_info,
         mut values_update,
-        threat_value,
+        pending_threat,
         newly_engaged_entry,
         pre_hit_health,
         pre_resist_damage,
@@ -886,13 +866,31 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             host.send_packet(&log);
         }
     }
-    if let Some(threat_value) = threat_value {
-        wow_world_spell::sync_represented_creature_threat_to_canonical_like_cpp(
-            host,
+    if let Some(raw_threat) = pending_threat {
+        let applied = wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+            host.core(),
             target_guid,
             caster_guid,
-            threat_value,
+            raw_threat,
+            false,
+            caster_detaunted_by_target,
+            caster_total_threat_mod,
         );
+        if applied.is_none() {
+            let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
+                let combat = &mut creature.unit_mut().subsystems_mut().combat;
+                combat.add_threat(caster_guid, raw_threat);
+                if caster_detaunted_by_target {
+                    let _ = combat.set_threat_taunt_state(
+                        caster_guid,
+                        wow_entities::ThreatTauntState::Detaunt,
+                    );
+                }
+                if caster_total_threat_mod != 0 {
+                    let _ = combat.set_threat_temp_modifier(caster_guid, caster_total_threat_mod);
+                }
+            });
+        }
     }
     if let Some(target_entry) = newly_engaged_entry {
         host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);

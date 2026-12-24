@@ -128,6 +128,7 @@ mod creature_text_catalogs;
 mod creature_text_lifecycle;
 mod creature_text_runtime;
 mod creature_threat;
+mod creature_threat_sync;
 mod creature_tick;
 mod native_player_death;
 mod pet_ai_tick;
@@ -159,6 +160,7 @@ pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,
 };
 pub use creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp;
+pub use creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp;
 pub use totem_ai_tick::{
     tick_live_totems_on_maps_like_cpp, tick_live_totems_on_maps_with_stores_like_cpp,
 };

@@ -117,7 +117,7 @@ fn apply_spell_initial_threat_with_attributes<H: SpellEffectHostLikeCpp>(
         return;
     }
     if !is_positive {
-        let threat_outcome = host
+        let newly_engaged = host
             .core_mut()
             .mutate_world_creature(target_guid, |creature| {
                 if !creature.is_alive() {
@@ -132,23 +132,29 @@ fn apply_spell_initial_threat_with_attributes<H: SpellEffectHostLikeCpp>(
                     return None;
                 }
                 let newly_engaged = !creature.is_in_combat();
-                if newly_engaged {
-                    creature.enter_combat(caster_guid);
-                }
-                let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                combat.add_threat(caster_guid, base_amount);
-                combat
-                    .threat_value(caster_guid)
-                    .map(|threat_value| (threat_value, newly_engaged))
+                Some(newly_engaged)
             })
             .flatten();
-        if let Some((threat_value, newly_engaged)) = threat_outcome {
-            crate::sync_represented_creature_threat_to_canonical_like_cpp(
-                host,
+        if let Some(newly_engaged) = newly_engaged {
+            if wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+                host.core(),
                 target_guid,
                 caster_guid,
-                threat_value,
-            );
+                base_amount,
+                false,
+                false,
+                0,
+            )
+            .is_none()
+            {
+                let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
+                    creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .combat
+                        .add_threat(caster_guid, base_amount);
+                });
+            }
             if newly_engaged {
                 host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);
             }
@@ -212,32 +218,39 @@ fn apply_spell_initial_threat_with_attributes<H: SpellEffectHostLikeCpp>(
         .count();
     let per_owner = (eligible_count != 0).then(|| amount / eligible_count as f32);
     for owner_guid in owner_guids {
-        let threat_value = host
+        let pending_amount = host
             .core_mut()
             .mutate_world_creature(owner_guid, |creature| {
                 if !creature.is_alive() {
                     return None;
                 }
                 let controlled = creature.unit().has_unit_state(controlled_mask);
-                let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                combat.add_threat(
-                    caster_guid,
-                    if controlled {
-                        0.0
-                    } else {
-                        per_owner.unwrap_or(0.0)
-                    },
-                );
-                combat.threat_value(caster_guid)
+                Some(if controlled {
+                    0.0
+                } else {
+                    per_owner.unwrap_or(0.0)
+                })
             })
             .flatten();
-        if let Some(threat_value) = threat_value {
-            crate::sync_represented_creature_threat_to_canonical_like_cpp(
-                host,
+        if let Some(amount) = pending_amount
+            && wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+                host.core(),
                 owner_guid,
                 caster_guid,
-                threat_value,
-            );
+                amount,
+                false,
+                false,
+                0,
+            )
+            .is_none()
+        {
+            let _ = host.core_mut().mutate_world_creature(owner_guid, |creature| {
+                creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .add_threat(caster_guid, amount);
+            });
         }
     }
 }
