@@ -136,6 +136,7 @@ pub(super) async fn consume_batch6_item_world_signal_like_cpp<H: SpellExecutionH
                 apply_create_item_effect_like_cpp(
                     host,
                     item_guid_generator,
+                    0,
                     entry_i32,
                     1,
                     caster_guid,
@@ -222,6 +223,7 @@ pub(super) async fn consume_batch6_item_world_signal_like_cpp<H: SpellExecutionH
                     apply_create_item_effect_like_cpp(
                         host,
                         item_guid_generator,
+                        spell_id,
                         entry_i32,
                         count.min(i32::MAX as u32) as i32,
                         caster_guid,

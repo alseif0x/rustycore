@@ -18,14 +18,14 @@
 //! - `SPELL_EFFECT_GIVE_CURRENCY` (`166`, `SpellEffects.cpp:5135-5145`)
 //! - `SPELL_EFFECT_DESTROY_ITEM` (`169`, `SpellEffects.cpp:5392-5404`)
 
-use tracing::debug;
-use wow_constants::item::{EnchantmentSlot, ItemFieldFlags};
+#[cfg(test)]
+use wow_constants::item::ItemFieldFlags;
+use wow_constants::item::EnchantmentSlot;
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::spell::spell_effect_types as effect_types;
-use wow_entities::{
-    Item, Player, PlayerCurrency, PlayerCurrencyState, PlayerInventoryItem,
-    plan_remove_currency_like_cpp,
-};
+#[cfg(test)]
+use wow_entities::{Item, PlayerInventoryItem};
+use wow_entities::{Player, PlayerCurrency, PlayerCurrencyState, plan_remove_currency_like_cpp};
 use wow_packet::packets::item::{
     ItemEnchantTimeUpdate, ItemInstance, ItemPushResult, ItemPushResultDisplayType,
 };
@@ -33,14 +33,16 @@ use wow_packet::packets::misc::SetCurrency;
 use wow_packet::packets::spell::SpellTargetData;
 
 use super::SpellExecutionHostLikeCpp;
+use super::profession_loot_signals::{
+    apply_open_lock_full_like_cpp, apply_salvage_signal_like_cpp,
+    create_item_in_player_inventory_like_cpp, publish_created_item_update_like_cpp,
+};
 
-/// C++ `INVENTORY_SLOT_BAG_0` (`Player.h`).
-const INVENTORY_SLOT_BAG_0: u8 = 255;
 /// C++ `EQUIPMENT_SLOT_MAINHAND` (`Player.h`).
 const EQUIPMENT_SLOT_MAINHAND: u8 = 15;
 /// C++ backpack range `INVENTORY_SLOT_ITEM_START..INVENTORY_SLOT_ITEM_END`.
+#[cfg(test)]
 const BACKPACK_SLOT_START: u8 = 23;
-const BACKPACK_SLOT_END: u8 = 39;
 /// C++ `Spell::EffectEnchantHeldItem` special case for Venomhide Poison.
 const VENOMHIDE_POISON_SPELL_ID: i32 = 14792;
 const VENOMHIDE_POISON_DURATION_MS: u32 = 5 * 60 * 1000;
@@ -91,6 +93,7 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             apply_create_item_effect_like_cpp(
                 host,
                 item_guid_generator,
+                spell_id,
                 effect_item_type,
                 base_points,
                 caster_guid,
@@ -99,7 +102,18 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             );
         }
         effect_types::SPELL_EFFECT_OPEN_LOCK => {
-            apply_open_lock_effect_like_cpp(host, target_item_guid, caster_guid, player_guid);
+            apply_open_lock_full_like_cpp(
+                host,
+                spell_id,
+                base_points,
+                misc_value_1,
+                target_item_guid,
+                target_guid,
+                caster_guid,
+                player_guid,
+                direct_target_data,
+                fallback_target_data,
+            );
         }
         effect_types::SPELL_EFFECT_ENCHANT_ITEM
         | effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY
@@ -118,8 +132,9 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             );
         }
         effect_types::SPELL_EFFECT_DISENCHANT => {
-            apply_salvage_item_effect_like_cpp(
+            apply_salvage_signal_like_cpp(
                 host,
+                spell_id,
                 effect,
                 target_item_guid,
                 1,
@@ -128,8 +143,9 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             );
         }
         effect_types::SPELL_EFFECT_PROSPECTING | effect_types::SPELL_EFFECT_MILLING => {
-            apply_salvage_item_effect_like_cpp(
+            apply_salvage_signal_like_cpp(
                 host,
+                spell_id,
                 effect,
                 target_item_guid,
                 5,
@@ -159,7 +175,8 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 }
 
-/// Core C++ `Spell::DoCreateItem` inventory mutation for backpack storage.
+/// Core C++ `Spell::DoCreateItem` inventory mutation for backpack storage (unit-test wrapper).
+#[cfg(test)]
 fn create_item_in_player_backpack_like_cpp(
     player: &mut Player,
     item_guid_generator: &ObjectGuidGenerator,
@@ -170,73 +187,26 @@ fn create_item_in_player_backpack_like_cpp(
     max_stack: u32,
     inventory_type: Option<u8>,
 ) -> Option<(u8, ObjectGuid, i32)> {
-    let add_count = count.max(1);
-    let max_stack = max_stack.max(1);
-    let inv = player.inventory_runtime_mut_like_cpp();
-
-    // Try merging into an existing backpack stack first.
-    let existing_slot_guid = (BACKPACK_SLOT_START..BACKPACK_SLOT_END).find_map(|slot| {
-        let record = inv.inventory_items().get(&slot)?;
-        if record.entry_id != entry {
-            return None;
-        }
-        let item_obj = inv.item_objects().get(&record.guid)?;
-        let new_count = item_obj.count().checked_add(add_count)?;
-        (new_count <= max_stack).then_some((slot, record.guid, new_count))
-    });
-
-    let (slot, item_guid) = if let Some((slot, guid, new_count)) = existing_slot_guid {
-        if let Some(item_obj) = inv.item_objects_mut().get_mut(&guid) {
-            item_obj.set_count(new_count);
-        }
-        (slot, guid)
-    } else {
-        let free_slot = (BACKPACK_SLOT_START..BACKPACK_SLOT_END)
-            .find(|slot| !inv.inventory_items().contains_key(slot))?;
-        let db_guid = item_guid_generator.generate();
-        let guid = ObjectGuid::create_item(player_guid.realm_id(), db_guid);
-        let mut item = Item::new(0);
-        item.object_mut().create(guid);
-        item.object_mut().set_entry(entry);
-        item.set_owner_guid(player_guid);
-        item.set_contained_in(player_guid);
-        item.set_creator(caster_guid);
-        item.set_slot(free_slot);
-        item.set_count(add_count.min(max_stack));
-
-        inv.store_item_object_like_cpp(item);
-        inv.store_item_in_slot_like_cpp(
-            free_slot,
-            PlayerInventoryItem {
-                guid,
-                entry_id: entry,
-                db_guid: u64::try_from(db_guid).unwrap_or(0),
-                inventory_type,
-            },
-        );
-        (free_slot, guid)
-    };
-
-    let total_in_inventory: i32 = inv
-        .inventory_items()
-        .values()
-        .filter(|record| record.entry_id == entry)
-        .map(|record| {
-            inv.item_objects()
-                .get(&record.guid)
-                .map(|obj| obj.count())
-                .unwrap_or(1)
-        })
-        .fold(0u32, u32::saturating_add)
-        .min(i32::MAX as u32) as i32;
-
-    Some((slot, item_guid, total_in_inventory))
+    let p = create_item_in_player_inventory_like_cpp(
+        player,
+        item_guid_generator,
+        player_guid,
+        caster_guid,
+        entry,
+        count,
+        max_stack,
+        inventory_type,
+        &[],
+    )?;
+    Some((p.slot_in_bag, p.item_guid, p.total_in_inventory))
 }
 
 /// `SPELL_EFFECT_CREATE_ITEM` (`24`) and `SPELL_EFFECT_CREATE_LOOT` (`157`).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &ObjectGuidGenerator,
+    spell_id: i32,
     effect_item_type: i32,
     base_points: i32,
     caster_guid: ObjectGuid,
@@ -250,15 +220,45 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         return;
     }
     let count = u32::try_from(base_points).unwrap_or(1).max(1);
-    let (max_stack, inventory_type) = host
-        .hub_ref()
-        .catalogs
-        .item_storage_template(entry)
-        .map(|tpl| (tpl.max_stack_size.max(1), Some(tpl.inventory_type as u8)))
-        .unwrap_or((1, None));
+    let (max_stack, inventory_type, max_durability) = {
+        let catalogs = &host.hub_ref().catalogs;
+        let (ms, it) = catalogs
+            .item_storage_template(entry)
+            .map(|tpl| (tpl.max_stack_size.max(1), Some(tpl.inventory_type as u8)))
+            .unwrap_or((1, None));
+        let md = catalogs
+            .items
+            .stats_store
+            .as_deref()
+            .and_then(|s| s.sparse_template(entry))
+            .map(|t| t.max_durability)
+            .unwrap_or(0);
+        (ms, it, md)
+    };
+    let bag_slot_counts: Vec<(u8, u8)> = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            let inv = player.inventory_runtime_like_cpp();
+            (19u8..23u8)
+                .filter_map(|bag_slot| {
+                    let rec = inv.inventory_items().get(&bag_slot)?;
+                    let slots = host
+                        .hub_ref()
+                        .catalogs
+                        .items
+                        .stats_store
+                        .as_deref()
+                        .and_then(|s| s.sparse_template(rec.entry_id))
+                        .map(|t| t.container_slots)
+                        .unwrap_or(0);
+                    (slots > 0).then_some((bag_slot, slots))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
 
     let created = host.core().mutate_canonical_player_like_cpp(|player| {
-        create_item_in_player_backpack_like_cpp(
+        create_item_in_player_inventory_like_cpp(
             player,
             item_guid_generator,
             player_guid,
@@ -267,26 +267,32 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             count,
             max_stack,
             inventory_type,
+            &bag_slot_counts,
         )
     });
 
-    if let Some(Some((slot, item_guid, quantity_in_inventory))) = created {
+    if let Some(Some(placement)) = created {
+        publish_created_item_update_like_cpp(host, player_guid, entry, max_durability, placement);
         host.send_packet(&ItemPushResult {
             player_guid,
-            slot: INVENTORY_SLOT_BAG_0,
-            slot_in_bag: i32::from(slot),
+            slot: placement.bag_slot,
+            slot_in_bag: i32::from(placement.slot_in_bag),
             item: ItemInstance {
                 item_id: entry as i32,
                 ..Default::default()
             },
             quantity: count.min(i32::MAX as u32) as i32,
-            quantity_in_inventory,
-            item_guid,
+            quantity_in_inventory: placement.total_in_inventory,
+            item_guid: placement.item_guid,
             pushed: true,
             created: true,
             display_text: ItemPushResultDisplayType::Normal,
             ..Default::default()
         });
+        // C++ `Spell::DoCreateItem` (`SpellEffects.cpp:1395`): craft skill-up on item creation.
+        if spell_id > 0 {
+            let _ = host.hub_ref().update_craft_skill_like_cpp(spell_id);
+        }
         // C++ `Player::StoreNewItem` (`Player.cpp:11186`): fire `AcquireItem` (`36`) on spell item creation.
         if entry > 0 && count > 0 {
             let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
@@ -298,7 +304,8 @@ pub(super) fn apply_create_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 }
 
-/// Core C++ `Spell::EffectOpenLock` item-unlock transition.
+/// Core C++ `Spell::EffectOpenLock` item-unlock transition (unit-test helper).
+#[cfg(test)]
 fn unlock_player_item_like_cpp(player: &mut Player, item_guid: ObjectGuid) -> bool {
     if item_guid.is_empty() {
         return false;
@@ -312,30 +319,6 @@ fn unlock_player_item_like_cpp(player: &mut Player, item_guid: ObjectGuid) -> bo
     };
     item.set_item_flag(ItemFieldFlags::UNLOCKED);
     true
-}
-
-/// `SPELL_EFFECT_OPEN_LOCK` (`33`, `SpellEffects.cpp:1556-1645`).
-fn apply_open_lock_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    target_item_guid: ObjectGuid,
-    caster_guid: ObjectGuid,
-    player_guid: ObjectGuid,
-) {
-    if caster_guid != player_guid || target_item_guid.is_empty() {
-        return;
-    }
-    let unlocked = host
-        .core()
-        .mutate_canonical_player_like_cpp(|player| {
-            unlock_player_item_like_cpp(player, target_item_guid)
-        })
-        .unwrap_or(false);
-    debug!(
-        account = host.core().account_id,
-        item_guid = %target_item_guid,
-        unlocked,
-        "EffectOpenLock processed for item target"
-    );
 }
 
 /// Core C++ enchantment mutation across permanent (`53`), temporary (`54`),
@@ -600,7 +583,8 @@ fn apply_enchant_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
 }
 
 /// Core C++ consumption helper for Disenchant (`99`, 1), Prospecting (`127`, 5),
-/// and Milling (`158`, 5).
+/// and Milling (`158`, 5) (unit-test helper).
+#[cfg(test)]
 fn consume_salvage_item_stack_like_cpp(
     player: &mut Player,
     target_item_guid: ObjectGuid,
@@ -634,33 +618,6 @@ fn consume_salvage_item_stack_like_cpp(
         item.set_count(remaining);
     }
     true
-}
-
-fn apply_salvage_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    effect: u32,
-    target_item_guid: ObjectGuid,
-    required_count: u32,
-    caster_guid: ObjectGuid,
-    player_guid: ObjectGuid,
-) {
-    if caster_guid != player_guid || target_item_guid.is_empty() {
-        return;
-    }
-    let consumed = host
-        .core()
-        .mutate_canonical_player_like_cpp(|player| {
-            consume_salvage_item_stack_like_cpp(player, target_item_guid, required_count)
-        })
-        .unwrap_or(false);
-    debug!(
-        account = host.core().account_id,
-        effect,
-        item_guid = %target_item_guid,
-        required_count,
-        consumed,
-        "Salvage spell effect processed"
-    );
 }
 
 /// Core C++ `Spell::EffectDestroyItem` (`169`, `SpellEffects.cpp:5392-5404`).

@@ -20,7 +20,9 @@ use wow_packet::ServerPacket;
 use wow_packet::packets::loot::LootList;
 use wow_packet::packets::loot::LootRelease;
 use wow_packet::packets::loot::SLootRelease;
-use wow_packet::packets::loot::{LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP};
+use wow_packet::packets::loot::{
+    LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP,
+};
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::{OwnedLootAuthorityLookupOutcomeLikeCpp, SessionCatalogs};
 
@@ -520,19 +522,26 @@ impl LootReleaseCxLikeCpp<'_> {
         if owner_guid.is_item()
             && matches!(
                 represented_loot_type,
-                LOOT_TYPE_PROSPECTING_LIKE_CPP | LOOT_TYPE_MILLING_LIKE_CPP
+                LOOT_TYPE_DISENCHANTING_LIKE_CPP
+                    | LOOT_TYPE_PROSPECTING_LIKE_CPP
+                    | LOOT_TYPE_MILLING_LIKE_CPP
             )
         {
-            // C++ always clears the generated Loot and consumes at most five
-            // source items for prospecting/milling, even if the window closes
-            // before every generated entry was taken.
+            // C++ (`LootHandler.cpp:544-564`) always clears the generated Loot and
+            // consumes 1 item for disenchanting or at most 5 items for
+            // prospecting/milling, even if closed before every entry was taken.
+            let destroy_limit = if represented_loot_type == LOOT_TYPE_DISENCHANTING_LIKE_CPP {
+                Some(1)
+            } else {
+                Some(5)
+            };
             self.loot.clear_active_loot_guid_if(owner_guid);
             self.loot.remove_cached_loot_for_owner_like_cpp(owner_guid);
             let _ = self.apply_inventory_item_object_updates_like_cpp(
                 owner_guid,
                 &[ItemObjectUpdateLikeCpp::SetLootGenerated(false)],
             );
-            self.destroy_direct_item_count_after_loot_release_like_cpp(owner_guid, Some(5))
+            self.destroy_direct_item_count_after_loot_release_like_cpp(owner_guid, destroy_limit)
                 .await;
             return true;
         }

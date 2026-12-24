@@ -14,17 +14,32 @@
 //!   `SMSG_GUILD_PERMISSIONS_QUERY_RESULTS`.
 
 use tracing::warn;
+use wow_data::CreatureDifficultyStoreLikeCpp;
+use wow_world_core::session::ItemValuationCatalogsLikeCpp;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_spell::{
     SpellBatch6SignalLikeCpp, push_spell_batch6_signal_like_cpp,
-    take_pending_insignia_loots_like_cpp, take_spell_batch6_signals_like_cpp,
+    take_pending_insignia_loots_like_cpp, take_pending_profession_loot_signals_like_cpp,
+    take_spell_batch6_signals_like_cpp,
 };
 
 use crate::creature_damage::CreatureDamageHostLikeCpp;
 
-/// Drain and apply outer post-cast signals (`LOOT_INSIGNIA` and COMMIT-fenced
-/// `UnlockGuildVaultTab`) for the current session player strictly outside `MapManager`.
+/// Drain and apply outer post-cast signals (`LOOT_INSIGNIA`, profession salvage /
+/// gathering loot, and COMMIT-fenced `UnlockGuildVaultTab`) for the current
+/// session player strictly outside `MapManager`.
 pub async fn drain_outer_post_cast_signals_like_cpp<H: CreatureDamageHostLikeCpp>(host: &mut H) {
+    drain_outer_post_cast_signals_with_catalogs_like_cpp(host, None, None).await;
+}
+
+/// Same as [`drain_outer_post_cast_signals_like_cpp`], passing the session's
+/// shared [`ItemValuationCatalogsLikeCpp`] and [`CreatureDifficultyStoreLikeCpp`]
+/// for live `Disenchant`, `Skinning`, and `Pickpocket` resolution.
+pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H: CreatureDamageHostLikeCpp>(
+    host: &mut H,
+    item_valuation: Option<&ItemValuationCatalogsLikeCpp>,
+    creature_difficulty: Option<&CreatureDifficultyStoreLikeCpp>,
+) {
     let Some(player_guid) = host.player_guid() else {
         return;
     };
@@ -38,6 +53,19 @@ pub async fn drain_outer_post_cast_signals_like_cpp<H: CreatureDamageHostLikeCpp
             pending.victim_level,
             pending.map_id,
             pending.zone_id,
+        )
+        .await;
+    }
+
+    // 1b. Deliver Wave P2.208 profession salvage & gathering loot windows
+    // (`Disenchant`, `Prospecting`, `Milling`, `Skinning`, `Pickpocket`).
+    for signal in take_pending_profession_loot_signals_like_cpp(player_guid) {
+        wow_world_loot_ops::deliver_profession_loot_signal_like_cpp(
+            host,
+            item_valuation,
+            creature_difficulty,
+            player_guid,
+            signal,
         )
         .await;
     }

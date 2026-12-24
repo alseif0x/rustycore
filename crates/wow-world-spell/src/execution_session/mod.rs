@@ -91,6 +91,11 @@ mod post_spell_go;
 mod preparation;
 mod primary_effect_fallback;
 mod profession_effects;
+mod profession_loot_signals;
+pub use profession_loot_signals::{
+    PendingProfessionLootSignalLikeCpp, push_pending_profession_loot_signal_like_cpp,
+    take_pending_profession_loot_signals_like_cpp,
+};
 mod resurrection_auras;
 mod resurrection_offer;
 mod resurrection_sickness;

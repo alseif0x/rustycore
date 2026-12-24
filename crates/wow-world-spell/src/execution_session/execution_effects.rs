@@ -888,6 +888,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             x if super::pet_and_skill_effects::is_pet_or_skill_effect_like_cpp(x) => {
                 super::pet_and_skill_effects::dispatch_pet_or_skill_effect_like_cpp(
                     host,
+                    spell_id,
                     x,
                     direct_effect_base_points,
                     direct_effect_misc_value_1,
