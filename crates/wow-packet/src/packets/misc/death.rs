@@ -12,6 +12,50 @@
 
 use super::*;
 
+/// C++ `WorldPackets::Misc::StartMirrorTimer` (`MiscPackets.cpp:350-361`),
+/// `SMSG_START_MIRROR_TIMER` (`0x270F`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartMirrorTimer {
+    pub timer: i32,
+    pub value: i32,
+    pub max_value: i32,
+    pub scale: i32,
+    pub spell_id: i32,
+    pub paused: bool,
+}
+
+impl ServerPacket for StartMirrorTimer {
+    const OPCODE: ServerOpcodes = ServerOpcodes::StartMirrorTimer;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.timer);
+        pkt.write_int32(self.value);
+        pkt.write_int32(self.max_value);
+        pkt.write_int32(self.scale);
+        pkt.write_int32(self.spell_id);
+        pkt.write_bit(self.paused);
+        pkt.flush_bits();
+    }
+}
+
+/// C++ `WorldPackets::Misc::PauseMirrorTimer` (`MiscPackets.cpp:363-370`),
+/// `SMSG_PAUSE_MIRROR_TIMER` (`0x2710`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PauseMirrorTimer {
+    pub timer: i32,
+    pub paused: bool,
+}
+
+impl ServerPacket for PauseMirrorTimer {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PauseMirrorTimer;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.timer);
+        pkt.write_bit(self.paused);
+        pkt.flush_bits();
+    }
+}
+
 /// C++ `Player::StopMirrorTimer`, `MiscPackets.cpp:372`: one signed timer type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StopMirrorTimer {
@@ -93,6 +137,45 @@ impl ServerPacket for PreRessurect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_and_pause_mirror_timer_match_cpp_wire_layout() {
+        let start_bytes = StartMirrorTimer {
+            timer: 1,
+            value: 180_000,
+            max_value: 180_000,
+            scale: -1,
+            spell_id: 0,
+            paused: false,
+        }
+        .to_bytes();
+        let mut pkt = WorldPacket::from_bytes(&start_bytes);
+        assert_eq!(
+            pkt.read_uint16().expect("opcode"),
+            ServerOpcodes::StartMirrorTimer as u16
+        );
+        assert_eq!(pkt.read_int32().expect("timer"), 1);
+        assert_eq!(pkt.read_int32().expect("value"), 180_000);
+        assert_eq!(pkt.read_int32().expect("max_value"), 180_000);
+        assert_eq!(pkt.read_int32().expect("scale"), -1);
+        assert_eq!(pkt.read_int32().expect("spell_id"), 0);
+        assert!(!pkt.read_bit().expect("paused"));
+        assert!(pkt.is_empty());
+
+        let pause_bytes = PauseMirrorTimer {
+            timer: 0,
+            paused: true,
+        }
+        .to_bytes();
+        let mut pause_pkt = WorldPacket::from_bytes(&pause_bytes);
+        assert_eq!(
+            pause_pkt.read_uint16().expect("opcode"),
+            ServerOpcodes::PauseMirrorTimer as u16
+        );
+        assert_eq!(pause_pkt.read_int32().expect("timer"), 0);
+        assert!(pause_pkt.read_bit().expect("paused"));
+        assert!(pause_pkt.is_empty());
+    }
 
     #[test]
     fn stop_mirror_timer_writes_exact_cpp_timer_types() {

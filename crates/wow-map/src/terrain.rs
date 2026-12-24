@@ -26,7 +26,7 @@ use std::sync::Mutex;
 use wow_core::Position;
 use wow_entities::{INVALID_HEIGHT, LineOfSightQuery, WorldObject, WorldObjectHeightQuery};
 
-use crate::grid_map::GridMap;
+use crate::grid_map::{GridMap, RawGridLiquidSampleLikeCpp};
 use crate::map::{MapWorldObjectEnvironment, TerrainGridLoader};
 use crate::vmap::{SharedStaticVMapLineOfSightProvider, VMapLineOfSightQuery};
 
@@ -133,6 +133,22 @@ impl GridMapTerrain {
         let (gx, gy) = Self::tile_index(x, y);
         self.with_tile(gx, gy, |tile| {
             tile.map_or(VMAP_INVALID_HEIGHT_VALUE, |gm| gm.get_height(x, y))
+        })
+    }
+
+    /// Raw `.map` area id at `(x, y)` (`GridMap::getArea`), or `0` when absent.
+    #[must_use]
+    pub fn grid_area(&self, x: f32, y: f32) -> u16 {
+        let (gx, gy) = Self::tile_index(x, y);
+        self.with_tile(gx, gy, |tile| tile.map_or(0, |gm| gm.get_area(x, y)))
+    }
+
+    /// Raw `.map` liquid sample at `(x, y, z)` (`GridMap::GetLiquidStatus` geometry).
+    #[must_use]
+    pub fn sample_liquid_raw(&self, x: f32, y: f32, z: f32) -> Option<RawGridLiquidSampleLikeCpp> {
+        let (gx, gy) = Self::tile_index(x, y);
+        self.with_tile(gx, gy, |tile| {
+            tile.and_then(|gm| gm.sample_liquid_raw(x, y, z))
         })
     }
 

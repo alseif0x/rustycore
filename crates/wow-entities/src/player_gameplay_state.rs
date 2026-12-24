@@ -15,6 +15,94 @@ use crate::{
     PlayerWorldLocalState,
 };
 
+/// C++ `ZLiquidStatus` (`MapDefines.h:27-39`).
+pub const Z_LIQUID_STATUS_NO_WATER_LIKE_CPP: u32 = 0x0000_0000;
+pub const Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP: u32 = 0x0000_0001;
+pub const Z_LIQUID_STATUS_WATER_WALK_LIKE_CPP: u32 = 0x0000_0002;
+pub const Z_LIQUID_STATUS_IN_WATER_LIKE_CPP: u32 = 0x0000_0004;
+pub const Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP: u32 = 0x0000_0008;
+pub const Z_LIQUID_STATUS_OCEAN_FLOOR_LIKE_CPP: u32 = 0x0000_0010;
+pub const Z_LIQUID_STATUS_IN_CONTACT_LIKE_CPP: u32 = Z_LIQUID_STATUS_WATER_WALK_LIKE_CPP
+    | Z_LIQUID_STATUS_IN_WATER_LIKE_CPP
+    | Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP;
+
+/// C++ `map_liquidHeaderTypeFlags` (`MapDefines.h:15-25`).
+pub const LIQUID_HEADER_TYPE_NO_WATER_LIKE_CPP: u8 = 0x00;
+pub const LIQUID_HEADER_TYPE_WATER_LIKE_CPP: u8 = 0x01;
+pub const LIQUID_HEADER_TYPE_OCEAN_LIKE_CPP: u8 = 0x02;
+pub const LIQUID_HEADER_TYPE_MAGMA_LIKE_CPP: u8 = 0x04;
+pub const LIQUID_HEADER_TYPE_SLIME_LIKE_CPP: u8 = 0x08;
+pub const LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP: u8 = 0x10;
+pub const LIQUID_HEADER_TYPE_ALL_LIQUIDS_LIKE_CPP: u8 = LIQUID_HEADER_TYPE_WATER_LIKE_CPP
+    | LIQUID_HEADER_TYPE_OCEAN_LIKE_CPP
+    | LIQUID_HEADER_TYPE_MAGMA_LIKE_CPP
+    | LIQUID_HEADER_TYPE_SLIME_LIKE_CPP;
+
+/// C++ `MirrorTimerType` (`Player.h:204-212`).
+pub const MIRROR_TIMER_FATIGUE_LIKE_CPP: usize = 0;
+pub const MIRROR_TIMER_BREATH_LIKE_CPP: usize = 1;
+pub const MIRROR_TIMER_FIRE_LIKE_CPP: usize = 2;
+pub const MAX_MIRROR_TIMERS_LIKE_CPP: usize = 3;
+pub const DISABLED_MIRROR_TIMER_LIKE_CPP: i32 = -1;
+
+/// C++ `PlayerUnderwaterState` (`Player.h:220-231`).
+pub const UNDERWATER_NONE_LIKE_CPP: u8 = 0x00;
+pub const UNDERWATER_INWATER_LIKE_CPP: u8 = 0x01;
+pub const UNDERWATER_INLAVA_LIKE_CPP: u8 = 0x02;
+pub const UNDERWATER_INSLIME_LIKE_CPP: u8 = 0x04;
+pub const UNDERWATER_INDARKWATER_LIKE_CPP: u8 = 0x08;
+pub const UNDERWATER_EXIST_TIMERS_LIKE_CPP: u8 = 0x80;
+
+/// C++ `LiquidData` (`TerrainMgr.h`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LiquidDataLikeCpp {
+    pub entry: u32,
+    pub type_flags: u8,
+    pub level: f32,
+    pub depth_level: f32,
+}
+
+/// Canonical Player mirror-timer & liquid-aura state (`Player.h:m_MirrorTimer*`, `Unit::_lastLiquid`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayerMirrorTimerStateLikeCpp {
+    pub timers: [i32; MAX_MIRROR_TIMERS_LIKE_CPP],
+    pub flags: u8,
+    pub flags_last: u8,
+    pub last_liquid_entry: Option<u32>,
+    pub last_liquid_spell_id: u32,
+    pub liquid_data: Option<LiquidDataLikeCpp>,
+}
+
+impl Default for PlayerMirrorTimerStateLikeCpp {
+    fn default() -> Self {
+        Self {
+            timers: [DISABLED_MIRROR_TIMER_LIKE_CPP; MAX_MIRROR_TIMERS_LIKE_CPP],
+            flags: UNDERWATER_NONE_LIKE_CPP,
+            flags_last: UNDERWATER_NONE_LIKE_CPP,
+            last_liquid_entry: None,
+            last_liquid_spell_id: 0,
+            liquid_data: None,
+        }
+    }
+}
+
+impl PlayerMirrorTimerStateLikeCpp {
+    /// C++ `Player::UpdateMirrorTimers` (`Player.cpp:704-709`): desync `flags_last`
+    /// so the next `HandleDrowning` tick re-evaluates client mirror timers.
+    pub fn desync_flags_like_cpp(&mut self) {
+        if self.flags != 0 {
+            self.flags_last = !self.flags;
+        }
+    }
+
+    /// Clear active timer values (C++ `Player::StopMirrorTimers`, `Player.cpp:711-716`).
+    pub fn clear_timers_like_cpp(&mut self) {
+        self.timers = [DISABLED_MIRROR_TIMER_LIKE_CPP; MAX_MIRROR_TIMERS_LIKE_CPP];
+        self.flags &= !UNDERWATER_EXIST_TIMERS_LIKE_CPP;
+        self.flags_last = self.flags;
+    }
+}
+
 /// C++ `Player::m_summon_*` pending summon request (`Player.cpp:24503-24577`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayerPendingSummonLikeCpp {
@@ -63,6 +151,7 @@ pub struct PlayerGameplayState {
     pub customizations: Vec<PlayerCustomizationChoice>,
     pub gray_level: u8,
     pub liquid_status: u32,
+    pub mirror_timers: PlayerMirrorTimerStateLikeCpp,
     pub(crate) dungeon_difficulty_id: u32,
     pub(crate) raid_difficulty_id: u32,
     pub(crate) legacy_raid_difficulty_id: u32,

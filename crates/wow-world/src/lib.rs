@@ -105,6 +105,15 @@ pub fn install_broadcast_text_stores_like_cpp(
     session.catalogs.broadcast_text_locale_store = Some(locales);
 }
 
+/// Install immutable `LiquidType.db2` store onto `session` for terrain liquid
+/// resolution (`TerrainInfo::GetLiquidStatus`) and liquid spell auras.
+pub fn install_liquid_type_store_like_cpp(
+    session: &mut WorldSession,
+    store: Option<std::sync::Arc<wow_data::LiquidTypeStore>>,
+) {
+    session.catalogs.liquid_type_store = store;
+}
+
 /// Install the startup-loaded `QuestPoolMgr` active-quest snapshot onto `session`.
 pub fn install_quest_pool_store_like_cpp(
     session: &mut WorldSession,

@@ -28,6 +28,7 @@ pub struct AreaTableEntry {
 pub struct AreaTableStore {
     entries: HashMap<u32, AreaTableEntry>,
     faction_group_masks: HashMap<u32, u8>,
+    liquid_type_ids_like_cpp: HashMap<u32, [u16; 4]>,
     area_group_members_like_cpp: HashMap<u16, Vec<u32>>,
 }
 
@@ -92,8 +93,17 @@ impl AreaTableStore {
         Self {
             entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
             faction_group_masks: HashMap::new(),
+            liquid_type_ids_like_cpp: HashMap::new(),
             area_group_members_like_cpp: HashMap::new(),
         }
+    }
+
+    pub fn with_liquid_type_ids_like_cpp(
+        mut self,
+        overrides: impl IntoIterator<Item = (u32, [u16; 4])>,
+    ) -> Self {
+        self.liquid_type_ids_like_cpp.extend(overrides);
+        self
     }
 
     pub fn with_area_group_members_like_cpp(
@@ -129,14 +139,18 @@ impl AreaTableStore {
 
         let mut entries = HashMap::with_capacity(reader.total_count());
         let mut faction_group_masks = HashMap::with_capacity(reader.total_count());
+        let mut liquid_type_ids_like_cpp = HashMap::new();
         for (id, idx) in reader.iter_records() {
             // `AreaTableMeta` has an external ID (`IndexField = -1`), so its
             // 23 physical WDC4 fields are zero-based without `ID`:
-            // `ContinentID`, `ParentAreaID`, `AreaBit`, `ExplorationLevel`, and
-            // `FactionGroupMask` are fields 2, 3, 4, 11, and 14 respectively.
-            // The hotfix SELECT below includes `ID` as column 0, so each of
-            // those values appears one column later there.
+            // `ContinentID`, `ParentAreaID`, `AreaBit`, `ExplorationLevel`,
+            // `FactionGroupMask`, `Flags[2]`, and `LiquidTypeID[4]` are fields
+            // 2, 3, 4, 11, 14, 21, and 22 respectively.
             faction_group_masks.insert(id, reader.get_field_u8(idx, 14));
+            let liq_ids: [u16; 4] = std::array::from_fn(|i| reader.get_array_u16(idx, 22, i));
+            if liq_ids.iter().any(|&v| v != 0) {
+                liquid_type_ids_like_cpp.insert(id, liq_ids);
+            }
             entries.insert(
                 id,
                 AreaTableEntry {
@@ -177,6 +191,7 @@ impl AreaTableStore {
         Ok(Self {
             entries,
             faction_group_masks,
+            liquid_type_ids_like_cpp,
             area_group_members_like_cpp,
         })
     }
@@ -206,6 +221,16 @@ impl AreaTableStore {
     /// C++ `AreaTableEntry::FactionGroupMask` (DB2 field 15).
     pub fn faction_group_mask_like_cpp(&self, id: u32) -> u8 {
         self.faction_group_masks.get(&id).copied().unwrap_or(0)
+    }
+
+    /// C++ `AreaTableEntry::LiquidTypeID[4]` (WDC4 physical field 22), indexed by
+    /// `LiquidTypeEntry::SoundBank` (`0=Water, 1=Ocean, 2=Magma, 3=Slime`).
+    #[must_use]
+    pub fn liquid_type_ids_like_cpp(&self, id: u32) -> [u16; 4] {
+        self.liquid_type_ids_like_cpp
+            .get(&id)
+            .copied()
+            .unwrap_or([0; 4])
     }
 
     pub fn set_faction_group_mask_like_cpp(&mut self, id: u32, mask: u8) {

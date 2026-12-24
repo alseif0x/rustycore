@@ -43,7 +43,7 @@ pub use use_item::*;
 pub trait PlayerCastHostLikeCpp:
     SpellExecutionHostLikeCpp
     + crate::player_cast::Runtime
-    + wow_world_entities::PlayerMovementHostLikeCpp
+    + wow_world_entities::CorpseHostLikeCpp
 {
     /// The World player-condition context, projected once per spell-click
     /// plan and viewed against this host at each condition.

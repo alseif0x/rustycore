@@ -258,6 +258,15 @@ impl AuraRemovalCxLikeCpp<'_> {
 
         // Create or refresh aura
         let aura_difficulty_id = self.player.aura_difficulty_like_cpp();
+        let [aura_interrupt_flags, aura_interrupt_flags2] = spell_store
+            .and_then(|store| {
+                store.aura_interrupt_flags_for_difficulty_like_cpp(
+                    spell_id,
+                    aura_difficulty_id,
+                    self.difficulty_store,
+                )
+            })
+            .unwrap_or([0, 0]);
         let aura = AuraApplication {
             spell_id,
             difficulty_id: aura_difficulty_id,
@@ -268,8 +277,8 @@ impl AuraRemovalCxLikeCpp<'_> {
             stack_count,
             aura_flags,
             effect_mask,
-            aura_interrupt_flags: 0,
-            aura_interrupt_flags2: 0,
+            aura_interrupt_flags,
+            aura_interrupt_flags2,
             represented_effect,
             represented_amount: represented_amount.saturating_mul(i32::from(stack_count)),
             represented_effect_amounts: represented_effect_amounts.clone(),
@@ -432,6 +441,11 @@ impl AuraRemovalCxLikeCpp<'_> {
             effect_mask,
             &represented_effect_amounts,
             refreshed_slot_and_stacks.is_none(),
+        );
+        self.sync_water_breathing_mirror_timers_phase_like_cpp(
+            spell_id,
+            aura_difficulty_id,
+            effect_mask,
         );
 
         Ok(())

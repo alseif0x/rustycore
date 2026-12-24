@@ -75,6 +75,12 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                                         | wow_data::spell::aura_types::SPELL_AURA_MOD_FIXATE
                                         | wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION
                                         | wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION
+                                        | wow_data::spell::aura_types::SPELL_AURA_SCHOOL_ABSORB
+                                        | wow_data::spell::aura_types::SPELL_AURA_WATER_BREATHING
+                                        | wow_data::spell::aura_types::SPELL_AURA_MANA_SHIELD
+                                        | wow_data::spell::aura_types::SPELL_AURA_MOD_WATER_BREATHING
+                                        | wow_data::spell::aura_types::SPELL_AURA_FORCE_BREATH_BAR
+                                        | wow_data::spell::aura_types::SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN
                                 )))
                         .then(|| {
                             let amount = represented_effect_amounts

@@ -216,11 +216,23 @@ impl wow_world_entities::CorpseHostLikeCpp for WorldSession {
         let slots = self
             .core
             .with_owned_player_like_cpp(|player| {
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .ordered_slots_for_spell_removal(spell_id)
+                let auras = &player.unit().subsystems().auras;
+                match auras.ordered_slots_for_spell_removal(spell_id) {
+                    Ok(slots) => Ok(slots),
+                    // Keep strict ordering check for selected-lifetime spells (Ghost/Wisp/Sickness),
+                    // while allowing general Unit::RemoveAurasDueToSpell (e.g. liquid auras).
+                    Err(err) if matches!(spell_id, 8_326 | 20_584 | 15_007) => Err(err),
+                    Err(_) => {
+                        let mut matching: Vec<u8> = auras
+                            .runtime_applications_like_cpp()
+                            .values()
+                            .filter(|aura| aura.spell_id == spell_id)
+                            .map(|aura| aura.slot)
+                            .collect();
+                        matching.sort_unstable();
+                        Ok(matching)
+                    }
+                }
             })
             .ok_or("Canonical Player aura owner is unavailable")??;
         let removed = slots.len();

@@ -969,6 +969,30 @@ impl<'a> PlayerStatAuraView<'a> {
         }
         (pos, neg)
     }
+
+    /// C++ `Player::getMaxTimer`/`ProcessTerrainStatusUpdate` water-breathing aura state:
+    /// `(has_water_breathing_82, mod_water_breathing_mult_155, has_force_breath_bar_164)`.
+    #[must_use]
+    pub fn water_breathing_state_like_cpp(
+        player: &wow_entities::Player,
+        _catalogs: Option<PlayerStatAuraCatalogs<'_>>,
+    ) -> (bool, f32, bool) {
+        use wow_data::spell::aura_types::{
+            SPELL_AURA_FORCE_BREATH_BAR, SPELL_AURA_MOD_WATER_BREATHING, SPELL_AURA_WATER_BREATHING,
+        };
+        let state = &player.unit().subsystems().auras;
+        let has_wb = state.applied_aura_types.get(&SPELL_AURA_WATER_BREATHING).is_some_and(|v| !v.is_empty());
+        let force_bar = state.applied_aura_types.get(&SPELL_AURA_FORCE_BREATH_BAR).is_some_and(|v| !v.is_empty());
+        let mut mult = 1.0_f32;
+        if let Some(entries) = state.applied_aura_types.get(&SPELL_AURA_MOD_WATER_BREATHING) {
+            for applied in entries {
+                if let Some(&amt) = state.applied_aura_amounts.get(applied) {
+                    mult += mult * (amt as f32 / 100.0_f32);
+                }
+            }
+        }
+        (has_wb, mult.max(0.0_f32), force_bar)
+    }
 }
 
 #[cfg(test)]

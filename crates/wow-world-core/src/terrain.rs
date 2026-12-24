@@ -557,4 +557,108 @@ impl LiveTerrainHeights {
         self.terrain_for_map(map_id)
             .line_of_sight_between_positions_like_cpp(from_eye, to_eye)
     }
+
+    /// C++ `TerrainInfo::GetLiquidStatus` + `GridMap::GetLiquidStatus`
+    /// (`TerrainMgr.cpp:474-575`, `GridMap.cpp:599-694`).
+    ///
+    /// Samples `.map` `MLIQ` + `AREA` data, resolves `AreaTableEntry::LiquidTypeID[4]`
+    /// overrides (with `ParentAreaID` fallback) and the Outland map `530` liquid `2 -> 15`
+    /// client remap, filters against `req_liquid_type`, and classifies `ZLiquidStatus`.
+    #[must_use]
+    pub fn liquid_status_like_cpp(
+        &self,
+        map_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        req_liquid_type: u8,
+        collision_height: f32,
+        area_table: Option<&wow_data::AreaTableStore>,
+        liquid_types: Option<&wow_data::LiquidTypeStore>,
+    ) -> (u32, Option<wow_entities::LiquidDataLikeCpp>) {
+        use wow_entities::{
+            LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP, Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP,
+            Z_LIQUID_STATUS_IN_WATER_LIKE_CPP, Z_LIQUID_STATUS_NO_WATER_LIKE_CPP,
+            Z_LIQUID_STATUS_OCEAN_FLOOR_LIKE_CPP, Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP,
+            Z_LIQUID_STATUS_WATER_WALK_LIKE_CPP,
+        };
+        const GROUND_HEIGHT_TOLERANCE_LIKE_CPP: f32 = 0.05;
+
+        let Some(sample) = self.terrain_for_map(map_id).sample_liquid_raw(x, y, z) else {
+            return (Z_LIQUID_STATUS_NO_WATER_LIKE_CPP, None);
+        };
+
+        let mut entry = sample.entry;
+        let mut type_flags = sample.raw_flags;
+
+        // C++ `GridMap::GetLiquidStatus` (`GridMap.cpp:616-641`): resolve LiquidTypeEntry
+        // and apply AreaTableEntry::LiquidTypeID[SoundBank] override when entry < 21.
+        if let Some(liquid_store) = liquid_types
+            && let Some(liquid_entry) = liquid_store.get(entry)
+        {
+            let dark_water_bit = type_flags & LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP;
+            let mut sound_bank = usize::from(liquid_entry.sound_bank);
+            if entry < 21
+                && sound_bank < 4
+                && let Some(areas) = area_table
+                && let Some(area) = areas.get(u32::from(sample.area_id))
+            {
+                let mut override_id = u32::from(areas.liquid_type_ids_like_cpp(area.id)[sound_bank]);
+                if override_id == 0 && area.parent_area_id != 0 {
+                    override_id = u32::from(
+                        areas.liquid_type_ids_like_cpp(u32::from(area.parent_area_id))[sound_bank],
+                    );
+                }
+                if override_id != 0
+                    && let Some(override_liq) = liquid_store.get(override_id)
+                {
+                    entry = override_id;
+                    sound_bank = usize::from(override_liq.sound_bank);
+                }
+            }
+            let mapped_flag = if sound_bank < 8 {
+                1_u8 << sound_bank
+            } else {
+                0
+            };
+            type_flags = dark_water_bit | mapped_flag;
+        }
+
+        // C++ `TerrainInfo::GetLiquidStatus` (`TerrainMgr.cpp:466-467, 565-566`):
+        // hardcoded client remap for Outland (map 530) Ocean -> Magma/Nether.
+        if map_id == 530 && entry == 2 {
+            entry = 15;
+        }
+
+        if (type_flags & req_liquid_type) == 0 {
+            return (Z_LIQUID_STATUS_NO_WATER_LIKE_CPP, None);
+        }
+
+        let delta = sample.liquid_level - z;
+        let mut status = if delta > collision_height {
+            Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP
+        } else if delta > 0.0 {
+            Z_LIQUID_STATUS_IN_WATER_LIKE_CPP
+        } else if delta > -0.1 {
+            Z_LIQUID_STATUS_WATER_WALK_LIKE_CPP
+        } else {
+            Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP
+        };
+
+        if status != Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP
+            && (sample.ground_level - z).abs() <= GROUND_HEIGHT_TOLERANCE_LIKE_CPP
+        {
+            status |= Z_LIQUID_STATUS_OCEAN_FLOOR_LIKE_CPP;
+        }
+
+        (
+            status,
+            Some(wow_entities::LiquidDataLikeCpp {
+                entry,
+                type_flags,
+                level: sample.liquid_level,
+                depth_level: sample.ground_level,
+            }),
+        )
+    }
 }

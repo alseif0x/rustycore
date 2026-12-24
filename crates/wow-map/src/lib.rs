@@ -95,6 +95,7 @@ pub use spawn::{
     SpawnGridLoadStateLikeCpp, SpawnGroupActiveChange, SpawnGroupFlags, SpawnGroupRuntimeState,
     SpawnGroupTemplateData, SpawnId, SpawnMapKey, SpawnObjectType, SpawnPosition, SpawnStore,
 };
+pub use grid_map::RawGridLiquidSampleLikeCpp;
 pub use terrain::{GridMapTerrain, VMAP_INVALID_HEIGHT_VALUE};
 pub use vmap::{
     Bih, GroupModel, MOD_HAS_BOUND, MOD_M2, MOD_PARENT_SPAWN, MeshTriangle, ModelIgnoreFlags,

@@ -86,4 +86,53 @@ impl AuraRemovalCxLikeCpp<'_> {
             );
         }
     }
+
+    /// C++ `AuraEffect::HandleWaterBreathing` / `HandleModWaterBreathing` /
+    /// `HandleForceBreathBar` (`SpellAuraEffects.cpp`): desync mirror timers so the
+    /// next `HandleDrowning` tick reflects breathing aura changes (`82`/`155`/`164`).
+    pub(super) fn sync_water_breathing_mirror_timers_phase_like_cpp(
+        &self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_mask: u32,
+    ) {
+        let Some(spell_store) = self.spell_store.map(|s| s.as_ref()) else {
+            return;
+        };
+        let Some(effects) =
+            spell_store.effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
+        else {
+            return;
+        };
+        let affects_breath = effects.iter().any(|eff| {
+            1_u32
+                .checked_shl(eff.effect_index)
+                .is_some_and(|bit| effect_mask & bit != 0)
+                && matches!(
+                    eff.effect_aura,
+                    aura_types::SPELL_AURA_WATER_BREATHING
+                        | aura_types::SPELL_AURA_MOD_WATER_BREATHING
+                        | aura_types::SPELL_AURA_FORCE_BREATH_BAR
+                )
+        });
+        if !affects_breath {
+            return;
+        }
+        let core = self.player.session_core_like_cpp();
+        let has_force_bar = core
+            .with_owned_player_like_cpp(|player| {
+                player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .applied_aura_types
+                    .get(&aura_types::SPELL_AURA_FORCE_BREATH_BAR)
+                    .is_some_and(|v| !v.is_empty())
+            })
+            .unwrap_or(false);
+        wow_world_entities::sync_player_mirror_timers_on_breathing_aura_change_like_cpp(
+            core,
+            has_force_bar,
+        );
+    }
 }
