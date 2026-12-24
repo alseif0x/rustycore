@@ -107,6 +107,8 @@ impl<'a> ItemEnchantmentApplicationCxLikeCpp<'a> {
             EnchantmentSlot::EnhancementTemporary,
             ApplyEnchantmentArgs::remove(),
         );
+        self.inventory
+            .clear_enchantment_duration_like_cpp(item.guid, EnchantmentSlot::EnhancementTemporary);
         let _ = self
             .state
             .apply_quest_reward_item_object_updates_with_access_like_cpp(
@@ -116,6 +118,18 @@ impl<'a> ItemEnchantmentApplicationCxLikeCpp<'a> {
                     EnchantmentSlot::EnhancementTemporary,
                 )],
             );
+        if let Some(updated_item) = self
+            .state
+            .resolved_player_inventory_item_object_with_access_like_cpp(&self.inventory, item.guid)
+        {
+            let values = super::build_item_enchantment_values_update_like_cpp(
+                &updated_item,
+                EnchantmentSlot::EnhancementTemporary,
+            );
+            let _ = self
+                .inventory
+                .publish_item_values_update_like_cpp(item.guid, &values);
+        }
     }
 
     pub fn apply_current_player_item_enchantment_plan_like_cpp(

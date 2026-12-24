@@ -287,4 +287,37 @@ impl OwnedInventoryAccessLikeCpp<'_> {
     pub fn owner_handle_absent_like_cpp(&self) -> bool {
         self.core.player_handle_like_cpp.is_none()
     }
+
+    /// Publish an `ItemData` `UpdateObject` VALUES delta for a player-owned item.
+    pub fn publish_item_values_update_like_cpp(
+        &self,
+        item_guid: wow_core::ObjectGuid,
+        values: &wow_entities::ItemValuesUpdate,
+    ) -> bool {
+        self.core
+            .packet_publication_access_like_cpp()
+            .publish_item_values_update_like_cpp(item_guid, values)
+    }
+
+    /// Remove any tracked temporary enchantment duration for `(item_guid, slot)`
+    /// (`Player::AddEnchantmentDuration(item, slot, 0)`).
+    pub fn clear_enchantment_duration_like_cpp(
+        &self,
+        item_guid: wow_core::ObjectGuid,
+        slot: wow_constants::item::EnchantmentSlot,
+    ) {
+        let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+            let mut item_opt = player
+                .inventory_runtime_mut_like_cpp()
+                .remove_item_object_like_cpp(item_guid);
+            if let Some(item) = &mut item_opt {
+                let _ = player.add_enchantment_duration(item, slot, 0);
+            }
+            if let Some(item) = item_opt {
+                player
+                    .inventory_runtime_mut_like_cpp()
+                    .store_item_object_like_cpp(item);
+            }
+        });
+    }
 }

@@ -237,7 +237,9 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
     }
 
     // Execute triggered weapon enchantment spells outside all entity locks.
-    for (spell_id, target_guid) in enchant_spells {
+    for proc_cast in enchant_spells {
+        let spell_id = proc_cast.spell_id;
+        let target_guid = proc_cast.target_guid;
         let spell_exists = host
             .hub_ref()
             .catalogs
@@ -250,6 +252,7 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
         metadata.caster_guid_override = Some(player_guid);
         metadata.trigger_cast_flags_like_cpp = TRIGGERED_FULL_MASK_LIKE_CPP;
         metadata.proc_chain_length_like_cpp = next_chain_length;
+        metadata.triggered_effect_base_points_override_like_cpp = proc_cast.base_points_override;
         let (cast_id, visual) = proc_cast_id_and_visual_like_cpp(host, spell_id);
         let cast_res = Box::pin(
             crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -403,16 +406,24 @@ pub async fn trigger_player_melee_swings_proc_like_cpp<H: SpellExecutionHostLike
     if victim_guid.is_empty() || swings.is_empty() {
         return;
     }
-    let weapon_speed_ms = host
+    let (mh_weapon_speed_ms, oh_weapon_speed_ms) = host
         .core()
-        .with_owned_player_like_cpp(|p| p.unit().base_attack_speed()[0])
-        .unwrap_or(2000);
+        .with_owned_player_like_cpp(|p| {
+            let speeds = p.unit().base_attack_speed();
+            (speeds[0], speeds[1])
+        })
+        .unwrap_or((2000, 2000));
     for &(hit_info, damage) in swings {
         let is_offhand = (hit_info & HITINFO_OFFHAND_LIKE_CPP) != 0;
         let hand_flag = if is_offhand {
             PROC_FLAG_OFF_HAND_WEAPON_SWING_LIKE_CPP
         } else {
             PROC_FLAG_MAIN_HAND_WEAPON_SWING_LIKE_CPP
+        };
+        let swing_weapon_speed_ms = if is_offhand {
+            oh_weapon_speed_ms
+        } else {
+            mh_weapon_speed_ms
         };
         let event = ProcEventRuntimeInfoLikeCpp {
             actor_guid: attacker_guid,
@@ -431,7 +442,7 @@ pub async fn trigger_player_melee_swings_proc_like_cpp<H: SpellExecutionHostLike
             spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,
             hit_mask: melee_hit_mask_from_hit_info_like_cpp(hit_info),
             school_mask: 1,
-            weapon_speed_ms: Some(weapon_speed_ms),
+            weapon_speed_ms: Some(swing_weapon_speed_ms),
             is_offhand_attack: is_offhand,
             damage_amount: damage,
             ..Default::default()
