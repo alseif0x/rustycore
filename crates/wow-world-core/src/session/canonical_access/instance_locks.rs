@@ -48,6 +48,37 @@ impl InstanceLockManagerAccessLikeCpp<'_> {
         *self.reset_schedule
     }
 
+    /// Snapshot player instance locks for `SMSG_CALENDAR_SEND_CALENDAR` (`CalendarHandler.cpp:88-95`).
+    /// Returns `(instance_id, map_id, difficulty_id, time_remaining_secs)`.
+    pub fn calendar_raid_lockouts_like_cpp(
+        &self,
+        player_guid: ObjectGuid,
+    ) -> Vec<(u64, i32, u32, i32)> {
+        let Some(manager) = self.core.instance_lock_mgr.as_ref() else {
+            return Vec::new();
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let Ok(guard) = manager.read() else {
+            return Vec::new();
+        };
+        guard
+            .get_instance_locks_for_player(player_guid)
+            .into_iter()
+            .map(|lock| {
+                let remaining = lock.expiry_time.saturating_sub(now).min(i32::MAX as u64) as i32;
+                (
+                    u64::from(lock.instance_id),
+                    lock.map_id as i32,
+                    u32::from(lock.difficulty_id),
+                    remaining,
+                )
+            })
+            .collect()
+    }
+
     pub fn raid_info_locks_like_cpp(
         &self,
         player_guid: ObjectGuid,

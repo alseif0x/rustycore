@@ -7,10 +7,13 @@
 
 use super::*;
 
+mod calendar;
 mod duel;
 mod state_1;
 mod state_2;
 mod state_3;
+#[allow(unused_imports)]
+pub use calendar::*;
 #[allow(unused_imports)]
 pub use duel::*;
 #[allow(unused_imports)]

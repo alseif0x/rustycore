@@ -7,6 +7,8 @@
 mod arena_team_handlers;
 mod battlemaster_skirmish;
 mod calendar_handlers;
+mod calendar_ops;
+mod calendar_persistence;
 mod catalogs;
 mod chat;
 mod chat_handlers;
@@ -90,6 +92,7 @@ pub use battlemaster_skirmish::{
 pub use calendar_handlers::{
     CalendarHandlerCxLikeCpp, CalendarHandlerHostLikeCpp, register_calendar_handlers_like_cpp,
 };
+pub use calendar_persistence::hydrate_calendar_registry_from_snapshot_like_cpp;
 pub use chat_handlers::{
     ChatHandlerCxLikeCpp, ChatHandlerHostLikeCpp, register_chat_handlers_like_cpp,
 };

@@ -244,45 +244,6 @@ impl ServerPacket for CalendarSendNumPending {
     }
 }
 
-/// C++ `WorldPackets::Calendar::CalendarSendCalendar`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CalendarSendCalendar {
-    pub server_time_packed: u32,
-    pub invite_count: u32,
-    pub event_count: u32,
-    pub raid_lockout_count: u32,
-}
-
-impl CalendarSendCalendar {
-    /// Represent the empty calendar state used until calendar/event/lockout
-    /// managers are wired into the session.
-    pub fn empty_now() -> Self {
-        Self::empty_at_unix(unix_timestamp())
-    }
-
-    pub fn empty_at_unix(unix_seconds: i64) -> Self {
-        Self {
-            server_time_packed: calendar_server_time_packed_from_unix_seconds_like_cpp(
-                unix_seconds,
-            ),
-            invite_count: 0,
-            event_count: 0,
-            raid_lockout_count: 0,
-        }
-    }
-}
-
-impl ServerPacket for CalendarSendCalendar {
-    const OPCODE: ServerOpcodes = ServerOpcodes::CalendarSendCalendar;
-
-    fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_uint32(self.server_time_packed);
-        pkt.write_uint32(self.invite_count);
-        pkt.write_uint32(self.event_count);
-        pkt.write_uint32(self.raid_lockout_count);
-    }
-}
-
 /// C++ `WorldPackets::Calendar::CalendarRaidLockoutAdded`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CalendarRaidLockoutAdded {
@@ -453,14 +414,14 @@ pub struct CalendarAddEventInviteInfo {
 
 impl CalendarAddEventInviteInfo {
     pub(in crate::packets::misc) fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let guid = pkt.read_guid()?;
+        let guid = pkt.read_packed_guid()?;
         let status = pkt.read_uint8()?;
         let moderator = pkt.read_uint8()?;
         let has_unused_801_1 = pkt.read_bit()?;
         let has_unused_801_2 = pkt.read_bit()?;
         let has_unused_801_3 = pkt.read_bit()?;
         let unused_801_1 = if has_unused_801_1 {
-            Some(pkt.read_guid()?)
+            Some(pkt.read_packed_guid()?)
         } else {
             None
         };
@@ -652,7 +613,7 @@ impl ClientPacket for CalendarRemoveInvite {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            guid: pkt.read_guid()?,
+            guid: pkt.read_packed_guid()?,
             invite_id: pkt.read_uint64()?,
             moderator_id: pkt.read_uint64()?,
             event_id: pkt.read_uint64()?,
@@ -718,7 +679,7 @@ impl ClientPacket for CalendarStatus {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            guid: pkt.read_guid()?,
+            guid: pkt.read_packed_guid()?,
             event_id: pkt.read_uint64()?,
             invite_id: pkt.read_uint64()?,
             moderator_id: pkt.read_uint64()?,
@@ -742,7 +703,7 @@ impl ClientPacket for CalendarModeratorStatusQuery {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            guid: pkt.read_guid()?,
+            guid: pkt.read_packed_guid()?,
             event_id: pkt.read_uint64()?,
             invite_id: pkt.read_uint64()?,
             moderator_id: pkt.read_uint64()?,
@@ -807,7 +768,7 @@ impl ClientPacket for CalendarComplain {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            invited_by_guid: pkt.read_guid()?,
+            invited_by_guid: pkt.read_packed_guid()?,
             event_id: pkt.read_uint64()?,
             invite_id: pkt.read_uint64()?,
         })

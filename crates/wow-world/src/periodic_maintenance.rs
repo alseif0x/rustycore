@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use tracing::warn;
 use wow_core::GameTime;
 use wow_persistence::{
-    ArenaTeamPersistencePortLikeCpp, GuildAchievementPersistencePortLikeCpp,
+    ArenaTeamPersistencePortLikeCpp, CalendarPersistenceOutcomeLikeCpp,
+    CalendarPersistencePortLikeCpp, GuildAchievementPersistencePortLikeCpp,
     GuildPersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
 };
 use wow_world_core::auction_expiry::PeriodicWorldTickHookLikeCpp;
@@ -30,15 +31,22 @@ pub struct StartupSocialHydrationSummaryLikeCpp {
     pub guilds_loaded: usize,
     pub guild_achievements_loaded: usize,
     pub arena_teams_loaded: usize,
+    pub calendar_events_loaded: usize,
+    pub calendar_invites_loaded: usize,
 }
 
-/// Hydrate canonical guilds, guild achievements, and rated arena teams from their SQLx-free
-/// persistence ports at `world-server` startup without holding any registry lock across `.await`.
+/// Hydrate canonical guilds, guild achievements, rated arena teams, and calendar state
+/// from their SQLx-free persistence ports at `world-server` startup without holding any
+/// registry lock across `.await`.
 pub async fn hydrate_startup_social_state_like_cpp(
     guild_registry: &wow_social::guild::GuildRegistry,
     guild_port: &dyn GuildPersistencePortLikeCpp,
     guild_achievement_port: &dyn GuildAchievementPersistencePortLikeCpp,
     arena_port: &dyn ArenaTeamPersistencePortLikeCpp,
+    calendar: Option<(
+        &wow_social::calendar::CalendarRegistryLikeCpp,
+        &dyn CalendarPersistencePortLikeCpp,
+    )>,
     realm_id: u16,
 ) -> StartupSocialHydrationSummaryLikeCpp {
     let mut summary = StartupSocialHydrationSummaryLikeCpp::default();
@@ -63,11 +71,27 @@ pub async fn hydrate_startup_social_state_like_cpp(
         warn!("Arena team startup load skipped: {e}");
         0
     });
+    if let Some((calendar_registry, calendar_port)) = calendar {
+        match calendar_port.load_all_calendar_like_cpp().await {
+            Ok(snap) => {
+                let (events_loaded, invites_loaded) =
+                    wow_world_social::hydrate_calendar_registry_from_snapshot_like_cpp(
+                        calendar_registry,
+                        guild_registry,
+                        snap,
+                        realm_id,
+                    );
+                summary.calendar_events_loaded = events_loaded;
+                summary.calendar_invites_loaded = invites_loaded;
+            }
+            Err(e) => warn!("Calendar startup load skipped: {e}"),
+        }
+    }
     summary
 }
 
-/// Build the periodic daily/weekly/monthly quest & LFG reset hook plugged into
-/// `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
+/// Build the periodic daily/weekly/monthly quest, LFG, and stale-calendar maintenance hook
+/// plugged into `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
 pub fn build_periodic_quest_reset_hook_like_cpp(
     map_manager: SharedCanonicalMapManager,
     quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
@@ -75,6 +99,10 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
     weekly_reset_wday: u8,
     guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
     guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
+    calendar: Option<(
+        Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
+        Arc<dyn CalendarPersistencePortLikeCpp>,
+    )>,
 ) -> PeriodicWorldTickHookLikeCpp {
     let schedule = Arc::new(Mutex::new(
         PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(
@@ -88,6 +116,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
         let quest_reset_port = Arc::clone(&quest_reset_port);
         let guild_registry = guild_registry.clone();
         let guild_achievement_port = guild_achievement_port.clone();
+        let calendar = calendar.clone();
         let schedule = Arc::clone(&schedule);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
@@ -106,6 +135,24 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
                 && let Some(reg) = guild_registry.as_ref()
             {
                 reg.reset_all_daily_withdrawals_like_cpp();
+            }
+            if let Some((cal_reg, cal_port)) = calendar.as_ref() {
+                let pruned = cal_reg.delete_old_events_like_cpp(now_unix_secs);
+                if !pruned.deleted_event_ids.is_empty() || !pruned.deleted_invite_ids.is_empty() {
+                    match cal_port
+                        .delete_events_and_invites_batch_like_cpp(
+                            pruned.deleted_event_ids,
+                            pruned.deleted_invite_ids,
+                        )
+                        .await
+                    {
+                        CalendarPersistenceOutcomeLikeCpp::Committed => {}
+                        CalendarPersistenceOutcomeLikeCpp::PreCommitFailure(err)
+                        | CalendarPersistenceOutcomeLikeCpp::UnknownCommit(err) => {
+                            warn!(error = %err, "Periodic calendar >30d prune DB delete reported non-committed outcome");
+                        }
+                    }
+                }
             }
             if let Some(port) = guild_achievement_port.as_ref() {
                 let flush = global_guild_achievement_registry_like_cpp()
