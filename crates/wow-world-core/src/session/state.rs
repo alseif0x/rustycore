@@ -120,6 +120,10 @@ pub struct SessionDirectory {
         Option<Arc<dyn wow_persistence::GlyphAndPetTalentPersistencePortLikeCpp>>,
     /// Shared canonical Auction House manager (#39).
     pub auction_house: Option<Arc<crate::auction::AuctionHouseMgrLikeCpp>>,
+    /// Shared canonical Calendar manager (#48 P2.204).
+    pub calendar_registry: Option<Arc<wow_social::calendar::CalendarRegistryLikeCpp>>,
+    /// Shared durable `calendar_events` / `calendar_invites` persistence port (#48 P2.204).
+    pub calendar_persistence: Option<Arc<dyn wow_persistence::CalendarPersistencePortLikeCpp>>,
     /// Shared indexed 3.4.3 `Achievement`/`Criteria`/`CriteriaTree` DB2 catalog (#48 P2.47).
     pub criteria_tree_catalog: Option<Arc<crate::session::collections::CriteriaTreeCatalogLikeCpp>>,
 }

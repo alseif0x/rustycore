@@ -24,6 +24,7 @@ mod account_collections_tests;
 mod achievement_criteria;
 mod arena_and_pet;
 mod auction;
+mod calendar;
 mod catalogs;
 mod character_administration;
 mod guild;
@@ -61,6 +62,11 @@ pub use auction::{
     AuctionCancelPersistenceRequestLikeCpp, AuctionExpirePersistenceRequestLikeCpp,
     AuctionHousePersistencePortLikeCpp, AuctionPersistenceOutcomeLikeCpp,
     AuctionSellPersistenceRequestLikeCpp, LoadedAuctionRowLikeCpp,
+};
+pub use calendar::{
+    CalendarEventPersistRowLikeCpp, CalendarInvitePersistRowLikeCpp,
+    CalendarPersistenceOutcomeLikeCpp, CalendarPersistencePortLikeCpp,
+    LoadedCalendarSnapshotLikeCpp,
 };
 pub use guild::{
     GuildBankEventLogPersistRowLikeCpp, GuildCreatePersistRequestLikeCpp,

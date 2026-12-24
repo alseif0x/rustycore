@@ -421,7 +421,7 @@ fn calendar_copy_event_reads_cpp_field_order() {
 fn calendar_remove_invite_reads_cpp_field_order() {
     let guid = ObjectGuid::new(0x0102_0304_0506_0708, 0x1111_2222_3333_4444);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&guid);
+    pkt.write_packed_guid(&guid);
     pkt.write_uint64(0x5555_6666_7777_8888);
     pkt.write_uint64(0x9999_AAAA_BBBB_CCCC);
     pkt.write_uint64(0xDEAD_BEEF_CAFE_BABE);
@@ -482,13 +482,13 @@ fn calendar_add_event_reads_cpp_field_order_with_invite_optionals() {
     pkt.write_uint32(1);
     pkt.write_bits(5, 8);
     pkt.write_bits(4, 11);
-    pkt.write_guid(&invite_guid);
+    pkt.write_packed_guid(&invite_guid);
     pkt.write_uint8(3);
     pkt.write_uint8(2);
     pkt.write_bit(true);
     pkt.write_bit(true);
     pkt.write_bit(true);
-    pkt.write_guid(&optional_guid);
+    pkt.write_packed_guid(&optional_guid);
     pkt.write_uint64(0x4142_4344_4546_4748);
     pkt.write_uint64(0x5152_5354_5556_5758);
     pkt.write_string("Title");
@@ -560,7 +560,7 @@ fn calendar_rsvp_reads_cpp_field_order() {
 fn calendar_status_reads_cpp_field_order() {
     let guid = ObjectGuid::new(0x0102_0304_0506_0708, 0x1111_2222_3333_4444);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&guid);
+    pkt.write_packed_guid(&guid);
     pkt.write_uint64(0x5555_6666_7777_8888);
     pkt.write_uint64(0x9999_AAAA_BBBB_CCCC);
     pkt.write_uint64(0xDEAD_BEEF_CAFE_BABE);
@@ -578,7 +578,7 @@ fn calendar_status_reads_cpp_field_order() {
 fn calendar_moderator_status_query_reads_cpp_field_order() {
     let guid = ObjectGuid::new(0x0102_0304_0506_0708, 0x1111_2222_3333_4444);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&guid);
+    pkt.write_packed_guid(&guid);
     pkt.write_uint64(0x5555_6666_7777_8888);
     pkt.write_uint64(0x9999_AAAA_BBBB_CCCC);
     pkt.write_uint64(0xDEAD_BEEF_CAFE_BABE);
@@ -626,7 +626,7 @@ fn calendar_command_result_no_invite_matches_cpp_shape() {
 fn calendar_complain_reads_cpp_guid_event_invite_order() {
     let invited_by_guid = ObjectGuid::create_player(1, 0xAABB_CCDD);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&invited_by_guid);
+    pkt.write_packed_guid(&invited_by_guid);
     pkt.write_uint64(0x0102_0304_0506_0708);
     pkt.write_uint64(0x1112_1314_1516_1718);
 

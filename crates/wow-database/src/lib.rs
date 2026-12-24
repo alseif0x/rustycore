@@ -36,6 +36,7 @@
 pub mod achievement_criteria_adapter;
 pub mod arena_and_pet_adapter;
 pub mod auction_adapter;
+pub mod calendar_adapter;
 pub mod guild_adapter;
 pub mod battle_pet;
 pub mod catalogs;
@@ -82,6 +83,7 @@ pub mod world;
 
 // Re-export primary types at crate root for convenience.
 pub use battle_pet::CharacterBattlePetPurchasePersistenceAdapterLikeCpp;
+pub use calendar_adapter::MariaDbCalendarPersistenceAdapterLikeCpp;
 pub use battle_pet::LoginBattlePetPersistenceLikeCpp;
 pub use battle_pet::MariaDbBattlePetSelectionCatalogPersistenceAdapterLikeCpp;
 pub use catalogs::MariaDbAreaTriggerTemplateCatalogPersistenceAdapterLikeCpp;

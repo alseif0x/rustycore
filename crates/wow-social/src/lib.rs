@@ -5,6 +5,7 @@
 
 //! Social gameplay owners: atomic Group, Guild, and Chat Channel authorities.
 
+pub mod calendar;
 pub mod channel;
 pub mod group;
 pub mod guild;

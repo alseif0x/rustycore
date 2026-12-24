@@ -34,8 +34,8 @@ use crate::{RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInvi
 
 /// Borrowed inputs of one calendar handler invocation.
 pub struct CalendarHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
-    social: &'a mut SessionSocialLimits,
+    pub(crate) hub: HubMut<'a>,
+    pub(crate) social: &'a mut SessionSocialLimits,
 }
 
 impl<'a> CalendarHandlerCxLikeCpp<'a> {
@@ -148,9 +148,10 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_calendar_get_num_pending(&mut self, _pkt: wow_packet::WorldPacket) {
-        // C++ reads `sCalendarMgr->GetPlayerNumPending(playerGuid)` and sends
-        // CalendarSendNumPending. Calendar manager state is not ported yet, so
-        // represent the empty pending-invite count.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_get_num_pending().await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet_realm(&CalendarSendNumPending { num_pending: 0 });
     }
@@ -160,8 +161,10 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_calendar_community_invite(&mut self, query: CalendarCommunityInvite) {
-        // C++ reads ClubID but does not use it in this handler. It only calls
-        // Guild::MassInviteToEvent if the player's guild resolves.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_community_invite(query).await;
+            return;
+        }
         self.calendar_community_invite_like_cpp(
             query.min_level,
             query.max_level,
@@ -170,9 +173,10 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_calendar_add_event(&mut self, query: CalendarAddEvent) {
-        // C++ rejects guild-scoped events before allocating CalendarMgr state.
-        // Rust only has represented guild membership here, so this captures that
-        // observable branch and records otherwise-accepted creation intent.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_add_event(query).await;
+            return;
+        }
         let accepted = self.calendar_add_event_like_cpp(
             query.club_id,
             query.event_type,
@@ -193,89 +197,101 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_calendar_get(&mut self, _pkt: wow_packet::WorldPacket) {
-        // C++ fills CalendarSendCalendar from sCalendarMgr and instance locks.
-        // Those live managers are not ported here yet, so represent the
-        // well-defined empty calendar/lockout lists with current server time.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_get().await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarSendCalendar::empty_now());
     }
 
-    pub async fn handle_calendar_get_event(&mut self, _query: CalendarGetEvent) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_get_event(&mut self, query: CalendarGetEvent) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_get_event(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
-    pub async fn handle_calendar_copy_event(&mut self, _query: CalendarCopyEvent) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no source event for the requested id. Rust does not have CalendarMgr
-        // wired yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_copy_event(&mut self, query: CalendarCopyEvent) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_copy_event(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
-    pub async fn handle_calendar_event_sign_up(&mut self, _query: CalendarEventSignUp) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_event_sign_up(&mut self, query: CalendarEventSignUp) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_event_sign_up(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
     pub async fn handle_calendar_invite(&mut self, query: CalendarInvite) {
-        // C++ only consults CalendarMgr for an existing event when Creating is
-        // false. Rust does not have CalendarMgr wired yet, so this captures the
-        // observable no-event branch without inventing name/cache/guild logic.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_invite(query).await;
+            return;
+        }
         if !query.creating {
             self.publication_like_cpp()
                 .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
         }
     }
 
-    pub async fn handle_calendar_update_event(&mut self, _query: CalendarUpdateEvent) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_update_event(&mut self, query: CalendarUpdateEvent) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_update_event(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
     pub async fn handle_calendar_remove_event(&mut self, query: CalendarRemoveEvent) {
-        // C++ delegates only EventID and the player GUID to CalendarMgr.
-        // CalendarMgr is not live here yet, so capture the represented request.
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_remove_event(query).await;
+            return;
+        }
         self.calendar_remove_event_like_cpp(query.event_id);
     }
 
-    pub async fn handle_calendar_remove_invite(&mut self, _query: CalendarRemoveInvite) {
-        // C++ sends CalendarCommandResult(NO_INVITE) when sCalendarMgr has no
-        // event for the requested id. Rust does not have CalendarMgr wired yet,
-        // so this represents the observable miss branch.
+    pub async fn handle_calendar_remove_invite(&mut self, query: CalendarRemoveInvite) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_remove_invite(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::no_invite_like_cpp());
     }
 
-    pub async fn handle_calendar_rsvp(&mut self, _query: CalendarRsvp) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_rsvp(&mut self, query: CalendarRsvp) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_rsvp(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
-    pub async fn handle_calendar_moderator_status(&mut self, _query: CalendarModeratorStatusQuery) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_moderator_status(&mut self, query: CalendarModeratorStatusQuery) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_moderator_status(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }
 
-    pub async fn handle_calendar_status(&mut self, _query: CalendarStatus) {
-        // C++ sends CalendarCommandResult(EVENT_INVALID) when sCalendarMgr has
-        // no event for the requested id. Rust does not have CalendarMgr wired
-        // yet, so this represents the observable miss branch.
+    pub async fn handle_calendar_status(&mut self, query: CalendarStatus) {
+        if self.hub.shared().core.directory.calendar_registry.is_some() {
+            self.live_handle_calendar_status(query).await;
+            return;
+        }
         self.publication_like_cpp()
             .send_packet(&CalendarCommandResult::event_invalid_like_cpp());
     }

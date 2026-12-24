@@ -333,6 +333,8 @@ pub(super) struct RuntimePersistenceAdaptersLikeCpp {
     pub(super) bg_data: Arc<dyn wow_persistence::BattlegroundDataPersistencePortLikeCpp>,
     pub(super) achievement_criteria: Arc<dyn wow_persistence::AchievementCriteriaPersistencePortLikeCpp>,
     pub(super) glyph_and_pet_talent: Arc<dyn wow_persistence::GlyphAndPetTalentPersistencePortLikeCpp>,
+    pub(super) calendar_registry: Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
+    pub(super) calendar: Arc<dyn wow_persistence::CalendarPersistencePortLikeCpp>,
 }
 
 impl RuntimePersistenceAdaptersLikeCpp {
@@ -344,6 +346,8 @@ impl RuntimePersistenceAdaptersLikeCpp {
             bg_data: Arc::new(wow_database::MariaDbBattlegroundDataPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
             achievement_criteria: Arc::new(wow_database::MariaDbAchievementCriteriaAdapterLikeCpp::new(Arc::clone(char_db))),
             glyph_and_pet_talent: Arc::new(wow_database::MariaDbGlyphAndPetTalentPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
+            calendar_registry: Arc::new(wow_social::calendar::CalendarRegistryLikeCpp::new()),
+            calendar: Arc::new(wow_database::MariaDbCalendarPersistenceAdapterLikeCpp::new(Arc::clone(char_db))),
         }
     }
 }
@@ -638,6 +642,8 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         dir.bg_data_persistence = Some(Arc::clone(&self.persistence.bg_data));
         dir.achievement_criteria_persistence = Some(Arc::clone(&self.persistence.achievement_criteria));
         dir.glyph_and_pet_talent_persistence = Some(Arc::clone(&self.persistence.glyph_and_pet_talent));
+        dir.calendar_registry = Some(Arc::clone(&self.persistence.calendar_registry));
+        dir.calendar_persistence = Some(Arc::clone(&self.persistence.calendar));
         dir.criteria_tree_catalog = Some(Arc::clone(&self.criteria_tree_catalog));
         dir.auction_house = Some(Arc::clone(&self.auction_house));
     }

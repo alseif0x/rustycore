@@ -25,13 +25,15 @@ pub struct OnlineMailRecipientLikeCpp {
     pub registration: PlayerRegistration,
 }
 
-/// Owned projection for an online guild-invite target resolved from [`PlayerRegistry`].
+/// Owned projection for an online guild/calendar invite target resolved from [`PlayerRegistry`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OnlineGuildTargetLikeCpp {
     pub guid: ObjectGuid,
     pub name: String,
     pub race: u8,
+    pub level: u8,
     pub auto_decline_guild_invites: bool,
+    pub ignore_guids: Vec<ObjectGuid>,
     pub registration: PlayerRegistration,
 }
 
@@ -73,23 +75,30 @@ impl PlayerRegistry {
                         entry.generation,
                         entry.identity.player_name.clone(),
                         entry.identity.race,
+                        entry.placement.level,
                         entry.placement.map_id,
                         entry.placement.instance_id,
                     )
                 })
         })?;
-        let (guid, generation, name, race, map_id, instance_id) = found;
+        let (guid, generation, name, race, fallback_level, map_id, instance_id) = found;
         const PLAYER_FLAGS_AUTO_DECLINE_GUILD: u32 = 0x0800_0000;
-        let auto_decline_guild_invites = self
+        let (auto_decline_guild_invites, level, ignore_guids) = self
             .canonical_at(guid, map_id, instance_id, |player| {
-                player.has_player_flag(PLAYER_FLAGS_AUTO_DECLINE_GUILD)
+                (
+                    player.has_player_flag(PLAYER_FLAGS_AUTO_DECLINE_GUILD),
+                    player.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
+                    player.gameplay_state().social.ignore_guids.clone(),
+                )
             })
-            .unwrap_or(false);
+            .unwrap_or((false, fallback_level, Vec::new()));
         Some(OnlineGuildTargetLikeCpp {
             guid,
             name,
             race,
+            level,
             auto_decline_guild_invites,
+            ignore_guids,
             registration: PlayerRegistration { guid, generation },
         })
     }
