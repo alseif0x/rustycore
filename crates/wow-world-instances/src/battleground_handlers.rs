@@ -248,25 +248,16 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             return;
         };
 
-        // C++ sends the current shared channel timer or the individual aura
-        // duration after casting SPELL_SPIRIT_HEAL_PLAYER_AURA. Spell/aura/channel
-        // runtime is still outside this represented handler, so the packet shape
-        // and validation are ported and the timer remains zero for now.
-        if (access.npc_flags2
-            & wow_constants::unit::NPCFlags2::AREA_SPIRIT_HEALER_INDIVIDUAL.bits())
-            != 0
-        {
-            debug!(
-                account = self.hub.shared().core.account_id,
-                healer = ?query.healer_guid,
-                "AreaSpiritHealerQuery individual aura/channel timer is not represented yet"
-            );
-        }
+        let time_left_ms = crate::area_spirit_healer::query_area_spirit_healer_time_from_core_like_cpp(
+            self.hub.shared().core,
+            query.healer_guid,
+            access.npc_flags2,
+        );
 
         self.publication_like_cpp()
             .send_packet(&AreaSpiritHealerTime {
                 healer_guid: query.healer_guid,
-                time_left_ms: 0,
+                time_left_ms,
             });
     }
 
@@ -284,23 +275,25 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             }
         };
 
-        if self
+        let Some(access) = self
             .world_entities
             .represented_area_spirit_healer_access_like_cpp(self.hub.shared(), queue.healer_guid)
-            .is_none()
-        {
+        else {
             debug!(
                 account = self.hub.shared().core.account_id,
                 healer = ?queue.healer_guid,
                 "AreaSpiritHealerQueue ignored without represented area spirit healer"
             );
             return;
-        }
+        };
 
-        // C++ also casts SPELL_WAITING_FOR_RESURRECT; deferred until the
-        // player spell/aura runtime owns battleground spirit resurrection.
         self.instances
             .set_area_spirit_healer_guid_like_cpp(&mut self.hub, queue.healer_guid);
+        let _ = crate::area_spirit_healer::queue_player_for_area_spirit_healer_from_core_like_cpp(
+            self.hub.shared().core,
+            queue.healer_guid,
+            access.npc_flags2,
+        );
     }
 
     fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {

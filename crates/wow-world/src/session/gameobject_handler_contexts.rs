@@ -32,13 +32,8 @@ impl GameObjectHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSessio
         pkt: WorldPacket,
     ) -> HandlerFuture<'a, ()> {
         Box::pin(async move {
-            wow_world_spell::handle_game_obj_use_with_spell_execution_like_cpp(
-                self,
-                catalogs.object_mgr.as_ref(),
-                catalogs.creature_spawns.as_ref(),
-                catalogs.id_generators.item.as_ref(),
-                catalogs.item_valuation.as_ref(),
-                pkt,
+            crate::bg_gameobject_objectives::handle_game_obj_use_with_bg_objectives_like_cpp(
+                self, catalogs, pkt,
             )
             .await
         })

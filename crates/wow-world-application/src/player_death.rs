@@ -255,6 +255,12 @@ where
         wow_entities::PlayerDuelCompleteTypeLikeCpp::Interrupted,
         false,
     );
+    // C++ `BattlegroundWS::EventPlayerDroppedFlag` / `BattlegroundEY::EventPlayerDroppedFlag`:
+    // carrier death drops held BG flag and strips carrier aura.
+    let _ = wow_world_instances::drop_bg_flags_for_player_from_core_like_cpp(
+        host.core(),
+        handle.guid(),
+    );
     // C++ `Unit::Kill` (`Unit.cpp:10651-10652`): notify creature killer after
     // `setDeathState(JUST_DIED)` and durability wear.
     let killer_guid = context.attacker_guid();

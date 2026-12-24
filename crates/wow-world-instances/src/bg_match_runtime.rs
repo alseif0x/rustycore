@@ -11,8 +11,10 @@
 //! snapshots never nest locks.
 
 use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
+use wow_world_core::session::SessionCore;
 use wow_world_core::session::connection_identity::unix_now;
 
 use crate::bg_match_tracker::{
@@ -174,12 +176,26 @@ fn ensure_bg_match_mut(
         .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now_secs))
 }
 
+static BG_TICK_WORLD_STATE_DELTAS: LazyLock<Mutex<Vec<(u16, u32, Vec<(u32, i32)>)>>> =
+    LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// Drain WorldState `(variable_id, new_value)` deltas accumulated during the most recent
+/// [`tick_global_bg_matches_like_cpp`] pass for broadcast strictly outside locks.
+#[must_use]
+pub fn drain_bg_tick_world_state_deltas_like_cpp() -> Vec<(u16, u32, Vec<(u32, i32)>)> {
+    BG_TICK_WORLD_STATE_DELTAS
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default()
+}
+
 /// Advance all live Battleground objective engines, emit once-per-match end events
 /// for newly completed matches, and retire expired `WaitLeave` instances after
 /// `TIME_AUTOCLOSE_BATTLEGROUND` (`120_000 ms`).
 #[must_use]
 pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeCpp> {
     let mut spawn_actions = Vec::new();
+    let mut ws_deltas: Vec<(u16, u32, Vec<(u32, i32)>)> = Vec::new();
     let newly_ended = {
         let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
             return Vec::new();
@@ -190,9 +206,18 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
 
         for (&key, bg) in &mut reg.matches {
             if bg.status != BgMatchStatusLikeCpp::WaitLeave {
+                let prev_ws = crate::bg_world_states::bg_world_states_from_match_like_cpp(bg);
                 if let Some(mut objectives) = bg.objectives.take() {
                     objectives.tick_like_cpp(bg, diff_ms, now_secs, &mut spawn_actions);
                     bg.objectives = Some(objectives);
+                }
+                if !prev_ws.is_empty() {
+                    let next_ws = crate::bg_world_states::bg_world_states_from_match_like_cpp(bg);
+                    let changed =
+                        crate::bg_world_states::diff_bg_world_states_like_cpp(&prev_ws, &next_ws);
+                    if !changed.is_empty() {
+                        ws_deltas.push((bg.map_id, bg.instance_id, changed));
+                    }
                 }
                 if let Some(arena) = bg.arena.as_mut() {
                     arena.elapsed_ms = arena.elapsed_ms.saturating_add(diff_ms);
@@ -253,6 +278,11 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
 
     for action in spawn_actions {
         enqueue_pvp_map_spawn_action_like_cpp(action);
+    }
+    if !ws_deltas.is_empty()
+        && let Ok(mut pending) = BG_TICK_WORLD_STATE_DELTAS.lock()
+    {
+        pending.extend(ws_deltas);
     }
     newly_ended
 }
@@ -564,5 +594,166 @@ pub fn bg_runtime_end_match_like_cpp(
             now,
         );
     }
+    true
+}
+
+/// Interactive Eye of the Storm center flag pickup (`BattlegroundEY::EventPlayerClickedOnFlag`).
+pub fn bg_runtime_ey_pickup_flag_like_cpp(
+    instance_id: u32,
+    carrier_guid: ObjectGuid,
+    carrier_team: BgTeamLikeCpp,
+) -> bool {
+    let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+        return false;
+    };
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
+    match bg.objectives.as_mut() {
+        Some(BgObjectivesRuntimeLikeCpp::Ey(ey)) => {
+            ey.pickup_flag_like_cpp(carrier_guid, carrier_team)
+        }
+        _ => false,
+    }
+}
+
+/// Drop held Eye of the Storm neutral flag (on carrier death/stealth/leave).
+pub fn bg_runtime_ey_drop_flag_like_cpp(instance_id: u32, carrier_guid: ObjectGuid) -> bool {
+    let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+        return false;
+    };
+    let Some(bg) = reg
+        .matches
+        .get_mut(&(BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, instance_id))
+    else {
+        return false;
+    };
+    match bg.objectives.as_mut() {
+        Some(BgObjectivesRuntimeLikeCpp::Ey(ey)) => ey.drop_flag_like_cpp(carrier_guid),
+        _ => false,
+    }
+}
+
+/// Capture Eye of the Storm center flag at a friendly controlled tower (`0..4`).
+pub fn bg_runtime_ey_capture_flag_like_cpp(
+    instance_id: u32,
+    tower_index: usize,
+    carrier_guid: ObjectGuid,
+) -> Option<u32> {
+    let mut reg = BG_MATCH_REGISTRY.lock().ok()?;
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
+    let mut obj = bg.objectives.take()?;
+    let pts = match &mut obj {
+        BgObjectivesRuntimeLikeCpp::Ey(ey) => {
+            ey.try_capture_flag_at_tower_like_cpp(bg, tower_index, carrier_guid)
+        }
+        _ => None,
+    };
+    bg.objectives = Some(obj);
+    pts
+}
+
+/// Activate the Strand of the Ancients Titan Relic (`192829`, `BattlegroundSA::EventPlayerUsedGO`).
+pub fn bg_runtime_sota_activate_titan_relic_like_cpp(
+    instance_id: u32,
+    actor_team: BgTeamLikeCpp,
+) -> Result<Option<BgTeamLikeCpp>, &'static str> {
+    let mut reg = BG_MATCH_REGISTRY
+        .lock()
+        .map_err(|_| "BG match registry poisoned")?;
+    let now = unix_now();
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+        instance_id,
+        now,
+    );
+    let Some(mut obj) = bg.objectives.take() else {
+        return Err("SotA objective state missing");
+    };
+    let res = match &mut obj {
+        BgObjectivesRuntimeLikeCpp::Sota(sota) => {
+            sota.activate_titan_relic_like_cpp(bg, actor_team, now)
+        }
+        _ => Err("not a SotA instance"),
+    };
+    bg.objectives = Some(obj);
+    res
+}
+
+/// Drop any held WSG (`23333`/`23335`) or EotS (`34976`) Battleground flag for `player_guid`,
+/// remove carrier auras strictly outside `BG_MATCH_REGISTRY`, and broadcast updated
+/// `SMSG_UPDATE_WORLD_STATE` packets to BG occupants (`BattlegroundWS::EventPlayerDroppedFlag`).
+pub fn drop_bg_flags_for_player_from_core_like_cpp(
+    core: &SessionCore,
+    player_guid: ObjectGuid,
+) -> bool {
+    let (map_id, instance_id) = core.current_runtime_map_key_like_cpp();
+    if !matches!(
+        map_id,
+        BG_MAP_WARSONG_GULCH_LIKE_CPP | BG_MAP_EYE_OF_THE_STORM_LIKE_CPP
+    ) {
+        return false;
+    }
+    let prev_ws = crate::bg_world_states::bg_world_states_snapshot_like_cpp(map_id, instance_id);
+    let dropped = match map_id {
+        BG_MAP_WARSONG_GULCH_LIKE_CPP => {
+            bg_runtime_wsg_drop_flag_like_cpp(instance_id, player_guid).is_some()
+        }
+        BG_MAP_EYE_OF_THE_STORM_LIKE_CPP => {
+            bg_runtime_ey_drop_flag_like_cpp(instance_id, player_guid)
+        }
+        _ => false,
+    };
+    if !dropped {
+        return false;
+    }
+
+    let aura_packets: Vec<Vec<u8>> = core
+        .mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
+            let mut out = Vec::new();
+            for spell_id in [
+                crate::bg_objectives::BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP as i32,
+                crate::bg_objectives::BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP as i32,
+                crate::bg_world_states::BG_EY_SPELL_NETHERSTORM_FLAG_LIKE_CPP as i32,
+            ] {
+                if let Some(bytes) =
+                    crate::bg_world_states::remove_simple_player_aura_like_cpp(player, spell_id)
+                {
+                    out.push(bytes);
+                }
+            }
+            out
+        })
+        .unwrap_or_default();
+    let local_guid = core.player_guid();
+    for bytes in aura_packets {
+        if local_guid == Some(player_guid) {
+            core.send_raw_packet(&bytes);
+        } else {
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                core,
+                player_guid,
+                bytes,
+            );
+        }
+    }
+
+    let next_ws = crate::bg_world_states::bg_world_states_snapshot_like_cpp(map_id, instance_id);
+    let deltas = crate::bg_world_states::diff_bg_world_states_like_cpp(&prev_ws, &next_ws);
+    crate::bg_world_states::broadcast_bg_world_state_updates_from_core_like_cpp(
+        core,
+        map_id,
+        instance_id,
+        &deltas,
+    );
     true
 }
