@@ -22,10 +22,16 @@ use wow_entities::{Creature, Pet, Player, PlayerSkillLoadState, PlayerSkillRecor
 use wow_packet::packets::spell::SpellTargetData;
 
 use super::SpellExecutionHostLikeCpp;
+use super::pet_lifecycle_signals::{
+    PendingPetLifecycleSignalLikeCpp, push_pending_pet_lifecycle_signal_like_cpp,
+};
 use super::profession_loot_signals::{
     PendingProfessionLootSignalLikeCpp, push_pending_profession_loot_signal_like_cpp,
 };
 use super::wotlk_effects::count_pct_from_max_health_like_cpp;
+
+/// C++ `SPELL_FEED_PET_EFFECT` (`1539`, `SpellEffects.cpp:3524`).
+pub const SPELL_FEED_PET_EFFECT_LIKE_CPP: i32 = 1_539;
 
 /// Returns whether `effect` is handled by the Wave P2.21 pet/gathering/skill dispatcher.
 pub(super) const fn is_pet_or_skill_effect_like_cpp(effect: u32) -> bool {
@@ -45,7 +51,7 @@ pub(super) const fn is_pet_or_skill_effect_like_cpp(effect: u32) -> bool {
 /// C++ `Spell::EffectFeedPet` food level-difference happiness/heal percentage
 /// (`SpellEffects.cpp:3506-3514`). Returns `None` if food is >= 30 levels below pet.
 #[must_use]
-pub(crate) const fn feed_pet_benefit_pct_like_cpp(
+pub const fn feed_pet_benefit_pct_like_cpp(
     pet_level: i32,
     food_item_level: i32,
 ) -> Option<i32> {
@@ -285,43 +291,21 @@ pub(super) fn dispatch_pet_or_skill_effect_like_cpp<H: SpellExecutionHostLikeCpp
                 .item_stats_store()
                 .and_then(|s| s.random_property_template(food_entry))
                 .map_or(pet_level, |t| i32::from(t.item_level));
-            let Some(benefit_pct) = feed_pet_benefit_pct_like_cpp(pet_level, food_item_level)
-            else {
+            if feed_pet_benefit_pct_like_cpp(pet_level, food_item_level).is_none() {
                 return;
-            };
-
-            // Consume 1 food item from canonical Player inventory.
-            let consumed = host
-                .core()
-                .mutate_canonical_player_like_cpp(|player| {
-                    let inv = player.inventory_runtime_mut_like_cpp();
-                    let cur = inv.item_objects().get(&target_item_guid)?.count();
-                    if cur <= 1 {
-                        if let Some(slot) = inv
-                            .inventory_items()
-                            .iter()
-                            .find_map(|(&s, r)| (r.guid == target_item_guid).then_some(s))
-                        {
-                            inv.remove_item_from_slot_like_cpp(slot);
-                        }
-                        inv.remove_item_object_like_cpp(target_item_guid);
-                    } else if let Some(item) = inv.item_objects_mut().get_mut(&target_item_guid) {
-                        item.set_count(cur - 1);
-                    }
-                    Some(())
-                })
-                .flatten()
-                .is_some();
-
-            if consumed {
-                mutate_active_map_pet_like_cpp(host, pet_guid, |pet| {
-                    let unit = pet.creature_mut().unit_mut();
-                    let max_hp = unit.data().max_health;
-                    let heal = u64::from(count_pct_from_max_health_like_cpp(max_hp, benefit_pct));
-                    let next_hp = unit.data().health.saturating_add(heal).min(max_hp);
-                    unit.set_health(next_hp);
-                });
             }
+            let _ = count_pct_from_max_health_like_cpp;
+            push_pending_pet_lifecycle_signal_like_cpp(
+                player_guid,
+                PendingPetLifecycleSignalLikeCpp::FeedPet {
+                    pet_guid,
+                    food_item_guid: target_item_guid,
+                    food_entry,
+                    pet_level,
+                    food_item_level,
+                    trigger_spell_id: SPELL_FEED_PET_EFFECT_LIKE_CPP,
+                },
+            );
         }
         effect_types::SPELL_EFFECT_SKINNING => {
             if caster_guid != player_guid || !target_guid.is_creature() {

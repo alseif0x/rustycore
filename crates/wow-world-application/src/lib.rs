@@ -11,6 +11,7 @@ pub use character_account_handlers::{
 mod continue_login;
 mod creature_damage_kill;
 mod mail;
+mod pet_lifecycle_live;
 mod pet_reagents;
 pub use mail::{MailDraftLikeCpp, MailSenderLikeCpp};
 mod player_cast_session;

@@ -245,6 +245,9 @@ pub enum WorldStatements {
     /// FlagsCu and QuestLogItemId for loot eligibility from item_template_addon.
     /// Args: item ID (u32).
     SEL_ITEM_TEMPLATE_ADDON_LOOT_METADATA,
+    /// FoodType for hunter pet diet validation (`Pet::HaveInDiet`) from item_template_addon.
+    /// Args: item ID (u32).
+    SEL_ITEM_TEMPLATE_ADDON_FOOD_TYPE,
     /// Non-group item_loot_template rows for an item.
     /// Args: item ID (u32).
     SEL_ITEM_LOOT_TEMPLATE_ROWS,

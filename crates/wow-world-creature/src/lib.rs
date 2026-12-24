@@ -135,6 +135,7 @@ pub mod melee_parry_haste;
 mod native_player_death;
 mod pet_ai_tick;
 mod pet_ai_world_tick;
+mod pet_progression_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;

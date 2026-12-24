@@ -70,6 +70,11 @@ pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H: CreatureDam
         .await;
     }
 
+    // 1c. Deliver Wave P2.210 Hunter/Warlock pet lifecycle signals
+    // (`CallHunterPet`, `PersistAndInitializePet`, `FeedPet`).
+    crate::pet_lifecycle_live::drain_pending_pet_lifecycle_signals_like_cpp(host, player_guid)
+        .await;
+
     // 2. Drain `UnlockGuildVaultTab (173)` signals, re-queuing all unrelated Batch 6 signals.
     let signals = take_spell_batch6_signals_like_cpp(player_guid);
     if signals.is_empty() {

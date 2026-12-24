@@ -547,6 +547,10 @@ impl StatementDef for WorldStatements {
                 "SELECT COALESCE(FlagsCu, 0), COALESCE(QuestLogItemId, 0) ",
                 "FROM item_template_addon WHERE Id = ? LIMIT 1",
             ),
+            Self::SEL_ITEM_TEMPLATE_ADDON_FOOD_TYPE => concat!(
+                "SELECT COALESCE(FoodType, 0) ",
+                "FROM item_template_addon WHERE Id = ? LIMIT 1",
+            ),
             Self::SEL_ITEM_LOOT_TEMPLATE_ROWS => concat!(
                 "SELECT Item, Reference, Chance, QuestRequired, LootMode, GroupId, MinCount, MaxCount ",
                 "FROM item_loot_template WHERE Entry = ?",

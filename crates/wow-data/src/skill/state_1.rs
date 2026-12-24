@@ -476,6 +476,7 @@ pub struct PetFamilySpellLevelLikeCpp {
 #[derive(Debug, Clone, Default)]
 pub struct PetFamilySpellStoreLikeCpp {
     pub(super) spells_by_family: BTreeMap<u32, BTreeMap<u32, ()>>,
+    pub(super) pet_food_masks_by_family: BTreeMap<u32, u32>,
 }
 
 impl PetFamilySpellStoreLikeCpp {
@@ -495,6 +496,15 @@ impl PetFamilySpellStoreLikeCpp {
 
         let creature_families: Vec<_> = creature_families.into_iter().collect();
         let mut spells_by_family: BTreeMap<u32, BTreeMap<u32, ()>> = BTreeMap::new();
+        let mut pet_food_masks_by_family: BTreeMap<u32, u32> = BTreeMap::new();
+        for creature_family in &creature_families {
+            if creature_family.pet_food_mask != 0 {
+                pet_food_masks_by_family.insert(
+                    creature_family.id,
+                    u32::from(creature_family.pet_food_mask as u16),
+                );
+            }
+        }
 
         for skill_line in skill_store.skill_line_abilities_like_cpp() {
             let Some(spell_info) = spell_info(skill_line.spell) else {
@@ -531,7 +541,23 @@ impl PetFamilySpellStoreLikeCpp {
             }
         }
 
-        Self { spells_by_family }
+        Self {
+            spells_by_family,
+            pet_food_masks_by_family,
+        }
+    }
+
+    pub fn with_pet_food_masks_like_cpp(
+        mut self,
+        masks: impl IntoIterator<Item = (u32, u32)>,
+    ) -> Self {
+        self.pet_food_masks_by_family.extend(masks);
+        self
+    }
+
+    /// C++ `sCreatureFamilyStore.LookupEntry(family)->PetFoodMask` (`Pet.cpp:1106-1110`).
+    pub fn pet_food_mask_like_cpp(&self, pet_family: u32) -> Option<u32> {
+        self.pet_food_masks_by_family.get(&pet_family).copied()
     }
 
     pub fn get_pet_family_spells_like_cpp(&self, pet_family: u32) -> Option<Vec<u32>> {

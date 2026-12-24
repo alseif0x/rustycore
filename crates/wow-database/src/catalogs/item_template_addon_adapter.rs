@@ -97,6 +97,26 @@ impl ItemTemplateAddonCatalogPersistencePortLikeCpp
             )
         })
     }
+
+    fn load_item_template_addon_food_type_like_cpp<'a>(
+        &'a self,
+        request: ItemTemplateAddonCatalogRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, Result<Option<u8>, String>> {
+        Box::pin(async move {
+            let mut stmt =
+                PreparedStatement::for_statement(WorldStatements::SEL_ITEM_TEMPLATE_ADDON_FOOD_TYPE);
+            stmt.set_u32(0, request.item_entry);
+            let result = self
+                .world_db
+                .query(&stmt)
+                .await
+                .map_err(|error| error.to_string())?;
+            if result.is_empty() {
+                return Ok(None);
+            }
+            Ok(Some(result.try_read::<u8>(0).unwrap_or(0)))
+        })
+    }
 }
 
 #[cfg(test)]

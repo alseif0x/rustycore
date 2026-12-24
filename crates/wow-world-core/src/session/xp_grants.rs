@@ -76,5 +76,45 @@ impl crate::session::HubMut<'_> {
         }
         let update = delta.values_update(true);
         self.core.send_player_values_update_like_cpp(&update);
+
+        // C++ `Player::GiveLevel` (`Player.cpp:2531-2533`): keep active Hunter/Summon
+        // pet synchronized when the owner levels up.
+        if level_changed
+            && let Some(pet_guid) = self.shared().represented_pet_guid_like_cpp()
+        {
+            let map_id = self.core.player_map_id_like_cpp();
+            let owner_level_xp = self.shared().resolved_player_xp_for_level_like_cpp(level);
+            let xp_for_level = |lvl: u8| {
+                (lvl == level)
+                    .then_some(owner_level_xp)
+                    .flatten()
+                    .unwrap_or_else(|| u32::from(lvl.max(1)).saturating_mul(400))
+            };
+            let pet_update = self.core.with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
+                let outcome = pet.synchronize_level_with_owner_like_cpp(level, xp_for_level)?;
+                if !outcome.changed {
+                    return None;
+                }
+                let lvl_u32 = u32::from(level.max(1));
+                let min_dmg = (lvl_u32.saturating_sub(lvl_u32 / 4)).max(1);
+                let max_dmg = (lvl_u32.saturating_add(lvl_u32 / 4)).max(min_dmg);
+                let creature = pet.creature_mut();
+                creature.ai_ownership_mut().min_damage = min_dmg;
+                creature.ai_ownership_mut().max_damage = max_dmg;
+                let max_hp = creature.max_health().max(u64::from(30 + 60 * lvl_u32));
+                creature.unit_mut().set_max_health(max_hp);
+                creature.unit_mut().set_health(max_hp);
+                Some(creature.unit().values_update())
+            });
+            if let Some(Some(unit_update)) = pet_update
+                && let Some(pkt) = crate::entity_update_bridge::unit_values_update_to_update_object(
+                    pet_guid,
+                    map_id,
+                    &unit_update,
+                )
+            {
+                self.core.send_packet(&pkt);
+            }
+        }
     }
 }

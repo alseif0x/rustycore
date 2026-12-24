@@ -130,10 +130,7 @@ where
                 .charm_info
                 .as_ref()
                 .map_or(COMMAND_FOLLOW_LIKE_CPP, |ci| ci.command_state);
-            let data = unit.data();
-            let avg_dmg = u32::try_from(data.level.max(1))
-                .unwrap_or(1)
-                .saturating_mul(3);
+            let avg_dmg = crate::pet_progression_tick::compute_pet_melee_damage_like_cpp(pet);
             let swing = PET_DEFAULT_SWING_MS_LIKE_CPP;
             (
                 creature.is_alive(),
@@ -486,9 +483,11 @@ mod tests {
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         let mut swing = 0u32;
 
-        // Command pet to attack mob (2 yd away, 100 HP; level 20 pet hits for 60)
+        // Command pet to attack mob (2 yd away, 100 HP; configured weapon bounds 55..65 -> avg 60)
         {
             let pet = map.get_typed_pet_mut(pet_guid).unwrap();
+            pet.creature_mut().ai_ownership_mut().min_damage = 55;
+            pet.creature_mut().ai_ownership_mut().max_damage = 65;
             pet.creature_mut().unit_mut().set_attacking(Some(mob_guid));
             pet.creature_mut()
                 .unit_mut()
