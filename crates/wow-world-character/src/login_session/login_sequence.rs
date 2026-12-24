@@ -163,6 +163,11 @@ pub(super) async fn plan_init_transports_like_cpp<H: CharacterLoginHostLikeCpp>(
             host.hub_mut().set_player_transport_info_like_cpp(None);
         }
     }
+    if crate::login_session::transport_restore::plan_live_map_init_transports_like_cpp(
+        host, map_id, now_ms, &mut plan,
+    ) {
+        return plan;
+    }
     let Some(port) = host.lifecycle().player_lifecycle_port_like_cpp().cloned() else {
         return plan;
     };

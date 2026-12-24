@@ -7,8 +7,6 @@
 //!
 //! Session-independent: moved out of `wow-world` under #1263 F5.
 
-use std::f32::consts::PI;
-
 use wow_constants::PowerType;
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
@@ -19,12 +17,6 @@ use wow_packet::packets::update::{
 use wow_persistence::PlayerLoginTransportLoadRowLikeCpp;
 /// C++ `GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT`.
 pub const GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP: u8 = 15;
-/// C++ `TAXI_PATH_NODE_FLAG_TELEPORT` as the represented `i32` node flag.
-const TAXI_PATH_NODE_FLAG_TELEPORT_LIKE_CPP: i32 =
-    wow_movement::TAXI_PATH_NODE_FLAG_TELEPORT_LIKE_CPP as i32;
-/// C++ `TAXI_PATH_NODE_FLAG_STOP` as the represented `i32` node flag.
-const TAXI_PATH_NODE_FLAG_STOP_LIKE_CPP: i32 =
-    wow_movement::TAXI_PATH_NODE_FLAG_STOP_LIKE_CPP as i32;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MapTransportCreateLikeCpp {
@@ -132,7 +124,8 @@ pub fn map_transport_create_block_like_cpp(
     let transport_guid =
         ObjectGuid::create_transport(HighGuid::Transport, transport.guid_low as i64);
     let path_progress =
-        ((path_position.timer_ms as f32 / path_position.total_time_ms as f32) * 65535.0) as u32;
+        ((path_position.timer_ms as f32 / path_position.total_time_ms.max(1) as f32) * 65535.0)
+            as u32;
     let create_data = GameObjectCreateData {
         guid: transport_guid,
         entry: transport.entry,
@@ -160,6 +153,38 @@ pub fn map_transport_create_block_like_cpp(
         smooth_phasing: None,
     };
     UpdateObject::create_transport_block(create_data, now_ms)
+}
+
+/// Build an exact C++ `Transport::BuildCreateUpdateBlockForPlayer` (`UpdateBlock::CreateTransport`)
+/// directly from a live canonical `Map` `LiveTransportSnapshotLikeCpp` (Wave P2.207).
+pub fn live_transport_create_block_like_cpp(
+    snapshot: &wow_map::LiveTransportSnapshotLikeCpp,
+    now_ms: u32,
+) -> UpdateBlock {
+    map_transport_create_block_like_cpp(
+        MapTransportCreateLikeCpp {
+            guid_low: snapshot.guid_low,
+            entry: snapshot.entry,
+            display_id: snapshot.display_id,
+            scale: snapshot.scale,
+            taxi_path_id: 0,
+            move_speed: 1,
+            accel_rate: 1,
+            allow_stopping: snapshot.allow_stopping,
+            phase_use_flags: snapshot.metadata.phase_use_flags,
+            phase_id: snapshot.metadata.phase_id,
+            phase_group_id: snapshot.metadata.phase_group_id,
+            gameobject_flags: snapshot.metadata.gameobject_flags,
+            faction_template: snapshot.metadata.faction_template,
+        },
+        TransportCreatePositionLikeCpp {
+            map_id: snapshot.map_id,
+            position: snapshot.position,
+            timer_ms: snapshot.timer_ms,
+            total_time_ms: snapshot.period_ms,
+        },
+        now_ms,
+    )
 }
 
 pub fn player_visibility_create_update_from_snapshot_like_cpp(
@@ -255,168 +280,37 @@ pub fn object_guid_from_db_binary_like_cpp(raw: Vec<u8>) -> ObjectGuid {
     ObjectGuid::from_raw_bytes(&bytes)
 }
 
-fn distance_3d_like_cpp(a: &TaxiPathNodeEntry, b: &TaxiPathNodeEntry) -> f32 {
-    let dx = b.loc.x - a.loc.x;
-    let dy = b.loc.y - a.loc.y;
-    let dz = b.loc.z - a.loc.z;
-    (dx * dx + dy * dy + dz * dz).sqrt()
-}
-
-fn movement_time_ms_for_transport_segment_like_cpp(
-    distance: f32,
-    speed: u32,
-    accel_rate: u32,
-    accel_from_pause: bool,
-) -> u32 {
-    if distance <= 0.0 {
-        return 0;
-    }
-
-    let speed = speed.max(1) as f32;
-    let accel = accel_rate.max(1) as f32;
-    if accel_from_pause {
-        let accel_dist = 0.5 * speed * speed / accel;
-        if accel_dist >= distance {
-            ((distance * 2.0 / accel).sqrt() * 1000.0) as u32
-        } else {
-            (((distance - accel_dist) / speed + speed / accel) * 1000.0) as u32
-        }
-    } else {
-        (distance / speed * 1000.0) as u32
-    }
-}
-
 pub fn transport_position_for_login_like_cpp(
     nodes: &[TaxiPathNodeEntry],
     move_speed: u32,
     accel_rate: u32,
     now_ms: u32,
 ) -> Option<TransportCreatePositionLikeCpp> {
-    let mut sorted_nodes = nodes.to_vec();
-    sorted_nodes.sort_by_key(|node| node.node_index);
-    if sorted_nodes.len() < 2 {
-        return None;
-    }
-
-    let mut legs: Vec<Vec<TaxiPathNodeEntry>> = Vec::new();
-    let mut current_leg: Vec<TaxiPathNodeEntry> = Vec::new();
-    let mut current_map = sorted_nodes[0].continent_id;
-    let mut prev_node_was_teleport = false;
-
-    for node in sorted_nodes {
-        if !current_leg.is_empty() && (node.continent_id != current_map || prev_node_was_teleport) {
-            legs.push(std::mem::take(&mut current_leg));
-            current_map = node.continent_id;
-        }
-        prev_node_was_teleport = (node.flags & TAXI_PATH_NODE_FLAG_TELEPORT_LIKE_CPP) != 0;
-        current_leg.push(node);
-    }
-    if !current_leg.is_empty() {
-        legs.push(current_leg);
-    }
-
-    let mut leg_durations: Vec<u32> = Vec::with_capacity(legs.len());
-    let mut total_time_ms = 0u32;
-    for leg in &legs {
-        let mut duration = 0u32;
-        let mut accel_from_pause = false;
-        for segment in leg.windows(2) {
-            let distance = distance_3d_like_cpp(&segment[0], &segment[1]);
-            duration = duration.saturating_add(movement_time_ms_for_transport_segment_like_cpp(
-                distance,
-                move_speed,
-                accel_rate,
-                accel_from_pause,
-            ));
-            let stop_delay = if (segment[1].flags & TAXI_PATH_NODE_FLAG_STOP_LIKE_CPP) != 0 {
-                segment[1].delay.saturating_mul(1000)
-            } else {
-                0
-            };
-            if stop_delay > 0 {
-                duration = duration.saturating_add(stop_delay);
-                accel_from_pause = true;
-            } else {
-                accel_from_pause = false;
-            }
-        }
-        leg_durations.push(duration);
-        total_time_ms = total_time_ms.saturating_add(duration);
-    }
-
-    if total_time_ms == 0 {
-        return None;
-    }
-
-    let timer_ms = now_ms % total_time_ms;
-    let mut leg_start_ms = 0u32;
-    for (leg, leg_duration) in legs.iter().zip(leg_durations.iter().copied()) {
-        let leg_end_ms = leg_start_ms.saturating_add(leg_duration);
-        if timer_ms >= leg_end_ms {
-            leg_start_ms = leg_end_ms;
-            continue;
-        }
-
-        let mut leg_elapsed_ms = timer_ms.saturating_sub(leg_start_ms);
-        let mut accel_from_pause = false;
-        for segment in leg.windows(2) {
-            let from = &segment[0];
-            let to = &segment[1];
-            let distance = distance_3d_like_cpp(from, to);
-            let move_time = movement_time_ms_for_transport_segment_like_cpp(
-                distance,
-                move_speed,
-                accel_rate,
-                accel_from_pause,
-            )
-            .max(1);
-
-            if leg_elapsed_ms <= move_time {
-                let pct = (leg_elapsed_ms as f32 / move_time as f32).clamp(0.0, 1.0);
-                let x = from.loc.x + (to.loc.x - from.loc.x) * pct;
-                let y = from.loc.y + (to.loc.y - from.loc.y) * pct;
-                let z = from.loc.z + (to.loc.z - from.loc.z) * pct;
-                let orientation = (to.loc.y - from.loc.y).atan2(to.loc.x - from.loc.x) + PI;
-                return Some(TransportCreatePositionLikeCpp {
-                    map_id: from.continent_id,
-                    position: Position::new(x, y, z, orientation),
-                    timer_ms,
-                    total_time_ms,
-                });
-            }
-            leg_elapsed_ms = leg_elapsed_ms.saturating_sub(move_time);
-
-            let stop_delay = if (to.flags & TAXI_PATH_NODE_FLAG_STOP_LIKE_CPP) != 0 {
-                to.delay.saturating_mul(1000)
-            } else {
-                0
-            };
-            if stop_delay > 0 {
-                if leg_elapsed_ms <= stop_delay {
-                    let orientation = (to.loc.y - from.loc.y).atan2(to.loc.x - from.loc.x) + PI;
-                    return Some(TransportCreatePositionLikeCpp {
-                        map_id: to.continent_id,
-                        position: Position::new(to.loc.x, to.loc.y, to.loc.z, orientation),
-                        timer_ms,
-                        total_time_ms,
-                    });
-                }
-                leg_elapsed_ms = leg_elapsed_ms.saturating_sub(stop_delay);
-                accel_from_pause = true;
-            } else {
-                accel_from_pause = false;
-            }
-        }
-
-        if let Some(last) = leg.last() {
-            return Some(TransportCreatePositionLikeCpp {
-                map_id: last.continent_id,
-                position: Position::new(last.loc.x, last.loc.y, last.loc.z, 0.0),
-                timer_ms,
-                total_time_ms,
-            });
-        }
-    }
-
-    None
+    let waypoints: Vec<wow_entities::TransportPathWaypointLikeCpp> = nodes
+        .iter()
+        .map(|node| wow_entities::TransportPathWaypointLikeCpp {
+            node_index: node.node_index.max(0) as u16,
+            continent_id: node.continent_id,
+            x: node.loc.x,
+            y: node.loc.y,
+            z: node.loc.z,
+            flags: node.flags,
+            delay_secs: node.delay,
+            arrival_event_id: node.arrival_event_id,
+            departure_event_id: node.departure_event_id,
+        })
+        .collect();
+    let template = wow_entities::TransportTemplate::generate_path_like_cpp(
+        &waypoints,
+        move_speed,
+        accel_rate,
+    )?;
+    let timer_ms = now_ms % template.total_path_time_ms;
+    let computed = template.compute_position_like_cpp(timer_ms)?;
+    Some(TransportCreatePositionLikeCpp {
+        map_id: computed.map_id as u16,
+        position: computed.position,
+        timer_ms,
+        total_time_ms: template.total_path_time_ms,
+    })
 }

@@ -14,7 +14,40 @@ use wow_world_core::session::{
     PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP, SessionState,
 };
 
-use super::{PlayerTeleportHostLikeCpp, TELE_TO_SPELL_LIKE_CPP};
+use super::{
+    PlayerTeleportHostLikeCpp, TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP, TELE_TO_SPELL_LIKE_CPP,
+};
+
+/// C++ `Player::TeleportTo` (`Player.cpp:1439-1444`): when a player crosses maps while still
+/// aboard a `Transport` (`TELE_TO_NOT_LEAVE_TRANSPORT`), populate `TransferPending.Ship`
+/// with the transport's GameObject entry and the player's origin map ID.
+pub(super) fn resolve_ship_transfer_pending_for_far_teleport_like_cpp<
+    H: PlayerTeleportHostLikeCpp,
+>(
+    host: &H,
+    options: TeleportToOptionsLikeCpp,
+) -> Option<wow_packet::packets::misc::ShipTransferPending> {
+    if options & TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP == 0 {
+        return None;
+    }
+    let transport_guid = host.hub_ref().player_transport_guid_like_cpp()?;
+    let origin_map_id = u32::from(host.core().player_map_id_like_cpp());
+    let entry_from_map = (|| {
+        let key = host.core().current_canonical_player_map_key_like_cpp()?;
+        let mgr = host.core().canonical_map_manager.as_ref()?.lock().ok()?;
+        let map = mgr.find_map(key.map_id, key.instance_id)?.map();
+        map.live_transport_snapshot_by_guid_like_cpp(transport_guid)
+            .map(|snap| snap.entry)
+    })();
+    let entry = entry_from_map.or_else(|| {
+        wow_map::global_transport_spawn_by_guid_low_like_cpp(transport_guid.counter() as u64)
+            .map(|def| def.entry)
+    })?;
+    Some(wow_packet::packets::misc::ShipTransferPending {
+        id: entry,
+        origin_map_id,
+    })
+}
 
 pub(super) async fn initiate_far_teleport_after_delay_like_cpp<H: PlayerTeleportHostLikeCpp>(
     host: &mut H,
@@ -65,10 +98,11 @@ pub(super) async fn initiate_far_teleport_after_delay_like_cpp<H: PlayerTeleport
     use wow_packet::packets::misc::{SuspendToken, TransferPending};
 
     if !host.player_logout_like_cpp() && options & TELE_TO_SEAMLESS_LIKE_CPP == 0 {
+        let ship = resolve_ship_transfer_pending_for_far_teleport_like_cpp(host, options);
         let transfer_pending = TransferPending {
             map_id,
             old_map_position: current_pos,
-            ship: None,
+            ship,
             transfer_spell_id: None,
         };
         host.core().send_packet_realm(&transfer_pending);

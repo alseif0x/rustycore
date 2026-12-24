@@ -73,7 +73,7 @@ mod skill_loading;
 mod spell_loading;
 mod spell_map_finalization;
 mod talent_loading;
-mod transport_restore;
+pub(crate) mod transport_restore;
 mod world_entry;
 
 pub use account_mounts::account_mount_login_partial_rows_like_cpp;

@@ -199,7 +199,17 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
-            let mut event_dispatches: Vec<TriggeredGameEventDispatchLikeCpp> = Vec::new();
+            let mut event_dispatches: Vec<TriggeredGameEventDispatchLikeCpp> = wow_map::take_pending_transport_game_events_like_cpp()
+                .into_iter()
+                .map(|ev| TriggeredGameEventDispatchLikeCpp {
+                    map_id: ev.map_id,
+                    instance_id: ev.instance_id,
+                    event_id: ev.event_id,
+                    source_guid: Some(ev.transport_guid),
+                    target_guid: Some(ev.transport_guid),
+                    players: Vec::new(),
+                })
+                .collect();
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
             let mut ended_encounters = drain_pending_ended_dungeon_encounters_like_cpp();
             let mut started_encounters = drain_pending_started_dungeon_encounters_like_cpp();

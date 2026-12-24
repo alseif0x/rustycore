@@ -418,11 +418,38 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
     };
     player_pkt.set_player_action_buttons_like_cpp(action_buttons);
     player_pkt.set_player_customizations_like_cpp(player_customizations);
-    if !item_creates.is_empty() {
+    let own_transport = if let Some(transport_info) =
+        host.core().canonical_player_snapshot_like_cpp(|player| {
+            player.gameplay_state().transport.as_ref().map(|st| {
+                wow_packet::packets::movement::TransportInfo {
+                    guid: st.guid,
+                    x: st.x,
+                    y: st.y,
+                    z: st.z,
+                    o: st.orientation,
+                    seat: st.seat,
+                    time: st.time,
+                    prev_time: st.prev_time,
+                    vehicle_id: st.vehicle_id,
+                }
+            })
+        })
+        .flatten()
+    {
+        player_pkt.set_player_movement_transport_like_cpp(transport_info);
+        crate::login_session::transport_restore::live_own_transport_create_block_for_worldport_like_cpp(
+            host,
+            map_id,
+            wow_world_core::session::game_time_ms_like_cpp(),
+        )
+    } else {
+        None
+    };
+    if !item_creates.is_empty() || own_transport.is_some() {
         let _ = wow_world_lifecycle::login_transport::compose_init_self_create_blocks_like_cpp(
             &mut player_pkt,
             item_creates,
-            None,
+            own_transport,
             Vec::new(),
         );
     }

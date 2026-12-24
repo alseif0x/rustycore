@@ -27,11 +27,11 @@ pub(crate) struct EntityWorld {
 }
 
 impl EntityWorld {
-    pub(super) fn get(&self, guid: &ObjectGuid) -> Option<&MapObjectRecord> {
+    pub(crate) fn get(&self, guid: &ObjectGuid) -> Option<&MapObjectRecord> {
         self.records_by_guid.get(guid)
     }
 
-    pub(super) fn get_mut(&mut self, guid: &ObjectGuid) -> Option<&mut MapObjectRecord> {
+    pub(crate) fn get_mut(&mut self, guid: &ObjectGuid) -> Option<&mut MapObjectRecord> {
         self.records_by_guid.get_mut(guid)
     }
 
@@ -86,7 +86,7 @@ impl EntityWorld {
         self.records_by_guid.iter()
     }
 
-    pub(super) fn values(&self) -> Values<'_, ObjectGuid, MapObjectRecord> {
+    pub(crate) fn values(&self) -> Values<'_, ObjectGuid, MapObjectRecord> {
         self.records_by_guid.values()
     }
 

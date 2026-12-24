@@ -277,6 +277,27 @@ pub async fn handle_world_port_response_with_catalogs_like_cpp<H: WorldportHostL
             .kick("worldport self CREATE has incomplete Player state");
         return;
     };
+    // Wave P2.207 (`Map::SendInitTransports`, `Map.cpp:446`): reset client visible transport
+    // set for the destination map and send all other live in-world transports on `new_map`.
+    {
+        crate::CharacterLoginHostLikeCpp::visibility_mut(host)
+            .clear_client_visible_transports_like_cpp();
+        if let Some(own_guid) = host.hub_ref().player_transport_guid_like_cpp() {
+            crate::CharacterLoginHostLikeCpp::visibility_mut(host)
+                .extend_client_visible_transports_like_cpp([own_guid]);
+        }
+        let mut init_plan = Box::new(wow_world_visibility::InitTransportsPlanLikeCpp::default());
+        let now_ms = wow_world_core::session::game_time_ms_like_cpp();
+        if crate::login_session::transport_restore::plan_live_map_init_transports_like_cpp(
+            host,
+            new_map as u16,
+            now_ms,
+            &mut init_plan,
+        ) {
+            let (vis, mut hub) = host.split_visibility_mut();
+            vis.send_init_transports_like_cpp(&mut hub, new_map as u16, init_plan);
+        }
+    }
     if !begin_worldport_post_add_like_cpp(host, new_map, new_pos) {
         host.core_mut()
             .kick("worldport post-add operation could not retain its Player");

@@ -318,6 +318,7 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         registry,
         catalogs.spell_store.as_deref(),
     );
+    delivered += crate::transport_runtime::tick_live_transports_on_maps_like_cpp(manager, registry);
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);
         let despawn_delivered =
