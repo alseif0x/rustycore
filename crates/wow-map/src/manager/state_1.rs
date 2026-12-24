@@ -808,7 +808,7 @@ impl IntervalTimer {
 
 pub struct MapManager {
     pub(super) grid_cleanup_delay_ms: u32,
-    pub(super) maps: BTreeMap<MapKey, ManagedMap>,
+    pub(crate) maps: BTreeMap<MapKey, ManagedMap>,
     /// Effective `InstanceTemplate` script name indexed by map id, installed
     /// during startup before instance maps are initialized.
     pub(super) instance_script_templates: HashMap<u32, String>,

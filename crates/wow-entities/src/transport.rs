@@ -3,8 +3,9 @@ use std::collections::BTreeSet;
 use wow_core::{ObjectGuid, Position};
 
 use crate::{
-    CreateObjectFlags, GameObject, GoState, WorldObject, calculate_passenger_offset,
-    calculate_passenger_position,
+    CreateObjectFlags, GameObject, GoState, TransportCatmullRomSplineLikeCpp,
+    TransportLegTransitionLikeCpp, TransportMetadataLikeCpp, WorldObject,
+    calculate_passenger_offset, calculate_passenger_position,
 };
 
 pub const GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT: u8 = 15;
@@ -57,6 +58,7 @@ pub struct TransportTemplate {
     pub acceleration_time: f64,
     pub acceleration_distance: f64,
     pub path_legs: Vec<TransportPathLeg>,
+    pub leg_splines: Vec<TransportCatmullRomSplineLikeCpp>,
     pub events: Vec<TransportPathEvent>,
     pub map_ids: BTreeSet<u32>,
 }
@@ -124,6 +126,10 @@ pub struct Transport {
     passengers: BTreeSet<ObjectGuid>,
     static_passengers: BTreeSet<ObjectGuid>,
     delayed_add_model: bool,
+    metadata: TransportMetadataLikeCpp,
+    pending_triggered_events: Vec<u32>,
+    pending_leg_transition: Option<TransportLegTransitionLikeCpp>,
+    position_changed_this_tick: bool,
 }
 
 impl Transport {
@@ -150,6 +156,10 @@ impl Transport {
             passengers: BTreeSet::new(),
             static_passengers: BTreeSet::new(),
             delayed_add_model: false,
+            metadata: TransportMetadataLikeCpp::default(),
+            pending_triggered_events: Vec::new(),
+            pending_leg_transition: None,
+            position_changed_this_tick: false,
         }
     }
 
@@ -248,6 +258,26 @@ impl Transport {
 
     pub fn clear_delayed_add_model_to_map(&mut self) {
         self.delayed_add_model = false;
+    }
+
+    pub const fn metadata_like_cpp(&self) -> TransportMetadataLikeCpp {
+        self.metadata
+    }
+
+    pub fn set_metadata_like_cpp(&mut self, metadata: TransportMetadataLikeCpp) {
+        self.metadata = metadata;
+    }
+
+    pub fn take_pending_triggered_events_like_cpp(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.pending_triggered_events)
+    }
+
+    pub fn take_pending_leg_transition_like_cpp(&mut self) -> Option<TransportLegTransitionLikeCpp> {
+        self.pending_leg_transition.take()
+    }
+
+    pub fn take_position_changed_like_cpp(&mut self) -> bool {
+        std::mem::take(&mut self.position_changed_this_tick)
     }
 
     pub fn events_to_trigger(&self) -> &[bool] {
@@ -441,6 +471,129 @@ impl Transport {
         let cycle_reset = old_cycle_id != new_cycle_id;
         if cycle_reset {
             self.events_to_trigger.fill(true);
+        }
+
+        let timer_ms = new_path_progress_ms % period_ms;
+        if let Some(template) = self.template.as_ref()
+            && template.has_splines_like_cpp()
+        {
+            for (idx, event) in template.events.iter().enumerate() {
+                if self.events_to_trigger.get(idx).copied().unwrap_or(false)
+                    && event.timestamp_ms < timer_ms
+                {
+                    if let Some((_, leg)) = template.get_leg_for_time_like_cpp(event.timestamp_ms)
+                        && leg.map_id == current_map_id
+                    {
+                        self.pending_triggered_events.push(event.event_id);
+                    }
+                    self.events_to_trigger[idx] = false;
+                }
+            }
+
+            if let Some(computed) = template.compute_position_like_cpp(timer_ms) {
+                let just_stopped = movement_state_before == TransportMovementState::Moving
+                    && computed.movement_state != TransportMovementState::Moving;
+                self.movement_state = computed.movement_state;
+                let mut stopped_dynflag_represented = false;
+                if just_stopped && self.request_stop_timestamp_ms.is_some() {
+                    self.game_object.set_go_state(GoState::Ready);
+                    self.game_object
+                        .world_mut()
+                        .object_mut()
+                        .set_dynamic_flag(GO_DYNFLAG_LO_STOPPED);
+                    stopped_dynflag_represented = true;
+                }
+
+                if computed.leg_index != self.current_path_leg {
+                    let old_map_id = template
+                        .path_legs
+                        .get(self.current_path_leg)
+                        .map_or(current_map_id, |l| l.map_id);
+                    self.current_path_leg = computed.leg_index;
+                    self.pending_leg_transition = Some(TransportLegTransitionLikeCpp {
+                        old_map_id,
+                        new_map_id: computed.map_id,
+                        destination: computed.position,
+                    });
+                    if old_map_id == computed.map_id {
+                        self.update_position(computed.position);
+                        self.position_changed_this_tick = true;
+                    }
+                    return TransportUpdateLikeCpp {
+                        diff_ms,
+                        now_ms,
+                        old_path_progress_ms,
+                        new_path_progress_ms,
+                        timer_ms: Some(timer_ms),
+                        period_ms,
+                        allow_stopping: self.allow_stopping,
+                        old_cycle_id: Some(old_cycle_id),
+                        new_cycle_id: Some(new_cycle_id),
+                        cycle_reset,
+                        path_progress_for_client_updated: true,
+                        position_update_timer_before_ms,
+                        position_update_timer_after_ms: self.position_change_timer_ms,
+                        position_update_timer_passed,
+                        movement_state_before,
+                        movement_state_after: self.movement_state,
+                        just_stopped,
+                        stopped_dynflag_represented,
+                        expected_map_id: Some(computed.map_id),
+                        current_map_id,
+                        expected_map_matches_current_map: computed.map_id == current_map_id,
+                        position_update_due: false,
+                        position_update_represented: false,
+                        compute_position_not_represented: false,
+                        ai_update_not_represented: true,
+                        script_update_not_represented: true,
+                        events_trigger_not_represented: false,
+                        unsupported_no_period: false,
+                    };
+                }
+
+                let expected_matches = computed.map_id == current_map_id;
+                let position_update_timer_reset = position_update_timer_passed && expected_matches;
+                if position_update_timer_reset {
+                    self.position_change_timer_ms = TRANSPORT_POSITION_UPDATE_DELAY_MS;
+                }
+                let moving_or_just_stopped =
+                    self.movement_state == TransportMovementState::Moving || just_stopped;
+                let position_update_due = position_update_timer_reset && moving_or_just_stopped;
+                if position_update_due {
+                    self.update_position(computed.position);
+                    self.position_changed_this_tick = true;
+                }
+                return TransportUpdateLikeCpp {
+                    diff_ms,
+                    now_ms,
+                    old_path_progress_ms,
+                    new_path_progress_ms,
+                    timer_ms: Some(timer_ms),
+                    period_ms,
+                    allow_stopping: self.allow_stopping,
+                    old_cycle_id: Some(old_cycle_id),
+                    new_cycle_id: Some(new_cycle_id),
+                    cycle_reset,
+                    path_progress_for_client_updated: true,
+                    position_update_timer_before_ms,
+                    position_update_timer_after_ms: self.position_change_timer_ms,
+                    position_update_timer_passed,
+                    movement_state_before,
+                    movement_state_after: self.movement_state,
+                    just_stopped,
+                    stopped_dynflag_represented,
+                    expected_map_id: Some(computed.map_id),
+                    current_map_id,
+                    expected_map_matches_current_map: expected_matches,
+                    position_update_due,
+                    position_update_represented: position_update_due,
+                    compute_position_not_represented: false,
+                    ai_update_not_represented: true,
+                    script_update_not_represented: true,
+                    events_trigger_not_represented: false,
+                    unsupported_no_period: false,
+                };
+            }
         }
 
         let just_stopped = movement_state_before == TransportMovementState::Moving

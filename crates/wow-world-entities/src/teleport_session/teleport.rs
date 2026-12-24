@@ -17,13 +17,14 @@ use super::far_transfer::{
     clear_active_player_transport_server_time_override_for_far_teleport_like_cpp,
     initiate_far_teleport_after_delay_like_cpp,
     maybe_leave_represented_battleground_on_far_teleport_like_cpp,
+    resolve_ship_transfer_pending_for_far_teleport_like_cpp,
 };
 use super::{
     CLASS_DEATH_KNIGHT_LIKE_CPP, DEATH_KNIGHT_ESCAPE_SPELL_LIKE_CPP,
     DEATH_KNIGHT_START_MAP_LIKE_CPP, PlayerTeleportHostLikeCpp, TELE_REVIVE_AT_TELEPORT_LIKE_CPP,
-    TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP, TELE_TO_SPELL_LIKE_CPP,
-    TRANSFER_ABORT_INSUF_EXPAN_LVL_LIKE_CPP, TRANSFER_ABORT_MAP_NOT_ALLOWED_LIKE_CPP,
-    TRANSFER_ABORT_UNIQUE_MESSAGE_LIKE_CPP,
+    TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP, TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP,
+    TELE_TO_SPELL_LIKE_CPP, TRANSFER_ABORT_INSUF_EXPAN_LVL_LIKE_CPP,
+    TRANSFER_ABORT_MAP_NOT_ALLOWED_LIKE_CPP, TRANSFER_ABORT_UNIQUE_MESSAGE_LIKE_CPP,
 };
 
 pub fn pending_teleport_save_destination_like_cpp<H: PlayerTeleportHostLikeCpp>(
@@ -183,6 +184,19 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
     exit_represented_vehicle_for_teleport_like_cpp(host);
     host.hub_mut().reset_teleport_movement_state_like_cpp();
 
+    // C++ `Player::TeleportTo` (`Player.cpp:1291-1295`): leave active transport unless
+    // `TELE_TO_NOT_LEAVE_TRANSPORT` (`0x02`) is set.
+    if options & TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP == 0
+        && host.hub_ref().player_transport_guid_like_cpp().is_some()
+    {
+        if let Some(player_guid) = host.player_guid() {
+            let _ = host
+                .hub_ref()
+                .reconcile_player_transport_membership_like_cpp(player_guid, None);
+        }
+        host.hub_mut().set_player_transport_info_like_cpp(None);
+    }
+
     if host.hub_ref().player_class_like_cpp() == CLASS_DEATH_KNIGHT_LIKE_CPP
         && host.core().player_map_id_like_cpp() == DEATH_KNIGHT_START_MAP_LIKE_CPP
         && u32::from(host.core().player_map_id_like_cpp()) != new_map
@@ -301,10 +315,11 @@ async fn teleport_to_inner<H: PlayerTeleportHostLikeCpp>(
 
     // 1. SMSG_TRANSFER_PENDING — tell client to start loading screen
     if !host.player_logout_like_cpp() && options & TELE_TO_SEAMLESS_LIKE_CPP == 0 {
+        let ship = resolve_ship_transfer_pending_for_far_teleport_like_cpp(host, options);
         let transfer_pending = TransferPending {
             map_id: new_map,
             old_map_position: current_pos,
-            ship: None,
+            ship,
             transfer_spell_id: None,
         };
         host.core().send_packet_realm(&transfer_pending);
@@ -532,6 +547,32 @@ pub async fn process_represented_delayed_teleport_after_update_like_cpp<
     host: &mut H,
     catalogs: crate::ResurrectionOperationCatalogs<'_>,
 ) -> bool {
+    // Wave P2.207: drain any cross-map or same-map transport teleport queued by live
+    // `Transport::TeleportPassengersAndHideTransport` (`Transport.cpp:692`).
+    if let Some(player_guid) = host.player_guid()
+        && let Some(tp) = wow_map::take_pending_transport_teleport_for_player_like_cpp(player_guid)
+    {
+        let current_map = host
+            .core()
+            .current_canonical_player_map_key_like_cpp()
+            .map(|k| k.map_id);
+        let _ = host
+            .hub_mut()
+            .update_player_teleport_state_like_cpp(|state| {
+                if !state.has_delayed {
+                    state.has_delayed = true;
+                    state.delayed = Some((
+                        tp.destination_map_id,
+                        tp.destination,
+                        TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP,
+                    ));
+                    if current_map != Some(tp.destination_map_id) {
+                        state.far_pending = true;
+                    }
+                }
+            });
+    }
+
     let Some(teleport) = host.hub_ref().player_teleport_state_snapshot_like_cpp() else {
         return false;
     };

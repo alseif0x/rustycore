@@ -310,30 +310,10 @@ pub(super) async fn load_like_cpp(
             wow_data::quest_xp::QuestXpStore::default()
         }),
     );
-    let quest_money_reward_store = load_db2_plain!(
-        wow_data::progression_rewards::QuestMoneyRewardStore,
-        d,
-        l,
-        "QuestMoneyReward.db2"
-    );
-    let quest_v2_store = load_db2_plain!(
-        wow_data::progression_rewards::QuestV2Store,
-        d,
-        l,
-        "QuestV2.db2"
-    );
-    let quest_info_store = load_db2_plain!(
-        wow_data::progression_rewards::QuestInfoStore,
-        d,
-        l,
-        "QuestInfo.db2"
-    );
-    let quest_package_item_store = load_db2_plain!(
-        wow_data::progression_rewards::QuestPackageItemStore,
-        d,
-        l,
-        "QuestPackageItem.db2"
-    );
+    let quest_money_reward_store = load_db2_plain!(wow_data::progression_rewards::QuestMoneyRewardStore, d, l, "QuestMoneyReward.db2");
+    let quest_v2_store = load_db2_plain!(wow_data::progression_rewards::QuestV2Store, d, l, "QuestV2.db2");
+    let quest_info_store = load_db2_plain!(wow_data::progression_rewards::QuestInfoStore, d, l, "QuestInfo.db2");
+    let quest_package_item_store = load_db2_plain!(wow_data::progression_rewards::QuestPackageItemStore, d, l, "QuestPackageItem.db2");
     catalog_validation::load_and_validate_player_choice_like_cpp(
         &db.world_db,
         &items.char_titles_store,
@@ -421,6 +401,18 @@ pub(super) async fn load_like_cpp(
     match wow_database::world::load_game_weather_rows_like_cpp(&db.world_db).await {
         Ok(rows) => info!("Loaded {} weather definitions from world.game_weather", wow_map::install_global_weather_data_like_cpp(rows.into_iter().map(|r| wow_map::WeatherZoneDataLikeCpp { zone_id: r.zone_id, seasons: r.seasons.map(|(a, b, c)| wow_map::WeatherSeasonChancesLikeCpp::sanitized_like_cpp(a, b, c)), script_name: r.script_name }))),
         Err(err) => tracing::warn!("Could not load world.game_weather definitions: {err}"),
+    }
+    // Wave P2.207 (`TransportMgr::LoadTransportTemplates` + `LoadTransportSpawns`):
+    if let (Ok(rows), Ok(taxi_nodes)) = (wow_database::world::load_world_motion_transport_rows_like_cpp(&db.world_db).await, wow_data::TaxiPathNodeStore::load(d, l)) {
+        let mut by_path: std::collections::HashMap<u16, Vec<wow_entities::TransportPathWaypointLikeCpp>> = std::collections::HashMap::new();
+        for n in taxi_nodes.entries() {
+            by_path.entry(n.path_id).or_default().push(wow_entities::TransportPathWaypointLikeCpp { node_index: n.node_index.max(0) as u16, continent_id: n.continent_id, x: n.loc.x, y: n.loc.y, z: n.loc.z, flags: n.flags, delay_secs: n.delay, arrival_event_id: n.arrival_event_id, departure_event_id: n.departure_event_id });
+        }
+        let defs = rows.into_iter().filter_map(|r| {
+            let template = wow_entities::TransportTemplate::generate_path_like_cpp(by_path.get(&r.taxi_path_id)?, r.move_speed, r.accel_rate)?;
+            Some(wow_map::TransportSpawnDefinitionLikeCpp { spawn_id: u64::from(r.guid_low), entry: r.entry, display_id: r.display_id, scale: r.scale, name: format!("Transport {}", r.entry), allow_stopping: r.allow_stopping, metadata: wow_entities::TransportMetadataLikeCpp { phase_use_flags: r.phase_use_flags, phase_id: r.phase_id, phase_group_id: r.phase_group_id, gameobject_flags: r.gameobject_flags, faction_template: r.faction_template }, template })
+        });
+        info!("Loaded {} continent MotionTransports into global TransportMgr", wow_map::install_global_transport_catalog_like_cpp(defs));
     }
     let realm_build = active_realm.build;
     let win64_auth_seed = load_realm_win64_auth_seed_like_cpp(&db.login_db, realm_build).await?;

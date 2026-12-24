@@ -156,6 +156,7 @@ mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
 mod totem_ai_tick;
+pub mod transport_runtime;
 pub mod weather_broadcast;
 pub use creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp;
 pub use creature_area_aura_tick::{
@@ -164,6 +165,7 @@ pub use creature_area_aura_tick::{
 };
 pub use creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp;
 pub use creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp;
+pub use transport_runtime::tick_live_transports_on_maps_like_cpp;
 pub use weather_broadcast::drain_and_broadcast_zone_weather_updates_like_cpp;
 pub use guardian_ai_tick::{
     tick_live_guardians_on_maps_like_cpp, tick_live_guardians_on_maps_with_stores_like_cpp,

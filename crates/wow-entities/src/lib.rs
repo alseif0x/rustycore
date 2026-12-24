@@ -34,6 +34,7 @@ mod spell_cast;
 mod totem;
 mod trait_config_state;
 mod transport;
+mod transport_spline;
 pub use trait_config_state::PlayerTraitConfigSaveState;
 mod unit;
 mod unit_subsystems;
@@ -401,6 +402,12 @@ pub use transport::{
     GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT, GO_DYNFLAG_LO_STOPPED, Transport, TransportCreateInfo,
     TransportMovementState, TransportPassengerSet, TransportPathEvent, TransportPathLeg,
     TransportPathSegment, TransportTemplate, TransportUpdateLikeCpp,
+};
+pub use transport_spline::{
+    ComputedTransportPositionLikeCpp, TAXI_PATH_NODE_FLAG_STOP_LIKE_CPP,
+    TAXI_PATH_NODE_FLAG_TELEPORT_LIKE_CPP, TRANSPORT_SPLINE_STEPS_PER_SEGMENT_LIKE_CPP,
+    TransportCatmullRomSplineLikeCpp, TransportLegTransitionLikeCpp, TransportMetadataLikeCpp,
+    TransportPathWaypointLikeCpp,
 };
 pub use unit::{
     AUTO_SHOT_SPELL_ID, BASE_MAXDAMAGE, BASE_MINDAMAGE, BASE_MOVE_SPEED,

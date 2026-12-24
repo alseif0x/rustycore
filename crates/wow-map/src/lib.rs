@@ -13,6 +13,7 @@ pub mod personal_phase;
 pub mod pool;
 pub mod spawn;
 pub mod terrain;
+pub mod transport;
 pub mod vmap;
 pub mod weather;
 mod zone_dynamic_info;
@@ -98,6 +99,18 @@ pub use spawn::{
 };
 pub use grid_map::RawGridLiquidSampleLikeCpp;
 pub use terrain::{GridMapTerrain, VMAP_INVALID_HEIGHT_VALUE};
+pub use transport::{
+    LiveTransportLegTransitionLikeCpp, LiveTransportSnapshotLikeCpp,
+    MapTransportRuntimeDrainLikeCpp, PendingTransportGameEventLikeCpp,
+    PendingTransportTeleportLikeCpp, TransportSpawnDefinitionLikeCpp,
+    clear_pending_transport_game_events_for_tests_like_cpp,
+    clear_pending_transport_teleports_for_tests_like_cpp,
+    global_transport_spawn_by_guid_low_like_cpp, global_transport_spawns_for_map_like_cpp,
+    install_global_transport_catalog_like_cpp, push_pending_transport_game_events_like_cpp,
+    queue_pending_transport_teleport_like_cpp, remove_global_transport_spawn_like_cpp,
+    take_pending_transport_game_events_like_cpp, take_pending_transport_teleport_for_player_like_cpp,
+    upsert_global_transport_spawn_like_cpp,
+};
 pub use vmap::{
     Bih, GroupModel, MOD_HAS_BOUND, MOD_M2, MOD_PARENT_SPAWN, MeshTriangle, ModelIgnoreFlags,
     ModelInstance, ModelSpawn, SharedStaticVMapLineOfSightProvider, StaticMapTree,
