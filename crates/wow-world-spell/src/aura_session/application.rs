@@ -275,14 +275,30 @@ pub fn remove_auras_with_interrupt_flags_like_cpp<H: AuraHostLikeCpp>(
     flags: u32,
     flags2: u32,
 ) -> usize {
-    let Some(visible_auras) = host.hub_ref().resolved_player_visible_auras_like_cpp() else {
+    let hub = host.hub_ref();
+    let Some(visible_auras) = hub.resolved_player_visible_auras_like_cpp() else {
         return 0;
     };
+    let spell_store = hub.catalogs.spell_store().map(AsRef::as_ref);
+    let difficulty_store = hub.catalogs.difficulty_store.as_deref();
     let slots: Vec<u8> = visible_auras
         .values()
         .filter(|aura| {
-            (flags != 0 && aura.aura_interrupt_flags & flags != 0)
-                || (flags2 != 0 && aura.aura_interrupt_flags2 & flags2 != 0)
+            let [eff_flags, eff_flags2] =
+                if aura.aura_interrupt_flags != 0 || aura.aura_interrupt_flags2 != 0 {
+                    [aura.aura_interrupt_flags, aura.aura_interrupt_flags2]
+                } else {
+                    spell_store
+                        .and_then(|store| {
+                            store.aura_interrupt_flags_for_difficulty_like_cpp(
+                                aura.spell_id,
+                                aura.difficulty_id,
+                                difficulty_store,
+                            )
+                        })
+                        .unwrap_or([0, 0])
+                };
+            (flags != 0 && eff_flags & flags != 0) || (flags2 != 0 && eff_flags2 & flags2 != 0)
         })
         .map(|aura| aura.slot)
         .collect();

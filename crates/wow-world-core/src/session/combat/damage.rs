@@ -2,7 +2,12 @@ use crate::session::RepresentedScalingStatContextLikeCpp;
 use crate::session::state::SessionCore;
 use wow_core::ObjectGuid;
 
+pub const DAMAGE_EXHAUSTED_LIKE_CPP: u8 = 0;
+pub const DAMAGE_DROWNING_LIKE_CPP: u8 = 1;
 pub const DAMAGE_FALL_LIKE_CPP: u8 = 2;
+pub const DAMAGE_LAVA_LIKE_CPP: u8 = 3;
+pub const DAMAGE_SLIME_LIKE_CPP: u8 = 4;
+pub const DAMAGE_FIRE_LIKE_CPP: u8 = 5;
 pub const DAMAGE_FALL_TO_VOID_LIKE_CPP: u8 = 6;
 
 /// Owned damage facts; native health stays full width through publication.

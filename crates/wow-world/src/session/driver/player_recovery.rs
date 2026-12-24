@@ -637,7 +637,7 @@ async fn advance_player_death_timer(
     catalogs: &SessionHandlerCatalogsLikeCpp,
 ) {
     if session.core.player_is_strictly_in_world_like_cpp() {
-        wow_world_entities::tick_player_death_timer(
+        wow_world_entities::tick_player_death_and_hazards_like_cpp(
             session,
             diff_ms,
             wow_world_entities::CorpseLifecycleCatalogsLikeCpp {

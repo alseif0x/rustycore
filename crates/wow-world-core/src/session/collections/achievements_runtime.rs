@@ -5,16 +5,7 @@
 
 //! Part-2 Wave P2.15 WotLK 3.4.3 Achievement & Criteria runtime engine
 //! (`AchievementMgr.cpp`, `CriteriaHandler.cpp`, `DBCEnums.h:463-555`, L18 / #48).
-//!
-//! Provides:
-//! - Canonical C++ 3.4.3 `CriteriaTypeLikeCpp` and `CriteriaProgressModeLikeCpp`
-//!   (`PROGRESS_SET`, `PROGRESS_ACCUMULATE`, `PROGRESS_HIGHEST`)
-//! - `HubRef::all_achievement_login_data_like_cpp()` (`AchievementMgr::SendAllData`,
-//!   sending all earned achievements and criteria progress in `SMSG_ALL_ACHIEVEMENT_DATA`)
-//! - `HubRef::update_achievement_criteria_like_cpp()` (`AchievementMgr::UpdateCriteria`,
-//!   evaluating WotLK milestone rules, updating canonical `Player` achievement/criteria
-//!   state, sending `CriteriaUpdate` + `AchievementEarned`, and broadcasting awards
-//!   to nearby players)
+//! Canonical `CriteriaTypeLikeCpp`, `SendAllData`, and `UpdateCriteria` runtime.
 
 use wow_core::pack_session_wow_time;
 use wow_entities::{Player, PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
@@ -77,6 +68,7 @@ pub enum CriteriaTypeLikeCpp {
     ParticipateInBattleground = 15,
     DieOnMap = 16,
     DieAnywhere = 17,
+    DieFromEnvironmentalDamage = 26,
     CompleteQuest = 27,
     BeSpellTarget = 28,
     CastSpell = 29,
@@ -155,6 +147,7 @@ impl CriteriaTypeLikeCpp {
             15 => Some(Self::ParticipateInBattleground),
             16 => Some(Self::DieOnMap),
             17 => Some(Self::DieAnywhere),
+            26 => Some(Self::DieFromEnvironmentalDamage),
             27 => Some(Self::CompleteQuest),
             28 => Some(Self::BeSpellTarget),
             29 => Some(Self::CastSpell),

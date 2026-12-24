@@ -1,13 +1,11 @@
-//! GridMap — parser and height query for a single TrinityCore `.map` terrain tile.
+//! GridMap — parser and terrain/area/liquid query for a single TrinityCore `.map` tile.
 //!
-//! Faithful port of `GridMap::loadHeightData` + `getHeightFrom{Float,Uint16,Uint8,Flat}`
-//! and `isHole` from the legacy C++ (`src/server/game/Maps/GridMap.cpp`) for WoW 3.4.3.
+//! Faithful port of `GridMap::loadAreaData`, `loadHeightData`, `loadLiquidData`,
+//! `getArea`, `getHeightFrom{Float,Uint16,Uint8,Flat}`, `isHole`, and the
+//! data-independent geometry half of `GetLiquidStatus` from legacy C++
+//! (`src/server/game/Maps/GridMap.cpp`) for WoW 3.4.3.
 //! Tile files are `maps/{mapId:04}_{gridX:02}_{gridY:02}.map`, magic `"MAPS"` v10
 //! (`src/common/Collision/Maps/MapDefines.{h,cpp}`).
-//!
-//! Scope (issue [03]/#15, slice A): **grid terrain height only**. VMap, liquid,
-//! flight bounds, and the area map are intentionally not parsed here; only the
-//! `MHGT` height chunk (+ holes, which `getHeight` consults) is loaded.
 
 // C++ GridDefines.h
 const MAP_RESOLUTION: i32 = 128;
@@ -17,19 +15,60 @@ const CENTER_GRID_ID: f32 = 32.0;
 /// C++ `INVALID_HEIGHT` sentinel (GridDefines.h) — "no terrain height here".
 pub const INVALID_HEIGHT: f32 = -100_000.0;
 
+/// C++ `GROUND_LEVEL_OFFSET_HACK` (`GridMap.cpp:596`).
+const GROUND_LEVEL_OFFSET_HACK: f32 = 0.02;
+
 const MAP_MAGIC: [u8; 4] = *b"MAPS";
 const MAP_VERSION_MAGIC: u32 = 10;
+const AREA_MAGIC: [u8; 4] = *b"AREA";
 const HEIGHT_MAGIC: [u8; 4] = *b"MHGT";
+const LIQUID_MAGIC: [u8; 4] = *b"MLIQ";
+
+// map_areaHeader flags (MapDefines.h)
+const FLAG_AREA_NO_AREA: u16 = 0x0001;
 
 // map_heightHeaderFlags (MapDefines.h)
 const FLAG_NO_HEIGHT: u32 = 0x0001;
 const FLAG_HEIGHT_AS_INT16: u32 = 0x0002;
 const FLAG_HEIGHT_AS_INT8: u32 = 0x0004;
 
+// map_liquidHeaderFlags (MapDefines.h)
+const FLAG_LIQUID_NO_TYPE: u8 = 0x01;
+const FLAG_LIQUID_NO_HEIGHT: u8 = 0x02;
+
 // V9 = 129x129 corner grid, V8 = 128x128 cell-center grid.
 const V9_SIZE: usize = 129 * 129;
 const V8_SIZE: usize = 128 * 128;
+const AREA_MAP_SIZE: usize = 16 * 16;
+const LIQUID_CELLS_SIZE: usize = 16 * 16;
 const HOLES_SIZE: usize = 16 * 16 * 8;
+
+/// Raw `.map` liquid sample before DB2 `LiquidType.db2` / `AreaTable.db2` resolution.
+///
+/// Keeps `wow-map` decoupled from `wow-data` while preserving every geometric input
+/// `GridMap::GetLiquidStatus` (`GridMap.cpp:599-694`) needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RawGridLiquidSampleLikeCpp {
+    pub entry: u32,
+    pub raw_flags: u8,
+    pub liquid_level: f32,
+    pub ground_level: f32,
+    pub area_id: u16,
+}
+
+#[derive(Debug)]
+struct LiquidDataChunk {
+    global_flags: u8,
+    global_entry: u16,
+    offset_x: u8,
+    offset_y: u8,
+    width: u8,
+    height: u8,
+    global_level: f32,
+    entry_map: Option<Vec<u16>>,
+    flags_map: Option<Vec<u8>>,
+    height_map: Option<Vec<f32>>,
+}
 
 /// Packed height storage, mirroring the three C++ on-disk encodings + the flat case.
 #[derive(Debug)]
@@ -52,11 +91,14 @@ enum Heights {
     },
 }
 
-/// One parsed `.map` terrain tile's height data.
+/// One parsed `.map` terrain tile's height, area, and liquid data.
 #[derive(Debug)]
 pub struct GridMap {
+    grid_area: u16,
+    area_map: Option<Vec<u16>>,
     grid_height: f32,
     heights: Heights,
+    liquid: Option<LiquidDataChunk>,
     /// 16*16*8 hole bitmask, when the tile has holes.
     holes: Option<Vec<u8>>,
 }
@@ -67,6 +109,13 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    fn u8_at(&self, off: usize) -> Option<u8> {
+        self.buf.get(off).copied()
+    }
+    fn u16_at(&self, off: usize) -> Option<u16> {
+        let b = self.buf.get(off..off + 2)?;
+        Some(u16::from_le_bytes([b[0], b[1]]))
+    }
     fn u32_at(&self, off: usize) -> Option<u32> {
         let b = self.buf.get(off..off + 4)?;
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
@@ -81,11 +130,11 @@ impl<'a> Reader<'a> {
 }
 
 impl GridMap {
-    /// Parse a `.map` tile from its raw bytes, loading only the height chunk.
+    /// Parse a `.map` tile from its raw bytes, loading `MHGT` (required) plus
+    /// optional `AREA`, `MLIQ`, and hole chunks.
     ///
     /// Returns `None` if the file magic/version is wrong, the height magic is
-    /// wrong, or the height arrays are truncated — mirroring C++ `loadData`
-    /// returning failure (the caller then treats the tile as "no terrain").
+    /// wrong, or any present chunk arrays are truncated — mirroring C++ `loadData`.
     #[must_use]
     pub fn parse(bytes: &[u8]) -> Option<GridMap> {
         let r = Reader { buf: bytes };
@@ -95,9 +144,31 @@ impl GridMap {
         if r.tag_at(0)? != MAP_MAGIC || r.u32_at(4)? != MAP_VERSION_MAGIC {
             return None;
         }
+        let area_offset = r.u32_at(12)? as usize;
+        let area_size = r.u32_at(16)? as usize;
         let height_offset = r.u32_at(20)? as usize;
+        let liquid_offset = r.u32_at(28)? as usize;
+        let liquid_size = r.u32_at(32)? as usize;
         let holes_offset = r.u32_at(36)? as usize;
         let holes_size = r.u32_at(40)? as usize;
+
+        // Optional map_areaHeader (`GridMap::loadAreaData`, `GridMap.cpp:138-154`):
+        // magic[4] = "AREA", flags(u16), gridArea(u16), then u16[256] when !(flags & NoArea).
+        let (grid_area, area_map) = if area_offset != 0 && area_size != 0 {
+            if r.tag_at(area_offset)? != AREA_MAGIC {
+                return None;
+            }
+            let area_flags = r.u16_at(area_offset + 4)?;
+            let grid_area = r.u16_at(area_offset + 6)?;
+            let map = if area_flags & FLAG_AREA_NO_AREA == 0 {
+                Some(read_u16_array(&r, area_offset + 8, AREA_MAP_SIZE)?)
+            } else {
+                None
+            };
+            (grid_area, map)
+        } else {
+            (0, None)
+        };
 
         // map_heightHeader: magic[4], flags(u32), gridHeight(f32), gridMaxHeight(f32).
         if r.tag_at(height_offset)? != HEIGHT_MAGIC {
@@ -134,6 +205,56 @@ impl GridMap {
             Heights::Float { v9, v8 }
         };
 
+        // Optional map_liquidHeader (`GridMap::loadLiquidData`, `GridMap.cpp:245-302`):
+        // magic[4] = "MLIQ", flags(u8), liquidFlags(u8), liquidType(u16),
+        // offsetX(u8), offsetY(u8), width(u8), height(u8), liquidLevel(f32).
+        let liquid = if liquid_offset != 0 && liquid_size != 0 {
+            if r.tag_at(liquid_offset)? != LIQUID_MAGIC {
+                return None;
+            }
+            let liq_flags = r.u8_at(liquid_offset + 4)?;
+            let global_flags = r.u8_at(liquid_offset + 5)?;
+            let global_entry = r.u16_at(liquid_offset + 6)?;
+            let offset_x = r.u8_at(liquid_offset + 8)?;
+            let offset_y = r.u8_at(liquid_offset + 9)?;
+            let width = r.u8_at(liquid_offset + 10)?;
+            let height = r.u8_at(liquid_offset + 11)?;
+            let global_level = r.f32_at(liquid_offset + 12)?;
+            let mut cursor = liquid_offset + 16;
+
+            let (entry_map, flags_map) = if liq_flags & FLAG_LIQUID_NO_TYPE == 0 {
+                let entries = read_u16_array(&r, cursor, LIQUID_CELLS_SIZE)?;
+                cursor += LIQUID_CELLS_SIZE * 2;
+                let cell_flags = bytes.get(cursor..cursor + LIQUID_CELLS_SIZE)?.to_vec();
+                cursor += LIQUID_CELLS_SIZE;
+                (Some(entries), Some(cell_flags))
+            } else {
+                (None, None)
+            };
+
+            let height_map = if liq_flags & FLAG_LIQUID_NO_HEIGHT == 0 {
+                let count = usize::from(width) * usize::from(height);
+                Some(read_f32_array(&r, cursor, count)?)
+            } else {
+                None
+            };
+
+            Some(LiquidDataChunk {
+                global_flags,
+                global_entry,
+                offset_x,
+                offset_y,
+                width,
+                height,
+                global_level,
+                entry_map,
+                flags_map,
+                height_map,
+            })
+        } else {
+            None
+        };
+
         let holes = if holes_size != 0 {
             Some(bytes.get(holes_offset..holes_offset + HOLES_SIZE)?.to_vec())
         } else {
@@ -141,9 +262,84 @@ impl GridMap {
         };
 
         Some(GridMap {
+            grid_area,
+            area_map,
             grid_height,
             heights,
+            liquid,
             holes,
+        })
+    }
+
+    /// Port of `GridMap::getArea` (`GridMap.cpp:365-378`).
+    #[must_use]
+    pub fn get_area(&self, x: f32, y: f32) -> u16 {
+        let Some(area_map) = &self.area_map else {
+            return self.grid_area;
+        };
+        let lx = (16.0 * (CENTER_GRID_ID - x / SIZE_OF_GRIDS)) as i32 & 15;
+        let ly = (16.0 * (CENTER_GRID_ID - y / SIZE_OF_GRIDS)) as i32 & 15;
+        area_map[lx as usize * 16 + ly as usize]
+    }
+
+    /// Port of the geometry half of `GridMap::GetLiquidStatus` (`GridMap.cpp:599-660`).
+    ///
+    /// Returns `None` when the cell has no liquid, `(x, y)` falls outside the
+    /// sub-grid liquid rect, or `liquid_level` / `z` sits below `ground_level - 0.02`.
+    #[must_use]
+    pub fn sample_liquid_raw(&self, x: f32, y: f32, z: f32) -> Option<RawGridLiquidSampleLikeCpp> {
+        let liq = self.liquid.as_ref()?;
+        if liq.global_flags == 0 && liq.flags_map.is_none() {
+            return None;
+        }
+
+        let cx = MAP_RESOLUTION as f32 * (CENTER_GRID_ID - x / SIZE_OF_GRIDS);
+        let cy = MAP_RESOLUTION as f32 * (CENTER_GRID_ID - y / SIZE_OF_GRIDS);
+        let x_int = cx as i32 & (MAP_RESOLUTION - 1);
+        let y_int = cy as i32 & (MAP_RESOLUTION - 1);
+
+        let cell_idx = ((x_int >> 3) * 16 + (y_int >> 3)) as usize;
+        let raw_flags = liq
+            .flags_map
+            .as_ref()
+            .map_or(liq.global_flags, |m| m[cell_idx]);
+        let entry = u32::from(
+            liq.entry_map
+                .as_ref()
+                .map_or(liq.global_entry, |m| m[cell_idx]),
+        );
+        if raw_flags == 0 {
+            return None;
+        }
+
+        let liquid_level = if let Some(height_map) = &liq.height_map {
+            let lx_int = x_int - i32::from(liq.offset_y);
+            let ly_int = y_int - i32::from(liq.offset_x);
+            if lx_int < 0
+                || lx_int >= i32::from(liq.height)
+                || ly_int < 0
+                || ly_int >= i32::from(liq.width)
+            {
+                return None;
+            }
+            height_map[lx_int as usize * usize::from(liq.width) + ly_int as usize]
+        } else {
+            liq.global_level
+        };
+
+        let ground_level = self.get_height(x, y);
+        if liquid_level < ground_level - GROUND_LEVEL_OFFSET_HACK
+            || z < ground_level - GROUND_LEVEL_OFFSET_HACK
+        {
+            return None;
+        }
+
+        Some(RawGridLiquidSampleLikeCpp {
+            entry,
+            raw_flags,
+            liquid_level,
+            ground_level,
+            area_id: self.get_area(x, y),
         })
     }
 
@@ -409,5 +605,119 @@ mod tests {
         let mut b = build_float_map(0.0, |_, _| 1.0, |_, _| 1.0, None);
         b.truncate(60); // header ok, arrays cut off
         assert!(GridMap::parse(&b).is_none());
+    }
+
+    #[test]
+    fn parses_area_and_global_liquid_chunk_like_cpp() {
+        let mut b = Vec::new();
+        b.extend_from_slice(&MAP_MAGIC);
+        b.extend_from_slice(&MAP_VERSION_MAGIC.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes()); // build
+        let area_off = 44u32;
+        let area_size = 8u32;
+        let height_off = area_off + area_size;
+        let height_size = 16u32;
+        let liq_off = height_off + height_size;
+        let liq_size = 16u32;
+        b.extend_from_slice(&area_off.to_le_bytes());
+        b.extend_from_slice(&area_size.to_le_bytes());
+        b.extend_from_slice(&height_off.to_le_bytes());
+        b.extend_from_slice(&height_size.to_le_bytes());
+        b.extend_from_slice(&liq_off.to_le_bytes());
+        b.extend_from_slice(&liq_size.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+
+        // AREA header (flat grid_area = 1519)
+        b.extend_from_slice(&AREA_MAGIC);
+        b.extend_from_slice(&FLAG_AREA_NO_AREA.to_le_bytes());
+        b.extend_from_slice(&1519u16.to_le_bytes());
+
+        // MHGT flat at z = 10.0
+        b.extend_from_slice(&HEIGHT_MAGIC);
+        b.extend_from_slice(&FLAG_NO_HEIGHT.to_le_bytes());
+        b.extend_from_slice(&10.0f32.to_le_bytes());
+        b.extend_from_slice(&10.0f32.to_le_bytes());
+
+        // MLIQ global water at level = 25.0, entry = 1, flags = 0x01
+        b.extend_from_slice(&LIQUID_MAGIC);
+        b.push(FLAG_LIQUID_NO_TYPE | FLAG_LIQUID_NO_HEIGHT);
+        b.push(0x01);
+        b.extend_from_slice(&1u16.to_le_bytes());
+        b.extend_from_slice(&[0u8, 0, 0, 0]);
+        b.extend_from_slice(&25.0f32.to_le_bytes());
+
+        let gm = GridMap::parse(&b).expect("area + liquid map parses");
+        assert_eq!(gm.get_area(0.0, 0.0), 1519);
+        let sample = gm
+            .sample_liquid_raw(0.0, 0.0, 20.0)
+            .expect("liquid above ground");
+        assert_eq!(sample.entry, 1);
+        assert_eq!(sample.raw_flags, 0x01);
+        assert_eq!(sample.liquid_level, 25.0);
+        assert_eq!(sample.ground_level, 10.0);
+        assert_eq!(sample.area_id, 1519);
+        // Probe below ground - 0.02 is rejected like C++ GridMap.cpp:651.
+        assert!(gm.sample_liquid_raw(0.0, 0.0, 9.0).is_none());
+    }
+
+    #[test]
+    fn parses_per_cell_liquid_height_rect_and_offsets_like_cpp() {
+        let mut b = Vec::new();
+        b.extend_from_slice(&MAP_MAGIC);
+        b.extend_from_slice(&MAP_VERSION_MAGIC.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        let height_off = 44u32;
+        let liq_off = height_off + 16;
+        let liq_size = 16u32 + (LIQUID_CELLS_SIZE * 2) as u32 + LIQUID_CELLS_SIZE as u32 + 4 * 4;
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&height_off.to_le_bytes());
+        b.extend_from_slice(&16u32.to_le_bytes());
+        b.extend_from_slice(&liq_off.to_le_bytes());
+        b.extend_from_slice(&liq_size.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+
+        b.extend_from_slice(&HEIGHT_MAGIC);
+        b.extend_from_slice(&FLAG_NO_HEIGHT.to_le_bytes());
+        b.extend_from_slice(&5.0f32.to_le_bytes());
+        b.extend_from_slice(&5.0f32.to_le_bytes());
+
+        // MLIQ with per-cell types & 2x2 height rect at offsetX=0, offsetY=0
+        b.extend_from_slice(&LIQUID_MAGIC);
+        b.push(0); // both per-cell type and per-cell height
+        b.push(0);
+        b.extend_from_slice(&0u16.to_le_bytes());
+        b.extend_from_slice(&[0u8, 0, 2, 2]); // offX=0, offY=0, width=2, height=2
+        b.extend_from_slice(&0.0f32.to_le_bytes());
+        for idx in 0..LIQUID_CELLS_SIZE {
+            let entry = if idx == 0 { 3u16 } else { 0u16 };
+            b.extend_from_slice(&entry.to_le_bytes());
+        }
+        for idx in 0..LIQUID_CELLS_SIZE {
+            b.push(if idx == 0 { 0x04 } else { 0x00 }); // Magma on cell (0,0)
+        }
+        for h in [12.0f32, 13.0, 14.0, 15.0] {
+            b.extend_from_slice(&h.to_le_bytes());
+        }
+
+        let gm = GridMap::parse(&b).expect("per-cell liquid parses");
+        // x=0, y=0 -> x_int=0, y_int=0 -> height[0] = 12.0, entry = 3, flags = 0x04
+        let sample = gm
+            .sample_liquid_raw(0.0, 0.0, 10.0)
+            .expect("cell (0,0) has magma");
+        assert_eq!(sample.entry, 3);
+        assert_eq!(sample.raw_flags, 0x04);
+        assert_eq!(sample.liquid_level, 12.0);
+        // x_int=1, y_int=0 -> height[1*2 + 0] = 14.0
+        let x_row1 = -SIZE_OF_GRIDS / 128.0;
+        let sample_row1 = gm
+            .sample_liquid_raw(x_row1, 0.0, 10.0)
+            .expect("row 1 inside 2x2 rect");
+        assert_eq!(sample_row1.liquid_level, 14.0);
+        // x_int=2 -> outside height=2 rect -> None
+        let x_row2 = -2.0 * SIZE_OF_GRIDS / 128.0;
+        assert!(gm.sample_liquid_raw(x_row2, 0.0, 10.0).is_none());
     }
 }

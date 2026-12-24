@@ -396,6 +396,9 @@ pub async fn kill_player_like_cpp<H: CorpseHostLikeCpp>(
 }
 
 pub(crate) fn stop_mirror_timers_like_cpp<H: CorpseHostLikeCpp>(host: &H) {
+    let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+        player.gameplay_state_mut().mirror_timers.clear_timers_like_cpp();
+    });
     // Player.cpp:609,711 sends every type unconditionally, even without an active bar.
     for timer in 0..3 {
         host.core()

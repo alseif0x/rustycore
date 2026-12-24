@@ -120,6 +120,13 @@ pub async fn handle_fall_like_cpp<H: PlayerMovementHostLikeCpp>(
                 .send_packet_realm(&wow_packet::packets::misc::DurabilityDamageDeath {
                     percent: (loss_rate * 100.0) as i32,
                 });
+            let _ = host
+                .hub_ref()
+                .update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::DieFromEnvironmentalDamage,
+                    u32::from(DAMAGE_FALL_LIKE_CPP),
+                    1,
+                );
         }
     }
 
@@ -862,6 +869,13 @@ pub async fn handle_under_map_like_cpp<H: PlayerMovementHostLikeCpp>(
     } else {
         host.sync_player_registry_state_like_cpp();
     }
+    let _ = host
+        .hub_ref()
+        .update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::DieFromEnvironmentalDamage,
+            u32::from(DAMAGE_FALL_TO_VOID_LIKE_CPP),
+            1,
+        );
 
     let event = MovementUnderMapDamageEvent {
         z: movement_info.position.z,

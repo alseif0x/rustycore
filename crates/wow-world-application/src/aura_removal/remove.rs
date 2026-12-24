@@ -80,6 +80,11 @@ impl AuraRemovalCxLikeCpp<'_> {
             removed.aura.difficulty_id,
             removed.aura.effect_mask,
         );
+        self.sync_water_breathing_mirror_timers_phase_like_cpp(
+            removed.aura.spell_id,
+            removed.aura.difficulty_id,
+            removed.aura.effect_mask,
+        );
         self.remove_mount_control_phase_like_cpp(&removed);
         self.remove_movement_speed_phase_like_cpp(&removed);
         if !selected_update {

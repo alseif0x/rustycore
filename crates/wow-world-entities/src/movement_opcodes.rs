@@ -34,6 +34,7 @@ use crate::movement_acks::{
     record_validated_movement_ack_like_cpp, request_jump_proc_like_cpp,
     sanitize_movement_info_represented_like_cpp,
 };
+use crate::corpse_handlers::CorpseHostLikeCpp;
 use crate::movement_host::PlayerMovementHostLikeCpp;
 
 pub const SPELL_AURA_INTERRUPT_FLAG_TURNING_LIKE_CPP: u32 = 0x0000_0010;
@@ -44,7 +45,7 @@ pub const SPELL_AURA_INTERRUPT_FLAG2_JUMP_LIKE_CPP: u32 = 0x0000_0020;
 ///
 /// Parses MovementInfo, validates it, updates player position,
 /// and queues a broadcast to nearby players.
-pub async fn handle_movement_with_catalogs_like_cpp<H: PlayerMovementHostLikeCpp>(
+pub async fn handle_movement_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
     host: &mut H,
     area_trigger_catalogs: &H::AreaTriggerCatalogsLikeCpp,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
@@ -78,7 +79,7 @@ pub async fn handle_movement_with_catalogs_like_cpp<H: PlayerMovementHostLikeCpp
     .await;
 }
 
-pub async fn handle_movement_info_with_catalogs_like_cpp<H: PlayerMovementHostLikeCpp>(
+pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
     host: &mut H,
     area_trigger_catalogs: &H::AreaTriggerCatalogsLikeCpp,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
@@ -348,6 +349,18 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: PlayerMovementHostLi
 
         // Update server-side player position.
         host.hub_mut().set_player_position_like_cpp(info.position);
+        // C++ `Unit::ProcessPositionDataChanged` -> `Player::ProcessTerrainStatusUpdate`
+        // (`Unit.cpp:3179-3217`, `Player.cpp:25240-25272`): sample `.map` liquid data,
+        // update mirror-timer flags, interrupt UnderWater/AboveWater auras, and toggle
+        // `LiquidTypeEntry::SpellID` auras.
+        crate::process_player_terrain_status_update_like_cpp(
+            host,
+            u32::from(host.core().player_map_id_like_cpp()),
+            info.position,
+            creature_spawn_catalogs,
+            item_guid_generator,
+        )
+        .await;
         let authoritative_grid_map_key = host
             .core()
             .current_canonical_player_map_key_like_cpp()

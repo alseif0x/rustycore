@@ -289,6 +289,8 @@ pub struct SessionCatalogs {
     /// `SPELL_EFFECT_SEND_CHAT_MESSAGE` (`284`) -> `Unit::Talk`.
     pub broadcast_text_store: Option<Arc<wow_data::BroadcastTextStore>>,
     pub broadcast_text_locale_store: Option<Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>>,
+    /// C++ `sLiquidTypeStore` (`LiquidType.db2`) for terrain liquid resolution & liquid spell auras.
+    pub liquid_type_store: Option<Arc<wow_data::LiquidTypeStore>>,
     pub script_name_interner: Option<Arc<ScriptNameInternerLikeCpp>>,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub object_mgr_catalogs_like_cpp: Option<Arc<ObjectMgrCatalogsLikeCpp>>,
@@ -437,6 +439,7 @@ impl Default for SessionCatalogs {
             player_choice_store: None,
             broadcast_text_store: None,
             broadcast_text_locale_store: None,
+            liquid_type_store: None,
             script_name_interner: None,
             #[cfg(any(test, feature = "test-fixtures"))]
             object_mgr_catalogs_like_cpp: None,

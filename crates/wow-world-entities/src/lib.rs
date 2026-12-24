@@ -28,6 +28,7 @@ pub mod creature_spell_metadata;
 pub mod creature_spell_planning;
 pub mod creature_spell_publication;
 mod creature_visibility;
+pub mod environmental_hazards;
 #[cfg(any(test, feature = "test-fixtures"))]
 mod fixtures;
 mod gameobject;
@@ -153,6 +154,14 @@ pub use creature_registry::{
     insert_canonical_creature_map_object_on_locked_map_like_cpp,
     insert_canonical_creature_map_object_on_map_like_cpp, sheath_state_from_u8_like_cpp,
     unit_stand_state_from_u8_like_cpp,
+};
+pub use environmental_hazards::{
+    BREATH_TIMER_BASE_MAX_MS_LIKE_CPP, FATIGUE_TIMER_MAX_MS_LIKE_CPP, FIRE_TIMER_MAX_MS_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAG_ABOVE_WATER_LIKE_CPP, SPELL_AURA_INTERRUPT_FLAG_UNDER_WATER_LIKE_CPP,
+    apply_environmental_damage_like_cpp, compute_environmental_hazard_damage_like_cpp,
+    mirror_timer_max_ms_like_cpp, process_player_terrain_status_update_like_cpp,
+    sync_player_mirror_timers_on_breathing_aura_change_like_cpp,
+    tick_player_death_and_hazards_like_cpp, tick_player_drowning_and_hazards_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use gameobject_contracts::RepresentedGameObjectCriteriaEvent;
