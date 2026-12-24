@@ -278,6 +278,9 @@ fn update_zone_represented_with_rest_update_like_cpp<H: InstanceSessionHostLikeC
             .world_mut()
             .set_zone_and_area(new_zone, area_id);
     });
+    let _ = crate::outdoor_pvp_runtime::sync_player_outdoor_pvp_zone_buff_from_core_like_cpp(
+        host.core(),
+    );
     // Pending publication survives same-zone reentry after a cancelled post-add.
     if !defer_player_rest_flag_sync_like_cpp(host) {
         return false;

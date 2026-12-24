@@ -375,6 +375,14 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
         let dest = bg_team_start_position_like_cpp(bg_map_id, assigned_team);
         let _ = teleport_to_with_options_checked(session, bg_map_id, dest, TELE_TO_NONE_LIKE_CPP)
             .await;
+        if let Some(init_ws) = crate::bg_world_states::build_bg_init_world_states_packet_like_cpp(
+            bg_map_id as u16,
+            invited_instance_id,
+            0,
+            0,
+        ) {
+            session.core().send_packet(&init_ws);
+        }
     } else {
         // Decline / leave queue (`BattleGroundHandler.cpp:414-428`).
         let (none_pkt, tick_deliveries) = {
@@ -445,6 +453,22 @@ pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
     let Some(player_guid) = session.player_guid() else {
         return;
     };
+    let _ = crate::bg_match_runtime::drop_bg_flags_for_player_from_core_like_cpp(
+        session.core(),
+        player_guid,
+    );
+    let (cur_map, cur_inst) = session.core().current_runtime_map_key_like_cpp();
+    crate::area_spirit_healer::unqueue_player_from_area_spirit_healer_like_cpp(
+        cur_map,
+        cur_inst,
+        player_guid,
+    );
+    crate::pvp_handlers::clear_bg_afk_debuffs_on_leave_from_core_like_cpp(
+        session.core(),
+        cur_map,
+        cur_inst,
+        player_guid,
+    );
     wow_world_core::session::apply_battleground_leave_encounter_cleanup_like_cpp(
         session.hub_ref(),
     );

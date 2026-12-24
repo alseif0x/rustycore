@@ -7,6 +7,7 @@
 
 pub(crate) use wow_world_core::battle_pet_account;
 pub(crate) mod battle_pet_purchase;
+pub(crate) mod bg_gameobject_objectives;
 pub(crate) mod boss_encounter_dispatch;
 pub use boss_encounter_dispatch::clear_scheduled_event_scripts_for_tests_like_cpp;
 pub mod canonical_player_access;

@@ -1,5 +1,6 @@
 //! Session instance state and its operations.
 
+mod area_spirit_healer;
 mod arena_rating;
 mod arena_team_registry;
 mod battleground_handlers;
@@ -12,6 +13,7 @@ mod bg_objectives_sota_ioc;
 mod bg_queue_live;
 mod bg_teleport;
 mod bg_wg_spawns;
+mod bg_world_states;
 mod binding;
 mod boss_encounter_factory;
 mod boss_encounter_runtime;
@@ -195,9 +197,45 @@ pub use bg_objectives::{
     BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, EyFlagStateLikeCpp,
     EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
+pub use area_spirit_healer::{
+    AreaSpiritHealerDeliveryLikeCpp, BG_RESURRECTION_INTERVAL_MS_LIKE_CPP,
+    MAX_AREA_SPIRIT_HEALER_RANGE_LIKE_CPP, SPELL_SPIRIT_HEAL_CHANNEL_AOE_LIKE_CPP,
+    SPELL_SPIRIT_HEAL_CHANNEL_SELF_LIKE_CPP, SPELL_SPIRIT_HEAL_LIKE_CPP,
+    SPELL_SPIRIT_HEAL_MANA_LIKE_CPP, SPELL_SPIRIT_HEAL_PLAYER_AURA_LIKE_CPP,
+    SPELL_WAITING_FOR_RESURRECT_LIKE_CPP, query_area_spirit_healer_time_from_core_like_cpp,
+    queue_player_for_area_spirit_healer_from_core_like_cpp,
+    register_area_spirit_healer_wave_like_cpp, reset_area_spirit_healers_for_tests_like_cpp,
+    tick_area_spirit_healers_on_manager_like_cpp, unqueue_player_from_area_spirit_healer_like_cpp,
+};
+pub use bg_world_states::{
+    BG_AB_WS_OCCUPIED_BASES_ALLY_LIKE_CPP, BG_AB_WS_OCCUPIED_BASES_HORDE_LIKE_CPP,
+    BG_AB_WS_RESOURCES_ALLY_LIKE_CPP, BG_AB_WS_RESOURCES_HORDE_LIKE_CPP,
+    BG_AB_WS_RESOURCES_MAX_LIKE_CPP, BG_AB_WS_RESOURCES_WARNING_LIKE_CPP,
+    BG_AV_WS_ALLIANCE_REINFORCEMENTS_LIKE_CPP, BG_AV_WS_HORDE_REINFORCEMENTS_LIKE_CPP,
+    BG_AV_WS_MAX_REINFORCEMENTS_LIKE_CPP, BG_AV_WS_SHOW_ALLIANCE_REINFORCEMENTS_LIKE_CPP,
+    BG_AV_WS_SHOW_HORDE_REINFORCEMENTS_LIKE_CPP, BG_EY_SPELL_NETHERSTORM_FLAG_LIKE_CPP,
+    BG_EY_WS_ALLIANCE_BASE_LIKE_CPP, BG_EY_WS_ALLIANCE_RESOURCES_LIKE_CPP,
+    BG_EY_WS_FLAG_STATE_ALLIANCE_LIKE_CPP, BG_EY_WS_FLAG_STATE_HORDE_LIKE_CPP,
+    BG_EY_WS_HORDE_BASE_LIKE_CPP, BG_EY_WS_HORDE_RESOURCES_LIKE_CPP,
+    BG_EY_WS_MAX_RESOURCES_LIKE_CPP, BG_EY_WS_NETHERSTORM_FLAG_LIKE_CPP,
+    BG_IC_WS_ALLIANCE_REINFORCEMENTS_LIKE_CPP, BG_IC_WS_HORDE_REINFORCEMENTS_LIKE_CPP,
+    BG_IC_WS_MAX_REINFORCEMENTS_LIKE_CPP, BG_SA_WS_ALLY_ATTACKS_LIKE_CPP,
+    BG_SA_WS_ATTACKER_TEAM_LIKE_CPP, BG_SA_WS_HORDE_ATTACKS_LIKE_CPP,
+    BG_WS_WS_FLAG_CAPTURES_ALLIANCE_LIKE_CPP, BG_WS_WS_FLAG_CAPTURES_HORDE_LIKE_CPP,
+    BG_WS_WS_FLAG_CAPTURES_MAX_LIKE_CPP, BG_WS_WS_FLAG_CAPTURES_MAX_NEW_LIKE_CPP,
+    BG_WS_WS_FLAG_STATE_ALLIANCE_LIKE_CPP, BG_WS_WS_FLAG_STATE_HORDE_LIKE_CPP,
+    apply_simple_player_aura_like_cpp, bg_default_zone_id_for_map_like_cpp,
+    bg_world_states_snapshot_like_cpp, broadcast_bg_world_state_updates_from_core_like_cpp,
+    build_bg_init_world_states_packet_like_cpp, diff_bg_world_states_like_cpp,
+    remove_simple_player_aura_like_cpp,
+};
 pub use pvp_handlers::{
-    is_arena_map_like_cpp, is_battleground_or_arena_map_like_cpp,
-    is_non_arena_battleground_map_like_cpp,
+    BG_AFK_IDLE_DURATION_MS_LIKE_CPP, BG_AFK_INACTIVE_DURATION_MS_LIKE_CPP,
+    BG_AFK_REPORTER_LIMIT_LIKE_CPP, BG_AFK_REPORT_THRESHOLD_LIKE_CPP, SPELL_BG_IDLE_LIKE_CPP,
+    SPELL_BG_INACTIVE_LIKE_CPP, clear_bg_afk_debuffs_on_leave_from_core_like_cpp,
+    clear_bg_afk_idle_from_core_like_cpp, is_arena_map_like_cpp,
+    is_battleground_or_arena_map_like_cpp, is_non_arena_battleground_map_like_cpp,
+    reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
 };
 pub use pvp_spawn_runtime::{
     PvpMapSpawnActionLikeCpp, active_pvp_vehicle_count_like_cpp,
@@ -553,19 +591,24 @@ pub use bg_match_runtime::{
     BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
     bg_runtime_ab_interact_node_like_cpp, bg_runtime_av_boss_killed_like_cpp,
     bg_runtime_av_interact_node_like_cpp, bg_runtime_end_match_like_cpp,
-    bg_runtime_ey_set_tower_owner_like_cpp, bg_runtime_ioc_interact_node_like_cpp,
-    bg_runtime_match_snapshot_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
+    bg_runtime_ey_capture_flag_like_cpp, bg_runtime_ey_drop_flag_like_cpp,
+    bg_runtime_ey_pickup_flag_like_cpp, bg_runtime_ey_set_tower_owner_like_cpp,
+    bg_runtime_ioc_interact_node_like_cpp, bg_runtime_match_snapshot_like_cpp,
+    bg_runtime_sota_activate_titan_relic_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
     bg_runtime_sota_destroy_gate_like_cpp, bg_runtime_wsg_capture_flag_like_cpp,
     bg_runtime_wsg_drop_flag_like_cpp, bg_runtime_wsg_interact_flag_like_cpp,
+    drain_bg_tick_world_state_deltas_like_cpp, drop_bg_flags_for_player_from_core_like_cpp,
     tick_global_bg_matches_like_cpp,
 };
 pub use bg_match_tracker::{
     BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
 };
 pub use outdoor_pvp_runtime::{
-    GlobalOutdoorPvpRuntimeLikeCpp, OutdoorPvpTickOutcomeLikeCpp,
-    global_outdoor_pvp_snapshot_like_cpp, global_outdoor_pvp_zone_buff_like_cpp,
-    reset_global_outdoor_pvp_for_tests_like_cpp, tick_global_outdoor_pvp_like_cpp,
+    ALL_OUTDOOR_PVP_ZONE_BUFF_SPELLS_LIKE_CPP, GlobalOutdoorPvpRuntimeLikeCpp,
+    OutdoorPvpTickOutcomeLikeCpp, global_outdoor_pvp_snapshot_like_cpp,
+    global_outdoor_pvp_zone_buff_like_cpp, reset_global_outdoor_pvp_for_tests_like_cpp,
+    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
+    sync_player_outdoor_pvp_zone_buff_from_core_like_cpp, tick_global_outdoor_pvp_like_cpp,
     wg_runtime_breach_vault_like_cpp, with_global_outdoor_pvp_mut_like_cpp,
 };
 pub use state::InstanceState;

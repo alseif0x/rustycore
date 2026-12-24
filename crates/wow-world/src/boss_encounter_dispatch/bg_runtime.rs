@@ -29,7 +29,7 @@ use wow_constants::{DeathState, UnitFlags};
 use wow_core::ObjectGuid;
 use wow_packet::ServerPacket;
 use wow_packet::packets::battleground_status::ArenaTeamStats;
-use wow_packet::packets::misc::PlaySound;
+use wow_packet::packets::misc::{PlaySound, UpdateWorldState};
 use wow_packet::packets::pvp_log::{
     PvpMatchPlayerStatistics, PvpMatchRatingData, PvpMatchStatistics, PvpMatchStatisticsMessage,
 };
@@ -43,8 +43,10 @@ use wow_world_creature::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCp
 use wow_world_instances::{
     ArenaMatchResolutionLikeCpp, BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP,
     BgMatchEndEventLikeCpp, BgTeamLikeCpp, apply_pending_pvp_map_spawn_actions_like_cpp,
-    global_arena_team_registry_like_cpp, tick_global_bg_matches_like_cpp,
-    tick_global_outdoor_pvp_like_cpp,
+    drain_bg_tick_world_state_deltas_like_cpp, global_arena_team_registry_like_cpp,
+    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
+    tick_area_spirit_healers_on_manager_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
+    tick_global_bg_matches_like_cpp, tick_global_outdoor_pvp_like_cpp,
 };
 
 use super::achievements::{
@@ -71,19 +73,68 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     // 1. Advance Wintergrasp (`BattlefieldWG::Update`) & Classic/TBC OutdoorPvP timers.
     let _ = tick_global_outdoor_pvp_like_cpp(admitted_diff_ms);
 
-    // 2. Advance live BG & Arena engines and drain any newly completed matches.
+    // 2. Advance live BG & Arena engines and drain any newly completed matches and WorldState deltas.
     let ended_matches = tick_global_bg_matches_like_cpp(admitted_diff_ms);
+    let tick_ws_deltas = drain_bg_tick_world_state_deltas_like_cpp();
 
     // 3. Apply any pending Wintergrasp / SotA / IoC siege vehicle & GO spawn actions
     //    strictly outside `BG_MATCH_REGISTRY` and `GLOBAL_OUTDOOR_PVP_RUNTIME`.
     let spawn_dirty = apply_pending_pvp_map_spawn_actions_like_cpp(manager);
     dirty_maps.extend(spawn_dirty);
 
+    // 4. Advance Area Spirit Healer 30s resurrection waves, BG AFK Idle->Inactive timers,
+    //    and OutdoorPvP zone-control aura sync strictly outside nested locks.
+    let recipients = get_recipients();
+    let mut aux_deliveries = Vec::new();
+    let _ = tick_area_spirit_healers_on_manager_like_cpp(
+        admitted_diff_ms,
+        manager,
+        recipients,
+        dirty_maps,
+        &mut aux_deliveries,
+    );
+    let _ = tick_bg_afk_debuffs_on_manager_like_cpp(
+        admitted_diff_ms,
+        manager,
+        recipients,
+        &mut aux_deliveries,
+    );
+    let _ = sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp(
+        manager,
+        recipients,
+        &mut aux_deliveries,
+    );
+    for item in aux_deliveries {
+        deliveries.push(CreatureTextDeliveryLikeCpp {
+            recipient_guid: item.recipient_guid,
+            registration: item.registration,
+            packet_bytes: item.packet_bytes,
+            realm: false,
+        });
+    }
+
+    // 5. Broadcast periodic Battleground WorldState deltas (2s AB/EotS ticks, 60s node flips,
+    //    WSG flag respawn/return, AV/IoC ticks) to matching online occupants.
+    for (ws_map_id, ws_instance_id, changes) in tick_ws_deltas {
+        for (variable_id, value) in changes {
+            let bytes = UpdateWorldState::new(variable_id, value).to_bytes();
+            for r in recipients {
+                if r.is_in_world && r.map_id == ws_map_id && r.instance_id == ws_instance_id {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: r.guid,
+                        registration: r.registration,
+                        packet_bytes: bytes.clone(),
+                        realm: false,
+                    });
+                }
+            }
+        }
+    }
+
     if ended_matches.is_empty() {
         return;
     }
 
-    let recipients = get_recipients();
     let now_secs = unix_now().max(0) as u64;
     for ended in ended_matches {
         dispatch_bg_match_end_like_cpp(

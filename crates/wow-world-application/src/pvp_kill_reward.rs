@@ -720,6 +720,9 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
             host, target_guid, spell_id, true, hit.final_damage > 0, true,
         );
     }
+    if hit.final_damage > 0 && wow_world_instances::is_non_arena_battleground_map_like_cpp(map_id) {
+        let _ = wow_world_instances::clear_bg_afk_idle_from_core_like_cpp(host.core(), caster_guid);
+    }
 
     if hit.duel_knockout {
         let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
