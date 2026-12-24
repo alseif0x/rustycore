@@ -16,7 +16,6 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use tracing::debug;
-use wow_constants::unit::PowerType;
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::spell_effect_types as effect_types;
 use wow_entities::{GameObject, GoState, LootState, MapObjectRecord};
@@ -181,16 +180,13 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             });
         }
         effect_types::SPELL_EFFECT_ADD_COMBO_POINTS => {
-            let gain = base_points.max(1);
-            let _ = host.core().mutate_canonical_player_like_cpp(|player| {
-                let unit = player.unit_mut();
-                if unit.get_power_index(PowerType::ComboPoints).is_some() {
-                    let cur = unit.get_power(PowerType::ComboPoints);
-                    let next = cur.saturating_add(gain).min(MAX_COMBO_POINTS_LIKE_CPP);
-                    unit.set_power(PowerType::ComboPoints, next);
-                    debug!(spell_id, cur, next, "SPELL_EFFECT_ADD_COMBO_POINTS applied");
-                }
-            });
+            super::combo_and_duration::apply_add_combo_points_effect_like_cpp(
+                host,
+                spell_id,
+                base_points,
+                target_guid,
+                player_guid,
+            );
         }
         effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE
         | effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR

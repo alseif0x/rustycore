@@ -168,6 +168,9 @@ pub mod attributes {
     pub const SPELL_ATTR1_NO_REFLECTION: u32 = 0x0000_0080;
     /// C++ `SPELL_ATTR1_NO_AUTOCAST_AI` (`SharedDefines.h`).
     pub const SPELL_ATTR1_NO_AUTOCAST_AI: u32 = 0x0002_0000;
+    /// C++ `SPELL_ATTR1_DISCOUNT_POWER_ON_MISS` (`SharedDefines.h:495`):
+    /// runs `SpellModOp::PowerCostOnMiss` when the primary target misses (`Spell.cpp:5401-5415`).
+    pub const SPELL_ATTR1_DISCOUNT_POWER_ON_MISS: u32 = 0x0800_0000;
     /// C++ `SPELL_ATTR1_NO_AURA_ICON` (`SharedDefines.h`).
     pub const SPELL_ATTR1_NO_AURA_ICON: u32 = 0x1000_0000;
     /// C++ `SPELL_ATTR7_ALWAYS_CAST_LOG` (`SharedDefines.h`).
@@ -178,6 +181,9 @@ pub mod attributes {
     pub const SPELL_ATTR8_PERIODIC_CAN_CRIT: u32 = 0x0000_0200;
     /// C++ `SPELL_ATTR8_AURA_POINTS_ON_CLIENT` (`SharedDefines.h`).
     pub const SPELL_ATTR8_AURA_POINTS_ON_CLIENT: u32 = 0x0000_1000;
+    /// C++ `SPELL_ATTR8_HASTE_AFFECTS_DURATION` (`SharedDefines.h:744`):
+    /// scales aura duration by caster `ModCastingSpeed` (`SpellAuras.cpp:915-916`).
+    pub const SPELL_ATTR8_HASTE_AFFECTS_DURATION: u32 = 0x0002_0000;
     /// C++ `SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC` (`SharedDefines.h:749`):
     /// scales periodic aura interval by caster `ModHaste`.
     pub const SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC: u32 = 0x0040_0000;
@@ -242,6 +248,9 @@ pub mod attributes {
     pub const SPELL_ATTR1_DISPEL_ALL_STACKS: u32 = 0x4000_0000;
     /// C++ `SPELL_ATTR7_ALLOW_SPELL_REFLECTION` (`SharedDefines.h:690`).
     pub const SPELL_ATTR7_ALLOW_SPELL_REFLECTION: u32 = 0x0000_0001;
+    /// C++ `SPELL_ATTR7_NO_TARGET_DURATION_MOD` (`SharedDefines.h:691`):
+    /// prevents `WorldObject::ModSpellDuration` from altering duration (`Object.cpp:2410`).
+    pub const SPELL_ATTR7_NO_TARGET_DURATION_MOD: u32 = 0x0000_0002;
     /// C++ `SPELL_ATTR7_DISPEL_REMOVES_CHARGES` (`SharedDefines.h:700`):
     /// dispel/spellsteal removes charges rather than stacks.
     pub const SPELL_ATTR7_DISPEL_REMOVES_CHARGES: u32 = 0x0000_0400;

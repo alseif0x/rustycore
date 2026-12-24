@@ -66,6 +66,7 @@ mod cast_state;
 mod channel_and_missile;
 mod checks;
 mod class_effects;
+mod combo_and_duration;
 mod completion;
 mod deferred_signals;
 mod deferred_signals_items_world;

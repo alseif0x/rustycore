@@ -39,6 +39,14 @@ pub struct SessionSpellState {
         Option<Arc<SpellAcquisitionCastAuthorityLikeCpp>>,
     pub(crate) spell_acquisition_craft_authority_like_cpp:
         Option<Arc<SpellAcquisitionCraftValidityAuthorityLikeCpp>>,
+    /// C++ `Spell::m_powerCost` snapshot from the most recent `take_spell_power_like_cpp`
+    /// debit, drained onto `SpellCastMetadata` for combo-point finisher scaling,
+    /// `CalcSpellDuration`, and `SPELL_ATTR1_DISCOUNT_POWER_ON_MISS` refunds.
+    pub(crate) last_taken_power_costs_like_cpp: wow_entities::SpellConsumedPowerCostsLikeCpp,
+    /// True when the active spell execution recorded a miss (`SpellMissLog`) on
+    /// its target, gating `SPELL_EFFECT_ADD_COMBO_POINTS` and
+    /// `SPELL_ATTR1_DISCOUNT_POWER_ON_MISS` (`Spell.cpp:5401-5416`).
+    pub(crate) current_cast_primary_target_missed_like_cpp: bool,
     /// Handle-less test fixture for Player spell and trait data.
     #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) player_spell_test_fixture_like_cpp: PlayerSpellAndTraitTestFixtureLikeCpp,
@@ -107,6 +115,8 @@ impl SessionSpellState {
             represented_spell_execute_log_effects_like_cpp: Vec::new(),
             spell_acquisition_cast_authority_like_cpp: None,
             spell_acquisition_craft_authority_like_cpp: None,
+            last_taken_power_costs_like_cpp: wow_entities::SpellConsumedPowerCostsLikeCpp::default(),
+            current_cast_primary_target_missed_like_cpp: false,
             #[cfg(any(test, feature = "test-fixtures"))]
             player_spell_test_fixture_like_cpp: PlayerSpellAndTraitTestFixtureLikeCpp::default(),
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -327,5 +337,23 @@ impl SessionSpellState {
         &mut self,
     ) -> &mut PlayerSpellAndTraitTestFixtureLikeCpp {
         &mut self.player_spell_test_fixture_like_cpp
+    }
+
+    pub fn take_last_taken_power_costs_like_cpp(
+        &mut self,
+    ) -> wow_entities::SpellConsumedPowerCostsLikeCpp {
+        std::mem::take(&mut self.last_taken_power_costs_like_cpp)
+    }
+
+    pub fn reset_cast_primary_target_missed_like_cpp(&mut self) {
+        self.current_cast_primary_target_missed_like_cpp = false;
+    }
+
+    pub fn mark_cast_primary_target_missed_like_cpp(&mut self) {
+        self.current_cast_primary_target_missed_like_cpp = true;
+    }
+
+    pub fn cast_primary_target_missed_like_cpp(&self) -> bool {
+        self.current_cast_primary_target_missed_like_cpp
     }
 }

@@ -26,6 +26,8 @@ impl SpellStore {
             spell_effect_radius_index_2_like_cpp: HashMap::new(),
             spell_effect_chain_amplitude_like_cpp: HashMap::new(),
             spell_effect_bonus_coefficient_like_cpp: HashMap::new(),
+            spell_effect_points_per_resource_like_cpp: HashMap::new(),
+            spell_effect_resource_coefficient_like_cpp: HashMap::new(),
             spell_misc_attributes: HashMap::new(),
             spell_misc_attributes_by_difficulty: HashMap::new(),
             spell_interrupt_flags: HashMap::new(),

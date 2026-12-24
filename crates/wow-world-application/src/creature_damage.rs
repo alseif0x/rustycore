@@ -417,6 +417,8 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                     school_mask = spell_school_mask,
                     "Target creature is immune to damage school"
                 );
+                spell_miss_outcome =
+                    Some(wow_world_spell::spell_crit_and_resist::SpellHitOutcomeLikeCpp::Immune);
                 return None;
             }
             if let Some(sid) = spell_id

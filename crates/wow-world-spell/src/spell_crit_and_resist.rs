@@ -60,11 +60,15 @@ pub const SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP: i8 = 3;
 
 /// Outcome of C++ `WorldObject::MagicSpellHitResult` (`Object.cpp:2533-2607`)
 /// and `Unit::MeleeSpellHitResult` (`Unit.cpp:2500-2625`).
+/// C++ `SPELL_MISS_IMMUNE` (`SharedDefines.h:2784`).
+pub const SPELL_MISS_IMMUNE_LIKE_CPP: u8 = 4;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpellHitOutcomeLikeCpp {
     Hit,
     Miss,
     Resist,
+    Immune,
     Deflect,
     Reflect,
 }
@@ -77,6 +81,7 @@ impl SpellHitOutcomeLikeCpp {
             Self::Hit => SPELL_MISS_NONE_LIKE_CPP,
             Self::Miss => SPELL_MISS_MISS_LIKE_CPP,
             Self::Resist => SPELL_MISS_RESIST_LIKE_CPP,
+            Self::Immune => SPELL_MISS_IMMUNE_LIKE_CPP,
             Self::Deflect => SPELL_MISS_DEFLECT_LIKE_CPP,
             Self::Reflect => SPELL_MISS_REFLECT_LIKE_CPP,
         }

@@ -264,6 +264,15 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         };
         focus
     };
+    if !is_delayed_impact && metadata.from_client {
+        let taken = host
+            .split_spell_state_mut()
+            .0
+            .take_last_taken_power_costs_like_cpp();
+        if !taken.is_empty() {
+            metadata.consumed_power_costs_like_cpp = taken;
+        }
+    }
 
     // C++ `Spell::SelectSpellTargets` resolves implicit destinations in
     // effect/target order before `Spell::SendSpellGo`; later selections
@@ -312,6 +321,13 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             {
                 Ok(plan) => {
                     metadata = plan.metadata;
+                    let taken = host
+                        .split_spell_state_mut()
+                        .0
+                        .take_last_taken_power_costs_like_cpp();
+                    if !taken.is_empty() {
+                        metadata.consumed_power_costs_like_cpp = taken;
+                    }
                     deferred_server_normal_cast_item_use = plan.take_cast_item;
                     take_server_normal_cast_item_before_effects =
                         plan.take_cast_item_before_effects;
@@ -564,6 +580,10 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             .await;
     }
 
+    host.split_spell_state_mut()
+        .0
+        .reset_cast_primary_target_missed_like_cpp();
+
     let (proc_damage_dealt, proc_heal_dealt, proc_did_dispel) =
         super::execution_effects::execute_direct_spell_effects_like_cpp(
             host,
@@ -588,6 +608,15 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             },
         )
         .await?;
+
+    super::combo_and_duration::maybe_refund_power_cost_on_miss_like_cpp(
+        host,
+        spell_id,
+        spell_difficulty_id,
+        caster_guid,
+        target_guid,
+        metadata,
+    );
 
     super::execution_auras::apply_spell_aura_effects_like_cpp(
         host,
