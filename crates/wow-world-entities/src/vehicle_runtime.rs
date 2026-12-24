@@ -903,11 +903,11 @@ pub fn cleanup_player_vehicles_and_charms_from_core_like_cpp(core: &SessionCore)
         }
 
         // 3. Release any unit charmed/possessed by this player (excluding own permanent pet).
-        let (charmed_guid, charmer_guid, pet_guid) = map
+        let (charmed_guid, charmer_guid) = map
             .get_typed_player(player_guid)
-            .map_or((None, None, ObjectGuid::EMPTY), |p| {
+            .map_or((None, None), |p| {
                 let ctrl = &p.unit().subsystems().control;
-                (ctrl.charmed_guid, ctrl.charmer_guid, ctrl.pet_guid())
+                (ctrl.charmed_guid, ctrl.charmer_guid)
             });
         if let Some(charmed) = charmed_guid
             && let Some(out) = remove_charmed_by_on_map_like_cpp(map, charmed, Some(player_guid))
@@ -920,8 +920,9 @@ pub fn cleanup_player_vehicles_and_charms_from_core_like_cpp(core: &SessionCore)
         if let Some(p) = map.get_typed_player_mut(player_guid) {
             let ctrl = &mut p.unit_mut().subsystems_mut().control;
             ctrl.charmed_guid = None;
-            ctrl.controlled_guids
-                .retain(|g| !pet_guid.is_empty() && *g == pet_guid);
+            if let Some(charmed) = charmed_guid {
+                ctrl.controlled_guids.remove(&charmed);
+            }
             let f = p.unit().unit_flags_like_cpp();
             p.unit_mut()
                 .set_unit_flags_like_cpp(f & !UnitFlags::REMOVE_CLIENT_CONTROL);

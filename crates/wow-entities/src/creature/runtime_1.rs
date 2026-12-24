@@ -77,6 +77,22 @@ pub struct CreatureTotemRuntimeLikeCpp {
     pub active_spell_range_cm: u32,
 }
 
+/// Canonical live Guardian / Minion / Puppet combat & lifecycle runtime state
+/// owned by [`CreatureRuntimeLikeCpp`] (`TemporarySummon.cpp:452-584`, `Pet.cpp:840-1095`,
+/// Wave P2.201 / `#48`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreatureGuardianRuntimeLikeCpp {
+    pub owner_guid: ObjectGuid,
+    /// `Guardian::m_bonusSpellDamage` (`Pet.cpp:962-1068`), applied to guardian spells.
+    pub bonus_spell_damage: i32,
+    /// Cooldown remaining before the next guardian spell cast (`spells()[0]`, ms).
+    pub cast_cooldown_ms: u32,
+    /// `UNIT_MASK_CONTROLABLE_GUARDIAN` (`SUMMON_CATEGORY_PET` or `SummonTitle::Pet`).
+    pub is_controllable: bool,
+    /// `UNIT_MASK_PUPPET` (`SUMMON_CATEGORY_PUPPET`, `Puppet::InitSummon` possess).
+    pub is_puppet: bool,
+}
+
 /// One active `SPELL_AURA_MOD_TAUNT` in application order.
 ///
 /// Moved verbatim out of the legacy map owner under #1263 F6-8A; the type now
@@ -312,6 +328,8 @@ pub struct CreatureRuntimeLikeCpp {
     talk_lifecycle_guards_like_cpp: [bool; 4],
     /// Live Shaman/Guardian totem lifecycle & `TotemAI` runtime state (Wave P2.192).
     pub totem_runtime_like_cpp: Option<CreatureTotemRuntimeLikeCpp>,
+    /// Live Guardian/Minion/Puppet combat & lifecycle runtime state (Wave P2.201).
+    pub guardian_runtime_like_cpp: Option<CreatureGuardianRuntimeLikeCpp>,
 }
 
 impl CreatureRuntimeLikeCpp {
@@ -352,6 +370,7 @@ impl CreatureRuntimeLikeCpp {
             text_repeat_groups_like_cpp: HashMap::new(),
             talk_lifecycle_guards_like_cpp: [false; 4],
             totem_runtime_like_cpp: None,
+            guardian_runtime_like_cpp: None,
         }
     }
 
@@ -399,6 +418,7 @@ impl CreatureRuntimeLikeCpp {
             text_repeat_groups_like_cpp: source.text_repeat_groups_like_cpp.clone(),
             talk_lifecycle_guards_like_cpp: source.talk_lifecycle_guards_like_cpp,
             totem_runtime_like_cpp: source.totem_runtime_like_cpp,
+            guardian_runtime_like_cpp: source.guardian_runtime_like_cpp,
         }
     }
 

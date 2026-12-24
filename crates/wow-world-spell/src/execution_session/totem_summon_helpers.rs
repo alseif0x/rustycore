@@ -16,17 +16,25 @@ use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::spell_effect_types;
 use wow_entities::{
-    AuraCastProvenanceLikeCpp, Creature, MAX_CREATURE_SPELLS, MapObjectRecord,
-    OwnedUnitAreaAuraLikeCpp, UNIT_MASK_GUARDIAN, UNIT_MASK_MINION, UNIT_MASK_SUMMON,
+    AuraCastProvenanceLikeCpp, CharmType, Creature, CreatureGuardianRuntimeLikeCpp,
+    MAX_CREATURE_SPELLS, MapObjectRecord, OwnedUnitAreaAuraLikeCpp, ReactState,
+    UNIT_MASK_CONTROLABLE_GUARDIAN, UNIT_MASK_GUARDIAN, UNIT_MASK_MINION, UNIT_MASK_PUPPET,
+    UNIT_MASK_SUMMON,
 };
+use wow_packet::ServerPacket;
 use wow_packet::packets::spell::SpellTargetData;
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
 use super::SpellExecutionHostLikeCpp;
 use super::area_aura_tick::{apply_pet_area_aura_like_cpp, apply_remote_player_area_aura_like_cpp};
+use super::guardian_stats::{
+    OwnerGuardianStatSnapshotLikeCpp, build_controllable_guardian_spell_bar_like_cpp,
+    init_guardian_stats_for_level_like_cpp,
+};
 use super::totem_and_summon::{
-    NEXT_SUMMON_TYPE_GUID_COUNTER, SUMMON_CATEGORY_PET_LIKE_CPP, SUMMON_TITLE_COMPANION_LIKE_CPP,
-    SUMMON_TITLE_GUARDIAN_LIKE_CPP, SUMMON_TITLE_PET_LIKE_CPP, SUMMON_TITLE_RUNEBLADE_LIKE_CPP,
+    NEXT_SUMMON_TYPE_GUID_COUNTER, SUMMON_CATEGORY_PET_LIKE_CPP, SUMMON_CATEGORY_PUPPET_LIKE_CPP,
+    SUMMON_TITLE_COMPANION_LIKE_CPP, SUMMON_TITLE_GUARDIAN_LIKE_CPP, SUMMON_TITLE_PET_LIKE_CPP,
+    SUMMON_TITLE_RUNEBLADE_LIKE_CPP,
 };
 
 pub(super) fn apply_initial_totem_area_aura_targets_like_cpp<H: SpellExecutionHostLikeCpp>(
@@ -253,7 +261,9 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
 ) -> Vec<ObjectGuid> {
     let realm_id = host.core().realm_id as u16;
     let count = num_summons.clamp(1, 16);
-    let spawned_guids = {
+    let base_stats_store = Some(creature_spawn_catalogs.base_stats.as_ref());
+    let spell_store = host.hub_ref().catalogs.spell_store().cloned();
+    let (spawned_guids, post_lock_charm_outcomes, post_lock_owner_bar) = {
         let core = host.core();
         let Some(handle) = core.player_handle_like_cpp else {
             return Vec::new();
@@ -271,22 +281,32 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
             return Vec::new();
         };
         let map = managed.map_mut();
-        let Some((caster_pos, caster_level, caster_faction, caster_phase)) = ({
-            let unit = if caster_guid.is_player() {
-                map.get_typed_player(caster_guid).map(|p| p.unit())
+        let Some((caster_pos, caster_level, caster_faction, caster_phase, owner_stats)) = ({
+            if caster_guid.is_player() {
+                map.get_typed_player(caster_guid).map(|p| {
+                    let u = p.unit();
+                    (
+                        u.world().position(),
+                        u.data().level.max(1) as u8,
+                        u.data().faction_template.max(0) as u32,
+                        u.world().phase_shift().clone(),
+                        OwnerGuardianStatSnapshotLikeCpp::from_player(p),
+                    )
+                })
             } else if caster_guid.is_creature_or_vehicle() {
-                map.get_typed_creature(caster_guid).map(|c| c.unit())
+                map.get_typed_creature(caster_guid).map(|c| {
+                    let u = c.unit();
+                    (
+                        u.world().position(),
+                        u.data().level.max(1) as u8,
+                        u.data().faction_template.max(0) as u32,
+                        u.world().phase_shift().clone(),
+                        OwnerGuardianStatSnapshotLikeCpp::from_creature(c),
+                    )
+                })
             } else {
                 None
-            };
-            unit.map(|u| {
-                (
-                    u.world().position(),
-                    u.data().level.max(1) as u8,
-                    u.data().faction_template.max(0) as u32,
-                    u.world().phase_shift().clone(),
-                )
-            })
+            }
         }) else {
             return Vec::new();
         };
@@ -305,23 +325,31 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                 )
             });
 
-        let unit_type_mask = match props {
-            Some(p) if p.title == SUMMON_TITLE_COMPANION_LIKE_CPP => {
-                UNIT_MASK_SUMMON | UNIT_MASK_MINION
-            }
-            Some(p)
-                if matches!(
-                    p.title,
-                    SUMMON_TITLE_PET_LIKE_CPP
-                        | SUMMON_TITLE_GUARDIAN_LIKE_CPP
-                        | SUMMON_TITLE_RUNEBLADE_LIKE_CPP
-                ) || p.control == SUMMON_CATEGORY_PET_LIKE_CPP =>
-            {
-                UNIT_MASK_SUMMON | UNIT_MASK_MINION | UNIT_MASK_GUARDIAN
-            }
-            _ => UNIT_MASK_SUMMON | UNIT_MASK_MINION,
-        };
         let is_companion = props.is_some_and(|p| p.title == SUMMON_TITLE_COMPANION_LIKE_CPP);
+        let is_puppet = props.is_some_and(|p| p.control == SUMMON_CATEGORY_PUPPET_LIKE_CPP);
+        let is_controllable_guardian = !is_companion
+            && !is_puppet
+            && props.is_some_and(|p| {
+                p.title == SUMMON_TITLE_PET_LIKE_CPP || p.control == SUMMON_CATEGORY_PET_LIKE_CPP
+            });
+        let is_guardian = !is_companion
+            && !is_puppet
+            && (is_controllable_guardian
+                || props.is_some_and(|p| {
+                    matches!(
+                        p.title,
+                        SUMMON_TITLE_GUARDIAN_LIKE_CPP | SUMMON_TITLE_RUNEBLADE_LIKE_CPP
+                    )
+                }));
+        let mut unit_type_mask = UNIT_MASK_SUMMON | UNIT_MASK_MINION;
+        if is_puppet {
+            unit_type_mask |= UNIT_MASK_PUPPET;
+        } else if is_guardian {
+            unit_type_mask |= UNIT_MASK_GUARDIAN;
+            if is_controllable_guardian {
+                unit_type_mask |= UNIT_MASK_CONTROLABLE_GUARDIAN;
+            }
+        }
         let faction = props
             .filter(|p| p.faction > 0)
             .map_or(caster_faction, |p| p.faction as u32);
@@ -330,8 +358,12 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
         } else {
             TempSummonType::ManualDespawn
         };
+        let duration_u32 = db2_duration_ms.max(0) as u32;
 
         let mut guids = Vec::with_capacity(count as usize);
+        let mut charm_outcomes = Vec::new();
+        let mut first_bar_spells: Option<(ObjectGuid, [u32; MAX_CREATURE_SPELLS], ReactState)> =
+            None;
         for idx in 0..count {
             let spawn_pos = if count == 1 {
                 base_pos
@@ -376,15 +408,14 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                 .set_owner_guid(Some(caster_guid));
             creature.add_unit_type_mask_like_cpp(unit_type_mask);
             creature.set_summon_like_cpp(true);
-            creature.init_temp_summon_like_cpp(
-                temp_type,
-                db2_duration_ms.max(0) as u32,
-                caster_guid,
-            );
+            creature.init_temp_summon_like_cpp(temp_type, duration_u32, caster_guid);
+
             let mut display_id = creature_entry;
+            let mut creature_spells = [0u32; MAX_CREATURE_SPELLS];
             if let Some(tpl) = template {
                 for (si, &sp) in tpl.spells.iter().enumerate().take(MAX_CREATURE_SPELLS) {
                     creature.set_spell(si, sp);
+                    creature_spells[si] = sp;
                 }
                 if let Some(model) = tpl.models.first()
                     && model.creature_display_id != 0
@@ -392,9 +423,43 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                     display_id = model.creature_display_id;
                 }
             }
-            let max_hp = u64::from(caster_level).saturating_mul(100).max(100);
-            creature.unit_mut().set_max_health(max_hp);
-            creature.unit_mut().set_health(max_hp);
+
+            let (react_state, bonus_spell_damage) = if is_guardian {
+                let stats = init_guardian_stats_for_level_like_cpp(
+                    &mut creature,
+                    caster_level,
+                    &owner_stats,
+                    template,
+                    base_stats_store,
+                );
+                if let Some(override_display) = stats.display_id_override {
+                    display_id = override_display;
+                }
+                if is_controllable_guardian {
+                    creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .control
+                        .init_charm_info();
+                }
+                (ReactState::Aggressive, stats.bonus_spell_damage)
+            } else {
+                let max_hp = u64::from(caster_level).saturating_mul(100).max(100);
+                creature.unit_mut().set_max_health(max_hp);
+                creature.unit_mut().set_health(max_hp);
+                (ReactState::Passive, 0)
+            };
+            creature.set_react_state(react_state);
+            if is_guardian || is_puppet {
+                creature.runtime_like_cpp_mut().guardian_runtime_like_cpp =
+                    Some(CreatureGuardianRuntimeLikeCpp {
+                        owner_guid: caster_guid,
+                        bonus_spell_damage,
+                        cast_cooldown_ms: 0,
+                        is_controllable: is_controllable_guardian,
+                        is_puppet,
+                    });
+            }
             let unit_flags = if is_companion {
                 (UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC).bits()
             } else {
@@ -406,17 +471,82 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                 && map.add_map_object_record_to_map_like_cpp(record).is_ok()
             {
                 guids.push(guid);
+                // C++ `Minion::InitStats` (`TemporarySummon.cpp:461`): `GetOwner()->SetMinion(this, true)`.
+                if caster_guid.is_player()
+                    && let Some(player) = map.get_typed_player_mut(caster_guid)
+                {
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .control
+                        .controlled_guids
+                        .insert(guid);
+                } else if caster_guid.is_creature()
+                    && let Some(owner_c) = map.get_typed_creature_mut(caster_guid)
+                {
+                    owner_c
+                        .unit_mut()
+                        .subsystems_mut()
+                        .control
+                        .controlled_guids
+                        .insert(guid);
+                }
+                // C++ `Puppet::InitSummon` (`TemporarySummon.cpp:565-570`): possess summoned puppet.
+                if is_puppet
+                    && caster_guid.is_player()
+                    && let Some(out) = wow_world_entities::set_charmed_by_on_map_like_cpp(
+                        map,
+                        guid,
+                        caster_guid,
+                        CharmType::Possess,
+                        spell_store.as_deref(),
+                    )
+                {
+                    charm_outcomes.push(out);
+                }
+                if is_controllable_guardian && first_bar_spells.is_none() {
+                    first_bar_spells = Some((guid, creature_spells, react_state));
+                }
             }
         }
-        if let Some(&last_guid) = guids.last()
+
+        // C++ `Guardian::InitSummon` (`TemporarySummon.cpp:537-542`): set `m_minionGUID`
+        // and send `Player::CharmSpellInitialize` when not already charmed/pet-controlled.
+        let mut owner_bar_pkt = None;
+        if let Some((lead_guid, lead_spells, lead_react)) = first_bar_spells
             && caster_guid.is_player()
             && let Some(player) = map.get_typed_player_mut(caster_guid)
         {
+            player.unit_mut().set_minion_guid_like_cpp(Some(lead_guid));
+            let ctrl = &player.unit().subsystems().control;
+            if ctrl.charmed_guid.is_none() && ctrl.pet_guid().is_empty() {
+                owner_bar_pkt = Some(
+                    build_controllable_guardian_spell_bar_like_cpp(
+                        lead_guid,
+                        duration_u32,
+                        lead_react,
+                        &lead_spells,
+                    )
+                    .to_bytes(),
+                );
+            }
+        } else if let Some(&last_guid) = guids.last()
+            && !is_puppet
+            && caster_guid.is_player()
+            && let Some(player) = map.get_typed_player_mut(caster_guid)
+            && player.unit().minion_guid_like_cpp().is_none()
+        {
             player.unit_mut().set_minion_guid_like_cpp(Some(last_guid));
         }
-        guids
+        (guids, charm_outcomes, owner_bar_pkt)
     };
 
+    for out in &post_lock_charm_outcomes {
+        wow_world_entities::deliver_charm_transition_packets_from_core_like_cpp(host.core(), out);
+    }
+    if let Some(bar_bytes) = post_lock_owner_bar {
+        host.core().send_raw_packet(&bar_bytes);
+    }
     if !spawned_guids.is_empty() {
         host.force_update_visibility_with_catalogs_like_cpp(creature_spawn_catalogs)
             .await;

@@ -125,8 +125,8 @@ pub use creature::{
     CreatureRuntimeLikeCpp, CreatureRuntimePlan, CreatureRuntimeState,
     CreatureRuntimeUpdateContext, CreatureSearchFormationOutcomeLikeCpp,
     PendingCreatureNonInstantCastLikeCpp,
-    CreatureSpawnLifecycleRecord, CreatureSpellClickInform, CreatureTemplateLifecycleRecord,
-    CreatureTotemRuntimeLikeCpp,
+    CreatureGuardianRuntimeLikeCpp, CreatureSpawnLifecycleRecord, CreatureSpellClickInform,
+    CreatureTemplateLifecycleRecord, CreatureTotemRuntimeLikeCpp,
     DEFAULT_BOUNDARY_CHECK_TIME_MS, DEFAULT_CORPSE_DELAY_SECS,
     DEFAULT_CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP, DEFAULT_MONSTER_SIGHT_DISTANCE,
     DEFAULT_RESPAWN_DELAY_SECS, LOOT_MODE_DEFAULT, MAX_AGGRO_RESET_TIME_SECS_LIKE_CPP,
@@ -389,7 +389,7 @@ pub use totem::{
     SUMMON_SLOT_TOTEM_3, SUMMON_SLOT_TOTEM_4, SpellAuraKind, SpellEffectKind, Totem,
     TotemCreatedPacket, TotemType, TotemUpdateOutcome, UNIT_MASK_CONTROLABLE_GUARDIAN,
     UNIT_MASK_ACCESSORY, UNIT_MASK_GUARDIAN, UNIT_MASK_HUNTER_PET, UNIT_MASK_MINION,
-    UNIT_MASK_PET, UNIT_MASK_SUMMON, UNIT_MASK_TOTEM, UNIT_MASK_VEHICLE,
+    UNIT_MASK_PET, UNIT_MASK_PUPPET, UNIT_MASK_SUMMON, UNIT_MASK_TOTEM, UNIT_MASK_VEHICLE,
 };
 pub use transport::{
     GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT, GO_DYNFLAG_LO_STOPPED, Transport, TransportCreateInfo,

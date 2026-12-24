@@ -314,30 +314,14 @@ where
         }
         Ok(())
     };
-    // Non-pet totems and non-pet/non-charmed controlled units still require their
-    // own native cleanup owners. Vehicles, owned multi-passenger kits, and active
-    // charms/possesses are cleaned up directly below before pet removal.
+    // Verify duplicate-spell ordering and owned/applied aura cleanup owners before claiming.
+    // Vehicles, owned multi-passenger kits, charms/possesses, totems, and controlled
+    // guardians/minions/puppets all have canonical native cleanup owners invoked below.
+    // Health/power-change threshold auras (328/396/468) record transitions lock-free in
+    // AuraSubsystem::pending_aura_triggers (Wave P2.148) after RemoveAllAurasOnDeath runs.
     host.core()
         .with_owned_player_like_cpp(|player| {
-            let subsystems = player.unit().subsystems();
-            let pet = player.gameplay_state().pet_guid;
-            let charmed = subsystems.control.charmed_guid;
-            if subsystems
-                .control
-                .controlled_guids
-                .iter()
-                .any(|guid| Some(*guid) != pet && Some(*guid) != charmed)
-                || subsystems
-                    .control
-                    .summon_slots
-                    .iter()
-                    .any(|guid| !guid.is_empty() && Some(*guid) != pet)
-            {
-                return Err(
-                    "Native death vehicle, totem or controlled-unit cleanup is unavailable",
-                );
-            }
-            let auras = &subsystems.auras;
+            let auras = &player.unit().subsystems().auras;
             let mut spell_counts = std::collections::BTreeMap::<i32, usize>::new();
             for aura in auras.runtime_applications_like_cpp().values() {
                 *spell_counts.entry(aura.spell_id).or_default() += 1;
@@ -346,14 +330,6 @@ where
                 if count > 1 {
                     auras.ordered_slots_for_spell_removal(spell_id)?;
                 }
-            }
-            if [328, 396, 468].iter().any(|kind| {
-                auras
-                    .applied_aura_types
-                    .get(kind)
-                    .is_some_and(|effects| !effects.is_empty())
-            }) {
-                return Err("Native death health/power-change Aura callback is unavailable");
             }
             if auras.applied_auras.iter().any(|aura| {
                 !auras
@@ -405,10 +381,19 @@ where
         })
         .ok_or("Native death Player disappeared before pet removal")?;
     // C++ `Unit::setDeathState(JUST_DIED)` / `Player::KillPlayer`: exit any ridden
-    // vehicle, uninstall owned multi-passenger mount kits, and release active
-    // charm/possess control before pet removal.
+    // vehicle, uninstall owned multi-passenger mount kits, release active
+    // charm/possess control, remove permanent pet, then run `Unit::UnsummonAllTotems`
+    // and `Unit::RemoveAllControlled` (`Unit.cpp:6394-6536`).
     wow_world_entities::cleanup_player_vehicles_and_charms_from_core_like_cpp(host.core());
     crate::remove_pet_not_in_slot_like_cpp(host, catalogs).await?;
+    let removed_summons =
+        wow_world_entities::cleanup_player_totems_and_controlled_from_core_like_cpp(
+            host.core(),
+            None,
+        );
+    if removed_summons > 0 {
+        wow_world_spell::notify_other_players_visibility_changed_like_cpp(host);
+    }
     validate_owner(host)?;
     if host.core().with_owned_player_like_cpp(|player| {
         !player

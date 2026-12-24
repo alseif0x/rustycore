@@ -72,6 +72,7 @@ mod spell_click;
 pub mod spell_click_values;
 mod spirit_healer;
 mod state;
+pub mod summon_cleanup;
 mod taxi_flight;
 mod teleport_session;
 pub mod threat_sync;
@@ -367,6 +368,12 @@ pub use charm_possess_runtime::{
     execute_controlled_creature_spell_cast_from_core_like_cpp,
     remove_charm_or_possess_aura_from_core_like_cpp, remove_charmed_by_on_map_like_cpp,
     set_charmed_by_on_map_like_cpp,
+};
+pub use summon_cleanup::{
+    SummonCleanupOutcomeLikeCpp, cleanup_creature_totems_and_controlled_from_core_like_cpp,
+    cleanup_player_totems_and_controlled_from_core_like_cpp,
+    cleanup_unit_totems_and_controlled_on_map_like_cpp, remove_all_controlled_on_map_like_cpp,
+    unsummon_all_totems_on_map_like_cpp,
 };
 pub use vehicle_runtime::{
     change_vehicle_seat_from_core_like_cpp, change_vehicle_seat_on_map_like_cpp,
