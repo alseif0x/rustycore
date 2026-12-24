@@ -46,6 +46,9 @@ pub(crate) fn deliver_spell_miss_and_reflect_to_caster_like_cpp<H: CreatureDamag
     if let Some(miss) = miss_outcome
         && let Some(sid) = spell_id
     {
+        host.split_spell_state_mut()
+            .0
+            .mark_cast_primary_target_missed_like_cpp();
         host.send_packet(&SpellMissLog {
             spell_id: sid,
             caster: caster_guid,

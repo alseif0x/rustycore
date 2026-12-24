@@ -99,13 +99,18 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             direct_effect_amplitude,
         ) in direct_spell_effects_like_cpp
         {
-            let direct_effect_base_points = if direct_effect_index == 0 {
+            let base_points_before_combo = if direct_effect_index == 0 {
                 metadata
                     .triggered_effect_base_points_override_like_cpp
                     .unwrap_or(raw_direct_effect_base_points)
             } else {
                 raw_direct_effect_base_points
             };
+            let direct_effect_base_points =
+                super::combo_and_duration::calc_combo_scaled_effect_base_points_like_cpp(
+                    host, spell_info, spell_id, spell_difficulty_id, direct_effect_index,
+                    base_points_before_combo, caster_guid, metadata,
+                );
             let direct_effect_target_data = effect_target_data_like_cpp
                 .iter()
                 .find(|(effect_index, _)| *effect_index == direct_effect_index)
@@ -128,6 +133,19 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 continue;
             }
             match direct_effect_type {
+            // Explicit P2.196 contract (`SpellEffects.cpp:3164-3181`): route
+            // `SPELL_EFFECT_ADD_COMBO_POINTS` ahead of `is_cpp_null_or_unused_noop`
+            // so Rogue/Druid combo-point builders grant CP live (while `bp <= 0`
+            // remains a no-op for source-inert fixtures).
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_ADD_COMBO_POINTS => {
+                super::combo_and_duration::apply_add_combo_points_effect_like_cpp(
+                    host,
+                    spell_id,
+                    direct_effect_base_points,
+                    target_guid,
+                    player_guid,
+                );
+            }
             x if wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(x) => {}
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA => {
                 if super::channel_and_missile::apply_persistent_area_aura_effect_like_cpp(

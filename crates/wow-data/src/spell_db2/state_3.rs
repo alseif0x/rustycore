@@ -252,6 +252,29 @@ pub fn spell_duration_ms_like_cpp(
     }
 }
 
+/// C++ `SpellInfo::GetMaxDuration` (`SpellInfo.cpp:3912-3918`) from `SpellDuration.db2`.
+///
+/// Missing entry/index returns `0`; `MaxDuration == -1` remains `-1`; `MaxDuration == 0`
+/// falls back to `Duration` (`spell_duration_ms_like_cpp`); otherwise `abs(MaxDuration)`.
+pub fn spell_max_duration_ms_like_cpp(
+    duration_index: u32,
+    duration_store: Option<&SpellDurationStore>,
+) -> i32 {
+    if duration_index == 0 {
+        return 0;
+    }
+    let Some(entry) = duration_store.and_then(|store| store.get(duration_index)) else {
+        return 0;
+    };
+    if entry.max_duration == -1 {
+        -1
+    } else if entry.max_duration == 0 {
+        spell_duration_ms_like_cpp(duration_index, duration_store)
+    } else {
+        entry.max_duration.saturating_abs()
+    }
+}
+
 /// C++ `SpellEffectInfo::CalcRadius` boundary represented from DB2 radius rows.
 ///
 /// Anchor: `SpellInfo.cpp:653-692`; this models the no-caster overload used by

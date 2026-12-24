@@ -165,13 +165,25 @@ pub(super) async fn apply_weapon_damage_effects_scaled_like_cpp<H: SpellExecutio
             if !is_weapon_damage_effect_like_cpp(eff.effect) {
                 continue;
             }
-            let bp = if eff.effect_index == 0 {
+            let raw_bp = if eff.effect_index == 0 {
                 metadata
                     .triggered_effect_base_points_override_like_cpp
                     .unwrap_or(eff.effect_base_points)
             } else {
                 eff.effect_base_points
             };
+            let bp = super::combo_and_duration::calc_combo_scaled_effect_base_points_like_cpp(
+                host,
+                spell_info,
+                spell_id,
+                metadata
+                    .actual_spell_difficulty_id_like_cpp
+                    .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp()),
+                eff.effect_index,
+                raw_bp,
+                caster_guid,
+                metadata,
+            );
             match eff.effect {
                 spell_effect_types::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE => {
                     weapon_pct = weapon_pct * (bp.max(0) as f32) / 100.0;

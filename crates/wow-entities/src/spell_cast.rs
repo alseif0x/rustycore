@@ -34,6 +34,45 @@ pub struct SpellCastBattlePetItemModifiersLikeCpp {
     pub display_id: u32,
 }
 
+/// Fixed-capacity `Copy` snapshot of C++ `Spell::m_powerCost` consumed during
+/// `Spell::TakePower` (`Spell.cpp:3819, 5378-5447`), carried into effect
+/// calculation (`PointsPerResource`), `WorldObject::CalcSpellDuration`, and
+/// `SPELL_ATTR1_DISCOUNT_POWER_ON_MISS` refunds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SpellConsumedPowerCostsLikeCpp {
+    pub entries: [(i8, i32); 4],
+    pub len: u8,
+}
+
+impl SpellConsumedPowerCostsLikeCpp {
+    #[inline]
+    pub fn push(&mut self, power_type: i8, amount: i32) {
+        let idx = usize::from(self.len);
+        if idx < self.entries.len() {
+            self.entries[idx] = (power_type, amount);
+            self.len += 1;
+        }
+    }
+
+    #[inline]
+    pub fn as_slice(&self) -> &[(i8, i32)] {
+        &self.entries[..usize::from(self.len).min(self.entries.len())]
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    #[inline]
+    pub fn amount_for_power_type(&self, power_type: i8) -> Option<i32> {
+        self.as_slice()
+            .iter()
+            .find(|&&(pt, _)| pt == power_type)
+            .map(|&(_, amt)| amt)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpellCastMetadata {
     pub from_client: bool,
@@ -107,6 +146,10 @@ pub struct SpellCastMetadata {
     /// C++ `Spell::m_runesState` (`Spell.cpp:4841, 5486`): Death Knight ready-rune
     /// bitmask captured immediately prior to `TakePower` / `EffectActivateRune`.
     pub start_runes_state_like_cpp: Option<u8>,
+    /// C++ `Spell::m_powerCost` snapshot captured at `TakePower` (`Spell.cpp:3819`)
+    /// so combo-point finishers (`PointsPerResource` & `CalcSpellDuration`) and
+    /// `SPELL_ATTR1_DISCOUNT_POWER_ON_MISS` observe the exact consumed power.
+    pub consumed_power_costs_like_cpp: SpellConsumedPowerCostsLikeCpp,
 }
 
 impl Default for SpellCastMetadata {
@@ -145,6 +188,7 @@ impl Default for SpellCastMetadata {
             triggered_effect_base_points_override_like_cpp: None,
             trigger_depth_like_cpp: 0,
             start_runes_state_like_cpp: None,
+            consumed_power_costs_like_cpp: SpellConsumedPowerCostsLikeCpp::default(),
         }
     }
 }

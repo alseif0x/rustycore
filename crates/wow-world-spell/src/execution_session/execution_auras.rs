@@ -6,43 +6,6 @@
 
 use super::*;
 
-/// Represented aura duration fallback when `SpellDuration.db2` is absent or
-/// has `duration_index == 0` in lightweight unit tests.
-const REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP: u32 = 30_000;
-
-/// Resolve positive player/creature aura duration from `SpellDuration.db2`
-/// (`SpellMisc.DurationIndex` via difficulty chain), falling back to 30 s only
-/// when the duration store or index is absent.
-fn resolve_db2_aura_duration_ms_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &H,
-    spell_id: i32,
-    spell_difficulty_id: u8,
-) -> u32 {
-    let hub = host.hub_ref();
-    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-    let duration_index = hub
-        .catalogs
-        .spell_store()
-        .and_then(|store| {
-            store.duration_index_for_difficulty_like_cpp(
-                spell_id,
-                spell_difficulty_id,
-                difficulties,
-            )
-        })
-        .unwrap_or(0);
-    if duration_index != 0 {
-        let db2_ms = wow_data::spell_duration_ms_like_cpp(
-            u32::from(duration_index),
-            hub.catalogs.spell_catalogs.spell_duration_store.as_deref(),
-        );
-        if db2_ms > 0 {
-            return db2_ms as u32;
-        }
-    }
-    REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP
-}
-
 fn unit_is_in_world_on_map(map: &wow_map::Map, guid: ObjectGuid) -> bool {
     if guid.is_player() {
         map.get_typed_player(guid)
@@ -238,7 +201,10 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                 )
             };
             let player_aura_duration_ms =
-                resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
+                super::combo_and_duration::resolve_effective_aura_duration_ms_like_cpp(
+                    host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                    player_guid, combined_effect_mask, metadata,
+                );
             host.apply_aura_with_effect_mask_and_provenance_like_cpp(
                 spell_id,
                 aura_caster_guid,
@@ -252,6 +218,10 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                 },
                 true,
             )?;
+            super::combo_and_duration::apply_combo_scaled_aura_amounts_like_cpp(
+                host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                player_guid, combined_effect_mask, metadata,
+            );
             crate::sync_player_cc_unit_flags_like_cpp(host);
             sync_mixed_explicit_player_aura_side_effects_like_cpp(
                 host,
@@ -297,30 +267,11 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                 if super::totem_and_summon::is_creature_totem_immuned_to_spell_auras_like_cpp(host, target_guid, spell_info, effect_mask) {
                     continue;
                 }
-                let creature_aura_duration_ms = {
-                    let hub = host.hub_ref();
-                    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-                    let duration_index = hub
-                        .catalogs
-                        .spell_store()
-                        .and_then(|store| {
-                            store.duration_index_for_difficulty_like_cpp(
-                                spell_id,
-                                spell_difficulty_id,
-                                difficulties,
-                            )
-                        })
-                        .unwrap_or(0);
-                    let db2_ms = wow_data::spell_duration_ms_like_cpp(
-                        u32::from(duration_index),
-                        hub.catalogs.spell_catalogs.spell_duration_store.as_deref(),
+                let creature_aura_duration_ms =
+                    super::combo_and_duration::resolve_effective_aura_duration_ms_like_cpp(
+                        host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                        target_guid, effect_mask, metadata,
                     );
-                    if db2_ms > 0 {
-                        db2_ms as u32
-                    } else {
-                        REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP
-                    }
-                };
                 let Some((dr_group, diminished_ms)) =
                     crate::resolve_diminishing_for_host_target_like_cpp(
                         host,
@@ -348,6 +299,10 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                         caster_level: None,
                     },
                 )?;
+                super::combo_and_duration::apply_combo_scaled_aura_amounts_like_cpp(
+                    host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                    target_guid, effect_mask, metadata,
+                );
                 crate::record_diminishing_aura_applied_for_host_target_like_cpp(
                     host,
                     target_guid,
@@ -674,13 +629,16 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                             aura_caster_guid == player_guid,
                         )
                     };
-                    let player_aura_duration_ms =
-                        resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
                     let effective_target = if !target_guid.is_empty() && target_guid.is_player() {
                         target_guid
                     } else {
                         player_guid
                     };
+                    let player_aura_duration_ms =
+                        super::combo_and_duration::resolve_effective_aura_duration_ms_like_cpp(
+                            host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                            effective_target, combined_effect_mask, metadata,
+                        );
                     let Some((dr_group, diminished_ms)) =
                         crate::resolve_diminishing_for_host_target_like_cpp(
                             host,
@@ -718,6 +676,10 @@ pub(super) fn apply_spell_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
                             },
                             true,
                         )?;
+                        super::combo_and_duration::apply_combo_scaled_aura_amounts_like_cpp(
+                            host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                            player_guid, combined_effect_mask, metadata,
+                        );
                         crate::record_diminishing_aura_applied_for_host_target_like_cpp(
                             host, player_guid, dr_group,
                         );
@@ -933,7 +895,6 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
         return Ok(());
     }
 
-    let duration_ms = resolve_db2_aura_duration_ms_like_cpp(host, spell_id, spell_difficulty_id);
     let provenance = wow_entities::AuraCastProvenanceLikeCpp {
         cast_id,
         spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
@@ -959,6 +920,10 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
         if effect_mask == 0 {
             continue;
         }
+        let duration_ms = super::combo_and_duration::resolve_effective_aura_duration_ms_like_cpp(
+            host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+            target_guid, effect_mask, metadata,
+        );
         let Some((dr_group, diminished_ms)) = crate::resolve_diminishing_for_host_target_like_cpp(
             host, aura_caster_guid, target_guid, spell_info, spell_difficulty_id,
             duration_ms.min(i32::MAX as u32) as i32,
@@ -973,6 +938,10 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
             host.apply_aura_with_effect_mask_and_provenance_like_cpp(
                 spell_id, aura_caster_guid, final_dur, player_aura_flags, effect_mask, provenance, true,
             )?;
+            super::combo_and_duration::apply_combo_scaled_aura_amounts_like_cpp(
+                host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                player_guid, effect_mask, metadata,
+            );
             crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, player_guid, dr_group);
             crate::sync_player_cc_unit_flags_like_cpp(host);
         } else if target_guid.is_creature()
@@ -981,6 +950,10 @@ fn apply_multi_target_spell_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
             host.apply_creature_aura_with_provenance_like_cpp(
                 spell_id, aura_caster_guid, target_guid, effect_mask, final_dur, provenance,
             )?;
+            super::combo_and_duration::apply_combo_scaled_aura_amounts_like_cpp(
+                host, spell_info, spell_id, spell_difficulty_id, aura_caster_guid,
+                target_guid, effect_mask, metadata,
+            );
             crate::record_diminishing_aura_applied_for_host_target_like_cpp(host, target_guid, dr_group);
             crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
         } else if target_guid.is_player() {

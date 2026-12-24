@@ -581,6 +581,16 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                         diff_ms,
                     );
                     if ticks > 0 {
+                        let base_amount = auras
+                            .runtime_applications_like_cpp()
+                            .get(slot)
+                            .and_then(|app| {
+                                app.represented_effect_amounts
+                                    .iter()
+                                    .find(|e| u32::from(e.effect_index) == eff.effect_index)
+                                    .map(|e| e.amount)
+                            })
+                            .unwrap_or(eff.effect_base_points);
                         player_due.push(DuePeriodicTick {
                             target_guid: player_guid,
                             target_is_player: true,
@@ -589,7 +599,7 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                             effect_index: eff.effect_index,
                             effect_type: eff.effect,
                             aura_type: eff.effect_aura,
-                            base_amount: eff.effect_base_points,
+                            base_amount,
                             bonus_coefficient: *bonus_coeff,
                             bonus_coefficient_from_ap: eff.effect_bonus_coefficient_from_ap,
                             amplitude: eff.effect_amplitude,
@@ -699,6 +709,16 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                                 ))
                             })
                             .map_or(1u8, |state| state.stack_amount.max(1));
+                        let base_amount = auras
+                            .visible_aura_applications_like_cpp
+                            .get(&tracked.slot)
+                            .and_then(|vis| {
+                                vis.effect_amounts
+                                    .iter()
+                                    .find(|e| u32::from(e.effect_index) == eff.effect_index)
+                                    .map(|e| e.amount / i32::from(creature_stacks.max(1)))
+                            })
+                            .unwrap_or(eff.effect_base_points);
                         creature_due.push(DuePeriodicTick {
                             target_guid: tracked.target_guid,
                             target_is_player: false,
@@ -707,7 +727,7 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                             effect_index: eff.effect_index,
                             effect_type: eff.effect,
                             aura_type: eff.effect_aura,
-                            base_amount: eff.effect_base_points,
+                            base_amount,
                             bonus_coefficient: bonus_coeff,
                             bonus_coefficient_from_ap: eff.effect_bonus_coefficient_from_ap,
                             amplitude: eff.effect_amplitude,

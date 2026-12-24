@@ -577,6 +577,7 @@ pub use spell_db2::{
     SpellVisualEffectNameStore, SpellVisualEntry, SpellVisualKitEntry, SpellVisualKitStore,
     SpellVisualMissileEntry, SpellVisualMissileStore, SpellVisualStore, SpellXSpellVisualEntry,
     SpellXSpellVisualStore, spell_duration_ms_like_cpp, spell_effect_radius_like_cpp,
+    spell_max_duration_ms_like_cpp,
 };
 pub use spell_info_keys::{
     SPELL_INFO_KEY_CONTRIBUTOR_ORDER_LIKE_CPP, SpellInfoKeyContributorLikeCpp,

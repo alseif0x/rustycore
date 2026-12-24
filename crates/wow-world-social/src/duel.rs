@@ -245,11 +245,40 @@ impl SessionSocialLimits {
     }
 
     fn clear_represented_duel_like_cpp(&mut self, hub: &mut HubMut<'_>, player_guid: ObjectGuid) {
-        let _ = hub
+        let cleared_cp = hub
             .core
             .mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
                 player.clear_duel_like_cpp();
-            });
+                // C++ `Player::DuelComplete` (`Player.cpp:7639-7640`):
+                // clear combo points for both duel participants.
+                let unit = player.unit_mut();
+                if unit
+                    .get_power_index(wow_constants::PowerType::ComboPoints)
+                    .is_some()
+                    && unit.get_power(wow_constants::PowerType::ComboPoints) != 0
+                {
+                    unit.set_power(wow_constants::PowerType::ComboPoints, 0);
+                    return true;
+                }
+                false
+            })
+            .unwrap_or(false);
+        if cleared_cp {
+            use wow_packet::ServerPacket;
+            let pkt = wow_packet::packets::combat::PowerUpdate {
+                guid: player_guid,
+                powers: vec![(0, wow_constants::PowerType::ComboPoints as u8)],
+            };
+            if hub.core.player_guid() == Some(player_guid) {
+                hub.core.send_packet(&pkt);
+            } else {
+                let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                    hub.core,
+                    player_guid,
+                    pkt.to_bytes(),
+                );
+            }
+        }
     }
 
     pub fn send_represented_duel_countdown_to_opponent_like_cpp(

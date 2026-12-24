@@ -206,6 +206,7 @@ impl SessionSpellState {
         spell_id: i32,
         visual: &SpellCastVisual,
     ) -> bool {
+        self.last_taken_power_costs_like_cpp = wow_entities::SpellConsumedPowerCostsLikeCpp::default();
         let trace_spell_power = spell_power_trace_enabled_like_cpp();
         let Some((caster_create_mana, power_costs, before_power, check_result)) =
             self.spell_power_cost_snapshot_like_cpp(hub, spell_info, cast_id, spell_id, "take")
@@ -264,10 +265,12 @@ impl SessionSpellState {
             if let Err(reason) = check_player_spell_power_costs_like_cpp(player, &power_costs) {
                 return Err(reason);
             }
+            let mut consumed_snapshot = wow_entities::SpellConsumedPowerCostsLikeCpp::default();
             for cost in &power_costs {
                 if cost.amount == 0 {
                     continue;
                 }
+                consumed_snapshot.push(cost.power_type, cost.amount);
                 if cost.power_type == PowerType::Health as i8 {
                     let new_hp = (player.unit().data().health as i64)
                         .saturating_sub(i64::from(cost.amount))
@@ -316,10 +319,11 @@ impl SessionSpellState {
                     ))
                 })
                 .collect::<Vec<_>>();
-            Ok((player.values_update(true), after_power))
+            Ok((player.values_update(true), after_power, consumed_snapshot))
         });
         match outcome {
-            Some(Ok((update, after_power))) => {
+            Some(Ok((update, after_power, consumed_snapshot))) => {
+                self.last_taken_power_costs_like_cpp = consumed_snapshot;
                 #[cfg(any(test, feature = "test-fixtures"))]
                 for (_, slot, current, max) in &after_power {
                     if let Some(slot) = slot {
