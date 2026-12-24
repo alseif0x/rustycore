@@ -34,10 +34,7 @@ use wow_data::spell::{
     SpellProcEntryLikeCpp, SpellProcEventInfoLikeCpp, SpellProcEventSpellInfoLikeCpp, attributes,
     aura_types, can_spell_trigger_proc_on_event_like_cpp, resolve_spell_family,
 };
-use wow_entities::{
-    EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, INVENTORY_SLOT_BAG_0, SpellCastMetadata,
-    TRIGGERED_FULL_MASK_LIKE_CPP,
-};
+use wow_entities::{SpellCastMetadata, TRIGGERED_FULL_MASK_LIKE_CPP};
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 
@@ -568,105 +565,12 @@ fn collect_and_prepare_unit_procs_like_cpp(
     planned
 }
 
-/// Collect player weapon-enchant combat spell procs on melee swings
-/// (`Player::CastItemCombatSpell`, using `spell_enchant_proc_event_like_cpp`).
-fn collect_weapon_enchant_procs_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &H,
-    event: &ProcEventRuntimeInfoLikeCpp,
-    roll: &mut dyn FnMut(f32) -> bool,
-) -> Vec<(i32, ObjectGuid)> {
-    let melee_swing = (event.type_mask_actor[0]
-        & (PROC_FLAG_DEAL_MELEE_SWING_LIKE_CPP
-            | PROC_FLAG_MAIN_HAND_WEAPON_SWING_LIKE_CPP
-            | PROC_FLAG_OFF_HAND_WEAPON_SWING_LIKE_CPP))
-        != 0;
-    if !melee_swing || event.action_target_guid.is_empty() {
-        return Vec::new();
-    }
-    let Some(player_guid) = host.player_guid() else {
-        return Vec::new();
-    };
-    if event.actor_guid != player_guid {
-        return Vec::new();
-    }
-    let equip_slot = if event.is_offhand_attack {
-        EQUIPMENT_SLOT_OFFHAND
-    } else {
-        EQUIPMENT_SLOT_MAINHAND
-    };
-    let enchant_ids: Vec<u32> = host
-        .core()
-        .with_owned_player_like_cpp(|player| {
-            let item_guid = player.get_item_by_pos(INVENTORY_SLOT_BAG_0, equip_slot)?;
-            let item = player
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&item_guid)?;
-            Some(
-                item.data()
-                    .enchantments
-                    .iter()
-                    .filter_map(|e| u32::try_from(e.id).ok().filter(|&id| id > 0))
-                    .collect::<Vec<_>>(),
-            )
-        })
-        .flatten()
-        .unwrap_or_default();
-    if enchant_ids.is_empty() {
-        return Vec::new();
-    }
-
-    let hub = host.hub_ref();
-    let Some(ench_store) = hub
-        .catalogs
-        .spell_catalogs
-        .spell_item_enchantment_store
-        .as_deref()
-    else {
-        return Vec::new();
-    };
-
-    let mut triggered = Vec::new();
-    for enchant_id in enchant_ids {
-        let Some(ench) = ench_store.get(enchant_id) else {
-            continue;
-        };
-        let proc_override = hub.catalogs.spell_enchant_proc_event_like_cpp(enchant_id);
-        for idx in 0..3 {
-            // C++ `ITEM_ENCHANTMENT_TYPE_COMBAT_SPELL = 1`
-            if ench.effect[idx] != 1 {
-                continue;
-            }
-            let spell_id = ench.effect_arg[idx] as i32;
-            if spell_id <= 0 {
-                continue;
-            }
-            if let Some(ov) = proc_override
-                && ov.hit_mask != 0
-                && (event.hit_mask & ov.hit_mask) == 0
-            {
-                continue;
-            }
-            let chance = if let Some(ov) = proc_override {
-                if ov.procs_per_minute > 0.0 {
-                    calc_ppm_proc_chance_like_cpp(
-                        event.weapon_speed_ms.unwrap_or(2000),
-                        ov.procs_per_minute,
-                    )
-                } else if ov.chance > 0.0 {
-                    ov.chance
-                } else {
-                    f32::from(ench.effect_points_min[idx].max(0) as u16)
-                }
-            } else {
-                f32::from(ench.effect_points_min[idx].max(0) as u16)
-            };
-            if chance > 0.0 && roll(chance) {
-                triggered.push((spell_id, event.action_target_guid));
-            }
-        }
-    }
-    triggered
+struct PlannedProcBatch {
+    player_guid: ObjectGuid,
+    next_chain_length: i32,
+    old_player_chain_length: Option<i32>,
+    planned: Vec<PlannedProcExecution>,
+    enchant_spells: Vec<weapon_enchant_proc::PlannedWeaponEnchantProcLikeCpp>,
 }
 
 /// Production entry point mirroring C++ `Unit::ProcSkillsAndAuras` (`Unit.cpp:5382`).
@@ -716,14 +620,6 @@ pub async fn trigger_auras_proc_on_event_with_clock_and_roller_like_cpp<
     let batch = plan_auras_proc_on_event_like_cpp(host, event, now, roll);
     execute_planned_proc_batch_like_cpp(host, item_guid_generator, creature_spawn_catalogs, batch)
         .await
-}
-
-struct PlannedProcBatch {
-    player_guid: ObjectGuid,
-    next_chain_length: i32,
-    old_player_chain_length: Option<i32>,
-    planned: Vec<PlannedProcExecution>,
-    enchant_spells: Vec<(i32, ObjectGuid)>,
 }
 
 fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
@@ -892,7 +788,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
         planned.extend(creature_planned);
     }
 
-    let enchant_spells = collect_weapon_enchant_procs_like_cpp(host, event, roll);
+    let enchant_spells = weapon_enchant_proc::collect_weapon_enchant_procs_like_cpp(host, event, roll);
 
     Some(PlannedProcBatch {
         player_guid,
@@ -903,6 +799,8 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
     })
 }
 
+#[path = "weapon_enchant_proc.rs"]
+pub mod weapon_enchant_proc;
 #[path = "proc_execution.rs"]
 mod execution;
 use execution::execute_planned_proc_batch_like_cpp;

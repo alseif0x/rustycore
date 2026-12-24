@@ -353,7 +353,7 @@ async fn registered_cancel_temp_enchantment_clears_only_after_valid_payload_and_
             .id,
         0
     );
-    assert!(send_rx.try_recv().is_err());
+    assert!(send_rx.try_recv().is_ok_and(|b| u16::from_le_bytes([b[0], b[1]]) == wow_constants::ServerOpcodes::UpdateObject as u16) && send_rx.try_recv().is_err());
 }
 
 #[tokio::test]
@@ -593,7 +593,7 @@ async fn cancel_temp_enchantment_clears_equipped_temporary_enchant_like_cpp() {
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id,
         0
     );
-    assert!(send_rx.try_recv().is_err());
+    assert!(send_rx.try_recv().is_ok_and(|b| u16::from_le_bytes([b[0], b[1]]) == wow_constants::ServerOpcodes::UpdateObject as u16) && send_rx.try_recv().is_err());
 }
 #[tokio::test]
 async fn cancel_temp_enchantment_ignores_non_equipment_slot_like_cpp() {

@@ -8,7 +8,12 @@ use wow_entities::{ApplyEnchantmentArgs, ApplyEnchantmentPlan, PlayerEnchantTime
 use wow_packet::packets::item::ItemEnchantTimeUpdate;
 use wow_world_core::session::{HubMut, HubRef, SKILL_ENCHANTING_LIKE_CPP};
 
+mod expiry;
 mod operation;
+pub use expiry::{
+    build_item_enchantment_values_update_like_cpp, send_enchantment_log_if_allowed_like_cpp,
+    tick_player_enchant_time_like_cpp,
+};
 pub use operation::{ItemEnchantmentApplicationCxLikeCpp, ItemEnchantmentCatalogsLikeCpp};
 
 #[derive(Debug, Clone, Default)]

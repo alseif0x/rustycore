@@ -340,30 +340,52 @@ fn apply_open_lock_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
 
 /// Core C++ enchantment mutation across permanent (`53`), temporary (`54`),
 /// held-item (`92`), and prismatic socket (`156`) spell effects.
+///
+/// Mirrors `Spell::EffectEnchantItemPerm` (`SpellEffects.cpp:2346-2409`),
+/// `EffectEnchantItemPrismatic` (`2411-2473`), `EffectEnchantItemTmp`
+/// (`2475-2525`), and `EffectEnchantHeldItem` (`3400-3446`):
+/// removes old equipped modifiers (`ApplyEnchantment(false)`), sets the slot +
+/// registers `Player::AddEnchantmentDuration` for timed enchants, applies new
+/// equipped modifiers (`ApplyEnchantment(true)`), and returns publication facts.
+#[allow(clippy::too_many_arguments)]
 fn enchant_player_item_like_cpp(
     player: &mut Player,
     spell_id: i32,
     effect: u32,
     enchant_id: i32,
     base_points: i32,
+    spell_duration_ms: Option<u32>,
     target_item_guid: ObjectGuid,
-) -> Option<(ObjectGuid, EnchantmentSlot, u32)> {
+    enchant_store: Option<&wow_data::SpellItemEnchantmentStore>,
+) -> Option<(
+    ObjectGuid,
+    u32,
+    EnchantmentSlot,
+    i32,
+    u32,
+    wow_entities::ItemValuesUpdate,
+)> {
     if enchant_id <= 0 {
         return None;
     }
-    let inv = player.inventory_runtime_mut_like_cpp();
-    let item_guid = if effect == effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM {
-        inv.inventory_items()
-            .get(&EQUIPMENT_SLOT_MAINHAND)
-            .map(|record| record.guid)
-            .unwrap_or(target_item_guid)
-    } else {
-        target_item_guid
+    let item_guid = {
+        let inv = player.inventory_runtime_like_cpp();
+        if effect == effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM {
+            inv.inventory_items()
+                .get(&EQUIPMENT_SLOT_MAINHAND)
+                .map(|record| record.guid)
+                .unwrap_or(target_item_guid)
+        } else {
+            target_item_guid
+        }
     };
     if item_guid.is_empty() {
         return None;
     }
-    let item = inv.item_objects_mut().get_mut(&item_guid)?;
+
+    let mut item = player
+        .inventory_runtime_mut_like_cpp()
+        .remove_item_object_like_cpp(item_guid)?;
 
     let (slot, duration_ms) = match effect {
         effect_types::SPELL_EFFECT_ENCHANT_ITEM => (EnchantmentSlot::EnhancementPermanent, 0u32),
@@ -380,10 +402,17 @@ fn enchant_player_item_like_cpp(
         effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM => {
             let existing = item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id;
             if existing != 0 && existing != enchant_id {
+                player
+                    .inventory_runtime_mut_like_cpp()
+                    .store_item_object_like_cpp(item);
                 return None;
             }
+            // C++ `Spell::EffectEnchantHeldItem` (`SpellEffects.cpp:3422-3429`):
+            // GetDuration() -> base_points -> 10_000 ms, then Venomhide Poison (14792) -> 5 min.
             let duration = if spell_id == VENOMHIDE_POISON_SPELL_ID {
                 VENOMHIDE_POISON_DURATION_MS
+            } else if let Some(dur) = spell_duration_ms.filter(|&d| d > 0) {
+                dur
             } else if base_points > 0 {
                 u32::try_from(base_points).unwrap_or(DEFAULT_HELD_ENCHANT_DURATION_MS)
             } else {
@@ -391,11 +420,71 @@ fn enchant_player_item_like_cpp(
             };
             (EnchantmentSlot::EnhancementTemporary, duration)
         }
-        _ => return None,
+        _ => {
+            player
+                .inventory_runtime_mut_like_cpp()
+                .store_item_object_like_cpp(item);
+            return None;
+        }
     };
 
+    let item_id = item.object().entry();
+    let old_enchant_id = item.data().enchantments[slot as usize].id;
+
+    // 1) Remove old equipped enchantment modifiers (`ApplyEnchantment(item, slot, false)`).
+    if old_enchant_id != 0 {
+        let old_template = wow_world_core::session::apply_enchantment_template_from_store_like_cpp(
+            enchant_store,
+            old_enchant_id,
+            0,
+            true,
+        );
+        let _ = player.apply_enchantment_plan(
+            Some(&mut item),
+            slot,
+            old_template,
+            wow_entities::ApplyEnchantmentArgs::remove(),
+        );
+    }
+
+    // 2) Mutate ItemData::Enchantment[slot] + register duration tracking (`Player::AddEnchantmentDuration`).
     item.set_enchantment(slot, enchant_id, duration_ms, 0);
-    Some((item_guid, slot, duration_ms))
+    if matches!(
+        effect,
+        effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY
+            | effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM
+    ) {
+        let _ = player.add_enchantment_duration(&mut item, slot, duration_ms);
+    }
+
+    // 3) Apply new equipped enchantment modifiers (`ApplyEnchantment(item, slot, true)`).
+    let new_template = wow_world_core::session::apply_enchantment_template_from_store_like_cpp(
+        enchant_store,
+        enchant_id,
+        0,
+        true,
+    );
+    let _ = player.apply_enchantment_plan(
+        Some(&mut item),
+        slot,
+        new_template,
+        wow_entities::ApplyEnchantmentArgs::apply(),
+    );
+
+    let values_update =
+        wow_world_inventory::build_item_enchantment_values_update_like_cpp(&item, slot);
+    player
+        .inventory_runtime_mut_like_cpp()
+        .store_item_object_like_cpp(item);
+
+    Some((
+        item_guid,
+        item_id,
+        slot,
+        old_enchant_id,
+        duration_ms,
+        values_update,
+    ))
 }
 
 /// `SPELL_EFFECT_ENCHANT_ITEM` (`53`), `ENCHANT_ITEM_TEMPORARY` (`54`),
@@ -423,6 +512,31 @@ fn apply_enchant_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         return;
     }
 
+    let spell_duration_ms = if effect == effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM {
+        u32::try_from(spell_id).ok().and_then(|sid| {
+            let sc = &host.hub_ref().catalogs.spell_catalogs;
+            let dur_idx = sc
+                .spell_misc_store
+                .as_deref()?
+                .entry_for_spell_difficulty_like_cpp(sid, 0)?
+                .duration_index;
+            let dur = sc
+                .spell_duration_store
+                .as_deref()?
+                .get(u32::from(dur_idx))?
+                .duration;
+            u32::try_from(dur).ok().filter(|&d| d > 0)
+        })
+    } else {
+        None
+    };
+    let enchant_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_item_enchantment_store
+        .clone();
+
     let applied = host.core().mutate_canonical_player_like_cpp(|player| {
         enchant_player_item_like_cpp(
             player,
@@ -430,24 +544,58 @@ fn apply_enchant_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             effect,
             misc_value_1,
             base_points,
+            spell_duration_ms,
             target_item_guid,
+            enchant_store.as_deref(),
         )
     });
 
-    if let Some(Some((item_guid, slot, duration_ms))) = applied
-        && matches!(
+    if let Some(Some((item_guid, item_id, slot, old_enchant_id, duration_ms, values_update))) =
+        applied
+    {
+        let hub = host.hub_ref();
+        // C++ `Item::SetEnchantment` (`Item.cpp:1108-1113`): log removed old enchant
+        // (caster = EMPTY) and applied new enchant (caster = caster_guid), honoring DO_NOT_LOG.
+        if old_enchant_id != 0 {
+            wow_world_inventory::send_enchantment_log_if_allowed_like_cpp(
+                hub.core,
+                hub.catalogs,
+                player_guid,
+                ObjectGuid::EMPTY,
+                item_guid,
+                item_id,
+                old_enchant_id,
+                slot,
+            );
+        }
+        wow_world_inventory::send_enchantment_log_if_allowed_like_cpp(
+            hub.core,
+            hub.catalogs,
+            player_guid,
+            caster_guid,
+            item_guid,
+            item_id,
+            misc_value_1,
+            slot,
+        );
+        let _ = host
+            .core()
+            .packet_publication_access_like_cpp()
+            .publish_item_values_update_like_cpp(item_guid, &values_update);
+
+        if matches!(
             effect,
             effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY
                 | effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM
-        )
-        && duration_ms > 0
-    {
-        host.send_packet(&ItemEnchantTimeUpdate {
-            owner_guid: player_guid,
-            item_guid,
-            duration_left: duration_ms / 1000,
-            slot: slot as u32,
-        });
+        ) && duration_ms > 0
+        {
+            host.send_packet(&ItemEnchantTimeUpdate {
+                owner_guid: player_guid,
+                item_guid,
+                duration_left: duration_ms / 1000,
+                slot: slot as u32,
+            });
+        }
     }
 }
 
@@ -729,37 +877,43 @@ mod tests {
             );
 
         // Permanent enchant (53) + Prismatic socket (156) + Temporary held enchant (92).
-        let (eg, slot, dur) = enchant_player_item_like_cpp(
+        let (eg, _, slot, _, dur, _) = enchant_player_item_like_cpp(
             &mut player,
             27984,
             effect_types::SPELL_EFFECT_ENCHANT_ITEM,
             2673,
             0,
+            None,
             weapon_guid,
+            None,
         )
         .expect("permanent enchant applied");
         assert_eq!(eg, weapon_guid);
         assert_eq!(slot, EnchantmentSlot::EnhancementPermanent);
         assert_eq!(dur, 0);
 
-        let (_, pslot, _) = enchant_player_item_like_cpp(
+        let (_, _, pslot, _, _, _) = enchant_player_item_like_cpp(
             &mut player,
             55628,
             effect_types::SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC,
             3717,
             0,
+            None,
             weapon_guid,
+            None,
         )
         .expect("prismatic enchant applied");
         assert_eq!(pslot, EnchantmentSlot::EnhancementSocketPrismatic);
 
-        let (_, tslot, tdur) = enchant_player_item_like_cpp(
+        let (_, _, tslot, _, tdur, _) = enchant_player_item_like_cpp(
             &mut player,
             VENOMHIDE_POISON_SPELL_ID,
             effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM,
             1900,
             0,
+            None,
             ObjectGuid::EMPTY,
+            None,
         )
         .expect("held enchant applied to main-hand");
         assert_eq!(tslot, EnchantmentSlot::EnhancementTemporary);
@@ -773,7 +927,9 @@ mod tests {
                 effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM,
                 1901,
                 30_000,
+                None,
                 ObjectGuid::EMPTY,
+                None,
             )
             .is_none()
         );

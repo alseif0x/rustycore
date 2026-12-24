@@ -142,6 +142,8 @@ pub use contracts::{
 pub use enchantment::{
     InitialLoadedItemModsOutcomeLikeCpp, ItemEnchantmentApplicationCxLikeCpp,
     ItemEnchantmentCatalogsLikeCpp, LoadedEquippedItemEnchantmentsOutcomeLikeCpp,
+    build_item_enchantment_values_update_like_cpp, send_enchantment_log_if_allowed_like_cpp,
+    tick_player_enchant_time_like_cpp,
 };
 // The exact equipment-set use owner facade the handler-contract checker
 // requires (#1363 slice Q2).

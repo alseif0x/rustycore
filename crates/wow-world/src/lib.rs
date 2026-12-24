@@ -114,6 +114,28 @@ pub fn install_liquid_type_store_like_cpp(
     session.catalogs.liquid_type_store = store;
 }
 
+/// Combined Player recovery timer step (`Player.cpp:1101-1125`):
+/// `m_deathTimer` -> `HandleDrowning` -> `UpdateEnchantTime`.
+pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
+    session: &mut WorldSession,
+    diff_ms: u32,
+    catalogs: &crate::session::SessionHandlerCatalogsLikeCpp,
+) {
+    wow_world_entities::tick_player_death_and_hazards_like_cpp(
+        session,
+        diff_ms,
+        wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
+            item_guid_generator: catalogs.id_generators.item.as_ref(),
+            creature_spawns: catalogs.creature_spawns.as_ref(),
+            graveyards: catalogs.graveyards.as_ref(),
+        },
+    )
+    .await;
+    if session.core.player_is_strictly_in_world_like_cpp() {
+        let _ = wow_world_inventory::tick_player_enchant_time_like_cpp(session, diff_ms);
+    }
+}
+
 /// Install the startup-loaded `QuestPoolMgr` active-quest snapshot onto `session`.
 pub fn install_quest_pool_store_like_cpp(
     session: &mut WorldSession,
