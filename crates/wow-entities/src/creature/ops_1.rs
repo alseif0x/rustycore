@@ -669,6 +669,12 @@ impl Creature {
     pub const fn is_controlable_guardian_unit_type_like_cpp(&self) -> bool {
         self.has_unit_type_mask_like_cpp(UNIT_MASK_CONTROLABLE_GUARDIAN)
     }
+    pub const fn is_minion_unit_type_like_cpp(&self) -> bool {
+        self.has_unit_type_mask_like_cpp(UNIT_MASK_MINION)
+    }
+    pub const fn is_puppet_unit_type_like_cpp(&self) -> bool {
+        self.has_unit_type_mask_like_cpp(UNIT_MASK_PUPPET)
+    }
     pub const fn is_vehicle_unit_type_like_cpp(&self) -> bool {
         self.has_unit_type_mask_like_cpp(UNIT_MASK_VEHICLE)
     }

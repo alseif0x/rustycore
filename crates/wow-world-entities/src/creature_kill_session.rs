@@ -533,6 +533,10 @@ pub fn complete_represented_creature_death_state_after_kill_hooks_like_cpp<
         creature_guid,
         None,
     );
+    let _ = crate::summon_cleanup::cleanup_creature_totems_and_controlled_from_core_like_cpp(
+        host.core(),
+        creature_guid,
+    );
     #[cfg(any(test, feature = "test-fixtures"))]
     if host.test_fixtures_ref_like_cpp().is_some() {
         host.world_entities_mut()

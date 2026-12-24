@@ -80,6 +80,7 @@ mod execution_auras;
 mod execution_effects;
 mod execution_support;
 mod farsight;
+mod guardian_stats;
 mod item_effects;
 mod multi_target_dispatch;
 mod nearby_entry;

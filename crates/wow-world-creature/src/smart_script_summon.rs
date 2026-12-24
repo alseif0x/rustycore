@@ -519,7 +519,26 @@ pub fn tick_temporary_summons_with_entry_on_maps_like_cpp(
             }
         }
     });
-    for &(map_id, instance_id, summon_guid, _, _) in &to_remove {
+    for &(map_id, instance_id, summon_guid, entry, summoner_guid) in &to_remove {
+        if let Some(managed) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
+            let is_puppet = managed
+                .map()
+                .get_typed_creature(summon_guid)
+                .is_some_and(wow_entities::Creature::is_puppet_unit_type_like_cpp);
+            if is_puppet {
+                let _ = wow_world_entities::remove_charmed_by_on_map_like_cpp(
+                    managed.map_mut(),
+                    summon_guid,
+                    Some(summoner_guid),
+                );
+            }
+            crate::guardian_ai_tick::unlink_dead_guardian_from_owner_like_cpp(
+                managed.map_mut(),
+                summoner_guid,
+                summon_guid,
+                entry,
+            );
+        }
         let _ = wow_world_core::session::remove_canonical_creature_map_object_on_locked_map_like_cpp(
             &mut map_guard,
             u32::from(map_id),
