@@ -139,6 +139,7 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
                 icon: t.icon,
                 text: t.text,
                 slots: BTreeMap::new(),
+                slot_metadata: BTreeMap::new(),
                 item_log: VecDeque::new(),
             },
         );
@@ -494,62 +495,89 @@ impl<'a> crate::guild_bank_handlers::GuildBankHandlerCxLikeCpp<'a> {
         self.hub.shared().core.directory.guild_persistence.clone()
     }
 
-    pub(crate) async fn persist_buy_bank_tab(
-        &self,
-        guild_id: u64,
-        tab_id: u8,
-        event_log: Option<wow_persistence::GuildBankEventLogPersistRowLikeCpp>,
-    ) {
-        if let Some(port) = self.guild_persistence_port() {
-            let outcome = port
-                .buy_guild_bank_tab_like_cpp(guild_id, tab_id, event_log)
-                .await;
-            log_outcome("buy_guild_bank_tab", guild_id, outcome);
-        }
-    }
-
-    pub(crate) async fn persist_bank_tab_info(
+    pub(crate) async fn persist_bank_tab_info_committed_like_cpp(
         &self,
         guild_id: u64,
         tab_id: u8,
         name: String,
         icon: String,
-    ) {
-        if let Some(port) = self.guild_persistence_port() {
-            let outcome = port
-                .update_guild_bank_tab_info_like_cpp(guild_id, tab_id, name, icon)
-                .await;
-            log_outcome("update_guild_bank_tab_info", guild_id, outcome);
-        }
+    ) -> bool {
+        let Some(port) = self.guild_persistence_port() else {
+            return true;
+        };
+        let outcome = port
+            .update_guild_bank_tab_info_like_cpp(guild_id, tab_id, name, icon)
+            .await;
+        let ok = matches!(outcome, GuildPersistenceOutcomeLikeCpp::Committed);
+        log_outcome("update_guild_bank_tab_info", guild_id, outcome);
+        ok
     }
 
-    pub(crate) async fn persist_bank_tab_text(&self, guild_id: u64, tab_id: u8, text: String) {
-        if let Some(port) = self.guild_persistence_port() {
-            let outcome = port
-                .update_guild_bank_tab_text_like_cpp(guild_id, tab_id, text)
-                .await;
-            log_outcome("update_guild_bank_tab_text", guild_id, outcome);
-        }
+    pub(crate) async fn persist_bank_tab_text_committed_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        text: String,
+    ) -> bool {
+        let Some(port) = self.guild_persistence_port() else {
+            return true;
+        };
+        let outcome = port
+            .update_guild_bank_tab_text_like_cpp(guild_id, tab_id, text)
+            .await;
+        let ok = matches!(outcome, GuildPersistenceOutcomeLikeCpp::Committed);
+        log_outcome("update_guild_bank_tab_text", guild_id, outcome);
+        ok
     }
 
-    pub(crate) async fn persist_bank_money(
+    pub(crate) async fn persist_bank_money_committed_like_cpp(
         &self,
         guild_id: u64,
         new_bank_money: u64,
         member_withdraw_money: Option<(u64, u64)>,
         event_log: Option<wow_persistence::GuildBankEventLogPersistRowLikeCpp>,
-    ) {
-        if let Some(port) = self.guild_persistence_port() {
-            let outcome = port
-                .update_guild_bank_money_like_cpp(
-                    guild_id,
-                    new_bank_money,
-                    member_withdraw_money,
-                    event_log,
-                )
-                .await;
-            log_outcome("update_guild_bank_money", guild_id, outcome);
-        }
+    ) -> bool {
+        let Some(port) = self.guild_persistence_port() else {
+            return true;
+        };
+        let outcome = port
+            .update_guild_bank_money_like_cpp(
+                guild_id,
+                new_bank_money,
+                member_withdraw_money,
+                event_log,
+            )
+            .await;
+        let ok = matches!(outcome, GuildPersistenceOutcomeLikeCpp::Committed);
+        log_outcome("update_guild_bank_money", guild_id, outcome);
+        ok
+    }
+
+    pub(crate) async fn persist_bank_item_committed_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        slot_id: u8,
+        item_guid_low: Option<u64>,
+        member_withdraw_tabs: Option<(u64, [u32; 8])>,
+        event_log: Option<wow_persistence::GuildBankEventLogPersistRowLikeCpp>,
+    ) -> bool {
+        let Some(port) = self.guild_persistence_port() else {
+            return true;
+        };
+        let outcome = port
+            .upsert_guild_bank_item_like_cpp(
+                guild_id,
+                tab_id,
+                slot_id,
+                item_guid_low,
+                member_withdraw_tabs,
+                event_log,
+            )
+            .await;
+        let ok = matches!(outcome, GuildPersistenceOutcomeLikeCpp::Committed);
+        log_outcome("upsert_guild_bank_item", guild_id, outcome);
+        ok
     }
 }
 

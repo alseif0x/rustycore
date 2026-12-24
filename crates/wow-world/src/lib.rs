@@ -81,6 +81,7 @@ pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccount
 pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
 pub use periodic_maintenance::{
     StartupSocialHydrationSummaryLikeCpp, build_periodic_quest_reset_hook_like_cpp,
+    build_periodic_quest_reset_hook_with_guild_persistence_like_cpp,
     hydrate_startup_social_state_like_cpp,
 };
 

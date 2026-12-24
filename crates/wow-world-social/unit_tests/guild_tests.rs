@@ -26,7 +26,7 @@ fn auto_guild_bank_item_packet(
     container_slot: Option<u8>,
 ) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(bank_tab);
     pkt.write_uint8(bank_slot);
     pkt.write_uint8(container_item_slot);
@@ -41,7 +41,7 @@ fn auto_guild_bank_item_packet(
 
 fn guild_bank_activate_packet(banker: ObjectGuid, full_update: bool) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_bit(full_update);
     pkt.flush_bits();
     pkt.reset_read();
@@ -50,7 +50,7 @@ fn guild_bank_activate_packet(banker: ObjectGuid, full_update: bool) -> WorldPac
 
 fn guild_bank_query_tab_packet(banker: ObjectGuid, tab: u8, full_update: bool) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(tab);
     pkt.write_bit(full_update);
     pkt.flush_bits();
@@ -60,7 +60,7 @@ fn guild_bank_query_tab_packet(banker: ObjectGuid, tab: u8, full_update: bool) -
 
 fn guild_bank_money_packet(banker: ObjectGuid, money: u64) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint64(money);
     pkt.reset_read();
     pkt
@@ -68,7 +68,7 @@ fn guild_bank_money_packet(banker: ObjectGuid, money: u64) -> WorldPacket {
 
 fn guild_bank_buy_tab_packet(banker: ObjectGuid, tab: u8) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(tab);
     pkt.reset_read();
     pkt
@@ -81,7 +81,7 @@ fn guild_bank_update_tab_packet(
     icon: &str,
 ) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(tab);
     pkt.write_bits(name.len() as u32, 7);
     pkt.write_bits(icon.len() as u32, 9);
@@ -115,7 +115,7 @@ fn auto_store_guild_bank_item_packet(
     bank_slot: u8,
 ) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(bank_tab);
     pkt.write_uint8(bank_slot);
     pkt.reset_read();

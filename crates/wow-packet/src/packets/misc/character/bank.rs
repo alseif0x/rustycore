@@ -61,7 +61,7 @@ impl ClientPacket for GuildBankActivate {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             full_update: pkt.read_bit()?,
         })
     }
@@ -80,7 +80,7 @@ impl ClientPacket for GuildBankQueryTab {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             tab: pkt.read_uint8()?,
             full_update: pkt.read_bit()?,
         })
@@ -99,7 +99,7 @@ impl ClientPacket for GuildBankBuyTab {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             bank_tab: pkt.read_uint8()?,
         })
     }
@@ -118,7 +118,7 @@ impl ClientPacket for GuildBankUpdateTab {
     const OPCODE: ClientOpcodes = ClientOpcodes::GuildBankUpdateTab;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let banker = pkt.read_guid()?;
+        let banker = pkt.read_packed_guid()?;
         let bank_tab = pkt.read_uint8()?;
         let name_len = pkt.read_bits(7)? as usize;
         let icon_len = pkt.read_bits(9)? as usize;
@@ -146,7 +146,7 @@ impl ClientPacket for GuildBankDepositMoney {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             money: pkt.read_uint64()?,
         })
     }
@@ -164,7 +164,7 @@ impl ClientPacket for GuildBankWithdrawMoney {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             money: pkt.read_uint64()?,
         })
     }
@@ -235,7 +235,7 @@ impl ClientPacket for AutoGuildBankItem {
     const OPCODE: ClientOpcodes = ClientOpcodes::AutoGuildBankItem;
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        let banker = pkt.read_guid()?;
+        let banker = pkt.read_packed_guid()?;
         let bank_tab = pkt.read_uint8()?;
         let bank_slot = pkt.read_uint8()?;
         let container_item_slot = pkt.read_uint8()?;
@@ -269,7 +269,7 @@ impl ClientPacket for AutoStoreGuildBankItem {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         Ok(Self {
-            banker: pkt.read_guid()?,
+            banker: pkt.read_packed_guid()?,
             bank_tab: pkt.read_uint8()?,
             bank_slot: pkt.read_uint8()?,
         })

@@ -71,10 +71,19 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
         &self,
         banker: ObjectGuid,
     ) -> Option<()> {
-        let state = self
+        let go_type = self
             .world_entities
-            .represented_gameobject_use_state_like_cpp(banker)?;
-        if state.go_type.map(u32::from) != Some(GAMEOBJECT_TYPE_GUILD_BANK) {
+            .represented_gameobject_use_state_like_cpp(banker)
+            .and_then(|state| state.go_type)
+            .or_else(|| {
+                self.hub
+                    .shared()
+                    .core
+                    .visibility_refresh_access_like_cpp()
+                    .canonical_gameobject_refresh_state_like_cpp(banker)
+                    .map(|(go_type, _, _)| go_type)
+            })?;
+        if u32::from(go_type) != GAMEOBJECT_TYPE_GUILD_BANK {
             return None;
         }
 
@@ -117,8 +126,9 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             None => return,
         }
 
-        let _accepted =
-            self.record_guild_bank_list_request_like_cpp(packet.banker, 0, packet.full_update);
+        if self.record_guild_bank_list_request_like_cpp(packet.banker, 0, packet.full_update) {
+            self.send_guild_bank_list_like_cpp(0, packet.full_update);
+        }
     }
 
     /// CMSG_GUILD_BANK_QUERY_TAB — request a single guild-bank tab.
@@ -150,8 +160,9 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             return;
         }
 
-        let _accepted =
-            self.record_guild_bank_list_request_like_cpp(packet.banker, packet.tab, true);
+        if self.record_guild_bank_list_request_like_cpp(packet.banker, packet.tab, true) {
+            self.send_guild_bank_list_like_cpp(packet.tab, true);
+        }
     }
 
     /// CMSG_GUILD_BANK_BUY_TAB — buy a guild-bank tab.
@@ -169,25 +180,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        if self.guild_bank_buy_tab_like_cpp(packet.banker, packet.bank_tab)
-            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
-            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
-            && let Some(g) = reg.get_by_id(guild_id)
-        {
-            let ev = g.bank_money_log.back().map(|e| {
-                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
-                    log_guid: e.log_guid,
-                    tab_id: e.tab_id,
-                    event_type: e.event_type as u8,
-                    player_guid_low: e.player_guid.counter() as u64,
-                    item_or_money: e.item_or_money,
-                    item_stack_count: e.item_stack_count,
-                    dest_tab_id: e.dest_tab_id,
-                    timestamp: e.timestamp,
-                }
-            });
-            self.persist_buy_bank_tab(guild_id, packet.bank_tab, ev).await;
-        }
+        self.handle_live_guild_bank_buy_tab_like_cpp(packet.banker, packet.bank_tab)
+            .await;
     }
 
     /// CMSG_GUILD_BANK_UPDATE_TAB — rename/update a guild-bank tab.
@@ -205,13 +199,13 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let name = packet.name.clone();
-        let icon = packet.icon.clone();
-        if self.guild_bank_update_tab_like_cpp(packet.banker, packet.bank_tab, packet.name, packet.icon)
-            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
-        {
-            self.persist_bank_tab_info(guild_id, packet.bank_tab, name, icon).await;
-        }
+        self.handle_live_guild_bank_update_tab_like_cpp(
+            packet.banker,
+            packet.bank_tab,
+            packet.name,
+            packet.icon,
+        )
+        .await;
     }
 
     /// CMSG_GUILD_BANK_DEPOSIT_MONEY — deposit player money into the guild bank.
@@ -229,25 +223,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        if self.guild_bank_money_move_like_cpp(packet.banker, true, packet.money)
-            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
-            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
-            && let Some(g) = reg.get_by_id(guild_id)
-        {
-            let ev = g.bank_money_log.back().map(|e| {
-                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
-                    log_guid: e.log_guid,
-                    tab_id: e.tab_id,
-                    event_type: e.event_type as u8,
-                    player_guid_low: e.player_guid.counter() as u64,
-                    item_or_money: e.item_or_money,
-                    item_stack_count: e.item_stack_count,
-                    dest_tab_id: e.dest_tab_id,
-                    timestamp: e.timestamp,
-                }
-            });
-            self.persist_bank_money(guild_id, g.bank_money, None, ev).await;
-        }
+        self.handle_live_guild_bank_money_move_like_cpp(packet.banker, true, packet.money)
+            .await;
     }
 
     /// CMSG_GUILD_BANK_WITHDRAW_MONEY — withdraw money from the guild bank.
@@ -265,31 +242,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        if self.guild_bank_money_move_like_cpp(packet.banker, false, packet.money)
-            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
-            && let Some(actor_guid) = self.hub.shared().core.player_guid()
-            && let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
-            && let Some(g) = reg.get_by_id(guild_id)
-        {
-            let withdraw_row = g
-                .members
-                .get(&actor_guid)
-                .map(|m| (actor_guid.counter() as u64, m.bank_withdraw_money));
-            let ev = g.bank_money_log.back().map(|e| {
-                wow_persistence::GuildBankEventLogPersistRowLikeCpp {
-                    log_guid: e.log_guid,
-                    tab_id: e.tab_id,
-                    event_type: e.event_type as u8,
-                    player_guid_low: e.player_guid.counter() as u64,
-                    item_or_money: e.item_or_money,
-                    item_stack_count: e.item_stack_count,
-                    dest_tab_id: e.dest_tab_id,
-                    timestamp: e.timestamp,
-                }
-            });
-            self.persist_bank_money(guild_id, g.bank_money, withdraw_row, ev)
-                .await;
-        }
+        self.handle_live_guild_bank_money_move_like_cpp(packet.banker, false, packet.money)
+            .await;
     }
 
     /// CMSG_GUILD_BANK_LOG_QUERY — request a guild-bank tab log.
@@ -307,7 +261,9 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_log_query_like_cpp(packet.tab);
+        if self.guild_bank_log_query_like_cpp(packet.tab) {
+            self.send_guild_bank_log_like_cpp(packet.tab);
+        }
     }
 
     /// CMSG_GUILD_BANK_TEXT_QUERY — request a guild-bank tab text.
@@ -325,7 +281,9 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_text_query_like_cpp(packet.tab);
+        if self.guild_bank_text_query_like_cpp(packet.tab) {
+            self.send_guild_bank_text_like_cpp(packet.tab);
+        }
     }
 
     /// CMSG_GUILD_BANK_SET_TAB_TEXT — update a guild-bank tab text.
@@ -343,13 +301,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let text = packet.tab_text.clone();
-        if self.guild_bank_set_tab_text_like_cpp(packet.tab, packet.tab_text)
-            && let Ok(tab_id) = u8::try_from(packet.tab)
-            && let Some(guild_id) = self.resolved_represented_guild_id_like_cpp()
-        {
-            self.persist_bank_tab_text(guild_id, tab_id, text).await;
-        }
+        self.handle_live_guild_bank_set_tab_text_like_cpp(packet.tab, packet.tab_text)
+            .await;
     }
 
     /// CMSG_AUTO_GUILD_BANK_ITEM — move from player inventory into a guild-bank slot.
@@ -370,7 +323,7 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
         let player_bag = packet
             .container_slot
             .unwrap_or(wow_entities::INVENTORY_SLOT_BAG_0);
-        let _accepted = self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             packet.banker,
             false,
             packet.bank_tab,
@@ -378,7 +331,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             player_bag,
             packet.container_item_slot,
             0,
-        );
+        )
+        .await;
     }
 
     /// CMSG_AUTO_STORE_GUILD_BANK_ITEM — auto-store from a guild-bank slot into inventory.
@@ -396,7 +350,7 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             }
         };
 
-        let _accepted = self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             packet.banker,
             true,
             packet.bank_tab,
@@ -404,7 +358,8 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             wow_entities::INVENTORY_SLOT_BAG_0,
             wow_entities::NULL_SLOT,
             0,
-        );
+        )
+        .await;
     }
 }
 

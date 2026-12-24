@@ -249,7 +249,7 @@ fn auto_store_bank_item_reads_inv_bag_slot_like_cpp() {
 fn guild_bank_activate_reads_guid_then_full_update_bit_like_cpp() {
     let banker = ObjectGuid::new(0x0102_0304_0506_0708_i64, 0x1112_1314_1516_1718_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_bit(true);
     pkt.flush_bits();
     pkt.reset_read();
@@ -265,7 +265,7 @@ fn guild_bank_activate_reads_guid_then_full_update_bit_like_cpp() {
 fn guild_bank_query_tab_reads_guid_tab_then_full_update_bit_like_cpp() {
     let banker = ObjectGuid::new(0x2122_2324_2526_2728_i64, 0x3132_3334_3536_3738_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(4);
     pkt.write_bit(false);
     pkt.flush_bits();
@@ -283,7 +283,7 @@ fn guild_bank_query_tab_reads_guid_tab_then_full_update_bit_like_cpp() {
 fn guild_bank_buy_tab_reads_guid_then_tab_like_cpp() {
     let banker = ObjectGuid::new(0x8182_8384_8586_8788_u64 as i64, 0x1112_1314_1516_1718_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(5);
     pkt.reset_read();
 
@@ -298,7 +298,7 @@ fn guild_bank_buy_tab_reads_guid_then_tab_like_cpp() {
 fn guild_bank_update_tab_reads_guid_tab_name_icon_like_cpp() {
     let banker = ObjectGuid::new(0x9192_9394_9596_9798_u64 as i64, 0x2122_2324_2526_2728_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(2);
     pkt.write_bits(4, 7);
     pkt.write_bits(7, 9);
@@ -320,7 +320,7 @@ fn guild_bank_update_tab_reads_guid_tab_name_icon_like_cpp() {
 fn guild_bank_deposit_money_reads_guid_then_money_like_cpp() {
     let banker = ObjectGuid::new(0x4142_4344_4546_4748_i64, 0x5152_5354_5556_5758_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint64(123_456);
     pkt.reset_read();
 
@@ -335,7 +335,7 @@ fn guild_bank_deposit_money_reads_guid_then_money_like_cpp() {
 fn guild_bank_withdraw_money_reads_guid_then_money_like_cpp() {
     let banker = ObjectGuid::new(0x6162_6364_6566_6768_i64, 0x7172_7374_7576_7778_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint64(654_321);
     pkt.reset_read();
 
@@ -404,7 +404,7 @@ fn guild_command_result_player_not_in_guild_view_tab_matches_cpp_shape() {
 fn auto_guild_bank_item_reads_cpp_field_order_with_optional_container_slot() {
     let banker = ObjectGuid::new(0x0102_0304_0506_0708_i64, 0x1112_1314_1516_1718_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(2);
     pkt.write_uint8(14);
     pkt.write_uint8(22);
@@ -427,7 +427,7 @@ fn auto_guild_bank_item_reads_cpp_field_order_with_optional_container_slot() {
 fn auto_store_guild_bank_item_reads_cpp_field_order() {
     let banker = ObjectGuid::new(0x2122_2324_2526_2728_i64, 0x3132_3334_3536_3738_i64);
     let mut pkt = WorldPacket::new_empty();
-    pkt.write_guid(&banker);
+    pkt.write_packed_guid(&banker);
     pkt.write_uint8(3);
     pkt.write_uint8(19);
     pkt.reset_read();

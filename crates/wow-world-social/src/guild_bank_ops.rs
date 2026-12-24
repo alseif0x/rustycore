@@ -316,7 +316,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             false,
             req.bank_tab,
@@ -324,7 +324,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             0,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_SWAP_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleSwapItemWithGuildBankItem`).
@@ -334,7 +335,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             true,
             req.bank_tab,
@@ -342,7 +343,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             0,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_SWAP_GUILD_BANK_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
@@ -351,23 +353,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             warn!(account = self.hub.shared().core.account_id, "SwapGuildBankItemWithGuildBankItem parse failed");
             return;
         };
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(req.banker) else {
-            return;
-        };
-        if let (Some(actor_guid), Some(reg)) = (
-            self.hub.shared().core.player_guid(),
-            self.hub.shared().core.directory.guild_registry.as_ref(),
-        ) && reg.guild_id_for_player(&actor_guid) == Some(guild_id)
-        {
-            let _ = reg.swap_bank_items_like_cpp(
-                actor_guid,
-                req.bank_tab[0],
-                req.bank_slot[0],
-                req.bank_tab[1],
-                req.bank_slot[1],
-                unix_now().max(0) as u64,
-            );
-        }
+        self.handle_live_guild_bank_vault_transfer_like_cpp(
+            req.banker,
+            req.bank_tab[0],
+            req.bank_slot[0],
+            req.bank_tab[1],
+            req.bank_slot[1],
+            0,
+        )
+        .await;
     }
 
     /// `CMSG_MOVE_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleMoveGuildBankItem`).
@@ -376,23 +370,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             warn!(account = self.hub.shared().core.account_id, "MoveGuildBankItem parse failed");
             return;
         };
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(req.banker) else {
-            return;
-        };
-        if let (Some(actor_guid), Some(reg)) = (
-            self.hub.shared().core.player_guid(),
-            self.hub.shared().core.directory.guild_registry.as_ref(),
-        ) && reg.guild_id_for_player(&actor_guid) == Some(guild_id)
-        {
-            let _ = reg.swap_bank_items_like_cpp(
-                actor_guid,
-                req.bank_tab,
-                req.bank_slot,
-                req.bank_tab1,
-                req.bank_slot1,
-                unix_now().max(0) as u64,
-            );
-        }
+        self.handle_live_guild_bank_vault_transfer_like_cpp(
+            req.banker,
+            req.bank_tab,
+            req.bank_slot,
+            req.bank_tab1,
+            req.bank_slot1,
+            0,
+        )
+        .await;
     }
 
     /// `CMSG_MERGE_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
@@ -402,7 +388,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             false,
             req.bank_tab,
@@ -410,7 +396,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             req.stack_count,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_SPLIT_ITEM_TO_GUILD_BANK` (`GuildHandler.cpp`).
@@ -420,7 +407,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             false,
             req.bank_tab,
@@ -428,7 +415,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             req.stack_count,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_MERGE_GUILD_BANK_ITEM_WITH_ITEM` (`GuildHandler.cpp`).
@@ -438,7 +426,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             true,
             req.bank_tab,
@@ -446,7 +434,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             req.stack_count,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_SPLIT_GUILD_BANK_ITEM_TO_INVENTORY` (`GuildHandler.cpp`).
@@ -458,7 +447,7 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
-        self.guild_bank_inventory_move_like_cpp(
+        self.handle_live_guild_bank_inventory_transfer_like_cpp(
             req.banker,
             true,
             req.bank_tab,
@@ -466,7 +455,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             bag,
             req.container_item_slot,
             req.stack_count,
-        );
+        )
+        .await;
     }
 
     /// `CMSG_MERGE_GUILD_BANK_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
@@ -480,7 +470,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             warn!(account = self.hub.shared().core.account_id, "MergeGuildBankItemWithGuildBankItem parse failed");
             return;
         };
-        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+        self.handle_live_guild_bank_vault_transfer_like_cpp(
+            req.banker,
+            req.bank_tab,
+            req.bank_slot,
+            req.bank_tab1,
+            req.bank_slot1,
+            0,
+        )
+        .await;
     }
 
     /// `CMSG_SPLIT_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
@@ -489,7 +487,15 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             warn!(account = self.hub.shared().core.account_id, "SplitGuildBankItem parse failed");
             return;
         };
-        let _ = self.represented_guild_bank_can_interact_like_cpp(req.banker);
+        self.handle_live_guild_bank_vault_transfer_like_cpp(
+            req.banker,
+            req.bank_tab,
+            req.bank_slot,
+            req.bank_tab1,
+            req.bank_slot1,
+            req.stack_count,
+        )
+        .await;
     }
 }
 
