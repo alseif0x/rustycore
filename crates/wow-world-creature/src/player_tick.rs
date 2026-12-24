@@ -583,6 +583,9 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             return;
         };
         let is_duel_opponent = victim.is_dueling_opponent_in_progress_like_cpp(attacker.player_guid);
+        let _ = crate::melee_parry_haste::apply_player_parry_haste_for_swings_like_cpp(
+            victim, &damages,
+        );
         let Some((swings, target_level, lethal, duel_knockout)) =
             super::player_melee_application::apply_player_melee_to_canonical_player_with_duel_like_cpp(
                 victim,

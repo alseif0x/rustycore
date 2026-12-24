@@ -233,8 +233,10 @@ impl<'a> EquipmentSetUseContextLikeCpp<'a> {
             }
         };
 
+        let before_auras = self.snapshot_equipped_for_live_auras_like_cpp();
         let (changed_equipment, item_mods_changed) = self.apply_equipment_set_like_cpp(&request);
         if changed_equipment {
+            self.sync_equipped_live_auras_after_equipment_set_like_cpp(&before_auras);
             self.sync_player_registry_like_cpp();
         }
         if item_mods_changed {
@@ -456,6 +458,7 @@ where
     Ok(())
 }
 
+mod live_auras;
 #[cfg(test)]
 #[path = "equipment_set_use_handlers/registration_tests.rs"]
 mod registration_tests;

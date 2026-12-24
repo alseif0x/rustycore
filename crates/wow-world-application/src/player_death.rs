@@ -168,7 +168,8 @@ where
         }
         // Unit.cpp:1058–1103: nonlethal direct damage triggers cast/channel
         // pushback (`SMSG_SPELL_DELAYED` / `SMSG_SPELL_CHANNEL_UPDATE`) or
-        // damage-cancel interruption.
+        // damage-cancel interruption, and `Unit.cpp:1039-1043` rolls combat
+        // durability wear on hit taken when `durabilityLoss` is enabled.
         let _ = wow_world_spell::apply_damage_pushback_and_interrupt_like_cpp(
             host,
             context.attacker_guid(),
@@ -176,6 +177,9 @@ where
             None,
             false,
         );
+        if result.applied_damage > 0 && context.durability_loss() {
+            let _ = crate::roll_combat_durability_wear_like_cpp(host, false);
+        }
         return Ok(result);
     };
     // #35 teardown: cancel active cast/channel, clear delayed missiles, and
@@ -240,8 +244,13 @@ where
                 .death_policy_like_cpp
                 .durability_loss_in_pvp)
     {
+        let before_death_durability = crate::snapshot_equipped_items_like_cpp(host);
         let percent =
             wow_world_inventory::apply_represented_durability_loss_on_death_like_cpp(host);
+        let _ = crate::strip_removed_or_broken_equipped_item_auras_like_cpp(
+            host,
+            &before_death_durability,
+        );
         host.core()
             .send_packet_realm(&wow_packet::packets::misc::DurabilityDamageDeath {
                 percent: percent as i32,

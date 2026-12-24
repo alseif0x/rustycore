@@ -641,6 +641,31 @@ impl Creature {
         ai.swing_timer_ms = 100;
     }
 
+    /// Remaining milliseconds until this creature's next main-hand melee swing.
+    #[must_use]
+    pub fn remaining_swing_timer_ms_like_cpp(&self) -> u32 {
+        let elapsed = self
+            .runtime_like_cpp()
+            .runtime_elapsed_ms_like_cpp()
+            .saturating_sub(self.ai_ownership().last_swing_ms);
+        self.ai_ownership()
+            .swing_timer_ms
+            .saturating_sub(elapsed)
+            .min(u64::from(u32::MAX)) as u32
+    }
+
+    /// Shorten this creature's active swing timer after parrying (`Unit::DealMeleeDamage`,
+    /// `Unit.cpp:1475-1506`), preserving the `last_swing_ms` anchor so `can_swing()` fires
+    /// `new_remaining_ms` from the creature's current runtime clock.
+    pub fn apply_parry_haste_timer_like_cpp(&mut self, new_remaining_ms: u32) {
+        let elapsed = self
+            .runtime_like_cpp()
+            .runtime_elapsed_ms_like_cpp()
+            .saturating_sub(self.ai_ownership().last_swing_ms);
+        self.ai_ownership_mut().swing_timer_ms =
+            elapsed.saturating_add(u64::from(new_remaining_ms));
+    }
+
     /// Canonical accessor: the creature-local elapsed time lives on
     /// [`CreatureRuntimeLikeCpp`], and this owner is the only writer.
     pub const fn runtime_elapsed_ms_like_cpp(&self) -> u64 {

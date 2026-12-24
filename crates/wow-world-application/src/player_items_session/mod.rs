@@ -17,6 +17,7 @@
 
 mod builders;
 mod committed;
+mod live_item_auras;
 mod loaded_item_mods;
 mod planning;
 
@@ -28,6 +29,17 @@ pub use builders::{
 pub use committed::{
     apply_committed_inventory_item_relocation_like_cpp,
     apply_committed_inventory_item_removal_like_cpp, apply_committed_inventory_item_swap_like_cpp,
+};
+pub use live_item_auras::{
+    apply_combat_durability_wear_for_slot_like_cpp, handle_auto_equip_item_and_sync_auras_like_cpp,
+    handle_auto_equip_item_slot_and_sync_auras_like_cpp,
+    handle_auto_store_bag_item_and_sync_auras_like_cpp, handle_autobank_item_and_sync_auras_like_cpp,
+    handle_autostore_bank_item_and_sync_auras_like_cpp, handle_destroy_item_and_sync_auras_like_cpp,
+    handle_repair_item_and_sync_auras_like_cpp, handle_swap_inv_item_and_sync_auras_like_cpp,
+    handle_swap_item_and_sync_auras_like_cpp, on_player_direct_damage_taken_like_cpp,
+    roll_combat_durability_wear_like_cpp, snapshot_equipped_items_like_cpp,
+    strip_removed_or_broken_equipped_item_auras_like_cpp,
+    sync_live_equipped_item_auras_and_sets_like_cpp,
 };
 pub use loaded_item_mods::{
     LoadedItemModsHostLikeCpp, apply_initial_loaded_item_mods_like_cpp,

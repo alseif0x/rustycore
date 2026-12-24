@@ -183,8 +183,8 @@ pub use item_modifiers::{
     RepresentedCombatStatRecalculationLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
 };
 pub use item_modifiers::{
-    RepresentedItemBonusActionLikeCpp, RepresentedItemSetAuraRefreshEventLikeCpp,
-    RepresentedItemSetSpellEventLikeCpp,
+    EquippedItemAuraSnapshotLikeCpp, RepresentedItemBonusActionLikeCpp,
+    RepresentedItemSetAuraRefreshEventLikeCpp, RepresentedItemSetSpellEventLikeCpp,
 };
 pub use item_sets::ITEM_SET_FLAG_LEGACY_INACTIVE_LIKE_CPP;
 pub use modifiers::{ItemModsCatalogsViewLikeCpp, represented_player_stat_changes_like_cpp};

@@ -395,6 +395,12 @@ pub(crate) fn death_policy_like_cpp(configs: &WorldConfigSet) -> wow_world::Deat
             "CONFIG_DURABILITY_LOSS_IN_PVP",
             defaults.durability_loss_in_pvp,
         ),
+        durability_loss_damage_chance: world_config_f32(
+            configs,
+            "RATE_DURABILITY_LOSS_DAMAGE",
+            defaults.durability_loss_damage_chance,
+        )
+        .max(0.0),
         sickness_level: configs
             .get_int("CONFIG_DEATH_SICKNESS_LEVEL")
             .map(|value| value as i32)

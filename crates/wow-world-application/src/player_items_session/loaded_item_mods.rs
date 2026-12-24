@@ -47,7 +47,7 @@ pub trait LoadedItemModsHostLikeCpp:
 }
 
 /// The aura-application context over the World session's fields.
-fn session_aura_application_cx_like_cpp<H: TrainerSessionHostLikeCpp>(
+pub(super) fn session_aura_application_cx_like_cpp<H: TrainerSessionHostLikeCpp>(
     host: &mut H,
 ) -> crate::PlayerAuraApplicationCxLikeCpp<'_> {
     let world_test = host.world_test_consumer_like_cpp();
@@ -179,6 +179,19 @@ pub fn apply_loaded_equipped_item_enchantments_like_cpp<H: LoadedItemModsHostLik
     host: &mut H,
     item_guid: ObjectGuid,
 ) -> LoadedEquippedItemEnchantmentsOutcomeLikeCpp {
+    apply_equipped_item_enchantments_with_update_like_cpp(host, item_guid, false)
+}
+
+/// Applies all active enchantments on an equipped non-broken item, optionally
+/// broadcasting `SMSG_AURA_UPDATE` (`send_update = true` for live equip/repair;
+/// `false` during login `_ApplyAllItemMods`).
+pub(super) fn apply_equipped_item_enchantments_with_update_like_cpp<
+    H: LoadedItemModsHostLikeCpp,
+>(
+    host: &mut H,
+    item_guid: ObjectGuid,
+    send_update: bool,
+) -> LoadedEquippedItemEnchantmentsOutcomeLikeCpp {
     let Some(item) = host.resolved_inventory_item_object_like_cpp(item_guid) else {
         return LoadedEquippedItemEnchantmentsOutcomeLikeCpp::default();
     };
@@ -232,6 +245,7 @@ pub fn apply_loaded_equipped_item_enchantments_like_cpp<H: LoadedItemModsHostLik
                             slot,
                             enchantment_id,
                             apply,
+                            send_update,
                         );
                     outcome.send_stat_update |= changed_stats;
                     outcome.effect_actions.append(&mut effect_actions);
@@ -257,6 +271,7 @@ fn apply_loaded_equipped_item_enchantment_effects_like_cpp<H: LoadedItemModsHost
     slot: EnchantmentSlot,
     enchantment_id: i32,
     apply: bool,
+    send_update: bool,
 ) -> (
     bool,
     Vec<RepresentedItemBonusActionLikeCpp>,
@@ -319,7 +334,8 @@ fn apply_loaded_equipped_item_enchantment_effects_like_cpp<H: LoadedItemModsHost
                     &represented_action,
                 ));
         }
-        let spell_action_applied = apply_loaded_enchantment_spell_action_like_cpp(host, action);
+        let spell_action_applied =
+            apply_loaded_enchantment_spell_action_like_cpp(host, action, send_update);
         if !spell_action_applied
             && wow_entities::loaded_enchantment_effect_action_is_unrepresented_like_cpp(action)
         {
@@ -330,9 +346,10 @@ fn apply_loaded_equipped_item_enchantment_effects_like_cpp<H: LoadedItemModsHost
     }
     (changed_stats, represented_actions, unrepresented_actions)
 }
-fn apply_loaded_enchantment_spell_action_like_cpp<H: LoadedItemModsHostLikeCpp>(
+fn apply_loaded_enchantment_spell_action_like_cpp<H: TrainerSessionHostLikeCpp>(
     host: &mut H,
     action: ApplyEnchantmentEffectAction,
+    send_update: bool,
 ) -> bool {
     match action {
         ApplyEnchantmentEffectAction::CastEquipSpell {
@@ -363,7 +380,7 @@ fn apply_loaded_enchantment_spell_action_like_cpp<H: LoadedItemModsHostLikeCpp>(
                     AFLAG_NOCASTER_LIKE_CPP | 0x0000_0100 | 0x0000_0200,
                     effect_mask,
                     wow_entities::AuraCastProvenanceLikeCpp::default(),
-                    false,
+                    send_update,
                 )
                 .is_ok()
         }
@@ -408,6 +425,68 @@ fn loaded_inventory_item_visible_update_like_cpp<H: LoadedItemModsHostLikeCpp>(
     let (state, hub) = host.split_inventory_ref();
     state.loaded_inventory_item_visible_update_like_cpp(hub, item_guid)
 }
+pub(super) fn remove_item_enchantment_effects_from_snapshot_like_cpp<
+    H: TrainerSessionHostLikeCpp + VendorSessionHostLikeCpp,
+>(
+    host: &mut H,
+    before_item: &wow_entities::Item,
+) -> bool {
+    let item_guid = before_item.object().guid();
+    let item_template = host
+        .hub_ref()
+        .catalogs
+        .item_storage_template(before_item.object().entry());
+    let random_suffix = host
+        .hub_ref()
+        .catalogs
+        .apply_enchantment_random_suffix_ref(before_item.data().random_properties_id);
+    let mut changed_stats = false;
+    let mut item_for_dur = before_item.clone();
+    for (slot_index, enchantment) in before_item.data().enchantments.iter().enumerate() {
+        if enchantment.id == 0 {
+            continue;
+        }
+        let Some(slot) = <EnchantmentSlot as num_traits::FromPrimitive>::from_usize(slot_index)
+        else {
+            continue;
+        };
+        let Some(effects) = u32::try_from(enchantment.id).ok().and_then(|id| {
+            host.hub_ref()
+                .catalogs
+                .apply_enchantment_effect_refs(id)
+        }) else {
+            continue;
+        };
+        let actions = host
+            .core()
+            .mutate_canonical_player_like_cpp(|player| {
+                player.add_enchantment_duration(&mut item_for_dur, slot, 0);
+                player.apply_enchantment_effect_actions_for_enchantment(
+                    before_item,
+                    item_template.as_ref(),
+                    slot,
+                    enchantment.id,
+                    random_suffix,
+                    false,
+                    &effects,
+                )
+            })
+            .unwrap_or_default();
+        for action in actions {
+            if matches!(action, ApplyEnchantmentEffectAction::Noop) {
+                continue;
+            }
+            changed_stats |=
+                wow_entities::represented_item_bonus_action_updates_stats_like_cpp(action);
+            let _ = apply_loaded_enchantment_spell_action_like_cpp(host, action, true);
+            let (state, mut hub) = host.split_inventory_mut();
+            let _ = state.apply_represented_item_bonus_action_state_like_cpp(&mut hub, action);
+        }
+        let _ = item_guid;
+    }
+    changed_stats
+}
+
 pub fn apply_represented_item_bonus_action_state_like_cpp<H: LoadedItemModsHostLikeCpp>(
     host: &mut H,
     action: ApplyEnchantmentEffectAction,

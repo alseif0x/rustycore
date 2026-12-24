@@ -60,6 +60,9 @@ impl CanonicalPlayerMeleeCreatureVictimsLikeCpp {
         damages: &[crate::RepresentedMeleeSwingLikeCpp],
     ) -> CreatureVictimApplyLikeCpp {
         match map.with_creature_mut_like_cpp(victim_guid, |creature| {
+            let _ = crate::melee_parry_haste::apply_creature_parry_haste_for_swings_like_cpp(
+                creature, damages,
+            );
             apply_player_melee_to_creature_like_cpp(
                 creature,
                 player_guid,

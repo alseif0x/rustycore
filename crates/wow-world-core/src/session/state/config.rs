@@ -18,11 +18,13 @@ use wow_instances::ResetSchedule;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::sync::Arc;
 
-/// C++ `World::LoadConfigSettings` death policy (`World.cpp:1306-1310`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// C++ `World::LoadConfigSettings` death & combat durability policy (`World.cpp:723-728, 1306-1310`).
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DeathPolicyLikeCpp {
     /// `CONFIG_DURABILITY_LOSS_IN_PVP` (`DurabilityLoss.InPvP`).
     pub durability_loss_in_pvp: bool,
+    /// `RATE_DURABILITY_LOSS_DAMAGE` (`DurabilityLossChance.Damage`, default `0.5` = 0.5%).
+    pub durability_loss_damage_chance: f32,
     /// `CONFIG_DEATH_SICKNESS_LEVEL` (`Death.SicknessLevel`).
     pub sickness_level: i32,
     /// `CONFIG_DEATH_CORPSE_RECLAIM_DELAY_PVP` (`Death.CorpseReclaimDelay.PvP`).
@@ -36,10 +38,11 @@ pub struct DeathPolicyLikeCpp {
 }
 
 impl Default for DeathPolicyLikeCpp {
-    /// The C++ `GetIntDefault`/`GetBoolDefault` fallbacks.
+    /// The C++ `GetIntDefault`/`GetBoolDefault`/`GetFloatDefault` fallbacks.
     fn default() -> Self {
         Self {
             durability_loss_in_pvp: false,
+            durability_loss_damage_chance: 0.5,
             sickness_level: 11,
             corpse_reclaim_delay_pvp: true,
             corpse_reclaim_delay_pve: true,

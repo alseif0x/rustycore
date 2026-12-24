@@ -19,7 +19,12 @@ use wow_world_spell::SpellEffectHostLikeCpp;
 
 /// The World operation the kill cascade calls beyond its hosts.
 pub trait CreatureDamageHostLikeCpp:
-    SpellEffectHostLikeCpp + LootSessionHostLikeCpp + Send + Sync
+    SpellEffectHostLikeCpp
+    + LootSessionHostLikeCpp
+    + crate::TrainerSessionHostLikeCpp
+    + wow_world_inventory::VendorSessionHostLikeCpp
+    + Send
+    + Sync
 {
     /// C++ `Player::GetGroup()` members other than the player, for tap rights.
     fn current_group_member_guids_for_tap_like_cpp(
@@ -196,6 +201,8 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     let no_active_defense = has_attr(0, wow_data::spell::attributes::SPELL_ATTR0_NO_ACTIVE_DEFENSE);
     let ignore_damage_taken_modifiers =
         has_attr(4, wow_data::spell::attributes::SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS);
+    // C++ `Unit.cpp:1012-1013` (`SPELL_ATTR3_NO_DURABILITY_LOSS = 0x0000_0020`):
+    let spell_no_durability_loss = has_attr(3, 0x0000_0020);
     let spell_store_for_crit = host.hub_ref().catalogs.spell_store().cloned();
     let aura_options_for_reflect = host
         .hub_ref()
@@ -800,6 +807,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     };
 
     if caster_is_session_player && final_damage > 0 {
+        let _ = crate::roll_combat_durability_wear_like_cpp(host, spell_no_durability_loss);
         let (bg_map_id, bg_instance_id) = host.core().current_runtime_map_key_like_cpp();
         if wow_world_instances::is_battleground_or_arena_map_like_cpp(bg_map_id) {
             wow_world_instances::bg_match_record_damage_done_like_cpp(

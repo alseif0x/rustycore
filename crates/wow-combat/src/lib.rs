@@ -11,6 +11,7 @@
 mod attack_table;
 mod damage;
 mod facts;
+mod parry_haste;
 
 pub use attack_table::{
     MELEE_OUTCOME_ROLL_MAX_LIKE_CPP, RepresentedMeleeOutcomeInputsLikeCpp,
@@ -24,4 +25,9 @@ pub use damage::{
 pub use facts::{
     RepresentedMeleeAttackerFactsLikeCpp, RepresentedMeleeVictimFactsLikeCpp,
     melee_outcome_inputs_like_cpp,
+};
+pub use parry_haste::{
+    ParryHasteSlotLikeCpp, ParryHasteTimerUpdateLikeCpp,
+    compute_creature_rear_daze_chance_like_cpp, compute_parry_haste_like_cpp,
+    victim_faces_attacker_in_pi_arc_like_cpp,
 };

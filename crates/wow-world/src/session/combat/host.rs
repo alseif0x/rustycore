@@ -32,12 +32,6 @@ impl wow_world_entities::CombatSessionHostLikeCpp for WorldSession {
         attacker_guid: wow_core::ObjectGuid,
         damage_taken: u32,
     ) {
-        let _ = wow_world_spell::apply_damage_pushback_and_interrupt_like_cpp(
-            self,
-            attacker_guid,
-            damage_taken,
-            None,
-            false,
-        );
+        wow_world_application::on_player_direct_damage_taken_like_cpp(self, attacker_guid, damage_taken);
     }
 }
