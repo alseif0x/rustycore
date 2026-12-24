@@ -143,6 +143,18 @@ impl crate::InventoryState {
         .is_some_and(|effects| !effects.is_empty())
     }
 
+    /// C++ `HasAuraType(SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT)` (`473`,
+    /// `Player.cpp:4622`).
+    pub fn represented_prevent_durability_loss_from_combat_like_cpp(
+        &self,
+        hub: HubRef<'_>,
+    ) -> bool {
+        hub.resolved_aura_effects_by_spell_aura_type_like_cpp(
+            wow_data::spell::aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT,
+        )
+        .is_some_and(|effects| !effects.is_empty())
+    }
+
     /// C++ `Player::InBattleground` (`Player.h:2335`) read through the canonical
     /// Player's represented battleground state.
     #[must_use]

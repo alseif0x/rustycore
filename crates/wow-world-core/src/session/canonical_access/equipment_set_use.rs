@@ -69,6 +69,13 @@ impl EquipmentSetUseAccessLikeCpp<'_> {
         self.core.packet_publication_access_like_cpp()
     }
 
+    pub fn mutate_canonical_player_like_cpp<R>(
+        &self,
+        f: impl FnOnce(&mut wow_entities::Player) -> R,
+    ) -> Option<R> {
+        self.core.mutate_canonical_player_like_cpp(f)
+    }
+
     pub fn player_registry_sync_capabilities_like_cpp<'a>(
         &'a self,
         #[cfg(any(test, feature = "test-fixtures"))] fixture_position: &'a Option<Position>,

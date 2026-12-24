@@ -11,20 +11,25 @@
 use wow_constants::ItemUpdateState;
 use wow_core::ObjectGuid;
 use wow_entities::{
-    INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, is_equipment_packed_pos, make_item_pos,
+    EQUIPMENT_SLOT_END, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, ITEM_DATA_BITS,
+    ITEM_DATA_DURABILITY_BIT, ItemDataUpdate, ItemValuesUpdate, TYPEID_ITEM, UpdateMask,
+    is_equipment_packed_pos, make_item_pos,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_entities::{
-    ITEM_DATA_BITS, ITEM_DATA_DURABILITY_BIT, ItemDataUpdate, ItemValuesUpdate, TYPEID_ITEM,
-    UpdateMask,
-};
-#[cfg(any(test, feature = "test-fixtures"))]
 use wow_world_core::entity_update_bridge::item_values_update_to_update_object;
 
 use super::item_mods::{
     record_represented_item_mods_like_cpp, send_represented_item_bonus_player_stat_update_like_cpp,
 };
 use crate::VendorSessionHostLikeCpp;
+
+/// Result of one C++ `Player::DurabilityPointLossForEquipSlot` (`Player.cpp:4620-4627`) call.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DurabilitySlotChangeLikeCpp {
+    pub item_guid: Option<ObjectGuid>,
+    pub slot: u8,
+    pub changed: bool,
+    pub became_broken: bool,
+}
 
 /// C++ `Player::DurabilityLossAll` (`Player.cpp:4522-4544`).
 ///
@@ -128,6 +133,76 @@ pub fn apply_represented_durability_points_loss_all_like_cpp<H: VendorSessionHos
         }
     }
     affected
+}
+
+/// C++ `Player::DurabilityPointLossForEquipSlot(slot)` (`Player.cpp:4620-4627`,
+/// called by `Unit::DealDamage` `Unit.cpp:1039-1053` on hit taken & hit done).
+pub fn apply_represented_durability_point_loss_for_equip_slot_like_cpp<
+    H: VendorSessionHostLikeCpp,
+>(
+    host: &mut H,
+    slot: u8,
+) -> DurabilitySlotChangeLikeCpp {
+    let mut out = DurabilitySlotChangeLikeCpp {
+        item_guid: None,
+        slot,
+        changed: false,
+        became_broken: false,
+    };
+    if slot >= EQUIPMENT_SLOT_END {
+        return out;
+    }
+    let blocked_by_combat_aura = {
+        let (state, hub) = host.split_inventory_ref();
+        state.represented_prevent_durability_loss_from_combat_like_cpp(hub)
+    };
+    if blocked_by_combat_aura {
+        return out;
+    }
+    let Some(item) = ({
+        let (state, hub) = host.split_inventory_ref();
+        state.resolved_inventory_item_like_cpp(hub, slot)
+    }) else {
+        return out;
+    };
+    let was_broken = {
+        let (state, hub) = host.split_inventory_ref();
+        state
+            .resolved_inventory_item_object_like_cpp(hub, item.guid)
+            .is_some_and(|obj| obj.is_broken())
+    };
+    out.item_guid = Some(item.guid);
+    if !apply_represented_durability_points_loss_like_cpp(host, item.guid, slot, true, 1) {
+        return out;
+    }
+    out.changed = true;
+    if let Some(obj) = {
+        let (state, hub) = host.split_inventory_ref();
+        state.resolved_inventory_item_object_like_cpp(hub, item.guid)
+    } {
+        out.became_broken = !was_broken && obj.is_broken();
+        let mut item_data_mask = UpdateMask::new(ITEM_DATA_BITS);
+        item_data_mask.set(ITEM_DATA_DURABILITY_BIT);
+        let durability_update = ItemValuesUpdate {
+            changed_object_type_mask: 1 << TYPEID_ITEM,
+            object_data: None,
+            item_data: Some(ItemDataUpdate {
+                mask: item_data_mask,
+                values: obj.data().clone(),
+            }),
+        };
+        if let Some(update) = item_values_update_to_update_object(
+            item.guid,
+            host.core().player_map_id_like_cpp(),
+            &durability_update,
+        ) {
+            host.send_packet(&update);
+        }
+    }
+    if out.became_broken {
+        send_represented_item_bonus_player_stat_update_like_cpp(host);
+    }
+    out
 }
 
 /// C++ `Spell::EffectDurabilityDamage` slot branch: one top-level

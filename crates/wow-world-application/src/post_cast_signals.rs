@@ -61,7 +61,9 @@ pub async fn drain_outer_post_cast_signals_like_cpp<H: CreatureDamageHostLikeCpp
 
     for tab_index in tab_indices {
         let now_unix = unix_now().max(0) as u64;
-        let Some(player_money) = host.resolved_player_money_like_cpp() else {
+        let Some(player_money) =
+            wow_world_loot_ops::LootSessionHostLikeCpp::resolved_player_money_like_cpp(host)
+        else {
             continue;
         };
         let Some(prepared) = wow_world_social::prepare_unlock_guild_vault_tab_like_cpp(

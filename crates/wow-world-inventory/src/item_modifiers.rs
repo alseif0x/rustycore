@@ -6,6 +6,16 @@
 use wow_core::ObjectGuid;
 use wow_entities::ApplyEnchantmentEffectAction;
 
+#[derive(Debug, Clone, Default)]
+pub struct EquippedItemAuraSnapshotLikeCpp {
+    /// Currently equipped `(slot, item_guid, is_broken, pre_transition_item_if_enchanted)`
+    /// tuples captured prior to an inventory mutation, repair, or durability wear.
+    pub equipped: Vec<(u8, ObjectGuid, bool, Option<wow_entities::Item>)>,
+    /// Active `ItemSet` bonus spell IDs tracked in `PlayerItemModifierRuntimeState`
+    /// prior to the operation (`Player.cpp:8234`).
+    pub active_item_set_spells: Vec<i32>,
+}
+
 #[cfg(any(test, feature = "test-fixtures"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RepresentedItemModsReapplyEventLikeCpp {

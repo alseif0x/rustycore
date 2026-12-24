@@ -312,6 +312,9 @@ async fn apply_player_melee_result_session_command_like_cpp(
                 );
             }
         }
+        if total_melee_damage > 0 && victim_guid != proc_attacker {
+            let _ = wow_world_application::roll_combat_durability_wear_like_cpp(session, false);
+        }
         if victim_guid.is_player() && victim_guid != proc_attacker {
             wow_world_application::apply_pvp_melee_result_honor_and_bg_like_cpp(
                 session,

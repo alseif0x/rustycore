@@ -517,6 +517,14 @@ pub(crate) fn prepare_creature_melee_swing_like_cpp(
         outcome.melee_outcomes_unrepresented += 1;
     }
     if state.avoided_outcome.is_some() {
+        if state.victim_state == wow_packet::packets::combat::VICTIM_STATE_PARRY {
+            let _ = crate::melee_parry_haste::apply_parry_haste_to_player_on_map_like_cpp(
+                canonical_manager,
+                swing.map_id,
+                swing.instance_id,
+                swing.victim_guid,
+            );
+        }
         let victim = canonical_manager
             .find_map(u32::from(swing.map_id), swing.instance_id)
             .and_then(|managed| managed.map().get_typed_player(swing.victim_guid))
@@ -869,6 +877,26 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
                 },
             );
         }
+        let mut split_packets = if prefix_already_published {
+            Vec::new()
+        } else {
+            secondary.split_combat_log_packets
+        };
+        if damage > 0
+            && over_damage < 0
+            && let Some(daze_aura_pkt) =
+                crate::melee_parry_haste::maybe_apply_creature_rear_daze_on_player_like_cpp(
+                    manager,
+                    swing.map_id,
+                    swing.instance_id,
+                    swing.attacker_guid,
+                    swing.attacker_position,
+                    swing.victim_guid,
+                    state.victim_state,
+                )
+        {
+            split_packets.push(daze_aura_pkt);
+        }
         outcome.commands.push(
             wow_world_core::session::mailbox::ApplyCreatureMeleeDamageLikeCppCommand {
                 attacker_guid: swing.attacker_guid,
@@ -886,11 +914,7 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
                 absorbed: state.absorbed_damage,
                 mana_spent: state.mana_spent,
                 absorb_consumptions: state.absorb_consumptions.clone(),
-                split_combat_log_packets: if prefix_already_published {
-                    Vec::new()
-                } else {
-                    secondary.split_combat_log_packets
-                },
+                split_combat_log_packets: split_packets,
                 self_share_health_updates: if prefix_already_published {
                     Vec::new()
                 } else {

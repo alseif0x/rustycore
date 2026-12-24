@@ -256,7 +256,9 @@ impl wow_world_entities::CorpseHostLikeCpp for WorldSession {
     }
 
     fn apply_spirit_healer_durability_loss(&mut self) {
+        let before = wow_world_application::snapshot_equipped_items_like_cpp(self);
         wow_world_inventory::apply_spirit_healer_durability_loss(self);
+        wow_world_application::sync_live_equipped_item_auras_and_sets_like_cpp(self, &before);
     }
 
     fn player_has_spell_like_cpp(&self, spell_id: i32) -> bool {

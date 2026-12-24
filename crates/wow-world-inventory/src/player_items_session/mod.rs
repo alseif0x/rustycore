@@ -45,8 +45,10 @@ pub use appearance::{
     on_item_added_to_collection_like_cpp,
 };
 pub use durability::{
-    apply_durability_damage_pct_effect_like_cpp, apply_represented_durability_loss_all_like_cpp,
+    DurabilitySlotChangeLikeCpp, apply_durability_damage_pct_effect_like_cpp,
+    apply_represented_durability_loss_all_like_cpp,
     apply_represented_durability_loss_on_death_like_cpp,
+    apply_represented_durability_point_loss_for_equip_slot_like_cpp,
     apply_represented_durability_points_loss_all_like_cpp,
     apply_represented_durability_points_loss_at_slot_like_cpp, apply_spirit_healer_durability_loss,
 };
