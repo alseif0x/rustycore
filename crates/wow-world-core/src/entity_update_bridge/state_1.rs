@@ -556,6 +556,7 @@ pub(super) fn copy_player_data_update(
     packet_update: &mut PlayerDataValuesDeltaUpdate,
 ) {
     copy_mask_blocks(update.mask.blocks(), &mut packet_update.player_data_mask);
+    packet_update.duel_arbiter = update.values.duel_arbiter;
     packet_update.loot_target_guid = update.values.loot_target_guid;
     packet_update.player_flags = update.values.player_flags;
     packet_update.player_flags_ex = update.values.player_flags_ex;
@@ -563,6 +564,7 @@ pub(super) fn copy_player_data_update(
     packet_update.num_bank_slots = update.values.num_bank_slots;
     packet_update.native_sex = update.values.native_sex;
     packet_update.inebriation = update.values.inebriation;
+    packet_update.duel_team = update.values.duel_team;
     packet_update.player_title = update.values.player_title;
     packet_update.current_spec_id = update.values.current_spec_id;
     packet_update.current_battle_pet_breed_quality = update.values.current_battle_pet_breed_quality;

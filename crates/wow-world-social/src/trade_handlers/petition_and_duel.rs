@@ -324,6 +324,21 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
         if duel.state != PlayerDuelStateLikeCpp::Challenged {
             return false;
         }
+        // C++ `WorldSession::HandleDuelAccepted` (`DuelHandler.cpp:61`):
+        // the duel initiator cannot accept their own duel challenge.
+        let is_initiator = self
+            .hub
+            .shared()
+            .core
+            .mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
+                player
+                    .duel_runtime_like_cpp()
+                    .is_some_and(|rt| rt.initiator == player_guid)
+            })
+            .unwrap_or(false);
+        if is_initiator {
+            return false;
+        }
 
         let opponent_guid = duel.opponent;
         let Some(opponent_duel) = self
@@ -336,18 +351,28 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
             return false;
         }
 
-        set_represented_duel_state_like_cpp(
-            &mut self.hub,
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if !wow_world_entities::begin_duel_countdown_from_core_like_cpp(
+            self.hub.shared().core,
             player_guid,
             opponent_guid,
-            PlayerDuelStateLikeCpp::Countdown,
-        );
-        set_represented_duel_state_like_cpp(
-            &mut self.hub,
-            opponent_guid,
-            player_guid,
-            PlayerDuelStateLikeCpp::Countdown,
-        );
+            now_secs,
+        ) {
+            set_represented_duel_state_like_cpp(
+                &mut self.hub,
+                player_guid,
+                opponent_guid,
+                PlayerDuelStateLikeCpp::Countdown,
+            );
+            set_represented_duel_state_like_cpp(
+                &mut self.hub,
+                opponent_guid,
+                player_guid,
+                PlayerDuelStateLikeCpp::Countdown,
+            );
+        }
 
         let packet_bytes = DuelCountdown {
             countdown_ms: duel_countdown_ms_like_cpp(),

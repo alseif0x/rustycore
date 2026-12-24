@@ -190,12 +190,12 @@ fn set_represented_duel_state_like_cpp<H: SocialSessionHostLikeCpp>(
     let mut hub = host.hub_mut();
     crate::set_represented_duel_state_like_cpp(&mut hub, player_guid, opponent_guid, state);
 }
-/// C++ `Spell::EffectDuel`.
+/// C++ `Spell::EffectDuel` (`SpellEffects.cpp:3183-3261`).
 ///
-/// Represented boundary: canonical connected players only. This creates the
-/// duel request packet, represented arbiter GUID and challenged duel state;
-/// the actual duel-flag GameObject, area/social ignore checks, phasing,
-/// script hook and full duel lifecycle remain outside this bounded slice.
+/// Validates non-self target, no active duel on either player, social ignore list,
+/// and `AreaFlags::AllowDueling` (`AreaTableStore`) for both caster and target,
+/// then spawns the midpoint arbiter `GameObject` on the canonical `Map`, sets
+/// `Challenged` duel state + `DuelArbiter` on both players, and sends `SMSG_DUEL_REQUESTED`.
 pub fn apply_duel_effect_like_cpp<H: SocialSessionHostLikeCpp>(
     host: &mut H,
     spell_id: i32,
@@ -205,30 +205,74 @@ pub fn apply_duel_effect_like_cpp<H: SocialSessionHostLikeCpp>(
     let Some(player_guid) = host.player_guid() else {
         return false;
     };
-    if target_guid == player_guid {
+    if target_guid == player_guid || gameobject_entry <= 0 {
         return false;
     }
-    if gameobject_entry <= 0 {
-        return false;
-    }
-    if host
+    let Some((caster_has_duel, caster_area_id)) = host
         .core()
-        .mutate_canonical_player_by_guid_like_cpp(player_guid, |player| player.duel_info_like_cpp())
-        .flatten()
-        .is_some()
-    {
-        return false;
-    }
-    let Some(target_duel) = host
-        .core()
-        .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
-            player.duel_info_like_cpp()
+        .mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
+            let area = player.unit().world().area_id();
+            let area = if area != 0 {
+                area
+            } else {
+                player.gameplay_state().world_local.area_id_like_cpp()
+            };
+            (player.duel_info_like_cpp().is_some(), area)
         })
     else {
         return false;
     };
-    if target_duel.is_some() {
+    if caster_has_duel {
         return false;
+    }
+    let Some((target_has_duel, target_ignores_caster, target_area_id)) = host
+        .core()
+        .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
+            let area = {
+                let a = player.unit().world().area_id();
+                if a != 0 {
+                    a
+                } else {
+                    player.gameplay_state().world_local.area_id_like_cpp()
+                }
+            };
+            (
+                player.duel_info_like_cpp().is_some(),
+                player
+                    .gameplay_state()
+                    .social
+                    .ignore_guids
+                    .contains(&player_guid),
+                area,
+            )
+        })
+    else {
+        return false;
+    };
+    if target_has_duel || target_ignores_caster {
+        return false;
+    }
+
+    if let Some(area_store) = host.hub_ref().catalogs.area_table_store() {
+        let caster_disallowed = area_store
+            .get(caster_area_id)
+            .is_some_and(|entry| !entry.allows_dueling_like_cpp());
+        let target_disallowed = area_store
+            .get(target_area_id)
+            .is_some_and(|entry| !entry.allows_dueling_like_cpp());
+        if caster_disallowed || target_disallowed {
+            use wow_packet::ServerPacket;
+            let failed = wow_packet::packets::spell::CastFailed {
+                cast_id: ObjectGuid::EMPTY,
+                spell_id,
+                visual: Default::default(),
+                reason: wow_constants::SpellCastResult::NoDueling as i32,
+                fail_arg1: 0,
+                fail_arg2: 0,
+            };
+            host.send_raw_packet(&failed.to_bytes());
+            return false;
+        }
     }
 
     let map_id = host.core().player_map_id_like_cpp();
@@ -244,18 +288,28 @@ pub fn apply_duel_effect_like_cpp<H: SocialSessionHostLikeCpp>(
     let requested_by_wow_account =
         ObjectGuid::create_global(HighGuid::WowAccount, 0, host.core().account_id as i64);
 
-    set_represented_duel_state_like_cpp(
-        host,
+    if !wow_world_entities::spawn_duel_arbiter_from_core_like_cpp(
+        host.core(),
         player_guid,
         target_guid,
-        wow_entities::PlayerDuelStateLikeCpp::Challenged,
-    );
-    set_represented_duel_state_like_cpp(
-        host,
-        target_guid,
-        player_guid,
-        wow_entities::PlayerDuelStateLikeCpp::Challenged,
-    );
+        gameobject_entry as u32,
+        spell_id.max(0) as u32,
+        arbiter_guid,
+        false,
+    ) {
+        set_represented_duel_state_like_cpp(
+            host,
+            player_guid,
+            target_guid,
+            wow_entities::PlayerDuelStateLikeCpp::Challenged,
+        );
+        set_represented_duel_state_like_cpp(
+            host,
+            target_guid,
+            player_guid,
+            wow_entities::PlayerDuelStateLikeCpp::Challenged,
+        );
+    }
     set_represented_duel_arbiter_guid_like_cpp(host, Some(arbiter_guid));
 
     use wow_packet::ServerPacket;

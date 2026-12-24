@@ -7,9 +7,12 @@
 
 use super::*;
 
+mod duel;
 mod state_1;
 mod state_2;
 mod state_3;
+#[allow(unused_imports)]
+pub use duel::*;
 #[allow(unused_imports)]
 pub use state_1::*;
 #[allow(unused_imports)]

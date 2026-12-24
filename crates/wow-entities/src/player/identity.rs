@@ -87,7 +87,7 @@ impl Player {
         self.gameplay_state.known_title_ids.contains(&title_id)
     }
 
-    fn set_player_guid(
+    pub(crate) fn set_player_guid(
         &mut self,
         bit: usize,
         value: ObjectGuid,

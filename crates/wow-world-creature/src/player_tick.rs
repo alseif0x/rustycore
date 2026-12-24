@@ -582,13 +582,30 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             outcome.commands.push(command);
             return;
         };
-        let Some((swings, target_level, lethal)) =
-            super::player_melee_application::apply_player_melee_to_canonical_player_before_native_death(victim, &damages, native_death.is_some())
+        let is_duel_opponent = victim.is_dueling_opponent_in_progress_like_cpp(attacker.player_guid);
+        let Some((swings, target_level, lethal, duel_knockout)) =
+            super::player_melee_application::apply_player_melee_to_canonical_player_with_duel_like_cpp(
+                victim,
+                &damages,
+                native_death.is_some(),
+                is_duel_opponent,
+            )
         else {
             outcome.victim_not_alive += 1;
             outcome.commands.push(command);
             return;
         };
+        if duel_knockout {
+            if let Some(attacker_player) = map.get_typed_player_mut(attacker.player_guid) {
+                let unit = attacker_player.unit_mut();
+                let _ = unit.attack_stop_like_cpp();
+                unit.subsystems_mut().combat.end_all_combat();
+                unit.subsystems_mut().combat.clear_attackers();
+                unit.remove_unit_flags_like_cpp(wow_constants::UnitFlags::IN_COMBAT);
+            }
+            command.combat_target_after = Some(None);
+            command.in_combat_after = Some(false);
+        }
         needs_native_death = lethal;
         outcome.player_hits += 1;
         command.target_level = target_level;

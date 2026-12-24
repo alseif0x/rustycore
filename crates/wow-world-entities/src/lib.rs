@@ -28,6 +28,7 @@ pub mod creature_spell_metadata;
 pub mod creature_spell_planning;
 pub mod creature_spell_publication;
 mod creature_visibility;
+pub mod duel_runtime;
 pub mod environmental_hazards;
 #[cfg(any(test, feature = "test-fixtures"))]
 mod fixtures;
@@ -127,6 +128,18 @@ pub use corpse_handlers::{
     handle_resurrect_response_with_combat_res_gate_like_cpp,
 };
 pub use corpse_login::restore_player_corpse_after_login;
+pub use duel_runtime::{
+    DUEL_COUNTDOWN_SECS_LIKE_CPP, DUEL_FLAG_DEFAULT_ENTRY_LIKE_CPP,
+    DUEL_IN_BOUNDS_DISTANCE_LIKE_CPP, DUEL_OUT_OF_BOUNDS_DISTANCE_LIKE_CPP,
+    DUEL_OUT_OF_BOUNDS_TIMEOUT_SECS_LIKE_CPP, DuelCompleteOutcomeLikeCpp, DuelTickOutcomeLikeCpp,
+    SPELL_DUEL_BEG_EMOTE_LIKE_CPP, SPELL_DUEL_VICTORY_EMOTE_LIKE_CPP,
+    award_duel_won_criteria_from_core_like_cpp, begin_duel_countdown_from_core_like_cpp,
+    check_duel_lethal_interception_on_map_like_cpp,
+    complete_pending_melee_duel_knockout_from_core_like_cpp,
+    complete_player_duel_from_core_like_cpp, complete_player_duel_on_map_like_cpp,
+    controlling_player_guid_on_map_like_cpp, spawn_duel_arbiter_from_core_like_cpp,
+    spawn_duel_arbiter_on_map_like_cpp, tick_player_duel_from_core_like_cpp,
+};
 pub use module_hooks::CreatureKillHookEventLikeCpp;
 pub use spirit_healer::send_spirit_resurrect;
 // The exact `ApplicationCorpse` owner facade the handler-contract checker
