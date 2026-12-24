@@ -189,6 +189,15 @@ impl<'a> VehicleHandlerCxLikeCpp<'a> {
 
     /// CMSG_EJECT_PASSENGER — eject one passenger from the ridden vehicle.
     pub async fn handle_eject_passenger(&mut self, packet: EjectPassenger) {
+        if let Some(driver_guid) = self.hub.shared().core.player_guid()
+            && crate::vehicle_runtime::eject_passenger_from_core_like_cpp(
+                self.hub.shared().core,
+                driver_guid,
+                packet.passenger,
+            )
+        {
+            return;
+        }
         self.hub
             .represented_eject_passenger_like_cpp(packet.passenger);
     }
@@ -234,6 +243,16 @@ impl<'a> VehicleHandlerCxLikeCpp<'a> {
             next,
         ) {
             VehicleHandlerAction::ChangeSeat { seat_id, next } => {
+                if let Some(player_guid) = self.hub.shared().core.player_guid() {
+                    let spell_store = self.hub.shared().catalogs.spell_store().map(AsRef::as_ref);
+                    let _ = crate::vehicle_runtime::change_vehicle_seat_from_core_like_cpp(
+                        self.hub.shared().core,
+                        spell_store,
+                        player_guid,
+                        seat_id,
+                        next,
+                    );
+                }
                 #[cfg(any(test, feature = "test-fixtures"))]
                 self.hub
                     .fixtures
@@ -245,8 +264,6 @@ impl<'a> VehicleHandlerCxLikeCpp<'a> {
                             next,
                         },
                     );
-                #[cfg(not(any(test, feature = "test-fixtures")))]
-                let _ = (seat_id, next);
                 true
             }
             _ => false,
@@ -265,6 +282,18 @@ impl<'a> VehicleHandlerCxLikeCpp<'a> {
         };
         if !wow_data::vehicle_seat_flags_can_enter_or_exit_like_cpp(seat_flags) {
             return false;
+        }
+
+        if let Some(player_guid) = self.hub.shared().core.player_guid()
+            && crate::vehicle_runtime::exit_vehicle_from_core_like_cpp(
+                self.hub.shared().core,
+                player_guid,
+                true,
+                None,
+            )
+        {
+            let _ = self.hub.set_player_vehicle_seat_state_like_cpp(None, None);
+            return true;
         }
 
         if !self.hub.set_player_vehicle_seat_state_like_cpp(None, None) {

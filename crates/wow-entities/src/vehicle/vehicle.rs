@@ -215,6 +215,51 @@ impl Vehicle {
             && !self.has_pending_event_for_seat(seat_id)
     }
 
+    /// C++ `Vehicle::IsControllableVehicle` (`Vehicle.h:61`): true if any seat has `CanControl`.
+    #[must_use]
+    pub fn is_controllable_vehicle_like_cpp(&self) -> bool {
+        self.seats.values().any(|s| s.seat_info.can_control)
+    }
+
+    /// C++ `Vehicle::GetNextEmptySeat` (`Vehicle.cpp:544-578`): circularly search for the next
+    /// (or previous when `next == false`) empty usable seat relative to `current_seat`.
+    #[must_use]
+    pub fn next_empty_seat_like_cpp(&self, current_seat: i8, next: bool) -> Option<i8> {
+        let seat_ids: Vec<i8> = self.seats.keys().copied().collect();
+        let len = seat_ids.len();
+        if len <= 1 {
+            return None;
+        }
+        let start_idx = seat_ids.iter().position(|&id| id == current_seat)?;
+        for step in 1..len {
+            let idx = if next {
+                (start_idx + step) % len
+            } else {
+                (start_idx + len - step) % len
+            };
+            let cand_id = seat_ids[idx];
+            if let Some(seat) = self.seats.get(&cand_id)
+                && seat.is_empty()
+                && !self.has_pending_event_for_seat(cand_id)
+                && (seat.seat_info.can_enter_or_exit || seat.seat_info.usable_by_override)
+            {
+                return Some(cand_id);
+            }
+        }
+        None
+    }
+
+    /// Return `(seat_id, seat_info)` for `passenger` if seated on this vehicle.
+    #[must_use]
+    pub fn seat_id_and_info_for_passenger_like_cpp(
+        &self,
+        passenger: ObjectGuid,
+    ) -> Option<(i8, VehicleSeatInfo)> {
+        self.seats.iter().find_map(|(&seat_id, seat)| {
+            (seat.passenger.guid == passenger).then_some((seat_id, seat.seat_info))
+        })
+    }
+
     pub fn passenger(&self, seat_id: i8) -> Option<ObjectGuid> {
         let passenger = self.seats.get(&seat_id)?.passenger.guid;
         (!passenger.is_empty()).then_some(passenger)

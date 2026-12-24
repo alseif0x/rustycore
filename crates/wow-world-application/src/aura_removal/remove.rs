@@ -74,6 +74,12 @@ impl AuraRemovalCxLikeCpp<'_> {
             true,
         );
         self.remove_ghost_wisp_effects(&removed, prepared_ghost_wisp)?;
+        self.remove_vehicle_and_charm_phase_like_cpp(
+            removed.aura.spell_id,
+            removed.aura.caster_guid,
+            removed.aura.difficulty_id,
+            removed.aura.effect_mask,
+        );
         self.remove_mount_control_phase_like_cpp(&removed);
         self.remove_movement_speed_phase_like_cpp(&removed);
         if !selected_update {

@@ -72,6 +72,36 @@ impl CharmInfoState {
 
         true
     }
+
+    /// C++ `CharmInfo::InitPossessCreateSpells` (`Unit.cpp:10665-10687`):
+    /// populates slots `0..4` with the possessed creature's active template spells.
+    pub fn init_possess_create_spells_like_cpp(&mut self, creature_spells: &[u32; 8]) {
+        for slot in &mut self.action_bar {
+            *slot = make_unit_action_button_like_cpp(0, ACT_PASSIVE_LIKE_CPP);
+        }
+        for (i, &spell_id) in creature_spells.iter().take(MAX_SPELL_CHARM).enumerate() {
+            if spell_id != 0 {
+                self.action_bar[i] = make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
+                self.charm_spells[i] = make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
+            }
+        }
+    }
+
+    /// C++ `CharmInfo::InitCharmCreateSpells` (`Unit.cpp:10689-10715`):
+    /// initializes standard attack/follow/stay/react slots plus charm spells in `3..7`.
+    pub fn init_charm_create_spells_like_cpp(&mut self, creature_spells: &[u32; 8]) {
+        self.init_pet_action_bar_like_cpp();
+        for (i, &spell_id) in creature_spells.iter().take(MAX_SPELL_CHARM).enumerate() {
+            if spell_id != 0 {
+                let packed = make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
+                self.charm_spells[i] = packed;
+                let bar_slot = ACTION_BAR_INDEX_PET_SPELL_START + i;
+                if bar_slot < ACTION_BAR_INDEX_PET_SPELL_END {
+                    self.action_bar[bar_slot] = packed;
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

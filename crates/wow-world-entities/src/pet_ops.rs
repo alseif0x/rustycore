@@ -105,14 +105,30 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if !self.owns_pet_guid(req.pet_guid) {
             return;
         }
-        let action_id = req.action & 0x00FF_FFFF;
-        let flag = unit_action_button_type_raw(req.action);
-        // C++ `PetHandler.cpp:290-404`: `ACT_DISABLED`/`ACT_PASSIVE`/`ACT_ENABLED` dispatch
-        // a manual pet spell cast directly and do NOT send `SMSG_PET_MODE`.
+        let (action_id, flag) = {
+            let flag_343 = unit_action_button_type_like_cpp(req.action);
+            let flag_24 = unit_action_button_type_raw(req.action);
+            let raw_action_24 = req.action & 0x00FF_FFFF;
+            let is_legacy_24 = (req.action & 0x0080_0000) == 0
+                && (matches!(
+                    flag_24,
+                    ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP | ACT_PASSIVE_LIKE_CPP
+                ) || (flag_24 == ACT_COMMAND_LIKE_CPP && raw_action_24 <= 4)
+                    || (flag_24 == ACT_REACTION_LIKE_CPP && raw_action_24 <= 3));
+            if is_legacy_24 {
+                (raw_action_24, flag_24)
+            } else {
+                (unit_action_button_action_like_cpp(req.action), flag_343)
+            }
+        };
+        // C++ `PetHandler.cpp:290-404`: `ACT_DISABLED`/`ACT_PASSIVE`/`ACT_ENABLED` (plus
+        // vehicle spell slots `8..=15` from `VehicleSpellInitialize`) dispatch a manual spell
+        // cast directly and do NOT send `SMSG_PET_MODE`.
         if matches!(
             flag,
             ACT_ENABLED_LIKE_CPP | ACT_DISABLED_LIKE_CPP | ACT_PASSIVE_LIKE_CPP
-        ) {
+        ) || (8..=15).contains(&flag)
+        {
             self.execute_pet_spell_cast_like_cpp(
                 req.pet_guid,
                 action_id,
@@ -120,6 +136,97 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 None,
                 true,
             );
+            return;
+        }
+        // Charmed/possessed creature commands (`COMMAND_ATTACK`/`FOLLOW`/`STAY`/`MOVE_TO`,
+        // `ACT_REACTION`, `COMMAND_ABANDON` -> release charm).
+        if req.pet_guid.is_creature() {
+            if flag == ACT_COMMAND_LIKE_CPP && action_id as u8 == COMMAND_ABANDON_LIKE_CPP {
+                let player_guid = self.hub.shared().core.player_guid();
+                let _ = crate::charm_possess_runtime::remove_charm_or_possess_aura_from_core_like_cpp(
+                    self.hub.shared().core,
+                    req.pet_guid,
+                    player_guid,
+                );
+                return;
+            }
+            let owner_pacified = self
+                .hub
+                .shared()
+                .core
+                .with_owned_player_like_cpp(|player| {
+                    player
+                        .unit()
+                        .unit_flags_like_cpp()
+                        .contains(wow_constants::unit::UnitFlags::PACIFIED)
+                })
+                .unwrap_or(false);
+            let mode = self
+                .hub
+                .core
+                .mutate_canonical_creature_by_guid_like_cpp(req.pet_guid, |creature| {
+                    if !creature.is_alive() {
+                        return Err(PET_ACTION_FEEDBACK_DEAD_LIKE_CPP);
+                    }
+                    match flag {
+                        ACT_REACTION_LIKE_CPP => {
+                            if let Some(react) = react_state_from_action_id(action_id) {
+                                creature.set_react_state(react);
+                                if react == ReactState::Passive {
+                                    creature.combat_stop();
+                                }
+                            }
+                        }
+                        ACT_COMMAND_LIKE_CPP => match action_id as u8 {
+                            COMMAND_STAY_LIKE_CPP | COMMAND_FOLLOW_LIKE_CPP => {
+                                creature.combat_stop();
+                                if let Some(ci) = creature.unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                                    ci.command_state = action_id as u8;
+                                }
+                            }
+                            COMMAND_ATTACK_LIKE_CPP => {
+                                if owner_pacified {
+                                    return Ok(None);
+                                }
+                                if req.target_guid.is_empty() {
+                                    return Err(PET_ACTION_FEEDBACK_NO_TARGET_LIKE_CPP);
+                                }
+                                creature.unit_mut().set_attacking(Some(req.target_guid));
+                                if let Some(ci) = creature.unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                                    ci.command_state = COMMAND_ATTACK_LIKE_CPP;
+                                }
+                            }
+                            _ => {}
+                        },
+                        _ => {}
+                    }
+                    let react = creature.react_state() as u8;
+                    let cmd = creature
+                        .unit()
+                        .subsystems()
+                        .control
+                        .charm_info
+                        .as_ref()
+                        .map_or(COMMAND_FOLLOW_LIKE_CPP, |ci| ci.command_state);
+                    Ok(Some((react, cmd)))
+                });
+            match mode {
+                Some(Err(feedback)) => {
+                    self.hub.shared().core.send_packet_realm(&PetActionFeedback {
+                        spell_id: 0,
+                        response: feedback,
+                    });
+                }
+                Some(Ok(Some((react_state, command_state)))) => {
+                    self.hub.shared().core.send_packet(&PetMode {
+                        pet_guid: req.pet_guid,
+                        react_state,
+                        command_state,
+                        flag: 0,
+                    });
+                }
+                _ => {}
+            }
             return;
         }
         // C++ `WorldSession::HandlePetActionHelper` (`PetHandler.cpp:183-188`):

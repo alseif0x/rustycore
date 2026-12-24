@@ -195,6 +195,18 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if pet_guid.is_empty() || spell_id == 0 {
             return;
         }
+        if pet_guid.is_creature() {
+            let shared = self.hub.shared();
+            let _ = crate::charm_possess_runtime::execute_controlled_creature_spell_cast_from_core_like_cpp(
+                shared.core,
+                shared.catalogs.spell_store().map(AsRef::as_ref),
+                pet_guid,
+                spell_id,
+                requested_target,
+                client_cast_id,
+            );
+            return;
+        }
         let shared = self.hub.shared();
         let Some(player_guid) = shared.core.player_guid() else {
             return;

@@ -522,6 +522,17 @@ pub fn complete_represented_creature_death_state_after_kill_hooks_like_cpp<
             Some((creature.unit().values_update(), killed_creature))
         })
         .flatten()?;
+    // C++ `Unit::setDeathState(JUST_DIED)` (`Unit.cpp:15035-15055`): eject all seated
+    // passengers, uninstall the vehicle kit, and release any active charm/possess control.
+    crate::vehicle_runtime::uninstall_vehicle_and_eject_all_from_core_like_cpp(
+        host.core(),
+        creature_guid,
+    );
+    let _ = crate::charm_possess_runtime::remove_charm_or_possess_aura_from_core_like_cpp(
+        host.core(),
+        creature_guid,
+        None,
+    );
     #[cfg(any(test, feature = "test-fixtures"))]
     if host.test_fixtures_ref_like_cpp().is_some() {
         host.world_entities_mut()
