@@ -300,6 +300,11 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
         );
     }
+    delivered += crate::creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp(
+        manager,
+        registry,
+        phases.admitted_diff_ms,
+    );
     if !all_despawned.is_empty() {
         let summary_ref = smart_summary.get_or_insert_with(Default::default);
         let despawn_delivered =

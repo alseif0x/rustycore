@@ -405,17 +405,15 @@ pub(super) async fn execute_periodic_mana_leech_tick_like_cpp<H: SpellExecutionH
         && !tick.target_is_player
         && (attrs[4] & attributes::SPELL_ATTR4_NO_HELPFUL_THREAT) == 0
     {
-        let _ = host
-            .core_mut()
-            .mutate_canonical_creature_by_guid_like_cpp(tick.target_guid, |creature| {
-                if creature.unit().is_alive() {
-                    creature
-                        .unit_mut()
-                        .subsystems_mut()
-                        .combat
-                        .add_threat(tick.caster_guid, (gained_amount as f32) * 0.5);
-                }
-            });
+        let _ = wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+            host.core(),
+            tick.target_guid,
+            tick.caster_guid,
+            (gained_amount as f32) * 0.5,
+            false,
+            false,
+            0,
+        );
     }
 
     if gained_amount > 0 && caster_is_player {

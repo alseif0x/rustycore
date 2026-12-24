@@ -26,15 +26,16 @@ pub fn stop_represented_player_pve_combat_like_cpp<H: SpellEffectHostLikeCpp>(
     }
 
     let pve_refs = {
+        let Some(map_key) = host.core().current_canonical_player_map_key_like_cpp() else {
+            return;
+        };
         let Some(manager) = host.core().canonical_map_manager.as_ref().cloned() else {
             return;
         };
         let Ok(mut manager) = manager.lock() else {
             return;
         };
-        let Some(managed) =
-            manager.find_map_mut(u32::from(host.core().player_map_id_like_cpp()), 0)
-        else {
+        let Some(managed) = manager.find_map_mut(map_key.map_id, map_key.instance_id) else {
             return;
         };
         let map = managed.map_mut();
@@ -85,20 +86,13 @@ pub fn stop_represented_player_pve_combat_like_cpp<H: SpellEffectHostLikeCpp>(
         pve_refs
     };
 
-    for owner_guid in pve_refs {
+    for &owner_guid in &pve_refs {
         let _ = host.core_mut().mutate_world_creature(owner_guid, |owner| {
-            owner
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .purge_combat_ref_like_cpp(target_guid);
-            owner
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .scale_threat(target_guid, 0.0);
-            owner.unit_mut().remove_attacker_like_cpp(target_guid);
             owner.ai_ownership_mut().combat_target = None;
         });
     }
+    let _ = wow_world_entities::flush_creatures_pending_threat_packets_from_core_like_cpp(
+        host.core(),
+        &pve_refs,
+    );
 }

@@ -15,7 +15,6 @@
 //! - `SPELL_EFFECT_QUEST_START` (`150`, `SpellEffects.cpp:4800-4825`)
 //! - `SPELL_EFFECT_CREATE_TAMED_PET` (`153`, `SpellEffects.cpp:4867-4896`)
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
@@ -48,57 +47,6 @@ static SPELL_PET_COUNTER: AtomicI64 = AtomicI64::new(0x5000_0000);
 
 fn next_spell_pet_low_guid() -> i64 {
     SPELL_PET_COUNTER.fetch_add(1, Ordering::Relaxed)
-}
-
-/// Active Misdirection / Tricks of the Trade redirect-threat registration
-/// (`ThreatManager::RegisterRedirectThreat`, `SpellEffects.cpp:4929`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RedirectThreatBindingLikeCpp {
-    pub spell_id: i32,
-    pub target_guid: ObjectGuid,
-    pub pct: u32,
-}
-
-static REDIRECT_THREAT_REGISTRY: LazyLock<
-    Mutex<HashMap<(ObjectGuid, i32), RedirectThreatBindingLikeCpp>>,
-> = LazyLock::new(|| Mutex::new(HashMap::new()));
-
-/// Register or update a caster's threat redirection target for `spell_id`.
-pub fn register_redirect_threat_like_cpp(
-    caster_guid: ObjectGuid,
-    spell_id: i32,
-    target_guid: ObjectGuid,
-    pct: u32,
-) {
-    if let Ok(mut reg) = REDIRECT_THREAT_REGISTRY.lock() {
-        reg.insert(
-            (caster_guid, spell_id),
-            RedirectThreatBindingLikeCpp {
-                spell_id,
-                target_guid,
-                pct,
-            },
-        );
-    }
-}
-
-/// Look up an active threat redirection binding for `(caster_guid, spell_id)`.
-#[must_use]
-pub fn lookup_redirect_threat_like_cpp(
-    caster_guid: ObjectGuid,
-    spell_id: i32,
-) -> Option<RedirectThreatBindingLikeCpp> {
-    REDIRECT_THREAT_REGISTRY
-        .lock()
-        .ok()
-        .and_then(|reg| reg.get(&(caster_guid, spell_id)).copied())
-}
-
-/// Remove a caster's threat redirection binding when the aura expires.
-pub fn clear_redirect_threat_like_cpp(caster_guid: ObjectGuid, spell_id: i32) {
-    if let Ok(mut reg) = REDIRECT_THREAT_REGISTRY.lock() {
-        reg.remove(&(caster_guid, spell_id));
-    }
 }
 
 /// Triggered `SPELL_EFFECT_SEND_EVENT` (`61`) record (`GameEvents::Trigger`).
@@ -569,7 +517,19 @@ pub(super) fn dispatch_summon_or_world_effect_like_cpp<H: SpellExecutionHostLike
                 return;
             }
             let pct = base_points.max(0) as u32;
-            register_redirect_threat_like_cpp(caster_guid, spell_id, target_guid, pct);
+            if let Some(map_key) = host.core().current_canonical_player_map_key_like_cpp()
+                && let Some(manager) = host.core().canonical_map_manager.as_ref().cloned()
+                && let Ok(mut guard) = manager.lock()
+                && let Some(managed) = guard.find_map_mut(map_key.map_id, map_key.instance_id)
+            {
+                let _ = wow_world_entities::register_redirect_threat_on_map_like_cpp(
+                    managed.map_mut(),
+                    caster_guid,
+                    spell_id,
+                    target_guid,
+                    pct,
+                );
+            }
         }
         effect_types::SPELL_EFFECT_ACTIVATE_RUNE => {
             // Executed in pre-Go `apply_activate_rune_launch_effects_like_cpp`
@@ -636,19 +596,16 @@ mod tests {
     }
 
     #[test]
-    fn redirect_threat_registry_tracks_and_clears_bindings() {
-        let hunter = ObjectGuid::create_player(1, 101);
+    fn redirect_threat_canonical_combat_subsystem_tracks_caps_and_clears_bindings() {
         let tank = ObjectGuid::create_player(1, 202);
-        register_redirect_threat_like_cpp(hunter, 34477, tank, 100);
-        assert_eq!(
-            lookup_redirect_threat_like_cpp(hunter, 34477),
-            Some(RedirectThreatBindingLikeCpp {
-                spell_id: 34477,
-                target_guid: tank,
-                pct: 100,
-            })
-        );
-        clear_redirect_threat_like_cpp(hunter, 34477);
-        assert_eq!(lookup_redirect_threat_like_cpp(hunter, 34477), None);
+        let offtank = ObjectGuid::create_player(1, 203);
+        let mut combat = wow_entities::CombatSubsystem::default();
+        combat.register_redirect_threat_like_cpp(34477, tank, 70);
+        combat.register_redirect_threat_like_cpp(57934, offtank, 60);
+        assert_eq!(combat.lookup_redirect_threat_like_cpp(34477), Some((tank, 70)));
+        assert_eq!(combat.redirect_info_like_cpp(), &[(tank, 70), (offtank, 30)]);
+        combat.unregister_redirect_threat_like_cpp(34477);
+        assert_eq!(combat.lookup_redirect_threat_like_cpp(34477), None);
+        assert_eq!(combat.redirect_info_like_cpp(), &[(offtank, 60)]);
     }
 }

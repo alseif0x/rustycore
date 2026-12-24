@@ -377,8 +377,8 @@ pub use totem::{
     MAX_TOTEM_SLOT, SUMMON_SLOT_ANY_TOTEM, SUMMON_SLOT_TOTEM, SUMMON_SLOT_TOTEM_2,
     SUMMON_SLOT_TOTEM_3, SUMMON_SLOT_TOTEM_4, SpellAuraKind, SpellEffectKind, Totem,
     TotemCreatedPacket, TotemType, TotemUpdateOutcome, UNIT_MASK_CONTROLABLE_GUARDIAN,
-    UNIT_MASK_GUARDIAN, UNIT_MASK_HUNTER_PET, UNIT_MASK_MINION, UNIT_MASK_PET, UNIT_MASK_SUMMON,
-    UNIT_MASK_TOTEM, UNIT_MASK_VEHICLE,
+    UNIT_MASK_ACCESSORY, UNIT_MASK_GUARDIAN, UNIT_MASK_HUNTER_PET, UNIT_MASK_MINION,
+    UNIT_MASK_PET, UNIT_MASK_SUMMON, UNIT_MASK_TOTEM, UNIT_MASK_VEHICLE,
 };
 pub use transport::{
     GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT, GO_DYNFLAG_LO_STOPPED, Transport, TransportCreateInfo,
@@ -450,7 +450,8 @@ pub use unit_subsystems::{
     MotionSubsystem, MoveFallPlan, MoveSplineState, MovementGeneratorKind, MovementGeneratorMode,
     MovementGeneratorPriority, MovementGeneratorRef, MovementSlot, OwnedAuraRef,
     OwnedUnitAreaAuraEffectLikeCpp, OwnedUnitAreaAuraLikeCpp,
-    PER_CASTER_AURA_STATE_MASK, PVP_COMBAT_TIMEOUT_MS, PointMovementAction, PointMovementFinalize,
+    PER_CASTER_AURA_STATE_MASK, PVP_COMBAT_TIMEOUT_MS, PendingCombatThreatSyncLikeCpp,
+    PointMovementAction, PointMovementFinalize,
     PointMovementInform, RepresentedAuraEffectAmountLikeCpp, RepresentedAuraEffectLikeCpp,
     RotateDirection, RotateMovementFinalize, RotateMovementUpdate, SUMMON_SLOT_MINIPET,
     SUMMON_SLOT_PET, SUMMON_SLOT_QUEST, SUMMON_SLOT_TOTEM as UNIT_SUMMON_SLOT_TOTEM,

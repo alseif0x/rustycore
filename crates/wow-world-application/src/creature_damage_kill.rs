@@ -112,6 +112,10 @@ pub(crate) fn finalize_creature_spell_kill_like_cpp<'a, H: CreatureDamageHostLik
     {
         *values_update = death_values_update;
     }
+    let _ = wow_world_entities::flush_creatures_pending_threat_packets_from_core_like_cpp(
+        host.core(),
+        &[guid],
+    );
     })
 }
 

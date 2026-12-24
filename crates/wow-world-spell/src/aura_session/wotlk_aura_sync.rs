@@ -127,7 +127,7 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
     };
     let vis_input = compute_player_visibility_aura_sync_like_cpp(host);
 
-    let Some((mover_guid, flag_packets, vis_changed)) = host.core().mutate_canonical_player_like_cpp(|player| {
+    let Some((mover_guid, flag_packets, vis_changed, entered_feign_death)) = host.core().mutate_canonical_player_like_cpp(|player| {
         let mover_guid = player.guid();
         let unit = player.unit_mut();
 
@@ -135,6 +135,7 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         unit.set_unit_flags_like_cpp((f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags);
 
         let f2 = unit.unit_flags2_like_cpp();
+        let had_feign_death = f2.contains(UnitFlags2::FEIGN_DEATH);
         // `SPELL_AURA_ALLOW_TALENT_SWAPPING` (`SpellAuraEffects.cpp:2567`) is player-only.
         let player_f2_mask = AURA_EXTENDED_UNIT_FLAGS2_MASK.union(UnitFlags2::ALLOW_CHANGING_TALENTS);
         let player_f2_bits = if summary.allow_talent_swapping {
@@ -142,6 +143,7 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         } else {
             summary.unit_flags2
         };
+        let entered_feign_death = !had_feign_death && player_f2_bits.contains(UnitFlags2::FEIGN_DEATH);
         unit.set_unit_flags2_like_cpp((f2 & !player_f2_mask) | player_f2_bits);
 
         let f3 = unit.unit_flags3_like_cpp();
@@ -203,10 +205,17 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
         unit.subsystems_mut()
             .auras
             .set_prevents_fleeing_like_cpp(summary.prevents_fleeing);
-        (mover_guid, packets, vis_changed)
+        (mover_guid, packets, vis_changed, entered_feign_death)
     }) else {
         return;
     };
+
+    if entered_feign_death {
+        // C++ `AuraEffect::HandleFeignDeath` (`SpellAuraEffects.cpp:2217-2228`):
+        // scale threat to 0 on all threatened enemies and stop PvE combat outside dungeons
+        // (emitting `SMSG_THREAT_REMOVE`).
+        let _ = crate::effect_session::apply_sanctuary_effect_like_cpp(host, mover_guid);
+    }
 
     for (opcode, sequence_index) in flag_packets {
         let bytes = MoveSetFlag {

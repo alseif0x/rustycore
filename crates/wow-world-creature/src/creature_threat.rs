@@ -245,6 +245,9 @@ pub(crate) fn creature_update_threat_victim_like_cpp(
         .reselect_victim(&melee_candidate_guids);
     let Some(selected) = selected else {
         let participant_guids = creature.unit().subsystems().combat.sorted_threat_guids();
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.clear_threat();
+        combat.clear_attackers();
         creature.unit_mut().add_unit_state(UnitState::EVADE.bits());
         let removed_taunt_slots = creature.reset_combat();
         return CreatureThreatUpdateLikeCpp::Evade {
@@ -255,6 +258,9 @@ pub(crate) fn creature_update_threat_victim_like_cpp(
     };
     if !eligible_candidate_guids.contains(&selected) {
         let participant_guids = creature.unit().subsystems().combat.sorted_threat_guids();
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.clear_threat();
+        combat.clear_attackers();
         creature.unit_mut().add_unit_state(UnitState::EVADE.bits());
         let removed_taunt_slots = creature.reset_combat();
         return CreatureThreatUpdateLikeCpp::Evade {

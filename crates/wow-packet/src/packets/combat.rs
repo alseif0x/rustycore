@@ -953,6 +953,12 @@ impl ServerPacket for CancelAutoRepeatPkt {
     }
 }
 
+#[path = "combat_threat.rs"]
+mod combat_threat;
+pub use combat_threat::{
+    HighestThreatUpdatePkt, ThreatClearPkt, ThreatInfo, ThreatRemovePkt, ThreatUpdatePkt,
+};
+
 #[cfg(test)]
 #[path = "combat_tests.rs"]
 mod tests;

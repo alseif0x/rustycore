@@ -69,7 +69,21 @@ impl CanonicalPlayerMeleeCreatureVictimsLikeCpp {
         }) {
             None => CreatureVictimApplyLikeCpp::Missing,
             Some(None) => CreatureVictimApplyLikeCpp::NotApplied,
-            Some(Some(hit)) => CreatureVictimApplyLikeCpp::Hit(hit),
+            Some(Some(hit)) => {
+                if !hit.died {
+                    let total_dmg: u32 = hit.swings.iter().map(|(d, _, _)| *d).sum();
+                    if total_dmg > 0 {
+                        let _ = wow_world_entities::add_threat_with_redirects_on_map_like_cpp(
+                            map,
+                            victim_guid,
+                            player_guid,
+                            total_dmg as f32,
+                            false,
+                        );
+                    }
+                }
+                CreatureVictimApplyLikeCpp::Hit(hit)
+            }
         }
     }
 

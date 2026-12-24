@@ -104,9 +104,7 @@ mod totem_summon_helpers;
 mod unit_area_aura_targets;
 mod unit_area_aura_tick;
 pub use summon_and_world_effects::{
-    RedirectThreatBindingLikeCpp, TriggeredSpellEventLikeCpp, clear_redirect_threat_like_cpp,
-    lookup_redirect_threat_like_cpp, register_redirect_threat_like_cpp,
-    take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
+    TriggeredSpellEventLikeCpp, take_triggered_spell_events_like_cpp, tamed_pet_level_like_cpp,
 };
 pub use totem_and_summon::{
     SPELL_TOTEMIC_RECALL_ENERGIZE_LIKE_CPP, SUMMON_CATEGORY_ALLY_LIKE_CPP,

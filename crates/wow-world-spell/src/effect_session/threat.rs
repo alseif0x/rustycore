@@ -149,7 +149,7 @@ pub fn forward_assisting_threat_like_cpp<H: SpellEffectHostLikeCpp>(
     };
 
     for owner_guid in owner_guids {
-        let threat_value = host
+        let pending_amount = host
             .core_mut()
             .mutate_world_creature(owner_guid, |creature| {
                 if !creature.is_alive() {
@@ -162,18 +162,28 @@ pub fn forward_assisting_threat_like_cpp<H: SpellEffectHostLikeCpp>(
                 if !controlled && creature.ai_ownership().combat_target.is_none() {
                     creature.enter_combat(assistant_guid);
                 }
-                let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                combat.add_threat(assistant_guid, if controlled { 0.0 } else { per_owner });
-                combat.threat_value(assistant_guid)
+                Some(if controlled { 0.0 } else { per_owner })
             })
             .flatten();
-        if let Some(threat_value) = threat_value {
-            sync_represented_creature_threat_to_canonical_like_cpp(
-                host,
+        if let Some(amount) = pending_amount
+            && wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+                host.core(),
                 owner_guid,
                 assistant_guid,
-                threat_value,
-            );
+                amount,
+                false,
+                false,
+                0,
+            )
+            .is_none()
+        {
+            let _ = host.core_mut().mutate_world_creature(owner_guid, |creature| {
+                creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .add_threat(assistant_guid, amount);
+            });
         }
     }
 }
@@ -282,31 +292,25 @@ pub fn apply_threat_effect_like_cpp<H: SpellEffectHostLikeCpp>(
         return Ok(());
     }
 
-    let Some(threat_value) = host
-        .core_mut()
-        .mutate_world_creature(target_guid, |creature| {
+    if wow_world_entities::apply_creature_threat_delta_with_redirects_from_core_like_cpp(
+        host.core(),
+        target_guid,
+        player_guid,
+        damage as f32,
+        false,
+        false,
+        0,
+    )
+    .is_none()
+    {
+        let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
             creature
                 .unit_mut()
                 .subsystems_mut()
                 .combat
                 .add_threat(player_guid, damage as f32);
-            creature
-                .unit()
-                .subsystems()
-                .combat
-                .threat_value(player_guid)
-        })
-        .flatten()
-    else {
-        return Ok(());
-    };
-
-    sync_represented_creature_threat_to_canonical_like_cpp(
-        host,
-        target_guid,
-        player_guid,
-        threat_value,
-    );
+        });
+    }
     Ok(())
 }
 

@@ -99,6 +99,42 @@ pub struct CombatSubsystem {
     pub(super) pending_suppressed_threat_like_cpp: HashMap<ObjectGuid, f32>,
     /// C++ `TauntUpdate` calls `EvaluateSuppressed(true)` for every reference.
     pub(super) reevaluate_all_suppressed_like_cpp: bool,
+    /// C++ `ThreatManager::_redirectRegistry`: `(spell_id -> [(victim, pct)])`
+    /// (`ThreatManager.h:158`, `ThreatManager.cpp:783-809`).
+    pub(super) redirect_registry_like_cpp: std::collections::BTreeMap<i32, Vec<(ObjectGuid, u32)>>,
+    /// C++ `ThreatManager::_redirectInfo`: flattened `(victim, pct)` capped at 100% total
+    /// (`ThreatManager.cpp:896-913`).
+    pub(super) redirect_info_like_cpp: Vec<(ObjectGuid, u32)>,
+    /// Queued `SMSG_THREAT_REMOVE` targets emitted on `ClearThreat` / `UpdateOffline`.
+    pub(super) pending_threat_removes_like_cpp: Vec<ObjectGuid>,
+    /// Queued `SMSG_THREAT_CLEAR` (`CONNECTION_TYPE_REALM`) flag emitted when a non-empty
+    /// threat list is cleared (`ClearAllThreat`, evade, death).
+    pub(super) pending_threat_clear_like_cpp: bool,
+    /// Queued immediate `SMSG_HIGHEST_THREAT_UPDATE` flag when `current_victim_guid` changes.
+    pub(super) pending_highest_threat_broadcast_like_cpp: bool,
+}
+
+/// Drained threat wire-sync actions for one creature (`ThreatManager.cpp:211-222, 571-584, 811-856`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PendingCombatThreatSyncLikeCpp {
+    /// Emit `SMSG_THREAT_CLEAR` on `CONNECTION_TYPE_REALM`. Supersedes updates/removes.
+    pub threat_clear: bool,
+    /// Emit `SMSG_THREAT_REMOVE` on `CONNECTION_TYPE_INSTANCE` for each removed/offline GUID.
+    pub threat_removes: Vec<ObjectGuid>,
+    /// Emit `SMSG_HIGHEST_THREAT_UPDATE` (when `Some((highest_guid, list))`) on `INSTANCE`.
+    pub highest_threat_update: Option<(ObjectGuid, Vec<(ObjectGuid, f32)>)>,
+    /// Emit `SMSG_THREAT_UPDATE` (when `Some(list)`) on `INSTANCE`.
+    pub threat_update: Option<Vec<(ObjectGuid, f32)>>,
+}
+
+impl PendingCombatThreatSyncLikeCpp {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        !self.threat_clear
+            && self.threat_removes.is_empty()
+            && self.highest_threat_update.is_none()
+            && self.threat_update.is_none()
+    }
 }
 
 impl CombatSubsystem {
@@ -177,6 +213,7 @@ impl CombatSubsystem {
         self.need_client_update = true;
         if self.current_victim_guid.is_none() && threat_ref.is_available() {
             self.current_victim_guid = Some(target);
+            self.pending_highest_threat_broadcast_like_cpp = true;
         }
         value
     }
@@ -220,10 +257,14 @@ impl CombatSubsystem {
         if self.fixate_guid == Some(target) {
             self.fixate_guid = None;
         }
+        if removed.is_some() {
+            self.mark_threat_removed_for_clients_like_cpp(target);
+        }
         removed
     }
 
     pub fn clear_threat(&mut self) {
+        let had_entries = !self.threat_refs.is_empty();
         self.threat.clear();
         self.threat_refs.clear();
         self.current_victim_guid = None;
@@ -231,6 +272,9 @@ impl CombatSubsystem {
         self.pending_suppressed_threat_like_cpp.clear();
         self.reevaluate_all_suppressed_like_cpp = false;
         self.need_client_update = true;
+        if had_entries {
+            self.mark_threat_cleared_for_clients_like_cpp();
+        }
     }
 
     pub fn is_threatened_by(&self, target: ObjectGuid) -> bool {
@@ -343,8 +387,12 @@ impl CombatSubsystem {
         let Some(threat_ref) = self.threat_refs.get_mut(&target) else {
             return false;
         };
+        let was_offline = threat_ref.is_offline();
         threat_ref.set_online_state(online_state);
         self.need_client_update = true;
+        if !was_offline && threat_ref.is_offline() {
+            self.mark_threat_removed_for_clients_like_cpp(target);
+        }
         true
     }
 
@@ -387,6 +435,20 @@ impl CombatSubsystem {
     }
 
     pub fn reselect_victim(
+        &mut self,
+        melee_candidate_guids: &HashSet<ObjectGuid>,
+    ) -> Option<ObjectGuid> {
+        let prev_victim = self.current_victim_guid;
+        let selected = self.reselect_victim_inner_like_cpp(melee_candidate_guids);
+        if let Some(new_victim) = selected
+            && prev_victim != Some(new_victim)
+        {
+            self.pending_highest_threat_broadcast_like_cpp = true;
+        }
+        selected
+    }
+
+    fn reselect_victim_inner_like_cpp(
         &mut self,
         melee_candidate_guids: &HashSet<ObjectGuid>,
     ) -> Option<ObjectGuid> {
@@ -672,6 +734,179 @@ impl CombatSubsystem {
             .collect();
         drained.sort_unstable_by_key(|(guid, _)| *guid);
         drained
+    }
+
+    /// C++ `ThreatManager::RegisterRedirectThreat` (`ThreatManager.cpp:783-787`).
+    pub fn register_redirect_threat_like_cpp(
+        &mut self,
+        spell_id: i32,
+        victim: ObjectGuid,
+        pct: u32,
+    ) {
+        let entries = self.redirect_registry_like_cpp.entry(spell_id).or_default();
+        if let Some((_, existing_pct)) = entries.iter_mut().find(|(g, _)| *g == victim) {
+            *existing_pct = pct;
+        } else {
+            entries.push((victim, pct));
+        }
+        self.update_redirect_info_like_cpp();
+    }
+
+    /// C++ `ThreatManager::UnregisterRedirectThreat(uint32 spellId)` (`ThreatManager.cpp:789-796`).
+    pub fn unregister_redirect_threat_like_cpp(&mut self, spell_id: i32) {
+        if self.redirect_registry_like_cpp.remove(&spell_id).is_some() {
+            self.update_redirect_info_like_cpp();
+        }
+    }
+
+    /// C++ `ThreatManager::UnregisterRedirectThreat(uint32 spellId, ObjectGuid const& victim)`
+    /// (`ThreatManager.cpp:798-809`).
+    pub fn unregister_redirect_threat_for_victim_like_cpp(
+        &mut self,
+        spell_id: i32,
+        victim: ObjectGuid,
+    ) {
+        let mut changed = false;
+        let mut now_empty = false;
+        if let Some(entries) = self.redirect_registry_like_cpp.get_mut(&spell_id) {
+            let before = entries.len();
+            entries.retain(|(g, _)| *g != victim);
+            changed = before != entries.len();
+            now_empty = entries.is_empty();
+        }
+        if now_empty {
+            self.redirect_registry_like_cpp.remove(&spell_id);
+        }
+        if changed {
+            self.update_redirect_info_like_cpp();
+        }
+    }
+
+    pub fn clear_all_redirect_threats_like_cpp(&mut self) {
+        self.redirect_registry_like_cpp.clear();
+        self.redirect_info_like_cpp.clear();
+    }
+
+    /// Active flattened redirect list `(victim, pct)` capped at 100% total (`ThreatManager.cpp:896-913`).
+    #[must_use]
+    pub fn redirect_info_like_cpp(&self) -> &[(ObjectGuid, u32)] {
+        &self.redirect_info_like_cpp
+    }
+
+    /// Lookup the active `(victim, pct)` entry registered for `spell_id`.
+    #[must_use]
+    pub fn lookup_redirect_threat_like_cpp(&self, spell_id: i32) -> Option<(ObjectGuid, u32)> {
+        self.redirect_registry_like_cpp
+            .get(&spell_id)
+            .and_then(|v| v.first().copied())
+    }
+
+    fn update_redirect_info_like_cpp(&mut self) {
+        self.redirect_info_like_cpp.clear();
+        let mut total_pct: u32 = 0;
+        for entries in self.redirect_registry_like_cpp.values() {
+            for &(victim, pct) in entries {
+                let this_pct = (100u32.saturating_sub(total_pct)).min(pct);
+                if this_pct > 0 {
+                    self.redirect_info_like_cpp.push((victim, this_pct));
+                    total_pct = total_pct.saturating_add(this_pct);
+                    if total_pct >= 100 {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Available (`Online` or `Suppressed`; excludes `Offline`) sorted threat list entries
+    /// matching `ThreatManager::SendThreatListToClients` (`ThreatManager.cpp:832-841`).
+    #[must_use]
+    pub fn available_threat_entries_like_cpp(&self) -> Vec<(ObjectGuid, f32)> {
+        self.sorted_threat_guids()
+            .into_iter()
+            .filter_map(|guid| {
+                let r = self.threat_refs.get(&guid)?;
+                r.is_available().then_some((guid, r.threat()))
+            })
+            .collect()
+    }
+
+    pub fn mark_threat_removed_for_clients_like_cpp(&mut self, about_guid: ObjectGuid) {
+        if !about_guid.is_empty() && !self.pending_threat_removes_like_cpp.contains(&about_guid) {
+            self.pending_threat_removes_like_cpp.push(about_guid);
+        }
+    }
+
+    pub fn mark_threat_cleared_for_clients_like_cpp(&mut self) {
+        self.pending_threat_clear_like_cpp = true;
+        self.pending_threat_removes_like_cpp.clear();
+        self.pending_highest_threat_broadcast_like_cpp = false;
+    }
+
+    /// Advance the `THREAT_UPDATE_INTERVAL_MS` (`1_000 ms`) timer and drain any pending
+    /// client threat sync packets (`ThreatManager::Update` / `UpdateVictim`,
+    /// `ThreatManager.cpp:211-222, 571-584, 811-856`).
+    pub fn take_pending_threat_broadcasts_like_cpp(
+        &mut self,
+        diff_ms: u32,
+        force_immediate_highest: bool,
+    ) -> PendingCombatThreatSyncLikeCpp {
+        if self.pending_threat_clear_like_cpp {
+            self.pending_threat_clear_like_cpp = false;
+            self.pending_threat_removes_like_cpp.clear();
+            self.pending_highest_threat_broadcast_like_cpp = false;
+            self.need_client_update = false;
+            self.threat_update_timer_ms = THREAT_UPDATE_INTERVAL_MS;
+            return PendingCombatThreatSyncLikeCpp {
+                threat_clear: true,
+                ..Default::default()
+            };
+        }
+
+        let mut out = PendingCombatThreatSyncLikeCpp {
+            threat_removes: std::mem::take(&mut self.pending_threat_removes_like_cpp),
+            ..Default::default()
+        };
+
+        if !self.owner_can_have_threat_list || self.threat_refs.is_empty() {
+            self.pending_highest_threat_broadcast_like_cpp = false;
+            return out;
+        }
+
+        let emit_highest =
+            force_immediate_highest || self.pending_highest_threat_broadcast_like_cpp;
+        if emit_highest
+            && let Some(highest_guid) = self.current_victim_guid
+            && self
+                .threat_refs
+                .get(&highest_guid)
+                .is_some_and(ThreatReferenceState::is_available)
+        {
+            self.pending_highest_threat_broadcast_like_cpp = false;
+            self.need_client_update = false;
+            self.threat_update_timer_ms = THREAT_UPDATE_INTERVAL_MS;
+            let entries = self.available_threat_entries_like_cpp();
+            out.highest_threat_update = Some((highest_guid, entries));
+            return out;
+        }
+        self.pending_highest_threat_broadcast_like_cpp = false;
+
+        if diff_ms > 0 {
+            if self.threat_update_timer_ms <= diff_ms {
+                self.threat_update_timer_ms = THREAT_UPDATE_INTERVAL_MS;
+                if self.need_client_update {
+                    self.need_client_update = false;
+                    let entries = self.available_threat_entries_like_cpp();
+                    if !entries.is_empty() {
+                        out.threat_update = Some(entries);
+                    }
+                }
+            } else {
+                self.threat_update_timer_ms -= diff_ms;
+            }
+        }
+
+        out
     }
 }
 
