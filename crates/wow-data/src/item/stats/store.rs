@@ -17,6 +17,7 @@ pub struct ItemStatsStore {
     random_property_templates: HashMap<u32, ItemRandomPropertyTemplateEntry>,
     weapon_templates: HashMap<u32, ItemWeaponTemplateEntry>,
     ranged_mod_ranges: HashMap<u32, f32>,
+    food_types: HashMap<u32, u8>,
     table_hash_like_cpp: Option<u32>,
 }
 
@@ -133,6 +134,7 @@ impl ItemStatsStore {
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -157,6 +159,7 @@ impl ItemStatsStore {
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -210,6 +213,7 @@ impl ItemStatsStore {
             self.random_property_templates.remove(&item_id);
             self.weapon_templates.remove(&item_id);
             self.ranged_mod_ranges.remove(&item_id);
+            self.food_types.remove(&item_id);
         }
         Ok(self)
     }
@@ -266,6 +270,7 @@ impl ItemStatsStore {
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -291,6 +296,7 @@ impl ItemStatsStore {
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -317,6 +323,7 @@ impl ItemStatsStore {
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -336,6 +343,7 @@ impl ItemStatsStore {
             random_property_templates: HashMap::new(),
             weapon_templates: weapon_templates.into_iter().collect(),
             ranged_mod_ranges: HashMap::new(),
+            food_types: HashMap::new(),
             table_hash_like_cpp: None,
         }
     }
@@ -784,6 +792,7 @@ impl ItemStatsStore {
             random_property_templates,
             weapon_templates,
             ranged_mod_ranges,
+            food_types: HashMap::new(),
             table_hash_like_cpp: Some(reader.table_hash()),
         })
     }
@@ -866,6 +875,17 @@ impl ItemStatsStore {
         ranges: impl IntoIterator<Item = (u32, f32)>,
     ) -> Self {
         self.ranged_mod_ranges = ranges.into_iter().collect();
+        self
+    }
+
+    /// C++ `ItemTemplate::FoodType` (`world.item_template_addon.FoodType`, `Pet.cpp:1099`).
+    pub fn food_type_like_cpp(&self, item_id: u32) -> u8 {
+        self.food_types.get(&item_id).copied().unwrap_or(0)
+    }
+
+    /// Populate C++ `item_template_addon.FoodType` mappings (`1=Meat..8=RawFish`).
+    pub fn with_food_types_like_cpp(mut self, types: impl IntoIterator<Item = (u32, u8)>) -> Self {
+        self.food_types = types.into_iter().collect();
         self
     }
 

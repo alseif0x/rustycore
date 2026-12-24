@@ -656,12 +656,22 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if pet_guid.is_empty() {
             return;
         }
+        let tpl_store = self
+            .hub
+            .shared()
+            .catalogs
+            .creature_template_lifecycle_store_like_cpp()
+            .cloned();
         let msg = self
             .hub
             .shared()
             .core
             .with_canonical_pet_mut_like_cpp(pet_guid, |pet| {
                 let react_state = pet.creature().react_state() as u8;
+                let creature_family = tpl_store
+                    .as_deref()
+                    .and_then(|s| s.get(pet.creature().entry()))
+                    .map_or(0, |t| t.family.min(u32::from(u16::MAX)) as u16);
                 let (command_state, action_buttons) = pet
                     .creature()
                     .unit()
@@ -675,9 +685,9 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 let actions: Vec<u32> = pet.spells().keys().copied().collect();
                 PetSpellsMessage {
                     pet_guid,
-                    creature_family: 0,
-                    specialization: 0,
-                    time_limit: 0,
+                    creature_family,
+                    specialization: pet.specialization(),
+                    time_limit: pet.duration_ms().max(0) as u32,
                     command_state,
                     flag: 0,
                     react_state,

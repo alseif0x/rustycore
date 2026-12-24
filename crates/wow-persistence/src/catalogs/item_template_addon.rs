@@ -47,4 +47,12 @@ pub trait ItemTemplateAddonCatalogPersistencePortLikeCpp: Send + Sync {
         &'a self,
         request: ItemTemplateAddonCatalogRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, ItemTemplateAddonLootMetadataOutcomeLikeCpp>;
+
+    /// Load C++ `world.item_template_addon.FoodType` (`ObjectMgr.cpp:3344`, `Pet.cpp:1099`).
+    fn load_item_template_addon_food_type_like_cpp<'a>(
+        &'a self,
+        _request: ItemTemplateAddonCatalogRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, Result<Option<u8>, String>> {
+        Box::pin(async { Ok(None) })
+    }
 }

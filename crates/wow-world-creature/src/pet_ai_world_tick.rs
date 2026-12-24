@@ -127,7 +127,23 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                 return;
             }
 
+            let now_unix = (now_ms / 1000) as i64;
             for (pet_guid, owner_guid) in pets {
+                // 0. C++ `Pet::Update` corpse & alive owner-link removal checks (`Pet.cpp:630-659`).
+                if crate::pet_progression_tick::should_remove_pet_for_corpse_or_owner_link_like_cpp(
+                    managed.map(),
+                    pet_guid,
+                    owner_guid,
+                    now_unix,
+                ) {
+                    if let Some(pet) = managed.map_mut().get_typed_pet_mut(pet_guid) {
+                        pet.set_removed(true);
+                        pet.creature_mut().combat_stop();
+                    }
+                    expired_pets.push((map_id, instance_id, pet_guid, owner_guid));
+                    continue;
+                }
+
                 // 1. Temporary pet duration & focus regeneration (`Pet::Update`).
                 let mut expired = false;
                 let mut swing_timer_ms = 0u32;
@@ -253,6 +269,32 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                             bytes: hit_pkt.to_bytes(),
                         });
                         if target_killed {
+                            let (victim_upd, pet_upd) =
+                                crate::pet_progression_tick::finalize_pet_killing_blow_like_cpp(
+                                    managed.map_mut(),
+                                    map_id,
+                                    pet_guid,
+                                    owner_guid,
+                                    target_guid,
+                                    now_unix,
+                                );
+                            if let Some(bytes) = victim_upd {
+                                broadcasts.push(PetBroadcastPacketLikeCpp {
+                                    map_id,
+                                    instance_id,
+                                    origin: old_pos,
+                                    phase: pet_phase.clone(),
+                                    visibility_range,
+                                    bytes,
+                                });
+                            }
+                            if let Some(bytes) = pet_upd {
+                                owner_packets.push(PetOwnerPacketLikeCpp {
+                                    owner_guid,
+                                    bytes,
+                                    realm: false,
+                                });
+                            }
                             broadcasts.push(PetBroadcastPacketLikeCpp {
                                 map_id,
                                 instance_id,
@@ -298,6 +340,34 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                     catalogs,
                     now_ms,
                 ) {
+                    if executed.target_killed {
+                        let (victim_upd, pet_upd) =
+                            crate::pet_progression_tick::finalize_pet_killing_blow_like_cpp(
+                                managed.map_mut(),
+                                map_id,
+                                pet_guid,
+                                owner_guid,
+                                executed.target_guid,
+                                now_unix,
+                            );
+                        if let Some(bytes) = victim_upd {
+                            broadcasts.push(PetBroadcastPacketLikeCpp {
+                                map_id,
+                                instance_id,
+                                origin: old_pos,
+                                phase: pet_phase.clone(),
+                                visibility_range,
+                                bytes,
+                            });
+                        }
+                        if let Some(bytes) = pet_upd {
+                            owner_packets.push(PetOwnerPacketLikeCpp {
+                                owner_guid,
+                                bytes,
+                                realm: false,
+                            });
+                        }
+                    }
                     executed_casts.push(executed);
                 }
             }
@@ -653,6 +723,7 @@ fn try_execute_live_pet_autocast_like_cpp(
     let mut damage_applied = 0u32;
     let mut heal_applied = 0u32;
     let mut applied_aura = None;
+    let mut target_killed = false;
 
     if effective_target == pet_guid {
         if let Some(pet) = map.get_typed_pet_mut(pet_guid) {
@@ -689,6 +760,7 @@ fn try_execute_live_pet_autocast_like_cpp(
                 damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
                 target.unit_mut().set_health(next);
                 if next == 0 {
+                    target_killed = true;
                     target.combat_stop();
                 } else {
                     let combat = &mut target.unit_mut().subsystems_mut().combat;
@@ -730,7 +802,7 @@ fn try_execute_live_pet_autocast_like_cpp(
         reflected_damage_raw: 0,
         reflected_damage_overkill: 0,
         reflected_applied_aura: None,
-        target_killed: false,
+        target_killed,
         school_mask,
         heal_applied,
         heal_raw: heal_amt,

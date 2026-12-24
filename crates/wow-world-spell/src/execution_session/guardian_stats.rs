@@ -14,12 +14,14 @@ use wow_constants::unit::{PowerType, WeaponAttackType};
 use wow_core::ObjectGuid;
 use wow_data::{
     CreatureBaseStatsStoreLikeCpp, CreatureDifficultyRecordLikeCpp,
-    CreatureTemplateLifecycleRecordLikeCpp,
+    CreatureTemplateLifecycleRecordLikeCpp, PetDefaultSpellStoreLikeCpp,
+    PetFamilySpellStoreLikeCpp, PetLevelupSpellStoreLikeCpp,
 };
 use wow_entities::{
-    ACT_ENABLED_LIKE_CPP, AuraApplicationLikeCpp, BASE_ATTACK_TIME_LIKE_CPP, COMMAND_FOLLOW_LIKE_CPP,
-    Creature, CreatureCombatLogStatsLikeCpp, MAX_SPELL_CHARM, MAX_UNIT_ACTION_BAR_INDEX, Player,
-    ReactState, make_unit_action_button_like_cpp,
+    ACT_ENABLED_LIKE_CPP, AuraApplicationLikeCpp, BASE_ATTACK_TIME_LIKE_CPP,
+    COMMAND_FOLLOW_LIKE_CPP, CharmInfoState, Creature, CreatureCombatLogStatsLikeCpp,
+    MAX_SPELL_CHARM, MAX_UNIT_ACTION_BAR_INDEX, PET_XP_FACTOR, Pet, PetType, Player, ReactState,
+    make_unit_action_button_like_cpp,
 };
 use wow_packet::packets::pet::PetSpellsMessage;
 
@@ -41,7 +43,7 @@ pub const SPELL_SPIRIT_HUNT_LIKE_CPP: i32 = 58_877;
 
 /// Owner combat-stat snapshot captured once before scaling one or more guardians.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct OwnerGuardianStatSnapshotLikeCpp {
+pub struct OwnerGuardianStatSnapshotLikeCpp {
     pub display_id: u32,
     pub armor: i32,
     pub stamina: i32,
@@ -53,7 +55,7 @@ pub(super) struct OwnerGuardianStatSnapshotLikeCpp {
 }
 
 impl OwnerGuardianStatSnapshotLikeCpp {
-    pub(super) fn from_player(player: &Player) -> Self {
+    pub fn from_player(player: &Player) -> Self {
         let stats = player.effective_combat_stats_like_cpp();
         let base_sp = stats.spell_power;
         Self {
@@ -321,6 +323,249 @@ pub(super) fn build_controllable_guardian_spell_bar_like_cpp(
         command_state: COMMAND_FOLLOW_LIKE_CPP as u8,
         flag: 0,
         react_state: react_state as u8,
+        action_buttons,
+        actions,
+    }
+}
+
+/// Apply C++ 3.4.3 `Guardian::InitStatsForLevel` (`Pet.cpp:840-957`) and
+/// `Pet::InitPetCreateSpells` (`Pet.cpp:1600-1609`) to a Hunter or Warlock/Summon
+/// `Pet` entity, populating canonical HP, power (`Focus` for Hunter, `Mana` for
+/// Summon), armor, spell-damage inheritance, weapon damage bounds, next-level XP,
+/// `CharmInfoState` action bar, and family/default/levelup spells.
+#[allow(clippy::too_many_arguments)]
+pub fn init_pet_stats_and_spells_for_level_like_cpp(
+    pet: &mut Pet,
+    pet_level: u8,
+    owner: &OwnerGuardianStatSnapshotLikeCpp,
+    template: Option<&CreatureTemplateLifecycleRecordLikeCpp>,
+    base_stats_store: Option<&CreatureBaseStatsStoreLikeCpp>,
+    pet_family_spells: Option<&PetFamilySpellStoreLikeCpp>,
+    pet_default_spells: Option<&PetDefaultSpellStoreLikeCpp>,
+    pet_levelup_spells: Option<&PetLevelupSpellStoreLikeCpp>,
+    owner_xp_for_level: impl Fn(u8) -> u32,
+    init_create_spells: bool,
+) {
+    let level = pet_level.max(1);
+    let lvl_u32 = u32::from(level);
+    let lvl_f32 = f32::from(level);
+    let pet_type = pet.pet_type();
+    let entry = pet.creature().entry();
+    let family = template.map_or(0, |t| t.family);
+    let unit_class = template.map_or(1, |t| t.unit_class.max(1));
+
+    let diff_rec = CreatureDifficultyRecordLikeCpp::default_fallback_like_cpp();
+    let base_rec = base_stats_store.map(|s| s.get_like_cpp(level, unit_class));
+    let create_health = base_rec
+        .map(|r| r.generate_health_like_cpp(&diff_rec))
+        .filter(|&hp| hp > 0)
+        .unwrap_or_else(|| {
+            if pet_type == PetType::Hunter {
+                30 + 60 * lvl_u32
+            } else {
+                28 + 45 * lvl_u32
+            }
+        });
+    let create_mana = base_rec
+        .map(|r| r.generate_mana_like_cpp(&diff_rec) as i32)
+        .filter(|&m| m > 0)
+        .unwrap_or_else(|| {
+            if pet_type == PetType::Summon {
+                (28 + 25 * lvl_u32) as i32
+            } else {
+                0
+            }
+        });
+    let armor = (lvl_u32.saturating_mul(50)) as i32;
+    let min_dmg = (lvl_f32 - (lvl_u32 / 4) as f32).max(1.0).round() as u32;
+    let max_dmg = (lvl_f32 + (lvl_u32 / 4) as f32).max(min_dmg as f32).round() as u32;
+
+    let (bonus_spell_damage, attack_power) = match pet_type {
+        PetType::Summon => {
+            // `Pet.cpp:933-939`: 15% of max(fire, shadow) spell power.
+            let best_sp = owner.fire_spell_power.max(owner.shadow_spell_power).max(0);
+            (((best_sp as f32) * 0.15) as i32, (lvl_u32 * 4) as i32)
+        }
+        PetType::Hunter => {
+            // `Pet.cpp:947-956`: Hunter pet inherits 22% of owner ranged/melee AP.
+            let inherited_ap = (owner.attack_power * 0.22).max(0.0) as i32;
+            (0, inherited_ap)
+        }
+        _ => (0, 0),
+    };
+
+    let max_health = u64::from(create_health.max(1));
+    {
+        let creature = pet.creature_mut();
+        let unit = creature.unit_mut();
+        unit.set_level(level);
+        unit.set_max_health(max_health);
+        unit.set_health(max_health);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, BASE_ATTACK_TIME_LIKE_CPP);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::OffAttack, BASE_ATTACK_TIME_LIKE_CPP);
+        unit.set_base_attack_time_like_cpp(
+            WeaponAttackType::RangedAttack,
+            BASE_ATTACK_TIME_LIKE_CPP,
+        );
+        if pet_type == PetType::Hunter {
+            unit.set_power_index(PowerType::Focus, Some(0));
+            unit.set_display_power(PowerType::Focus);
+            unit.set_max_power(PowerType::Focus, 100);
+            unit.set_power(PowerType::Focus, 100);
+        } else if create_mana > 0 {
+            unit.set_power_index(PowerType::Mana, Some(0));
+            unit.set_create_mana_like_cpp(create_mana);
+            unit.set_display_power(PowerType::Mana);
+            unit.set_max_power(PowerType::Mana, create_mana);
+            unit.set_power(PowerType::Mana, create_mana);
+        }
+        creature.ai_ownership_mut().min_damage = min_dmg.max(1);
+        creature.ai_ownership_mut().max_damage = max_dmg.max(min_dmg.max(1));
+        creature.set_combat_log_stats_like_cpp(CreatureCombatLogStatsLikeCpp {
+            attack_power,
+            ranged_attack_power: 0,
+            spell_power: bonus_spell_damage,
+            armor,
+        });
+    }
+
+    match pet_type {
+        PetType::Hunter => {
+            let next_xp = ((owner_xp_for_level(level) as f32) * PET_XP_FACTOR) as u32;
+            pet.set_pet_next_level_experience(next_xp.max(1));
+        }
+        PetType::Summon => {
+            pet.set_pet_next_level_experience(1_000);
+        }
+        _ => {}
+    }
+
+    // Ensure CharmInfo action bar exists (`Pet::InitPetCreateSpells`, `Pet.cpp:1600-1609`).
+    let existing_pet_number = pet
+        .creature()
+        .unit()
+        .subsystems()
+        .control
+        .charm_info
+        .as_ref()
+        .map_or(0, |ci| ci.pet_number);
+    if init_create_spells
+        || pet
+            .creature()
+            .unit()
+            .subsystems()
+            .control
+            .charm_info
+            .is_none()
+    {
+        let mut ci = CharmInfoState {
+            pet_number: existing_pet_number,
+            command_state: COMMAND_FOLLOW_LIKE_CPP as u8,
+            action_bar: [0u32; MAX_UNIT_ACTION_BAR_INDEX],
+            charm_spells: [0u32; MAX_SPELL_CHARM],
+            is_command_attack: false,
+            is_command_follow: true,
+            is_at_stay: false,
+            is_following: true,
+            is_returning: false,
+            stay_position: None,
+        };
+        ci.init_pet_action_bar_like_cpp();
+        pet.creature_mut()
+            .unit_mut()
+            .subsystems_mut()
+            .control
+            .charm_info = Some(ci);
+    }
+
+    let mut learned_active: Vec<u32> = Vec::new();
+    if init_create_spells && family != 0 {
+        if let Some(store) = pet_family_spells
+            && let Some(passives) = store.get_pet_family_spells_like_cpp(family)
+        {
+            for sid in passives {
+                let _ = pet.learn_spell_like_cpp(sid);
+            }
+        }
+    }
+    if init_create_spells {
+        if let Some(store) = pet_default_spells
+            && let Some(defaults) = store.get_pet_default_spells_entry_like_cpp(-(entry as i32))
+        {
+            for &sid in &defaults.spellid {
+                if sid != 0 {
+                    let _ = pet.learn_spell_like_cpp(sid);
+                    if !learned_active.contains(&sid) {
+                        learned_active.push(sid);
+                    }
+                }
+            }
+        }
+    }
+    if family != 0
+        && let Some(store) = pet_levelup_spells
+        && let Some(set) = store.get_pet_levelup_spell_list_like_cpp(family)
+    {
+        for (req_level, sid) in set.iter() {
+            if req_level <= u32::from(level) && sid != 0 {
+                let _ = pet.learn_spell_like_cpp(sid);
+                if !learned_active.contains(&sid) {
+                    learned_active.push(sid);
+                }
+            }
+        }
+    }
+
+    if !learned_active.is_empty()
+        && let Some(ci) = pet
+            .creature_mut()
+            .unit_mut()
+            .subsystems_mut()
+            .control
+            .charm_info
+            .as_mut()
+    {
+        for sid in learned_active {
+            let already_on_bar = ci.action_bar[3..7]
+                .iter()
+                .any(|&packed| (packed & 0x00FF_FFFF) == sid);
+            if !already_on_bar
+                && let Some(slot) = ci.action_bar[3..7].iter_mut().find(|slot| **slot == 0)
+            {
+                *slot = make_unit_action_button_like_cpp(sid, ACT_ENABLED_LIKE_CPP);
+            }
+        }
+    }
+}
+
+/// Build `SMSG_PET_SPELLS_MESSAGE` (`Player::PetSpellInitialize`, `Player.cpp:21132`)
+/// from a canonical `Pet` entity.
+#[must_use]
+pub fn build_pet_spells_message_for_pet_like_cpp(
+    pet: &Pet,
+    creature_family: u16,
+) -> PetSpellsMessage {
+    let pet_guid = pet.creature().guid();
+    let react_state = pet.creature().react_state() as u8;
+    let (command_state, action_buttons) = pet
+        .creature()
+        .unit()
+        .subsystems()
+        .control
+        .charm_info
+        .as_ref()
+        .map_or((COMMAND_FOLLOW_LIKE_CPP as u8, [0u32; MAX_UNIT_ACTION_BAR_INDEX]), |ci| {
+            (ci.command_state, ci.action_bar)
+        });
+    let actions: Vec<u32> = pet.spells().keys().copied().collect();
+    PetSpellsMessage {
+        pet_guid,
+        creature_family,
+        specialization: pet.specialization(),
+        time_limit: pet.duration_ms().max(0) as u32,
+        command_state,
+        flag: 0,
+        react_state,
         action_buttons,
         actions,
     }

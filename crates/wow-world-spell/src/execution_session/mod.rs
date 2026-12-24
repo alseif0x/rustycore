@@ -81,11 +81,23 @@ mod execution_effects;
 mod execution_support;
 mod farsight;
 mod guardian_stats;
+pub use guardian_stats::{
+    OwnerGuardianStatSnapshotLikeCpp, build_pet_spells_message_for_pet_like_cpp,
+    init_pet_stats_and_spells_for_level_like_cpp,
+};
 mod item_effects;
 mod multi_target_dispatch;
 mod nearby_entry;
 mod overloads;
 mod pet_and_skill_effects;
+pub use pet_and_skill_effects::{
+    SPELL_FEED_PET_EFFECT_LIKE_CPP, feed_pet_benefit_pct_like_cpp,
+};
+mod pet_lifecycle_signals;
+pub use pet_lifecycle_signals::{
+    PendingPetLifecycleSignalLikeCpp, push_pending_pet_lifecycle_signal_like_cpp,
+    take_pending_pet_lifecycle_signals_like_cpp,
+};
 mod player_effects;
 mod post_spell_go;
 mod preparation;

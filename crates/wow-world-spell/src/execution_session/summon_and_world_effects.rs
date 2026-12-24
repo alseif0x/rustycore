@@ -30,6 +30,18 @@ use wow_packet::packets::spell::SpellTargetData;
 use wow_world_core::session::connection_identity::unix_now;
 
 use super::SpellExecutionHostLikeCpp;
+use super::guardian_stats::{
+    OwnerGuardianStatSnapshotLikeCpp, init_pet_stats_and_spells_for_level_like_cpp,
+};
+use super::pet_lifecycle_signals::{
+    PendingPetLifecycleSignalLikeCpp, push_pending_pet_lifecycle_signal_like_cpp,
+};
+
+static SPELL_PET_NUMBER_COUNTER: AtomicI64 = AtomicI64::new(100_000);
+
+fn next_spell_pet_number() -> u32 {
+    SPELL_PET_NUMBER_COUNTER.fetch_add(1, Ordering::Relaxed) as u32
+}
 
 /// C++ `CLASS_HUNTER` (`SharedDefines.h`).
 const CLASS_HUNTER_LIKE_CPP: u8 = 3;
@@ -234,6 +246,7 @@ pub(crate) fn apply_gameobject_action_like_cpp(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     owner_guid: ObjectGuid,
@@ -242,7 +255,35 @@ fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
     level: i32,
     spawn_pos: Position,
     despawn_creature_guid: Option<ObjectGuid>,
+    created_by_spell: u32,
 ) -> Option<ObjectGuid> {
+    let pet_level = level.clamp(1, i32::from(u8::MAX)) as u8;
+    let owner_snapshot = host
+        .core()
+        .canonical_player_snapshot_like_cpp(OwnerGuardianStatSnapshotLikeCpp::from_player)
+        .unwrap_or_default();
+    let xp_for_pet_level = host
+        .hub_ref()
+        .resolved_player_xp_for_level_like_cpp(pet_level)
+        .unwrap_or_else(|| u32::from(pet_level).saturating_mul(400));
+    let pet_number = next_spell_pet_number();
+    let (template, base_stats, family_spells, default_spells, levelup_spells) = {
+        let cats = &host.hub_ref().catalogs;
+        #[cfg(any(test, feature = "test-fixtures"))]
+        let base_stats = cats.creature_base_stats_store_like_cpp.clone();
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let base_stats: Option<std::sync::Arc<wow_data::CreatureBaseStatsStoreLikeCpp>> = None;
+        (
+            cats.creature_template_lifecycle_store_like_cpp()
+                .and_then(|s| s.get(entry))
+                .cloned(),
+            base_stats,
+            cats.spell_catalogs.pet_family_spell_store.clone(),
+            cats.spell_catalogs.pet_default_spell_store.clone(),
+            cats.spell_catalogs.pet_levelup_spell_store.clone(),
+        )
+    };
+
     let pet_guid = {
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
@@ -284,6 +325,11 @@ fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
             .world_mut()
             .object_mut()
             .set_entry(entry);
+        if let Some(ref tpl) = template
+            && !tpl.name.is_empty()
+        {
+            pet.creature_mut().unit_mut().world_mut().set_name(&tpl.name);
+        }
         pet.creature_mut()
             .unit_mut()
             .world_mut()
@@ -293,11 +339,30 @@ fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
             .unit_mut()
             .world_mut()
             .relocate(spawn_pos);
-        pet.creature_mut()
+        pet.set_created_by_spell_id_like_cpp(created_by_spell);
+        init_pet_stats_and_spells_for_level_like_cpp(
+            &mut pet,
+            pet_level,
+            &owner_snapshot,
+            template.as_ref(),
+            base_stats.as_deref(),
+            family_spells.as_deref(),
+            default_spells.as_deref(),
+            levelup_spells.as_deref(),
+            |_| xp_for_pet_level,
+            true,
+        );
+        if let Some(ci) = pet
+            .creature_mut()
             .unit_mut()
-            .set_level(level.clamp(1, i32::from(u8::MAX)) as u8);
-        pet.creature_mut().unit_mut().set_max_health(1000);
-        pet.creature_mut().unit_mut().set_health(1000);
+            .subsystems_mut()
+            .control
+            .charm_info
+            .as_mut()
+        {
+            ci.pet_number = pet_number;
+        }
+        let _ = pet.add_to_world_like_cpp();
         let record = MapObjectRecord::new_pet(pet).ok()?;
         map_entry
             .map_mut()
@@ -307,6 +372,18 @@ fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
     };
     host.hub_mut()
         .attach_resummoned_player_pet_like_cpp(pet_guid);
+    push_pending_pet_lifecycle_signal_like_cpp(
+        owner_guid,
+        PendingPetLifecycleSignalLikeCpp::PersistAndInitializePet {
+            pet_guid,
+            pet_number,
+            entry,
+            pet_type: pet_type as u8,
+            created_by_spell,
+            slot: 0,
+            level: pet_level,
+        },
+    );
     Some(pet_guid)
 }
 
@@ -362,6 +439,7 @@ pub(super) fn dispatch_summon_or_world_effect_like_cpp<H: SpellExecutionHostLike
                 level,
                 caster_pos,
                 Some(target_guid),
+                spell_id.max(0) as u32,
             );
         }
         effect_types::SPELL_EFFECT_CREATE_TAMED_PET => {
@@ -393,6 +471,7 @@ pub(super) fn dispatch_summon_or_world_effect_like_cpp<H: SpellExecutionHostLike
                 caster_level,
                 caster_pos,
                 None,
+                spell_id.max(0) as u32,
             );
         }
         effect_types::SPELL_EFFECT_SUMMON_PET => {
@@ -453,6 +532,18 @@ pub(super) fn dispatch_summon_or_world_effect_like_cpp<H: SpellExecutionHostLike
                     caster_level,
                     caster_pos,
                     None,
+                    spell_id.max(0) as u32,
+                );
+            } else {
+                // C++ `SpellEffects.cpp:2640-2647` / `Player::SummonPet`: Hunter `Call Pet`
+                // (`entry == 0`, spell `883`) loads active pet from `PetStable` / `character_pet`.
+                let slot = u8::try_from(base_points).ok();
+                push_pending_pet_lifecycle_signal_like_cpp(
+                    player_guid,
+                    PendingPetLifecycleSignalLikeCpp::CallHunterPet {
+                        slot,
+                        spawn_pos: caster_pos,
+                    },
                 );
             }
         }

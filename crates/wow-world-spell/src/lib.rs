@@ -175,6 +175,10 @@ pub use effect_session::{
 };
 pub use execution_session::take_spell_power_like_cpp;
 pub use execution_session::{
+    OwnerGuardianStatSnapshotLikeCpp, PendingPetLifecycleSignalLikeCpp,
+    SPELL_FEED_PET_EFFECT_LIKE_CPP, build_pet_spells_message_for_pet_like_cpp,
+    feed_pet_benefit_pct_like_cpp, init_pet_stats_and_spells_for_level_like_cpp,
+    push_pending_pet_lifecycle_signal_like_cpp, take_pending_pet_lifecycle_signals_like_cpp,
     SPELL_TOTEMIC_RECALL_ENERGIZE_LIKE_CPP, SUMMON_CATEGORY_ALLY_LIKE_CPP,
     SUMMON_CATEGORY_PET_LIKE_CPP, SUMMON_CATEGORY_PUPPET_LIKE_CPP, SUMMON_CATEGORY_UNK_LIKE_CPP,
     SUMMON_CATEGORY_VEHICLE_LIKE_CPP, SUMMON_CATEGORY_WILD_LIKE_CPP,

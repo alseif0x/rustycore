@@ -55,6 +55,7 @@ pub(crate) fn finalize_creature_spell_kill_like_cpp<'a, H: CreatureDamageHostLik
         .unwrap_or(0);
     if caster_rewards_session_player && xp > 0 {
         host.give_xp(xp, guid, 1.0).await;
+        crate::pet_lifecycle_live::reward_active_pet_kill_xp_like_cpp(host, player_guid, xp);
     }
     if caster_rewards_session_player {
         let reputation_rate =

@@ -470,8 +470,8 @@ async fn live_pet_ai_world_tick_drives_follow_chase_melee_autocast_and_expiry() 
     };
     assert_eq!(
         mob_hp_after_first,
-        1_000 - 60 - 65,
-        "60 melee (lvl20*3) + 65 Bite"
+        1_000 - 20 - 65,
+        "20 melee (C++ lvl20 base weapon avg 15..25) + 65 Bite"
     );
     assert_eq!(pet_focus_after_first, 25, "50 - 25 Bite Focus cost");
     assert_eq!(
