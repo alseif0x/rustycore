@@ -282,11 +282,22 @@ pub(crate) fn apply_player_melee_to_canonical_player_like_cpp(
         .map(|(swings, level, _)| (swings, level))
 }
 
+#[cfg(test)]
 pub(crate) fn apply_player_melee_to_canonical_player_before_native_death(
     victim: &mut wow_entities::Player,
     swings: &[RepresentedMeleeSwingLikeCpp],
     native_death: bool,
 ) -> Option<(Vec<(u32, i32)>, u8, bool)> {
+    apply_player_melee_to_canonical_player_with_duel_like_cpp(victim, swings, native_death, false)
+        .map(|(sent, level, lethal, _)| (sent, level, lethal))
+}
+
+pub(crate) fn apply_player_melee_to_canonical_player_with_duel_like_cpp(
+    victim: &mut wow_entities::Player,
+    swings: &[RepresentedMeleeSwingLikeCpp],
+    native_death: bool,
+    is_duel_opponent_in_progress: bool,
+) -> Option<(Vec<(u32, i32)>, u8, bool, bool)> {
     if !victim.unit().is_alive() || victim.unit().data().health == 0 {
         return None;
     }
@@ -298,8 +309,36 @@ pub(crate) fn apply_player_melee_to_canonical_player_before_native_death(
             sent_swings.push((0, -1));
             continue;
         }
-        let damage = swing.damage;
         let health_before = victim.unit().data().health;
+        // C++ `Unit::DealDamage` (`Unit.cpp:876-886`): fatal blow from active duel opponent
+        // clamps health to 1 HP without killing the victim and queues duel completion.
+        if is_duel_opponent_in_progress && u64::from(swing.damage) >= health_before.saturating_sub(1)
+        {
+            let clamped = health_before.saturating_sub(1).min(u32::MAX as u64) as u32;
+            victim.unit_mut().set_health(1);
+            let _ = victim.unit_mut().attack_stop_like_cpp();
+            victim.unit_mut().subsystems_mut().combat.end_all_combat();
+            victim.unit_mut().subsystems_mut().combat.clear_attackers();
+            victim
+                .unit_mut()
+                .remove_unit_flags_like_cpp(wow_constants::UnitFlags::IN_COMBAT);
+            let mut rt = victim.duel_runtime_like_cpp().unwrap_or(
+                wow_entities::PlayerDuelRuntimeLikeCpp {
+                    initiator: ObjectGuid::EMPTY,
+                    start_time_secs: 0,
+                    start_instant: None,
+                    out_of_bounds_time_secs: None,
+                    is_mounted: false,
+                    to_the_death: false,
+                    pending_melee_knockout: false,
+                },
+            );
+            rt.pending_melee_knockout = true;
+            victim.set_duel_runtime_like_cpp(Some(rt));
+            sent_swings.push((clamped, -1));
+            return Some((sent_swings, target_level, false, true));
+        }
+        let damage = swing.damage;
         let health_after = health_before.saturating_sub(u64::from(damage));
         if health_after == 0 && !native_death {
             victim
@@ -317,7 +356,7 @@ pub(crate) fn apply_player_melee_to_canonical_player_before_native_death(
         sent_swings.push((damage, over_damage));
         if health_after == 0 {
             if native_death {
-                return Some((sent_swings, target_level, true));
+                return Some((sent_swings, target_level, true, false));
             }
             // Unit::Kill (Unit.cpp:10635): remember the Player attacker for
             // corpse type and reclaim delay before a release request can run.
@@ -325,7 +364,7 @@ pub(crate) fn apply_player_melee_to_canonical_player_before_native_death(
             break;
         }
     }
-    Some((sent_swings, target_level, false))
+    Some((sent_swings, target_level, false, false))
 }
 
 #[cfg(test)]

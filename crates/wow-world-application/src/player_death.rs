@@ -67,7 +67,7 @@ where
         .as_ref()
         .ok_or("Damage Map manager is unavailable")?
         .clone();
-    let (mut result, operation, pvp_death) = {
+    let (mut result, operation, pvp_death, duel_knockout) = {
         let mut manager = manager
             .lock()
             .map_err(|_| "Damage Map lock is unavailable")?;
@@ -76,6 +76,16 @@ where
             .ok_or("Damage Map disappeared")?
             .map();
         let attacker = context.attacker_guid();
+        let pre_hit_health = map
+            .get_typed_player(handle.guid())
+            .map_or(0, |p| p.unit().data().health);
+        let duel_clamped = wow_world_entities::check_duel_lethal_interception_on_map_like_cpp(
+            map,
+            handle.guid(),
+            attacker,
+            pre_hit_health,
+            requested_damage,
+        );
         let unit = map
             .get_typed_player(attacker)
             .map(|player| player.unit())
@@ -102,13 +112,18 @@ where
                 }
                 let before = player.unit().data().health;
                 let max = player.unit().data().max_health;
+                let effective_request = duel_clamped.unwrap_or(requested_damage);
                 let applied = if player.unit().is_alive() {
-                    u64::from(requested_damage).min(before) as u32
+                    u64::from(effective_request).min(before) as u32
                 } else {
                     0
                 };
-                let after = before - u64::from(applied);
-                let killed = applied != 0 && after == 0;
+                let after = if duel_clamped.is_some() {
+                    1
+                } else {
+                    before - u64::from(applied)
+                };
+                let killed = duel_clamped.is_none() && applied != 0 && after == 0;
                 let operation = if killed {
                     Some(
                         player
@@ -131,15 +146,25 @@ where
                 ))
             })
             .ok_or("Damage Player incarnation is unavailable")??;
-        (admission.0, admission.1, pvp_death)
+        (admission.0, admission.1, pvp_death, duel_clamped.is_some())
     };
     let Some(operation) = operation else {
         // Unit.cpp:1015–1022,8115–8154: only nonlethal DealDamage reaches
         // ModifyHealth's immediate HealthUpdate. Lethal SetHealth dirties
         // UnitData::Health for the Map's existing update-field publication.
-        if result.applied_damage != 0 {
+        if result.applied_damage != 0 || duel_knockout {
             host.core()
                 .send_player_health_update_like_cpp(handle.guid(), result.health_after);
+        }
+        if duel_knockout {
+            // Unit.cpp:1107-1123: last damage from duel opponent ends the duel at 1 HP.
+            let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
+                host.core(),
+                handle.guid(),
+                wow_entities::PlayerDuelCompleteTypeLikeCpp::Won,
+                true,
+            );
+            return Ok(result);
         }
         // Unit.cpp:1058–1103: nonlethal direct damage triggers cast/channel
         // pushback (`SMSG_SPELL_DELAYED` / `SMSG_SPELL_CHANNEL_UPDATE`) or
@@ -222,6 +247,14 @@ where
                 percent: percent as i32,
             });
     }
+    // C++ `Unit::Kill` (`Unit.cpp:10658-10659`): unrelated death during an active duel
+    // interrupts the duel cleanly and removes the duel arbiter flag.
+    let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
+        host.core(),
+        handle.guid(),
+        wow_entities::PlayerDuelCompleteTypeLikeCpp::Interrupted,
+        false,
+    );
     // C++ `Unit::Kill` (`Unit.cpp:10651-10652`): notify creature killer after
     // `setDeathState(JUST_DIED)` and durability wear.
     let killer_guid = context.attacker_guid();

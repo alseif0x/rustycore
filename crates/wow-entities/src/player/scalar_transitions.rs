@@ -157,7 +157,7 @@ impl Player {
             }
     }
 
-    pub(super) fn set_player_u32(
+    pub(crate) fn set_player_u32(
         &mut self,
         bit: usize,
         value: u32,

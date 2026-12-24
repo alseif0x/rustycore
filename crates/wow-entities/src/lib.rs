@@ -20,6 +20,7 @@ mod object;
 mod object_accessor;
 mod pet;
 mod player;
+mod player_duel;
 mod player_gameplay_state;
 mod player_bg_entry_point;
 mod player_scene;
@@ -282,7 +283,8 @@ pub use player::{
     PLAYER_DATA_VISIBLE_ITEMS_FIRST_BIT, PLAYER_DATA_VISIBLE_ITEMS_PARENT_BIT,
     PLAYER_EQUIPMENT_SET_SLOTS_LIKE_CPP, PLAYER_EXPLORED_ZONES_SIZE_LIKE_CPP,
     PLAYER_HONOR_NEXT_LEVEL_XP_LIKE_CPP, PLAYER_LEVEL_MIN_HONOR_LIKE_CPP,
-    PLAYER_MAX_GLYPH_SLOTS_LIKE_CPP, PLAYER_MAX_HONOR_LEVEL_LIKE_CPP,
+    PLAYER_MAX_GLYPH_SLOTS_LIKE_CPP,
+    PLAYER_MAX_HONOR_LEVEL_LIKE_CPP,
     PLAYER_MAX_SPECIALIZATIONS_LIKE_CPP, PLAYER_SLOT_END, PLAYER_TRADE_SLOT_COUNT_LIKE_CPP,
     PLAYER_VOID_STORAGE_MAX_SLOTS_LIKE_CPP, Player, PlayerAchievementCriteriaRecord,
     PlayerAchievementRecord, PlayerActionButtonRecord, PlayerBagStorage,
@@ -291,7 +293,7 @@ pub use player::{
     PlayerCreateLifecycleRecord, PlayerCufProfile, PlayerCurrencyRecord, PlayerCustomizationChoice,
     PlayerDataUpdate, PlayerDataValues, PlayerDbLoadLifecycleRecord, PlayerDeathOperationContext,
     PlayerDeathOperationId, PlayerDeathOperationPhase, PlayerDeathOperationSnapshot,
-    PlayerDerivedStatValuesUpdate, PlayerDuelInfoLikeCpp, PlayerDuelStateLikeCpp,
+    PlayerDerivedStatValuesUpdate,
     PlayerEffectiveCombatStatsLikeCpp, PlayerEnchantDuration, PlayerEnchantDurationItemRef,
     PlayerEnchantTimeUpdate, PlayerEquipmentSetLikeCpp, PlayerEquipmentSetTypeLikeCpp,
     PlayerEquipmentSetUpdateStateLikeCpp, PlayerEquipmentSetsLikeCpp, PlayerFactionStateLikeCpp,
@@ -344,6 +346,10 @@ pub use player::{
     represented_avg_total_item_level_maybe_replace_slot_like_cpp,
     represented_item_bonus_action_updates_stats_like_cpp,
     represented_total_avg_equipment_slot_candidates_like_cpp,
+};
+pub use player_duel::{
+    PLAYER_DATA_DUEL_ARBITER_BIT, PLAYER_DATA_DUEL_TEAM_BIT, PlayerDuelCompleteTypeLikeCpp,
+    PlayerDuelInfoLikeCpp, PlayerDuelRuntimeLikeCpp, PlayerDuelStateLikeCpp,
 };
 pub use player_bg_entry_point::{
     DELAYED_BG_GROUP_RESTORE_LIKE_CPP, DELAYED_BG_MOUNT_RESTORE_LIKE_CPP,
@@ -400,7 +406,8 @@ pub use unit::{
     AUTO_SHOT_SPELL_ID, BASE_MAXDAMAGE, BASE_MINDAMAGE, BASE_MOVE_SPEED,
     DEFAULT_PLAYER_DISPLAY_SCALE, HealthStateRevisionAuthorityLikeCpp, MAX_ATTACK, MAX_MOVE_TYPE,
     MAX_POWERS, MAX_POWERS_PER_CLASS, SPELL_AURA_DISABLE_ATTACKING_EXCEPT_ABILITIES_LIKE_CPP,
-    SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP, SPELL_AURA_INTERRUPT_FLAG_ENTER_WORLD_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAG2_DUEL_END_LIKE_CPP, SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAG_ENTER_WORLD_LIKE_CPP,
     SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP, SPELL_AURA_MOD_DETECT_RANGE_LIKE_CPP,
     SPELL_AURA_MOD_DETECTED_RANGE_LIKE_CPP, SPELL_AURA_MOD_STALKED_LIKE_CPP,
     SPELL_AURA_MOD_UNATTACKABLE_LIKE_CPP, UNIT_DATA_ANIM_TIER_BIT, UNIT_DATA_AURA_STATE_BIT,

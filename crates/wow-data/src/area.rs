@@ -43,6 +43,7 @@ pub struct FishingBaseSkillRowLikeCpp {
     pub skill: i16,
 }
 
+pub const AREA_FLAG_ALLOW_DUELING_LIKE_CPP: u32 = 0x0000_0040;
 pub const AREA_FLAG_ALLOW_HEARTH_AND_RESURRECT_FROM_AREA_LIKE_CPP: u32 = 0x0800_0000;
 pub const AREA_FLAG_LINKED_CHAT_LIKE_CPP: u32 = 0x0000_0100;
 pub const AREA_FLAG_NO_PVP_LIKE_CPP: u32 = 0x0000_0800;
@@ -61,6 +62,10 @@ impl AreaTableEntry {
         }
 
         Some((offset, 1u64 << (area_bit % 64)))
+    }
+
+    pub fn allows_dueling_like_cpp(&self) -> bool {
+        self.flags & AREA_FLAG_ALLOW_DUELING_LIKE_CPP != 0
     }
 
     pub fn allow_hearth_and_resurrect_from_area_like_cpp(&self) -> bool {

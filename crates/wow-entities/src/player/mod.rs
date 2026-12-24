@@ -72,6 +72,7 @@ pub use quest_state::{
     QuestBoundItemObjectiveProgressLikeCpp, QuestItemObjectiveProgressLikeCpp,
 };
 pub use records::*;
+pub use crate::player_duel::*;
 pub use reputation::{
     PlayerFactionStateLikeCpp, PlayerReputationStateLikeCpp, ReputationRankCounterLikeCpp,
     ReputationRankCountersLikeCpp,
@@ -450,6 +451,7 @@ pub struct VisibleItemValues {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayerDataValues {
+    pub duel_arbiter: ObjectGuid,
     pub loot_target_guid: ObjectGuid,
     pub player_flags: u32,
     pub player_flags_ex: u32,
@@ -457,6 +459,7 @@ pub struct PlayerDataValues {
     pub num_bank_slots: u8,
     pub native_sex: u8,
     pub inebriation: u8,
+    pub duel_team: u32,
     pub player_title: i32,
     pub current_spec_id: u32,
     pub current_battle_pet_breed_quality: u8,
@@ -468,6 +471,7 @@ pub struct PlayerDataValues {
 impl Default for PlayerDataValues {
     fn default() -> Self {
         Self {
+            duel_arbiter: ObjectGuid::EMPTY,
             loot_target_guid: ObjectGuid::EMPTY,
             player_flags: 0,
             player_flags_ex: 0,
@@ -475,6 +479,7 @@ impl Default for PlayerDataValues {
             num_bank_slots: 0,
             native_sex: Gender::Male as u8,
             inebriation: 0,
+            duel_team: 0,
             player_title: 0,
             current_spec_id: 0,
             current_battle_pet_breed_quality: 0,
@@ -601,7 +606,7 @@ impl PlayerValuesUpdate {
 pub struct Player {
     unit: Unit,
     session_id: Option<u64>,
-    data: PlayerDataValues,
+    pub(crate) data: PlayerDataValues,
     active_data: ActivePlayerDataValues,
     inventory: Box<PlayerInventoryStorage>,
     inventory_runtime: Box<PlayerInventoryRuntime>,
@@ -637,8 +642,9 @@ pub struct Player {
     item_durations: Vec<ObjectGuid>,
     enchant_durations: Vec<PlayerEnchantDuration>,
     lifecycle_metadata: PlayerLifecycleMetadata,
-    duel: Option<PlayerDuelInfoLikeCpp>,
-    duel_arbiter: Option<ObjectGuid>,
+    pub(crate) duel: Option<PlayerDuelInfoLikeCpp>,
+    pub(crate) duel_arbiter: Option<ObjectGuid>,
+    pub(crate) duel_runtime: Option<PlayerDuelRuntimeLikeCpp>,
 }
 
 impl Player {
@@ -687,6 +693,7 @@ impl Player {
             lifecycle_metadata: PlayerLifecycleMetadata::default(),
             duel: None,
             duel_arbiter: None,
+            duel_runtime: None,
         }
     }
 
@@ -866,40 +873,6 @@ impl Player {
     /// Gameplay bridge state is not update-mask tracked yet; this is a documented no-op baseline
     /// hook for future DB/session integration.
     pub fn clear_gameplay_changes(&mut self) {}
-
-    pub const fn duel_info_like_cpp(&self) -> Option<PlayerDuelInfoLikeCpp> {
-        self.duel
-    }
-
-    pub fn set_duel_info_like_cpp(&mut self, duel: Option<PlayerDuelInfoLikeCpp>) {
-        self.duel = duel;
-    }
-
-    pub const fn duel_arbiter_like_cpp(&self) -> Option<ObjectGuid> {
-        self.duel_arbiter
-    }
-
-    pub fn set_duel_arbiter_like_cpp(&mut self, arbiter: Option<ObjectGuid>) {
-        self.duel_arbiter = arbiter;
-    }
-
-    pub fn set_duel_opponent_in_progress_like_cpp(&mut self, opponent: ObjectGuid) {
-        self.duel = Some(PlayerDuelInfoLikeCpp {
-            opponent,
-            state: PlayerDuelStateLikeCpp::InProgress,
-        });
-    }
-
-    pub fn clear_duel_like_cpp(&mut self) {
-        self.duel = None;
-        self.duel_arbiter = None;
-    }
-
-    pub fn is_dueling_opponent_in_progress_like_cpp(&self, opponent: ObjectGuid) -> bool {
-        self.duel.is_some_and(|duel| {
-            duel.opponent == opponent && duel.state == PlayerDuelStateLikeCpp::InProgress
-        })
-    }
 
     pub const fn hit_chances(&self) -> (f32, f32, f32) {
         (

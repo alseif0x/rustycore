@@ -180,9 +180,156 @@ impl SessionSocialLimits {
                     spell_id,
                     to_the_death,
                 });
-            #[cfg(not(any(test, feature = "test-fixtures")))]
-            let _ = (spell_id, to_the_death);
+
+            // C++ `WorldSession::HandleCanDuel` (`DuelHandler.cpp:41-47`): when the
+            // session owns a live player on the canonical map, execute the duel spell
+            // (`SPELL_DUEL` / `SPELL_MOUNTED_DUEL`) to spawn the arbiter flag & send
+            // `SMSG_DUEL_REQUESTED`.
+            if let Some(caster_guid) = hub.core.player_guid()
+                && caster_guid != target_guid
+            {
+                let gameobject_entry = hub
+                    .catalogs
+                    .spell_store()
+                    .and_then(|store| store.get(spell_id as i32))
+                    .and_then(|info| {
+                        info.effects.iter().find_map(|eff| {
+                            (eff.effect == wow_data::spell::spell_effect_types::SPELL_EFFECT_DUEL
+                                && eff.effect_misc_value_1 > 0)
+                                .then_some(eff.effect_misc_value_1 as u32)
+                        })
+                    })
+                    .unwrap_or(wow_world_entities::DUEL_FLAG_DEFAULT_ENTRY_LIKE_CPP);
+                self.execute_live_can_duel_spell_like_cpp(
+                    hub,
+                    caster_guid,
+                    target_guid,
+                    spell_id,
+                    gameobject_entry,
+                    to_the_death,
+                );
+            }
         }
+    }
+
+    fn execute_live_can_duel_spell_like_cpp(
+        &mut self,
+        hub: &mut HubMut<'_>,
+        caster_guid: ObjectGuid,
+        target_guid: ObjectGuid,
+        spell_id: u32,
+        gameobject_entry: u32,
+        to_the_death: bool,
+    ) {
+        let Some((caster_has_duel, caster_area_id)) = hub
+            .core
+            .mutate_canonical_player_by_guid_like_cpp(caster_guid, |player| {
+                let area = player.unit().world().area_id();
+                let area = if area != 0 {
+                    area
+                } else {
+                    player.gameplay_state().world_local.area_id_like_cpp()
+                };
+                (player.duel_info_like_cpp().is_some(), area)
+            })
+        else {
+            return;
+        };
+        if caster_has_duel {
+            return;
+        }
+        let Some((target_has_duel, target_ignores_caster, target_area_id)) = hub
+            .core
+            .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
+                let area = {
+                    let a = player.unit().world().area_id();
+                    if a != 0 {
+                        a
+                    } else {
+                        player.gameplay_state().world_local.area_id_like_cpp()
+                    }
+                };
+                (
+                    player.duel_info_like_cpp().is_some(),
+                    player
+                        .gameplay_state()
+                        .social
+                        .ignore_guids
+                        .contains(&caster_guid),
+                    area,
+                )
+            })
+        else {
+            return;
+        };
+        if target_has_duel || target_ignores_caster {
+            return;
+        }
+        if let Some(area_store) = hub.catalogs.area_table_store() {
+            let disallowed = area_store
+                .get(caster_area_id)
+                .is_some_and(|e| !e.allows_dueling_like_cpp())
+                || area_store
+                    .get(target_area_id)
+                    .is_some_and(|e| !e.allows_dueling_like_cpp());
+            if disallowed {
+                hub.core
+                    .send_packet(&wow_packet::packets::spell::CastFailed {
+                        cast_id: ObjectGuid::EMPTY,
+                        spell_id: spell_id as i32,
+                        visual: Default::default(),
+                        reason: wow_constants::SpellCastResult::NoDueling as i32,
+                        fail_arg1: 0,
+                        fail_arg2: 0,
+                    });
+                return;
+            }
+        }
+        let map_id = hub.core.player_map_id_like_cpp();
+        let arbiter_guid = ObjectGuid::create_world_object(
+            wow_core::guid::HighGuid::GameObject,
+            0,
+            1,
+            map_id,
+            0,
+            gameobject_entry,
+            i64::from(spell_id),
+        );
+        if !wow_world_entities::spawn_duel_arbiter_from_core_like_cpp(
+            hub.core,
+            caster_guid,
+            target_guid,
+            gameobject_entry,
+            spell_id,
+            arbiter_guid,
+            to_the_death,
+        ) {
+            return;
+        }
+        self.set_represented_duel_arbiter_guid_like_cpp(hub, Some(arbiter_guid));
+        let requested_by_wow_account = ObjectGuid::create_global(
+            wow_core::guid::HighGuid::WowAccount,
+            0,
+            hub.core.account_id as i64,
+        );
+        use wow_packet::ServerPacket;
+        let packet_bytes = wow_packet::packets::misc::DuelRequested {
+            arbiter_guid,
+            requested_by_guid: caster_guid,
+            requested_by_wow_account,
+            to_the_death,
+        }
+        .to_bytes();
+        hub.core.send_raw_packet(&packet_bytes);
+        hub.core.try_send_connected_player_command_like_cpp(
+            target_guid,
+            SessionCommand::SendRepresentedDuelRequestedLikeCpp(
+                wow_world_core::session::mailbox::SendRepresentedDuelRequestedLikeCppCommand {
+                    arbiter_guid,
+                    packet_bytes,
+                },
+            ),
+        );
     }
 
     pub fn set_represented_duel_arbiter_guid_like_cpp(
@@ -310,6 +457,11 @@ impl SessionSocialLimits {
 
         let opponent_guid = duel.opponent;
         let was_in_progress = duel.state == wow_entities::PlayerDuelStateLikeCpp::InProgress;
+        let complete_type = if was_in_progress {
+            wow_entities::PlayerDuelCompleteTypeLikeCpp::Won
+        } else {
+            wow_entities::PlayerDuelCompleteTypeLikeCpp::Interrupted
+        };
         #[cfg(any(test, feature = "test-fixtures"))]
         let outcome = if was_in_progress {
             RepresentedDuelCancelOutcomeLikeCpp::Surrendered
@@ -320,10 +472,18 @@ impl SessionSocialLimits {
         let beg_spell_id = (outcome == RepresentedDuelCancelOutcomeLikeCpp::Surrendered)
             .then_some(SPELL_DUEL_BEG_LIKE_CPP);
 
-        self.clear_represented_duel_like_cpp(hub, player_guid);
-        self.clear_represented_duel_like_cpp(hub, opponent_guid);
-        if was_in_progress {
-            award_duel_won_criteria_like_cpp(hub.shared(), opponent_guid, player_guid);
+        let completed = wow_world_entities::complete_player_duel_from_core_like_cpp(
+            hub.core,
+            player_guid,
+            complete_type,
+            was_in_progress,
+        );
+        if !completed.completed {
+            self.clear_represented_duel_like_cpp(hub, player_guid);
+            self.clear_represented_duel_like_cpp(hub, opponent_guid);
+            if was_in_progress {
+                award_duel_won_criteria_like_cpp(hub.shared(), opponent_guid, player_guid);
+            }
         }
         #[cfg(any(test, feature = "test-fixtures"))]
         self.duel_test_fixture_like_cpp

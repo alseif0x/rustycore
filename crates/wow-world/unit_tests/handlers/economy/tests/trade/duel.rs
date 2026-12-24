@@ -323,6 +323,11 @@ async fn duel_response_cancel_interrupts_challenged_duel_like_cpp() {
             .duel_info_like_cpp()
             .is_none()
     );
+    let complete_bytes = send_rx.try_recv().expect("duel complete packet");
+    let mut complete_pkt = WorldPacket::from_bytes(&complete_bytes);
+    assert_eq!(complete_pkt.server_opcode(), Some(ServerOpcodes::DuelComplete));
+    complete_pkt.skip_opcode();
+    assert!(!complete_pkt.read_bit().unwrap());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -378,7 +383,14 @@ async fn duel_response_forfeit_records_surrender_spell_like_cpp() {
             beg_spell_id: Some(crate::session::SPELL_DUEL_BEG_LIKE_CPP),
         }]
     );
-    assert!(send_rx.try_recv().is_err());
+    let mut opcodes = Vec::new();
+    while let Ok(bytes) = send_rx.try_recv() {
+        if let Some(op) = WorldPacket::from_bytes(&bytes).server_opcode() {
+            opcodes.push(op);
+        }
+    }
+    assert!(opcodes.contains(&ServerOpcodes::DuelComplete));
+    assert!(opcodes.contains(&ServerOpcodes::DuelWinner));
 }
 
 #[test]

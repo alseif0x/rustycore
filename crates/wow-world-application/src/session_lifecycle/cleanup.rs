@@ -78,6 +78,16 @@ pub fn cleanup_shared_runtime_state<H: SessionLifecycleHostLikeCpp>(
     {
         return FinalizationOutcome::Unavailable;
     }
+    // C++ `Player::CleanupsBeforeDelete` (`Player.cpp:381`): interrupt any active duel
+    // (despawning the arbiter flag and notifying opponent) before leaving the map.
+    if let Some(player_guid) = host.core().player_guid() {
+        let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
+            host.core(),
+            player_guid,
+            wow_entities::PlayerDuelCompleteTypeLikeCpp::Interrupted,
+            false,
+        );
+    }
     // C++ `Player::CleanupsBeforeDelete`: exit any ridden vehicle, eject passengers
     // from an owned multi-passenger mount, release active charm/possess control,
     // and unsummon all totems & controlled guardians/minions/puppets before

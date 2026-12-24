@@ -133,6 +133,10 @@ pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
     .await;
     if session.core.player_is_strictly_in_world_like_cpp() {
         let _ = wow_world_inventory::tick_player_enchant_time_like_cpp(session, diff_ms);
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let _ = wow_world_entities::tick_player_duel_from_core_like_cpp(&session.core, now_secs);
     }
 }
 

@@ -108,6 +108,12 @@ pub fn handle_apply_player_melee_result_like_cpp_command_like_cpp<H: WorldEntiti
                 victim_guid.is_player(),
             );
         }
+        if victim_guid.is_player() {
+            let _ = crate::complete_pending_melee_duel_knockout_from_core_like_cpp(
+                host.core(),
+                victim_guid,
+            );
+        }
     }
 
     if let (Some(values_update), Some(victim_guid)) =

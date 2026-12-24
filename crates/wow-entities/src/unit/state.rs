@@ -36,6 +36,10 @@ pub const SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP: u32 = 0x0004_0000;
 
 pub const SPELL_AURA_INTERRUPT_FLAG_ENTER_WORLD_LIKE_CPP: u32 = 0x0040_0000;
 
+/// C++ `SpellAuraInterruptFlags2::DuelEnd` (`SpellDefines.h:126`), stripped in
+/// `Player::DuelComplete` (`Player.cpp:7635-7636`).
+pub const SPELL_AURA_INTERRUPT_FLAG2_DUEL_END_LIKE_CPP: u32 = 0x0000_1000;
+
 pub const MAX_VISIBILITY_AURA_TYPES_LIKE_CPP: usize = 38;
 
 pub const MAX_PLAYER_STEALTH_DETECT_RANGE_LIKE_CPP: f32 = 30.0;

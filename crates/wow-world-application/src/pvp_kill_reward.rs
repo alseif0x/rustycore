@@ -184,6 +184,7 @@ struct PvpHitOutcome {
     final_damage: u32,
     absorbed: u32,
     killed: bool,
+    duel_knockout: bool,
     killer_level: u8,
     killer_team: Team,
     killer_alive: bool,
@@ -602,30 +603,23 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
                         .set_power(wow_constants::PowerType::Mana, mana as i32);
                 }
                 let pre_hit_health = victim.unit().data().health;
-                let next_hp = pre_hit_health.saturating_sub(u64::from(final_damage));
+                let duel_knockout = victim.is_dueling_opponent_in_progress_like_cpp(caster_guid)
+                    && pre_hit_health > 0
+                    && u64::from(final_damage) >= pre_hit_health.saturating_sub(1);
+                let final_damage = if duel_knockout {
+                    pre_hit_health.saturating_sub(1).min(u32::MAX as u64) as u32
+                } else {
+                    final_damage
+                };
+                let next_hp = if duel_knockout { 1 } else { pre_hit_health.saturating_sub(u64::from(final_damage)) };
                 victim.unit_mut().set_health(next_hp);
-                let killed = pre_hit_health > 0 && next_hp == 0;
-                if killed {
-                    victim.unit_mut().set_death_state(DeathState::JustDied);
-                    victim.set_pvp_death_like_cpp(true);
-                }
+                let killed = !duel_knockout && pre_hit_health > 0 && next_hp == 0;
+                if killed { victim.unit_mut().set_death_state(DeathState::JustDied); victim.set_pvp_death_like_cpp(true); }
                 Some(PvpSpellDispatchOutcome::Hit(PvpHitOutcome {
-                    pre_hit_health,
-                    final_damage,
-                    absorbed,
-                    killed,
-                    killer_level,
-                    killer_team,
-                    killer_alive,
-                    killer_inactive,
-                    killer_area_id,
-                    killer_zone_id,
-                    victim_level,
-                    victim_team,
-                    victim_class,
-                    victim_race,
-                    victim_no_pvp_credit,
-                    victim_title,
+                    pre_hit_health, final_damage, absorbed, killed, duel_knockout,
+                    killer_level, killer_team, killer_alive, killer_inactive, killer_area_id,
+                    killer_zone_id, victim_level, victim_team, victim_class, victim_race,
+                    victim_no_pvp_credit, victim_title,
                 }))
             }
         }
@@ -727,6 +721,12 @@ pub(crate) fn apply_pvp_spell_damage_and_honor_like_cpp<H: CreatureDamageHostLik
         );
     }
 
+    if hit.duel_knockout {
+        let _ = wow_world_entities::complete_player_duel_from_core_like_cpp(
+            host.core(), target_guid, wow_entities::PlayerDuelCompleteTypeLikeCpp::Won, true,
+        );
+        return Ok(());
+    }
     if !hit.killed || !caster_is_session_player {
         return Ok(());
     }

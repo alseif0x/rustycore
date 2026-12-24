@@ -687,20 +687,6 @@ pub struct PlayerSpellChargeRecord {
     pub recharge_ends_at: Option<u64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlayerDuelStateLikeCpp {
-    Challenged,
-    Countdown,
-    InProgress,
-    Completed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlayerDuelInfoLikeCpp {
-    pub opponent: ObjectGuid,
-    pub state: PlayerDuelStateLikeCpp,
-}
-
 /// Canonical `wow-entities` bridge snapshot for gameplay data loaded by TrinityCore
 /// `Player::LoadFromDB` after the base `characters` row.
 ///
