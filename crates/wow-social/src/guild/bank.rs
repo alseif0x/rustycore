@@ -78,6 +78,19 @@ pub struct GuildBankSlotItemLikeCpp {
     pub max_stack: u32,
 }
 
+/// Extended per-slot item metadata preserved in the guild vault (enchantments,
+/// charges, flags, random properties, and socketed gems).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct GuildBankItemMetadataLikeCpp {
+    pub enchantment_id: i32,
+    pub on_use_enchantment_id: i32,
+    pub charges: i32,
+    pub dynamic_flags: i32,
+    pub random_properties_id: i32,
+    pub random_properties_seed: i32,
+    pub gems: Vec<(u8, u32)>,
+}
+
 /// One guild bank tab (`Guild::BankTab`, `Guild.h`).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct GuildBankTabLikeCpp {
@@ -86,6 +99,7 @@ pub struct GuildBankTabLikeCpp {
     pub icon: String,
     pub text: String,
     pub slots: BTreeMap<u8, GuildBankSlotItemLikeCpp>,
+    pub slot_metadata: BTreeMap<u8, GuildBankItemMetadataLikeCpp>,
     pub item_log: VecDeque<GuildBankLogEntryLikeCpp>,
 }
 
@@ -179,7 +193,7 @@ impl Guild {
         }
     }
 
-    fn ensure_tabs_initialized(&mut self) {
+    pub(super) fn ensure_tabs_initialized(&mut self) {
         while self.bank_tabs.len() < usize::from(self.bank_tabs_count) {
             let tab_id = self.bank_tabs.len() as u8;
             self.bank_tabs.push(GuildBankTabLikeCpp {
@@ -189,7 +203,7 @@ impl Guild {
         }
     }
 
-    fn push_bank_log_like_cpp(
+    pub(super) fn push_bank_log_like_cpp(
         &mut self,
         tab_id: u8,
         event_type: GuildBankEventLogTypeLikeCpp,

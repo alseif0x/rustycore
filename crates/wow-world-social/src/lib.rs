@@ -22,6 +22,8 @@ mod group_handlers;
 mod group_owner;
 mod guild;
 mod guild_bank_handlers;
+mod guild_bank_live;
+mod guild_bank_live_transfers;
 mod guild_bank_ops;
 mod guild_handlers;
 mod guild_meta_ops;

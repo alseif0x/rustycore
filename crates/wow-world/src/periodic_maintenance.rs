@@ -90,14 +90,45 @@ pub async fn hydrate_startup_social_state_like_cpp(
     summary
 }
 
-/// Build the periodic daily/weekly/monthly quest, LFG, and stale-calendar maintenance hook
-/// plugged into `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
+/// Build the periodic daily/weekly/monthly quest, LFG, guild-bank daily reset,
+/// and stale-calendar maintenance hook plugged into
+/// `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
 pub fn build_periodic_quest_reset_hook_like_cpp(
     map_manager: SharedCanonicalMapManager,
     quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
     daily_reset_hour_utc: u8,
     weekly_reset_wday: u8,
     guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
+    calendar: Option<(
+        Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
+        Arc<dyn CalendarPersistencePortLikeCpp>,
+    )>,
+) -> PeriodicWorldTickHookLikeCpp {
+    build_periodic_quest_reset_hook_with_guild_persistence_like_cpp(
+        map_manager,
+        quest_reset_port,
+        daily_reset_hour_utc,
+        weekly_reset_wday,
+        guild_registry,
+        None,
+        guild_achievement_port,
+        calendar,
+    )
+}
+
+/// Same as [`build_periodic_quest_reset_hook_like_cpp`], additionally persisting
+/// guild daily withdrawal resets via `GuildPersistencePortLikeCpp` and emitting
+/// `SMSG_GUILD_MEMBER_DAILY_RESET` (`0x29E5`, `Guild.cpp:3591-3602`) to online
+/// guild members.
+#[allow(clippy::too_many_arguments)]
+pub fn build_periodic_quest_reset_hook_with_guild_persistence_like_cpp(
+    map_manager: SharedCanonicalMapManager,
+    quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
+    daily_reset_hour_utc: u8,
+    weekly_reset_wday: u8,
+    guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    guild_persistence: Option<Arc<dyn GuildPersistencePortLikeCpp>>,
     guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
     calendar: Option<(
         Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
@@ -115,6 +146,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
         let guild_registry = guild_registry.clone();
+        let guild_persistence = guild_persistence.clone();
         let guild_achievement_port = guild_achievement_port.clone();
         let calendar = calendar.clone();
         let schedule = Arc::clone(&schedule);
@@ -123,7 +155,7 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
                 Ok(guard) => *guard,
                 Err(_) => return Vec::new(),
             };
-            let summary = run_periodic_quest_resets_across_maps_like_cpp(
+            let mut summary = run_periodic_quest_resets_across_maps_like_cpp(
                 &map_manager,
                 &online_guids,
                 quest_reset_port.as_ref(),
@@ -134,7 +166,33 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
             if summary.daily_reset_triggered
                 && let Some(reg) = guild_registry.as_ref()
             {
-                reg.reset_all_daily_withdrawals_like_cpp();
+                let persisted = if let Some(port) = guild_persistence.as_ref() {
+                    match port.reset_guild_member_withdrawals_like_cpp().await {
+                        wow_persistence::GuildPersistenceOutcomeLikeCpp::Committed => true,
+                        wow_persistence::GuildPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                            reason,
+                        }
+                        | wow_persistence::GuildPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                            reason,
+                        } => {
+                            warn!(error = %reason, "Periodic guild daily withdrawal DB reset did not commit");
+                            false
+                        }
+                    }
+                } else {
+                    true
+                };
+                if persisted {
+                    reg.reset_all_daily_withdrawals_like_cpp();
+                    use wow_packet::ServerPacket;
+                    let reset_bytes =
+                        wow_packet::packets::guild::GuildMemberDailyReset.to_bytes();
+                    for &guid in &online_guids {
+                        if reg.guild_id_for_player(&guid).is_some() {
+                            summary.packets_to_deliver.push((guid, reset_bytes.clone()));
+                        }
+                    }
+                }
             }
             if let Some((cal_reg, cal_port)) = calendar.as_ref() {
                 let pruned = cal_reg.delete_old_events_like_cpp(now_unix_secs);

@@ -10,6 +10,7 @@
 //! or packet delivery.
 
 mod bank;
+mod bank_ops;
 mod membership;
 mod petition;
 mod ranks_and_meta;
@@ -23,6 +24,7 @@ use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
 
 pub use bank::*;
+pub use bank_ops::BankToBankPlanLikeCpp;
 pub use petition::*;
 pub use types::*;
 
