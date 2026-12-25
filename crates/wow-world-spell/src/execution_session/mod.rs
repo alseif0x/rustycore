@@ -63,6 +63,7 @@ mod area_aura_tick;
 mod area_targets;
 mod cast_prerequisites;
 mod cast_state;
+mod destructible_go_signals;
 mod channel_and_missile;
 mod checks;
 mod class_effects;
@@ -142,6 +143,12 @@ pub use totem_and_summon::{
 pub(crate) mod wotlk_effects;
 mod wotlk_effects_batch2;
 mod wotlk_effects_batch3;
+pub use destructible_go_signals::{
+    PendingDestructibleBuildingEventLikeCpp,
+    clear_pending_destructible_building_events_for_tests_like_cpp,
+    push_pending_destructible_building_event_like_cpp,
+    take_pending_destructible_building_events_like_cpp,
+};
 pub use wotlk_effects_batch3::{
     GO_FLAG_DAMAGED_LIKE_CPP, GO_FLAG_DESTROYED_LIKE_CPP, GoDestructibleStateLikeCpp,
     MAX_COMBO_POINTS_LIKE_CPP, apply_go_destructible_state_like_cpp, glyph_slot_min_level_like_cpp,

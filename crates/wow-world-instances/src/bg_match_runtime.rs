@@ -481,6 +481,95 @@ pub fn bg_runtime_ioc_interact_node_like_cpp(
     ok
 }
 
+/// Route a destroyed `GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING` GameObject (`GameObject::SetDestructibleState`,
+/// `GameObject.cpp:3638-3640`) to the matching SotA (`607`), IoC (`628`), or Wintergrasp (`571`)
+/// gate/tower destruction handler.
+pub fn bg_runtime_destroy_destructible_go_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    go_entry: u32,
+    attacker_guid: ObjectGuid,
+) -> bool {
+    match map_id {
+        BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP => {
+            let gate = match go_entry {
+                190_722 => SotaGateLikeCpp::Green,
+                190_723 => SotaGateLikeCpp::Purple,
+                190_724 => SotaGateLikeCpp::Blue,
+                190_726 => SotaGateLikeCpp::Red,
+                190_727 => SotaGateLikeCpp::Yellow,
+                192_549 => SotaGateLikeCpp::Ancient,
+                _ => return false,
+            };
+            bg_runtime_sota_destroy_gate_like_cpp(instance_id, gate, attacker_guid)
+        }
+        BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP => {
+            let (defending_team, slot) = match go_entry {
+                195_699 => (BgTeamLikeCpp::Alliance, 0),
+                195_698 => (BgTeamLikeCpp::Alliance, 1),
+                195_700 => (BgTeamLikeCpp::Alliance, 2),
+                195_494 => (BgTeamLikeCpp::Horde, 0),
+                195_496 => (BgTeamLikeCpp::Horde, 1),
+                195_495 => (BgTeamLikeCpp::Horde, 2),
+                _ => return false,
+            };
+            let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
+                return false;
+            };
+            let bg = ensure_bg_match_mut(
+                &mut reg.matches,
+                BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
+                instance_id,
+                unix_now(),
+            );
+            let Some(BgObjectivesRuntimeLikeCpp::Ioc(ioc)) = bg.objectives.as_mut() else {
+                return false;
+            };
+            ioc.destroy_keep_gate_like_cpp(defending_team, slot)
+        }
+        crate::wintergrasp::WG_MAP_ID_LIKE_CPP => match go_entry {
+            191_810 => crate::outdoor_pvp_runtime::wg_runtime_breach_vault_like_cpp(),
+            190_356 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::SouthWest)
+            })
+            .unwrap_or(false),
+            190_357 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::SouthCenter)
+            })
+            .unwrap_or(false),
+            190_358 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::SouthEast)
+            })
+            .unwrap_or(false),
+            190_221 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::KeepNw)
+            })
+            .unwrap_or(false),
+            190_373 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::KeepNe)
+            })
+            .unwrap_or(false),
+            190_377 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::KeepSw)
+            })
+            .unwrap_or(false),
+            190_378 => crate::outdoor_pvp_runtime::with_global_outdoor_pvp_mut_like_cpp(|s| {
+                s.wintergrasp
+                    .destroy_tower_like_cpp(crate::wintergrasp::WgTowerLikeCpp::KeepSe)
+            })
+            .unwrap_or(false),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 /// Strand of the Ancients gate breach / destruction helper (enqueues GO state open sync).
 pub fn bg_runtime_sota_destroy_gate_like_cpp(
     instance_id: u32,

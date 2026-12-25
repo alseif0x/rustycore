@@ -66,6 +66,7 @@ impl GameObject {
             grid_unload_cleanup_before_delete_count: 0,
             grid_unload_delete_requested: false,
             grid_unload_respawn_relocation_requested: false,
+            destructible_building_like_cpp: None,
         }
     }
     pub fn try_create_from_lifecycle(
@@ -155,9 +156,7 @@ impl GameObject {
                 }
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
             }
-            GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING => {
-                self.set_go_anim_progress_like_cpp(u8::MAX);
-            }
+            GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING => self.init_destructible_building_like_cpp(template),
             _ => {
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
             }

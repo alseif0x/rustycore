@@ -2,6 +2,7 @@ pub mod cell;
 pub mod coords;
 pub mod creature_lifecycle_events;
 pub mod creature_respawn_queue;
+pub mod formation_groups;
 pub mod grid;
 pub mod grid_map;
 pub mod grid_unload;
@@ -28,6 +29,17 @@ pub use coords::{
     is_valid_map_coord, normalize_map_coord,
 };
 pub use creature_lifecycle_events::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
+pub use formation_groups::{
+    FORMATION_FLAG_IDLE_IN_FORMATION_LIKE_CPP, FORMATION_FLAG_LEADER_ASSISTS_MEMBER_LIKE_CPP,
+    FORMATION_FLAG_MEMBERS_ASSIST_LEADER_LIKE_CPP, FORMATION_FLAG_MEMBERS_ASSIST_MEMBER_LIKE_CPP,
+    PendingDestructibleGateDestroyedLikeCpp, PendingGameObjectGameEventLikeCpp,
+    clear_pending_destructible_gates_for_tests_like_cpp,
+    clear_pending_game_object_game_events_for_tests_like_cpp,
+    push_pending_destructible_gate_destroyed_like_cpp,
+    push_pending_game_object_game_events_like_cpp,
+    take_pending_destructible_gates_destroyed_like_cpp,
+    take_pending_game_object_game_events_like_cpp,
+};
 pub use grid::{
     DEFAULT_VISIBILITY_NOTIFY_PERIOD, GridInfo, GridStateKind, MapGridHost, NGrid, PeriodicTimer,
     TimeTracker, update_grid_state,

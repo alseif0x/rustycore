@@ -209,7 +209,27 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                     target_guid: Some(ev.transport_guid),
                     players: Vec::new(),
                 })
+                .chain(
+                    wow_map::take_pending_game_object_game_events_like_cpp()
+                        .into_iter()
+                        .map(|ev| TriggeredGameEventDispatchLikeCpp {
+                            map_id: ev.map_id,
+                            instance_id: ev.instance_id,
+                            event_id: ev.event_id,
+                            source_guid: ev.source_guid,
+                            target_guid: Some(ev.target_guid),
+                            players: Vec::new(),
+                        }),
+                )
                 .collect();
+            for gate in wow_map::take_pending_destructible_gates_destroyed_like_cpp() {
+                let _ = wow_world_instances::bg_runtime_destroy_destructible_go_like_cpp(
+                    gate.map_id,
+                    gate.instance_id,
+                    gate.go_entry,
+                    gate.attacker_player_guid,
+                );
+            }
             let mut completed_encounters = drain_pending_completed_dungeon_encounters_like_cpp();
             let mut ended_encounters = drain_pending_ended_dungeon_encounters_like_cpp();
             let mut started_encounters = drain_pending_started_dungeon_encounters_like_cpp();

@@ -104,6 +104,13 @@ pub async fn drain_outer_post_cast_signals_with_glyphs_like_cpp<H>(
     )
     .await;
 
+    // 1e. Deliver Wave P2.213 destructible building damage/repair/state-change packets,
+    // `sEventScripts` triggers, and SotA/IoC/Wintergrasp `DestroyGate` updates.
+    crate::destructible_building_live::drain_pending_destructible_building_events_like_cpp(
+        host,
+        player_guid,
+    );
+
     // 2. Drain `UnlockGuildVaultTab (173)` signals, re-queuing all unrelated Batch 6 signals.
     let signals = take_spell_batch6_signals_like_cpp(player_guid);
     if signals.is_empty() {

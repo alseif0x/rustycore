@@ -114,6 +114,16 @@ pub(super) async fn load_like_cpp(
         "ItemModifiedAppearance.db2",
         "item modified appearances"
     );
+    let destructible_model_data_store = load_db2_arc!(
+        wow_data::DestructibleModelDataStore,
+        d,
+        l,
+        "DestructibleModelData.db2",
+        "destructible model data"
+    );
+    wow_data::DestructibleModelDataStore::install_global_live_store_like_cpp(Some(
+        destructible_model_data_store,
+    ));
     use wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp as _;
     let (official_item_prices, custom_item_prices) =
         wow_database::MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new(Arc::clone(

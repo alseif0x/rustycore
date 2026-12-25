@@ -625,6 +625,8 @@ pub struct GameObject {
     pub(super) grid_unload_cleanup_before_delete_count: u32,
     pub(super) grid_unload_delete_requested: bool,
     pub(super) grid_unload_respawn_relocation_requested: bool,
+    /// Canonical C++ `m_goValue.Building` state for `GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING` (`33`).
+    pub(super) destructible_building_like_cpp: Option<GameObjectDestructibleBuildingStateLikeCpp>,
 }
 
 pub(super) fn pack_gameobject_local_rotation(rotation: [f32; 4]) -> i64 {

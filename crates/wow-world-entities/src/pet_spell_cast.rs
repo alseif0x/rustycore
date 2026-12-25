@@ -197,9 +197,10 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         }
         if pet_guid.is_creature() {
             let shared = self.hub.shared();
-            let _ = crate::charm_possess_runtime::execute_controlled_creature_spell_cast_from_core_like_cpp(
+            let _ = crate::charm_possess_runtime::execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
                 shared.core,
                 shared.catalogs.spell_store().map(AsRef::as_ref),
+                shared.catalogs.faction_template_store().map(AsRef::as_ref),
                 pet_guid,
                 spell_id,
                 requested_target,

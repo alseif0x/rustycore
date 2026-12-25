@@ -438,6 +438,17 @@ pub(crate) fn run_creature_movement_phase_on_store_like_cpp(
                         })
                 });
 
+            // C++ `CreatureGroup::CanLeaderStartMoving()` (`CreatureGroups.cpp:295-307`):
+            // pause a formation leader's idle/waypoint/random movement while any alive
+            // non-leader follower is still engaged or returning home.
+            if !crate::creature_formation_tick::can_formation_leader_start_moving_on_store_like_cpp(
+                store,
+                map_id,
+                instance_id,
+                guid,
+            ) {
+                continue;
+            }
             let Some(mut creature) =
                 store.phase_creature_movement_like_cpp(map_id, instance_id, guid)
             else {

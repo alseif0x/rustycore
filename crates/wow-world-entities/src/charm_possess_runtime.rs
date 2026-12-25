@@ -667,6 +667,29 @@ pub fn execute_controlled_creature_spell_cast_from_core_like_cpp(
     requested_target: ObjectGuid,
     client_cast_id: Option<ObjectGuid>,
 ) -> bool {
+    execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
+        core,
+        spell_store,
+        None,
+        creature_guid,
+        spell_id,
+        requested_target,
+        client_cast_id,
+    )
+}
+
+/// Same as [`execute_controlled_creature_spell_cast_from_core_like_cpp`], supplying
+/// `FactionTemplateStore` for friendly-faction checks on siege destructible buildings.
+#[allow(clippy::too_many_arguments)]
+pub fn execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
+    core: &SessionCore,
+    spell_store: Option<&wow_data::SpellStore>,
+    faction_templates: Option<&wow_data::progression_rewards::FactionTemplateStore>,
+    creature_guid: ObjectGuid,
+    spell_id: u32,
+    requested_target: ObjectGuid,
+    client_cast_id: Option<ObjectGuid>,
+) -> bool {
     if !creature_guid.is_creature() || spell_id == 0 {
         return false;
     }
@@ -684,6 +707,7 @@ pub fn execute_controlled_creature_spell_cast_from_core_like_cpp(
     };
 
     let mut death_transitions = CharmTransitionOutcomeLikeCpp::default();
+    let mut destructible_pkts = crate::destructible_siege::SiegeDestructiblePacketsLikeCpp::default();
     let packets: Vec<Vec<u8>> = {
         let Ok(mut guard) = manager.lock() else {
             return false;
@@ -837,6 +861,27 @@ pub fn execute_controlled_creature_spell_cast_from_core_like_cpp(
                         );
                     }
                 }
+                wow_data::spell::spell_effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE
+                | wow_data::spell::spell_effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR
+                | wow_data::spell::spell_effect_types::SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE =>
+                {
+                    if crate::destructible_siege::apply_siege_vehicle_destructible_effect_on_map_like_cpp(
+                        map,
+                        map_key.map_id as u16,
+                        map_key.instance_id,
+                        faction_templates,
+                        creature_guid,
+                        player_guid,
+                        target_guid,
+                        spell_id as i32,
+                        eff.effect,
+                        eff.effect_base_points,
+                        eff.effect_misc_value_1,
+                        &mut destructible_pkts,
+                    ) {
+                        hit_targets.push(target_guid);
+                    }
+                }
                 _ => {}
             }
         }
@@ -889,6 +934,13 @@ pub fn execute_controlled_creature_spell_cast_from_core_like_cpp(
     for raw in packets {
         core.send_raw_packet(&raw);
     }
+    crate::destructible_siege::deliver_siege_destructible_packets_from_core_like_cpp(
+        core,
+        map_key.map_id as u16,
+        map_key.instance_id,
+        player_guid,
+        &destructible_pkts,
+    );
     if !death_transitions.packets.is_empty() || !death_transitions.threat_clear_creatures.is_empty()
     {
         deliver_charm_transition_packets_from_core_like_cpp(core, &death_transitions);
