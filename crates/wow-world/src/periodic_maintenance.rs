@@ -14,11 +14,13 @@ use wow_persistence::{
     ArenaTeamPersistencePortLikeCpp, CalendarPersistenceOutcomeLikeCpp,
     CalendarPersistencePortLikeCpp, GuildAchievementPersistencePortLikeCpp,
     GuildPersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
+    SupportBugReportPersistencePortLikeCpp,
 };
 use wow_world_core::auction_expiry::PeriodicWorldTickHookLikeCpp;
 use wow_world_core::session::{
     SharedCanonicalMapManager, global_guild_achievement_registry_like_cpp,
 };
+use wow_world_core::support_mgr::global_support_mgr_like_cpp;
 use wow_world_instances::{
     PeriodicQuestResetScheduleLikeCpp, global_arena_team_registry_like_cpp,
     hydrate_arena_team_registry_from_port_like_cpp,
@@ -35,6 +37,24 @@ pub struct StartupSocialHydrationSummaryLikeCpp {
     pub arena_teams_loaded: usize,
     pub calendar_events_loaded: usize,
     pub calendar_invites_loaded: usize,
+    pub support_bugs_loaded: usize,
+    pub support_complaints_loaded: usize,
+    pub support_suggestions_loaded: usize,
+}
+
+/// Hydrate canonical `SupportMgr` bug/complaint/suggestion tickets at startup
+/// strictly outside any registry lock (`SupportMgr::Load*Tickets`, Wave P2.216).
+pub async fn hydrate_startup_support_tickets_like_cpp(
+    support_port: &dyn SupportBugReportPersistencePortLikeCpp,
+    realm_id: u16,
+) -> (usize, usize, usize) {
+    match support_port.load_all_support_tickets_like_cpp().await {
+        Ok(snap) => global_support_mgr_like_cpp().hydrate_from_snapshot_like_cpp(snap, realm_id),
+        Err(e) => {
+            warn!("Support ticket startup load skipped: {e}");
+            (0, 0, 0)
+        }
+    }
 }
 
 /// Hydrate canonical guilds, guild achievements, rated arena teams, and calendar state
@@ -49,6 +69,33 @@ pub async fn hydrate_startup_social_state_like_cpp(
         &wow_social::calendar::CalendarRegistryLikeCpp,
         &dyn CalendarPersistencePortLikeCpp,
     )>,
+    realm_id: u16,
+) -> StartupSocialHydrationSummaryLikeCpp {
+    hydrate_startup_social_state_with_support_like_cpp(
+        guild_registry,
+        guild_port,
+        guild_achievement_port,
+        arena_port,
+        calendar,
+        None,
+        realm_id,
+    )
+    .await
+}
+
+/// Same as [`hydrate_startup_social_state_like_cpp`], additionally hydrating live
+/// `SupportMgr` bug/complaint/suggestion tickets from `support_port`.
+#[allow(clippy::too_many_arguments)]
+pub async fn hydrate_startup_social_state_with_support_like_cpp(
+    guild_registry: &wow_social::guild::GuildRegistry,
+    guild_port: &dyn GuildPersistencePortLikeCpp,
+    guild_achievement_port: &dyn GuildAchievementPersistencePortLikeCpp,
+    arena_port: &dyn ArenaTeamPersistencePortLikeCpp,
+    calendar: Option<(
+        &wow_social::calendar::CalendarRegistryLikeCpp,
+        &dyn CalendarPersistencePortLikeCpp,
+    )>,
+    support_port: Option<&dyn SupportBugReportPersistencePortLikeCpp>,
     realm_id: u16,
 ) -> StartupSocialHydrationSummaryLikeCpp {
     let mut summary = StartupSocialHydrationSummaryLikeCpp::default();
@@ -101,6 +148,13 @@ pub async fn hydrate_startup_social_state_like_cpp(
             }
             Err(e) => warn!("Calendar startup load skipped: {e}"),
         }
+    }
+    if let Some(port) = support_port {
+        let (bugs, complaints, suggestions) =
+            hydrate_startup_support_tickets_like_cpp(port, realm_id).await;
+        summary.support_bugs_loaded = bugs;
+        summary.support_complaints_loaded = complaints;
+        summary.support_suggestions_loaded = suggestions;
     }
     summary
 }
