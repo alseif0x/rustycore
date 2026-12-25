@@ -6,6 +6,7 @@
 //! C++ `ObjectMgr::LoadPointsOfInterest` data model.
 
 use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
 
 use wow_constants::shared::Locale;
 use wow_core::Position;
@@ -179,7 +180,65 @@ impl PointOfInterestLocaleStoreLikeCpp {
     }
 }
 
-fn locale_from_name_like_cpp(name: &str) -> Option<Locale> {
+/// Combined startup Points of Interest + locale catalog mirroring
+/// `ObjectMgr::_pointsOfInterestStore` and `_pointOfInterestLocaleStore`.
+#[derive(Debug, Default, Clone)]
+pub struct PointOfInterestCatalogLikeCpp {
+    pub points: PointOfInterestStoreLikeCpp,
+    pub locales: PointOfInterestLocaleStoreLikeCpp,
+}
+
+impl PointOfInterestCatalogLikeCpp {
+    /// Resolve `PointOfInterest` and its localized name matching
+    /// `PlayerMenu::SendPointOfInterest` (`GossipDef.cpp:315-340`).
+    #[must_use]
+    pub fn resolve_localized_poi_like_cpp(
+        &self,
+        id: u32,
+        locale_name: &str,
+    ) -> Option<(&PointOfInterestLikeCpp, String)> {
+        let poi = self.points.get_point_of_interest_like_cpp(id)?;
+        let mut name = poi.name.clone();
+        if let Some(locale) = locale_from_name_like_cpp(locale_name)
+            && locale != Locale::EnUS
+            && let Some(locale_data) = self.locales.get_point_of_interest_locale_like_cpp(id)
+            && let Some(localized) = locale_data.name_like_cpp(locale)
+            && !localized.is_empty()
+        {
+            name = localized.to_owned();
+        }
+        Some((poi, name))
+    }
+}
+
+static GLOBAL_POI_CATALOG_LIKE_CPP: RwLock<Option<Arc<PointOfInterestCatalogLikeCpp>>> =
+    RwLock::new(None);
+
+/// Publish the startup-loaded `points_of_interest` + `points_of_interest_locale`
+/// catalog for session gossip POI delivery (`GossipDef.cpp:317, 330`).
+pub fn install_global_poi_catalog_like_cpp(catalog: Arc<PointOfInterestCatalogLikeCpp>) {
+    if let Ok(mut slot) = GLOBAL_POI_CATALOG_LIKE_CPP.write() {
+        *slot = Some(catalog);
+    }
+}
+
+/// Read the startup-published `PointOfInterestCatalogLikeCpp`, if installed.
+#[must_use]
+pub fn global_poi_catalog_like_cpp() -> Option<Arc<PointOfInterestCatalogLikeCpp>> {
+    GLOBAL_POI_CATALOG_LIKE_CPP
+        .read()
+        .ok()
+        .and_then(|slot| slot.clone())
+}
+
+/// Clear the global POI catalog (test isolation helper).
+pub fn clear_global_poi_catalog_for_tests_like_cpp() {
+    if let Ok(mut slot) = GLOBAL_POI_CATALOG_LIKE_CPP.write() {
+        *slot = None;
+    }
+}
+
+pub fn locale_from_name_like_cpp(name: &str) -> Option<Locale> {
     match name {
         "enUS" => Some(Locale::EnUS),
         "koKR" => Some(Locale::KoKR),

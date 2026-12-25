@@ -649,7 +649,8 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             return;
         }
     };
-    let (option_npc, _action_menu_id) = (opt.option_npc, opt.action_menu_id);
+    let (option_npc, action_menu_id) = (opt.option_npc, opt.action_menu_id);
+    let aux = crate::gossip_options::player_gossip_option_aux_like_cpp(host, opt.gossip_option_id);
 
     if host.player_interaction_source_guid_like_cpp() != Some(select.gossip_unit) {
         warn!(
@@ -735,6 +736,35 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             option_npc,
             "GossipSelectOption rejected: GameObject option is not C++ OptionNpc::None"
         );
+        return;
+    }
+
+    // C++ `Player::OnGossipSelect` (`Player.cpp:13690-13705`):
+    // 1. BoxMoney affordability gate -> BuyFailed(NotEnoughtMoney) + GossipComplete.
+    // 2. ActionPoiID -> SendPointOfInterest (`SMSG_GOSSIP_POI` on CONNECTION_TYPE_REALM).
+    // 3. ActionMenuID -> PrepareGossipMenu + SendPreparedGossip (multi-level sub-menus).
+    if !crate::gossip_poi::check_gossip_box_money_affordability_like_cpp(host, aux.box_money) {
+        return;
+    }
+    if aux.action_poi_id != 0 {
+        crate::gossip_poi::send_gossip_point_of_interest_like_cpp(host, aux.action_poi_id);
+    }
+    if action_menu_id != 0 {
+        let (entry, npc_flags) = canonical_creature_access
+            .as_ref()
+            .map(|access| (access.entry, access.npc_flags))
+            .unwrap_or((0, 0));
+        crate::gossip_poi::traverse_gossip_action_menu_like_cpp(
+            host,
+            npc_guid,
+            entry,
+            npc_flags,
+            action_menu_id,
+        )
+        .await;
+    }
+
+    if option_npc == 0 {
         return;
     }
     info!(
@@ -837,11 +867,12 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             // Stable Master
             host.send_packet(&NpcInteractionOpenResult::new(npc_guid, 22));
         }
-        _ => {
-            info!(
-                "GossipSelectOption: unhandled OptionNpc={} — ignored",
-                option_npc
-            );
+        other => {
+            if !crate::gossip_poi::handle_extended_gossip_option_npc_like_cpp(
+                host, npc_guid, other,
+            ) {
+                info!("GossipSelectOption: unhandled OptionNpc={} — ignored", other);
+            }
         }
     }
 }

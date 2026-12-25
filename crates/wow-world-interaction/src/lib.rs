@@ -11,6 +11,6 @@ pub use npc_handlers::{
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use state::VendorBuyItemTestOverrideLikeCpp;
-pub use state::{InteractionState, VendorItemCount};
+pub use state::{GossipOptionAuxLikeCpp, InteractionState, VendorItemCount};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use test_support::SupportFeatureTestFixtureLikeCpp;

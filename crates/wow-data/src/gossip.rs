@@ -10,7 +10,11 @@ use std::collections::HashMap;
 use wow_constants::ConditionSourceType;
 use wow_constants::shared::Locale;
 
-use crate::{ConditionEntriesByTypeStore, ConditionId, ConditionsReference};
+use crate::{
+    ConditionEntriesByTypeStore, ConditionId, ConditionsReference, PointOfInterestCatalogLikeCpp,
+    PointOfInterestLikeCpp, PointOfInterestLocaleLikeCpp, PointOfInterestLocaleStoreLikeCpp,
+    PointOfInterestStoreLikeCpp,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GossipMenuRowLikeCpp {
@@ -89,6 +93,8 @@ pub struct GossipStore {
     items_by_menu_id: HashMap<u32, Vec<GossipMenuItem>>,
     locales_by_menu_option: HashMap<(u32, u32), GossipMenuItemsLocaleLikeCpp>,
     addons_by_menu_id: HashMap<u32, GossipMenuAddonLikeCpp>,
+    points_of_interest: PointOfInterestStoreLikeCpp,
+    points_of_interest_locales: PointOfInterestLocaleStoreLikeCpp,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -98,6 +104,8 @@ pub struct GossipLoadReport {
     pub locale_rows_seen: usize,
     pub locale_entries: usize,
     pub addon_rows: usize,
+    pub point_of_interest_rows: usize,
+    pub point_of_interest_locale_rows: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -231,6 +239,47 @@ impl GossipStore {
     /// C++ `ObjectMgr::GetGossipMenuAddon`.
     pub fn menu_addon_like_cpp(&self, menu_id: u32) -> Option<&GossipMenuAddonLikeCpp> {
         self.addons_by_menu_id.get(&menu_id)
+    }
+
+    pub fn set_points_of_interest_like_cpp(
+        &mut self,
+        points: PointOfInterestStoreLikeCpp,
+        locales: PointOfInterestLocaleStoreLikeCpp,
+    ) {
+        self.points_of_interest = points;
+        self.points_of_interest_locales = locales;
+    }
+
+    /// C++ `ObjectMgr::GetPointOfInterest`.
+    pub fn point_of_interest_like_cpp(&self, id: u32) -> Option<&PointOfInterestLikeCpp> {
+        self.points_of_interest.get_point_of_interest_like_cpp(id)
+    }
+
+    /// C++ `ObjectMgr::GetPointOfInterestLocale`.
+    pub fn point_of_interest_locale_like_cpp(
+        &self,
+        id: u32,
+    ) -> Option<&PointOfInterestLocaleLikeCpp> {
+        self.points_of_interest_locales
+            .get_point_of_interest_locale_like_cpp(id)
+    }
+
+    #[must_use]
+    pub fn point_of_interest_catalog_like_cpp(&self) -> PointOfInterestCatalogLikeCpp {
+        PointOfInterestCatalogLikeCpp {
+            points: self.points_of_interest.clone(),
+            locales: self.points_of_interest_locales.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn point_of_interest_count(&self) -> usize {
+        self.points_of_interest.len()
+    }
+
+    #[must_use]
+    pub fn point_of_interest_locale_count(&self) -> usize {
+        self.points_of_interest_locales.len()
     }
 
     /// C++ `ConditionMgr::addToGossipMenus`.
@@ -539,6 +588,8 @@ mod tests {
                 locale_rows_seen: 2,
                 locale_entries: 1,
                 addon_rows: 2,
+                point_of_interest_rows: 0,
+                point_of_interest_locale_rows: 0,
             }
         );
         assert_eq!(gossip.menu_row_count(), 2);

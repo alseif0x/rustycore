@@ -15,6 +15,15 @@ pub struct VendorItemCount {
     pub last_increment_time: u64,
 }
 
+/// Auxiliary C++ `GossipMenuItem` fields (`ActionPoiID`, `BoxMoney`,
+/// `GossipNpcOptionID`) kept alongside the session's active gossip options.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GossipOptionAuxLikeCpp {
+    pub action_poi_id: u32,
+    pub box_money: u32,
+    pub gossip_npc_option_id: Option<i32>,
+}
+
 #[cfg(any(test, feature = "test-fixtures"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VendorBuyItemTestOverrideLikeCpp {
@@ -57,6 +66,9 @@ pub struct InteractionState {
     /// Stored when SMSG_GOSSIP_MESSAGE is sent, used when CMSG_GOSSIP_SELECT_OPTION arrives.
     #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) gossip_options: Vec<PlayerGossipOptionLikeCpp>,
+    /// Auxiliary metadata (`ActionPoiID`, `BoxMoney`, `GossipNpcOptionID`) keyed by
+    /// `gossip_option_id`, replaced/cleared atomically alongside the active gossip menu.
+    pub(crate) gossip_option_aux_like_cpp: HashMap<i32, GossipOptionAuxLikeCpp>,
 }
 
 impl InteractionState {
@@ -71,7 +83,28 @@ impl InteractionState {
             player_interaction_data_like_cpp: PlayerInteractionDataLikeCpp::default(),
             #[cfg(any(test, feature = "test-fixtures"))]
             gossip_options: Vec::new(),
+            gossip_option_aux_like_cpp: HashMap::new(),
         }
+    }
+
+    pub fn clear_gossip_option_aux_like_cpp(&mut self) {
+        self.gossip_option_aux_like_cpp.clear();
+    }
+
+    pub fn replace_gossip_option_aux_like_cpp(
+        &mut self,
+        aux: impl IntoIterator<Item = (i32, GossipOptionAuxLikeCpp)>,
+    ) {
+        self.gossip_option_aux_like_cpp.clear();
+        self.gossip_option_aux_like_cpp.extend(aux);
+    }
+
+    #[must_use]
+    pub fn gossip_option_aux_like_cpp(&self, gossip_option_id: i32) -> GossipOptionAuxLikeCpp {
+        self.gossip_option_aux_like_cpp
+            .get(&gossip_option_id)
+            .copied()
+            .unwrap_or_default()
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

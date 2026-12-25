@@ -221,6 +221,52 @@ impl ServerPacket for GossipComplete {
     }
 }
 
+// ── SMSG_GOSSIP_POI (0x2798, CONNECTION_TYPE_REALM) ─────────────────
+
+/// Server gossip Point of Interest minimap marker (city guard directions).
+///
+/// C++ source of truth:
+/// - `Server/Packets/NPCPackets.h::GossipPOI` (`NPCPackets.h:214-228`)
+/// - `Server/Packets/NPCPackets.cpp::GossipPOI::Write` (`NPCPackets.cpp:219-232`)
+/// - `Server/Protocol/Opcodes.cpp:1500` (`CONNECTION_TYPE_REALM`)
+#[derive(Debug, Clone, PartialEq)]
+pub struct GossipPoi {
+    pub id: i32,
+    pub flags: u32,
+    pub pos_x: f32,
+    pub pos_y: f32,
+    pub pos_z: f32,
+    pub icon: i32,
+    pub importance: i32,
+    pub wmo_group_id: i32,
+    pub name: String,
+}
+
+impl ServerPacket for GossipPoi {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GossipPoi;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        // 6-bit length field caps the encoded name at 63 UTF-8 bytes.
+        let mut max_len = self.name.len().min(63);
+        while max_len > 0 && !self.name.is_char_boundary(max_len) {
+            max_len -= 1;
+        }
+        let encoded_name = &self.name[..max_len];
+
+        pkt.write_int32(self.id);
+        pkt.write_uint32(self.flags);
+        pkt.write_float(self.pos_x);
+        pkt.write_float(self.pos_y);
+        pkt.write_float(self.pos_z);
+        pkt.write_int32(self.icon);
+        pkt.write_int32(self.importance);
+        pkt.write_int32(self.wmo_group_id);
+        pkt.write_bits(encoded_name.len() as u32, 6);
+        pkt.flush_bits();
+        pkt.write_string(encoded_name);
+    }
+}
+
 // ── CMSG_QUERY_NPC_TEXT (0x3272) ────────────────────────────────────
 
 /// Client requests NPC text for a gossip window.
@@ -373,6 +419,40 @@ mod tests {
         let bytes = pkt.to_bytes();
         // opcode(2) + bit(1 byte flushed)
         assert_eq!(bytes.len(), 3);
+    }
+
+    #[test]
+    fn gossip_poi_writes_cpp_343_xyz_and_6bit_name() {
+        let poi = GossipPoi {
+            id: 42,
+            flags: 99,
+            pos_x: -8812.5,
+            pos_y: 659.25,
+            pos_z: 95.5,
+            icon: 7,
+            importance: 1,
+            wmo_group_id: -1,
+            name: "Stormwind Auction House".to_owned(),
+        };
+        let bytes = poi.to_bytes();
+        assert_eq!(
+            &bytes[..2],
+            &(ServerOpcodes::GossipPoi as u16).to_le_bytes()
+        );
+        let mut pkt = WorldPacket::from_bytes(&bytes);
+        pkt.skip_opcode();
+        assert_eq!(pkt.read_int32().unwrap(), 42);
+        assert_eq!(pkt.read_uint32().unwrap(), 99);
+        assert_eq!(pkt.read_float().unwrap(), -8812.5);
+        assert_eq!(pkt.read_float().unwrap(), 659.25);
+        assert_eq!(pkt.read_float().unwrap(), 95.5);
+        assert_eq!(pkt.read_int32().unwrap(), 7);
+        assert_eq!(pkt.read_int32().unwrap(), 1);
+        assert_eq!(pkt.read_int32().unwrap(), -1);
+        let len = pkt.read_bits(6).unwrap() as usize;
+        assert_eq!(len, "Stormwind Auction House".len());
+        assert_eq!(pkt.read_string(len).unwrap(), "Stormwind Auction House");
+        assert_eq!(pkt.remaining(), 0);
     }
 
     #[test]

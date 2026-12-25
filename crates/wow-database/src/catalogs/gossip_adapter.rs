@@ -10,7 +10,8 @@ use wow_persistence::{
     GossipMenuOptionCatalogRowLikeCpp, GossipMenuOptionLocalePersistenceRowLikeCpp,
     GossipMenuPersistenceRowLikeCpp, GossipNpcTextCatalogRequestLikeCpp,
     GossipStartupCatalogLoadOutcomeLikeCpp, GossipStartupCatalogPersistencePortLikeCpp,
-    PersistenceFutureLikeCpp,
+    PersistenceFutureLikeCpp, PointOfInterestLocalePersistenceRowLikeCpp,
+    PointOfInterestPersistenceRowLikeCpp,
 };
 
 use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
@@ -68,6 +69,32 @@ fn map_addon_row_like_cpp(
     Ok(GossipMenuAddonPersistenceRowLikeCpp {
         menu_id: row.get_like_cpp(0, "gossip_menu_addon.MenuID")?,
         friendship_faction_id: row.get_like_cpp(1, "gossip_menu_addon.FriendshipFactionID")?,
+    })
+}
+
+fn map_poi_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PointOfInterestPersistenceRowLikeCpp> {
+    Ok(PointOfInterestPersistenceRowLikeCpp {
+        id: row.get_like_cpp(0, "points_of_interest.ID")?,
+        position_x: row.get_like_cpp(1, "points_of_interest.PositionX")?,
+        position_y: row.get_like_cpp(2, "points_of_interest.PositionY")?,
+        position_z: row.get_like_cpp(3, "points_of_interest.PositionZ")?,
+        icon: row.get_like_cpp(4, "points_of_interest.Icon")?,
+        flags: row.get_like_cpp(5, "points_of_interest.Flags")?,
+        importance: row.get_like_cpp(6, "points_of_interest.Importance")?,
+        name: row.get_string_like_cpp(7, "points_of_interest.Name")?,
+        wmo_group_id: row.get_like_cpp(8, "points_of_interest.WMOGroupID")?,
+    })
+}
+
+fn map_poi_locale_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PointOfInterestLocalePersistenceRowLikeCpp> {
+    Ok(PointOfInterestLocalePersistenceRowLikeCpp {
+        id: row.get_like_cpp(0, "points_of_interest_locale.ID")?,
+        locale: row.get_string_like_cpp(1, "points_of_interest_locale.locale")?,
+        name: row.get_string_like_cpp(2, "points_of_interest_locale.Name")?,
     })
 }
 
@@ -191,6 +218,44 @@ impl GossipStartupCatalogPersistencePortLikeCpp for MariaDbGossipCatalogPersiste
                     WorldStatements::SEL_GOSSIP_MENU_ADDON,
                     "gossip_menu_addon",
                     map_addon_row_like_cpp,
+                )
+                .await,
+            )
+        })
+    }
+
+    fn load_points_of_interest_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        GossipStartupCatalogLoadOutcomeLikeCpp<PointOfInterestPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async move {
+            classify_startup_rows_like_cpp(
+                query_startup_rows_like_cpp(
+                    &self.world_db,
+                    WorldStatements::SEL_POINTS_OF_INTEREST,
+                    "points_of_interest",
+                    map_poi_row_like_cpp,
+                )
+                .await,
+            )
+        })
+    }
+
+    fn load_points_of_interest_locale_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        GossipStartupCatalogLoadOutcomeLikeCpp<PointOfInterestLocalePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async move {
+            classify_startup_rows_like_cpp(
+                query_startup_rows_like_cpp(
+                    &self.world_db,
+                    WorldStatements::SEL_POINTS_OF_INTEREST_LOCALES,
+                    "points_of_interest_locale",
+                    map_poi_locale_row_like_cpp,
                 )
                 .await,
             )
