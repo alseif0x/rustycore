@@ -103,6 +103,42 @@ impl CharacterHandlerCxLikeCpp<'_> {
                 );
                 self.hub.remove_legit_character(&pkt.guid);
 
+                // Clean up guild petitions owned by or signed by the deleted character
+                // (`PetitionMgr::RemovePetitionsByOwner` / `RemoveSignaturesBySigner`,
+                // `PetitionMgr.cpp:142-175`).
+                let guild_registry = self.hub.shared().core.directory.guild_registry.clone();
+                let guild_port = self.hub.shared().core.directory.guild_persistence.clone();
+                if let Some(guilds) = guild_registry.as_ref() {
+                    let _ = guilds.remove_petitions_by_owner(&pkt.guid);
+                    let affected = guilds.remove_signatures_by_signer(&pkt.guid);
+                    for (petition_guid, owner_guid) in affected {
+                        if let Some(petition) = guilds.get_petition(&petition_guid) {
+                            use wow_packet::ServerPacket;
+                            let query_pkt = wow_packet::packets::guild::QueryPetitionFoundResponse {
+                                petition_id: petition.petition_id() as u32,
+                                petitioner: petition.owner_guid,
+                                min_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
+                                    as i32,
+                                max_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
+                                    as i32,
+                                title: petition.title,
+                                body_text: String::new(),
+                                static_type: 0,
+                            };
+                            wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+                                self.hub.shared().core,
+                                &[owner_guid],
+                                &query_pkt.to_bytes(),
+                            );
+                        }
+                    }
+                }
+                if let Some(port) = guild_port {
+                    let char_low = pkt.guid.counter() as u64;
+                    let _ = port.delete_petitions_by_owner_like_cpp(char_low).await;
+                    let _ = port.delete_signatures_by_signer_like_cpp(char_low).await;
+                }
+
                 // Update realmcharacters count in login DB
                 CharDeleteStepLikeCpp::RefreshRealmCharacters
             }

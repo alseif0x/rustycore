@@ -184,6 +184,73 @@ pub struct GuildCreatePersistRequestLikeCpp {
     pub ranks: Vec<GuildRankPersistRowLikeCpp>,
 }
 
+/// Hydrated row from `petition LEFT JOIN characters`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedPetitionRowLikeCpp {
+    pub petition_guid_low: u64,
+    pub owner_guid_low: u64,
+    pub owner_account_id: u32,
+    pub owner_race: u8,
+    pub name: String,
+}
+
+/// Hydrated row from `petition_sign LEFT JOIN characters`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedPetitionSignatureRowLikeCpp {
+    pub petition_guid_low: u64,
+    pub owner_guid_low: u64,
+    pub player_guid_low: u64,
+    pub player_account_id: u32,
+    pub name: String,
+    pub level: u8,
+    pub race_id: u8,
+    pub class_id: u8,
+    pub gender: u8,
+    pub zone_id: u32,
+    pub logout_time: u64,
+}
+
+/// Complete startup snapshot from `PetitionMgr::LoadPetitions` + `LoadSignatures`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LoadedPetitionSnapshotLikeCpp {
+    pub petitions: Vec<LoadedPetitionRowLikeCpp>,
+    pub signatures: Vec<LoadedPetitionSignatureRowLikeCpp>,
+}
+
+/// Atomic guild charter purchase payload (`HandlePetitionBuy`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuyGuildPetitionPersistRequestLikeCpp {
+    pub owner_guid_low: u64,
+    pub petition_guid_low: u64,
+    pub item_entry: u32,
+    pub bag_db_guid: u64,
+    pub slot: u8,
+    pub new_money: u64,
+    pub name: String,
+    pub stale_petition_guids_low: Vec<u64>,
+}
+
+/// Atomic guild charter turn-in payload (`HandleTurnInPetition`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnInGuildPetitionPersistRequestLikeCpp {
+    pub petition_guid_low: u64,
+    pub guild_create: GuildCreatePersistRequestLikeCpp,
+    pub signers: Vec<(u64, u8, Option<GuildEventLogPersistRowLikeCpp>)>,
+}
+
+/// Atomic Tabard Designer emblem + 10g cost payload (`Guild::HandleSetEmblem`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SaveGuildEmblemPersistRequestLikeCpp {
+    pub guild_id: u64,
+    pub player_guid_low: u64,
+    pub new_money: u64,
+    pub style: i32,
+    pub color: i32,
+    pub border_style: i32,
+    pub border_color: i32,
+    pub background_color: i32,
+}
+
 /// Classified transactional outcome for Guild mutations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GuildPersistenceOutcomeLikeCpp {
@@ -337,4 +404,81 @@ pub trait GuildPersistencePortLikeCpp: Send + Sync {
     fn reset_guild_member_withdrawals_like_cpp(
         &self,
     ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp>;
+
+    /// Load all persisted guild petitions and signatures (`PetitionMgr::LoadPetitions` + `LoadSignatures`).
+    fn load_all_petitions_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedPetitionSnapshotLikeCpp, String>> {
+        Box::pin(async { Ok(LoadedPetitionSnapshotLikeCpp::default()) })
+    }
+
+    /// Atomically persist charter purchase (`UPD_CHAR_MONEY` + `INS_ITEM_INSTANCE` +
+    /// `REP_CHAR_INVENTORY_ITEM` + stale cleanup + `INS_PETITION`).
+    fn buy_guild_petition_like_cpp(
+        &self,
+        _request: BuyGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Delete one petition and all its signatures (`PetitionMgr::RemovePetition`).
+    fn delete_petition_by_guid_like_cpp(
+        &self,
+        _petition_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Delete all petitions and signatures owned by `owner_guid_low` (`PetitionMgr::RemovePetitionsByOwner`).
+    fn delete_petitions_by_owner_like_cpp(
+        &self,
+        _owner_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Insert one petition signature (`Petition::AddSignature`).
+    fn insert_petition_signature_like_cpp(
+        &self,
+        _owner_guid_low: u64,
+        _petition_guid_low: u64,
+        _signer_guid_low: u64,
+        _signer_account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Delete all petition signatures cast by `signer_guid_low` (`PetitionMgr::RemoveSignaturesBySigner`).
+    fn delete_signatures_by_signer_like_cpp(
+        &self,
+        _signer_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Rename one persisted petition (`Petition::UpdateName`).
+    fn update_petition_name_like_cpp(
+        &self,
+        _petition_guid_low: u64,
+        _new_name: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Atomically commit guild creation, initial signer memberships, charter item deletion,
+    /// and petition/signature removal (`HandleTurnInPetition`).
+    fn turn_in_guild_petition_like_cpp(
+        &self,
+        _request: TurnInGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Atomically commit `UPD_CHAR_MONEY` and `UPD_GUILD_EMBLEM_INFO` (`Guild::HandleSetEmblem`).
+    fn save_guild_emblem_with_money_like_cpp(
+        &self,
+        _request: SaveGuildEmblemPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
 }

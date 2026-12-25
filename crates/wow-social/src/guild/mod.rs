@@ -398,9 +398,28 @@ impl GuildRegistry {
         self.guilds.insert(guild.id, guild);
     }
 
+    /// Reserve the next monotonic guild id without mutating registry indexes yet
+    /// (used for COMMIT-fenced guild creation on petition turn-in).
+    #[must_use]
+    pub fn allocate_guild_id_like_cpp(&self) -> GuildId {
+        self.next_guild_id.fetch_add(1, Ordering::AcqRel).max(1)
+    }
+
     /// Create a new guild with C++ 3.4.3 default ranks (`Guild::Create`).
     pub fn create_guild(
         &self,
+        name: &str,
+        leader: GuildMemberSeed,
+        created_date: u64,
+    ) -> Result<Guild, GuildOpError> {
+        let guild_id = self.allocate_guild_id_like_cpp();
+        self.create_guild_with_id_like_cpp(guild_id, name, leader, created_date)
+    }
+
+    /// Create a new guild using a pre-allocated `guild_id` after COMMIT succeeds.
+    pub fn create_guild_with_id_like_cpp(
+        &self,
+        guild_id: GuildId,
         name: &str,
         leader: GuildMemberSeed,
         created_date: u64,
@@ -428,7 +447,8 @@ impl GuildRegistry {
                 trimmed,
             ));
         }
-        let guild_id = self.next_guild_id.fetch_add(1, Ordering::AcqRel).max(1);
+        self.next_guild_id
+            .fetch_max(guild_id.saturating_add(1), Ordering::AcqRel);
         let guild =
             Guild::new_with_default_ranks(guild_id, trimmed.to_owned(), leader, created_date);
         self.name_index.insert(lower, guild_id);

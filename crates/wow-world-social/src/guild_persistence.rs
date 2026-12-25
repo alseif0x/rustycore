@@ -13,13 +13,14 @@ use wow_core::ObjectGuid;
 use wow_persistence::{
     GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
     GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
-    LoadedGuildSnapshotLikeCpp,
+    LoadedGuildSnapshotLikeCpp, LoadedPetitionSnapshotLikeCpp,
 };
 use wow_social::guild::{
     GUILD_BANK_MAX_SLOTS_LIKE_CPP, GUILD_BANK_MAX_TABS, GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP, Guild,
     GuildBankEventLogTypeLikeCpp, GuildBankLogEntryLikeCpp, GuildBankSlotItemLikeCpp,
     GuildBankTabLikeCpp, GuildBankTabRight, GuildEmblemInfo, GuildEventLogEntry,
-    GuildEventLogType, GuildMember, GuildRankInfo, GuildRegistry, member_flags,
+    GuildEventLogType, GuildMember, GuildMemberSeed, GuildPetition, GuildRankInfo, GuildRegistry,
+    member_flags,
 };
 
 use crate::guild_handlers::GuildHandlerCxLikeCpp;
@@ -261,6 +262,58 @@ pub fn hydrate_guild_registry_from_snapshot_like_cpp(
     loaded
 }
 
+/// Hydrates active guild charter petitions and signatures into `GuildRegistry`
+/// from a startup MariaDB snapshot (`PetitionMgr::LoadPetitions` + `LoadSignatures`).
+#[must_use]
+pub fn hydrate_guild_petitions_from_snapshot_like_cpp(
+    registry: &GuildRegistry,
+    snapshot: LoadedPetitionSnapshotLikeCpp,
+    realm_id: u16,
+) -> (usize, usize) {
+    let mut sigs_by_petition: HashMap<u64, Vec<(u32, ObjectGuid, GuildMemberSeed)>> =
+        HashMap::new();
+    let mut sig_count = 0usize;
+    for sig in snapshot.signatures {
+        let signer_guid = ObjectGuid::create_player(realm_id, sig.player_guid_low as i64);
+        let seed = GuildMemberSeed {
+            guid: signer_guid,
+            account_id: sig.player_account_id,
+            name: sig.name,
+            level: sig.level.max(1),
+            class_id: sig.class_id,
+            race_id: sig.race_id,
+            gender: sig.gender,
+            area_id: sig.zone_id,
+            online: false,
+            now_unix: sig.logout_time,
+        };
+        sigs_by_petition
+            .entry(sig.petition_guid_low)
+            .or_default()
+            .push((sig.player_account_id, signer_guid, seed));
+    }
+
+    let mut petitions_loaded = 0usize;
+    for row in snapshot.petitions {
+        let item_guid = ObjectGuid::create_item(realm_id, row.petition_guid_low as i64);
+        let owner_guid = ObjectGuid::create_player(realm_id, row.owner_guid_low as i64);
+        let signatures = sigs_by_petition
+            .remove(&row.petition_guid_low)
+            .unwrap_or_default();
+        sig_count = sig_count.saturating_add(signatures.len());
+        registry.hydrate_petition_like_cpp(GuildPetition {
+            item_guid,
+            owner_guid,
+            owner_account_id: row.owner_account_id,
+            owner_race: row.owner_race,
+            title: row.name,
+            signatures,
+        });
+        petitions_loaded = petitions_loaded.saturating_add(1);
+    }
+    (petitions_loaded, sig_count)
+}
+
 /// Convert a [`GuildRankInfo`] into its persistence payload.
 #[must_use]
 pub fn guild_rank_persist_row_like_cpp(rank: &GuildRankInfo) -> GuildRankPersistRowLikeCpp {
@@ -470,22 +523,6 @@ impl GuildHandlerCxLikeCpp<'_> {
         if let Some(port) = self.guild_persistence_port() {
             let outcome = port.update_rank_permissions_like_cpp(guild_id, rank).await;
             log_outcome("update_rank_permissions", guild_id, outcome);
-        }
-    }
-
-    pub(crate) async fn persist_emblem(&self, guild_id: u64, emblem: GuildEmblemInfo) {
-        if let Some(port) = self.guild_persistence_port() {
-            let outcome = port
-                .update_emblem_like_cpp(
-                    guild_id,
-                    emblem.style as i32,
-                    emblem.color as i32,
-                    emblem.border_style as i32,
-                    emblem.border_color as i32,
-                    emblem.background_color as i32,
-                )
-                .await;
-            log_outcome("update_emblem", guild_id, outcome);
         }
     }
 }

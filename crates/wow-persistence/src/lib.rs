@@ -69,12 +69,15 @@ pub use calendar::{
     LoadedCalendarSnapshotLikeCpp,
 };
 pub use guild::{
-    GuildBankEventLogPersistRowLikeCpp, GuildCreatePersistRequestLikeCpp,
-    GuildEventLogPersistRowLikeCpp, GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp,
-    GuildRankPersistRowLikeCpp, LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
+    BuyGuildPetitionPersistRequestLikeCpp, GuildBankEventLogPersistRowLikeCpp,
+    GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
+    GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
+    LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
     LoadedGuildBankRightRowLikeCpp, LoadedGuildBankTabRowLikeCpp, LoadedGuildEventLogRowLikeCpp,
     LoadedGuildMemberRowLikeCpp, LoadedGuildMemberWithdrawRowLikeCpp, LoadedGuildRankRowLikeCpp,
-    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp,
+    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp, LoadedPetitionRowLikeCpp,
+    LoadedPetitionSignatureRowLikeCpp, LoadedPetitionSnapshotLikeCpp,
+    SaveGuildEmblemPersistRequestLikeCpp, TurnInGuildPetitionPersistRequestLikeCpp,
 };
 pub use mail::{
     MailCreatedItemInstanceLikeCpp, MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp,

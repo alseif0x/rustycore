@@ -701,7 +701,8 @@ where
     Box::pin(async move {
         session
             .trade_handler_cx_like_cpp(catalogs)
-            .handle_sign_petition(pkt);
+            .handle_sign_petition(pkt)
+            .await;
     })
 }
 

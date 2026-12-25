@@ -134,6 +134,9 @@ pub enum GuildEventLogType {
     LeaveGuild = 6,
 }
 
+/// C++ `EMBLEM_PRICE = 10 * GOLD` (`Guild.h:84`, 100,000 copper).
+pub const GUILD_EMBLEM_COST_COPPER_LIKE_CPP: u64 = 100_000;
+
 /// C++ `GuildEmblemError` (`Guild.h:200-208`).
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

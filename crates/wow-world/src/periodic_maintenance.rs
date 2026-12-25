@@ -30,6 +30,8 @@ use wow_world_instances::{
 pub struct StartupSocialHydrationSummaryLikeCpp {
     pub guilds_loaded: usize,
     pub guild_achievements_loaded: usize,
+    pub petitions_loaded: usize,
+    pub petition_signatures_loaded: usize,
     pub arena_teams_loaded: usize,
     pub calendar_events_loaded: usize,
     pub calendar_invites_loaded: usize,
@@ -60,6 +62,19 @@ pub async fn hydrate_startup_social_state_like_cpp(
         summary.guild_achievements_loaded = global_guild_achievement_registry_like_cpp()
             .hydrate_guilds_from_port_like_cpp(&guild_ids, realm_id, guild_achievement_port)
             .await;
+    }
+    match guild_port.load_all_petitions_like_cpp().await {
+        Ok(snap) => {
+            let (petitions_loaded, petition_signatures_loaded) =
+                wow_world_social::hydrate_guild_petitions_from_snapshot_like_cpp(
+                    guild_registry,
+                    snap,
+                    realm_id,
+                );
+            summary.petitions_loaded = petitions_loaded;
+            summary.petition_signatures_loaded = petition_signatures_loaded;
+        }
+        Err(e) => warn!("Guild petition startup load skipped: {e}"),
     }
     summary.arena_teams_loaded = hydrate_arena_team_registry_from_port_like_cpp(
         global_arena_team_registry_like_cpp(),

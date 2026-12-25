@@ -19,12 +19,15 @@ use std::sync::Arc;
 
 use sqlx::Row;
 use wow_persistence::{
-    GuildBankEventLogPersistRowLikeCpp, GuildCreatePersistRequestLikeCpp,
-    GuildEventLogPersistRowLikeCpp, GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp,
-    GuildRankPersistRowLikeCpp, LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
+    BuyGuildPetitionPersistRequestLikeCpp, GuildBankEventLogPersistRowLikeCpp,
+    GuildCreatePersistRequestLikeCpp, GuildEventLogPersistRowLikeCpp,
+    GuildPersistenceOutcomeLikeCpp, GuildPersistencePortLikeCpp, GuildRankPersistRowLikeCpp,
+    LoadedGuildBankEventLogRowLikeCpp, LoadedGuildBankItemRowLikeCpp,
     LoadedGuildBankRightRowLikeCpp, LoadedGuildBankTabRowLikeCpp, LoadedGuildEventLogRowLikeCpp,
     LoadedGuildMemberRowLikeCpp, LoadedGuildMemberWithdrawRowLikeCpp, LoadedGuildRankRowLikeCpp,
-    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp, PersistenceFutureLikeCpp,
+    LoadedGuildRowLikeCpp, LoadedGuildSnapshotLikeCpp, LoadedPetitionSnapshotLikeCpp,
+    PersistenceFutureLikeCpp, SaveGuildEmblemPersistRequestLikeCpp,
+    TurnInGuildPetitionPersistRequestLikeCpp,
 };
 
 use crate::{
@@ -116,13 +119,16 @@ fn push_bank_event_log(
     }));
 }
 
-fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
+pub(crate) fn stmt(
+    kind: CharStatements,
+    bind: impl FnOnce(&mut PreparedStatement),
+) -> PreparedStatement {
     let mut s = PreparedStatement::for_statement(kind);
     bind(&mut s);
     s
 }
 
-fn push_event_log(
+pub(crate) fn push_event_log(
     out: &mut Vec<PreparedStatement>,
     guild_id: u64,
     ev: Option<GuildEventLogPersistRowLikeCpp>,
@@ -145,7 +151,7 @@ fn push_event_log(
     }));
 }
 
-fn push_rank_and_bank_rights(
+pub(crate) fn push_rank_and_bank_rights(
     out: &mut Vec<PreparedStatement>,
     guild_id: u64,
     rank: &GuildRankPersistRowLikeCpp,
@@ -169,13 +175,13 @@ fn push_rank_and_bank_rights(
     }
 }
 
-fn get_u64(row: &sqlx::mysql::MySqlRow, idx: usize) -> u64 {
+pub(crate) fn get_u64(row: &sqlx::mysql::MySqlRow, idx: usize) -> u64 {
     row.try_get::<u64, _>(idx)
         .or_else(|_| row.try_get::<i64, _>(idx).map(|v| v.max(0) as u64))
         .unwrap_or(0)
 }
 
-fn get_string(row: &sqlx::mysql::MySqlRow, idx: usize) -> String {
+pub(crate) fn get_string(row: &sqlx::mysql::MySqlRow, idx: usize) -> String {
     row.try_get::<String, _>(idx)
         .or_else(|_| {
             row.try_get::<Vec<u8>, _>(idx)
@@ -193,7 +199,7 @@ fn get_i32(row: &sqlx::mysql::MySqlRow, idx: usize) -> i32 {
 
 /// MariaDB implementation of [`GuildPersistencePortLikeCpp`].
 pub struct MariaDbGuildPersistenceAdapterLikeCpp {
-    char_db: Arc<CharacterDatabase>,
+    pub(crate) char_db: Arc<CharacterDatabase>,
 }
 
 impl MariaDbGuildPersistenceAdapterLikeCpp {
@@ -202,7 +208,7 @@ impl MariaDbGuildPersistenceAdapterLikeCpp {
         Self { char_db }
     }
 
-    async fn commit_statements(
+    pub(crate) async fn commit_statements(
         &self,
         statements: Vec<PreparedStatement>,
     ) -> GuildPersistenceOutcomeLikeCpp {
@@ -834,5 +840,96 @@ impl GuildPersistencePortLikeCpp for MariaDbGuildPersistenceAdapterLikeCpp {
             self.commit_statements(vec![stmt(CharStatements::DEL_GUILD_MEMBER_WITHDRAW, |_| {})])
                 .await
         })
+    }
+
+    fn load_all_petitions_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedPetitionSnapshotLikeCpp, String>> {
+        Box::pin(crate::guild_petition_adapter::load_all_petitions_like_cpp(self))
+    }
+
+    fn buy_guild_petition_like_cpp(
+        &self,
+        request: BuyGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::buy_guild_petition_like_cpp(self, request))
+    }
+
+    fn delete_petition_by_guid_like_cpp(
+        &self,
+        petition_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::delete_petition_by_guid_like_cpp(
+            self,
+            petition_guid_low,
+        ))
+    }
+
+    fn delete_petitions_by_owner_like_cpp(
+        &self,
+        owner_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::delete_petitions_by_owner_like_cpp(
+            self,
+            owner_guid_low,
+        ))
+    }
+
+    fn insert_petition_signature_like_cpp(
+        &self,
+        owner_guid_low: u64,
+        petition_guid_low: u64,
+        signer_guid_low: u64,
+        signer_account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::insert_petition_signature_like_cpp(
+            self,
+            owner_guid_low,
+            petition_guid_low,
+            signer_guid_low,
+            signer_account_id,
+        ))
+    }
+
+    fn delete_signatures_by_signer_like_cpp(
+        &self,
+        signer_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::delete_signatures_by_signer_like_cpp(
+            self,
+            signer_guid_low,
+        ))
+    }
+
+    fn update_petition_name_like_cpp(
+        &self,
+        petition_guid_low: u64,
+        new_name: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::update_petition_name_like_cpp(
+            self,
+            petition_guid_low,
+            new_name,
+        ))
+    }
+
+    fn turn_in_guild_petition_like_cpp(
+        &self,
+        request: TurnInGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::turn_in_guild_petition_like_cpp(
+            self,
+            request,
+        ))
+    }
+
+    fn save_guild_emblem_with_money_like_cpp(
+        &self,
+        request: SaveGuildEmblemPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(crate::guild_petition_adapter::save_guild_emblem_with_money_like_cpp(
+            self,
+            request,
+        ))
     }
 }

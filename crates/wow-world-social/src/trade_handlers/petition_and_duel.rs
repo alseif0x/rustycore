@@ -118,8 +118,8 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
         self.cancel_with_status_like_cpp(TRADE_STATUS_CANCELLED_LIKE_CPP);
     }
 
-    /// CMSG_SIGN_PETITION — record the represented signature evidence.
-    pub fn handle_sign_petition(&mut self, mut pkt: WorldPacket) {
+    /// CMSG_SIGN_PETITION (`PetitionsHandler.cpp:224-300`).
+    pub async fn handle_sign_petition(&mut self, mut pkt: WorldPacket) {
         let packet = match SignPetition::read(&mut pkt) {
             Ok(packet) => packet,
             Err(error) => {
@@ -142,49 +142,170 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = packet.choice;
 
-        let hub = self.hub.shared();
-        if let (Some(signer_guid), Some(reg)) = (
-            hub.core.player_guid(),
-            hub.core.directory.guild_registry.as_ref(),
-        ) && reg.get_petition(&packet.petition_guid).is_some()
+        let (Some(signer_guid), Some(reg)) = (
+            self.hub.shared().core.player_guid(),
+            self.hub.shared().core.directory.guild_registry.clone(),
+        ) else {
+            return;
+        };
+        let Some(petition) = reg.get_petition(&packet.petition_guid) else {
+            return;
+        };
+        let owner_guid = petition.owner_guid;
+        if owner_guid == signer_guid {
+            return;
+        }
+        let signer_race = self.hub.shared().player_race_like_cpp();
+        if wow_world_core::session::state::hub_support::player_team_for_race_cpp(signer_race)
+            != wow_world_core::session::state::hub_support::player_team_for_race_cpp(
+                petition.owner_race,
+            )
         {
-            let area_id = hub.player_zone_area_like_cpp().map_or(0, |(_, a)| a);
-            let seed = wow_social::guild::GuildMemberSeed {
-                guid: signer_guid,
-                account_id: hub.core.account_id,
-                name: hub.player_name_like_cpp().unwrap_or_default(),
-                level: hub.player_level_like_cpp(),
-                class_id: hub.player_class_like_cpp(),
-                race_id: hub.player_race_like_cpp(),
-                gender: hub.player_gender_like_cpp(),
-                area_id,
-                online: true,
-                now_unix: wow_core::GameTime::now().as_secs(),
-            };
-            let (error, owner_guid) = match reg.sign_petition(packet.petition_guid, seed) {
-                Ok((owner_guid, _)) => (
-                    wow_social::guild::PetitionSignResult::Ok as u32,
-                    Some(owner_guid),
-                ),
-                Err(err) => (
-                    err as u32,
-                    reg.get_petition(&packet.petition_guid).map(|p| p.owner_guid),
-                ),
-            };
+            self.hub.shared().core.send_packet_realm(
+                &wow_packet::packets::misc::GuildCommandResult {
+                    command: wow_social::guild::GuildCommandType::CreateGuild as i32,
+                    result: wow_social::guild::GuildCommandError::NotAllied as i32,
+                    name: String::new(),
+                },
+            );
+            return;
+        }
+        let signer_name = self.hub.shared().player_name_like_cpp().unwrap_or_default();
+        if reg.guild_id_for_player(&signer_guid).is_some() {
+            self.hub.shared().core.send_packet_realm(
+                &wow_packet::packets::misc::GuildCommandResult {
+                    command: wow_social::guild::GuildCommandType::InvitePlayer as i32,
+                    result: wow_social::guild::GuildCommandError::AlreadyInGuildS as i32,
+                    name: signer_name,
+                },
+            );
+            return;
+        }
+        if reg.pending_invite_for(&signer_guid).is_some() {
+            self.hub.shared().core.send_packet_realm(
+                &wow_packet::packets::misc::GuildCommandResult {
+                    command: wow_social::guild::GuildCommandType::InvitePlayer as i32,
+                    result: wow_social::guild::GuildCommandError::AlreadyInvitedToGuildS as i32,
+                    name: signer_name,
+                },
+            );
+            return;
+        }
+        if petition.signatures.len() >= wow_social::guild::MAX_PETITION_SIGNS_LIKE_CPP {
+            return;
+        }
+
+        let account_id = self.hub.shared().core.account_id;
+        if petition.is_signed_by_account(account_id) {
             let res_pkt = wow_packet::packets::guild::PetitionSignResults {
                 item: packet.petition_guid,
                 player: signer_guid,
-                error,
+                error: wow_social::guild::PetitionSignResult::AlreadySigned as u32,
             };
-            hub.core.send_packet_realm(&res_pkt);
-            if let Some(owner_guid) = owner_guid {
-                use wow_packet::ServerPacket;
-                wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
-                    hub.core,
-                    &[owner_guid],
-                    &res_pkt.to_bytes(),
+            self.hub.shared().core.send_packet_realm(&res_pkt);
+            use wow_packet::ServerPacket;
+            wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+                self.hub.shared().core,
+                &[owner_guid],
+                &res_pkt.to_bytes(),
+            );
+            return;
+        }
+
+        if let Some(port) = self.hub.shared().core.directory.guild_persistence.clone() {
+            let outcome = port
+                .insert_petition_signature_like_cpp(
+                    owner_guid.counter() as u64,
+                    packet.petition_guid.counter() as u64,
+                    signer_guid.counter() as u64,
+                    account_id,
+                )
+                .await;
+            if outcome != wow_persistence::GuildPersistenceOutcomeLikeCpp::Committed {
+                warn!(
+                    petition = ?packet.petition_guid,
+                    signer = ?signer_guid,
+                    ?outcome,
+                    "SignPetition: DB commit failed"
                 );
+                return;
             }
+        }
+
+        let area_id = self
+            .hub
+            .shared()
+            .player_zone_area_like_cpp()
+            .map_or(0, |(_, a)| a);
+        let seed = wow_social::guild::GuildMemberSeed {
+            guid: signer_guid,
+            account_id,
+            name: signer_name,
+            level: self.hub.shared().player_level_like_cpp(),
+            class_id: self.hub.shared().player_class_like_cpp(),
+            race_id: signer_race,
+            gender: self.hub.shared().player_gender_like_cpp(),
+            area_id,
+            online: true,
+            now_unix: wow_core::GameTime::now().as_secs(),
+        };
+        let Ok((owner_guid, signs)) = reg.sign_petition(packet.petition_guid, seed) else {
+            return;
+        };
+
+        let res_pkt = wow_packet::packets::guild::PetitionSignResults {
+            item: packet.petition_guid,
+            player: signer_guid,
+            error: wow_social::guild::PetitionSignResult::Ok as u32,
+        };
+        let core = self.hub.shared().core;
+        core.send_packet_realm(&res_pkt);
+        use wow_packet::ServerPacket;
+        wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+            core,
+            &[owner_guid],
+            &res_pkt.to_bytes(),
+        );
+        // Update charter item signature counter (`Item::SetPetitionNumSignatures`,
+        // `ItemData.Enchantment[0].Duration`) on the online charter owner so the client
+        // tooltip stays synchronized with `petition_sign`.
+        let updated_map_id = core
+            .canonical_map_manager
+            .as_ref()
+            .and_then(|mgr| mgr.lock().ok())
+            .and_then(|mut guard| {
+                let mut found_map = None;
+                guard.do_for_all_maps_mut(|managed| {
+                    if found_map.is_some() {
+                        return;
+                    }
+                    if let Some(owner_player) = managed.map_mut().get_typed_player_mut(owner_guid)
+                        && let Some(item) = owner_player
+                            .inventory_runtime_mut_like_cpp()
+                            .item_objects_mut()
+                            .get_mut(&packet.petition_guid)
+                    {
+                        item.set_petition_num_signatures(signs as u32);
+                        found_map = Some(managed.map_id() as u16);
+                    }
+                });
+                found_map
+            });
+        if let Some(map_id) = updated_map_id {
+            let update_pkt = wow_packet::packets::update::UpdateObject::item_enchantment_update(
+                packet.petition_guid,
+                map_id,
+                0,
+                packet.petition_guid.counter() as i32,
+                signs as u32,
+                0,
+                None,
+            );
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                core,
+                owner_guid,
+                update_pkt.to_bytes(),
+            );
         }
     }
 
