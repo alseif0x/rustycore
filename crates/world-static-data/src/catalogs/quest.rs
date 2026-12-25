@@ -145,7 +145,11 @@ pub async fn load_quests_like_cpp(
     Ok(store)
 }
 
-/// Compose the C++ `QuestPoolMgr` read-only active-quest snapshot (`QuestPools.cpp:65-160`).
+/// Compose the live C++ `QuestPoolMgr` state (`QuestPools.cpp:65-256`):
+/// loads `quest_pool_members`/`quest_pool_template` and `pool_quest_save`, prunes unknown
+/// saved pool IDs (`CHAR_DEL_POOL_QUEST_SAVE`), clamps `numActive`, removes empty
+/// `poolIndex` slots, and regenerates + persists missing/mismatched pools
+/// (`CHAR_DEL_POOL_QUEST_SAVE` + `CHAR_INS_POOL_QUEST_SAVE`).
 pub async fn load_quest_pool_store_like_cpp(
     quest_store: &wow_data::quest::QuestStore,
     world_port: &dyn QuestCatalogPersistencePortLikeCpp,
@@ -153,7 +157,7 @@ pub async fn load_quest_pool_store_like_cpp(
 ) -> Result<wow_data::quest::QuestPoolStoreLikeCpp> {
     let members = loaded_rows_like_cpp(world_port.load_quest_pool_member_rows_like_cpp().await)?;
     let saved = loaded_rows_like_cpp(char_port.load_pool_quest_save_rows_like_cpp().await)?;
-    Ok(wow_data::quest::QuestPoolStoreLikeCpp::from_rows_like_cpp(
+    let (store, report) = wow_data::quest::QuestPoolStoreLikeCpp::from_rows_and_reconcile_like_cpp(
         quest_store,
         members
             .into_iter()
@@ -169,7 +173,70 @@ pub async fn load_quest_pool_store_like_cpp(
                 pool_id: row.pool_id,
                 quest_id: row.quest_id,
             }),
-    ))
+    );
+    if !report.unknown_saved_pool_ids.is_empty() {
+        match char_port
+            .delete_unknown_quest_pools_db_like_cpp(report.unknown_saved_pool_ids.clone())
+            .await
+        {
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed => {}
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                reason,
+            }
+            | wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                reason,
+            } => {
+                tracing::warn!(
+                    error = %reason,
+                    pools = ?report.unknown_saved_pool_ids,
+                    "Startup cleanup of unknown pool_quest_save rows did not commit"
+                );
+            }
+        }
+    }
+    if !report.regenerated_pools.is_empty() {
+        match char_port
+            .save_pool_quest_selections_db_like_cpp(report.regenerated_pools.clone())
+            .await
+        {
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed => {}
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                reason,
+            }
+            | wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                reason,
+            } => {
+                tracing::warn!(
+                    error = %reason,
+                    count = report.regenerated_pools.len(),
+                    "Startup persistence of regenerated pool_quest_save rows did not commit"
+                );
+            }
+        }
+    }
+    tracing::info!(
+        daily = report.daily_pools,
+        weekly = report.weekly_pools,
+        monthly = report.monthly_pools,
+        regenerated = report.regenerated_pools.len(),
+        pruned_unknown = report.unknown_saved_pool_ids.len(),
+        "Loaded C++ QuestPoolMgr state"
+    );
+    Ok(store)
+}
+
+/// Load [`wow_data::quest::QuestPoolStoreLikeCpp`], wrap in `Arc`, and register it as the
+/// process-wide live quest-pool authority for periodic Daily/Weekly/Monthly rotation.
+pub async fn load_quest_pool_store_arc_like_cpp(
+    quest_store: &wow_data::quest::QuestStore,
+    world_port: &dyn QuestCatalogPersistencePortLikeCpp,
+    char_port: &dyn wow_persistence::PeriodicQuestResetPersistencePortLikeCpp,
+) -> Result<std::sync::Arc<wow_data::quest::QuestPoolStoreLikeCpp>> {
+    let store = std::sync::Arc::new(
+        load_quest_pool_store_like_cpp(quest_store, world_port, char_port).await?,
+    );
+    wow_data::quest::install_global_quest_pool_store_like_cpp(std::sync::Arc::clone(&store));
+    Ok(store)
 }
 
 #[cfg(test)]
@@ -340,6 +407,8 @@ mod tests {
     struct PoolCharPort {
         rows: Vec<wow_persistence::QuestPoolSavedActivePersistenceRowLikeCpp>,
         fail: bool,
+        deleted_unknown_pools: Mutex<Vec<Vec<u32>>>,
+        saved_pool_selections: Mutex<Vec<Vec<(u32, Vec<u32>)>>>,
     }
 
     impl wow_persistence::PeriodicQuestResetPersistencePortLikeCpp for PoolCharPort {
@@ -391,6 +460,30 @@ mod tests {
                 } else {
                     QuestCatalogLoadOutcomeLikeCpp::Loaded(rows)
                 }
+            })
+        }
+        fn delete_unknown_quest_pools_db_like_cpp(
+            &self,
+            pool_ids: Vec<u32>,
+        ) -> PersistenceFutureLikeCpp<
+            '_,
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp,
+        > {
+            self.deleted_unknown_pools.lock().unwrap().push(pool_ids);
+            Box::pin(async {
+                wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
+            })
+        }
+        fn save_pool_quest_selections_db_like_cpp(
+            &self,
+            pools: Vec<(u32, Vec<u32>)>,
+        ) -> PersistenceFutureLikeCpp<
+            '_,
+            wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp,
+        > {
+            self.saved_pool_selections.lock().unwrap().push(pools);
+            Box::pin(async {
+                wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
             })
         }
     }
@@ -580,6 +673,8 @@ mod tests {
                 quest_id: 9001,
             }],
             fail: false,
+            deleted_unknown_pools: Mutex::new(Vec::new()),
+            saved_pool_selections: Mutex::new(Vec::new()),
         };
         let pool_store = load_quest_pool_store_like_cpp(&quest_store, &world_port, &char_port)
             .await
@@ -587,6 +682,36 @@ mod tests {
         assert!(pool_store.is_quest_active_like_cpp(9001));
         assert!(!pool_store.is_quest_active_like_cpp(9002));
         assert!(pool_store.is_quest_active_like_cpp(9003));
+        assert!(char_port.deleted_unknown_pools.lock().unwrap().is_empty());
+        assert!(char_port.saved_pool_selections.lock().unwrap().is_empty());
+
+        // Fresh empty `pool_quest_save` + unknown pool 404 regenerates pool 77 and prunes 404.
+        let fresh_char = PoolCharPort {
+            rows: vec![wow_persistence::QuestPoolSavedActivePersistenceRowLikeCpp {
+                pool_id: 404,
+                quest_id: 9999,
+            }],
+            fail: false,
+            deleted_unknown_pools: Mutex::new(Vec::new()),
+            saved_pool_selections: Mutex::new(Vec::new()),
+        };
+        let regenerated = load_quest_pool_store_like_cpp(&quest_store, &world_port, &fresh_char)
+            .await
+            .unwrap();
+        let active_count = [9001_u32, 9002_u32]
+            .into_iter()
+            .filter(|&qid| regenerated.is_quest_active_like_cpp(qid))
+            .count();
+        assert_eq!(active_count, 1);
+        assert_eq!(
+            *fresh_char.deleted_unknown_pools.lock().unwrap(),
+            vec![vec![404]]
+        );
+        let saved = fresh_char.saved_pool_selections.lock().unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].len(), 1);
+        assert_eq!(saved[0][0].0, 77);
+        assert_eq!(saved[0][0].1.len(), 1);
 
         // Failure in either world or char port propagates as Err.
         let bad_world = PoolWorldPort {
@@ -601,6 +726,8 @@ mod tests {
         let bad_char = PoolCharPort {
             rows: Vec::new(),
             fail: true,
+            deleted_unknown_pools: Mutex::new(Vec::new()),
+            saved_pool_selections: Mutex::new(Vec::new()),
         };
         assert!(
             load_quest_pool_store_like_cpp(&quest_store, &world_port, &bad_char)

@@ -100,7 +100,12 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
                 }
                 other => match other {
                     PoolSpawnObjectActionLikeCpp::DespawnOne { kind, guid } => {
-                        self.apply_pool_despawn_one_safe_map_action_like_cpp(kind, guid, summary);
+                        self.apply_pool_despawn_one_safe_map_action_like_cpp(
+                            kind,
+                            guid,
+                            !plan.always_delete_respawn_time,
+                            summary,
+                        );
                     }
                     PoolSpawnObjectActionLikeCpp::RemoveRespawnTime { kind, guid } => {
                         let Some(object_type) =
@@ -193,10 +198,10 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
     {
         match action {
             PoolSpawnObjectActionLikeCpp::DespawnOne { kind, guid } => {
-                self.apply_pool_despawn_one_safe_map_action_like_cpp(kind, guid, summary);
+                self.apply_pool_despawn_one_safe_map_action_like_cpp(kind, guid, true, summary);
             }
             PoolSpawnObjectActionLikeCpp::RespawnOne { kind, guid } => {
-                self.apply_pool_despawn_one_safe_map_action_like_cpp(kind, guid, summary);
+                self.apply_pool_despawn_one_safe_map_action_like_cpp(kind, guid, false, summary);
                 self.report_pool_spawn_one_action_like_cpp(
                     kind,
                     guid,
@@ -236,6 +241,7 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
         &mut self,
         kind: PoolMemberKindLikeCpp,
         spawn_id: u64,
+        save_respawn_time: bool,
         summary: &mut ProcessRespawnsSafeSideEffectsSummaryLikeCpp,
     ) {
         let spawn_id = spawn_id as SpawnId;
@@ -256,6 +262,16 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
             if self.map_object_record(guid).is_none() {
                 summary.pool_stale_index_entries += 1;
                 continue;
+            }
+            if save_respawn_time {
+                let info = match kind {
+                    PoolMemberKindLikeCpp::Creature => crate::pool::dynamic_despawn_respawn_info_like_cpp(self.get_typed_creature(guid), None),
+                    PoolMemberKindLikeCpp::GameObject => crate::pool::dynamic_despawn_respawn_info_like_cpp(None, self.get_typed_game_object(guid)),
+                    PoolMemberKindLikeCpp::Pool => None,
+                };
+                if let Some(info) = info {
+                    let _ = self.add_respawn_info_like_cpp(info);
+                }
             }
             match self.remove_from_map_like_cpp(guid, true) {
                 Ok(_removed) => {
@@ -398,6 +414,20 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
             &mut summary,
             Some(&mut load_record),
         );
+        Ok(summary)
+    }
+
+    /// Map-owned facade for C++ `PoolMgr::UpdatePool<T>` (`GameObject.cpp:1396`, Wave P2.226).
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_pool_loaded_grid_records_like_cpp<R, C, L>(&mut self, pool_id: u32, object_type: SpawnObjectType, trigger_spawn_id: SpawnId, spawn_store: &SpawnStore, pool_mgr: &PoolMgrLikeCpp, mut explicit_roll_for: R, mut choose_equal: C, mut load_record: L) -> Result<ProcessRespawnsSafeSideEffectsSummaryLikeCpp, PoolMgrPlanErrorLikeCpp>
+    where
+        R: FnMut(PoolMemberKindLikeCpp, u32) -> f32,
+        C: FnMut(&[PoolObjectLikeCpp], usize) -> Vec<usize>,
+        L: FnMut(&mut Self, SpawnObjectType, SpawnId) -> Option<LoadedGridRespawnRecordsLikeCpp>,
+    {
+        let plan = pool_mgr.update_pool_plan_like_cpp(&mut self.pool_data, pool_id, object_type, trigger_spawn_id, &mut explicit_roll_for, &mut choose_equal)?;
+        let mut summary = ProcessRespawnsSafeSideEffectsSummaryLikeCpp::default();
+        self.apply_pool_typed_spawn_plan_loaded_grid_records_like_cpp(&plan, spawn_store, &mut summary, Some(&mut load_record));
         Ok(summary)
     }
 

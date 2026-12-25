@@ -45,6 +45,13 @@ pub type PostLifecycleTalksHookLikeCpp = Arc<
 pub type SmartSpawnGroupHookLikeCpp =
     Arc<dyn Fn(&mut wow_map::Map, u32, bool, u32) -> bool + Send + Sync>;
 
+/// Callback executed under a locked `Map` for compatibility-mode pooled `GameObject`
+/// despawn/respawn (`GameObject.cpp:1396, 1759-1763`, Wave P2.226).
+/// Args: `(map, go_guid, is_delete)`. Returns `true` if the GameObject belonged to a pool and
+/// `PoolMgr::UpdatePool<GameObject>` handled it.
+pub type CompatGameObjectPoolUpdateHookLikeCpp =
+    Arc<dyn Fn(&mut wow_map::Map, wow_core::ObjectGuid, bool) -> bool + Send + Sync>;
+
 /// Callback executed outside `MapManager` and `smart_runtime_state` locks for
 /// `SMART_ACTION_GAME_EVENT_START` (`112`) and `SMART_ACTION_GAME_EVENT_STOP` (`111`)
 /// (`SmartScript.cpp:2029-2050`). Args: `(start, event_id)`. Returns `true` if applied.
@@ -113,6 +120,7 @@ pub struct CreatureTextCatalogsLikeCpp {
     pub spell_scripts: Option<Arc<wow_data::SpellScriptStoreLikeCpp>>,
     pub event_trigger_hook: Option<EventTriggerScriptHookLikeCpp>,
     pub spawn_group_hook: Option<SmartSpawnGroupHookLikeCpp>,
+    pub compat_go_pool_update_hook: Option<CompatGameObjectPoolUpdateHookLikeCpp>,
     pub game_event_control_hook: Option<SmartGameEventControlHookLikeCpp>,
     pub post_lifecycle_hook: Option<PostLifecycleTalksHookLikeCpp>,
     pub listen_range_say: f32,
@@ -161,6 +169,7 @@ impl Default for CreatureTextCatalogsLikeCpp {
             spell_scripts: None,
             event_trigger_hook: None,
             spawn_group_hook: None,
+            compat_go_pool_update_hook: None,
             game_event_control_hook: None,
             post_lifecycle_hook: None,
             listen_range_say: DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP,
@@ -220,6 +229,7 @@ impl CreatureTextCatalogsLikeCpp {
             spell_scripts: None,
             event_trigger_hook: None,
             spawn_group_hook: None,
+            compat_go_pool_update_hook: None,
             game_event_control_hook: None,
             post_lifecycle_hook: None,
             listen_range_say,
@@ -453,6 +463,15 @@ impl CreatureTextCatalogsLikeCpp {
         hook: SmartGameEventControlHookLikeCpp,
     ) -> Self {
         self.game_event_control_hook = Some(hook);
+        self
+    }
+
+    #[must_use]
+    pub fn with_compat_go_pool_update_hook_like_cpp(
+        mut self,
+        hook: CompatGameObjectPoolUpdateHookLikeCpp,
+    ) -> Self {
+        self.compat_go_pool_update_hook = Some(hook);
         self
     }
 

@@ -257,7 +257,15 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                 let _ = map.remove_from_map_like_cpp(go_guid, true);
                             }
                         } else {
-                            let _ = map.remove_from_map_like_cpp(go_guid, true);
+                            let pool_handled = compat
+                                && spawn_id != 0
+                                && catalogs
+                                    .compat_go_pool_update_hook
+                                    .as_deref()
+                                    .is_some_and(|hook| hook(map, go_guid, true));
+                            if !pool_handled {
+                                let _ = map.remove_from_map_like_cpp(go_guid, true);
+                            }
                         }
                         map_dirty = true;
                     }
@@ -303,6 +311,7 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                     LootState::NotReady => {}
                     LootState::Ready => {
                         let mut became_just_deactivated = false;
+                        let mut compat_respawn_ready_spawn_id: Option<u64> = None;
                         if let Some(go) = map.get_typed_game_object_mut(go_guid) {
                             if go.respawn_compatibility_mode()
                                 && go.respawn_time() > 0
@@ -342,9 +351,7 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                     });
                                     became_just_deactivated = true;
                                 } else {
-                                    if !go.world().object().is_in_world() {
-                                        go.world_mut().object_mut().add_to_world();
-                                    }
+                                    compat_respawn_ready_spawn_id = Some(go.spawn_id());
                                     map_dirty = true;
                                 }
                             } else if go.is_spawned_like_cpp() {
@@ -360,6 +367,22 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                     });
                                     became_just_deactivated = true;
                                 }
+                            }
+                        }
+                        if let Some(spawn_id) = compat_respawn_ready_spawn_id {
+                            // C++ `GameObject::Update` (`GameObject.cpp:1394-1398`):
+                            // pooled compatibility-mode GameObjects run `PoolMgr::UpdatePool`,
+                            // otherwise re-enter world directly (`GetMap()->AddToMap(this)`).
+                            let pool_handled = spawn_id != 0
+                                && catalogs
+                                    .compat_go_pool_update_hook
+                                    .as_deref()
+                                    .is_some_and(|hook| hook(map, go_guid, false));
+                            if !pool_handled
+                                && let Some(go) = map.get_typed_game_object_mut(go_guid)
+                                && !go.world().object().is_in_world()
+                            {
+                                go.world_mut().object_mut().add_to_world();
                             }
                         }
                         if became_just_deactivated {
@@ -500,7 +523,13 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
 
                         enum DeactivateAction {
                             StayInWorld,
-                            RemoveImmediate { emit_despawn: bool, pos: Position, phase: PhaseShift },
+                            RemoveImmediate {
+                                emit_despawn: bool,
+                                pos: Position,
+                                phase: PhaseShift,
+                                compat: bool,
+                                spawn_id: u64,
+                            },
                             ScheduleRespawn {
                                 emit_despawn: bool,
                                 pos: Position,
@@ -567,6 +596,8 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                     emit_despawn: true,
                                     pos: go.world().position(),
                                     phase: go.world().phase_shift().clone(),
+                                    compat: false,
+                                    spawn_id: 0,
                                 }
                             } else {
                                 go.set_loot_state(LootState::NotReady, None);
@@ -584,6 +615,8 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                         emit_despawn,
                                         pos: go.world().position(),
                                         phase: go.world().phase_shift().clone(),
+                                        compat: go.respawn_compatibility_mode(),
+                                        spawn_id: go.spawn_id(),
                                     }
                                 } else {
                                     DeactivateAction::ScheduleRespawn {
@@ -607,6 +640,8 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                 emit_despawn,
                                 pos,
                                 phase,
+                                compat,
+                                spawn_id,
                             } => {
                                 if emit_despawn {
                                     realm_despawns.push(PendingGoDespawnBroadcast {
@@ -620,7 +655,15 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                         .to_bytes(),
                                     });
                                 }
-                                let _ = map.remove_from_map_like_cpp(go_guid, true);
+                                let pool_handled = compat
+                                    && spawn_id != 0
+                                    && catalogs
+                                        .compat_go_pool_update_hook
+                                        .as_deref()
+                                        .is_some_and(|hook| hook(map, go_guid, true));
+                                if !pool_handled {
+                                    let _ = map.remove_from_map_like_cpp(go_guid, true);
+                                }
                                 map_dirty = true;
                             }
                             DeactivateAction::ScheduleRespawn {

@@ -55,15 +55,13 @@ pub(super) async fn load_like_cpp(
         "Failed to load quest store",
     )
     .await?;
-    let quest_pool_store = load_async_arc(
-        catalogs::quest::load_quest_pool_store_like_cpp(
-            quest_store.as_ref(),
-            &db.quest_catalog_persistence,
-            &wow_database::MariaDbPeriodicQuestResetAdapterLikeCpp::new(Arc::clone(char_db)),
-        ),
-        "Failed to load quest pool store",
+    let quest_pool_store = catalogs::quest::load_quest_pool_store_arc_like_cpp(
+        quest_store.as_ref(),
+        &db.quest_catalog_persistence,
+        &wow_database::MariaDbPeriodicQuestResetAdapterLikeCpp::new(Arc::clone(char_db)),
     )
-    .await?;
+    .await
+    .context("Failed to load quest pool store")?;
     let lfg_load_outcome = catalogs::lfg_world::load_lfg_dungeon_store_like_cpp(
         &wow_database::MariaDbLfgWorldCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
             &db.world_db,

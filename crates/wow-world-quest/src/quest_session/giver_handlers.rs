@@ -528,7 +528,14 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             return false;
         };
 
-        return quest_store.creature_has_starter_relation_like_cpp(access.entry, quest_id);
+        return quest_store.creature_has_starter_relation_like_cpp(access.entry, quest_id)
+            && host
+                .hub_ref()
+                .catalogs
+                .quests
+                .pool_store
+                .as_ref()
+                .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
     }
 
     if source_guid.is_game_object() {
@@ -544,7 +551,14 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             return false;
         };
 
-        return quest_store.gameobject_has_starter_relation_like_cpp(access.entry, quest_id);
+        return quest_store.gameobject_has_starter_relation_like_cpp(access.entry, quest_id)
+            && host
+                .hub_ref()
+                .catalogs
+                .quests
+                .pool_store
+                .as_ref()
+                .is_none_or(|pool_store| pool_store.is_quest_active_like_cpp(quest_id));
     }
 
     // Player quest sharing and Item questgiver branches are not represented in this slice.

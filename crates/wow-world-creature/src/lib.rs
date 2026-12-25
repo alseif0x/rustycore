@@ -192,8 +192,8 @@ pub use trap_world_tick::{
     tick_live_traps_on_maps_like_cpp, tick_live_traps_on_maps_with_stores_like_cpp,
 };
 pub use creature_text_catalogs::{
-    CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,
-    EventTriggerScriptHookLikeCpp, PostLifecycleTalksHookLikeCpp,
+    CompatGameObjectPoolUpdateHookLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,
+    CreatureTextCatalogsLikeCpp, EventTriggerScriptHookLikeCpp, PostLifecycleTalksHookLikeCpp,
     SmartGameEventControlHookLikeCpp, SmartSpawnGroupHookLikeCpp,
 };
 pub use smart_script_game_event::{

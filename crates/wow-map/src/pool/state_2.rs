@@ -457,3 +457,47 @@ impl PoolGroupLikeCpp {
         }
     }
 }
+
+/// C++ `PoolGroup<Creature|GameObject>::Despawn1Object` (`PoolMgr.cpp:230-231, 250-251`):
+/// computes the dynamic-spawn `RespawnInfoLikeCpp` to record on `Map` before removal when
+/// `save_respawn_time == true` and `!GetRespawnCompatibilityMode()`.
+pub(crate) fn dynamic_despawn_respawn_info_like_cpp(
+    creature: Option<&wow_entities::Creature>,
+    go: Option<&wow_entities::GameObject>,
+) -> Option<crate::RespawnInfoLikeCpp> {
+    let now_secs = i64::try_from(wow_core::GameTime::now().as_secs()).unwrap_or(0);
+    if let Some(c) = creature {
+        let delay = c.respawn_delay();
+        if !c.respawn_compatibility_mode() && c.spawn_id() != 0 && delay > 0 {
+            let pos = c.unit().world().position();
+            let grid = crate::compute_grid_coord(pos.x, pos.y);
+            return Some(crate::RespawnInfoLikeCpp {
+                object_type: SpawnObjectType::Creature,
+                spawn_id: c.spawn_id(),
+                entry: c.entry(),
+                respawn_time: now_secs.saturating_add(i64::from(delay)),
+                grid_id: grid.get_id(),
+            });
+        }
+    }
+    if let Some(go) = go {
+        let delay = go.respawn_delay_time();
+        if !go.respawn_compatibility_mode() && go.spawn_id() != 0 && delay > 0 {
+            let pos = go.world().position();
+            let grid = crate::compute_grid_coord(pos.x, pos.y);
+            let target_time = if go.respawn_time() > now_secs {
+                go.respawn_time()
+            } else {
+                now_secs.saturating_add(i64::from(delay))
+            };
+            return Some(crate::RespawnInfoLikeCpp {
+                object_type: SpawnObjectType::GameObject,
+                spawn_id: go.spawn_id(),
+                entry: go.world().object().entry(),
+                respawn_time: target_time,
+                grid_id: grid.get_id(),
+            });
+        }
+    }
+    None
+}

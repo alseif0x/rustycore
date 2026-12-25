@@ -264,6 +264,12 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
                 respawn_time: pending_respawn_secs,
                 grid_id: grid.get_id(),
             };
+            let is_pooled_spawn = pending.spawn_id != 0
+                && store.lifecycle_is_pooled_creature_spawn_like_cpp(
+                    map_id,
+                    instance_id,
+                    pending.spawn_id,
+                );
             if let Some(queue) = store.lifecycle_respawns_mut_like_cpp(map_id, instance_id) {
                 if persistent_world_map_keys.contains(&(map_id, instance_id))
                     && creature.spawn_id() != 0
@@ -291,7 +297,13 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
                         outcome.respawn_db_mutations.push(stmt);
                     }
                 }
-                queue.push_respawn(pending);
+                // C++ single-authority rule (`Map::ProcessRespawns` -> `PoolMgr::UpdatePool`,
+                // Wave P2.226): pooled DB creatures are respawned exclusively through
+                // `map.respawn_store` + `PoolMgr::UpdatePool` so `max_limit` cannot be violated
+                // by the legacy respawn queue double-spawning the dead member.
+                if !is_pooled_spawn {
+                    queue.push_respawn(pending);
+                }
             }
             if creature.spawn_id() != 0 {
                 canonical_respawn_despawns.push((
@@ -637,6 +649,22 @@ impl AdmittedCanonicalCreatureLifecycleStoreLikeCpp<'_, '_> {
         Some(creature)
     }
 
+    fn lifecycle_is_pooled_creature_spawn_like_cpp(
+        &self,
+        map_id: u16,
+        instance_id: u32,
+        spawn_id: u64,
+    ) -> bool {
+        self.store
+            .manager_like_cpp()
+            .find_map(u32::from(map_id), instance_id)
+            .is_some_and(|map| {
+                map.map()
+                    .pool_data_like_cpp()
+                    .is_spawned_creature_like_cpp(spawn_id)
+            })
+    }
+
     fn lifecycle_holds_respawn_like_cpp(
         &self,
         map_id: u16,
@@ -656,7 +684,10 @@ impl AdmittedCanonicalCreatureLifecycleStoreLikeCpp<'_, '_> {
         (map.get_typed_creature(guid).is_some() && held(guid))
             || persistent_spawn_id.is_some_and(|spawn_id| {
                 spawn_id != 0
-                    && map
+                    && (map
+                        .pool_data_like_cpp()
+                        .is_spawned_creature_like_cpp(spawn_id)
+                        || map
                         .typed_combat_unit_guids_like_cpp()
                         .into_iter()
                         .any(|other| {
@@ -664,7 +695,7 @@ impl AdmittedCanonicalCreatureLifecycleStoreLikeCpp<'_, '_> {
                                 && map.get_typed_creature(other).is_some_and(|creature| {
                                     creature.is_alive() && creature.spawn_id() == spawn_id
                                 })
-                        })
+                        }))
             })
     }
 
