@@ -181,11 +181,14 @@ pub struct ChatHandlerCxLikeCpp<'a> {
 
 /// `chat.message`, the linked-module pre-decision (#1444 H4).
 mod module_hook;
+/// Pre-validation GM `.command` / `!command` chat hook (Wave P2.212 / `#48`).
+mod gm_dispatch;
+pub use gm_dispatch::{ChatHandlerGmHostProofLikeCpp, GmCommandDispatchCatalogLikeCpp};
 /// Chat handler packet bodies.
 mod ops;
 
 /// Builds a chat handler context from a host's social state, hub and policy.
-pub trait ChatHandlerHostLikeCpp<C> {
+pub trait ChatHandlerHostLikeCpp<C>: ChatHandlerGmHostProofLikeCpp<C> {
     fn chat_handler_cx_like_cpp<'a>(&'a mut self, catalogs: &'a C) -> ChatHandlerCxLikeCpp<'a>;
 
     /// C++ `ChatHandler.cpp` `WorldSession::HandleTextEmoteOpcode`.
@@ -211,6 +214,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Say)
@@ -228,6 +234,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Yell)
@@ -245,6 +254,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Party)
@@ -262,6 +274,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Guild)
@@ -279,6 +294,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Officer)
@@ -296,6 +314,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::Raid)
@@ -313,6 +334,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::RaidWarning)
@@ -330,6 +354,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_chat_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_message_with_policy_like_cpp(pkt, ChatMsg::InstanceChat)
@@ -347,6 +374,10 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_whisper_like_cpp(session, catalogs, &pkt).await
+        {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_whisper_with_policy_like_cpp(pkt)
@@ -364,6 +395,10 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_channel_like_cpp(session, catalogs, &pkt).await
+        {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_channel_message_with_policy_like_cpp(pkt)
@@ -466,6 +501,9 @@ where
     C: Sync,
 {
     Box::pin(async move {
+        if gm_dispatch::try_dispatch_gm_command_from_emote_like_cpp(session, catalogs, &pkt).await {
+            return;
+        }
         session
             .chat_handler_cx_like_cpp(catalogs)
             .handle_chat_emote_with_policy_like_cpp(pkt)

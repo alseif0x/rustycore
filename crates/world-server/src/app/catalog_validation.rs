@@ -45,6 +45,9 @@ pub(super) async fn load_and_validate_npc_vendor_and_aux_like_cpp(
             .context("Failed to load C++ game teleport locations")?;
     log_err_each!(&game_tele_outcome.report.skipped_invalid_coordinates, (id, name) => "Wrong position for id {} (name: {}) in `game_tele` table, ignoring.", id, name);
     let game_tele_store = Arc::new(game_tele_outcome.store);
+    wow_data::GameTeleStoreLikeCpp::install_global_live_store_like_cpp(Arc::clone(
+        &game_tele_store,
+    ));
     info!(
         "Loaded {} C++ GameTeleports ({} unique ids)",
         game_tele_outcome.report.loaded_rows,

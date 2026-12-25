@@ -58,6 +58,11 @@ pub mod migration;
 pub mod module_state;
 pub mod packet_spoof_ban_adapter;
 pub mod params;
+pub mod rbac_loader;
+pub use rbac_loader::{
+    RbacCatalogDbRowsLikeCpp, load_rbac_account_permissions_like_cpp,
+    load_rbac_catalog_rows_once_like_cpp,
+};
 pub mod periodic_quest_reset_adapter;
 pub mod persistence_trace;
 pub mod player;

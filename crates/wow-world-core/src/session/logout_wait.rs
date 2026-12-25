@@ -116,6 +116,30 @@ impl crate::session::HubRef<'_> {
             .can_join_dungeon_finder_permission
             .unwrap_or(true)
     }
+
+    /// C++ `WorldSession::HasPermission(uint32 permissionId)` (`WorldSession.cpp`).
+    /// Consults the account's computed `RbacAccountPermissionsLikeCpp` when installed
+    /// (carrying explicit `rbac_account_permissions` grants/denies), or falls back to
+    /// evaluating `core.security` against the global `RbacCatalogLikeCpp`.
+    pub fn has_rbac_permission_like_cpp(&self, permission_id: u32) -> bool {
+        if let Some(perms) = self.core.account_state.rbac_permissions.as_ref() {
+            return perms.has_permission_like_cpp(permission_id);
+        }
+        if let Some(perms) =
+            wow_data::RbacAccountPermissionsLikeCpp::account_live_permissions_like_cpp(
+                self.core.account_id,
+            )
+        {
+            return perms.has_permission_like_cpp(permission_id);
+        }
+        let catalog = wow_data::RbacCatalogLikeCpp::global_live_catalog_like_cpp();
+        wow_data::RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(
+            self.core.security,
+            &[],
+            catalog.as_ref(),
+        )
+        .has_permission_like_cpp(permission_id)
+    }
 }
 
 #[cfg(test)]

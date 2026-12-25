@@ -18,7 +18,10 @@
 use wow_entities::{PlayerQuestGameplayState, RepresentedAuraEffectLikeCpp};
 use wow_handler::HandlerFuture;
 use wow_packet::WorldPacket;
-use wow_world_social::{ChatHandlerCxLikeCpp, ChatHandlerHostLikeCpp, SocialSessionHostLikeCpp};
+use wow_world_social::{
+    ChatHandlerCxLikeCpp, ChatHandlerHostLikeCpp, GmCommandDispatchCatalogLikeCpp,
+    SocialSessionHostLikeCpp,
+};
 
 use crate::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
 
@@ -43,6 +46,31 @@ impl ChatHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
                 catalogs.emotes.as_ref(),
                 catalogs.chat_policy.as_ref(),
                 pkt,
+            )
+            .await
+        })
+    }
+}
+
+impl GmCommandDispatchCatalogLikeCpp<WorldSession> for SessionHandlerCatalogsLikeCpp {
+    fn try_execute_gm_command_like_cpp<'a>(
+        &'a self,
+        session: &'a mut WorldSession,
+        text: &'a str,
+    ) -> HandlerFuture<'a, bool> {
+        Box::pin(async move {
+            wow_world_application::gm_commands::try_execute_gm_command_like_cpp(
+                session,
+                wow_world_application::gm_commands::GmCommandCatalogsLikeCpp {
+                    creature_spawns: self.creature_spawns.as_ref(),
+                    item_guid_generator: self.id_generators.item.as_ref(),
+                    resurrection: wow_world_application::ResurrectionOperationCatalogs {
+                        item_guid_generator: self.id_generators.item.as_ref(),
+                        creature_spawns: self.creature_spawns.as_ref(),
+                        graveyards: Some(self.graveyards.as_ref()),
+                    },
+                },
+                text,
             )
             .await
         })

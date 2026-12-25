@@ -226,6 +226,10 @@ pub struct SessionAccountState {
     /// C++ `RBAC_PERM_JOIN_DUNGEON_FINDER` (`6`, default granted via `RBAC_ROLE_PLAYER = 199`).
     pub can_join_dungeon_finder_permission: Option<bool>,
     pub cannot_earn_achievements: bool,
+    /// Effective RBAC permissions computed from `auth.rbac_*` (`RBACData::CalculateNewPermissions`).
+    /// When `None` (isolated test sessions), `HubRef::has_rbac_permission_like_cpp` evaluates
+    /// `core.security` against `RbacCatalogLikeCpp::global_live_catalog_like_cpp()`.
+    pub rbac_permissions: Option<Arc<wow_data::RbacAccountPermissionsLikeCpp>>,
     pub timezone_offset_minutes: i32,
 }
 

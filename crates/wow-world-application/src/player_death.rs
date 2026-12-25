@@ -112,7 +112,11 @@ where
                 }
                 let before = player.unit().data().health;
                 let max = player.unit().data().max_health;
-                let effective_request = duel_clamped.unwrap_or(requested_damage);
+                let effective_request = if player.gameplay_state().gm_cheats.god {
+                    0
+                } else {
+                    duel_clamped.unwrap_or(requested_damage)
+                };
                 let applied = if player.unit().is_alive() {
                     u64::from(effective_request).min(before) as u32
                 } else {

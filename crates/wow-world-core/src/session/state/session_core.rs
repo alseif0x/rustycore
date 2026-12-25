@@ -207,6 +207,7 @@ impl SessionCore {
                 instant_logout_permission: None,
                 can_join_dungeon_finder_permission: None,
                 cannot_earn_achievements: false,
+                rbac_permissions: None,
                 timezone_offset_minutes: 0,
             },
             admission: SessionAdmissionState {

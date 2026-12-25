@@ -82,6 +82,9 @@ pub enum LoginStatements {
     INS_CHAR_IP_LOGGING,
     INS_FALP_IP_LOGGING,
     SEL_ACCOUNT_ACCESS_BY_ID,
+    SEL_RBAC_PERMISSIONS,
+    SEL_RBAC_LINKED_PERMISSIONS,
+    SEL_RBAC_DEFAULT_PERMISSIONS,
     SEL_RBAC_ACCOUNT_PERMISSIONS,
     SEL_CANNOT_EARN_ACHIEVEMENTS,
     INS_RBAC_ACCOUNT_PERMISSION,
@@ -348,6 +351,15 @@ impl StatementDef for LoginStatements {
                  )
                  SELECT CAST(COALESCE(MAX(roots.granted), 0) = 1 AND COALESCE(MIN(roots.granted), 1) = 1 AS UNSIGNED)
                  FROM roots JOIN ancestors ON roots.permissionId = ancestors.id"
+            }
+            Self::SEL_RBAC_PERMISSIONS => {
+                "SELECT id, name FROM rbac_permissions"
+            }
+            Self::SEL_RBAC_LINKED_PERMISSIONS => {
+                "SELECT id, linkedId FROM rbac_linked_permissions"
+            }
+            Self::SEL_RBAC_DEFAULT_PERMISSIONS => {
+                "SELECT secId, permissionId FROM rbac_default_permissions WHERE realmId = ? OR realmId = -1"
             }
             Self::SEL_RBAC_ACCOUNT_PERMISSIONS => {
                 "SELECT permissionId, granted FROM rbac_account_permissions WHERE accountId = ? AND (realmId = ? OR realmId = -1) ORDER BY permissionId, realmId"
