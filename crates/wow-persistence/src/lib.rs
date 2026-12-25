@@ -26,6 +26,7 @@ mod achievement_criteria;
 mod arena_and_pet;
 mod auction;
 mod calendar;
+mod channel;
 mod catalogs;
 mod character_administration;
 mod guild;
@@ -69,6 +70,10 @@ pub use calendar::{
     CalendarEventPersistRowLikeCpp, CalendarInvitePersistRowLikeCpp,
     CalendarPersistenceOutcomeLikeCpp, CalendarPersistencePortLikeCpp,
     LoadedCalendarSnapshotLikeCpp,
+};
+pub use channel::{
+    ChannelPersistenceOutcomeLikeCpp, ChannelPersistencePortLikeCpp,
+    ChannelUsagePersistKeyLikeCpp, CustomChannelPersistRowLikeCpp,
 };
 pub use guild::{
     BuyGuildPetitionPersistRequestLikeCpp, GuildBankEventLogPersistRowLikeCpp,

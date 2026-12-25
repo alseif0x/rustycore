@@ -243,6 +243,7 @@ where
         Cmd::EventInfo => world_and_tele::handle_event_admin("info", args),
         Cmd::EventStart => world_and_tele::handle_event_admin("start", args),
         Cmd::EventStop => world_and_tele::handle_event_admin("stop", args),
+        Cmd::ChannelSetOwnership => moderation::handle_channel_set_ownership(host, args).await,
         Cmd::TicketBugList => tickets::handle_ticket_list(TKind::Bug, false),
         Cmd::TicketBugClosedList => tickets::handle_ticket_list(TKind::Bug, true),
         Cmd::TicketBugView => tickets::handle_ticket_view(TKind::Bug, args),

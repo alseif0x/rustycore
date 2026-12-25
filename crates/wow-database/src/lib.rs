@@ -38,6 +38,7 @@ pub mod achievement_criteria_adapter;
 pub mod arena_and_pet_adapter;
 pub mod auction_adapter;
 pub mod calendar_adapter;
+pub mod channel_adapter;
 pub mod guild_adapter;
 mod guild_petition_adapter;
 pub mod battle_pet;
@@ -96,6 +97,7 @@ pub use account_moderation_adapter::{
 };
 pub use battle_pet::CharacterBattlePetPurchasePersistenceAdapterLikeCpp;
 pub use calendar_adapter::MariaDbCalendarPersistenceAdapterLikeCpp;
+pub use channel_adapter::MariaDbChannelPersistenceAdapterLikeCpp;
 pub use battle_pet::LoginBattlePetPersistenceLikeCpp;
 pub use battle_pet::MariaDbBattlePetSelectionCatalogPersistenceAdapterLikeCpp;
 pub use catalogs::MariaDbAreaTriggerTemplateCatalogPersistenceAdapterLikeCpp;

@@ -10,6 +10,7 @@
 //! direct registrar stay in the parent module.
 
 use super::*;
+mod addon_routing;
 mod channels_and_messages;
 
 impl<'a> ChatHandlerCxLikeCpp<'a> {
@@ -66,73 +67,31 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         self.broadcast_raw_packet(pkt.to_bytes(), range);
     }
 
-    pub(super) fn broadcast_group_addon_chat_like_cpp(
-        &self,
-        msg_type: ChatMsg,
-        packet: ChatAddonMessage,
-    ) {
-        let (sender_guid, sender_name) = player_name_and_guid_like_cpp(&self.hub.shared());
-        let Some(group) = self.current_chat_group_like_cpp(sender_guid) else {
-            return;
-        };
-
-        let subgroup_filter = if msg_type == ChatMsg::Party {
-            Some(group.member_group_like_cpp(sender_guid))
-        } else {
-            None
-        };
-
-        let chat = ChatPkt {
-            msg_type,
-            language: if packet.is_logged {
-                LANG_ADDON_LOGGED_LIKE_CPP
-            } else {
-                LANG_ADDON_LIKE_CPP
-            },
-            sender_guid,
-            sender_name,
-            target_guid: ObjectGuid::EMPTY,
-            target_name: String::new(),
-            prefix: packet.prefix.clone(),
-            channel: String::new(),
-            text: packet.text,
-            virtual_realm: self.hub.shared().core.virtual_realm_address(),
-        };
-        self.broadcast_group_addon_packet_like_cpp(
-            &group,
-            subgroup_filter,
-            sender_guid,
-            packet.prefix,
-            chat.to_bytes(),
-        );
-    }
-
     pub(super) fn broadcast_group_addon_packet_like_cpp(
         &self,
-        group: &GroupInfo,
-        subgroup_filter: Option<u8>,
+        recipients: &[ObjectGuid],
         sender_guid: ObjectGuid,
-        prefix: String,
+        include_sender: bool,
+        prefix: &str,
         bytes: Vec<u8>,
     ) {
+        if include_sender
+            && recipients.contains(&sender_guid)
+            && self.social.is_addon_registered_like_cpp(prefix)
+        {
+            self.hub.shared().core.send_raw_packet(&bytes);
+        }
         let Some(registry) = self.hub.shared().core.player_registry() else {
             return;
         };
-
-        for member_guid in &group.members {
-            if *member_guid == sender_guid {
+        for &member_guid in recipients {
+            if member_guid == sender_guid {
                 continue;
             }
-            if let Some(subgroup) = subgroup_filter
-                && group.member_group_like_cpp(*member_guid) != subgroup
-            {
-                continue;
-            }
-
-            if let Some(member) = registry.group_presence(*member_guid) {
+            if let Some(member) = registry.group_presence(member_guid) {
                 let command = SessionCommand::SendAddonIfRegisteredLikeCpp(
                     SendAddonIfRegisteredLikeCppCommand {
-                        prefix: prefix.clone(),
+                        prefix: prefix.to_owned(),
                         packet_bytes: bytes.clone(),
                     },
                 );
@@ -319,7 +278,7 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         &mut self,
         packet: ChatAddonMessage,
         target: &str,
-        _channel_guid: ObjectGuid,
+        channel_guid: ObjectGuid,
     ) {
         if packet.prefix.is_empty() || packet.prefix.len() > 16 {
             return;
@@ -364,12 +323,11 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 self.broadcast_group_addon_chat_like_cpp(msg_type, packet);
             }
             ChatMsg::Guild | ChatMsg::Officer | ChatMsg::Channel => {
-                debug!(
-                    account = self.hub.shared().core.account_id,
-                    ty = ?msg_type,
-                    prefix = %packet.prefix,
-                    logged = packet.is_logged,
-                    "Addon chat message ignored until guild/channel/targeted addon routing is ported"
+                self.broadcast_guild_or_channel_addon_chat_like_cpp(
+                    msg_type,
+                    packet,
+                    target,
+                    channel_guid,
                 );
             }
             _ => {
