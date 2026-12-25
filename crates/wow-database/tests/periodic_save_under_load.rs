@@ -186,6 +186,8 @@ fn periodic_save_request(guid: u64, params: &WaveParams) -> PlayerCharacterSaveR
             powers: None,
             talent_reset_cost: 0,
             talent_reset_time: 0,
+            active_talent_group: 0,
+            bonus_talent_groups: 0,
             explored_zones: "0 0 0 0".into(),
             dungeon_difficulty: 1,
             raid_difficulty: 14,

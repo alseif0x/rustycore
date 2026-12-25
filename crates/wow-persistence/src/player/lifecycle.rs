@@ -302,4 +302,14 @@ pub trait PlayerLifecyclePortLikeCpp: Send + Sync {
             }
         })
     }
+
+    /// Persist a single talent-group's `character_action` rows in one Characters
+    /// transaction (`Player::ActivateTalentGroup` `_SaveActions(trans)`, `Player.cpp:26902-26904`).
+    fn persist_action_buttons_for_spec_like_cpp<'a>(
+        &'a self,
+        _player_guid: u64,
+        _buttons: crate::PlayerActionButtonsSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 0 } })
+    }
 }

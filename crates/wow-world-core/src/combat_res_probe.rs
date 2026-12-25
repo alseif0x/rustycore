@@ -13,9 +13,13 @@
 
 use std::sync::OnceLock;
 
+use wow_core::ObjectGuid;
+
 type CombatResExhaustedProbeFn = fn(u16, u32) -> bool;
+type PlayerInProgressBgProbeFn = fn(ObjectGuid) -> bool;
 
 static COMBAT_RES_EXHAUSTED_PROBE: OnceLock<CombatResExhaustedProbeFn> = OnceLock::new();
+static PLAYER_IN_PROGRESS_BG_PROBE: OnceLock<PlayerInProgressBgProbeFn> = OnceLock::new();
 
 /// Register the canonical `INSTANCE_SCRIPT_REGISTRY` exhaustion probe (idempotent).
 pub fn register_combat_resurrection_exhausted_probe_like_cpp(probe: CombatResExhaustedProbeFn) {
@@ -31,4 +35,21 @@ pub fn is_combat_resurrection_exhausted_like_cpp(map_id: u16, instance_id: u32) 
         && COMBAT_RES_EXHAUSTED_PROBE
             .get()
             .is_some_and(|probe| probe(map_id, instance_id))
+}
+
+/// Register the canonical `BG_MATCH_REGISTRY` in-progress Battleground/Arena probe
+/// (`Spell.cpp:6453-6455`, idempotent).
+pub fn register_player_in_progress_bg_probe_like_cpp(probe: PlayerInProgressBgProbeFn) {
+    let _ = PLAYER_IN_PROGRESS_BG_PROBE.set(probe);
+}
+
+/// Returns `true` iff `player_guid` is currently an active participant in a
+/// `STATUS_IN_PROGRESS` Battleground or Arena match (`Spell.cpp:6453-6455`).
+/// Caller must NOT hold `BG_MATCH_REGISTRY`.
+#[must_use]
+pub fn is_player_in_progress_battleground_like_cpp(player_guid: ObjectGuid) -> bool {
+    !player_guid.is_empty()
+        && PLAYER_IN_PROGRESS_BG_PROBE
+            .get()
+            .is_some_and(|probe| probe(player_guid))
 }

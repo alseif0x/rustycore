@@ -233,7 +233,7 @@ pub(super) fn apply_discover_taxi_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
 
 /// `SPELL_EFFECT_TALENT_SPEC_COUNT` (`161`, `SpellEffects.cpp:5057-5068`).
 pub(super) fn apply_talent_spec_count_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
+    _host: &mut H,
     base_points: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
@@ -244,27 +244,31 @@ pub(super) fn apply_talent_spec_count_effect_like_cpp<H: SpellExecutionHostLikeC
     let Ok(bonus_groups) = u8::try_from(base_points) else {
         return;
     };
-    let _ = host
-        .hub_mut()
-        .set_represented_bonus_talent_groups_like_cpp(bonus_groups);
+    super::talent_spec_signals::push_pending_talent_spec_signal_like_cpp(
+        player_guid,
+        super::talent_spec_signals::PendingTalentSpecSignalLikeCpp::SetBonusGroups {
+            count: bonus_groups,
+        },
+    );
 }
 
-/// `SPELL_EFFECT_TALENT_SPEC_SELECT` (`162`, `SpellEffects.cpp:5070-5085`).
+/// `SPELL_EFFECT_TALENT_SPEC_SELECT` (`162`, `SpellEffects.cpp:5070-5079`).
 pub(super) fn apply_talent_spec_select_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
-    host: &mut H,
-    misc_value_1: i32,
+    _host: &mut H,
+    base_points: i32,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) {
     if target_guid != player_guid {
         return;
     }
-    let Ok(active_group) = u8::try_from(misc_value_1) else {
+    let Ok(target_group) = u8::try_from(base_points) else {
         return;
     };
-    let _ = host
-        .hub_mut()
-        .set_represented_active_talent_group_like_cpp(active_group);
+    super::talent_spec_signals::push_pending_talent_spec_signal_like_cpp(
+        player_guid,
+        super::talent_spec_signals::PendingTalentSpecSignalLikeCpp::ActivateGroup { target_group },
+    );
 }
 
 #[cfg(test)]

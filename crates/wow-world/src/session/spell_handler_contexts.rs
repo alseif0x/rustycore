@@ -59,7 +59,13 @@ impl SpellHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
                 pkt,
             )
             .await;
-            wow_world_application::drain_outer_post_cast_signals_with_catalogs_like_cpp(self, Some(catalogs.item_valuation.as_ref()), Some(catalogs.creature_spawns.difficulty.as_ref())).await;
+            wow_world_application::drain_outer_post_cast_signals_with_glyphs_like_cpp(
+                self,
+                Some(catalogs.item_valuation.as_ref()),
+                Some(catalogs.creature_spawns.difficulty.as_ref()),
+                Some(catalogs.player_bootstrap.glyph_properties.as_ref()),
+            )
+            .await;
         })
     }
 

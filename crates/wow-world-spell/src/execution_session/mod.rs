@@ -116,6 +116,11 @@ mod selected_creation;
 mod selected_effects;
 mod shapeshift_checks;
 mod summon_and_world_effects;
+mod talent_spec_signals;
+pub use talent_spec_signals::{
+    PendingTalentSpecSignalLikeCpp, push_pending_talent_spec_signal_like_cpp,
+    take_pending_talent_spec_signals_like_cpp,
+};
 mod target_resolution;
 pub(crate) mod totem_and_summon;
 mod totem_summon_helpers;

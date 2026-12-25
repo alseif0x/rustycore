@@ -69,6 +69,11 @@ pub(super) fn player_character_save_statements_like_cpp(
             reset_time: character.talent_reset_time,
             guid,
         },
+        Step::TalentGroups {
+            active_talent_group: character.active_talent_group,
+            bonus_talent_groups: character.bonus_talent_groups,
+            guid,
+        },
         Step::ExploredZones {
             explored_zones: character.explored_zones.clone(),
             guid,
@@ -713,4 +718,50 @@ pub fn build_tutorials_save_statement_like_cpp(
     }
     stmt.set_u32(tutorials.len(), account_id);
     stmt
+}
+
+/// C++ `Player::ActivateTalentGroup` `_SaveActions(trans)` (`Player.cpp:26902-26904`):
+/// replace `character_action` rows for `(guid, spec, trait_config_id)` in one transaction.
+pub(super) async fn persist_action_buttons_for_spec_in_db_like_cpp(
+    character_db: &crate::CharacterDatabase,
+    player_guid: u64,
+    actions: wow_persistence::PlayerActionButtonsSaveLikeCpp,
+) -> wow_persistence::PersistenceOutcomeLikeCpp {
+    use PlayerCharacterSaveStepLikeCpp as Step;
+
+    let mut tx = crate::transaction::SqlTransaction::new();
+    let mut rows = 1u64;
+    tx.append(player_character_save_statement_like_cpp(
+        &Step::DeleteActions {
+            guid: player_guid,
+            spec: actions.spec,
+            trait_config_id: actions.trait_config_id,
+        },
+    ));
+    for button in &actions.rows {
+        tx.append(player_character_save_statement_like_cpp(
+            &Step::InsertAction {
+                guid: player_guid,
+                spec: actions.spec,
+                trait_config_id: actions.trait_config_id,
+                button: button.button,
+                action: button.packed_action & 0x00FF_FFFF,
+                action_type: (button.packed_action >> 24) as u8,
+            },
+        ));
+        rows = rows.saturating_add(1);
+    }
+    match tx.commit_with_outcome_like_cpp(character_db.pool()).await {
+        Ok(()) => wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows },
+        Err(crate::SqlTransactionCommitError::DefinitelyRolledBack(error)) => {
+            wow_persistence::PersistenceOutcomeLikeCpp::Failed {
+                reason: error.to_string(),
+            }
+        }
+        Err(crate::SqlTransactionCommitError::CommitOutcomeUnknown(error)) => {
+            wow_persistence::PersistenceOutcomeLikeCpp::Unknown {
+                reason: error.to_string(),
+            }
+        }
+    }
 }

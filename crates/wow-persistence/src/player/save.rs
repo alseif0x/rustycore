@@ -166,6 +166,10 @@ pub struct PlayerCharacterSnapshotSaveLikeCpp {
     pub powers: Option<[i32; 10]>,
     pub talent_reset_cost: u32,
     pub talent_reset_time: u64,
+    /// C++ `Player::SaveToDB` persists `activeTalentGroup` & `bonusTalentGroups`
+    /// (`Player.cpp:19539-19540`).
+    pub active_talent_group: u8,
+    pub bonus_talent_groups: u8,
     pub explored_zones: String,
     pub dungeon_difficulty: u32,
     pub raid_difficulty: u32,

@@ -1292,6 +1292,21 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
             persist_guild_bank_repair_in_db_like_cpp(self.character_db.as_ref(), request).await
         })
     }
+
+    fn persist_action_buttons_for_spec_like_cpp<'a>(
+        &'a self,
+        player_guid: u64,
+        buttons: wow_persistence::PlayerActionButtonsSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            save_plan::persist_action_buttons_for_spec_in_db_like_cpp(
+                self.character_db.as_ref(),
+                player_guid,
+                buttons,
+            )
+            .await
+        })
+    }
 }
 
 #[cfg(test)]
