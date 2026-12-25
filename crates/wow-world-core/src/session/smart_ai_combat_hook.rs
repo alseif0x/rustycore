@@ -90,6 +90,12 @@ pub fn register_combat_smart_ai_dispatch_hook_like_cpp(hook: CombatSmartAiDispat
     let _ = COMBAT_SMART_AI_HOOK.set(hook);
 }
 
+/// Returns `true` when the live world-loop SmartAI / canonical entity tick runtime
+/// has registered its process-wide dispatch hook.
+pub fn has_combat_smart_ai_dispatch_hook_like_cpp() -> bool {
+    COMBAT_SMART_AI_HOOK.get().is_some()
+}
+
 /// Dispatch one live SmartAI combat callback if the creature SmartAI dispatcher
 /// is registered. Caller MUST NOT hold `MapManager`.
 pub fn dispatch_combat_smart_ai_hook_like_cpp(

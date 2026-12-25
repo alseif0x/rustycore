@@ -158,6 +158,8 @@ mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
 mod totem_ai_tick;
+mod trap_spell_effects;
+mod trap_world_tick;
 pub mod transport_runtime;
 pub mod weather_broadcast;
 pub use creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp;
@@ -175,6 +177,9 @@ pub use guardian_ai_tick::{
 };
 pub use totem_ai_tick::{
     tick_live_totems_on_maps_like_cpp, tick_live_totems_on_maps_with_stores_like_cpp,
+};
+pub use trap_world_tick::{
+    tick_live_traps_on_maps_like_cpp, tick_live_traps_on_maps_with_stores_like_cpp,
 };
 pub use creature_text_catalogs::{
     CreatureSummonTemplateCatalogsLikeCpp, CreatureTextCatalogsLikeCpp,

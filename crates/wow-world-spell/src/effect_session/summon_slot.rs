@@ -199,7 +199,7 @@ pub fn apply_effect_summon_object_slot_like_cpp<H: SpellEffectHostLikeCpp>(
     let map = managed.map_mut();
     let cleanup_outcome =
         map.gameobject_prepare_owner_slot_for_summon_like_cpp(caster_guid, slot, spell_id_u32);
-    let map_outcome = map.gameobject_summon_object_for_owner_slot_like_cpp(
+    let mut map_outcome = map.gameobject_summon_object_for_owner_slot_like_cpp(
         caster_guid,
         slot,
         spell_id_u32,
@@ -207,6 +207,23 @@ pub fn apply_effect_summon_object_slot_like_cpp<H: SpellEffectHostLikeCpp>(
         position_outcome.position,
         duration_ms,
     );
+    // C++ `GameObject::Create` / `PhasingHandler::InheritPhaseShift` (`SpellEffects.cpp:5421`):
+    // summoned GameObjects (Hunter traps, campfires, portals) inherit their summoner's PhaseShift.
+    if let Some(go_guid) = map_outcome.guid {
+        let owner_phases = map.get_typed_player(caster_guid).map(|p| {
+            (
+                p.unit().world().phase_shift().clone(),
+                p.unit().world().suppressed_phase_shift().clone(),
+            )
+        });
+        if let Some((phase, suppressed)) = owner_phases
+            && let Some(go) = map.get_typed_game_object_mut(go_guid)
+        {
+            *go.world_mut().phase_shift_mut() = phase;
+            *go.world_mut().suppressed_phase_shift_mut() = suppressed;
+            map_outcome.phase_inherit_represented = true;
+        }
+    }
 
     Some(ApplyEffectSummonObjectSlotSessionOutcomeLikeCpp {
         status: ApplyEffectSummonObjectSlotSessionStatusLikeCpp::MapResolved,

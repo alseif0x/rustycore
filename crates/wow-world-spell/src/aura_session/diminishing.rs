@@ -135,10 +135,12 @@ fn classify_diminish_group_like_cpp(id: i32, family_name: u8, flags: [u32; 4]) -
     if matches!(id, 48_400 | 66_689 | 64_155 | 51_750 | 48_179) {
         return DIMINISHING_NONE;
     }
-    // Global explicit IDs (`SpellInfo.cpp:2798-2814`).
+    // Global explicit IDs (`SpellInfo.cpp:2798-2814`), plus WotLK Hunter Freezing Trap
+    // effect ranks (`3355`, `14308`, `14309`, `60210`) so trap-originated incapacitates
+    // still classify accurately when `SpellClassOptionsStore` is omitted on a map tick.
     match id {
         20_549 | 24_394 | 118_345 | 118_905 | 47_481 => return DIMINISHING_STUN,
-        107_079 => return DIMINISHING_INCAPACITATE,
+        3_355 | 14_308 | 14_309 | 60_210 | 107_079 => return DIMINISHING_INCAPACITATE,
         155_145 => return DIMINISHING_SILENCE,
         108_199 | 191_244 => return DIMINISHING_AOE_KNOCKBACK,
         _ => {}

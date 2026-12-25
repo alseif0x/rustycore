@@ -696,6 +696,13 @@ pub fn despawn_represented_linked_trap_by_guid_like_cpp<H: WorldEntitiesHostLike
 /// `GAMEOBJECT_TYPE_TRAP` objects on the player's current `Map` (when not
 /// already tracked in the session-side `represented_gameobject_use_states` map).
 fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) {
+    // When the authoritative world-loop trap driver (`wow_world_creature::trap_world_tick`)
+    // is active in live `world-server`, it owns every canonical map `GAMEOBJECT_TYPE_TRAP`
+    // (arming, hostile creature/player targeting, DR, PersistentAA, summons, despawn).
+    // Skipping here prevents double-trigger races while preserving isolated session fixtures.
+    if wow_world_core::session::has_combat_smart_ai_dispatch_hook_like_cpp() {
+        return;
+    }
     let Some(player_guid) = host.player_guid() else {
         return;
     };
