@@ -48,6 +48,138 @@ impl GameObject {
     pub const fn owner_guid(&self) -> ObjectGuid {
         self.data.created_by
     }
+    /// Bounded local representation of TrinityCore `GameObject::SetOwnerGUID` (`GameObject.h:227-237`).
+    pub fn set_owner_guid_like_cpp(&mut self, owner_guid: ObjectGuid) {
+        self.spawned_by_default = false;
+        self.set_created_by(owner_guid);
+    }
+    pub fn clear_owner_guid_like_cpp(&mut self) {
+        self.set_owner_guid_like_cpp(ObjectGuid::EMPTY);
+    }
+    pub fn init_extra_lifecycle_like_cpp(
+        &mut self,
+        template_data: &GameObjectTemplateData,
+        seed_guid: ObjectGuid,
+    ) {
+        self.extra_lifecycle_like_cpp.max_charges = template_data.get_charges_like_cpp();
+        self.extra_lifecycle_like_cpp.fishing_hole_use_source =
+            template_data.fishing_hole_use_source_like_cpp();
+        self.extra_lifecycle_like_cpp.fishing_hole_max_opens = 0;
+        if self.extra_lifecycle_like_cpp.fishing_hole_use_source.is_some() {
+            let _ = self.roll_fishing_hole_max_opens_like_cpp(seed_guid.counter() as u64);
+        }
+    }
+    pub const fn fishing_hole_use_source_like_cpp(&self) -> Option<FishingHoleUseSource> {
+        self.extra_lifecycle_like_cpp.fishing_hole_use_source
+    }
+    pub fn set_fishing_hole_use_source_like_cpp(&mut self, source: Option<FishingHoleUseSource>) {
+        self.extra_lifecycle_like_cpp.fishing_hole_use_source = source;
+    }
+    pub const fn fishing_hole_max_opens_like_cpp(&self) -> u32 {
+        self.extra_lifecycle_like_cpp.fishing_hole_max_opens
+    }
+    pub fn set_fishing_hole_max_opens_like_cpp(&mut self, max_opens: u32) {
+        self.extra_lifecycle_like_cpp.fishing_hole_max_opens = max_opens;
+    }
+    /// C++ `GameObject.cpp:1061, 1375`: `urand(fishingHole.minRestock, fishingHole.maxRestock)`.
+    pub fn roll_fishing_hole_max_opens_like_cpp(&mut self, seed: u64) -> u32 {
+        let Some(src) = self.extra_lifecycle_like_cpp.fishing_hole_use_source else {
+            return self.extra_lifecycle_like_cpp.fishing_hole_max_opens;
+        };
+        let lo = src.min_restock.min(src.max_restock);
+        let hi = src.min_restock.max(src.max_restock);
+        let span = u64::from(hi.saturating_sub(lo)).saturating_add(1);
+        let mixed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407)
+            ^ ((self.world.object().guid().counter() as u64)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let rolled = lo.saturating_add((mixed % span) as u32);
+        self.extra_lifecycle_like_cpp.fishing_hole_max_opens = rolled;
+        rolled
+    }
+    pub const fn max_charges_like_cpp(&self) -> u32 {
+        self.extra_lifecycle_like_cpp.max_charges
+    }
+    pub fn set_max_charges_like_cpp(&mut self, max_charges: u32) {
+        self.extra_lifecycle_like_cpp.max_charges = max_charges;
+    }
+    pub fn set_prev_go_state_like_cpp(&mut self, state: GoState) {
+        self.prev_go_state = state;
+    }
+    /// C++ `GameObject::SwitchDoorOrButton` (`GameObject.cpp:2488-2499`).
+    pub fn switch_door_or_button_like_cpp(&mut self, activate: bool, alternative: bool) {
+        if activate {
+            self.set_flags(self.data.flags | GO_FLAG_IN_USE);
+        } else {
+            self.set_flags(self.data.flags & !GO_FLAG_IN_USE);
+        }
+        if self.data.state == GoState::Ready as i8 {
+            self.set_go_state(if alternative {
+                GoState::Destroyed
+            } else {
+                GoState::Active
+            });
+        } else {
+            self.set_go_state(GoState::Ready);
+        }
+    }
+    /// C++ `GameObject::UseDoorOrButton` (`GameObject.cpp:2308-2320`).
+    pub fn use_door_or_button_like_cpp(
+        &mut self,
+        time_to_restore_ms: u32,
+        alternative: bool,
+        user: Option<ObjectGuid>,
+        now_ms: i64,
+    ) -> bool {
+        if self.loot_state != LootState::Ready {
+            return false;
+        }
+        let current_state = match self.data.state {
+            0 => GoState::Active,
+            2 => GoState::Destroyed,
+            24 => GoState::TransportActive,
+            25 => GoState::TransportStopped,
+            _ => GoState::Ready,
+        };
+        self.prev_go_state = current_state;
+        self.switch_door_or_button_like_cpp(true, alternative);
+        self.set_loot_state(LootState::Activated, user);
+        self.cooldown_time = if time_to_restore_ms > 0 {
+            now_ms.saturating_add(i64::from(time_to_restore_ms))
+        } else {
+            0
+        };
+        true
+    }
+    /// C++ `GameObject::ResetDoorOrButton` (`GameObject.cpp:2296-2306`).
+    pub fn reset_door_or_button_like_cpp(&mut self) -> bool {
+        if matches!(self.loot_state, LootState::Ready | LootState::JustDeactivated) {
+            return false;
+        }
+        self.set_flags(self.data.flags & !GO_FLAG_IN_USE);
+        self.set_go_state(self.prev_go_state);
+        self.set_loot_state(LootState::JustDeactivated, None);
+        self.cooldown_time = 0;
+        true
+    }
+    /// C++ `GameObject::Use` non-multi-interact `GAMEOBJECT_TYPE_GOOBER` transition
+    /// (`GameObject.cpp:2796-2805`).
+    pub fn use_goober_like_cpp(
+        &mut self,
+        user: ObjectGuid,
+        source: GooberUseSource,
+        now_ms: i64,
+    ) -> bool {
+        self.set_flags(self.data.flags | GO_FLAG_IN_USE);
+        self.set_loot_state(LootState::Activated, Some(user));
+        self.goober_use_source_like_cpp = Some(source);
+        if source.custom_anim == 0 {
+            self.set_go_state(GoState::Active);
+        }
+        self.cooldown_time = now_ms.saturating_add(i64::from(source.auto_close_ms));
+        true
+    }
     pub fn set_path_progress_for_client(&mut self, progress: f32) {
         let had_dynamic_flags_change = self
             .world

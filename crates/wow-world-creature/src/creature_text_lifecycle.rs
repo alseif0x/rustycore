@@ -285,6 +285,14 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
+        delivered += crate::gameobject_world_tick::tick_live_gameobjects_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            &group_for_player,
+            phases.admitted_diff_ms,
+            &mut dirty_maps,
+        );
         delivered += crate::guardian_ai_tick::tick_live_guardians_on_maps_like_cpp(
             catalogs,
             manager,
