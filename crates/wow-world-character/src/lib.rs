@@ -15,6 +15,7 @@ mod character_handlers;
 pub mod character_login_support;
 mod character_query_handlers;
 mod gossip_options;
+mod gossip_poi;
 mod gossip_session;
 mod gossip_smart_ai;
 mod login_session;
@@ -46,6 +47,11 @@ pub use character_query_handlers::{
 pub use gossip_options::{
     clear_player_gossip_options_like_cpp, player_gossip_option_like_cpp,
     replace_player_gossip_options_like_cpp,
+};
+pub use gossip_poi::{
+    DEFAULT_GUILD_CHARTER_COST_COPPER_LIKE_CPP, PLAYER_INTERACTION_TYPE_GUILD_BANKER_LIKE_CPP,
+    PLAYER_INTERACTION_TYPE_MAIL_INFO_LIKE_CPP, SPELL_EXPERIENCE_ELIMINATED_LIKE_CPP,
+    send_gossip_point_of_interest_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use gossip_session::{

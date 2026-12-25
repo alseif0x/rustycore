@@ -9,6 +9,7 @@
 //! interaction state.
 
 use wow_entities::PlayerGossipOptionLikeCpp as GossipOptionInfo;
+use wow_world_interaction::GossipOptionAuxLikeCpp;
 
 use crate::CharacterLoginHostLikeCpp;
 
@@ -26,6 +27,7 @@ fn world_test_consumer_like_cpp<H: CharacterLoginHostLikeCpp>(host: &H) -> bool 
 }
 
 pub fn clear_player_gossip_options_like_cpp<H: CharacterLoginHostLikeCpp>(host: &mut H) -> bool {
+    host.split_interaction().0.clear_gossip_option_aux_like_cpp();
     let canonical = host
         .core()
         .with_owned_player_mut_like_cpp(|player| player.clear_gossip_options_like_cpp())
@@ -44,6 +46,7 @@ pub fn replace_player_gossip_options_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &mut H,
     options: Vec<GossipOptionInfo>,
 ) -> bool {
+    host.split_interaction().0.clear_gossip_option_aux_like_cpp();
     #[cfg(any(test, feature = "test-fixtures"))]
     let fixture_options = options.clone();
     let mut options = Some(options);
@@ -64,6 +67,24 @@ pub fn replace_player_gossip_options_like_cpp<H: CharacterLoginHostLikeCpp>(
             .replace_gossip_options_for_test_like_cpp(fixture_options);
     }
     canonical || world_test_consumer_like_cpp(host) && host.core().player_handle_like_cpp.is_none()
+}
+
+pub(crate) fn replace_player_gossip_option_aux_like_cpp<H: CharacterLoginHostLikeCpp>(
+    host: &mut H,
+    aux: impl IntoIterator<Item = (i32, GossipOptionAuxLikeCpp)>,
+) {
+    host.split_interaction()
+        .0
+        .replace_gossip_option_aux_like_cpp(aux);
+}
+
+pub(crate) fn player_gossip_option_aux_like_cpp<H: CharacterLoginHostLikeCpp>(
+    host: &mut H,
+    gossip_option_id: i32,
+) -> GossipOptionAuxLikeCpp {
+    host.split_interaction()
+        .0
+        .gossip_option_aux_like_cpp(gossip_option_id)
 }
 pub fn player_gossip_option_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &H,

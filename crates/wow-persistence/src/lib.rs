@@ -163,7 +163,8 @@ pub use catalogs::{
 pub use catalogs::{
     GossipMenuAddonPersistenceRowLikeCpp, GossipMenuOptionLocalePersistenceRowLikeCpp,
     GossipMenuPersistenceRowLikeCpp, GossipStartupCatalogLoadOutcomeLikeCpp,
-    GossipStartupCatalogPersistencePortLikeCpp,
+    GossipStartupCatalogPersistencePortLikeCpp, PointOfInterestLocalePersistenceRowLikeCpp,
+    PointOfInterestPersistenceRowLikeCpp,
 };
 pub use catalogs::{
     ItemRandomEnchantmentCatalogLoadOutcomeLikeCpp,

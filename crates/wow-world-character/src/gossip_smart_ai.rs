@@ -21,6 +21,7 @@ use wow_persistence::{
     GossipNpcTextCatalogRequestLikeCpp,
 };
 use wow_world_core::session::SmartGossipHookOutcomeLikeCpp;
+use wow_world_interaction::GossipOptionAuxLikeCpp;
 
 use crate::CharacterLoginHostLikeCpp;
 use crate::gossip_session::{
@@ -115,6 +116,7 @@ pub(crate) async fn build_gossip_menu_for_menu_id_like_cpp<H: CharacterLoginHost
     );
     let mut gossip_options = Vec::new();
     let mut stored_options = Vec::new();
+    let mut stored_aux = Vec::new();
     for opt in &raw_options {
         if let Some(store) = condition_store.as_ref()
             && !gossip_conditions_meet_like_cpp(
@@ -171,6 +173,16 @@ pub(crate) async fn build_gossip_menu_for_menu_id_like_cpp<H: CharacterLoginHost
             option_npc: opt.option_npc,
             action_menu_id: opt.action_menu_id,
         });
+        if opt.action_poi_id != 0 || opt.box_money != 0 || opt.gossip_npc_option_id.is_some() {
+            stored_aux.push((
+                opt.gossip_option_id,
+                GossipOptionAuxLikeCpp {
+                    action_poi_id: opt.action_poi_id,
+                    box_money: opt.box_money,
+                    gossip_npc_option_id: opt.gossip_npc_option_id,
+                },
+            ));
+        }
 
         if opt.action_poi_id != 0
             || opt.gossip_npc_option_id.is_some()
@@ -207,6 +219,7 @@ pub(crate) async fn build_gossip_menu_for_menu_id_like_cpp<H: CharacterLoginHost
     if !crate::replace_player_gossip_options_like_cpp(host, stored_options) {
         return None;
     }
+    crate::gossip_options::replace_player_gossip_option_aux_like_cpp(host, stored_aux);
     {
         let (state, hub) = host.split_interaction();
         state.set_player_interaction_source_like_cpp(hub, npc_guid)

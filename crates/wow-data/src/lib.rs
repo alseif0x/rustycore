@@ -408,9 +408,11 @@ pub use player::{
     player_condition_logic_like_cpp,
 };
 pub use poi::{
-    PointOfInterestLikeCpp, PointOfInterestLoadOutcomeLikeCpp, PointOfInterestLoadReportLikeCpp,
-    PointOfInterestLocaleLikeCpp, PointOfInterestLocaleRowLikeCpp,
-    PointOfInterestLocaleStoreLikeCpp, PointOfInterestRowLikeCpp, PointOfInterestStoreLikeCpp,
+    PointOfInterestCatalogLikeCpp, PointOfInterestLikeCpp, PointOfInterestLoadOutcomeLikeCpp,
+    PointOfInterestLoadReportLikeCpp, PointOfInterestLocaleLikeCpp,
+    PointOfInterestLocaleRowLikeCpp, PointOfInterestLocaleStoreLikeCpp, PointOfInterestRowLikeCpp,
+    PointOfInterestStoreLikeCpp, clear_global_poi_catalog_for_tests_like_cpp,
+    global_poi_catalog_like_cpp, install_global_poi_catalog_like_cpp, locale_from_name_like_cpp,
 };
 pub use quest_item::{
     CreatureQuestItemLoadOutcomeLikeCpp, CreatureQuestItemLoadReportLikeCpp,
