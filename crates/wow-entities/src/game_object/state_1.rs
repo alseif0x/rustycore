@@ -119,6 +119,13 @@ pub const GAMEOBJECT_DATA_CHEST_PERSONAL_LOOT: usize = 30;
 
 pub const GAMEOBJECT_DATA_CHEST_PUSH_LOOT: usize = 33;
 
+// C++ anchor: /home/server/woltk-trinity-legacy/src/server/game/Entities/GameObject/GameObjectData.h:416-424
+pub const GAMEOBJECT_DATA_FISHING_HOLE_RADIUS: usize = 0;
+
+pub const GAMEOBJECT_DATA_FISHING_HOLE_MIN_RESTOCK: usize = 2;
+
+pub const GAMEOBJECT_DATA_FISHING_HOLE_MAX_RESTOCK: usize = 3;
+
 // C++ anchor: /home/server/woltk-trinity-legacy/src/server/game/Entities/GameObject/GameObjectData.h:65-68
 pub const GAMEOBJECT_DATA_BUTTON_LINKED_TRAP: usize = 3;
 
@@ -592,4 +599,23 @@ pub struct GooberUseSource {
     pub gossip_id: u32,
     pub allow_multi_interact: bool,
     pub player_cast: bool,
+}
+
+/// C++ `GameObjectTemplate::fishingHole` (`GameObjectData.h:416-424`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FishingHoleUseSource {
+    pub radius: u32,
+    pub loot_id: u32,
+    pub min_restock: u32,
+    pub max_restock: u32,
+    pub lock_id: u32,
+}
+
+/// Compact runtime fields for canonical non-trap `GameObject::Update`
+/// (`GameObject.cpp:1061, 1373-1376, 1495-1502`, Wave P2.220).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GameObjectExtraLifecycleLikeCpp {
+    pub fishing_hole_use_source: Option<FishingHoleUseSource>,
+    pub fishing_hole_max_opens: u32,
+    pub max_charges: u32,
 }

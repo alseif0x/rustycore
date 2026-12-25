@@ -67,6 +67,7 @@ impl GameObject {
             grid_unload_delete_requested: false,
             grid_unload_respawn_relocation_requested: false,
             destructible_building_like_cpp: None,
+            extra_lifecycle_like_cpp: GameObjectExtraLifecycleLikeCpp::default(),
         }
     }
     pub fn try_create_from_lifecycle(
@@ -130,6 +131,7 @@ impl GameObject {
         self.goober_use_source_like_cpp = template_data.goober_use_source_like_cpp();
         self.spell_focus_use_source_like_cpp = template_data.spell_focus_use_source_like_cpp();
         self.trap_use_source_like_cpp = template_data.trap_use_source_like_cpp();
+        self.init_extra_lifecycle_like_cpp(&template_data, record.guid);
         self.stealth_flags_like_cpp = 0;
         self.stealth_trap_value_like_cpp = 0;
         self.invisibility_flags_like_cpp = 0;
@@ -987,18 +989,5 @@ impl GameObject {
         self.set_guid_field(GAME_OBJECT_DATA_CREATED_BY_BIT, created_by, |data| {
             &mut data.created_by
         });
-    }
-    /// Bounded local representation of TrinityCore `GameObject::SetOwnerGUID`.
-    ///
-    /// C++ anchor: `GameObject.h:227-237` always sets `m_spawnedByDefault = false`
-    /// and writes `GameObjectData::CreatedBy`, including for `ObjectGuid::Empty`.
-    /// This does not run `Unit::RemoveGameObject` side effects, owned object slots,
-    /// auras, cooldown events, Creature AI callbacks, ObjectAccessor, or packets.
-    pub fn set_owner_guid_like_cpp(&mut self, owner_guid: ObjectGuid) {
-        self.spawned_by_default = false;
-        self.set_created_by(owner_guid);
-    }
-    pub fn clear_owner_guid_like_cpp(&mut self) {
-        self.set_owner_guid_like_cpp(ObjectGuid::EMPTY);
     }
 }

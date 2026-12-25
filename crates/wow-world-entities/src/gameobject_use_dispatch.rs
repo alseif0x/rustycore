@@ -200,12 +200,25 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
 
     match go_type {
         GAMEOBJECT_TYPE_DOOR | GAMEOBJECT_TYPE_BUTTON => {
-            host.world_entities_mut()
+            let auto_close_ms = template.get_auto_close_time_like_cpp();
+            if host
+                .world_entities_mut()
                 .use_represented_gameobject_door_or_button_like_cpp(
                     gameobject_guid,
                     player_guid,
-                    template.get_auto_close_time_like_cpp(),
-                );
+                    auto_close_ms,
+                )
+            {
+                let now_ms = i64::from(wow_world_core::session::game_time_ms_like_cpp());
+                sync_canonical_gameobject_on_map_like_cpp(host, gameobject_guid, |go| {
+                    let _ = go.use_door_or_button_like_cpp(
+                        auto_close_ms,
+                        false,
+                        Some(player_guid),
+                        now_ms,
+                    );
+                });
+            }
             return;
         }
         GAMEOBJECT_TYPE_QUESTGIVER => {
@@ -421,6 +434,12 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
                     gameobject_access.entry,
                     source,
                 );
+                if source.charges > 0 {
+                    sync_canonical_gameobject_on_map_like_cpp(host, gameobject_guid, |go| {
+                        go.set_max_charges_like_cpp(source.charges);
+                        go.add_use_like_cpp();
+                    });
+                }
             }
             return;
         }
@@ -455,6 +474,12 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
                         gameobject_access.entry,
                         source,
                     );
+                    if !source.allow_multi_interact {
+                        let now_ms = i64::from(wow_world_core::session::game_time_ms_like_cpp());
+                        sync_canonical_gameobject_on_map_like_cpp(host, gameobject_guid, |go| {
+                            let _ = go.use_goober_like_cpp(player_guid, source, now_ms);
+                        });
+                    }
                 }
             }
             return;
@@ -467,6 +492,11 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
             return;
         }
 
+        sync_canonical_gameobject_on_map_like_cpp(host, gameobject_guid, |go| {
+            if go.represented_chest_loot_source_like_cpp().is_none() {
+                go.set_represented_chest_loot_source_like_cpp(Some(source));
+            }
+        });
         host.open_represented_gameobject_chest_with_template_money_like_cpp(
             item_guid_generator,
             item_valuation,
@@ -481,6 +511,18 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
     let loot_id = template.get_loot_id_like_cpp();
     match go_type {
         GAMEOBJECT_TYPE_FISHING_HOLE if loot_id != 0 => {
+            if let Some(hole_src) = template.fishing_hole_use_source_like_cpp() {
+                sync_canonical_gameobject_on_map_like_cpp(host, gameobject_guid, |go| {
+                    if go.fishing_hole_use_source_like_cpp().is_none() {
+                        go.set_fishing_hole_use_source_like_cpp(Some(hole_src));
+                    }
+                    if go.fishing_hole_max_opens_like_cpp() == 0 {
+                        let _ = go.roll_fishing_hole_max_opens_like_cpp(
+                            gameobject_guid.counter() as u64,
+                        );
+                    }
+                });
+            }
             host.open_represented_fishing_hole_with_catalogs_like_cpp(
                 item_valuation,
                 gameobject_guid,
@@ -682,4 +724,23 @@ pub fn represented_gameobject_icon_allows_interaction_like_cpp(icon_name: &str) 
     // C++ `Player::GetGameObjectIfCanInteractWith` rejects exactly this
     // template sentinel before applying the distance check.
     icon_name != "Point"
+}
+
+fn sync_canonical_gameobject_on_map_like_cpp<H: WorldEntitiesHostLikeCpp>(
+    host: &H,
+    gameobject_guid: ObjectGuid,
+    f: impl FnOnce(&mut wow_entities::GameObject),
+) {
+    let Some(map_key) = host.core().current_canonical_player_map_key_like_cpp() else {
+        return;
+    };
+    let Some(manager) = host.core().canonical_map_manager.as_ref() else {
+        return;
+    };
+    if let Ok(mut guard) = manager.lock()
+        && let Some(managed) = guard.find_map_mut(map_key.map_id, map_key.instance_id)
+        && let Some(go) = managed.map_mut().get_typed_game_object_mut(gameobject_guid)
+    {
+        f(go);
+    }
 }

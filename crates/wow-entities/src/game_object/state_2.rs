@@ -166,6 +166,28 @@ impl GameObjectTemplateData {
         }
     }
 
+    /// C++ `GameObjectTemplate::GetCharges()` (`GameObjectData.h:1038-1047`).
+    pub const fn get_charges_like_cpp(&self) -> u32 {
+        match self.go_type {
+            GAMEOBJECT_TYPE_GUARDPOST | GAMEOBJECT_TYPE_SPELLCASTER => self.data[1],
+            _ => 0,
+        }
+    }
+
+    /// C++ `GameObjectTemplate::fishingHole` (`GameObjectData.h:416-424`).
+    pub const fn fishing_hole_use_source_like_cpp(&self) -> Option<FishingHoleUseSource> {
+        if self.go_type != GAMEOBJECT_TYPE_FISHING_HOLE {
+            return None;
+        }
+        Some(FishingHoleUseSource {
+            radius: self.data[GAMEOBJECT_DATA_FISHING_HOLE_RADIUS],
+            loot_id: self.data[GAMEOBJECT_DATA_CHEST_LOOT],
+            min_restock: self.data[GAMEOBJECT_DATA_FISHING_HOLE_MIN_RESTOCK],
+            max_restock: self.data[GAMEOBJECT_DATA_FISHING_HOLE_MAX_RESTOCK],
+            lock_id: self.data[4],
+        })
+    }
+
     pub const fn trap_use_source_like_cpp(&self) -> Option<TrapUseSource> {
         if self.go_type != GAMEOBJECT_TYPE_TRAP {
             return None;
@@ -627,6 +649,8 @@ pub struct GameObject {
     pub(super) grid_unload_respawn_relocation_requested: bool,
     /// Canonical C++ `m_goValue.Building` state for `GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING` (`33`).
     pub(super) destructible_building_like_cpp: Option<GameObjectDestructibleBuildingStateLikeCpp>,
+    /// Canonical C++ `m_goValue.FishingHole` and `GetCharges()` metadata (Wave P2.220).
+    pub(super) extra_lifecycle_like_cpp: GameObjectExtraLifecycleLikeCpp,
 }
 
 pub(super) fn pack_gameobject_local_rotation(rotation: [f32; 4]) -> i64 {

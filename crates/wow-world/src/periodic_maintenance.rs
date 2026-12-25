@@ -12,8 +12,9 @@ use tracing::warn;
 use wow_core::GameTime;
 use wow_persistence::{
     ArenaTeamPersistencePortLikeCpp, CalendarPersistenceOutcomeLikeCpp,
-    CalendarPersistencePortLikeCpp, GuildAchievementPersistencePortLikeCpp,
-    GuildPersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
+    CalendarPersistencePortLikeCpp, CorpsePersistenceMutationOutcomeLikeCpp,
+    GuildAchievementPersistencePortLikeCpp, GuildPersistencePortLikeCpp,
+    MapCorpsePersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
     SupportBugReportPersistencePortLikeCpp,
 };
 use wow_world_core::auction_expiry::PeriodicWorldTickHookLikeCpp;
@@ -186,6 +187,120 @@ pub fn build_periodic_quest_reset_hook_like_cpp(
     )
 }
 
+/// C++ `WUPDATE_CORPSES` (`World.cpp:2400`: 20 minutes) decay sweep cadence state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CorpseDecayScheduleLikeCpp {
+    pub next_sweep_unix_secs: i64,
+}
+
+impl CorpseDecayScheduleLikeCpp {
+    pub fn init_for_now_like_cpp(now_unix_secs: i64) -> Self {
+        Self {
+            next_sweep_unix_secs: now_unix_secs
+                .saturating_add(wow_map::CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP),
+        }
+    }
+
+    pub fn is_due_and_advance_like_cpp(&mut self, now_unix_secs: i64) -> bool {
+        if now_unix_secs >= self.next_sweep_unix_secs {
+            self.next_sweep_unix_secs = now_unix_secs
+                .saturating_add(wow_map::CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Summary of one `Map::RemoveOldCorpses` periodic sweep across all active maps.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PeriodicCorpseDecaySummaryLikeCpp {
+    pub converted_corpses: usize,
+    pub created_bones: usize,
+    pub removed_bones: usize,
+    pub db_deletes_committed: usize,
+    pub db_deletes_failed: usize,
+    pub dirty_maps: Vec<(u16, u32)>,
+}
+
+/// Optional configuration for periodic `Map::RemoveOldCorpses` sweeps inside the
+/// world-server maintenance hook (Wave P2.220).
+#[derive(Clone)]
+pub struct PeriodicCorpseDecayConfigLikeCpp {
+    pub corpse_port: Arc<dyn MapCorpsePersistencePortLikeCpp>,
+    pub bones_world_enabled: bool,
+    pub bones_bg_enabled: bool,
+}
+
+/// Runs C++ `Map::RemoveOldCorpses` (`Map.cpp:3804-3828`) across all canonical maps:
+/// 1. Under a brief `MapManager` lock, converts `>3d` resurrectable corpses to bones
+///    (respecting `Death.Bones.World` / `Death.Bones.BattlegroundOrArena`) and removes
+///    `>60m` expired bones.
+/// 2. Strictly outside the `MapManager` lock, deletes converted corpse rows via
+///    `MapCorpsePersistencePortLikeCpp::delete_corpse_like_cpp` and queues affected
+///    `(map_id, instance_id)` keys onto `wow_map::push_pending_corpse_decay_dirty_maps_like_cpp`
+///    for visibility refresh on the next map tick.
+pub async fn run_periodic_corpse_decay_across_maps_like_cpp(
+    map_manager: &SharedCanonicalMapManager,
+    corpse_port: Option<&dyn MapCorpsePersistencePortLikeCpp>,
+    now_unix_secs: i64,
+    bones_world_enabled: bool,
+    bones_bg_enabled: bool,
+) -> PeriodicCorpseDecaySummaryLikeCpp {
+    let mut summary = PeriodicCorpseDecaySummaryLikeCpp::default();
+    let mut owner_guids_to_delete = Vec::new();
+    {
+        let Ok(mut guard) = map_manager.lock() else {
+            return summary;
+        };
+        guard.do_for_all_maps_mut(|managed| {
+            let bones_enabled = match managed.kind() {
+                wow_map::ManagedMapKind::Battleground => bones_bg_enabled,
+                _ => bones_world_enabled,
+            };
+            let outcome = managed
+                .map_mut()
+                .remove_old_corpses_like_cpp(now_unix_secs, bones_enabled);
+            if outcome.any_changed() {
+                summary.converted_corpses += outcome.converted_owner_guids.len();
+                summary.created_bones += outcome.converted_bones_guids.len();
+                summary.removed_bones += outcome.removed_bones_guids.len();
+                owner_guids_to_delete.extend(outcome.converted_owner_guids);
+                if let Ok(map_id) = u16::try_from(managed.map_id()) {
+                    let key = (map_id, managed.instance_id());
+                    if !summary.dirty_maps.contains(&key) {
+                        summary.dirty_maps.push(key);
+                    }
+                }
+            }
+        });
+    }
+
+    if let Some(port) = corpse_port {
+        for owner_guid in owner_guids_to_delete {
+            match port.delete_corpse_like_cpp(owner_guid.counter() as u64).await {
+                CorpsePersistenceMutationOutcomeLikeCpp::Committed => {
+                    summary.db_deletes_committed += 1;
+                }
+                CorpsePersistenceMutationOutcomeLikeCpp::Failed { reason } => {
+                    summary.db_deletes_failed += 1;
+                    warn!(
+                        owner = %owner_guid,
+                        error = %reason,
+                        "Periodic RemoveOldCorpses DB corpse delete failed"
+                    );
+                }
+            }
+        }
+    }
+
+    if !summary.dirty_maps.is_empty() {
+        wow_map::push_pending_corpse_decay_dirty_maps_like_cpp(&summary.dirty_maps);
+    }
+
+    summary
+}
+
 /// Same as [`build_periodic_quest_reset_hook_like_cpp`], additionally persisting
 /// guild daily withdrawal resets via `GuildPersistencePortLikeCpp` and emitting
 /// `SMSG_GUILD_MEMBER_DAILY_RESET` (`0x29E5`, `Guild.cpp:3591-3602`) to online
@@ -204,13 +319,47 @@ pub fn build_periodic_quest_reset_hook_with_guild_persistence_like_cpp(
         Arc<dyn CalendarPersistencePortLikeCpp>,
     )>,
 ) -> PeriodicWorldTickHookLikeCpp {
+    build_periodic_quest_reset_hook_with_maintenance_like_cpp(
+        map_manager,
+        quest_reset_port,
+        daily_reset_hour_utc,
+        weekly_reset_wday,
+        guild_registry,
+        guild_persistence,
+        guild_achievement_port,
+        calendar,
+        None,
+    )
+}
+
+/// Full world-server periodic maintenance hook adding `WUPDATE_CORPSES` (`Map::RemoveOldCorpses`,
+/// 20-minute cadence, Wave P2.220) alongside quest/LFG/guild/calendar/achievement ticks.
+#[allow(clippy::too_many_arguments)]
+pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
+    map_manager: SharedCanonicalMapManager,
+    quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
+    daily_reset_hour_utc: u8,
+    weekly_reset_wday: u8,
+    guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    guild_persistence: Option<Arc<dyn GuildPersistencePortLikeCpp>>,
+    guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
+    calendar: Option<(
+        Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
+        Arc<dyn CalendarPersistencePortLikeCpp>,
+    )>,
+    corpse_decay: Option<PeriodicCorpseDecayConfigLikeCpp>,
+) -> PeriodicWorldTickHookLikeCpp {
+    let now_init = GameTime::now().as_secs() as i64;
     let schedule = Arc::new(Mutex::new(
         PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(
-            GameTime::now().as_secs() as i64,
+            now_init,
             daily_reset_hour_utc,
             weekly_reset_wday,
         ),
     ));
+    let corpse_schedule = Arc::new(Mutex::new(CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(
+        now_init,
+    )));
     Box::new(move |now_unix_secs, online_guids| {
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
@@ -218,7 +367,9 @@ pub fn build_periodic_quest_reset_hook_with_guild_persistence_like_cpp(
         let guild_persistence = guild_persistence.clone();
         let guild_achievement_port = guild_achievement_port.clone();
         let calendar = calendar.clone();
+        let corpse_decay = corpse_decay.clone();
         let schedule = Arc::clone(&schedule);
+        let corpse_schedule = Arc::clone(&corpse_schedule);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
                 Ok(guard) => *guard,
@@ -279,6 +430,22 @@ pub fn build_periodic_quest_reset_hook_with_guild_persistence_like_cpp(
                             warn!(error = %err, "Periodic calendar >30d prune DB delete reported non-committed outcome");
                         }
                     }
+                }
+            }
+            if let Some(cfg) = corpse_decay.as_ref() {
+                let due = corpse_schedule
+                    .lock()
+                    .ok()
+                    .is_some_and(|mut sched| sched.is_due_and_advance_like_cpp(now_unix_secs));
+                if due {
+                    let _ = run_periodic_corpse_decay_across_maps_like_cpp(
+                        &map_manager,
+                        Some(cfg.corpse_port.as_ref()),
+                        now_unix_secs,
+                        cfg.bones_world_enabled,
+                        cfg.bones_bg_enabled,
+                    )
+                    .await;
                 }
             }
             if let Some(port) = guild_achievement_port.as_ref() {

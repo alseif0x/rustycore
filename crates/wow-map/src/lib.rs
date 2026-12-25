@@ -1,5 +1,6 @@
 pub mod cell;
 pub mod coords;
+pub mod corpse_decay;
 pub mod creature_lifecycle_events;
 pub mod creature_respawn_queue;
 pub mod formation_groups;
@@ -27,6 +28,10 @@ pub use coords::{
     SIZE_OF_GRIDS, TOTAL_NUMBER_OF_CELLS_PER_MAP, cell_to_grid_local, compute_cell_coord,
     compute_cell_coord_with_offset, compute_grid_coord, compute_grid_coord_simple,
     is_valid_map_coord, normalize_map_coord,
+};
+pub use corpse_decay::{
+    CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP, RemoveOldCorpsesOutcomeLikeCpp,
+    push_pending_corpse_decay_dirty_maps_like_cpp, take_pending_corpse_decay_dirty_maps_like_cpp,
 };
 pub use creature_lifecycle_events::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
 pub use formation_groups::{

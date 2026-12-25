@@ -388,12 +388,14 @@ impl LootReleaseAccessLikeCpp<'_> {
         let mut manager = manager.lock().ok()?;
         let managed = manager.find_map_mut(map_key.map_id, map_key.instance_id)?;
         let map = managed.map_mut();
-        let use_count = {
+        let (use_count, effective_max_opens) = {
             let gameobject = map.get_typed_game_object_mut(guid)?;
             gameobject.add_use_like_cpp();
-            gameobject.use_times()
+            let canonical_max = gameobject.fishing_hole_max_opens_like_cpp();
+            let resolved_max = max_opens.or_else(|| (canonical_max > 0).then_some(canonical_max));
+            (gameobject.use_times(), resolved_max)
         };
-        let loot_state = if max_opens.is_some_and(|max_opens| use_count >= max_opens) {
+        let loot_state = if effective_max_opens.is_some_and(|max_opens| use_count >= max_opens) {
             wow_entities::LootState::JustDeactivated
         } else {
             wow_entities::LootState::Ready
