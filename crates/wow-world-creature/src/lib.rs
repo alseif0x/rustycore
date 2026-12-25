@@ -131,6 +131,7 @@ mod creature_text_runtime;
 mod creature_threat;
 mod creature_threat_sync;
 mod creature_tick;
+pub mod dynamic_go_collision_sync;
 mod guardian_ai_tick;
 pub mod melee_parry_haste;
 mod native_player_death;
@@ -227,6 +228,11 @@ pub use creature_text_lifecycle::{
 pub use creature_text_runtime::{
     CreatureTextDeliveryLikeCpp, CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp,
     CreatureTextSpeakerLikeCpp, creature_ai_talk_like_cpp, send_creature_chat_like_cpp,
+};
+pub use dynamic_go_collision_sync::{
+    DynamicTreeSyncSummaryLikeCpp, gameobject_collision_enabled_like_cpp,
+    snapshot_gameobject_for_dynamic_tree_like_cpp,
+    sync_canonical_gameobjects_to_dynamic_tree_like_cpp,
 };
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,

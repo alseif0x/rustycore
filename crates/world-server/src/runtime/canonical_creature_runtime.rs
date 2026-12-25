@@ -170,6 +170,11 @@ impl CanonicalCreatureRuntimeLikeCpp {
         group_registry: Option<Arc<wow_social::group::GroupRegistry>>,
         terrain: Option<Arc<wow_world::terrain::LiveTerrainHeights>>,
     ) -> Self {
+        if let Some(live_terrain) = terrain.as_ref() {
+            wow_world_core::terrain::register_live_terrain_heights_like_cpp(Arc::clone(
+                live_terrain,
+            ));
+        }
         Self {
             waypoint_paths,
             mmap_config,

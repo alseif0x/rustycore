@@ -293,6 +293,13 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
+        if let Some(live_terrain) = wow_world_core::terrain::live_terrain_heights_like_cpp() {
+            let _ = crate::dynamic_go_collision_sync::sync_canonical_gameobjects_to_dynamic_tree_like_cpp(
+                manager,
+                &live_terrain,
+                phases.admitted_diff_ms,
+            );
+        }
         delivered += crate::guardian_ai_tick::tick_live_guardians_on_maps_like_cpp(
             catalogs,
             manager,

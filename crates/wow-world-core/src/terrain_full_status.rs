@@ -8,7 +8,7 @@
 use wow_entities::{
     INVALID_HEIGHT, LIQUID_HEADER_TYPE_MAGMA_LIKE_CPP, LIQUID_HEADER_TYPE_OCEAN_LIKE_CPP,
     LIQUID_HEADER_TYPE_SLIME_LIKE_CPP, LIQUID_HEADER_TYPE_WATER_LIKE_CPP, LiquidDataLikeCpp,
-    Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP, Z_LIQUID_STATUS_IN_WATER_LIKE_CPP,
+    PhaseShift, Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP, Z_LIQUID_STATUS_IN_WATER_LIKE_CPP,
     Z_LIQUID_STATUS_NO_WATER_LIKE_CPP, Z_LIQUID_STATUS_OCEAN_FLOOR_LIKE_CPP,
     Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP, Z_LIQUID_STATUS_WATER_WALK_LIKE_CPP,
 };
@@ -103,8 +103,7 @@ pub struct FullTerrainStatusLikeCpp {
 
 impl LiveTerrainHeights {
     /// Exact port of `TerrainInfo::GetFullTerrainStatusForPosition` (`TerrainMgr.cpp:325-472`)
-    /// combining static VMap WMO data, `WMOAreaTable.db2`, `.map` grid height/area/liquid,
-    /// `AreaTable.db2` (`ForceIndoors`/`ForceOutdoors`/`LiquidTypeID[4]`), and `LiquidType.db2`.
+    /// for instance `0` and the default `PhaseShift`.
     #[allow(clippy::too_many_arguments)]
     #[must_use]
     pub fn full_terrain_status_like_cpp(
@@ -119,14 +118,50 @@ impl LiveTerrainHeights {
         liquid_types: Option<&wow_data::LiquidTypeStore>,
         map_area_id_fallback: impl FnOnce(u32) -> u32,
     ) -> FullTerrainStatusLikeCpp {
+        self.full_terrain_status_for_phase_like_cpp(
+            map_id,
+            0,
+            &PhaseShift::default(),
+            x,
+            y,
+            z,
+            req_liquid_type,
+            collision_height,
+            area_table,
+            liquid_types,
+            map_area_id_fallback,
+        )
+    }
+
+    /// Exact port of `TerrainInfo::GetFullTerrainStatusForPosition` (`TerrainMgr.cpp:325-472`)
+    /// combining static VMap WMO data, dynamic `GameObjectModel` WMO data (`_dynamicTree`),
+    /// `WMOAreaTable.db2`, `.map` grid height/area/liquid, `AreaTable.db2`
+    /// (`ForceIndoors`/`ForceOutdoors`/`LiquidTypeID[4]`), and `LiquidType.db2`.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn full_terrain_status_for_phase_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        phase_shift: &PhaseShift,
+        x: f32,
+        y: f32,
+        z: f32,
+        req_liquid_type: u8,
+        collision_height: f32,
+        area_table: Option<&wow_data::AreaTableStore>,
+        liquid_types: Option<&wow_data::LiquidTypeStore>,
+        map_area_id_fallback: impl FnOnce(u32) -> u32,
+    ) -> FullTerrainStatusLikeCpp {
         let terrain = self.terrain_for_map(map_id);
         let vmap_data = terrain.vmap_area_and_liquid_data(x, y, z);
+        let dyn_data = terrain.vmap_dynamic_area_and_liquid_data(instance_id, x, y, z, phase_shift);
         let grid_area_id = u32::from(terrain.grid_area(x, y));
         let grid_map_height = terrain.grid_height(x, y);
 
         let mut use_grid_liquid = true;
 
-        // Floor selection (`TerrainMgr.cpp:347-357`): closest floor beneath `z + 0.05`.
+        // Floor selection (`TerrainMgr.cpp:347-368`): closest floor beneath `z + 0.05`.
         let mut floor_z = VMAP_INVALID_HEIGHT_VALUE;
         if grid_map_height > INVALID_HEIGHT
             && fuzzy_ge_like_cpp(z, grid_map_height - GROUND_HEIGHT_TOLERANCE_LIKE_CPP)
@@ -142,6 +177,18 @@ impl LiveTerrainHeights {
         {
             floor_z = vmap_data.floor_z;
             wmo_data = Some(vmap_data);
+        }
+
+        // Dynamic WMO `GameObjectModel` override (`TerrainMgr.cpp:360-368`, e.g. Lich King platform).
+        if dyn_data.floor_z > VMAP_INVALID_HEIGHT_VALUE
+            && fuzzy_ge_like_cpp(z, dyn_data.floor_z - GROUND_HEIGHT_TOLERANCE_LIKE_CPP)
+            && (fuzzy_lt_like_cpp(z, grid_map_height - GROUND_HEIGHT_TOLERANCE_LIKE_CPP)
+                || dyn_data.floor_z > grid_map_height)
+            && (fuzzy_lt_like_cpp(z, vmap_data.floor_z - GROUND_HEIGHT_TOLERANCE_LIKE_CPP)
+                || dyn_data.floor_z > vmap_data.floor_z)
+        {
+            floor_z = dyn_data.floor_z;
+            wmo_data = Some(dyn_data);
         }
 
         // Area ID & indoors/outdoors resolution (`TerrainMgr.cpp:370-405`).

@@ -150,10 +150,21 @@ pub async fn process_player_full_terrain_status_like_cpp<H: CorpseHostLikeCpp>(
     let live_terrain = host.core().live_terrain.clone()?;
     let req_liquid =
         LIQUID_HEADER_TYPE_ALL_LIQUIDS_LIKE_CPP | LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP;
+    let instance_id = host
+        .core()
+        .current_canonical_player_map_key_like_cpp()
+        .map(|key| key.instance_id)
+        .unwrap_or(0);
+    let phase_shift = host
+        .core()
+        .with_owned_player_like_cpp(|player| player.unit().world().phase_shift().clone())
+        .unwrap_or_default();
     let status = {
         let hub = host.hub_ref();
-        live_terrain.full_terrain_status_like_cpp(
+        live_terrain.full_terrain_status_for_phase_like_cpp(
             map_id,
+            instance_id,
+            &phase_shift,
             position.x,
             position.y,
             position.z,

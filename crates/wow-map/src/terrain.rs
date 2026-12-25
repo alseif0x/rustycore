@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use wow_core::Position;
-use wow_entities::{INVALID_HEIGHT, LineOfSightQuery, WorldObject, WorldObjectHeightQuery};
+use wow_entities::{
+    INVALID_HEIGHT, LineOfSightQuery, PhaseShift, WorldObject, WorldObjectHeightQuery,
+};
 
 use crate::grid_map::{GridMap, RawGridLiquidSampleLikeCpp};
 use crate::map::{MapWorldObjectEnvironment, TerrainGridLoader};
@@ -156,6 +158,63 @@ impl GridMapTerrain {
             })
     }
 
+    /// Dynamic `GameObject` WMO area, floor, and liquid query at world `(x, y, z)`
+    /// (`DynamicMapTree::getAreaAndLiquidData`).
+    #[must_use]
+    pub fn vmap_dynamic_area_and_liquid_data(
+        &self,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        phase_shift: &PhaseShift,
+    ) -> VMapAreaAndLiquidData {
+        self.static_vmap_los
+            .as_ref()
+            .map_or_else(VMapAreaAndLiquidData::default, |provider| {
+                provider.get_dynamic_area_and_liquid_data(
+                    self.map_id,
+                    instance_id,
+                    x,
+                    y,
+                    z,
+                    phase_shift,
+                )
+            })
+    }
+
+    /// C++ `Map::GetGameObjectFloor` (`Map.h:461-464`) via `DynamicMapTree::getHeight`.
+    #[must_use]
+    pub fn gameobject_floor_like_cpp(
+        &self,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        max_search_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> f32 {
+        self.static_vmap_los
+            .as_ref()
+            .map_or(VMAP_INVALID_HEIGHT_VALUE, |provider| {
+                provider.get_dynamic_height(
+                    self.map_id,
+                    instance_id,
+                    x,
+                    y,
+                    z,
+                    max_search_dist,
+                    phase_shift,
+                )
+            })
+    }
+
+    /// Access the attached static/dynamic VMap provider, if configured.
+    #[must_use]
+    pub fn static_vmap_provider(&self) -> Option<&SharedStaticVMapLineOfSightProvider> {
+        self.static_vmap_los.as_ref()
+    }
+
     /// Raw `.map` liquid sample at `(x, y, z)` (`GridMap::GetLiquidStatus` geometry).
     #[must_use]
     pub fn sample_liquid_raw(&self, x: f32, y: f32, z: f32) -> Option<RawGridLiquidSampleLikeCpp> {
@@ -241,11 +300,10 @@ impl TerrainGridLoader for GridMapTerrain {
 
 impl MapWorldObjectEnvironment for GridMapTerrain {
     fn line_of_sight(&self, query: LineOfSightQuery<'_>) -> bool {
-        // C++ `Map::isInLineOfSight` checks static VMAP first:
-        // `VMapManager2::isInLineOfSight` returns true when LOS is disabled, the
-        // map tree is missing, or the converted endpoints are identical. The
-        // dynamic GO tree branch remains unported; `query.options.check_dynamic`
-        // is intentionally not treated as geometry evidence here.
+        // C++ `Map::isInLineOfSight` (`Map.cpp:1749-1758`):
+        // 1. Static VMAP check first; identical endpoints short-circuit to clear.
+        // 2. Dynamic `GameObject` tree check when `query.options.check_dynamic`
+        //    (`LINEOFSIGHT_CHECK_GOBJECT`) is enabled.
         let Some(static_vmap_los) = &self.static_vmap_los else {
             return true;
         };
@@ -256,36 +314,95 @@ impl MapWorldObjectEnvironment for GridMapTerrain {
             return true;
         }
 
-        static_vmap_los.is_in_line_of_sight(vmap_query)
+        if !static_vmap_los.is_in_line_of_sight(vmap_query) {
+            return false;
+        }
+
+        if query.options.check_dynamic
+            && !static_vmap_los.is_in_dynamic_line_of_sight(
+                self.map_id,
+                query.source.instance_id(),
+                query.from.position,
+                query.to.position,
+                query.source.phase_shift(),
+            )
+        {
+            return false;
+        }
+
+        true
     }
 
     fn map_height(
         &self,
-        _object: &WorldObject,
+        object: &WorldObject,
         x: f32,
         y: f32,
         z: f32,
         query: WorldObjectHeightQuery,
     ) -> f32 {
-        // C++ `Map::GetHeight = max(GetStaticHeight, GetGameObjectFloor)`; without
-        // the dynamic GO tree the GO floor is `VMAP_INVALID_HEIGHT_VALUE`, so the
-        // result is `GetStaticHeight(x, y, z, query.vmap, query.distance_to_search)`.
-        self.static_height_with_options(x, y, z, query.vmap, query.distance_to_search)
+        // Exact C++ `Map::GetHeight = max(GetStaticHeight, GetGameObjectFloor)` (`Map.h:289`).
+        let static_height =
+            self.static_height_with_options(x, y, z, query.vmap, query.distance_to_search);
+        let go_floor = self.gameobject_floor_like_cpp(
+            object.instance_id(),
+            x,
+            y,
+            z,
+            query.distance_to_search,
+            object.phase_shift(),
+        );
+        static_height.max(go_floor)
     }
 
-    fn floor_z(&self, _object: &WorldObject, _position: Position, _max_search_dist: f32) -> f32 {
-        // `Map::GetGameObjectFloor` needs the dynamic GO collision tree, which is
-        // not ported. Match the noop sentinel; `WorldObject::get_floor_z` already
-        // maxes this against the object's static floor.
-        INVALID_HEIGHT
+    fn floor_z(&self, object: &WorldObject, position: Position, max_search_dist: f32) -> f32 {
+        // Exact C++ `Map::GetGameObjectFloor` (`Map.h:461-464`): returns `INVALID_HEIGHT`
+        // when no dynamic GO floor is found so `WorldObject::get_floor_z` falls back to
+        // `static_floor_z`.
+        let go_floor = self.gameobject_floor_like_cpp(
+            object.instance_id(),
+            position.x,
+            position.y,
+            position.z,
+            max_search_dist,
+            object.phase_shift(),
+        );
+        if go_floor > INVALID_HEIGHT {
+            go_floor
+        } else {
+            INVALID_HEIGHT
+        }
     }
 }
 
 impl GridMapTerrain {
-    /// C++ `Map::isInLineOfSight(x1, y1, z1, x2, y2, z2)` static-VMAP portion between
-    /// two already-offset world positions (`Object.cpp:3415`, `PathGenerator.cpp:1022`).
+    /// C++ `Map::isInLineOfSight(x1, y1, z1, x2, y2, z2)` between two already-offset
+    /// world positions (`Object.cpp:3415`, `PathGenerator.cpp:1022`), checking static VMap
+    /// and default-phase dynamic `GameObject` collision on instance 0.
     #[must_use]
     pub fn line_of_sight_between_positions_like_cpp(&self, from: Position, to: Position) -> bool {
+        self.line_of_sight_between_positions_with_dynamic_like_cpp(
+            0,
+            from,
+            to,
+            &PhaseShift::default(),
+            true,
+            true,
+        )
+    }
+
+    /// C++ `Map::isInLineOfSight(phaseShift, x1, y1, z1, x2, y2, z2, checks)` with
+    /// explicit instance, phase shift, and static/dynamic check flags.
+    #[must_use]
+    pub fn line_of_sight_between_positions_with_dynamic_like_cpp(
+        &self,
+        instance_id: u32,
+        from: Position,
+        to: Position,
+        phase_shift: &PhaseShift,
+        check_vmap: bool,
+        check_gobject: bool,
+    ) -> bool {
         let Some(static_vmap_los) = &self.static_vmap_los else {
             return true;
         };
@@ -293,7 +410,21 @@ impl GridMapTerrain {
         if vmap_query.same_internal_position_like_cpp() {
             return true;
         }
-        static_vmap_los.is_in_line_of_sight(vmap_query)
+        if check_vmap && !static_vmap_los.is_in_line_of_sight(vmap_query) {
+            return false;
+        }
+        if check_gobject
+            && !static_vmap_los.is_in_dynamic_line_of_sight(
+                self.map_id,
+                instance_id,
+                from,
+                to,
+                phase_shift,
+            )
+        {
+            return false;
+        }
+        true
     }
 }
 

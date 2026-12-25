@@ -94,9 +94,73 @@ pub struct AaBox {
 }
 
 impl AaBox {
+    pub const ZERO: Self = Self {
+        low: Vec3::ZERO,
+        high: Vec3::ZERO,
+    };
+
     #[must_use]
     pub const fn new(low: Vec3, high: Vec3) -> Self {
         Self { low, high }
+    }
+
+    #[must_use]
+    pub fn is_zero(&self) -> bool {
+        self.low == Vec3::ZERO && self.high == Vec3::ZERO
+    }
+
+    #[must_use]
+    pub fn empty() -> Self {
+        Self {
+            low: Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY),
+            high: Vec3::new(f32::NEG_INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY),
+        }
+    }
+
+    /// Return the 8 axis-aligned box corners (`G3D::AABox::corner(0..8)`).
+    #[must_use]
+    pub fn corners(&self) -> [Vec3; 8] {
+        [
+            Vec3::new(self.low.x, self.low.y, self.low.z),
+            Vec3::new(self.low.x, self.low.y, self.high.z),
+            Vec3::new(self.low.x, self.high.y, self.low.z),
+            Vec3::new(self.low.x, self.high.y, self.high.z),
+            Vec3::new(self.high.x, self.low.y, self.low.z),
+            Vec3::new(self.high.x, self.low.y, self.high.z),
+            Vec3::new(self.high.x, self.high.y, self.low.z),
+            Vec3::new(self.high.x, self.high.y, self.high.z),
+        ]
+    }
+
+    pub fn merge_point(&mut self, p: Vec3) {
+        self.low.x = self.low.x.min(p.x);
+        self.low.y = self.low.y.min(p.y);
+        self.low.z = self.low.z.min(p.z);
+        self.high.x = self.high.x.max(p.x);
+        self.high.y = self.high.y.max(p.y);
+        self.high.z = self.high.z.max(p.z);
+    }
+
+    pub fn merge_box(&mut self, other: &Self) {
+        self.merge_point(other.low);
+        self.merge_point(other.high);
+    }
+
+    #[must_use]
+    pub fn translate(self, offset: Vec3) -> Self {
+        Self {
+            low: self.low + offset,
+            high: self.high + offset,
+        }
+    }
+
+    #[must_use]
+    pub fn center(&self) -> Vec3 {
+        Vec3::new(
+            0.5 * (self.low.x + self.high.x),
+            0.5 * (self.low.y + self.high.y),
+            0.5 * (self.low.z + self.high.z),
+        )
     }
 
     #[must_use]
@@ -202,6 +266,44 @@ impl Mat3 {
             rot_deg.z * deg_to_rad,
         )
         .transpose()
+    }
+
+    /// Exact port of `G3D::Matrix3::Matrix3(const Quat&)` (`dep/g3dlite/source/Matrix3.cpp:122-142`),
+    /// used by `GameObjectModel::initialize` (`GameObjectModel.cpp:128`).
+    ///
+    /// Input quaternion layout is `[x, y, z, w]` matching `GameObject::local_rotation_like_cpp()`.
+    /// Zero or non-finite quaternions fall back to `Mat3::IDENTITY`.
+    #[must_use]
+    pub fn from_unit_quaternion_like_cpp(q: [f32; 4]) -> Self {
+        let norm_sq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+        if !norm_sq.is_finite() || norm_sq <= 1e-12 {
+            return Self::IDENTITY;
+        }
+        let inv_norm = 1.0 / norm_sq.sqrt();
+        let x = q[0] * inv_norm;
+        let y = q[1] * inv_norm;
+        let z = q[2] * inv_norm;
+        let w = q[3] * inv_norm;
+
+        let xx = 2.0 * x * x;
+        let xy = 2.0 * x * y;
+        let xz = 2.0 * x * z;
+        let xw = 2.0 * x * w;
+
+        let yy = 2.0 * y * y;
+        let yz = 2.0 * y * z;
+        let yw = 2.0 * y * w;
+
+        let zz = 2.0 * z * z;
+        let zw = 2.0 * z * w;
+
+        Self {
+            m: [
+                [1.0 - yy - zz, xy - zw, xz + yw],
+                [xy + zw, 1.0 - xx - zz, yz - xw],
+                [xz - yw, yz + xw, 1.0 - xx - yy],
+            ],
+        }
     }
 }
 

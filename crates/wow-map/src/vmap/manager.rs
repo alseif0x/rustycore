@@ -7,13 +7,19 @@
 //! - `common/Collision/Management/VMapManager2.cpp` (`VMapManager2`)
 //! - `common/Collision/Management/VMapManager2.h` (`DisableTypes`)
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Cursor};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use wow_core::{ObjectGuid, Position};
+use wow_entities::PhaseShift;
 
 use super::bih::{Bih, read_chunk, read_u32};
+use super::dynamic_tree::{
+    DynamicGameObjectSnapshotLikeCpp, DynamicMapTree, GameObjectModel, GameObjectModelList,
+};
 use super::location::{LocationInfo, VMapAreaAndLiquidData, VMapAreaInfo, VMapLiquidInfo};
 use super::math::{Ray, Vec3};
 use super::model::{ModelIgnoreFlags, ModelInstance, ModelSpawn, VMAP_MAGIC, WorldModel};
@@ -312,10 +318,13 @@ pub struct StaticVMapManager {
     vmaps_dir: PathBuf,
     enable_los: bool,
     enable_height: bool,
+    check_gobject_los: bool,
     disable_checker: Option<VMapDisablePredicate>,
     parent_maps: HashMap<u32, u32>,
     trees: Mutex<HashMap<u32, Option<StaticMapTree>>>,
     models: Mutex<HashMap<String, Option<Arc<WorldModel>>>>,
+    gameobject_models: OnceLock<Option<Arc<GameObjectModelList>>>,
+    dynamic_trees: Mutex<HashMap<(u32, u32), DynamicMapTree>>,
 }
 
 impl fmt::Debug for StaticVMapManager {
@@ -324,6 +333,7 @@ impl fmt::Debug for StaticVMapManager {
             .field("vmaps_dir", &self.vmaps_dir)
             .field("enable_los", &self.enable_los)
             .field("enable_height", &self.enable_height)
+            .field("check_gobject_los", &self.check_gobject_los)
             .finish()
     }
 }
@@ -335,11 +345,37 @@ impl StaticVMapManager {
             vmaps_dir: vmaps_dir.as_ref().to_path_buf(),
             enable_los,
             enable_height,
+            check_gobject_los: true,
             disable_checker: None,
             parent_maps: HashMap::new(),
             trees: Mutex::new(HashMap::new()),
             models: Mutex::new(HashMap::new()),
+            gameobject_models: OnceLock::new(),
+            dynamic_trees: Mutex::new(HashMap::new()),
         }
+    }
+
+    #[must_use]
+    pub fn with_check_gobject_los(mut self, check_gobject_los: bool) -> Self {
+        self.check_gobject_los = check_gobject_los;
+        self
+    }
+
+    #[must_use]
+    pub fn with_gameobject_model_list(self, list: Arc<GameObjectModelList>) -> Self {
+        let _ = self.gameobject_models.set(Some(list));
+        self
+    }
+
+    fn gameobject_model_list(&self) -> Option<&Arc<GameObjectModelList>> {
+        self.gameobject_models
+            .get_or_init(|| {
+                let dtree_path = self.vmaps_dir.join("GameObjectModels.dtree");
+                GameObjectModelList::load_from_file(&dtree_path)
+                    .ok()
+                    .map(Arc::new)
+            })
+            .as_ref()
     }
 
     #[must_use]
@@ -633,5 +669,187 @@ impl StaticVMapLineOfSightProvider for StaticVMapManager {
             }
         }
         data
+    }
+
+    fn is_in_dynamic_line_of_sight(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        from: Position,
+        to: Position,
+        phase_shift: &PhaseShift,
+    ) -> bool {
+        if !self.check_gobject_los {
+            return true;
+        }
+        let trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        let Some(tree) = trees.get(&(map_id, instance_id)) else {
+            return true;
+        };
+        tree.is_in_line_of_sight(
+            Vec3::new(from.x, from.y, from.z),
+            Vec3::new(to.x, to.y, to.z),
+            phase_shift,
+        )
+    }
+
+    fn get_dynamic_height(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        max_search_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> f32 {
+        let trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        let Some(tree) = trees.get(&(map_id, instance_id)) else {
+            return VMAP_INVALID_HEIGHT_VALUE;
+        };
+        tree.get_height(x, y, z, max_search_dist, phase_shift)
+    }
+
+    fn get_dynamic_area_and_liquid_data(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        phase_shift: &PhaseShift,
+    ) -> VMapAreaAndLiquidData {
+        let disable_area = self.is_disabled_for(map_id, VMAP_DISABLE_AREAFLAG);
+        let disable_liquid = self.is_disabled_for(map_id, VMAP_DISABLE_LIQUIDSTATUS);
+        if disable_area && disable_liquid {
+            return VMapAreaAndLiquidData::default();
+        }
+        let trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        let Some(tree) = trees.get(&(map_id, instance_id)) else {
+            return VMapAreaAndLiquidData::default();
+        };
+        tree.get_area_and_liquid_data(x, y, z, phase_shift, disable_area, disable_liquid)
+    }
+
+    fn get_dynamic_object_hit_pos(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        from: Position,
+        to: Position,
+        modify_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> (bool, Position) {
+        let trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        let Some(tree) = trees.get(&(map_id, instance_id)) else {
+            return (false, to);
+        };
+        let (hit, pos) = tree.get_object_hit_pos(
+            Vec3::new(from.x, from.y, from.z),
+            Vec3::new(to.x, to.y, to.z),
+            modify_dist,
+            phase_shift,
+        );
+        (hit, Position::new(pos.x, pos.y, pos.z, to.orientation))
+    }
+
+    fn sync_dynamic_gameobject(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        snapshot: &DynamicGameObjectSnapshotLikeCpp,
+    ) -> bool {
+        {
+            let mut trees = self
+                .dynamic_trees
+                .lock()
+                .expect("dynamic map tree cache poisoned");
+            if let Some(tree) = trees.get_mut(&(map_id, instance_id))
+                && tree.try_update_in_place(snapshot)
+            {
+                return true;
+            }
+        }
+
+        let Some(list) = self.gameobject_model_list() else {
+            return false;
+        };
+        let Some(model) =
+            GameObjectModel::create(snapshot, list, |name, flags| self.acquire_model(name, flags))
+        else {
+            return false;
+        };
+
+        let mut trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        trees
+            .entry((map_id, instance_id))
+            .or_default()
+            .insert_or_replace(model);
+        true
+    }
+
+    fn remove_dynamic_gameobject(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> bool {
+        let mut trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        trees
+            .get_mut(&(map_id, instance_id))
+            .is_some_and(|tree| tree.remove(guid))
+    }
+
+    fn retain_dynamic_gameobjects(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        live_guids: &HashSet<ObjectGuid>,
+    ) -> usize {
+        let mut trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        trees
+            .get_mut(&(map_id, instance_id))
+            .map_or(0, |tree| tree.retain_guids(live_guids))
+    }
+
+    fn update_dynamic_tree(&self, map_id: u32, instance_id: u32, diff_ms: u32) {
+        let mut trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        if let Some(tree) = trees.get_mut(&(map_id, instance_id)) {
+            tree.update(diff_ms);
+        }
+    }
+
+    fn balance_dynamic_tree(&self, map_id: u32, instance_id: u32) {
+        let mut trees = self
+            .dynamic_trees
+            .lock()
+            .expect("dynamic map tree cache poisoned");
+        if let Some(tree) = trees.get_mut(&(map_id, instance_id)) {
+            tree.balance();
+        }
     }
 }

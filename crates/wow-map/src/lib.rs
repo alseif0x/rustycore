@@ -129,12 +129,13 @@ pub use transport::{
     upsert_global_transport_spawn_like_cpp,
 };
 pub use vmap::{
-    Bih, GroupModel, LIQUID_TILE_SIZE, LocationInfo, MOD_HAS_BOUND, MOD_M2, MOD_PARENT_SPAWN,
-    MeshTriangle, ModelIgnoreFlags, ModelInstance, ModelSpawn, SharedStaticVMapLineOfSightProvider,
-    StaticMapTree, StaticVMapLineOfSightProvider, StaticVMapManager, VMAP_DISABLE_AREAFLAG,
-    VMAP_DISABLE_HEIGHT, VMAP_DISABLE_LIQUIDSTATUS, VMAP_DISABLE_LOS, VMAP_MAGIC,
-    VMapAreaAndLiquidData, VMapAreaInfo, VMapLineOfSightEndpoint, VMapLineOfSightQuery,
-    VMapLiquidInfo, VMapPosition, WorldModel,
+    Bih, CHECK_TREE_PERIOD_MS_LIKE_CPP, DynamicGameObjectSnapshotLikeCpp, DynamicMapTree,
+    GameObjectModel, GameObjectModelData, GameObjectModelList, GroupModel, LIQUID_TILE_SIZE,
+    LocationInfo, MOD_HAS_BOUND, MOD_M2, MOD_PARENT_SPAWN, MeshTriangle, ModelIgnoreFlags,
+    ModelInstance, ModelSpawn, SharedStaticVMapLineOfSightProvider, StaticMapTree,
+    StaticVMapLineOfSightProvider, StaticVMapManager, VMAP_DISABLE_AREAFLAG, VMAP_DISABLE_HEIGHT,
+    VMAP_DISABLE_LIQUIDSTATUS, VMAP_DISABLE_LOS, VMAP_MAGIC, VMapAreaAndLiquidData, VMapAreaInfo,
+    VMapLineOfSightEndpoint, VMapLineOfSightQuery, VMapLiquidInfo, VMapPosition, WorldModel,
 };
 
 pub use weather::{
