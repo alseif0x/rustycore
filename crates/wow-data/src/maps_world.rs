@@ -565,6 +565,99 @@ impl WmoAreaTableStore {
             }
         })
     }
+
+    /// Build an O(1) `(WmoID, NameSetID, WmoGroupID)` lookup index matching C++
+    /// `DB2Manager::_wmoAreaTableLookup` (`DB2Stores.cpp:1496-1497`).
+    #[must_use]
+    pub fn to_lookup_like_cpp(&self) -> WmoAreaTableLookupLikeCpp {
+        WmoAreaTableLookupLikeCpp::from_store(self)
+    }
+}
+
+/// O(1) lookup index mirroring C++ `DB2Manager::_wmoAreaTableLookup`
+/// (`DB2Stores.cpp:1496-1497, 3067-3070`).
+#[derive(Debug, Clone, Default)]
+pub struct WmoAreaTableLookupLikeCpp {
+    by_triple: HashMap<(i32, i32, i32), WmoAreaTableEntry>,
+}
+
+impl WmoAreaTableLookupLikeCpp {
+    #[must_use]
+    pub fn from_store(store: &WmoAreaTableStore) -> Self {
+        Self::from_entries(store.entries().cloned())
+    }
+
+    #[must_use]
+    pub fn from_entries(entries: impl IntoIterator<Item = WmoAreaTableEntry>) -> Self {
+        let mut by_triple = HashMap::new();
+        for entry in entries {
+            by_triple.insert(
+                (
+                    i32::from(entry.wmo_id),
+                    i32::from(entry.name_set_id),
+                    entry.wmo_group_id,
+                ),
+                entry,
+            );
+        }
+        Self { by_triple }
+    }
+
+    /// Try loading `WMOAreaTable.db2` from `<data_dir>/dbc/enUS/` or the first
+    /// locale subdirectory under `<data_dir>/dbc/` containing the file.
+    #[must_use]
+    pub fn load_optional_from_data_dir_like_cpp(data_dir: &Path) -> Option<Self> {
+        let data_dir_str = data_dir.to_str()?;
+        if let Ok(store) = WmoAreaTableStore::load(data_dir_str, "enUS") {
+            return Some(Self::from_store(&store));
+        }
+        let dbc_dir = data_dir.join("dbc");
+        let Ok(read_dir) = std::fs::read_dir(dbc_dir) else {
+            return None;
+        };
+        let mut locales: Vec<String> = read_dir
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|name| name != "enUS")
+            .collect();
+        locales.sort();
+        for locale in locales {
+            if let Ok(store) = WmoAreaTableStore::load(data_dir_str, &locale) {
+                return Some(Self::from_store(&store));
+            }
+        }
+        None
+    }
+
+    /// Exact port of `DB2Manager::GetWMOAreaTable(rootId, adtId, groupId)` (`DB2Stores.cpp:3067-3070`).
+    #[must_use]
+    pub fn get_like_cpp(&self, root_id: i32, adt_id: i32, group_id: i32) -> Option<&WmoAreaTableEntry> {
+        self.by_triple.get(&(root_id, adt_id, group_id))
+    }
+
+    /// Exact port of `TerrainInfo::GetFullTerrainStatusForPosition` WMO lookup
+    /// (`TerrainMgr.cpp:376-378`): tries `(rootId, adtId, groupId)` then `(rootId, adtId, -1)`.
+    #[must_use]
+    pub fn lookup_with_fallback_like_cpp(
+        &self,
+        root_id: i32,
+        adt_id: i32,
+        group_id: i32,
+    ) -> Option<&WmoAreaTableEntry> {
+        self.get_like_cpp(root_id, adt_id, group_id)
+            .or_else(|| self.get_like_cpp(root_id, adt_id, -1))
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.by_triple.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.by_triple.is_empty()
+    }
 }
 
 impl WorldEffectStore {

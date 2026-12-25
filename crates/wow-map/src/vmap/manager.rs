@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::bih::{Bih, read_chunk, read_u32};
+use super::location::{LocationInfo, VMapAreaAndLiquidData, VMapAreaInfo, VMapLiquidInfo};
 use super::math::{Ray, Vec3};
 use super::model::{ModelIgnoreFlags, ModelInstance, ModelSpawn, VMAP_MAGIC, WorldModel};
 use super::{StaticVMapLineOfSightProvider, VMapLineOfSightQuery, VMapPosition};
@@ -36,8 +37,8 @@ const MAX_LAZY_TILE_SPAN_PER_AXIS: i32 = 8;
 #[derive(Debug)]
 pub struct StaticMapTree {
     map_id: u32,
-    tree: Bih,
-    tree_values: Vec<ModelInstance>,
+    pub(super) tree: Bih,
+    pub(super) tree_values: Vec<ModelInstance>,
     spawn_indices: HashMap<u32, usize>,
     loaded_tiles: HashMap<u32, bool>,
     loaded_spawns: HashMap<usize, u32>,
@@ -571,5 +572,66 @@ impl StaticVMapLineOfSightProvider for StaticVMapManager {
             return;
         }
         let _ = self.ensure_tree_and_tiles_loaded(map_id, &[(gx, gy)]);
+    }
+
+    /// Exact port of `VMapManager2::getAreaAndLiquidData` (`VMapManager2.cpp:287-316`),
+    /// honoring `VMAP_DISABLE_LIQUIDSTATUS` and `VMAP_DISABLE_AREAFLAG`.
+    /// Note: liquid type bitmask filtering (`reqLiquidType`) is applied in the
+    /// `wow-world-core` caller where `LiquidType.db2` (`SoundBank`) is owned.
+    fn get_area_and_liquid_data(
+        &self,
+        map_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+    ) -> VMapAreaAndLiquidData {
+        let disable_liquid = self.is_disabled_for(map_id, VMAP_DISABLE_LIQUIDSTATUS);
+        let disable_area = self.is_disabled_for(map_id, VMAP_DISABLE_AREAFLAG);
+        if disable_liquid && disable_area {
+            return VMapAreaAndLiquidData::default();
+        }
+
+        let tile = Self::tile_index_for_world(x, y);
+        if !self.ensure_tree_and_tiles_loaded(map_id, &[tile]) {
+            return VMapAreaAndLiquidData::default();
+        }
+
+        let internal = VMapPosition { x, y, z }.to_internal_rep_like_cpp();
+        let pos = Vec3::new(internal.x, internal.y, internal.z);
+        let trees = self.trees.lock().expect("vmap tree cache poisoned");
+        let Some(Some(tree)) = trees.get(&map_id) else {
+            return VMapAreaAndLiquidData::default();
+        };
+
+        let mut data = VMapAreaAndLiquidData::default();
+        if disable_liquid {
+            if let Some((floor_z, area_info)) = tree.get_area_info(pos) {
+                data.floor_z = floor_z;
+                data.area_info = Some(area_info);
+            }
+            return data;
+        }
+
+        let mut info = LocationInfo::default();
+        if tree.get_location_info(pos, &mut info) {
+            data.floor_z = info.ground_z;
+            if let (Some(hit_instance), Some(hit_model)) = (info.hit_instance, info.hit_model) {
+                if let Some(level) = hit_instance.get_liquid_level(pos, hit_model) {
+                    data.liquid_info = Some(VMapLiquidInfo {
+                        liquid_type: hit_model.get_liquid_type(),
+                        level,
+                    });
+                }
+                if !disable_area {
+                    data.area_info = Some(VMapAreaInfo {
+                        adt_id: i32::from(hit_instance.adt_id),
+                        root_id: info.root_id,
+                        group_id: hit_model.group_wmo_id as i32,
+                        mogp_flags: hit_model.mogp_flags,
+                    });
+                }
+            }
+        }
+        data
     }
 }

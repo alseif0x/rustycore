@@ -49,6 +49,10 @@ pub const AREA_FLAG_LINKED_CHAT_LIKE_CPP: u32 = 0x0000_0100;
 pub const AREA_FLAG_NO_PVP_LIKE_CPP: u32 = 0x0000_0800;
 pub const AREA_FLAG_HORDE_RESTING_LIKE_CPP: u32 = 0x0040_0000;
 pub const AREA_FLAG_ALLIANCE_RESTING_LIKE_CPP: u32 = 0x0080_0000;
+/// C++ `AreaFlags::ForceIndoors` (`DBCEnums.h:136`).
+pub const AREA_FLAG_FORCE_INDOORS_LIKE_CPP: u32 = 0x0200_0000;
+/// C++ `AreaFlags::ForceOutdoors` (`DBCEnums.h:137`).
+pub const AREA_FLAG_FORCE_OUTDOORS_LIKE_CPP: u32 = 0x0400_0000;
 pub const AREA_FLAG_IS_SUBZONE_LIKE_CPP: u32 = 0x4000_0000;
 
 impl AreaTableEntry {
@@ -90,6 +94,16 @@ impl AreaTableEntry {
 
     pub fn is_subzone_like_cpp(&self) -> bool {
         self.flags & AREA_FLAG_IS_SUBZONE_LIKE_CPP != 0
+    }
+
+    /// C++ `AreaFlags::ForceIndoors` (`TerrainMgr.cpp:401`).
+    pub fn is_force_indoors_like_cpp(&self) -> bool {
+        self.flags & AREA_FLAG_FORCE_INDOORS_LIKE_CPP != 0
+    }
+
+    /// C++ `AreaFlags::ForceOutdoors` (`TerrainMgr.cpp:401`).
+    pub fn is_force_outdoors_like_cpp(&self) -> bool {
+        self.flags & AREA_FLAG_FORCE_OUTDOORS_LIKE_CPP != 0
     }
 }
 
