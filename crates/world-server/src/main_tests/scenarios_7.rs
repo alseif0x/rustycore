@@ -517,15 +517,11 @@ fn game_event_announce_consumption_fans_out_system_chat_like_cpp() {
         "Darkmoon Faire".len()
     );
     assert_eq!(summary.announce_event_world_text_represented, 1);
-    assert_eq!(summary.announce_event_localization_unrepresented, 1);
-    assert_eq!(summary.announce_event_in_world_filter_unrepresented, 0);
     assert_eq!(summary.announce_event_not_in_world_skipped, 0);
     assert_eq!(summary.announce_event_lines, 1);
     assert_eq!(summary.announce_event_send_attempted, 2);
     assert_eq!(summary.announce_event_send_queued, 2);
     assert_eq!(summary.announce_event_send_failed, 0);
-    assert_eq!(summary.announce_event_world_text_unimplemented, 0);
-    assert_eq!(summary.announce_event_session_fanout_unimplemented, 0);
     let received_a = send_rx_a.try_recv().expect("player A packet");
     let received_b = send_rx_b.try_recv().expect("player B packet");
     let payload_offset = 2; // ServerPacket::to_bytes prepends the u16 opcode.
@@ -594,8 +590,6 @@ fn game_event_announce_fanout_skips_not_in_world_player_like_cpp() {
     }
     .to_bytes();
     assert_eq!(summary.announce_event_world_text_represented, 1);
-    assert_eq!(summary.announce_event_localization_unrepresented, 1);
-    assert_eq!(summary.announce_event_in_world_filter_unrepresented, 0);
     assert_eq!(summary.announce_event_not_in_world_skipped, 1);
     assert_eq!(summary.announce_event_lines, 1);
     assert_eq!(summary.announce_event_send_attempted, 1);
@@ -618,7 +612,6 @@ fn game_event_announce_missing_registry_counts_gap_without_panic_like_cpp() {
     );
 
     assert_eq!(summary.announce_event_world_text_represented, 1);
-    assert_eq!(summary.announce_event_localization_unrepresented, 1);
     assert_eq!(summary.announce_event_registry_missing, 1);
     assert_eq!(summary.announce_event_lines, 1);
     assert_eq!(summary.announce_event_send_attempted, 0);

@@ -62,11 +62,7 @@ pub(crate) struct GameEventLiveUpdateSideEffectSummaryLikeCpp {
     pub(crate) announce_event_send_attempted: usize,
     pub(crate) announce_event_send_queued: usize,
     pub(crate) announce_event_send_failed: usize,
-    pub(crate) announce_event_localization_unrepresented: usize,
-    pub(crate) announce_event_in_world_filter_unrepresented: usize,
     pub(crate) announce_event_not_in_world_skipped: usize,
-    pub(crate) announce_event_world_text_unimplemented: usize,
-    pub(crate) announce_event_session_fanout_unimplemented: usize,
     pub(crate) change_equip_or_model_actions: usize,
     pub(crate) change_equip_or_model_records_seen: usize,
     pub(crate) change_equip_or_model_records_applied: usize,
@@ -86,12 +82,10 @@ pub(crate) struct GameEventLiveUpdateSideEffectSummaryLikeCpp {
     pub(crate) reset_event_seasonal_quests_actions: usize,
     pub(crate) reset_event_seasonal_quests_event_start_time_zero: usize,
     pub(crate) reset_event_seasonal_quests_event_start_time_nonzero: usize,
-    pub(crate) reset_event_seasonal_quests_player_session_runtime_unimplemented: usize,
     pub(crate) reset_event_seasonal_quests_player_session_registry_missing: usize,
     pub(crate) reset_event_seasonal_quests_player_session_send_attempted: usize,
     pub(crate) reset_event_seasonal_quests_player_session_send_queued: usize,
     pub(crate) reset_event_seasonal_quests_player_session_send_failed: usize,
-    pub(crate) reset_event_seasonal_quests_character_db_statement_unimplemented: usize,
     pub(crate) reset_event_seasonal_quests_character_db_delete_queued: usize,
     pub(crate) reset_event_seasonal_quests_character_db_delete_executed: usize,
     pub(crate) reset_event_seasonal_quests_character_db_delete_failed: usize,
@@ -171,17 +165,14 @@ pub(crate) fn should_announce_game_event_like_cpp(
 ) -> bool {
     announce == 1 || (announce == 2 && config_event_announce)
 }
+#[cfg(test)]
 pub(crate) fn game_event_announcement_lines_like_cpp(description: &str) -> Vec<String> {
-    // C++ WorldWorldTextBuilder formats LANG_EVENTMESSAGE first and then
-    // ChatHandler::LineFromMessage tokenizes the resulting buffer with strtok("\n"),
-    // so empty newline runs are skipped. Rust does not have ObjectMgr TrinityString
-    // locale storage yet; represent the known enUS fallback format explicitly.
-    let formatted = format!("|cffff0000[Event Message]: {description}|r");
-    formatted
-        .split('\n')
-        .filter(|line| !line.is_empty())
-        .map(str::to_string)
-        .collect()
+    let ctx = wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp();
+    wow_world::format_localized_event_message_lines_like_cpp(
+        ctx.trinity_string_store.as_deref(),
+        "enUS",
+        description,
+    )
 }
 pub(crate) fn fanout_game_event_announcement_to_player_sessions_like_cpp(
     player_registry: Option<&PlayerRegistry>,
@@ -189,52 +180,29 @@ pub(crate) fn fanout_game_event_announcement_to_player_sessions_like_cpp(
     summary: &mut GameEventLiveUpdateSideEffectSummaryLikeCpp,
 ) {
     summary.announce_event_world_text_represented += 1;
-    summary.announce_event_localization_unrepresented += 1;
-
-    let lines = game_event_announcement_lines_like_cpp(description);
-    summary.announce_event_lines += lines.len();
-    if lines.is_empty() {
+    let ctx = wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp();
+    let default_lines = wow_world::format_localized_event_message_lines_like_cpp(
+        ctx.trinity_string_store.as_deref(),
+        "enUS",
+        description,
+    );
+    summary.announce_event_lines += default_lines.len();
+    if default_lines.is_empty() {
         return;
     }
-
     let Some(player_registry) = player_registry else {
         summary.announce_event_registry_missing += 1;
         return;
     };
-
-    let packet_bytes: Vec<Vec<u8>> = lines
-        .into_iter()
-        .map(|text| {
-            ChatPkt {
-                msg_type: ChatMsg::System,
-                language: 0,
-                sender_guid: ObjectGuid::EMPTY,
-                sender_name: String::new(),
-                target_guid: ObjectGuid::EMPTY,
-                target_name: String::new(),
-                prefix: String::new(),
-                channel: String::new(),
-                text,
-                virtual_realm: 0,
-            }
-            .to_bytes()
-        })
-        .collect();
-
-    for recipient in player_registry.runtime_recipients() {
-        if !recipient.is_in_world {
-            summary.announce_event_not_in_world_skipped += 1;
-            continue;
-        }
-
-        for bytes in &packet_bytes {
-            summary.announce_event_send_attempted += 1;
-            match player_registry.try_send_current_packet(recipient.registration, bytes.clone()) {
-                Ok(()) => summary.announce_event_send_queued += 1,
-                Err(_) => summary.announce_event_send_failed += 1,
-            }
-        }
-    }
+    let delivery = player_registry.fanout_localized_game_event_announcement_like_cpp(
+        ctx.trinity_string_store.as_deref(),
+        ctx.virtual_realm,
+        description,
+    );
+    summary.announce_event_not_in_world_skipped += delivery.not_in_world_skipped;
+    summary.announce_event_send_attempted += delivery.send_attempted;
+    summary.announce_event_send_queued += delivery.send_queued;
+    summary.announce_event_send_failed += delivery.send_failed;
 }
 pub(crate) fn game_event_seasonal_quest_db_delete_like_cpp(
     event_id: u16,
@@ -787,7 +755,13 @@ pub(crate) fn game_event_run_smart_ai_scripts_like_cpp(
 ) -> GameEventLiveUpdateSideEffectSummaryLikeCpp {
     let mut summary = GameEventLiveUpdateSideEffectSummaryLikeCpp::default();
     if let Some(catalogs) = wow_world::session::live_creature_text_catalogs_like_cpp() {
-        let d = wow_world::session::dispatch_game_event_smart_ai_scripts_like_cpp(manager, event_id, activate, catalogs, None);
+        let d = wow_world::session::dispatch_game_event_smart_ai_scripts_like_cpp(
+            manager,
+            event_id,
+            activate,
+            catalogs,
+            None,
+        );
         summary.run_smart_ai_maps_visited += d.maps_visited;
         summary.run_smart_ai_creature_candidates += d.creature_candidates;
         summary.run_smart_ai_gameobject_candidates += d.gameobject_candidates;

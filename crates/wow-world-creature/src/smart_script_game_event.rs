@@ -83,6 +83,17 @@ pub fn dispatch_game_event_smart_ai_scripts_like_cpp(
     catalogs: &CreatureTextCatalogsLikeCpp,
     player_registry: Option<&PlayerRegistry>,
 ) -> GameEventSmartAiDispatchSummaryLikeCpp {
+    if player_registry.is_none()
+        && let Some(global_reg) = PlayerRegistry::global_live_game_event_registry_like_cpp()
+    {
+        return dispatch_game_event_smart_ai_scripts_like_cpp(
+            manager,
+            event_id,
+            activate,
+            catalogs,
+            Some(global_reg.as_ref()),
+        );
+    }
     let mut out = GameEventSmartAiDispatchSummaryLikeCpp::default();
     let store = catalogs.smart_scripts.as_ref();
 

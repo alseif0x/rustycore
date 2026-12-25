@@ -252,7 +252,7 @@ pub struct GameEventWorldNextPhaseFinishedLikeCpp {
     pub save_state_requested: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct GameEventUpdateOutcomeLikeCpp {
     pub current_time_secs: u64,
     pub scanned_event_ids: Vec<u16>,

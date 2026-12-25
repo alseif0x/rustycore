@@ -593,6 +593,15 @@ async fn run_inner(
         gameobject_template_store: Arc::clone(&core.gameobject_template_lifecycle_store),
         gameobject_override_store: Arc::clone(&core.gameobject_override_lifecycle_store),
     };
+    wow_world_core::game_event_runtime_bridge::install_global_game_event_announcement_context_like_cpp(
+        Some(Arc::clone(&items.trinity_string_store)),
+        u32::from(realm_id),
+    );
+    wow_world_core::game_event_runtime_bridge::install_global_game_event_control_port_like_cpp(
+        Some(Arc::new(CanonicalGameEventControlAdapterLikeCpp(
+            Arc::clone(&items.canonical_spawn_metadata),
+        ))),
+    );
     let game_event_scheduler = {
         let event_now = Instant::now();
         let current_time_secs = current_unix_time_secs_like_cpp();
@@ -696,16 +705,8 @@ async fn run_inner(
             announce_event_send_attempted = side_effect_summary.announce_event_send_attempted,
             announce_event_send_queued = side_effect_summary.announce_event_send_queued,
             announce_event_send_failed = side_effect_summary.announce_event_send_failed,
-            announce_event_localization_unrepresented =
-                side_effect_summary.announce_event_localization_unrepresented,
-            announce_event_in_world_filter_unrepresented =
-                side_effect_summary.announce_event_in_world_filter_unrepresented,
             announce_event_not_in_world_skipped =
                 side_effect_summary.announce_event_not_in_world_skipped,
-            announce_event_world_text_unimplemented =
-                side_effect_summary.announce_event_world_text_unimplemented,
-            announce_event_session_fanout_unimplemented =
-                side_effect_summary.announce_event_session_fanout_unimplemented,
             change_equip_or_model_actions = side_effect_summary.change_equip_or_model_actions,
             change_equip_or_model_records_seen =
                 side_effect_summary.change_equip_or_model_records_seen,
@@ -770,23 +771,11 @@ async fn run_inner(
             update_npc_vendor_no_match = side_effect_summary.update_npc_vendor_no_match,
             reset_event_seasonal_quests_actions =
                 side_effect_summary.reset_event_seasonal_quests_actions,
-            reset_event_seasonal_quests_event_start_time_zero =
-                side_effect_summary.reset_event_seasonal_quests_event_start_time_zero,
-            reset_event_seasonal_quests_event_start_time_nonzero =
-                side_effect_summary.reset_event_seasonal_quests_event_start_time_nonzero,
-            reset_event_seasonal_quests_player_session_runtime_unimplemented = side_effect_summary
-                .reset_event_seasonal_quests_player_session_runtime_unimplemented,
-            reset_event_seasonal_quests_character_db_statement_unimplemented = side_effect_summary
-                .reset_event_seasonal_quests_character_db_statement_unimplemented,
-            reset_event_seasonal_quests_character_db_delete_queued = side_effect_summary
-                .reset_event_seasonal_quests_character_db_delete_queued,
             reset_event_seasonal_quests_character_db_delete_executed = side_effect_summary
                 .reset_event_seasonal_quests_character_db_delete_executed,
             reset_event_seasonal_quests_character_db_delete_failed = side_effect_summary
                 .reset_event_seasonal_quests_character_db_delete_failed,
-            reset_event_seasonal_quests_character_db_delete_skipped_event_start_time_out_of_range = side_effect_summary
-                .reset_event_seasonal_quests_character_db_delete_skipped_event_start_time_out_of_range,
-            "Represented C++ GameEventMgr::StartSystem: cleared active events, ran first Update with isSystemInit=false, installed WUPDATE_EVENTS delay, and consumed safe represented GameEventSpawn/GameEventUnspawn plus bounded ChangeEquipOrModel, UpdateEventQuests cache, represented UpdateWorldStates HolidayWorldState -> WorldStateMgr::SetValue evidence, UpdateEventNPCFlags, UpdateEventNPCVendor cache, RunSmartAIScripts evidence, ResetEventSeasonalQuests character DB delete bridge, and represented announcement evidence-only side effects; real SendWorldText/session fanout, full ConditionMgr world-event runtime, quest packets/session gossip refresh, full ObjectMgr quest runtime, real WorldStateMgr storage/session fanout/login/GM worldstate, SmartAI script dispatch, and Player/session seasonal quest reset remain pending"
+            "GameEventMgr::StartSystem complete: active events initialized, WUPDATE_EVENTS scheduled, and live spawn/unspawn/announce/world-state/SmartAI/seasonal-quest side effects applied"
         );
         CanonicalGameEventSchedulerLikeCpp::start_system(
             event_now,

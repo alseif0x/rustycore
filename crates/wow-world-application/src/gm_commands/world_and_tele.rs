@@ -384,3 +384,123 @@ pub(super) async fn handle_save<H: PlayerSaveHostLikeCpp + Send>(
         other => format!("Player save could not complete ({other:?})."),
     }
 }
+
+fn parse_game_event_id_like_cpp(args: &str) -> Option<u16> {
+    let token = tokenize_gm_args_like_cpp(args).into_iter().next()?;
+    if let Ok(id) = token.parse::<u16>() {
+        return Some(id);
+    }
+    let after = token.split("Hgameevent:").nth(1)?;
+    let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse::<u16>().ok()
+}
+
+/// C++ `event_commandscript` (`cs_event.cpp`): `.event {activelist,info,start,stop}` (`367`–`370`).
+pub(super) fn handle_event_admin(subcmd: &str, args: &str) -> String {
+    use wow_world_core::game_event_runtime_bridge::{
+        GameEventControlResultLikeCpp, global_game_event_control_port_like_cpp,
+    };
+    use wow_world_core::session::connection_identity::unix_now;
+
+    let Some(port) = global_game_event_control_port_like_cpp() else {
+        return "Game event manager is unavailable.".to_string();
+    };
+    let now = unix_now().max(0) as u64;
+    match subcmd {
+        "activelist" => {
+            let active = port.active_events_like_cpp();
+            if active.is_empty() {
+                return "No active events found.".to_string();
+            }
+            let mut lines = vec![format!("Active game events ({}):", active.len())];
+            for (event_id, desc) in active {
+                lines.push(format!("  {event_id} - {desc} (Active)"));
+            }
+            lines.join("\n")
+        }
+        "info" => {
+            let Some(event_id) = parse_game_event_id_like_cpp(args) else {
+                return "Syntax: .event info <event_id>".to_string();
+            };
+            let Some(info) = port.event_info_like_cpp(event_id, now) else {
+                return format!("Event {event_id} does not exist.");
+            };
+            let active_tag = if info.is_active { " (Active)" } else { "" };
+            let next_str = match info.next_check_secs {
+                Some(delay) => format!("in {delay}s"),
+                None => "-".to_string(),
+            };
+            format!(
+                "Event {}: {}{}\nStart: {} End: {} Occurrence: {}m Length: {}m Next: {} Holiday: {}",
+                info.event_id,
+                info.description,
+                active_tag,
+                info.start_unix,
+                info.end_unix,
+                info.occurence_minutes,
+                info.length_minutes,
+                next_str,
+                info.holiday_id
+            )
+        }
+        "start" => {
+            let Some(event_id) = parse_game_event_id_like_cpp(args) else {
+                return "Syntax: .event start <event_id>".to_string();
+            };
+            if event_id == 0 {
+                return "Event 0 does not exist.".to_string();
+            }
+            match port.start_event_like_cpp(event_id, now) {
+                GameEventControlResultLikeCpp::Started {
+                    event_id,
+                    description,
+                } => format!("Event {event_id} ({description}) started."),
+                GameEventControlResultLikeCpp::AlreadyActive { event_id } => {
+                    format!("Event {event_id} is already active.")
+                }
+                GameEventControlResultLikeCpp::NotFound { event_id } => {
+                    format!("Event {event_id} does not exist.")
+                }
+                GameEventControlResultLikeCpp::NotActive { event_id } => {
+                    format!("Event {event_id} is not active.")
+                }
+                GameEventControlResultLikeCpp::Unavailable => {
+                    "Game event manager is unavailable.".to_string()
+                }
+                GameEventControlResultLikeCpp::Stopped { event_id, .. } => {
+                    format!("Event {event_id} stopped.")
+                }
+            }
+        }
+        "stop" => {
+            let Some(event_id) = parse_game_event_id_like_cpp(args) else {
+                return "Syntax: .event stop <event_id>".to_string();
+            };
+            if event_id == 0 {
+                return "Event 0 does not exist.".to_string();
+            }
+            match port.stop_event_like_cpp(event_id, now) {
+                GameEventControlResultLikeCpp::Stopped {
+                    event_id,
+                    description,
+                } => format!("Event {event_id} ({description}) stopped."),
+                GameEventControlResultLikeCpp::NotActive { event_id } => {
+                    format!("Event {event_id} is not active.")
+                }
+                GameEventControlResultLikeCpp::NotFound { event_id } => {
+                    format!("Event {event_id} does not exist.")
+                }
+                GameEventControlResultLikeCpp::AlreadyActive { event_id } => {
+                    format!("Event {event_id} is already active.")
+                }
+                GameEventControlResultLikeCpp::Unavailable => {
+                    "Game event manager is unavailable.".to_string()
+                }
+                GameEventControlResultLikeCpp::Started { event_id, .. } => {
+                    format!("Event {event_id} started.")
+                }
+            }
+        }
+        _ => "Unknown event subcommand.".to_string(),
+    }
+}

@@ -103,6 +103,90 @@ impl CanonicalSpawnMetadataLikeCpp {
             .game_event_last_start_time_like_cpp(event_id, current_time_secs)
     }
 
+    pub fn next_check_game_event_like_cpp(
+        &self,
+        event_id: u16,
+        current_time_secs: u64,
+    ) -> wow_game_events::GameEventNextCheckOutcomeLikeCpp {
+        self.game_event_mgr
+            .game_events_like_cpp()
+            .next_check_like_cpp(event_id, current_time_secs)
+    }
+
+    #[must_use]
+    pub fn active_game_event_world_states_like_cpp(&self) -> Vec<(i32, i32)> {
+        wow_game_events::collect_active_game_event_world_states_like_cpp(&self.game_event_mgr)
+    }
+
+    #[must_use]
+    pub fn game_event_world_state_updates_like_cpp(&self, event_id: u16) -> Vec<(i32, i32)> {
+        wow_game_events::build_game_event_condition_world_state_updates_like_cpp(
+            self.game_event_mgr.game_events_like_cpp(),
+            event_id,
+        )
+    }
+
+    #[must_use]
+    pub fn active_game_event_descriptions_like_cpp(&self) -> Vec<(u16, String)> {
+        self.game_event_active_set_like_cpp()
+            .active_event_ids_like_cpp()
+            .filter_map(|id| self.game_event_like_cpp(id).map(|e| (id, e.description.clone())))
+            .collect()
+    }
+
+    pub fn manual_start_game_event_outcome_like_cpp(
+        &mut self,
+        event_id: u16,
+        now_unix: u64,
+    ) -> Result<(String, GameEventUpdateOutcomeLikeCpp), bool> {
+        let Some(desc) = self.game_event_like_cpp(event_id).map(|e| e.description.clone()) else {
+            return Err(false);
+        };
+        if self.game_event_active_set_like_cpp().is_active_event_like_cpp(event_id) {
+            return Err(true);
+        }
+        let met = self.are_world_event_conditions_met_like_cpp(event_id);
+        let out = self.start_game_event_like_cpp(event_id, true, now_unix, met);
+        if matches!(out, GameEventStartOutcomeLikeCpp::Started(_)) {
+            Ok((
+                desc,
+                GameEventUpdateOutcomeLikeCpp {
+                    current_time_secs: now_unix,
+                    start_outcomes: vec![out],
+                    ..Default::default()
+                },
+            ))
+        } else {
+            Err(false)
+        }
+    }
+
+    pub fn manual_stop_game_event_outcome_like_cpp(
+        &mut self,
+        event_id: u16,
+        now_unix: u64,
+    ) -> Result<(String, GameEventUpdateOutcomeLikeCpp), bool> {
+        let Some(desc) = self.game_event_like_cpp(event_id).map(|e| e.description.clone()) else {
+            return Err(false);
+        };
+        if !self.game_event_active_set_like_cpp().is_active_event_like_cpp(event_id) {
+            return Err(true);
+        }
+        let out = self.stop_game_event_like_cpp(event_id, true, now_unix);
+        if matches!(out, GameEventStopOutcomeLikeCpp::Stopped(_)) {
+            Ok((
+                desc,
+                GameEventUpdateOutcomeLikeCpp {
+                    current_time_secs: now_unix,
+                    stop_outcomes: vec![out],
+                    ..Default::default()
+                },
+            ))
+        } else {
+            Err(true)
+        }
+    }
+
     pub fn game_event_pool_ids_like_cpp(&self, event_id: i16) -> Option<&[u32]> {
         self.game_event_mgr.game_event_pool_ids_like_cpp(event_id)
     }

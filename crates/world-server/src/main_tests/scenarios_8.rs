@@ -36,15 +36,7 @@ fn game_event_seasonal_consume_records_evidence_without_player_or_db_mutation_li
         1
     );
     assert_eq!(
-        summary.reset_event_seasonal_quests_player_session_runtime_unimplemented,
-        0
-    );
-    assert_eq!(
         summary.reset_event_seasonal_quests_player_session_registry_missing,
-        0
-    );
-    assert_eq!(
-        summary.reset_event_seasonal_quests_character_db_statement_unimplemented,
         0
     );
     assert_eq!(
@@ -109,15 +101,7 @@ fn game_event_seasonal_db_delete_preserves_zero_event_start_time_like_cpp() {
         0
     );
     assert_eq!(
-        summary.reset_event_seasonal_quests_player_session_runtime_unimplemented,
-        0
-    );
-    assert_eq!(
         summary.reset_event_seasonal_quests_player_session_registry_missing,
-        0
-    );
-    assert_eq!(
-        summary.reset_event_seasonal_quests_character_db_statement_unimplemented,
         0
     );
     assert_eq!(

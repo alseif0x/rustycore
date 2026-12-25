@@ -72,40 +72,101 @@ pub(crate) async fn run_game_event_quest_complete_processor_like_cpp(
 ) {
     while let Ok(command) = command_rx.recv_async().await {
         let quest_id = command.quest_id;
-        let maybe_summary = {
+        let (mut summary, ws_updates) = {
             let Ok(mut metadata) = canonical_spawn_metadata.lock() else {
-                tracing::error!(
-                    quest_id,
-                    "CanonicalSpawnMetadataLikeCpp mutex poisoned during C++ GameEventMgr::HandleQuestComplete bridge"
-                );
-                let _ = command.response_tx.try_send(
-                    game_event_quest_complete_processor_failed_response_like_cpp(quest_id),
-                );
+                tracing::error!(quest_id, "CanonicalSpawnMetadataLikeCpp mutex poisoned during HandleQuestComplete");
+                let _ = command.response_tx.try_send(game_event_quest_complete_processor_failed_response_like_cpp(quest_id));
                 continue;
             };
-            let outcome = metadata.represented_handle_game_event_quest_complete_like_cpp(
-                quest_id,
-                current_unix_time_secs_like_cpp(),
-            );
-            materialize_game_event_quest_complete_db_bridge_like_cpp(&outcome, &metadata)
+            let outcome = metadata.represented_handle_game_event_quest_complete_like_cpp(quest_id, current_unix_time_secs_like_cpp());
+            let ws = match outcome {
+                wow_game_events::GameEventQuestCompleteOutcomeLikeCpp::Progress(
+                    wow_game_events::GameEventConditionProgressOutcomeLikeCpp::Progressed(p),
+                ) => metadata.game_event_world_state_updates_like_cpp(p.event_id),
+                _ => Vec::new(),
+            };
+            (materialize_game_event_quest_complete_db_bridge_like_cpp(&outcome, &metadata), ws)
         };
-
-        let mut summary = maybe_summary;
-        execute_game_event_quest_complete_condition_save_db_bridge_like_cpp(
-            game_event_persistence.as_ref(),
-            &mut summary,
-        )
-        .await;
-        execute_game_event_world_event_state_db_bridge_like_cpp(
-            game_event_persistence.as_ref(),
-            &mut summary.world_event_state_summary,
-        )
-        .await;
-
-        let response = game_event_quest_complete_response_from_summary_like_cpp(quest_id, &summary);
-        let _ = command.response_tx.try_send(response);
+        execute_game_event_quest_complete_condition_save_db_bridge_like_cpp(game_event_persistence.as_ref(), &mut summary).await;
+        execute_game_event_world_event_state_db_bridge_like_cpp(game_event_persistence.as_ref(), &mut summary.world_event_state_summary).await;
+        if !ws_updates.is_empty() {
+            wow_world_core::game_event_runtime_bridge::fanout_global_game_event_world_state_updates_like_cpp(&ws_updates);
+        }
+        if summary.force_game_event_update_requested_flag {
+            wow_world_core::game_event_runtime_bridge::request_force_game_event_update_like_cpp();
+        }
+        let _ = command.response_tx.try_send(game_event_quest_complete_response_from_summary_like_cpp(quest_id, &summary));
     }
 }
 
 #[allow(dead_code)]
 pub(crate) fn represented_game_event_world_conditions_met_like_cpp(_event_id: u16) -> bool { false }
+
+static PENDING_MANUAL_GAME_EVENT_OUTCOMES: std::sync::OnceLock<
+    Mutex<Vec<spawn_store_loader::GameEventUpdateOutcomeLikeCpp>>,
+> = std::sync::OnceLock::new();
+
+pub(crate) fn enqueue_manual_game_event_outcome_like_cpp(
+    outcome: spawn_store_loader::GameEventUpdateOutcomeLikeCpp,
+) {
+    if let Ok(mut q) = PENDING_MANUAL_GAME_EVENT_OUTCOMES.get_or_init(|| Mutex::new(Vec::new())).lock() {
+        q.push(outcome);
+    }
+    wow_world_core::game_event_runtime_bridge::request_force_game_event_update_like_cpp();
+}
+
+pub(crate) fn drain_manual_game_event_outcomes_like_cpp(
+) -> Vec<spawn_store_loader::GameEventUpdateOutcomeLikeCpp> {
+    PENDING_MANUAL_GAME_EVENT_OUTCOMES.get().and_then(|c| c.lock().ok().map(|mut q| std::mem::take(&mut *q))).unwrap_or_default()
+}
+
+pub(crate) fn has_pending_manual_game_event_outcomes_like_cpp() -> bool {
+    PENDING_MANUAL_GAME_EVENT_OUTCOMES.get().and_then(|c| c.lock().ok().map(|q| !q.is_empty())).unwrap_or(false)
+}
+
+pub(crate) struct CanonicalGameEventControlAdapterLikeCpp(pub(crate) SharedCanonicalSpawnMetadataLikeCpp);
+
+impl wow_world_core::game_event_runtime_bridge::GameEventRuntimeControlPortLikeCpp
+    for CanonicalGameEventControlAdapterLikeCpp
+{
+    fn active_events_like_cpp(&self) -> Vec<(u16, String)> {
+        self.0.lock().map(|m| m.active_game_event_descriptions_like_cpp()).unwrap_or_default()
+    }
+    fn event_info_like_cpp(&self, event_id: u16, now_unix: u64) -> Option<wow_world_core::game_event_runtime_bridge::GameEventInfoSnapshotLikeCpp> {
+        let m = self.0.lock().ok()?;
+        let ev = m.game_event_like_cpp(event_id)?;
+        let next_check_secs = match m.next_check_game_event_like_cpp(event_id, now_unix) {
+            wow_game_events::GameEventNextCheckOutcomeLikeCpp::DelaySecs(d) => Some(d),
+            _ => None,
+        };
+        Some(wow_world_core::game_event_runtime_bridge::GameEventInfoSnapshotLikeCpp {
+            event_id, description: ev.description.clone(), is_active: m.game_event_active_set_like_cpp().is_active_event_like_cpp(event_id),
+            start_unix: ev.start, end_unix: ev.end, occurence_minutes: u64::from(ev.occurence), length_minutes: u64::from(ev.length),
+            next_check_secs, holiday_id: ev.holiday_id, announce: ev.announce,
+        })
+    }
+    fn start_event_like_cpp(&self, event_id: u16, now_unix: u64) -> wow_world_core::game_event_runtime_bridge::GameEventControlResultLikeCpp {
+        use wow_world_core::game_event_runtime_bridge::GameEventControlResultLikeCpp as Res;
+        let Ok(mut m) = self.0.lock() else { return Res::Unavailable; };
+        match m.manual_start_game_event_outcome_like_cpp(event_id, now_unix) {
+            Ok((description, outcome)) => { enqueue_manual_game_event_outcome_like_cpp(outcome); Res::Started { event_id, description } }
+            Err(true) => Res::AlreadyActive { event_id },
+            Err(false) => Res::NotFound { event_id },
+        }
+    }
+    fn stop_event_like_cpp(&self, event_id: u16, now_unix: u64) -> wow_world_core::game_event_runtime_bridge::GameEventControlResultLikeCpp {
+        use wow_world_core::game_event_runtime_bridge::GameEventControlResultLikeCpp as Res;
+        let Ok(mut m) = self.0.lock() else { return Res::Unavailable; };
+        match m.manual_stop_game_event_outcome_like_cpp(event_id, now_unix) {
+            Ok((description, outcome)) => { enqueue_manual_game_event_outcome_like_cpp(outcome); Res::Stopped { event_id, description } }
+            Err(true) => Res::NotActive { event_id },
+            Err(false) => Res::NotFound { event_id },
+        }
+    }
+    fn active_world_state_updates_like_cpp(&self) -> Vec<(i32, i32)> {
+        self.0.lock().map(|m| m.active_game_event_world_states_like_cpp()).unwrap_or_default()
+    }
+    fn world_state_updates_for_event_like_cpp(&self, event_id: u16) -> Vec<(i32, i32)> {
+        self.0.lock().map(|m| m.game_event_world_state_updates_like_cpp(event_id)).unwrap_or_default()
+    }
+}

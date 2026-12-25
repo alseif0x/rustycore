@@ -15,6 +15,7 @@ pub mod creature_respawn;
 #[path = "../unit_tests/creature_runtime_tests.rs"]
 mod creature_runtime_tests;
 pub mod entity_update_bridge;
+pub mod game_event_runtime_bridge;
 pub mod loot_persistence;
 pub mod pathfinder;
 pub mod phasing;

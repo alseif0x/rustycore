@@ -47,10 +47,7 @@ use wow_loot::{
 use wow_network::session_mgr::SessionManager;
 use wow_network::world_socket::{AccountInfo, AccountLookup};
 use wow_network::{SocketTimeoutsLikeCpp, WorldListenerPolicyLikeCpp};
-use wow_packet::{
-    ServerPacket,
-    packets::chat::{ChatMsg, ChatPkt},
-};
+use wow_packet::ServerPacket;
 use wow_persistence::{
     RespawnPersistenceKeyLikeCpp, RespawnPersistenceLoadOutcomeLikeCpp,
     RespawnPersistenceMutationKeyLikeCpp, RespawnPersistenceMutationLikeCpp,
