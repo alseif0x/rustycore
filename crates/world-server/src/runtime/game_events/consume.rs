@@ -20,6 +20,7 @@ pub(crate) fn consume_game_event_live_update_side_effects_like_cpp(
         actions,
         ..GameEventLiveUpdateSideEffectSummaryLikeCpp::default()
     };
+    let mut any_live_map_mutation = false;
     for action in summary.actions.clone() {
         match action {
             GameEventLiveUpdateActionLikeCpp::AnnounceEvent {
@@ -38,22 +39,28 @@ pub(crate) fn consume_game_event_live_update_side_effects_like_cpp(
                 );
             }
             GameEventLiveUpdateActionLikeCpp::Spawn(event_id) => {
-                let _ = game_event_spawn_for_event_like_cpp(
+                let s = game_event_spawn_for_event_like_cpp(
                     manager,
                     canonical_spawn_metadata,
                     loaded_grid_creature_respawn_caches,
                     event_id,
                 );
+                any_live_map_mutation |= s.non_pool.creature.successful_loaded_grid_spawns > 0
+                    || s.non_pool.gameobject.successful_loaded_grid_spawns > 0
+                    || s.pool.pool_summary.executed_loaded_grid_respawns > 0;
                 summary.spawn_actions += 1;
             }
             GameEventLiveUpdateActionLikeCpp::Unspawn(event_id) => {
-                let _ = game_event_unspawn_for_event_like_cpp(
+                let u = game_event_unspawn_for_event_like_cpp(
                     manager,
                     canonical_spawn_metadata,
                     &loaded_grid_creature_respawn_caches.phase_stores.phases,
                     active_event_ids,
                     event_id,
                 );
+                any_live_map_mutation |= u.non_pool.creature.live_objects_queued > 0
+                    || u.non_pool.gameobject.live_objects_queued > 0
+                    || u.pool.pool_summary.pool_objects_removed > 0;
                 summary.unspawn_actions += 1;
             }
             GameEventLiveUpdateActionLikeCpp::ChangeEquipOrModel { event_id, activate } => {
@@ -63,6 +70,7 @@ pub(crate) fn consume_game_event_live_update_side_effects_like_cpp(
                     event_id,
                     activate,
                 );
+                any_live_map_mutation |= change_summary.change_equip_or_model_live_creatures_mutated > 0;
                 summary.change_equip_or_model_actions += 1;
                 summary.change_equip_or_model_records_seen +=
                     change_summary.change_equip_or_model_records_seen;
@@ -260,6 +268,13 @@ pub(crate) fn consume_game_event_live_update_side_effects_like_cpp(
                 summary.update_npc_vendor_no_match += npc_vendor_summary.update_npc_vendor_no_match;
             }
         }
+    }
+    if any_live_map_mutation {
+        let mut maps = std::collections::HashSet::new();
+        manager.do_for_all_maps(|m| {
+            if let Ok(mid) = u16::try_from(m.map_id()) { maps.insert((mid, m.instance_id())); }
+        });
+        wow_world_core::game_event_runtime_bridge::notify_global_mutated_game_event_maps_visibility_like_cpp(&maps);
     }
     summary
 }

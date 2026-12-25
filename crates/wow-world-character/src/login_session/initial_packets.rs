@@ -428,6 +428,19 @@ pub async fn load_initial_world_states_for_login_like_cpp<H: CharacterLoginHostL
         wow_config::get_value_default::<i32>("Arena.ArenaSeason.ID", 32),
         wow_config::get_value_default::<i32>("Arena.ArenaSeason.InProgress", 0) != 0,
     );
+    // C++ `GameEventMgr::SendWorldStateUpdate` (`GameEventMgr.cpp:1606-1616`): hydrate active
+    // game-event condition world states into initial login world states.
+    if let Some(event_port) =
+        wow_world_core::game_event_runtime_bridge::global_game_event_control_port_like_cpp()
+    {
+        for (var_id, val) in event_port.active_world_state_updates_like_cpp() {
+            if let Some(existing) = states.iter_mut().find(|(id, _)| *id == var_id) {
+                existing.1 = val;
+            } else {
+                states.push((var_id, val));
+            }
+        }
+    }
     info!(
         map_id,
         player_area_id,

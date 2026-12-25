@@ -20,6 +20,7 @@ pub use finalization::{
 };
 pub mod conditions;
 pub mod entity_update_bridge;
+pub mod game_event_live_effects;
 pub mod handler_composition;
 pub mod handlers;
 pub mod loot_persistence;
@@ -80,6 +81,13 @@ mod native_death_test_fixtures;
 
 pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccountRegistryLikeCpp};
 pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
+pub use game_event_live_effects::{
+    GameEventAnnouncementDeliverySummaryLikeCpp, GameEventLiveDeliverySinkLikeCpp,
+    fanout_global_game_event_world_state_updates_like_cpp,
+    format_localized_event_message_lines_like_cpp,
+    install_global_game_event_delivery_sink_like_cpp,
+    notify_global_mutated_game_event_maps_visibility_like_cpp,
+};
 pub use weekly_currency_and_bg_reset::{
     DailyRandomBgResetSummaryLikeCpp, WeeklyCurrencyAndArenaResetSummaryLikeCpp,
     run_daily_random_bg_reset_like_cpp, run_weekly_currency_and_arena_reset_like_cpp,

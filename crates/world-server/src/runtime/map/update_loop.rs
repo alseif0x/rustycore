@@ -30,6 +30,9 @@ use super::{
     materialize_game_event_world_event_state_db_bridge_like_cpp,
     represented_game_event_world_conditions_met_like_cpp, warn_about_sync_queries_scope_like_cpp,
 };
+use super::{
+    drain_manual_game_event_outcomes_like_cpp, has_pending_manual_game_event_outcomes_like_cpp,
+};
 
 pub(crate) struct CanonicalMapLifecycleOwnersLikeCpp {
     pub instance_lock_mgr: Arc<std::sync::RwLock<wow_instances::InstanceLockMgr>>,
@@ -963,9 +966,13 @@ pub(crate) fn spawn_canonical_map_update_loop(
             }
 
             let event_now = Instant::now();
-            if !stop_after_tick && game_event_scheduler.is_due(event_now) {
+            let forced_game_event_update =
+                wow_world_core::game_event_runtime_bridge::take_force_game_event_update_requested_like_cpp()
+                    || has_pending_manual_game_event_outcomes_like_cpp();
+            if !stop_after_tick && (game_event_scheduler.is_due(event_now) || forced_game_event_update) {
                 let event_due_lag = game_event_scheduler.due_lag(event_now);
                 let current_time_secs = current_unix_time_secs_like_cpp();
+                let manual_outcomes = drain_manual_game_event_outcomes_like_cpp();
                 let (game_event_outcome, active_event_ids, mut db_bridge_summary) = {
                     let Ok(mut canonical_spawn_metadata) = canonical_spawn_metadata.lock() else {
                         tracing::error!(
@@ -973,7 +980,11 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         );
                         break;
                     };
-                    let outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, true);
+                    let mut outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, true);
+                    for manual in manual_outcomes {
+                        outcome.start_outcomes.extend(manual.start_outcomes);
+                        outcome.stop_outcomes.extend(manual.stop_outcomes);
+                    }
                     game_event_scheduler
                         .set_interval_and_reset(event_now, outcome.next_update_delay_millis);
                     let db_bridge_summary =
@@ -1074,12 +1085,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                     spawn_actions = side_effect_summary.spawn_actions,
                     unspawn_actions = side_effect_summary.unspawn_actions,
                     announce_event_actions = side_effect_summary.announce_event_actions,
-                    announce_event_description_len_total =
-                        side_effect_summary.announce_event_description_len_total,
-                    announce_event_world_text_unimplemented =
-                        side_effect_summary.announce_event_world_text_unimplemented,
-                    announce_event_session_fanout_unimplemented =
-                        side_effect_summary.announce_event_session_fanout_unimplemented,
+                    announce_event_send_queued = side_effect_summary.announce_event_send_queued,
                     change_equip_or_model_actions =
                         side_effect_summary.change_equip_or_model_actions,
                     change_equip_or_model_records_seen =
@@ -1143,25 +1149,11 @@ pub(crate) fn spawn_canonical_map_update_loop(
                     update_npc_vendor_no_match = side_effect_summary.update_npc_vendor_no_match,
                     reset_event_seasonal_quests_actions =
                         side_effect_summary.reset_event_seasonal_quests_actions,
-                    reset_event_seasonal_quests_event_start_time_zero =
-                        side_effect_summary.reset_event_seasonal_quests_event_start_time_zero,
-                    reset_event_seasonal_quests_event_start_time_nonzero =
-                        side_effect_summary.reset_event_seasonal_quests_event_start_time_nonzero,
-                    reset_event_seasonal_quests_player_session_runtime_unimplemented =
-                        side_effect_summary
-                            .reset_event_seasonal_quests_player_session_runtime_unimplemented,
-                    reset_event_seasonal_quests_character_db_statement_unimplemented =
-                        side_effect_summary
-                            .reset_event_seasonal_quests_character_db_statement_unimplemented,
-                    reset_event_seasonal_quests_character_db_delete_queued = side_effect_summary
-                        .reset_event_seasonal_quests_character_db_delete_queued,
                     reset_event_seasonal_quests_character_db_delete_executed = side_effect_summary
                         .reset_event_seasonal_quests_character_db_delete_executed,
                     reset_event_seasonal_quests_character_db_delete_failed = side_effect_summary
                         .reset_event_seasonal_quests_character_db_delete_failed,
-                    reset_event_seasonal_quests_character_db_delete_skipped_event_start_time_out_of_range = side_effect_summary
-                        .reset_event_seasonal_quests_character_db_delete_skipped_event_start_time_out_of_range,
-                    "C++ WUPDATE_EVENTS represented timer fired; updated canonical GameEvent metadata and consumed represented GameEventSpawn/GameEventUnspawn plus bounded ChangeEquipOrModel, UpdateEventQuests cache, represented UpdateWorldStates HolidayWorldState -> WorldStateMgr::SetValue evidence, UpdateEventNPCFlags, UpdateEventNPCVendor cache, RunSmartAIScripts evidence, ResetEventSeasonalQuests character DB delete bridge, and represented announcement evidence-only side effects; ConditionMgr world-event rows, real SendWorldText/session fanout, quest packets/session gossip refresh, full ObjectMgr quest runtime, real WorldStateMgr storage/session fanout/login/GM worldstate, SmartAI script dispatch, and Player/session seasonal quest reset remain pending"
+                    "WUPDATE_EVENTS cycle complete: applied live GameEvent spawn/unspawn, localized REALM announcements, world states, SmartAI dispatch, NPC flags/vendor/quest updates, and seasonal quest resets"
                 );
             }
 

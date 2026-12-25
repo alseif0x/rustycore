@@ -55,6 +55,244 @@ impl PlayerRegistry {
             .collect()
     }
 
+    /// Snapshot every in-world recipient's `(PlayerRegistration, locale)` plus the count of
+    /// registered players skipped because `!is_in_world` (`World::SendWorldText`).
+    #[must_use]
+    pub fn in_world_localized_registrations_like_cpp(
+        &self,
+    ) -> (Vec<(PlayerRegistration, String)>, usize) {
+        let mut in_world = Vec::new();
+        let mut not_in_world_skipped = 0usize;
+        for entry in self.entries.iter() {
+            if !entry.placement.is_in_world {
+                not_in_world_skipped += 1;
+                continue;
+            }
+            in_world.push((
+                PlayerRegistration {
+                    guid: *entry.key(),
+                    generation: entry.generation,
+                },
+                entry.identity.locale.clone(),
+            ));
+        }
+        (in_world, not_in_world_skipped)
+    }
+
+    /// Coalesce visibility refresh requests for every in-world player currently residing on any
+    /// `(map_id, instance_id)` in `mutated_maps` (e.g. after game-event spawn/unspawn/model swaps).
+    pub fn request_visibility_refresh_for_maps_like_cpp(
+        &self,
+        mutated_maps: &std::collections::HashSet<(u16, u32)>,
+    ) -> usize {
+        if mutated_maps.is_empty() {
+            return 0;
+        }
+        let targets: Vec<(PlayerRegistration, u16, u32)> = self
+            .entries
+            .iter()
+            .filter(|entry| {
+                entry.placement.is_in_world
+                    && mutated_maps.contains(&(entry.placement.map_id, entry.placement.instance_id))
+            })
+            .map(|entry| {
+                (
+                    PlayerRegistration {
+                        guid: *entry.key(),
+                        generation: entry.generation,
+                    },
+                    entry.placement.map_id,
+                    entry.placement.instance_id,
+                )
+            })
+            .collect();
+        let mut requested = 0usize;
+        for (registration, map_id, instance_id) in targets {
+            if self
+                .request_current_visibility_refresh(registration, map_id, instance_id)
+                .is_ok()
+            {
+                requested += 1;
+            }
+        }
+        requested
+    }
+
+    fn global_live_game_event_cell_like_cpp()
+    -> &'static OnceLock<std::sync::RwLock<Option<std::sync::Weak<Self>>>> {
+        static CELL: OnceLock<std::sync::RwLock<Option<std::sync::Weak<PlayerRegistry>>>> =
+            OnceLock::new();
+        &CELL
+    }
+
+    /// Install a weak handle to this live `PlayerRegistry` as the process-wide game-event sink.
+    pub fn install_as_global_live_game_event_registry_like_cpp(self: &Arc<Self>) {
+        let sink: Arc<dyn crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp> =
+            Arc::clone(self) as Arc<dyn crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp>;
+        crate::game_event_runtime_bridge::install_global_game_event_delivery_sink_like_cpp(Some(
+            &sink,
+        ));
+        let cell = Self::global_live_game_event_cell_like_cpp();
+        let lock = cell.get_or_init(|| std::sync::RwLock::new(None));
+        if let Ok(mut guard) = lock.write() {
+            *guard = Some(Arc::downgrade(self));
+        }
+    }
+
+    /// Clear the process-wide game-event registry sink (primarily for test cleanup).
+    pub fn clear_global_live_game_event_registry_like_cpp() {
+        crate::game_event_runtime_bridge::install_global_game_event_delivery_sink_like_cpp(None);
+        if let Some(lock) = Self::global_live_game_event_cell_like_cpp().get()
+            && let Ok(mut guard) = lock.write()
+        {
+            *guard = None;
+        }
+    }
+
+    /// Upgrade the currently installed live `PlayerRegistry`, if any.
+    #[must_use]
+    pub fn global_live_game_event_registry_like_cpp() -> Option<Arc<Self>> {
+        Self::global_live_game_event_cell_like_cpp()
+            .get()
+            .and_then(|lock| lock.read().ok())
+            .and_then(|guard| guard.as_ref().and_then(std::sync::Weak::upgrade))
+    }
+
+    /// Deliver localized `GameEventMgr::AnnounceEvent` (`LANG_EVENTMESSAGE = 4`) lines over
+    /// `CONNECTION_TYPE_REALM` with the configured `virtual_realm`.
+    pub fn fanout_localized_game_event_announcement_like_cpp(
+        &self,
+        trinity_strings: Option<&wow_data::TrinityStringStoreLikeCpp>,
+        virtual_realm: u32,
+        description: &str,
+    ) -> crate::game_event_runtime_bridge::GameEventAnnouncementDeliverySummaryLikeCpp {
+        use wow_packet::ServerPacket;
+        use wow_packet::packets::chat::{ChatMsg, ChatPkt};
+
+        let mut summary =
+            crate::game_event_runtime_bridge::GameEventAnnouncementDeliverySummaryLikeCpp::default(
+            );
+        let default_lines =
+            crate::game_event_runtime_bridge::format_localized_event_message_lines_like_cpp(
+                trinity_strings,
+                "enUS",
+                description,
+            );
+        summary.lines = default_lines.len();
+        if default_lines.is_empty() {
+            return summary;
+        }
+
+        let (recipients, not_in_world_skipped) = self.in_world_localized_registrations_like_cpp();
+        summary.not_in_world_skipped = not_in_world_skipped;
+
+        let mut encoded_by_locale: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
+        for (registration, locale) in recipients {
+            let locale_key = if locale.is_empty() {
+                "enUS".to_string()
+            } else {
+                locale
+            };
+            let packets = encoded_by_locale.entry(locale_key).or_insert_with_key(|loc| {
+                crate::game_event_runtime_bridge::format_localized_event_message_lines_like_cpp(
+                    trinity_strings,
+                    loc,
+                    description,
+                )
+                .into_iter()
+                .map(|text| {
+                    ChatPkt {
+                        msg_type: ChatMsg::System,
+                        language: 0,
+                        sender_guid: ObjectGuid::EMPTY,
+                        sender_name: String::new(),
+                        target_guid: ObjectGuid::EMPTY,
+                        target_name: String::new(),
+                        prefix: String::new(),
+                        channel: String::new(),
+                        text,
+                        virtual_realm,
+                    }
+                    .to_bytes()
+                })
+                .collect()
+            });
+            for bytes in packets {
+                summary.send_attempted += 1;
+                match self.try_send_current_realm_packet(registration, bytes.clone()) {
+                    Ok(()) => summary.send_queued += 1,
+                    Err(_) => summary.send_failed += 1,
+                }
+            }
+        }
+        summary
+    }
+
+    /// Deliver C++ `GameEventMgr::SendWorldStateUpdate` (`SMSG_UPDATE_WORLD_STATE`,
+    /// `CONNECTION_TYPE_INSTANCE`) to one target player or to all currently in-world players.
+    pub fn fanout_game_event_world_state_updates_like_cpp(
+        &self,
+        updates: &[(i32, i32)],
+        target_player: Option<ObjectGuid>,
+    ) -> usize {
+        use wow_packet::ServerPacket;
+        use wow_packet::packets::misc::UpdateWorldState;
+
+        if updates.is_empty() {
+            return 0;
+        }
+        let encoded: Vec<Vec<u8>> = updates
+            .iter()
+            .map(|&(variable_id, value)| {
+                UpdateWorldState {
+                    variable_id: variable_id as u32,
+                    value,
+                    hidden: false,
+                }
+                .to_bytes()
+            })
+            .collect();
+        let targets = match target_player {
+            Some(guid) => self
+                .current_registration_like_cpp(guid)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            None => self.in_world_registrations_like_cpp(),
+        };
+        let mut queued = 0usize;
+        for registration in targets {
+            for bytes in &encoded {
+                if self
+                    .try_send_current_packet(registration, bytes.clone())
+                    .is_ok()
+                {
+                    queued += 1;
+                }
+            }
+        }
+        queued
+    }
+}
+
+impl crate::game_event_runtime_bridge::GameEventLiveDeliverySinkLikeCpp for PlayerRegistry {
+    fn fanout_world_state_updates_like_cpp(
+        &self,
+        updates: &[(i32, i32)],
+        target_player: Option<ObjectGuid>,
+    ) -> usize {
+        self.fanout_game_event_world_state_updates_like_cpp(updates, target_player)
+    }
+
+    fn notify_mutated_maps_visibility_like_cpp(
+        &self,
+        mutated_maps: &HashSet<(u16, u32)>,
+    ) -> usize {
+        self.request_visibility_refresh_for_maps_like_cpp(mutated_maps)
+    }
+}
+
+impl PlayerRegistry {
+
     /// Broadcast raw instance-connection packet bytes to every in-world player currently on
     /// `(map_id, instance_id)` including the caller, with no visibility-radius cap
     /// (`Map::SendToPlayers`, `InstanceScript.cpp:933`).

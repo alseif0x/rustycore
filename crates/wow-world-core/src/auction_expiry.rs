@@ -158,6 +158,7 @@ pub fn spawn_mail_and_auction_expiry_loop_like_cpp(
     mut periodic_world_hook: Option<PeriodicWorldTickHookLikeCpp>,
 ) -> JoinHandle<()> {
     let now_secs = GameTime::now().as_secs();
+    player_registry.install_as_global_live_game_event_registry_like_cpp();
     let current_hour_utc = ((now_secs / 3600) % 24) as u32;
     let mut timers = MailExpiryTimerStateLikeCpp::new_like_cpp(
         current_hour_utc,

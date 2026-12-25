@@ -10,6 +10,7 @@
 //! and active quest/vendor caches. Async scheduling, DB persistence, and live
 //! map/session fanout remain in `world-server`.
 
+mod announcement;
 mod catalog;
 mod manager;
 mod registries;
@@ -21,6 +22,7 @@ pub const GAME_EVENT_MINUTE_SECS_LIKE_CPP: u64 = 60;
 /// C++ `#define max_ge_check_delay DAY` in `GameEventMgr.h:31`.
 pub const MAX_GAME_EVENT_CHECK_DELAY_SECS_LIKE_CPP: u64 = 24 * 60 * 60;
 
+pub use announcement::*;
 pub use catalog::*;
 pub use manager::GameEventMgrLikeCpp;
 pub use registries::*;
