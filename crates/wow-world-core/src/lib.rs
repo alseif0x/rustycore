@@ -31,3 +31,4 @@ pub mod session;
 pub mod session_policy;
 pub mod support_mgr;
 pub mod terrain;
+pub mod terrain_full_status;

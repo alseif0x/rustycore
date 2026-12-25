@@ -28,7 +28,9 @@ use wow_entities::{INVALID_HEIGHT, LineOfSightQuery, WorldObject, WorldObjectHei
 
 use crate::grid_map::{GridMap, RawGridLiquidSampleLikeCpp};
 use crate::map::{MapWorldObjectEnvironment, TerrainGridLoader};
-use crate::vmap::{SharedStaticVMapLineOfSightProvider, VMapLineOfSightQuery};
+use crate::vmap::{
+    SharedStaticVMapLineOfSightProvider, VMapAreaAndLiquidData, VMapLineOfSightQuery,
+};
 
 // C++ Grids/GridDefines.h
 const SIZE_OF_GRIDS: f32 = 533.333_3;
@@ -141,6 +143,17 @@ impl GridMapTerrain {
     pub fn grid_area(&self, x: f32, y: f32) -> u16 {
         let (gx, gy) = Self::tile_index(x, y);
         self.with_tile(gx, gy, |tile| tile.map_or(0, |gm| gm.get_area(x, y)))
+    }
+
+    /// Static VMap WMO area, floor, and liquid query at world `(x, y, z)`
+    /// (`VMapManager2::getAreaAndLiquidData`).
+    #[must_use]
+    pub fn vmap_area_and_liquid_data(&self, x: f32, y: f32, z: f32) -> VMapAreaAndLiquidData {
+        self.static_vmap_los
+            .as_ref()
+            .map_or_else(VMapAreaAndLiquidData::default, |provider| {
+                provider.get_area_and_liquid_data(self.map_id, x, y, z)
+            })
     }
 
     /// Raw `.map` liquid sample at `(x, y, z)` (`GridMap::GetLiquidStatus` geometry).

@@ -13,6 +13,7 @@
 //!   (`common/Collision/BoundingIntervalHierarchy.{h,cpp}`).
 
 mod bih;
+mod location;
 mod manager;
 mod math;
 mod model;
@@ -22,6 +23,9 @@ use std::fmt;
 use wow_core::Position;
 
 pub use bih::Bih;
+pub use location::{
+    LIQUID_TILE_SIZE, LocationInfo, VMapAreaAndLiquidData, VMapAreaInfo, VMapLiquidInfo,
+};
 pub use manager::{
     StaticMapTree, StaticVMapManager, VMAP_DISABLE_AREAFLAG, VMAP_DISABLE_HEIGHT,
     VMAP_DISABLE_LIQUIDSTATUS, VMAP_DISABLE_LOS,
@@ -115,6 +119,18 @@ pub trait StaticVMapLineOfSightProvider: fmt::Debug + Send + Sync {
     /// Eagerly load the static VMap tile corresponding to raw grid `(gx, gy)`
     /// (`TerrainInfo::LoadVMap`).
     fn load_tile(&self, _map_id: u32, _gx: i32, _gy: i32) {}
+
+    /// C++ `VMapManager2::getAreaAndLiquidData`: static WMO area/floor/liquid query
+    /// in world coordinates. Returns `VMapAreaAndLiquidData::default()` when absent/disabled.
+    fn get_area_and_liquid_data(
+        &self,
+        _map_id: u32,
+        _x: f32,
+        _y: f32,
+        _z: f32,
+    ) -> VMapAreaAndLiquidData {
+        VMapAreaAndLiquidData::default()
+    }
 }
 
 pub type SharedStaticVMapLineOfSightProvider = std::sync::Arc<dyn StaticVMapLineOfSightProvider>;

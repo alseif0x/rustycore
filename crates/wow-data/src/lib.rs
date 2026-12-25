@@ -88,6 +88,7 @@ pub use access_requirement::{
 };
 pub use area::{
     AREA_FLAG_ALLIANCE_RESTING_LIKE_CPP, AREA_FLAG_ALLOW_DUELING_LIKE_CPP,
+    AREA_FLAG_FORCE_INDOORS_LIKE_CPP, AREA_FLAG_FORCE_OUTDOORS_LIKE_CPP,
     AREA_FLAG_ALLOW_HEARTH_AND_RESURRECT_FROM_AREA_LIKE_CPP, AREA_FLAG_HORDE_RESTING_LIKE_CPP,
     AREA_FLAG_LINKED_CHAT_LIKE_CPP, AREA_FLAG_NO_PVP_LIKE_CPP, AreaTableEntry, AreaTableStore,
     FishingBaseSkillRowLikeCpp, FishingBaseSkillStoreLikeCpp,
@@ -320,7 +321,8 @@ pub use maps_world::{
     TaxiPathEntry, TaxiPathNodeEntry, TaxiPathNodeStore, TaxiPathStore, TransportAnimationEntry,
     TransportAnimationStore, TransportRotationEntry, TransportRotationStore, UiMapAssignmentEntry,
     UiMapAssignmentStore, UiMapEntry, UiMapLinkEntry, UiMapLinkStore, UiMapStore,
-    WmoAreaTableEntry, WmoAreaTableStore, WorldEffectEntry, WorldEffectStore, WorldMapOverlayEntry,
+    WmoAreaTableEntry, WmoAreaTableLookupLikeCpp, WmoAreaTableStore, WorldEffectEntry,
+    WorldEffectStore, WorldMapOverlayEntry,
     WorldMapOverlayStore,
 };
 pub use misc_generated::{

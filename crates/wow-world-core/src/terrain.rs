@@ -402,10 +402,17 @@ pub fn zone_and_area_for_position_like_cpp(
 /// instances), mirroring C++ `TerrainInfo` ownership. Rooted at the server's
 /// `DataDir`; tiles load on first query. This is the seam that lets the live
 /// spawn/respawn path ground-snap creatures with real `.map` heights.
+pub use crate::terrain_full_status::{
+    FullTerrainStatusLikeCpp, WMO_AREA_FLAG_FORCE_INDOORS_LIKE_CPP,
+    WMO_AREA_FLAG_FORCE_OUTDOORS_LIKE_CPP, WMO_MOGP_FLAG_INTERIOR_LIKE_CPP,
+    WMO_MOGP_FLAG_OUTDOORS_LIKE_CPP, is_in_wmo_interior_like_cpp,
+};
+
 #[derive(Debug)]
 pub struct LiveTerrainHeights {
     data_dir: PathBuf,
     static_vmap_los: Option<SharedStaticVMapLineOfSightProvider>,
+    wmo_area_table: Option<Arc<wow_data::WmoAreaTableLookupLikeCpp>>,
     per_map: Mutex<HashMap<u32, Arc<GridMapTerrain>>>,
 }
 
@@ -451,7 +458,27 @@ impl LiveTerrainHeights {
                 disable_mgr.is_vmap_disabled_for_like_cpp(map_id, flags)
             });
         }
-        Self::new_with_static_vmap_line_of_sight(data_dir, Arc::new(manager))
+        let mut live = Self::new_with_static_vmap_line_of_sight(data_dir.as_ref(), Arc::new(manager));
+        live.wmo_area_table =
+            wow_data::WmoAreaTableLookupLikeCpp::load_optional_from_data_dir_like_cpp(
+                data_dir.as_ref(),
+            )
+            .map(Arc::new);
+        live
+    }
+
+    /// Attach an explicit `WMOAreaTable.db2` lookup index (used by tests and custom harnesses).
+    #[must_use]
+    pub fn with_wmo_area_table_like_cpp(
+        mut self,
+        wmo_area_table: Arc<wow_data::WmoAreaTableLookupLikeCpp>,
+    ) -> Self {
+        self.wmo_area_table = Some(wmo_area_table);
+        self
+    }
+
+    pub(crate) fn wmo_area_table_like_cpp(&self) -> Option<&wow_data::WmoAreaTableLookupLikeCpp> {
+        self.wmo_area_table.as_deref()
     }
 
     #[must_use]
@@ -462,6 +489,7 @@ impl LiveTerrainHeights {
         Self {
             data_dir: data_dir.as_ref().to_path_buf(),
             static_vmap_los,
+            wmo_area_table: None,
             per_map: Mutex::new(HashMap::new()),
         }
     }

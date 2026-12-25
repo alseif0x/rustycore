@@ -132,27 +132,27 @@ pub fn sync_player_mirror_timers_on_breathing_aura_change_like_cpp(
     });
 }
 
-/// C++ `Unit::ProcessTerrainStatusUpdate` + `Player::ProcessTerrainStatusUpdate`
-/// (`Unit.cpp:3186-3217`, `Player.cpp:25240-25272`).
+/// C++ `WorldObject::UpdatePositionData` + `Unit::ProcessPositionDataChanged`
+/// + `Player::ProcessTerrainStatusUpdate` (`Object.cpp:999-1015`, `Unit.cpp:3186-3217`,
+/// `Player.cpp:25240-25272`, `TerrainMgr.cpp:325-472`).
 ///
-/// Samples the live `.map` liquid data at `position`, interrupts `UnderWater`/`AboveWater`
-/// auras, applies/removes `LiquidTypeEntry::SpellID` auras without recursion loops, and
-/// updates `m_MirrorTimerFlags` (`UNDERWATER_INWATER`, `INDARKWATER`, `INLAVA`, `INSLIME`).
-pub async fn process_player_terrain_status_update_like_cpp<H: CorpseHostLikeCpp>(
+/// Evaluates `LiveTerrainHeights::full_terrain_status_like_cpp` (static VMap WMO +
+/// `WMOAreaTable.db2` + `.map` grid height/area/liquid) strictly outside `MapManager` locks,
+/// updates canonical `Player::is_outdoors_like_cpp`, interrupts `UnderWater`/`AboveWater`
+/// auras, applies/removes `LiquidTypeEntry::SpellID` auras, and updates `m_MirrorTimerFlags`.
+pub async fn process_player_full_terrain_status_like_cpp<H: CorpseHostLikeCpp>(
     host: &mut H,
     map_id: u32,
     position: Position,
     creature_spawns: &CreatureSpawnCatalogsLikeCpp,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
-) {
-    let Some(live_terrain) = host.core().live_terrain.clone() else {
-        return;
-    };
+) -> Option<wow_world_core::terrain::FullTerrainStatusLikeCpp> {
+    let live_terrain = host.core().live_terrain.clone()?;
     let req_liquid =
         LIQUID_HEADER_TYPE_ALL_LIQUIDS_LIKE_CPP | LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP;
-    let (new_status, new_liquid_data) = {
+    let status = {
         let hub = host.hub_ref();
-        live_terrain.liquid_status_like_cpp(
+        live_terrain.full_terrain_status_like_cpp(
             map_id,
             position.x,
             position.y,
@@ -161,13 +161,28 @@ pub async fn process_player_terrain_status_update_like_cpp<H: CorpseHostLikeCpp>
             DEFAULT_PLAYER_COLLISION_HEIGHT_LIKE_CPP,
             hub.catalogs.area_table_store().map(|s| s.as_ref()),
             hub.catalogs.liquid_type_store.as_deref(),
+            |mid| {
+                hub.catalogs
+                    .map_store()
+                    .as_deref()
+                    .map(|store| u32::from(store.area_table_id_like_cpp(mid)))
+                    .unwrap_or(0)
+            },
         )
     };
+    host.hub_mut()
+        .set_represented_is_outdoors_like_cpp(status.outdoors);
+
     let in_flight = host.hub_ref().resolved_is_in_taxi_flight_like_cpp() == Some(true);
     let on_transport = host.hub_ref().player_on_transport_state_like_cpp() == Some(true);
     let is_gm = host.hub_ref().player_is_game_master_like_cpp() == Some(true);
-    let new_liquid_spell_id = new_liquid_data
-        .filter(|_| (new_status & (Z_LIQUID_STATUS_IN_WATER_LIKE_CPP | Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP)) != 0)
+    let new_liquid_spell_id = status
+        .liquid_data
+        .filter(|_| {
+            (status.liquid_status
+                & (Z_LIQUID_STATUS_IN_WATER_LIKE_CPP | Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP))
+                != 0
+        })
         .and_then(|data| {
             host.hub_ref()
                 .catalogs
@@ -179,12 +194,33 @@ pub async fn process_player_terrain_status_update_like_cpp<H: CorpseHostLikeCpp>
 
     apply_terrain_status_transition_like_cpp(
         host,
-        new_status,
-        new_liquid_data,
+        status.liquid_status,
+        status.liquid_data,
         new_liquid_spell_id,
         in_flight,
         on_transport,
         is_gm,
+        creature_spawns,
+        item_guid_generator,
+    )
+    .await;
+
+    Some(status)
+}
+
+/// C++ `Unit::ProcessTerrainStatusUpdate` + `Player::ProcessTerrainStatusUpdate`
+/// (`Unit.cpp:3186-3217`, `Player.cpp:25240-25272`).
+pub async fn process_player_terrain_status_update_like_cpp<H: CorpseHostLikeCpp>(
+    host: &mut H,
+    map_id: u32,
+    position: Position,
+    creature_spawns: &CreatureSpawnCatalogsLikeCpp,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+) {
+    let _ = process_player_full_terrain_status_like_cpp(
+        host,
+        map_id,
+        position,
         creature_spawns,
         item_guid_generator,
     )

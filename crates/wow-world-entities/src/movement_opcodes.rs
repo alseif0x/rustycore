@@ -349,11 +349,11 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
 
         // Update server-side player position.
         host.hub_mut().set_player_position_like_cpp(info.position);
-        // C++ `Unit::ProcessPositionDataChanged` -> `Player::ProcessTerrainStatusUpdate`
-        // (`Unit.cpp:3179-3217`, `Player.cpp:25240-25272`): sample `.map` liquid data,
-        // update mirror-timer flags, interrupt UnderWater/AboveWater auras, and toggle
-        // `LiquidTypeEntry::SpellID` auras.
-        crate::process_player_terrain_status_update_like_cpp(
+        // C++ `WorldObject::UpdatePositionData` -> `Unit::ProcessPositionDataChanged` ->
+        // `Player::ProcessTerrainStatusUpdate` (`Object.cpp:999-1015`, `TerrainMgr.cpp:325-472`):
+        // resolve static VMap WMO area/outdoors/liquid + `.map` terrain, stamp canonical
+        // `Player::is_outdoors_like_cpp`, update mirror timers, and toggle liquid auras.
+        let full_terrain_status = crate::process_player_full_terrain_status_like_cpp(
             host,
             u32::from(host.core().player_map_id_like_cpp()),
             info.position,
@@ -438,28 +438,41 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
                 );
             }
         }
-        let area_id = match zone_and_area_for_position_like_cpp(
-            &host
-                .hub_ref()
-                .config
-                .mmap_runtime_config_like_cpp()
-                .data_dir,
-            u32::from(host.core().player_map_id_like_cpp()),
-            info.position.x,
-            info.position.y,
-            host.hub_ref()
-                .catalogs
-                .area_table_store()
-                .map(|store| store.as_ref()),
-            |map_id| {
+        let resolved_zone_and_area = if let Some(status) = full_terrain_status
+            && status.has_terrain_area_authority
+        {
+            Ok((status.zone_id, status.area_id))
+        } else {
+            zone_and_area_for_position_like_cpp(
+                &host
+                    .hub_ref()
+                    .config
+                    .mmap_runtime_config_like_cpp()
+                    .data_dir,
+                u32::from(host.core().player_map_id_like_cpp()),
+                info.position.x,
+                info.position.y,
                 host.hub_ref()
                     .catalogs
-                    .map_store()
-                    .as_deref()
-                    .map(|store| u32::from(store.area_table_id_like_cpp(map_id)))
-                    .unwrap_or(0)
-            },
-        ) {
+                    .area_table_store()
+                    .map(|store| store.as_ref()),
+                |map_id| {
+                    host.hub_ref()
+                        .catalogs
+                        .map_store()
+                        .as_deref()
+                        .map(|store| u32::from(store.area_table_id_like_cpp(map_id)))
+                        .unwrap_or(0)
+                },
+            )
+            .or_else(|err| {
+                full_terrain_status
+                    .filter(|status| status.area_id != 0)
+                    .map(|status| (status.zone_id, status.area_id))
+                    .ok_or(err)
+            })
+        };
+        let area_id = match resolved_zone_and_area {
             Ok((zone_id, area_id)) => {
                 if area_id != 0 {
                     // Keep normal movement identity-gated like C++

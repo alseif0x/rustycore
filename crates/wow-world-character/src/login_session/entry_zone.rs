@@ -11,6 +11,55 @@ pub fn apply_post_add_zone_from_terrain_like_cpp<H: CharacterLoginHostLikeCpp>(
     map_id: i32,
     position: &Position,
 ) -> bool {
+    // C++ `WorldObject::UpdatePositionData` (`Object.cpp:999-1015`, `TerrainMgr.cpp:325-472`):
+    // when live terrain / static VMap is wired, resolve WMO area, outdoors state, and `.map`
+    // terrain in a single pass strictly outside `MapManager` locks without publishing packets.
+    if let Some(live_terrain) = host.core().live_terrain.clone() {
+        let status = {
+            let hub = host.hub_ref();
+            live_terrain.full_terrain_status_like_cpp(
+                map_id as u32,
+                position.x,
+                position.y,
+                position.z,
+                wow_entities::LIQUID_HEADER_TYPE_ALL_LIQUIDS_LIKE_CPP
+                    | wow_entities::LIQUID_HEADER_TYPE_DARK_WATER_LIKE_CPP,
+                2.031_28,
+                hub.catalogs.area_table_store().map(|store| store.as_ref()),
+                hub.catalogs.liquid_type_store.as_deref(),
+                |mid| {
+                    hub.catalogs
+                        .map_store()
+                        .as_deref()
+                        .map(|store| u32::from(store.area_table_id_like_cpp(mid)))
+                        .unwrap_or(0)
+                },
+            )
+        };
+        host.hub_mut()
+            .set_represented_is_outdoors_like_cpp(status.outdoors);
+        if status.has_terrain_area_authority {
+            host.update_zone_represented_without_rest_update_packet_like_cpp(
+                status.zone_id,
+                status.area_id,
+            );
+            host.set_player_zone_area_authority_complete_like_cpp(
+                status.zone_id != 0 && status.area_id != 0,
+            );
+            info!(
+                map_id,
+                x = position.x,
+                y = position.y,
+                z = position.z,
+                zone_id = status.zone_id,
+                area_id = status.area_id,
+                outdoors = status.outdoors,
+                "Resolved player zone/area/outdoors from live VMap+terrain before InitWorldStates"
+            );
+            return true;
+        }
+    }
+
     let terrain_area_authority_complete =
         wow_world_core::terrain::terrain_grid_area_id_for_position_like_cpp(
             &host
