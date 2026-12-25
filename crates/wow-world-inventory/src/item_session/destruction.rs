@@ -546,11 +546,15 @@ async fn destroy_inventory_full_stack_by_pos_common_like_cpp<H: ItemSessionHostL
     }
 
     let mut destroyed_guids = Vec::with_capacity(descendant_runtime.len() + 1);
+    let mut destroyed_charter_guids = Vec::new();
     let mut changed_quest_ids = Vec::new();
     for (child_bag, child_slot, child, child_runtime) in descendant_runtime {
         let should_expire_child_refund = child_runtime
             .as_ref()
             .is_some_and(|item_object| item_object.is_refundable());
+        if child.entry_id == 5863 {
+            destroyed_charter_guids.push(child.guid);
+        }
         let _ = host.apply_inventory_item_remove_side_effects_like_cpp(
             child_bag,
             child_slot,
@@ -575,6 +579,9 @@ async fn destroy_inventory_full_stack_by_pos_common_like_cpp<H: ItemSessionHostL
     let represented_item_mods_changed =
         host.apply_inventory_item_remove_side_effects_like_cpp(bag, slot, item.guid, &[]);
 
+    if item.entry_id == 5863 {
+        destroyed_charter_guids.push(item.guid);
+    }
     let removed = host.apply_committed_inventory_item_removal_like_cpp(bag, slot, item.guid);
     debug_assert!(removed);
     destroyed_guids.push(item.guid);
@@ -590,6 +597,30 @@ async fn destroy_inventory_full_stack_by_pos_common_like_cpp<H: ItemSessionHostL
         "recursive destroy quest persistence must match child/parent runtime removals"
     );
     host.sync_player_registry_state_like_cpp();
+
+    // C++ `Item::RemoveFromUpdateQueueOf` / `Player::DestroyItem`: destroying a guild
+    // charter item (`5863`) removes its petition and signatures from memory & DB.
+    if !destroyed_charter_guids.is_empty() {
+        let guild_registry = host.core().directory.guild_registry.clone();
+        let guild_port = host.core().directory.guild_persistence.clone();
+        for charter_guid in destroyed_charter_guids {
+            if let Some(reg) = guild_registry.as_ref() {
+                reg.remove_petition(&charter_guid);
+            }
+            if let Some(port) = guild_port.as_ref() {
+                let outcome = port
+                    .delete_petition_by_guid_like_cpp(charter_guid.counter() as u64)
+                    .await;
+                if outcome != wow_persistence::GuildPersistenceOutcomeLikeCpp::Committed {
+                    warn!(
+                        petition = ?charter_guid,
+                        ?outcome,
+                        "{context}: failed to delete destroyed guild charter petition"
+                    );
+                }
+            }
+        }
+    }
 
     host.send_packet(&UpdateObject::destroy_objects(
         destroyed_guids,

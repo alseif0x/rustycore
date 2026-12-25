@@ -145,6 +145,7 @@ pub use guild_persistence::{
     guild_create_persist_request_like_cpp, guild_rank_persist_row_like_cpp,
     hydrate_guild_registry_from_snapshot_like_cpp,
 };
+pub use guild_persistence::hydrate_guild_petitions_from_snapshot_like_cpp;
 pub use handlers::{
     InspectHandlerCxLikeCpp, SocialInspectHandlerHostLikeCpp,
     register_social_inspect_handlers_like_cpp,

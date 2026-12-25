@@ -7,9 +7,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use wow_constants::ServerOpcodes;
+use wow_constants::{DeathState, NPCFlags1, ServerOpcodes};
 use wow_core::{ObjectGuid, Position};
-use wow_entities::{MapObjectRecord, Player};
+use wow_data::{ItemRecord, ItemStore};
+use wow_entities::{Creature, MapObjectRecord, Player};
 use wow_packet::WorldPacket;
 use wow_social::guild::{GUILD_RANK_GUILD_MASTER, GuildMemberSeed, GuildRegistry, rank_rights};
 use wow_world_core::session::directory::{
@@ -64,9 +65,20 @@ fn make_player_host(
     player.unit_mut().set_race(race);
     player.unit_mut().set_class(class);
     player.unit_mut().set_level(80);
+    player.unit_mut().set_death_state(DeathState::Alive);
+    player.unit_mut().set_max_health(100);
+    player.unit_mut().set_health(100);
+    player.unit_mut().set_faction(35);
+    player.set_money(200_000);
     player.unit_mut().world_mut().set_map(0, 0).unwrap();
     player.unit_mut().world_mut().relocate(Position::ZERO);
     player.unit_mut().world_mut().object_mut().add_to_world();
+
+    host.catalogs.items.store = Some(Arc::new(ItemStore::from_records([ItemRecord {
+        id: wow_social::guild::GUILD_CHARTER_ITEM_ID_LIKE_CPP,
+        class_id: 15, subclass_id: 0, material: 0, inventory_type: 0, sheathe_type: 0,
+        random_select: 0, random_suffix_group_id: 0, scaling_stat_distribution_id: 0, scaling_stat_value: 0,
+    }])));
 
     let handle = {
         let mut guard = canonical_maps.lock().unwrap();
@@ -117,6 +129,23 @@ fn make_player_host(
     );
 
     (host, realm_rx)
+}
+
+fn spawn_test_npc(maps: &Arc<Mutex<wow_map::MapManager>>, guid: ObjectGuid, entry: u32, npc_flags: u32) {
+    let mut npc = Creature::new(false);
+    npc.unit_mut().world_mut().object_mut().create(guid);
+    npc.unit_mut().world_mut().object_mut().set_entry(entry);
+    let _ = npc.unit_mut().world_mut().set_map(0, 0);
+    npc.unit_mut().world_mut().relocate(Position::ZERO);
+    npc.unit_mut().world_mut().object_mut().add_to_world();
+    npc.unit_mut().set_death_state(DeathState::Alive);
+    npc.unit_mut().set_max_health(100);
+    npc.unit_mut().set_health(100);
+    npc.unit_mut().set_faction(35);
+    npc.unit_mut().set_npc_flags_like_cpp(npc_flags);
+    npc.set_ai_identity_runtime(entry, 35, npc_flags, 0);
+    maps.lock().unwrap().create_world_map(0, 0).map_mut()
+        .insert_map_object_record(MapObjectRecord::new_creature(npc).unwrap()).unwrap();
 }
 
 fn client_pkt() -> WorldPacket {
@@ -580,22 +609,18 @@ async fn ranks_motd_info_notes_emblem_promote_demote_assign_gm_transfer_kick_lea
     assert_eq!(guild_reg.get_by_id(guild_id).unwrap().ranks.len(), 5);
     drain_opcodes(&gm_rx);
 
-    // SaveGuildEmblem
+    // SaveGuildEmblem (at Tabard Designer NPC, costing 10g = 100,000 copper)
+    let tabard_npc_guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 0, 0, 5193, 77);
+    spawn_test_npc(&maps, tabard_npc_guid, 5193, NPCFlags1::TABARD_DESIGNER.bits());
     let mut p = client_pkt();
-    p.write_packed_guid(&ObjectGuid::EMPTY);
-    p.write_int32(12);
-    p.write_int32(3);
-    p.write_int32(4);
-    p.write_int32(5);
-    p.write_int32(6);
+    p.write_packed_guid(&tabard_npc_guid);
+    for v in [12, 3, 4, 5, 6] { p.write_int32(v); }
     p.reset_read();
     gm.guild_cx().handle_save_guild_emblem(p).await;
     assert_eq!(guild_reg.get_by_id(guild_id).unwrap().emblem.style, 12);
-    assert!(
-        drain_opcodes(&gm_rx)
-            .iter()
-            .any(|(op, _)| *op == ServerOpcodes::PlayerSaveGuildEmblem as u16)
-    );
+    let emblem_pkts = drain_opcodes(&gm_rx);
+    assert!(emblem_pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayerSaveGuildEmblem as u16));
+    assert!(emblem_pkts.iter().any(|(op, _)| *op == ServerOpcodes::QueryGuildInfoResponse as u16));
 
     // OfficerRemoveMember (remove m2)
     let mut p = client_pkt();
@@ -758,41 +783,24 @@ async fn petition_charter_buy_offer_sign_rename_and_turn_in_creates_guild() {
     let (mut owner, owner_rx) =
         make_player_host(owner_guid, 40, "Founder", 1, 2, &guild_reg, &player_reg, &maps);
 
-    // 1. PetitionShowList
-    let npc_guid = ObjectGuid::create_world_object(
-        wow_core::guid::HighGuid::Creature,
-        0,
-        1,
-        0,
-        0,
-        461,
-        10,
-    );
+    // 1. PetitionShowList (with canonical Petitioner NPC on map)
+    let npc_guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 0, 0, 461, 10);
+    spawn_test_npc(&maps, npc_guid, 461, NPCFlags1::PETITIONER.bits());
     let mut p = client_pkt();
     p.write_packed_guid(&npc_guid);
     p.reset_read();
     owner.guild_cx().handle_petition_show_list(p).await;
-    assert_eq!(
-        drain_opcodes(&owner_rx)[0].0,
-        ServerOpcodes::PetitionShowList as u16
-    );
+    assert_eq!(drain_opcodes(&owner_rx)[0].0, ServerOpcodes::PetitionShowList as u16);
 
-    // 2. PetitionBuy
+    // 2. PetitionBuy (creates real item 5863 + deducts 1,000 copper + sends UpdateObject & ItemPushResult)
     let mut p = client_pkt();
-    p.write_bits(9, 7);
-    p.flush_bits();
-    p.write_packed_guid(&npc_guid);
-    p.write_uint32(0);
-    p.write_string("Dawnblade");
+    p.write_bits(9, 7); p.flush_bits(); p.write_packed_guid(&npc_guid); p.write_uint32(0); p.write_string("Dawnblade");
     p.reset_read();
     owner.guild_cx().handle_petition_buy(p).await;
-    assert_eq!(
-        drain_opcodes(&owner_rx)[0].0,
-        ServerOpcodes::PetitionShowSignatures as u16
-    );
-    let petition = guild_reg
-        .get_petition_by_owner(&owner_guid)
-        .expect("petition created");
+    let buy_pkts = drain_opcodes(&owner_rx);
+    assert!(buy_pkts.iter().any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16));
+    assert!(buy_pkts.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+    let petition = guild_reg.get_petition_by_owner(&owner_guid).expect("petition created");
     let item_guid = petition.item_guid;
 
     // 3. QueryPetition (returns Allow=true with live title)
@@ -876,7 +884,7 @@ async fn petition_charter_buy_offer_sign_rename_and_turn_in_creates_guild() {
         p.write_guid(&item_guid);
         p.write_uint8(0);
         p.reset_read();
-        signer.trade_cx().handle_sign_petition(p);
+        signer.trade_cx().handle_sign_petition(p).await;
         assert_eq!(
             drain_opcodes(&signer_rx)[0].0,
             ServerOpcodes::PetitionSignResults as u16
@@ -922,47 +930,23 @@ async fn guild_bank_ten_item_transfer_handlers_parse_and_gate_cleanly() {
 
     let slot_pkt = || {
         let mut p = client_pkt();
-        p.write_packed_guid(&banker);
-        p.write_uint8(0);
-        p.write_uint8(1);
-        p.write_uint8(23);
-        p.write_bit(false);
-        p.flush_bits();
-        p.reset_read();
-        p
+        p.write_packed_guid(&banker); p.write_uint8(0); p.write_uint8(1); p.write_uint8(23);
+        p.write_bit(false); p.flush_bits(); p.reset_read(); p
     };
     let stack_pkt = || {
         let mut p = client_pkt();
-        p.write_packed_guid(&banker);
-        p.write_uint8(0);
-        p.write_uint8(1);
-        p.write_uint8(23);
-        p.write_uint32(5);
-        p.write_bit(false);
-        p.flush_bits();
-        p.reset_read();
-        p
+        p.write_packed_guid(&banker); p.write_uint8(0); p.write_uint8(1); p.write_uint8(23);
+        p.write_uint32(5); p.write_bit(false); p.flush_bits(); p.reset_read(); p
     };
     let bank_move_pkt = || {
         let mut p = client_pkt();
-        p.write_packed_guid(&banker);
-        p.write_uint8(0);
-        p.write_uint8(1);
-        p.write_uint8(0);
-        p.write_uint8(2);
-        p.reset_read();
-        p
+        p.write_packed_guid(&banker); p.write_uint8(0); p.write_uint8(1); p.write_uint8(0); p.write_uint8(2);
+        p.reset_read(); p
     };
     let bank_stack_pkt = || {
         let mut p = client_pkt();
-        p.write_packed_guid(&banker);
-        p.write_uint8(0);
-        p.write_uint8(1);
-        p.write_uint8(0);
-        p.write_uint8(2);
-        p.write_uint32(3);
-        p.reset_read();
-        p
+        p.write_packed_guid(&banker); p.write_uint8(0); p.write_uint8(1); p.write_uint8(0); p.write_uint8(2);
+        p.write_uint32(3); p.reset_read(); p
     };
 
     host.guild_bank_cx()

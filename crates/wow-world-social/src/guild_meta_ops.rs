@@ -252,7 +252,7 @@ impl GuildHandlerCxLikeCpp<'_> {
         }
     }
 
-    /// `CMSG_SAVE_GUILD_EMBLEM` (`GuildHandler.cpp:HandleSaveGuildEmblem`).
+    /// `CMSG_SAVE_GUILD_EMBLEM` (`GuildHandler.cpp:185-213`, `Guild.cpp:1486-1504`).
     pub async fn handle_save_guild_emblem(&mut self, mut pkt: WorldPacket) {
         let req = match SaveGuildEmblem::read(&mut pkt) {
             Ok(req) => req,
@@ -267,15 +267,41 @@ impl GuildHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(reg) = self.hub.shared().core.directory.guild_registry.clone() else {
+
+        // 1. Tabard Designer NPC interaction check (`GuildHandler.cpp:194, 212`).
+        if self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                req.vendor,
+                wow_constants::NPCFlags1::TABARD_DESIGNER.bits(),
+                0,
+            )
+            .is_none()
+        {
             self.hub
                 .shared()
                 .core
                 .send_packet_realm(&PlayerSaveGuildEmblem {
-                    error: GuildEmblemError::NoGuild as i32,
+                    error: GuildEmblemError::InvalidVendor as i32,
                 });
             return;
-        };
+        }
+
+        // 2. Clear Feign Death (`GuildHandler.cpp:197-198`).
+        let _ = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                player
+                    .unit_mut()
+                    .subsystems_mut()
+                    .auras
+                    .remove_auras_by_type_like_cpp(66);
+            });
+
+        // 3. Validate tabard colors (`GuildHandler.cpp:200-204`).
         let (Ok(style), Ok(color), Ok(border_style), Ok(border_color), Ok(background_color)) = (
             u32::try_from(req.style),
             u32::try_from(req.color),
@@ -298,19 +324,141 @@ impl GuildHandlerCxLikeCpp<'_> {
             border_color,
             background_color,
         };
-        let error = match reg.set_emblem(actor_guid, emblem) {
-            Ok((guild_id, _)) => {
-                self.persist_emblem(guild_id, emblem).await;
-                GuildEmblemError::Success
-            }
-            Err(e) => e,
+        if !emblem.is_valid() {
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&PlayerSaveGuildEmblem {
+                    error: GuildEmblemError::InvalidTabardColors as i32,
+                });
+            return;
+        }
+
+        // 4. Guild membership & Guild Master check (`GuildHandler.cpp:206-209`, `Guild.cpp:1489-1490`).
+        let Some(reg) = self.hub.shared().core.directory.guild_registry.clone() else {
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&PlayerSaveGuildEmblem {
+                    error: GuildEmblemError::NoGuild as i32,
+                });
+            return;
         };
+        let Some(guild) = reg.get_by_player(&actor_guid) else {
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&PlayerSaveGuildEmblem {
+                    error: GuildEmblemError::NoGuild as i32,
+                });
+            return;
+        };
+        if !guild.is_leader(&actor_guid) {
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&PlayerSaveGuildEmblem {
+                    error: GuildEmblemError::NotGuildMaster as i32,
+                });
+            return;
+        }
+
+        // 5. `EMBLEM_PRICE` (10g = 100,000 copper) check (`Guild.cpp:1491-1492`).
+        let cost = wow_social::guild::GUILD_EMBLEM_COST_COPPER_LIKE_CPP;
+        let current_money = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_like_cpp(|player| player.money())
+            .unwrap_or(0);
+        if current_money < cost {
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&PlayerSaveGuildEmblem {
+                    error: GuildEmblemError::NotEnoughMoney as i32,
+                });
+            return;
+        }
+        let new_money = current_money - cost;
+
+        // 6. COMMIT-fenced DB persistence (`UPD_CHAR_MONEY` + `UPD_GUILD_EMBLEM_INFO`).
+        if let Some(port) = self.guild_persistence_port() {
+            let outcome = port
+                .save_guild_emblem_with_money_like_cpp(
+                    wow_persistence::SaveGuildEmblemPersistRequestLikeCpp {
+                        guild_id: guild.id,
+                        player_guid_low: actor_guid.counter() as u64,
+                        new_money,
+                        style: emblem.style as i32,
+                        color: emblem.color as i32,
+                        border_style: emblem.border_style as i32,
+                        border_color: emblem.border_color as i32,
+                        background_color: emblem.background_color as i32,
+                    },
+                )
+                .await;
+            if outcome != wow_persistence::GuildPersistenceOutcomeLikeCpp::Committed {
+                warn!(
+                    guild_id = guild.id,
+                    ?outcome,
+                    "SaveGuildEmblem: atomic DB commit failed"
+                );
+                return;
+            }
+        }
+
+        // 7. Deduct copper, update canonical guild emblem, emit money VALUES + result + `QueryGuildInfoResponse`.
+        let _ = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_mut_like_cpp(|player| player.set_money(new_money));
+        let map_id = self.hub.shared().core.player_map_id_like_cpp();
         self.hub
             .shared()
             .core
-            .send_packet_realm(&PlayerSaveGuildEmblem {
-                error: error as i32,
+            .send_packet(&wow_packet::packets::update::UpdateObject::player_money_update(
+                actor_guid, map_id, new_money, None,
+            ));
+
+        let error = match reg.set_emblem(actor_guid, emblem) {
+            Ok((_, _)) => GuildEmblemError::Success,
+            Err(e) => e,
+        };
+        let core = self.hub.shared().core;
+        core.send_packet_realm(&PlayerSaveGuildEmblem {
+            error: error as i32,
+        });
+        if error == GuildEmblemError::Success
+            && let Some(updated_guild) = reg.get_by_id(guild.id)
+        {
+            let vrealm = core.virtual_realm_address();
+            let realm_id = core.realm_id();
+            let guild_guid = updated_guild.guid(realm_id);
+            core.send_packet_realm(&wow_packet::packets::guild::QueryGuildInfoResponse {
+                guild_guid,
+                info: Some(wow_packet::packets::guild::GuildInfoData {
+                    guild_guid,
+                    virtual_realm_address: vrealm,
+                    guild_name: updated_guild.name.clone(),
+                    ranks: updated_guild
+                        .ranks
+                        .iter()
+                        .map(|r| wow_packet::packets::guild::GuildInfoRank {
+                            rank_id: u32::from(r.rank_id),
+                            rank_order: u32::from(r.rank_order),
+                            rank_name: r.name.clone(),
+                        })
+                        .collect(),
+                    emblem_style: updated_guild.emblem.style,
+                    emblem_color: updated_guild.emblem.color,
+                    border_style: updated_guild.emblem.border_style,
+                    border_color: updated_guild.emblem.border_color,
+                    background_color: updated_guild.emblem.background_color,
+                }),
             });
+        }
     }
 
     /// `CMSG_GUILD_REPLACE_GUILD_MASTER` (`GuildHandler.cpp:584-588`).

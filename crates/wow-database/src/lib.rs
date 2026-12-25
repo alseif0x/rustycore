@@ -38,6 +38,7 @@ pub mod arena_and_pet_adapter;
 pub mod auction_adapter;
 pub mod calendar_adapter;
 pub mod guild_adapter;
+mod guild_petition_adapter;
 pub mod battle_pet;
 pub mod catalogs;
 pub mod character_administration_adapter;

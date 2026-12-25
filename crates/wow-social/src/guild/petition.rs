@@ -21,6 +21,9 @@ pub const DEFAULT_GUILD_CHARTER_COST_COPPER: u32 = 1_000;
 /// Default required signatures to turn in a guild charter (`CONFIG_MIN_PETITION_SIGNS = 4` in WotLK Classic).
 pub const DEFAULT_MIN_PETITION_SIGNS: usize = 4;
 
+/// Maximum client signatures on a guild charter (`PetitionsHandler.cpp:258`, `++signs > 10`).
+pub const MAX_PETITION_SIGNS_LIKE_CPP: usize = 10;
+
 /// C++ `PetitionTurns` (`PetitionMgr.h:27-35`).
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -149,8 +152,43 @@ impl GuildRegistry {
             .find_map(|p| (p.owner_guid == *owner_guid).then(|| p.clone()))
     }
 
+    /// Insert one hydrated petition during startup (`PetitionMgr::LoadPetitions`).
+    pub fn hydrate_petition_like_cpp(&self, petition: GuildPetition) {
+        self.guild_petitions.insert(petition.item_guid, petition);
+    }
+
     pub fn remove_petition(&self, item_guid: &ObjectGuid) -> Option<GuildPetition> {
         self.guild_petitions.remove(item_guid).map(|(_, p)| p)
+    }
+
+    /// Remove all petitions owned by `owner_guid` (`PetitionMgr::RemovePetitionsByOwner`).
+    pub fn remove_petitions_by_owner(&self, owner_guid: &ObjectGuid) -> Vec<ObjectGuid> {
+        let owned: Vec<ObjectGuid> = self
+            .guild_petitions
+            .iter()
+            .filter_map(|e| (e.owner_guid == *owner_guid).then_some(*e.key()))
+            .collect();
+        for guid in &owned {
+            self.guild_petitions.remove(guid);
+        }
+        owned
+    }
+
+    /// Remove any signature cast by `signer_guid` across all petitions (`PetitionMgr::RemoveSignaturesBySigner`),
+    /// returning `(petition_item_guid, owner_guid)` for each affected petition.
+    pub fn remove_signatures_by_signer(
+        &self,
+        signer_guid: &ObjectGuid,
+    ) -> Vec<(ObjectGuid, ObjectGuid)> {
+        let mut affected = Vec::new();
+        for mut entry in self.guild_petitions.iter_mut() {
+            let before = entry.signatures.len();
+            entry.signatures.retain(|(_, g, _)| g != signer_guid);
+            if entry.signatures.len() != before {
+                affected.push((entry.item_guid, entry.owner_guid));
+            }
+        }
+        affected
     }
 
     /// Rename an active guild charter petition (`HandlePetitionRenameGuild`).
@@ -206,6 +244,9 @@ impl GuildRegistry {
         };
         if petition.owner_guid == signer.guid {
             return Err(PetitionSignResult::CantSignOwn);
+        }
+        if petition.signatures.len() >= MAX_PETITION_SIGNS_LIKE_CPP {
+            return Err(PetitionSignResult::Full);
         }
         if petition.is_signed_by_account(signer.account_id) {
             return Err(PetitionSignResult::AlreadySigned);

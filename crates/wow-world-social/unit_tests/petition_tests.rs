@@ -41,7 +41,8 @@ async fn sign_petition_records_guid_and_choice_like_cpp_without_runtime_mgr() {
     let petition_guid = ObjectGuid::create_item(1, 91_777);
 
     host.trade_cx()
-        .handle_sign_petition(sign_petition_packet(petition_guid, 1));
+        .handle_sign_petition(sign_petition_packet(petition_guid, 1))
+        .await;
 
     assert_eq!(
         host.social.represented_sign_petitions_for_test_like_cpp(),
