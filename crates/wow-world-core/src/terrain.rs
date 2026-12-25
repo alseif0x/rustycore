@@ -9,15 +9,19 @@
 //! #1263 F6-8E-2: moved out of the deleted legacy `map_manager` module; every
 //! item keeps its name and body.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
-use wow_entities::PhaseShift;
+use wow_core::{ObjectGuid, Position};
+use wow_entities::{LineOfSightOptions, PhaseShift, WorldObject};
 use wow_map::map::MapWorldObjectEnvironment;
-use wow_map::{GridMapTerrain, SharedStaticVMapLineOfSightProvider, StaticVMapManager};
+use wow_map::{
+    DynamicGameObjectSnapshotLikeCpp, GridMapTerrain, SharedStaticVMapLineOfSightProvider,
+    StaticVMapManager, VMAP_INVALID_HEIGHT_VALUE,
+};
 use wow_recastdetour::{
     CENTER_GRID_ID_LIKE_CPP, MAX_NUMBER_OF_GRIDS_LIKE_CPP, SIZE_OF_GRIDS_LIKE_CPP,
 };
@@ -408,6 +412,32 @@ pub use crate::terrain_full_status::{
     WMO_MOGP_FLAG_OUTDOORS_LIKE_CPP, is_in_wmo_interior_like_cpp,
 };
 
+static LIVE_TERRAIN_HEIGHTS: RwLock<Option<Arc<LiveTerrainHeights>>> = RwLock::new(None);
+
+/// Register the production-created `LiveTerrainHeights` so canonical world ticks
+/// synchronize spawned `GameObject`s into per-instance `DynamicMapTree`s.
+pub fn register_live_terrain_heights_like_cpp(terrain: Arc<LiveTerrainHeights>) {
+    if let Ok(mut slot) = LIVE_TERRAIN_HEIGHTS.write() {
+        *slot = Some(terrain);
+    }
+}
+
+/// Read the currently registered `LiveTerrainHeights`, if installed.
+#[must_use]
+pub fn live_terrain_heights_like_cpp() -> Option<Arc<LiveTerrainHeights>> {
+    LIVE_TERRAIN_HEIGHTS
+        .read()
+        .ok()
+        .and_then(|slot| slot.clone())
+}
+
+/// Clear the global `LiveTerrainHeights` registration (test isolation helper).
+pub fn clear_live_terrain_heights_for_tests_like_cpp() {
+    if let Ok(mut slot) = LIVE_TERRAIN_HEIGHTS.write() {
+        *slot = None;
+    }
+}
+
 #[derive(Debug)]
 pub struct LiveTerrainHeights {
     data_dir: PathBuf,
@@ -523,67 +553,237 @@ impl LiveTerrainHeights {
         self.terrain_for_map(map_id).grid_height(x, y)
     }
 
-    /// C++ `WorldObject::IsWithinLOSInMap` static-VMAP portion for two objects
-    /// already known to belong to the same legacy map instance.
+    /// C++ `WorldObject::IsWithinLOSInMap` (`Map.cpp:1749-1758`): checks both
+    /// static VMap and dynamic `GameObject` collision (`LINEOFSIGHT_ALL_CHECKS`).
     #[must_use]
     pub fn is_within_los_like_cpp(
         &self,
         map_id: u32,
-        source: &wow_entities::WorldObject,
-        target: &wow_entities::WorldObject,
+        source: &WorldObject,
+        target: &WorldObject,
     ) -> bool {
-        self.terrain_for_map(map_id).line_of_sight(
-            wow_entities::LineOfSightQuery::to_object_like_cpp(
-                source,
-                target,
-                wow_entities::LineOfSightOptions::default(),
-            ),
+        self.is_within_los_with_options_like_cpp(
+            map_id,
+            source,
+            target,
+            LineOfSightOptions::ALL_CHECKS,
         )
     }
 
-    /// C++ `WorldObject::IsWithinLOS` static-VMAP portion from an object to a
-    /// world position (such as a ground-targeted spell destination).
+    /// C++ `WorldObject::IsWithinLOSInMap` with explicit static/dynamic check options.
+    #[must_use]
+    pub fn is_within_los_with_options_like_cpp(
+        &self,
+        map_id: u32,
+        source: &WorldObject,
+        target: &WorldObject,
+        options: LineOfSightOptions,
+    ) -> bool {
+        self.terrain_for_map(map_id).line_of_sight(
+            wow_entities::LineOfSightQuery::to_object_like_cpp(source, target, options),
+        )
+    }
+
+    /// C++ `WorldObject::IsWithinLOS` from an object to a world position
+    /// (such as a ground-targeted spell destination), checking both static VMap
+    /// and dynamic `GameObject` collision (`LINEOFSIGHT_ALL_CHECKS`).
     #[must_use]
     pub fn is_within_los_to_position_like_cpp(
         &self,
         map_id: u32,
-        source: &wow_entities::WorldObject,
-        position: wow_core::Position,
+        source: &WorldObject,
+        position: Position,
     ) -> bool {
         self.terrain_for_map(map_id).line_of_sight(
             wow_entities::LineOfSightQuery::to_position_like_cpp(
                 source,
                 position,
-                wow_entities::LineOfSightOptions::default(),
+                LineOfSightOptions::ALL_CHECKS,
             ),
         )
     }
 
-    /// C++ `Map::isInLineOfSight` static-VMAP portion between two world coordinates,
-    /// applying `DEFAULT_COLLISION_HEIGHT` (`2.0`) to both endpoints (`Object.cpp:3415`,
+    /// C++ `Map::isInLineOfSight` between two world coordinates, applying
+    /// `DEFAULT_COLLISION_HEIGHT` (`2.0`) to both endpoints (`Object.cpp:3415`,
     /// `PathGenerator.cpp:1022`).
     #[must_use]
     pub fn is_within_los_between_positions_like_cpp(
         &self,
         map_id: u32,
-        from: wow_core::Position,
-        to: wow_core::Position,
+        from: Position,
+        to: Position,
+    ) -> bool {
+        self.is_within_los_between_positions_in_phase_like_cpp(
+            map_id,
+            0,
+            from,
+            to,
+            &PhaseShift::default(),
+            true,
+            true,
+        )
+    }
+
+    /// C++ `Map::isInLineOfSight(phaseShift, x1, y1, z1, x2, y2, z2, checks)` with
+    /// explicit instance, phase shift, and static/dynamic check toggles.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn is_within_los_between_positions_in_phase_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        from: Position,
+        to: Position,
+        phase_shift: &PhaseShift,
+        check_vmap: bool,
+        check_gobject: bool,
     ) -> bool {
         const DEFAULT_COLLISION_HEIGHT_LIKE_CPP: f32 = 2.0;
-        let from_eye = wow_core::Position::new(
+        let from_eye = Position::new(
             from.x,
             from.y,
             from.z + DEFAULT_COLLISION_HEIGHT_LIKE_CPP,
             from.orientation,
         );
-        let to_eye = wow_core::Position::new(
+        let to_eye = Position::new(
             to.x,
             to.y,
             to.z + DEFAULT_COLLISION_HEIGHT_LIKE_CPP,
             to.orientation,
         );
         self.terrain_for_map(map_id)
-            .line_of_sight_between_positions_like_cpp(from_eye, to_eye)
+            .line_of_sight_between_positions_with_dynamic_like_cpp(
+                instance_id,
+                from_eye,
+                to_eye,
+                phase_shift,
+                check_vmap,
+                check_gobject,
+            )
+    }
+
+    /// C++ `Map::GetGameObjectFloor` (`Map.h:461-464`) via `DynamicMapTree::getHeight`.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn gameobject_floor_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        max_search_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> f32 {
+        self.terrain_for_map(map_id).gameobject_floor_like_cpp(
+            instance_id,
+            x,
+            y,
+            z,
+            max_search_dist,
+            phase_shift,
+        )
+    }
+
+    /// C++ `Map::GetHeight = max(GetStaticHeight, GetGameObjectFloor)` (`Map.h:289`).
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn map_height_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        check_vmap: bool,
+        max_search_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> f32 {
+        let terrain = self.terrain_for_map(map_id);
+        let static_height =
+            terrain.static_height_with_options(x, y, z, check_vmap, max_search_dist);
+        let go_floor =
+            terrain.gameobject_floor_like_cpp(instance_id, x, y, z, max_search_dist, phase_shift);
+        static_height.max(go_floor)
+    }
+
+    /// C++ `Map::getObjectHitPos` / `DynamicMapTree::getObjectHitPos` (`Map.cpp:1760-1772`).
+    #[must_use]
+    pub fn dynamic_object_hit_pos_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        from: Position,
+        to: Position,
+        modify_dist: f32,
+        phase_shift: &PhaseShift,
+    ) -> (bool, Position) {
+        self.static_vmap_los.as_ref().map_or((false, to), |provider| {
+            provider.get_dynamic_object_hit_pos(
+                map_id,
+                instance_id,
+                from,
+                to,
+                modify_dist,
+                phase_shift,
+            )
+        })
+    }
+
+    /// Insert or update one canonical `GameObject` in the `(map_id, instance_id)` dynamic tree.
+    pub fn sync_dynamic_gameobject_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        snapshot: &DynamicGameObjectSnapshotLikeCpp,
+    ) -> bool {
+        self.static_vmap_los.as_ref().is_some_and(|provider| {
+            provider.sync_dynamic_gameobject(map_id, instance_id, snapshot)
+        })
+    }
+
+    /// Remove one `GameObject` from the `(map_id, instance_id)` dynamic tree.
+    pub fn remove_dynamic_gameobject_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        guid: ObjectGuid,
+    ) -> bool {
+        self.static_vmap_los
+            .as_ref()
+            .is_some_and(|provider| provider.remove_dynamic_gameobject(map_id, instance_id, guid))
+    }
+
+    /// Remove stale dynamic tree entries not present in `live_guids`.
+    pub fn retain_dynamic_gameobjects_like_cpp(
+        &self,
+        map_id: u32,
+        instance_id: u32,
+        live_guids: &HashSet<ObjectGuid>,
+    ) -> usize {
+        self.static_vmap_los.as_ref().map_or(0, |provider| {
+            provider.retain_dynamic_gameobjects(map_id, instance_id, live_guids)
+        })
+    }
+
+    /// Advance the `200ms` dynamic tree balance timer (`Map::Update -> _dynamicTree.update`).
+    pub fn update_dynamic_tree_like_cpp(&self, map_id: u32, instance_id: u32, diff_ms: u32) {
+        if let Some(provider) = self.static_vmap_los.as_ref() {
+            provider.update_dynamic_tree(map_id, instance_id, diff_ms);
+        }
+    }
+
+    /// Force an immediate BVH balance on the `(map_id, instance_id)` dynamic tree.
+    pub fn balance_dynamic_tree_like_cpp(&self, map_id: u32, instance_id: u32) {
+        if let Some(provider) = self.static_vmap_los.as_ref() {
+            provider.balance_dynamic_tree(map_id, instance_id);
+        }
+    }
+
+    /// Convenience helper exposing `VMAP_INVALID_HEIGHT_VALUE` for height callers.
+    #[must_use]
+    pub const fn invalid_height_value_like_cpp() -> f32 {
+        VMAP_INVALID_HEIGHT_VALUE
     }
 
     /// C++ `TerrainInfo::GetLiquidStatus` + `GridMap::GetLiquidStatus`

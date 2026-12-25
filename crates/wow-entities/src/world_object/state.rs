@@ -149,9 +149,27 @@ pub fn allowed_position_z_from_ground_like_cpp(
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineOfSightOptions {
     pub check_dynamic: bool,
+}
+
+impl LineOfSightOptions {
+    /// C++ `LINEOFSIGHT_ALL_CHECKS = LINEOFSIGHT_CHECK_VMAP | LINEOFSIGHT_CHECK_GOBJECT`.
+    pub const ALL_CHECKS: Self = Self {
+        check_dynamic: true,
+    };
+
+    /// C++ `LINEOFSIGHT_CHECK_VMAP` (static VMap only, skips dynamic GameObject collision).
+    pub const STATIC_ONLY: Self = Self {
+        check_dynamic: false,
+    };
+}
+
+impl Default for LineOfSightOptions {
+    fn default() -> Self {
+        Self::ALL_CHECKS
+    }
 }
 
 /// Endpoint passed to the LOS bridge.

@@ -13,16 +13,23 @@
 //!   (`common/Collision/BoundingIntervalHierarchy.{h,cpp}`).
 
 mod bih;
+mod dynamic_tree;
 mod location;
 mod manager;
 mod math;
 mod model;
 
+use std::collections::HashSet;
 use std::fmt;
 
-use wow_core::Position;
+use wow_core::{ObjectGuid, Position};
+use wow_entities::PhaseShift;
 
 pub use bih::Bih;
+pub use dynamic_tree::{
+    CHECK_TREE_PERIOD_MS_LIKE_CPP, DynamicGameObjectSnapshotLikeCpp, DynamicMapTree,
+    GameObjectModel, GameObjectModelData, GameObjectModelList,
+};
 pub use location::{
     LIQUID_TILE_SIZE, LocationInfo, VMapAreaAndLiquidData, VMapAreaInfo, VMapLiquidInfo,
 };
@@ -131,6 +138,94 @@ pub trait StaticVMapLineOfSightProvider: fmt::Debug + Send + Sync {
     ) -> VMapAreaAndLiquidData {
         VMapAreaAndLiquidData::default()
     }
+
+    /// C++ `DynamicMapTree::isInLineOfSight` (`Map.cpp:1754-1756`).
+    fn is_in_dynamic_line_of_sight(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _from: Position,
+        _to: Position,
+        _phase_shift: &PhaseShift,
+    ) -> bool {
+        true
+    }
+
+    /// C++ `Map::GetGameObjectFloor` / `DynamicMapTree::getHeight` (`Map.h:461-464`).
+    fn get_dynamic_height(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _x: f32,
+        _y: f32,
+        _z: f32,
+        _max_search_dist: f32,
+        _phase_shift: &PhaseShift,
+    ) -> f32 {
+        crate::terrain::VMAP_INVALID_HEIGHT_VALUE
+    }
+
+    /// C++ `DynamicMapTree::getAreaAndLiquidData` (`TerrainMgr.cpp:337, 360-368`).
+    fn get_dynamic_area_and_liquid_data(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _x: f32,
+        _y: f32,
+        _z: f32,
+        _phase_shift: &PhaseShift,
+    ) -> VMapAreaAndLiquidData {
+        VMapAreaAndLiquidData::default()
+    }
+
+    /// C++ `Map::getObjectHitPos` / `DynamicMapTree::getObjectHitPos` (`Map.cpp:1760-1772`).
+    fn get_dynamic_object_hit_pos(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _from: Position,
+        to: Position,
+        _modify_dist: f32,
+        _phase_shift: &PhaseShift,
+    ) -> (bool, Position) {
+        (false, to)
+    }
+
+    /// Insert or update one canonical `GameObject` in the `(map_id, instance_id)` dynamic tree.
+    fn sync_dynamic_gameobject(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _snapshot: &DynamicGameObjectSnapshotLikeCpp,
+    ) -> bool {
+        false
+    }
+
+    /// Remove one `GameObject` from the `(map_id, instance_id)` dynamic tree.
+    fn remove_dynamic_gameobject(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _guid: ObjectGuid,
+    ) -> bool {
+        false
+    }
+
+    /// Remove any stale dynamic tree entries not present in `live_guids`.
+    fn retain_dynamic_gameobjects(
+        &self,
+        _map_id: u32,
+        _instance_id: u32,
+        _live_guids: &HashSet<ObjectGuid>,
+    ) -> usize {
+        0
+    }
+
+    /// Advance the `200ms` dynamic tree balance timer (`Map::Update -> _dynamicTree.update(t_diff)`).
+    fn update_dynamic_tree(&self, _map_id: u32, _instance_id: u32, _diff_ms: u32) {}
+
+    /// Force an immediate BVH balance on the `(map_id, instance_id)` dynamic tree.
+    fn balance_dynamic_tree(&self, _map_id: u32, _instance_id: u32) {}
 }
 
 pub type SharedStaticVMapLineOfSightProvider = std::sync::Arc<dyn StaticVMapLineOfSightProvider>;
