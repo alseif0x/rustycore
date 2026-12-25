@@ -43,6 +43,8 @@ fn minimal_character_request() -> PlayerCharacterSaveRequestLikeCpp {
             powers: None,
             talent_reset_cost: 0,
             talent_reset_time: 0,
+            active_talent_group: 0,
+            bonus_talent_groups: 0,
             explored_zones: String::new(),
             dungeon_difficulty: 0,
             raid_difficulty: 0,

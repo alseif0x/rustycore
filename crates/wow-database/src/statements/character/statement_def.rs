@@ -1154,6 +1154,9 @@ impl StatementDef for CharStatements {
             Self::UPD_CHAR_TALENT_RESET_STATE => {
                 "UPDATE characters SET resettalents_cost = ?, resettalents_time = ? WHERE guid = ?"
             }
+            Self::UPD_CHAR_TALENT_GROUPS => {
+                "UPDATE characters SET activeTalentGroup = ?, bonusTalentGroups = ? WHERE guid = ?"
+            }
             Self::UPD_CHAR_DIFFICULTIES => {
                 "UPDATE characters SET dungeonDifficulty = ?, raidDifficulty = ?, legacyRaidDifficulty = ? WHERE guid = ?"
             }

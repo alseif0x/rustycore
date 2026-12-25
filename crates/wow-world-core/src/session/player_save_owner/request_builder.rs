@@ -111,6 +111,8 @@ pub(super) fn request(
         powers,
         talent_reset_cost: game.talents.reset_talents_cost_like_cpp(),
         talent_reset_time: game.talents.reset_talents_time_secs_like_cpp(),
+        active_talent_group: game.talents.active_group_like_cpp(),
+        bonus_talent_groups: game.talents.bonus_groups_like_cpp(),
         explored_zones: wow_entities::explored_zones_db_string_from_blocks_like_cpp(
             player.explored_zones_blocks_like_cpp(),
         ),

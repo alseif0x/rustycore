@@ -47,7 +47,7 @@ pub trait LoadedItemModsHostLikeCpp:
 }
 
 /// The aura-application context over the World session's fields.
-pub(super) fn session_aura_application_cx_like_cpp<H: TrainerSessionHostLikeCpp>(
+pub(crate) fn session_aura_application_cx_like_cpp<H: TrainerSessionHostLikeCpp>(
     host: &mut H,
 ) -> crate::PlayerAuraApplicationCxLikeCpp<'_> {
     let world_test = host.world_test_consumer_like_cpp();

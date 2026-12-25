@@ -1231,6 +1231,9 @@ pub enum CharStatements {
     /// C++ `CHAR_UPD_CHARACTER` persists these fields in the full save.
     /// UPDATE characters SET resettalents_cost = ?, resettalents_time = ? WHERE guid = ?
     UPD_CHAR_TALENT_RESET_STATE,
+    /// C++ `CHAR_UPD_CHARACTER` persists Dual Talent Specialization group fields.
+    /// UPDATE characters SET activeTalentGroup = ?, bonusTalentGroups = ? WHERE guid = ?
+    UPD_CHAR_TALENT_GROUPS,
     /// UPDATE characters SET xp = ? WHERE guid = ?
     UPD_CHAR_XP,
     /// UPDATE characters SET level = ?, xp = ? WHERE guid = ?

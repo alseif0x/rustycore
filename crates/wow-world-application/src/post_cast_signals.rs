@@ -14,32 +14,52 @@
 //!   `SMSG_GUILD_PERMISSIONS_QUERY_RESULTS`.
 
 use tracing::warn;
-use wow_data::CreatureDifficultyStoreLikeCpp;
+use wow_data::{CreatureDifficultyStoreLikeCpp, GlyphPropertiesStore};
 use wow_world_core::session::ItemValuationCatalogsLikeCpp;
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_spell::{
-    SpellBatch6SignalLikeCpp, push_spell_batch6_signal_like_cpp,
+    SpellBatch6SignalLikeCpp, TalentHostLikeCpp, push_spell_batch6_signal_like_cpp,
     take_pending_insignia_loots_like_cpp, take_pending_profession_loot_signals_like_cpp,
     take_spell_batch6_signals_like_cpp,
 };
 
 use crate::creature_damage::CreatureDamageHostLikeCpp;
+use crate::player_items_session::LoadedItemModsHostLikeCpp;
 
 /// Drain and apply outer post-cast signals (`LOOT_INSIGNIA`, profession salvage /
-/// gathering loot, and COMMIT-fenced `UnlockGuildVaultTab`) for the current
-/// session player strictly outside `MapManager`.
-pub async fn drain_outer_post_cast_signals_like_cpp<H: CreatureDamageHostLikeCpp>(host: &mut H) {
-    drain_outer_post_cast_signals_with_catalogs_like_cpp(host, None, None).await;
+/// gathering loot, pet lifecycle, Dual Talent Specialization, and COMMIT-fenced
+/// `UnlockGuildVaultTab`) for the current session player strictly outside `MapManager`.
+pub async fn drain_outer_post_cast_signals_like_cpp<H>(host: &mut H)
+where
+    H: CreatureDamageHostLikeCpp + TalentHostLikeCpp + LoadedItemModsHostLikeCpp,
+{
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(host, None, None, None).await;
 }
 
 /// Same as [`drain_outer_post_cast_signals_like_cpp`], passing the session's
 /// shared [`ItemValuationCatalogsLikeCpp`] and [`CreatureDifficultyStoreLikeCpp`]
 /// for live `Disenchant`, `Skinning`, and `Pickpocket` resolution.
-pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H: CreatureDamageHostLikeCpp>(
+pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H>(
     host: &mut H,
     item_valuation: Option<&ItemValuationCatalogsLikeCpp>,
     creature_difficulty: Option<&CreatureDifficultyStoreLikeCpp>,
-) {
+) where
+    H: CreatureDamageHostLikeCpp + TalentHostLikeCpp + LoadedItemModsHostLikeCpp,
+{
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(host, item_valuation, creature_difficulty, None)
+        .await;
+}
+
+/// Full outer post-cast signal drain including `GlyphPropertiesStore` for live
+/// Dual Talent Specialization (`ActivateTalentGroup` / `SetBonusTalentGroupCount`).
+pub async fn drain_outer_post_cast_signals_with_glyphs_like_cpp<H>(
+    host: &mut H,
+    item_valuation: Option<&ItemValuationCatalogsLikeCpp>,
+    creature_difficulty: Option<&CreatureDifficultyStoreLikeCpp>,
+    glyph_properties: Option<&GlyphPropertiesStore>,
+) where
+    H: CreatureDamageHostLikeCpp + TalentHostLikeCpp + LoadedItemModsHostLikeCpp,
+{
     let Some(player_guid) = host.player_guid() else {
         return;
     };
@@ -74,6 +94,15 @@ pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H: CreatureDam
     // (`CallHunterPet`, `PersistAndInitializePet`, `FeedPet`).
     crate::pet_lifecycle_live::drain_pending_pet_lifecycle_signals_like_cpp(host, player_guid)
         .await;
+
+    // 1d. Deliver Wave P2.211 Dual Talent Specialization signals
+    // (`SetBonusGroups` / `ActivateGroup`).
+    crate::talent_spec_live::drain_pending_talent_spec_signals_like_cpp(
+        host,
+        player_guid,
+        glyph_properties,
+    )
+    .await;
 
     // 2. Drain `UnlockGuildVaultTab (173)` signals, re-queuing all unrelated Batch 6 signals.
     let signals = take_spell_batch6_signals_like_cpp(player_guid);

@@ -32,6 +32,10 @@
     1
   ],
   [
+    "UPDATE characters SET activeTalentGroup = ?, bonusTalentGroups = ? WHERE guid = ?",
+    1
+  ],
+  [
     "UPDATE characters SET exploredZones = ? WHERE guid = ?",
     1
   ],

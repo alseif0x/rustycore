@@ -68,6 +68,11 @@ pub(super) enum PlayerCharacterSaveStepLikeCpp {
         reset_time: u64,
         guid: u64,
     },
+    TalentGroups {
+        active_talent_group: u8,
+        bonus_talent_groups: u8,
+        guid: u64,
+    },
     ExploredZones {
         explored_zones: String,
         guid: u64,
@@ -415,6 +420,17 @@ pub(super) fn player_character_save_statement_like_cpp(
                 PreparedStatement::for_statement(CharStatements::UPD_CHAR_TALENT_RESET_STATE);
             stmt.set_u32(0, *reset_cost);
             stmt.set_u64(1, *reset_time);
+            stmt.set_u64(2, *guid);
+            stmt
+        }
+        Step::TalentGroups {
+            active_talent_group,
+            bonus_talent_groups,
+            guid,
+        } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::UPD_CHAR_TALENT_GROUPS);
+            stmt.set_u8(0, *active_talent_group);
+            stmt.set_u8(1, *bonus_talent_groups);
             stmt.set_u64(2, *guid);
             stmt
         }

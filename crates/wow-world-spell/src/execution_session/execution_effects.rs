@@ -807,7 +807,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT => {
                 super::wotlk_effects::apply_talent_spec_select_effect_like_cpp(
                     host,
-                    direct_effect_misc_value_1,
+                    direct_effect_base_points,
                     target_guid,
                     player_guid,
                 );

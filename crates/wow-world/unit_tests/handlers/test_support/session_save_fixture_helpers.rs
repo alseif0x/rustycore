@@ -92,6 +92,12 @@ pub(crate) fn current_player_character_save_request_like_cpp(
             .represented_talent_reset_cost_like_cpp()?,
         talent_reset_time: crate::session::hub_ref(session)
             .represented_talent_reset_time_secs_like_cpp()?,
+        active_talent_group: crate::session::hub_ref(session)
+            .represented_active_talent_group_like_cpp()
+            .unwrap_or(0),
+        bonus_talent_groups: crate::session::hub_ref(session)
+            .player_talent_runtime_snapshot_like_cpp()
+            .map_or(0, |rt| rt.bonus_groups_like_cpp()),
         explored_zones: rep_explored_zones_db_string(session)?,
         dungeon_difficulty,
         raid_difficulty,

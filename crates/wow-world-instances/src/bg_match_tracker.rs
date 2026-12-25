@@ -432,6 +432,24 @@ pub(crate) struct BgMatchRegistry {
 pub(crate) static BG_MATCH_REGISTRY: LazyLock<Mutex<BgMatchRegistry>> =
     LazyLock::new(|| Mutex::new(BgMatchRegistry::default()));
 
+fn bg_match_player_is_in_progress_probe_like_cpp(player_guid: ObjectGuid) -> bool {
+    let Ok(reg) = BG_MATCH_REGISTRY.lock() else {
+        return false;
+    };
+    reg.matches.values().any(|m| {
+        m.status == BgMatchStatusLikeCpp::InProgress
+            && m.players
+                .get(&player_guid)
+                .is_some_and(|row| !row.left_match)
+    })
+}
+
+fn ensure_bg_in_progress_probe_registered_like_cpp() {
+    wow_world_core::combat_res_probe::register_player_in_progress_bg_probe_like_cpp(
+        bg_match_player_is_in_progress_probe_like_cpp,
+    );
+}
+
 /// Register a player and their assigned Battleground team in `BG_MATCH_REGISTRY`
 /// on `Battleground::AddPlayer` (`Battleground.cpp:989`) so `CMSG_PVP_LOG_DATA`
 /// reports their assigned team even before damage or kills occur.
@@ -441,6 +459,7 @@ pub fn bg_match_register_player_like_cpp(
     player_guid: ObjectGuid,
     team: BgTeamLikeCpp,
 ) {
+    ensure_bg_in_progress_probe_registered_like_cpp();
     if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return;
     }
@@ -468,6 +487,7 @@ pub fn bg_match_register_arena_player_like_cpp(
     arena_type: u8,
     arena_team_id: u32,
 ) {
+    ensure_bg_in_progress_probe_registered_like_cpp();
     if !crate::is_arena_map_like_cpp(map_id) {
         return;
     }

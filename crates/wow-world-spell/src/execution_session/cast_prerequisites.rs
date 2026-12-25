@@ -545,6 +545,21 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
         return false;
     }
 
+    // 3c. Dual-spec switch cast-time gate (`Spell::CheckCast`, `Spell.cpp:6446-6457`).
+    if super::talent_spec_signals::is_talent_spec_select_blocked_by_bg_like_cpp(
+        spell_info,
+        player_guid,
+    ) {
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::NotInBattleground,
+        );
+        return false;
+    }
+
     if strict
         && metadata.from_client
         && !host.check_client_reagents_like_cpp(spell_info, cast_id, visual, metadata)

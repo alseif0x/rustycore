@@ -46,6 +46,7 @@ pub use loaded_item_mods::{
     apply_loaded_equipped_item_enchantments_like_cpp,
     apply_represented_item_bonus_action_state_like_cpp,
 };
+pub(crate) use loaded_item_mods::session_aura_application_cx_like_cpp;
 pub use planning::{
     plan_bank_existing_inventory_item_at_like_cpp, plan_equip_existing_inventory_item_like_cpp,
     plan_store_existing_inventory_item_at_like_cpp, plan_store_new_direct_inventory_item,
