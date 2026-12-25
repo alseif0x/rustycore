@@ -39,6 +39,7 @@ mod reputation_gain;
 mod requests;
 mod social_contacts_handlers;
 mod social_host;
+pub mod social_ignore;
 mod spell_effects;
 mod state;
 mod who_handlers;
@@ -103,6 +104,11 @@ pub use friend_broadcast::{
     FriendBroadcastSubjectLikeCpp, broadcast_friend_status_like_cpp,
     compute_friend_online_status_like_cpp, is_visible_globally_for_like_cpp,
     wow_account_guid_like_cpp,
+};
+pub use social_ignore::{
+    SOCIAL_FLAG_IGNORED_LIKE_CPP, canonical_player_has_ignore_like_cpp,
+    hydrate_player_social_ignores_on_login_like_cpp, sync_player_add_ignore_like_cpp,
+    sync_player_remove_ignore_like_cpp, sync_player_social_ignores_from_contact_rows_like_cpp,
 };
 pub use gm_weather_command::execute_gm_wchange_args_like_cpp;
 pub use wow_chat::command_parser;

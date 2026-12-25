@@ -969,18 +969,27 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             }
         }
 
-        let invite_bytes = notify(
-            chat_notify::INVITE,
-            actor_name,
-            actor_guid,
-            ObjectGuid::EMPTY,
-        )
-        .to_bytes();
-        let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+        // C++ `Channel::Invite` (`Channel.cpp:826-835`): suppress invite delivery to ignoring target
+        // while still returning `CHAT_PLAYER_INVITED_NOTICE` to the inviter.
+        if !wow_world_core::account_mute_registry::canonical_player_ignores_across_maps_like_cpp(
             core,
             target.guid,
-            invite_bytes,
-        );
+            actor_guid,
+            wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(core),
+        ) {
+            let invite_bytes = notify(
+                chat_notify::INVITE,
+                actor_name,
+                actor_guid,
+                ObjectGuid::EMPTY,
+            )
+            .to_bytes();
+            let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                core,
+                target.guid,
+                invite_bytes,
+            );
+        }
         self.publication_like_cpp().send_packet(&notify(
             chat_notify::PLAYER_INVITED,
             target.name,

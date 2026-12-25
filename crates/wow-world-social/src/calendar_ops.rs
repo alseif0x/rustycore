@@ -657,7 +657,12 @@ impl CalendarHandlerCxLikeCpp<'_> {
             self.send_calendar_command_result(CALENDAR_ERROR_NOT_ALLIED_LIKE_CPP, "");
             return;
         }
-        if target.ignore_guids.contains(&player_guid) {
+        if target.has_ignore_like_cpp(
+            player_guid,
+            wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(
+                self.hub.shared().core,
+            ),
+        ) {
             self.send_calendar_command_result(CALENDAR_ERROR_IGNORING_YOU_S_LIKE_CPP, &query.name);
             return;
         }

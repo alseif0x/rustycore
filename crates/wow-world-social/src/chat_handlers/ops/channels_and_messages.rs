@@ -318,7 +318,13 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         };
         let bytes = chat.to_bytes();
         let core = self.hub.shared().core;
-        for recipient_guid in outcome.recipients {
+        let recipients = wow_world_core::account_mute_registry::filter_non_ignoring_recipients_across_maps_like_cpp(
+            core,
+            outcome.recipients,
+            sender_guid,
+            wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(core),
+        );
+        for recipient_guid in recipients {
             let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
                 core,
                 recipient_guid,
@@ -923,6 +929,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             };
             let bytes = chat.to_bytes();
             let core = self.hub.shared().core;
+            let recipients = wow_world_core::account_mute_registry::filter_non_ignoring_recipients_across_maps_like_cpp(
+                core,
+                recipients,
+                sender_guid,
+                wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(core),
+            );
             for member_guid in recipients {
                 let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
                     core,

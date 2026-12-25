@@ -48,6 +48,11 @@ use crate::friend_broadcast::{
     FRIEND_STATUS_ONLINE_LIKE_CPP, compute_friend_online_status_like_cpp,
     wow_account_guid_like_cpp,
 };
+use crate::social_ignore::{
+    SOCIAL_FLAG_IGNORED_LIKE_CPP, canonical_player_has_ignore_like_cpp,
+    sync_player_add_ignore_like_cpp, sync_player_remove_ignore_like_cpp,
+    sync_player_social_ignores_from_contact_rows_like_cpp,
+};
 
 pub fn normalize_player_name_like_cpp(name: &str) -> Option<String> {
     let mut lowered = String::new();
@@ -176,7 +181,16 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         // C++ `PlayerSocial::SendSocialList` iterates the loaded social map and
         // writes only entries matching the requested `SocialFlag` bitmask.
         let rows = match port.load_contacts_like_cpp(my_guid.counter(), flags).await {
-            SocialContactListLoadOutcomeLikeCpp::Loaded(rows) => rows,
+            SocialContactListLoadOutcomeLikeCpp::Loaded(rows) => {
+                if (flags & SOCIAL_FLAG_IGNORED_LIKE_CPP) != 0 {
+                    sync_player_social_ignores_from_contact_rows_like_cpp(
+                        self.hub.shared().core,
+                        my_guid,
+                        &rows,
+                    );
+                }
+                rows
+            }
             SocialContactListLoadOutcomeLikeCpp::Failed { reason } => {
                 warn!("SendContactList persistence error: {}", reason);
                 Vec::new()
@@ -397,11 +411,9 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
 
     /// Handle CMSG_ADD_IGNORE.
     ///
-    /// C++ ref: `WorldSession::HandleAddIgnoreOpcode`.
-    ///
-    /// This represents the per-character ignore list (`SOCIAL_FLAG_IGNORED`).
-    /// Account-level ignore remains parked until Rust owns `character_social.accountGuid`
-    /// and an in-memory `PlayerSocial::_ignoredAccounts` equivalent.
+    /// C++ ref: `WorldSession::HandleAddIgnoreOpcode` (`SocialHandler.cpp:129-162`):
+    /// checks character and account-level ignore (`PlayerSocial::HasIgnore`), persists
+    /// `SOCIAL_FLAG_IGNORED`, and updates canonical `PlayerSocial::_ignoredAccounts`.
     pub async fn handle_add_ignore(&mut self, ignore: AddIgnore) {
         let my_guid = match self.hub.shared().core.player_guid() {
             Some(g) => g,
@@ -457,6 +469,16 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             return;
         }
 
+        if canonical_player_has_ignore_like_cpp(
+            self.hub.shared().core,
+            my_guid,
+            ignore_guid,
+            ignore_account_guid,
+        ) {
+            send_status!(FriendsResult::IgnoreAlready, ignore_guid, ignore_account_guid);
+            return;
+        }
+
         let relationship = port
             .load_relationship_state_like_cpp(
                 my_guid.counter(),
@@ -489,6 +511,12 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         }
 
+        sync_player_add_ignore_like_cpp(
+            self.hub.shared().core,
+            my_guid,
+            ignore_guid,
+            ignore_account_guid,
+        );
         send_status!(FriendsResult::IgnoreAdded, ignore_guid, ignore_account_guid);
         info!("Player {:?} ignored {:?} ({})", my_guid, ignore_guid, name);
     }
@@ -582,6 +610,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         }
 
+        sync_player_remove_ignore_like_cpp(self.hub.shared().core, my_guid, target_guid);
         self.publication_like_cpp().send_packet_realm(&FriendStatusPkt {
             result: FriendsResult::IgnoreRemoved,
             guid: target_guid,

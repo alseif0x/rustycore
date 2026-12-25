@@ -33,6 +33,7 @@
 //! - [`SqlTransaction`]: Batch of statements executed atomically
 //! - Statement enums: [`LoginStatements`], [`WorldStatements`], [`CharStatements`], [`HotfixStatements`]
 
+pub mod account_moderation_adapter;
 pub mod achievement_criteria_adapter;
 pub mod arena_and_pet_adapter;
 pub mod auction_adapter;
@@ -88,6 +89,11 @@ pub mod void_storage_adapter;
 pub mod world;
 
 // Re-export primary types at crate root for convenience.
+pub use account_moderation_adapter::{
+    apply_account_mute_like_cpp, clear_account_ban_like_cpp, clear_account_mute_like_cpp,
+    insert_account_ban_like_cpp, persist_activated_mute_time_best_effort_like_cpp,
+    update_account_mute_time_login_like_cpp,
+};
 pub use battle_pet::CharacterBattlePetPurchasePersistenceAdapterLikeCpp;
 pub use calendar_adapter::MariaDbCalendarPersistenceAdapterLikeCpp;
 pub use battle_pet::LoginBattlePetPersistenceLikeCpp;

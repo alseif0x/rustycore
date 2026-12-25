@@ -105,14 +105,38 @@ impl WorldSocket {
         debug!("Sent AuthChallenge to {}", self.addr);
         Ok(())
     }
+    /// Send an unencrypted `SMSG_AUTH_RESPONSE` error (`WorldSocket::SendAuthResponseError`,
+    /// `WorldSocket.cpp:1014-1019`) before rejecting/closing the realm connection.
+    pub async fn send_auth_response_error_like_cpp(
+        &mut self,
+        result: u32,
+    ) -> Result<(), WorldSocketError> {
+        let response = AuthResponse {
+            result,
+            success_info: None,
+            wait_info: None,
+        };
+        self.send_unencrypted_packet(&response).await
+    }
+
     /// Validate an incoming AuthSession packet.
     ///
-    /// This performs the HMAC-SHA256 digest validation, derives the session key
-    /// and encryption key, then sends AuthResponse + EnterEncryptedMode.
+    /// This performs the HMAC-SHA256 digest validation, IP/country lock check,
+    /// negative `mutetime` login activation, ban check, and session/encryption key derivation.
     pub async fn handle_auth_session(
         &mut self,
         auth_session: &AuthSession,
         account: &AccountInfo,
+    ) -> Result<(), WorldSocketError> {
+        self.handle_auth_session_with_lookup_like_cpp(auth_session, account, None)
+            .await
+    }
+
+    async fn handle_auth_session_with_lookup_like_cpp(
+        &mut self,
+        auth_session: &AuthSession,
+        account: &AccountInfo,
+        account_lookup: Option<&dyn AccountLookup>,
     ) -> Result<(), WorldSocketError> {
         let key_data = hex_to_bytes(&account.session_key_hex);
 
@@ -223,11 +247,47 @@ impl WorldSocket {
             key
         };
 
-        self.check_account_ip_country_lock_like_cpp(account)?;
+        if let Err(err) = self.check_account_ip_country_lock_like_cpp(account) {
+            let _ = self
+                .send_auth_response_error_like_cpp(ERROR_RISK_ACCOUNT_LOCKED_LIKE_CPP)
+                .await;
+            return Err(err);
+        }
+
+        // C++ `WorldSocket::HandleAuthSession` (`WorldSocket.cpp:829-845`):
+        // activate negative `mutetime` on login (`LOGIN_UPD_MUTE_TIME_LOGIN`), then
+        // enforce `account_banned` / `battlenet_account_bans` with `ERROR_GAME_ACCOUNT_BANNED`.
+        let mut effective_account = account.clone();
+        let now_unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
+        if let Some(activated_mute_time) =
+            activate_negative_mute_time_like_cpp(account.mute_time, now_unix)
+        {
+            effective_account.mute_time = activated_mute_time;
+            if let Some(lookup) = account_lookup {
+                lookup
+                    .persist_activated_mute_time_like_cpp(account.id, activated_mute_time)
+                    .await;
+            }
+        }
+
+        if effective_account.is_banned_bnet || effective_account.is_banned_account {
+            warn!(
+                "WorldSocket::HandleAuthSession: Sent Auth Response (Account {} banned: bnet={}, account={}).",
+                effective_account.id,
+                effective_account.is_banned_bnet,
+                effective_account.is_banned_account
+            );
+            let _ = self
+                .send_auth_response_error_like_cpp(ERROR_GAME_ACCOUNT_BANNED_LIKE_CPP)
+                .await;
+            return Err(WorldSocketError::AuthFailed("game account banned".into()));
+        }
 
         self.session_key = Some(session_key);
         self.encrypt_key = Some(encrypt_key);
-        self.account_info = Some(account.clone());
+        self.account_info = Some(effective_account);
         self.state = SocketState::AuthSessionReceived;
 
         info!("Account {} authenticated from {}", account.id, self.addr);
@@ -500,7 +560,8 @@ impl WorldSocket {
                 WorldSocketError::AuthFailed("account not found for ticket".into())
             })?;
 
-        self.handle_auth_session(&auth_session, &account).await?;
+        self.handle_auth_session_with_lookup_like_cpp(&auth_session, &account, Some(account_lookup))
+            .await?;
 
         // Send EnterEncryptedMode only — AuthResponse is sent later as an
         // encrypted packet from the WorldSession (matches C# flow).

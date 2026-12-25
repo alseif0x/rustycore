@@ -15,7 +15,8 @@ use crate::CharacterDatabase;
 const LOAD_CONTACTS_SQL: &str = "SELECT CAST(cs.friend AS SIGNED), c.account, cs.flags, cs.note, c.class, c.level, c.zone \
      FROM character_social cs \
      JOIN characters c ON c.guid = cs.friend \
-     WHERE cs.guid = ? AND (cs.flags & ?) <> 0";
+     WHERE cs.guid = ? AND (cs.flags & ?) <> 0 AND c.deleteinfos_name IS NULL \
+     LIMIT 255";
 const LOAD_FRIEND_SQL: &str = "SELECT CAST(guid AS SIGNED), account, race, class, level, zone FROM characters WHERE name = ? LIMIT 1";
 const LOAD_IGNORE_SQL: &str = "SELECT CAST(guid AS SIGNED), account FROM characters WHERE name = ? LIMIT 1";
 const LOAD_FRIEND_LISTERS_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ? AND (flags & 1) <> 0";
@@ -290,18 +291,41 @@ impl SocialPersistencePortLikeCpp for MariaDbSocialPersistenceAdapterLikeCpp {
                 SocialRelationshipKindLikeCpp::Friend => 1_u8,
                 SocialRelationshipKindLikeCpp::Ignored => 2_u8,
             };
-            let already_present = sqlx::query(
-                "SELECT COUNT(*) FROM character_social WHERE guid = ? AND friend = ? AND flags & ?",
-            )
-            .bind(player_guid)
-            .bind(target_guid)
-            .bind(flag)
-            .fetch_one(self.character_db.pool())
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0)
-                > 0;
+            let already_present = match kind {
+                SocialRelationshipKindLikeCpp::Friend => sqlx::query(
+                    "SELECT COUNT(*) FROM character_social WHERE guid = ? AND friend = ? AND flags & ?",
+                )
+                .bind(player_guid)
+                .bind(target_guid)
+                .bind(flag)
+                .fetch_one(self.character_db.pool())
+                .await
+                .ok()
+                .and_then(|row| row.try_get::<i64, _>(0).ok())
+                .unwrap_or(0)
+                    > 0,
+                // C++ `SocialHandler.cpp:147`: `HasIgnore(ignoreGuid, ignoreAccountGuid)` rejects
+                // duplicate ignore entries matching either character GUID or any alt on the same account.
+                SocialRelationshipKindLikeCpp::Ignored => sqlx::query(
+                    "SELECT COUNT(*) \
+                     FROM character_social cs \
+                     LEFT JOIN characters c ON c.guid = cs.friend \
+                     WHERE cs.guid = ? \
+                       AND (cs.flags & ?) <> 0 \
+                       AND (c.deleteinfos_name IS NULL OR c.guid IS NULL) \
+                       AND (cs.friend = ? OR c.account = (SELECT account FROM characters WHERE guid = ? LIMIT 1))",
+                )
+                .bind(player_guid)
+                .bind(flag)
+                .bind(target_guid)
+                .bind(target_guid)
+                .fetch_one(self.character_db.pool())
+                .await
+                .ok()
+                .and_then(|row| row.try_get::<i64, _>(0).ok())
+                .unwrap_or(0)
+                    > 0,
+            };
             if already_present {
                 return SocialRelationshipStateLikeCpp {
                     already_present: true,
@@ -467,6 +491,8 @@ mod tests {
     #[test]
     fn social_queries_keep_the_current_read_shapes_inside_the_adapter() {
         assert!(LOAD_CONTACTS_SQL.contains("(cs.flags & ?) <> 0"));
+        assert!(LOAD_CONTACTS_SQL.contains("c.deleteinfos_name IS NULL"));
+        assert!(LOAD_CONTACTS_SQL.contains("LIMIT 255"));
         assert!(LOAD_FRIEND_SQL.contains("account, race, class, level, zone"));
         assert_eq!(LOAD_IGNORE_SQL.matches('?').count(), 1);
     }

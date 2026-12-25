@@ -53,6 +53,7 @@ mod lfg_boot_and_roles;
 pub mod lfg_compatibility;
 mod lfg_fanout;
 pub mod lfg_manager;
+mod lfg_social_ignore;
 mod lfg_ops;
 mod lfg_reward_delivery;
 mod lfg_rewards;
@@ -550,6 +551,7 @@ pub use lfg_fanout::{
     build_lfg_boot_player_for_recipient_like_cpp, fanout_boot_player_update_from_core_like_cpp,
     fanout_boot_player_update_like_cpp,
 };
+pub use lfg_manager::LfgSocialIgnoreSnapshotLikeCpp;
 pub use lfg_timeouts::{
     LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,
     tick_lfg_timeouts_on_manager_like_cpp,

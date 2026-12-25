@@ -167,14 +167,25 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             }
         }
 
+        // C++ `WorldSession::HandlePartyInviteOpcode` (`GroupHandler.cpp:102`):
+        // fast-path check canonical in-memory `PlayerSocial::HasIgnore(guid, accountGuid)`
+        // before falling back to DB persistence.
+        let inviter_account_guid = wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(
+            self.hub.shared().core,
+        );
         let social_port = self.lifecycle.social_persistence_port_like_cpp();
-        if target_social_ignores_inviter_like_cpp(
-            social_port.clone(),
+        if wow_world_core::account_mute_registry::canonical_player_ignores_across_maps_like_cpp(
+            self.hub.shared().core,
             real_target_guid,
             my_guid,
-            self.hub.shared().core.account_id,
-        )
-        .await
+            inviter_account_guid,
+        ) || target_social_ignores_inviter_like_cpp(
+                social_port.clone(),
+                real_target_guid,
+                my_guid,
+                self.hub.shared().core.account_id,
+            )
+            .await
         {
             self.send_party_result_like_cpp(canonical_target_name, party_result::IGNORING_YOU);
             return;

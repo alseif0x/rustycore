@@ -282,6 +282,11 @@ pub struct PlayerGameplayState {
     pub collections: PlayerCollectionStateLikeCpp,
     /// C++ `Player::m_CommandStatus` GM cheat toggles & GM visibility/fly state.
     pub gm_cheats: PlayerGmCheatsLikeCpp,
+    /// C++ `PlayerSocial::_playerSocialMap` ignored subset (`ignored_char_guid -> wow_account_guid`)
+    /// paired with `social_ignored_accounts_like_cpp` (`PlayerSocial::_ignoredAccounts`).
+    pub social_ignored_entries_like_cpp: BTreeMap<ObjectGuid, ObjectGuid>,
+    /// C++ `PlayerSocial::_ignoredAccounts`: WoW account GUIDs (`HighGuid::WowAccount`) ignored by this player.
+    pub social_ignored_accounts_like_cpp: BTreeSet<ObjectGuid>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -607,6 +612,80 @@ impl PlayerGameplayState {
             active_transport_server_time,
             multi_action_bars,
             ..Self::default()
+        }
+    }
+
+    /// C++ `PlayerSocial::HasIgnore(ignoreGuid, ignoreAccountGuid)` (`SocialMgr.cpp:189-192`).
+    #[must_use]
+    pub fn has_ignore_like_cpp(
+        &self,
+        ignore_guid: ObjectGuid,
+        ignore_account_guid: ObjectGuid,
+    ) -> bool {
+        (!ignore_guid.is_empty()
+            && (self.social_ignored_entries_like_cpp.contains_key(&ignore_guid)
+                || self.social.ignore_guids.contains(&ignore_guid)))
+            || (!ignore_account_guid.is_empty()
+                && self
+                    .social_ignored_accounts_like_cpp
+                    .contains(&ignore_account_guid))
+    }
+
+    /// Hydrate canonical ignore entries (`(ignored_char_guid, wow_account_guid)`) from DB
+    /// (`SocialMgr::LoadFromDB`, `SocialMgr.cpp:320-338`), keeping `social.ignore_guids` and
+    /// `social_ignored_accounts_like_cpp` synchronized.
+    pub fn replace_social_ignores_like_cpp(
+        &mut self,
+        entries: impl IntoIterator<Item = (ObjectGuid, ObjectGuid)>,
+    ) {
+        self.social_ignored_entries_like_cpp.clear();
+        self.social_ignored_accounts_like_cpp.clear();
+        self.social.ignore_guids.clear();
+        for (char_guid, account_guid) in entries {
+            if char_guid.is_empty() {
+                continue;
+            }
+            self.social_ignored_entries_like_cpp
+                .insert(char_guid, account_guid);
+            if !account_guid.is_empty() {
+                self.social_ignored_accounts_like_cpp.insert(account_guid);
+            }
+        }
+        self.social
+            .ignore_guids
+            .extend(self.social_ignored_entries_like_cpp.keys().copied());
+    }
+
+    /// Record a newly added ignore entry (`PlayerSocial::AddToSocialList`, `SocialMgr.cpp:36-77`).
+    pub fn add_social_ignore_like_cpp(
+        &mut self,
+        ignore_guid: ObjectGuid,
+        ignore_account_guid: ObjectGuid,
+    ) {
+        if ignore_guid.is_empty() {
+            return;
+        }
+        self.social_ignored_entries_like_cpp
+            .insert(ignore_guid, ignore_account_guid);
+        if !self.social.ignore_guids.contains(&ignore_guid) {
+            self.social.ignore_guids.push(ignore_guid);
+        }
+        if !ignore_account_guid.is_empty() {
+            self.social_ignored_accounts_like_cpp
+                .insert(ignore_account_guid);
+        }
+    }
+
+    /// Remove an ignored character (`PlayerSocial::RemoveFromSocialList`, `SocialMgr.cpp:79-125`),
+    /// erasing its account from `_ignoredAccounts` only when no other ignored character shares it.
+    pub fn remove_social_ignore_like_cpp(&mut self, ignore_guid: ObjectGuid) {
+        self.social_ignored_entries_like_cpp.remove(&ignore_guid);
+        self.social.ignore_guids.retain(|g| *g != ignore_guid);
+        self.social_ignored_accounts_like_cpp.clear();
+        for &account_guid in self.social_ignored_entries_like_cpp.values() {
+            if !account_guid.is_empty() {
+                self.social_ignored_accounts_like_cpp.insert(account_guid);
+            }
         }
     }
 

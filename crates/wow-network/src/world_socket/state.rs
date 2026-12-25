@@ -793,6 +793,23 @@ impl OverspeedPingTrackerLikeCpp {
     }
 }
 
+/// C++ `BattlenetRpcErrorCode::ERROR_GAME_ACCOUNT_BANNED` (`BattlenetRpcErrorCodes.h:74`).
+pub const ERROR_GAME_ACCOUNT_BANNED_LIKE_CPP: u32 = 0x0000_0034;
+
+/// C++ `BattlenetRpcErrorCode::ERROR_RISK_ACCOUNT_LOCKED` (`BattlenetRpcErrorCodes.h:548`).
+pub const ERROR_RISK_ACCOUNT_LOCKED_LIKE_CPP: u32 = 0x0000_A413;
+
+/// C++ `WorldSocket::HandleAuthSession` (`WorldSocket.cpp:829-838`):
+/// a negative `mutetime` indicates a duration (in seconds) that activates upon next login.
+#[must_use]
+pub fn activate_negative_mute_time_like_cpp(raw_mute_time: i64, now_unix: i64) -> Option<i64> {
+    if raw_mute_time >= 0 {
+        return None;
+    }
+    let duration = raw_mute_time.unsigned_abs().min(i64::MAX as u64) as i64;
+    Some(now_unix.saturating_add(duration))
+}
+
 /// Trait for looking up account information during authentication.
 ///
 /// Implementations should query the login database for the account associated
@@ -802,6 +819,16 @@ pub trait AccountLookup: Send + Sync {
         &self,
         realm_join_ticket: &str,
     ) -> Pin<Box<dyn Future<Output = Option<AccountInfo>> + Send + '_>>;
+
+    /// Persist an activated negative `account.mutetime` (`LOGIN_UPD_MUTE_TIME_LOGIN`,
+    /// `WorldSocket.cpp:830-838`) after `AuthSession` HMAC and IP/country lock checks pass.
+    fn persist_activated_mute_time_like_cpp(
+        &self,
+        _account_id: u32,
+        _activated_mute_time: i64,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async {})
+    }
 }
 
 /// Sign the EnterEncryptedMode packet using Ed25519ctx (RFC 8032, phflag=0).

@@ -225,6 +225,8 @@ pub fn apply_duel_effect_like_cpp<H: SocialSessionHostLikeCpp>(
     if caster_has_duel {
         return false;
     }
+    let caster_account_guid =
+        wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(host.core());
     let Some((target_has_duel, target_ignores_caster, target_area_id)) = host
         .core()
         .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
@@ -240,9 +242,7 @@ pub fn apply_duel_effect_like_cpp<H: SocialSessionHostLikeCpp>(
                 player.duel_info_like_cpp().is_some(),
                 player
                     .gameplay_state()
-                    .social
-                    .ignore_guids
-                    .contains(&player_guid),
+                    .has_ignore_like_cpp(player_guid, caster_account_guid),
                 area,
             )
         })
