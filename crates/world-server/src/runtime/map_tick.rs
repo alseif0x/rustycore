@@ -286,16 +286,9 @@ pub(crate) fn continue_map_recovery_prelude(
             canonical_spawn_metadata.spawn_store(),
             canonical_spawn_metadata.pool_mgr_like_cpp(),
             |map, object_type, spawn_id| match object_type {
-                wow_map::SpawnObjectType::GameObject => {
-                    build_loaded_grid_gameobject_respawn_record_like_cpp(
-                        map,
-                        object_type,
-                        spawn_id,
-                        canonical_spawn_metadata,
-                        loaded_grid_creature_respawn_caches,
-                    )
-                }
-                wow_map::SpawnObjectType::Creature | wow_map::SpawnObjectType::AreaTrigger => None,
+                wow_map::SpawnObjectType::Creature => build_loaded_grid_creature_respawn_record_like_cpp(map, object_type, spawn_id, canonical_spawn_metadata, loaded_grid_creature_respawn_caches),
+                wow_map::SpawnObjectType::GameObject => build_loaded_grid_gameobject_respawn_record_like_cpp(map, object_type, spawn_id, canonical_spawn_metadata, loaded_grid_creature_respawn_caches),
+                wow_map::SpawnObjectType::AreaTrigger => None,
             },
             wow_map::MapCreatureUpdateOwnerLikeCpp::ExternalRuntime,
             wow_map::MapObjectUpdateSelectionLikeCpp::NearbyCells,

@@ -160,6 +160,68 @@ pub async fn hydrate_startup_social_state_with_support_like_cpp(
     summary
 }
 
+/// COMMIT-fenced C++ `QuestPoolMgr::Change{Daily,Weekly,Monthly}Quests`
+/// (`QuestPools.cpp:258-267`, `World.cpp:3533, 3569, 3608`, Wave P2.226).
+///
+/// Plans candidate active quests under a brief read lock, persists via
+/// `CHAR_DEL_POOL_QUEST_SAVE` + `CHAR_INS_POOL_QUEST_SAVE` strictly outside all locks,
+/// and swaps live in-memory active quests ONLY when the DB transaction returns `Committed`.
+pub async fn rotate_quest_pools_for_kind_like_cpp(
+    store: &wow_data::quest::QuestPoolStoreLikeCpp,
+    kind: wow_data::quest::QuestPoolKindLikeCpp,
+    quest_reset_port: &dyn PeriodicQuestResetPersistencePortLikeCpp,
+) -> usize {
+    let planned = store.plan_regenerate_kind_like_cpp(kind);
+    commit_planned_quest_pool_rotation_like_cpp(store, kind, planned, quest_reset_port).await
+}
+
+/// Deterministic RNG variant of [`rotate_quest_pools_for_kind_like_cpp`] for tests.
+pub async fn rotate_quest_pools_for_kind_with_rng_like_cpp(
+    store: &wow_data::quest::QuestPoolStoreLikeCpp,
+    kind: wow_data::quest::QuestPoolKindLikeCpp,
+    quest_reset_port: &dyn PeriodicQuestResetPersistencePortLikeCpp,
+    rng_range: impl FnMut(usize, usize) -> usize,
+) -> usize {
+    let planned = store.plan_regenerate_kind_with_rng_like_cpp(kind, rng_range);
+    commit_planned_quest_pool_rotation_like_cpp(store, kind, planned, quest_reset_port).await
+}
+
+async fn commit_planned_quest_pool_rotation_like_cpp(
+    store: &wow_data::quest::QuestPoolStoreLikeCpp,
+    kind: wow_data::quest::QuestPoolKindLikeCpp,
+    planned: Vec<wow_data::quest::QuestPoolRegeneratedSelectionLikeCpp>,
+    quest_reset_port: &dyn PeriodicQuestResetPersistencePortLikeCpp,
+) -> usize {
+    if planned.is_empty() {
+        return 0;
+    }
+    let rows: Vec<(u32, Vec<u32>)> = planned
+        .iter()
+        .map(|sel| (sel.pool_id, sel.active_quests.clone()))
+        .collect();
+    match quest_reset_port
+        .save_pool_quest_selections_db_like_cpp(rows)
+        .await
+    {
+        wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed => {
+            store.apply_regenerated_selections_like_cpp(&planned)
+        }
+        wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+            reason,
+        }
+        | wow_persistence::PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+            reason,
+        } => {
+            warn!(
+                ?kind,
+                error = %reason,
+                "Periodic quest-pool rotation DB transaction did not commit; keeping prior live pool selections"
+            );
+            0
+        }
+    }
+}
+
 /// Build the periodic daily/weekly/monthly quest, LFG, guild-bank daily reset,
 /// and stale-calendar maintenance hook plugged into
 /// `wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp`.
@@ -384,6 +446,14 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
             )
             .await;
             if summary.daily_reset_triggered {
+                if let Some(pool_store) = wow_data::quest::global_quest_pool_store_like_cpp() {
+                    let _ = rotate_quest_pools_for_kind_like_cpp(
+                        &pool_store,
+                        wow_data::quest::QuestPoolKindLikeCpp::Daily,
+                        quest_reset_port.as_ref(),
+                    )
+                    .await;
+                }
                 let _ = crate::weekly_currency_and_bg_reset::run_daily_random_bg_reset_like_cpp(
                     &map_manager,
                     &online_guids,
@@ -392,6 +462,14 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
                 .await;
             }
             if summary.weekly_reset_triggered {
+                if let Some(pool_store) = wow_data::quest::global_quest_pool_store_like_cpp() {
+                    let _ = rotate_quest_pools_for_kind_like_cpp(
+                        &pool_store,
+                        wow_data::quest::QuestPoolKindLikeCpp::Weekly,
+                        quest_reset_port.as_ref(),
+                    )
+                    .await;
+                }
                 // WotLK 3.4.3 default (`ArenaTeam.cpp:777`): zero weekly counters without legacy
                 // 3.3.5 Arena Point payouts.
                 let award_legacy_arena_points = false;
@@ -405,6 +483,16 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
                     )
                     .await;
                 summary.packets_to_deliver.extend(weekly.packets_to_deliver);
+            }
+            if summary.monthly_reset_triggered
+                && let Some(pool_store) = wow_data::quest::global_quest_pool_store_like_cpp()
+            {
+                let _ = rotate_quest_pools_for_kind_like_cpp(
+                    &pool_store,
+                    wow_data::quest::QuestPoolKindLikeCpp::Monthly,
+                    quest_reset_port.as_ref(),
+                )
+                .await;
             }
             if summary.daily_reset_triggered
                 && let Some(reg) = guild_registry.as_ref()

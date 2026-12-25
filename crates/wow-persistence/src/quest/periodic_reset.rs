@@ -78,4 +78,23 @@ pub trait PeriodicQuestResetPersistencePortLikeCpp: Send + Sync {
     ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
         Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
     }
+
+    /// Delete unknown `pool_id` entries from `pool_quest_save` (`CHAR_DEL_POOL_QUEST_SAVE`,
+    /// `QuestPools.cpp:152-159`) in one atomic transaction.
+    fn delete_unknown_quest_pools_db_like_cpp(
+        &self,
+        _pool_ids: Vec<u32>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Replace saved active quest rows for rotated/regenerated quest pools
+    /// (`CHAR_DEL_POOL_QUEST_SAVE` + `CHAR_INS_POOL_QUEST_SAVE`, `QuestPools.cpp:50-63, 258-267`)
+    /// in one atomic transaction.
+    fn save_pool_quest_selections_db_like_cpp(
+        &self,
+        _pools: Vec<(u32, Vec<u32>)>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
+    }
 }

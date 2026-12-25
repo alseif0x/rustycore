@@ -195,6 +195,22 @@ impl QuestEligibilityCx<'_> {
             );
             return false;
         }
+        // C++ `Quest::IsTakingQuestEnabled` (`QuestDef.cpp:414-420`, `ObjectMgr.cpp:8599, 8605`):
+        // pooled quests outside the active pool selection cannot be taken/offered.
+        if self
+            .catalogs
+            .quests
+            .pool_store
+            .as_ref()
+            .is_some_and(|pool_store| !pool_store.is_quest_active_like_cpp(quest.id))
+        {
+            tracing::debug!(
+                account = self.player.account_id_like_cpp(),
+                quest_id = quest.id,
+                "CanTakeQuest: pooled quest inactive"
+            );
+            return false;
+        }
         let Some(recurrence) = self.quest_gameplay_snapshot_like_cpp() else {
             return false;
         };

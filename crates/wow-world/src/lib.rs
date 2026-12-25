@@ -99,7 +99,8 @@ pub use periodic_maintenance::{
     build_periodic_quest_reset_hook_with_guild_persistence_like_cpp,
     build_periodic_quest_reset_hook_with_maintenance_like_cpp,
     hydrate_startup_social_state_like_cpp, hydrate_startup_social_state_with_support_like_cpp,
-    hydrate_startup_support_tickets_like_cpp, run_periodic_corpse_decay_across_maps_like_cpp,
+    hydrate_startup_support_tickets_like_cpp, rotate_quest_pools_for_kind_like_cpp,
+    rotate_quest_pools_for_kind_with_rng_like_cpp, run_periodic_corpse_decay_across_maps_like_cpp,
 };
 
 /// Install immutable scene catalogs (`scene_template` and `SceneScriptPackage.db2`)

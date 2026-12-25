@@ -154,6 +154,17 @@ impl QuestEligibilityCx<'_> {
         }) {
             return false;
         }
+        // C++ `QuestRelationResult::Iterator::_skip` (`ObjectMgr.cpp:8599`, `QuestDef.cpp:414-420`):
+        // hide starter `!` icons for pooled quests not currently active in `QuestPoolMgr`.
+        if self
+            .catalogs
+            .quests
+            .pool_store
+            .as_ref()
+            .is_some_and(|pool_store| !pool_store.is_quest_active_like_cpp(quest.id))
+        {
+            return false;
+        }
 
         if self.quest_status_like_cpp(quest.id) != Some(wow_conditions::QUEST_STATUS_NONE_LIKE_CPP)
         {

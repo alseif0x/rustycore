@@ -57,6 +57,42 @@ pub fn build_arena_team_weekly_reset_statements_like_cpp(
     stmts
 }
 
+/// Build transactional `CHAR_DEL_POOL_QUEST_SAVE` statements for unknown pool IDs
+/// (`QuestPools.cpp:152-159`).
+#[must_use]
+pub fn build_delete_unknown_quest_pools_statements_like_cpp(
+    pool_ids: &[u32],
+) -> Vec<PreparedStatement> {
+    let mut stmts = Vec::with_capacity(pool_ids.len());
+    for &pool_id in pool_ids {
+        let mut del = PreparedStatement::for_statement(CharStatements::DEL_POOL_QUEST_SAVE);
+        del.set_u32(0, pool_id);
+        stmts.push(del);
+    }
+    stmts
+}
+
+/// Build transactional `CHAR_DEL_POOL_QUEST_SAVE` + `CHAR_INS_POOL_QUEST_SAVE` statements
+/// matching C++ `SaveToDB(QuestPool const&, CharacterDatabaseTransaction)` (`QuestPools.cpp:50-63`).
+#[must_use]
+pub fn build_save_pool_quest_selections_statements_like_cpp(
+    pools: &[(u32, Vec<u32>)],
+) -> Vec<PreparedStatement> {
+    let mut stmts = Vec::new();
+    for (pool_id, active_quests) in pools {
+        let mut del = PreparedStatement::for_statement(CharStatements::DEL_POOL_QUEST_SAVE);
+        del.set_u32(0, *pool_id);
+        stmts.push(del);
+        for &quest_id in active_quests {
+            let mut ins = PreparedStatement::for_statement(CharStatements::INS_POOL_QUEST_SAVE);
+            ins.set_u32(0, *pool_id);
+            ins.set_u32(1, quest_id);
+            stmts.push(ins);
+        }
+    }
+    stmts
+}
+
 /// MariaDB implementation of [`PeriodicQuestResetPersistencePortLikeCpp`].
 pub struct MariaDbPeriodicQuestResetAdapterLikeCpp {
     char_db: Arc<CharacterDatabase>,
@@ -221,6 +257,68 @@ impl PeriodicQuestResetPersistencePortLikeCpp for MariaDbPeriodicQuestResetAdapt
             }
         })
     }
+
+    fn delete_unknown_quest_pools_db_like_cpp(
+        &self,
+        pool_ids: Vec<u32>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            if pool_ids.is_empty() {
+                return PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed;
+            }
+            let mut trans = SqlTransaction::new();
+            for stmt in build_delete_unknown_quest_pools_statements_like_cpp(&pool_ids) {
+                trans.append(stmt);
+            }
+            match trans
+                .commit_with_outcome_like_cpp(self.char_db.pool())
+                .await
+            {
+                Ok(()) => PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed,
+                Err(SqlTransactionCommitError::DefinitelyRolledBack(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                        reason: err.to_string(),
+                    }
+                }
+                Err(SqlTransactionCommitError::CommitOutcomeUnknown(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                        reason: err.to_string(),
+                    }
+                }
+            }
+        })
+    }
+
+    fn save_pool_quest_selections_db_like_cpp(
+        &self,
+        pools: Vec<(u32, Vec<u32>)>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            if pools.is_empty() {
+                return PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed;
+            }
+            let mut trans = SqlTransaction::new();
+            for stmt in build_save_pool_quest_selections_statements_like_cpp(&pools) {
+                trans.append(stmt);
+            }
+            match trans
+                .commit_with_outcome_like_cpp(self.char_db.pool())
+                .await
+            {
+                Ok(()) => PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed,
+                Err(SqlTransactionCommitError::DefinitelyRolledBack(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                        reason: err.to_string(),
+                    }
+                }
+                Err(SqlTransactionCommitError::CommitOutcomeUnknown(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                        reason: err.to_string(),
+                    }
+                }
+            }
+        })
+    }
 }
 
 #[cfg(test)]
@@ -266,5 +364,22 @@ mod tests {
         assert_eq!(stmts.len(), 2);
         assert_eq!(stmts[0].sql(), CharStatements::UPD_ARENA_TEAM_STATS.sql());
         assert_eq!(stmts[1].sql(), CharStatements::UPD_ARENA_TEAM_MEMBER.sql());
+    }
+
+    #[test]
+    fn quest_pool_save_and_prune_sql_plans_match_cpp() {
+        let prune = build_delete_unknown_quest_pools_statements_like_cpp(&[91, 92]);
+        assert_eq!(prune.len(), 2);
+        assert_eq!(prune[0].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
+        assert_eq!(prune[1].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
+
+        let save = build_save_pool_quest_selections_statements_like_cpp(&[(
+            7,
+            vec![1001, 1002],
+        )]);
+        assert_eq!(save.len(), 3);
+        assert_eq!(save[0].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
+        assert_eq!(save[1].sql(), CharStatements::INS_POOL_QUEST_SAVE.sql());
+        assert_eq!(save[2].sql(), CharStatements::INS_POOL_QUEST_SAVE.sql());
     }
 }
