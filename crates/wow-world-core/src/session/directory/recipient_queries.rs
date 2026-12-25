@@ -491,39 +491,26 @@ impl PlayerRegistry {
         self.social_snapshot(&guid, &entry)
     }
 
-    fn social_snapshot(
-        &self,
-        guid: &ObjectGuid,
-        entry: &PlayerRegistryEntry,
-    ) -> Option<PlayerSocialRecipientSnapshot> {
-        let (is_afk, is_dnd, is_game_master, dungeon_difficulty_id) = self.canonical_at(
-            *guid,
-            entry.placement.map_id,
-            entry.placement.instance_id,
-            |player| {
+    fn social_snapshot(&self, guid: &ObjectGuid, entry: &PlayerRegistryEntry) -> Option<PlayerSocialRecipientSnapshot> {
+        let (is_afk, is_dnd, is_game_master, is_gm_visible, dungeon_difficulty_id, zone_id, level) =
+            self.canonical_at(*guid, entry.placement.map_id, entry.placement.instance_id, |player| {
                 (
                     player.has_player_flag(crate::session::PLAYER_FLAGS_AFK_LIKE_CPP),
                     player.has_player_flag(crate::session::PLAYER_FLAGS_DND_LIKE_CPP),
                     player.is_game_master_like_cpp(),
+                    player.gameplay_state().gm_cheats.gm_visible,
                     player.dungeon_difficulty_id_like_cpp(),
+                    player.gameplay_state().world_local.zone_id_like_cpp(),
+                    player.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
                 )
-            },
-        )?;
+            })?;
         Some(PlayerSocialRecipientSnapshot {
-            registration: PlayerRegistration {
-                guid: *guid,
-                generation: entry.generation,
-            },
-            guid: *guid,
-            player_name: entry.identity.player_name.clone(),
-            race: entry.identity.race,
-            class: entry.identity.class,
-            map_id: entry.placement.map_id,
-            instance_id: entry.placement.instance_id,
-            dungeon_difficulty_id,
-            is_game_master,
-            is_afk,
-            is_dnd,
+            registration: PlayerRegistration { guid: *guid, generation: entry.generation },
+            guid: *guid, account_id: entry.identity.account_id, recruiter_id: entry.identity.recruiter_id,
+            player_name: entry.identity.player_name.clone(), race: entry.identity.race,
+            class: entry.identity.class, level, zone_id, map_id: entry.placement.map_id,
+            instance_id: entry.placement.instance_id, dungeon_difficulty_id,
+            security: entry.identity.security, is_game_master, is_gm_visible, is_afk, is_dnd,
         })
     }
 

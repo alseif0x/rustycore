@@ -189,6 +189,7 @@ pub struct CharacterHandlerCxLikeCpp<'a> {
     pub(crate) hub: HubMut<'a>,
     pub(crate) inventory: &'a mut InventoryState,
     pub(crate) world_entities: &'a WorldEntitiesState,
+    pub(crate) social_persistence: Option<Arc<dyn wow_persistence::SocialPersistencePortLikeCpp>>,
 }
 
 impl<'a> CharacterHandlerCxLikeCpp<'a> {
@@ -201,7 +202,17 @@ impl<'a> CharacterHandlerCxLikeCpp<'a> {
             hub,
             inventory,
             world_entities,
+            social_persistence: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_social_persistence_port_like_cpp(
+        mut self,
+        social_persistence: Option<Arc<dyn wow_persistence::SocialPersistencePortLikeCpp>>,
+    ) -> Self {
+        self.social_persistence = social_persistence;
+        self
     }
 
     pub(crate) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {

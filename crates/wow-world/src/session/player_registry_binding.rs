@@ -71,7 +71,19 @@ impl WorldSession {
         identity.native_sex = native_gender;
         identity.declined_names = declined_names;
         identity.cannot_earn_achievements = self.core.account_state.cannot_earn_achievements;
-        identity.timezone_offset_minutes = self.core.account_state.timezone_offset_minutes; identity.can_be_game_master = self.core.security > 0; identity.can_join_dungeon_finder = self.core.account_state.can_join_dungeon_finder_permission.unwrap_or(true);
+        identity.timezone_offset_minutes = self.core.account_state.timezone_offset_minutes;
+        identity.can_be_game_master = self.core.security > 0;
+        identity.can_join_dungeon_finder = self
+            .core
+            .account_state
+            .can_join_dungeon_finder_permission
+            .unwrap_or(true);
+        identity.security = self.core.security;
+        let hub_ref = crate::session::hub_ref(self);
+        identity.can_see_all_sec_levels_in_who =
+            hub_ref.has_rbac_permission_like_cpp(wow_data::RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
+        identity.can_two_side_who_list =
+            hub_ref.has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_WHO_LIST);
         reg.register_or_replace(
             guid,
             PlayerSessionRegistrationLikeCpp {

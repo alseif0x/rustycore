@@ -15,6 +15,7 @@ mod chat_handlers;
 mod contracts;
 mod duel;
 mod duel_publication;
+pub mod friend_broadcast;
 mod gm_weather_command;
 mod group;
 pub mod group_fanout;
@@ -96,6 +97,13 @@ pub use calendar_handlers::{
     CalendarHandlerCxLikeCpp, CalendarHandlerHostLikeCpp, register_calendar_handlers_like_cpp,
 };
 pub use calendar_persistence::hydrate_calendar_registry_from_snapshot_like_cpp;
+pub use friend_broadcast::{
+    DEFAULT_GM_LEVEL_IN_WHO_LIST_LIKE_CPP, FRIEND_STATUS_AFK_LIKE_CPP, FRIEND_STATUS_DND_LIKE_CPP,
+    FRIEND_STATUS_OFFLINE_LIKE_CPP, FRIEND_STATUS_ONLINE_LIKE_CPP, FRIEND_STATUS_RAF_LIKE_CPP,
+    FriendBroadcastSubjectLikeCpp, broadcast_friend_status_like_cpp,
+    compute_friend_online_status_like_cpp, is_visible_globally_for_like_cpp,
+    wow_account_guid_like_cpp,
+};
 pub use gm_weather_command::execute_gm_wchange_args_like_cpp;
 pub use wow_chat::command_parser;
 pub use chat_handlers::{

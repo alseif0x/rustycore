@@ -199,6 +199,7 @@ async fn contact_list_uses_the_sqlx_free_port_and_projects_loaded_rows() {
     let port = recording_port(
         SocialContactListLoadOutcomeLikeCpp::Loaded(vec![SocialContactLoadRowLikeCpp {
             friend_guid: 77,
+            account_id: 0,
             type_flags: 1,
             note: "raid".into(),
             class_id: 8,

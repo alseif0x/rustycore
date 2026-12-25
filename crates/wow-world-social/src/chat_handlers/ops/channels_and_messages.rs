@@ -407,6 +407,10 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             return;
         }
 
+        if opcode == Some(ClientOpcodes::ChatChannelInvite) {
+            self.handle_chat_channel_invite_like_cpp(request.channel_name, request.name);
+            return;
+        }
         let action = match opcode {
             Some(ClientOpcodes::ChatChannelModerator) => ChannelPlayerActionLikeCpp::SetModerator,
             Some(ClientOpcodes::ChatChannelUnmoderator) => {

@@ -12,6 +12,9 @@
 use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
+use wow_data::{
+    RBAC_PERM_OPCODE_WHOIS, RBAC_PERM_TWO_SIDE_WHO_LIST, RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
+};
 use wow_packet::packets::query::PlayerGuidLookupData;
 use wow_packet::packets::who::{WhoEntry, WhoIsRequest, WhoIsResponse, WhoRequestPkt, WhoResponsePkt};
 use wow_packet::{ClientPacket, WorldPacket};
@@ -19,6 +22,9 @@ use wow_world_core::session::directory::{
     OnlineWhoPlayerSnapshotLikeCpp, online_who_players_from_core_like_cpp,
 };
 
+use crate::friend_broadcast::{
+    DEFAULT_GM_LEVEL_IN_WHO_LIST_LIKE_CPP, is_visible_globally_for_like_cpp,
+};
 use crate::guild_handlers::GuildHandlerCxLikeCpp;
 
 const MAX_WHO_AREAS_LIKE_CPP: usize = 10;
@@ -57,6 +63,34 @@ pub fn filter_who_players_like_cpp(
     guild_lookup: impl Fn(ObjectGuid) -> Option<(ObjectGuid, String)>,
     virtual_realm_address: u32,
 ) -> Vec<WhoEntry> {
+    filter_who_players_with_rbac_like_cpp(
+        requester_guid,
+        requester_team,
+        u8::from(requester_is_gm),
+        requester_is_gm,
+        requester_is_gm,
+        pkt,
+        online,
+        guild_lookup,
+        virtual_realm_address,
+    )
+}
+
+/// Exact RBAC-aware port of `WorldSession::HandleWhoOpcode` (`MiscHandler.cpp:147-155`),
+/// separating `RBAC_PERM_TWO_SIDE_WHO_LIST` (`28`), `RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS` (`35`),
+/// and `Player::IsVisibleGloballyFor`.
+#[allow(clippy::too_many_arguments)]
+pub fn filter_who_players_with_rbac_like_cpp(
+    requester_guid: ObjectGuid,
+    requester_team: u8,
+    requester_security: u8,
+    can_two_side_who_list: bool,
+    can_see_all_sec_levels: bool,
+    pkt: &WhoRequestPkt,
+    online: &[OnlineWhoPlayerSnapshotLikeCpp],
+    guild_lookup: impl Fn(ObjectGuid) -> Option<(ObjectGuid, String)>,
+    virtual_realm_address: u32,
+) -> Vec<WhoEntry> {
     if pkt.areas.len() > MAX_WHO_AREAS_LIKE_CPP || pkt.request.words.len() > MAX_WHO_WORDS_LIKE_CPP
     {
         return Vec::new();
@@ -82,12 +116,23 @@ pub fn filter_who_players_like_cpp(
         if !player.is_in_world {
             continue;
         }
-        // C++ `RBAC_PERM_TWO_SIDE_WHO_LIST`: non-GMs only see their own faction.
-        if !requester_is_gm && race_team_id(player.race) != requester_team {
+        // C++ `MiscHandler.cpp:148`: `RBAC_PERM_TWO_SIDE_WHO_LIST`.
+        if !can_two_side_who_list && race_team_id(player.race) != requester_team {
             continue;
         }
-        // Non-GMs do not see GMs other than themselves.
-        if !requester_is_gm && player.is_gm && player.guid != requester_guid {
+        // C++ `MiscHandler.cpp:152`: `RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS` + `IsVisibleGloballyFor`.
+        let target_is_staff =
+            player.security > DEFAULT_GM_LEVEL_IN_WHO_LIST_LIKE_CPP || player.is_gm;
+        if !can_see_all_sec_levels && target_is_staff && player.guid != requester_guid {
+            continue;
+        }
+        if !is_visible_globally_for_like_cpp(
+            player.guid,
+            player.is_gm_visible,
+            player.security,
+            requester_guid,
+            requester_security,
+        ) {
             continue;
         }
         if player.level < min_level || player.level > max_level {
@@ -187,19 +232,25 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
         let Some(requester_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let requester_is_gm = self.hub.shared().core.security > 0;
-        let realm_id = self.hub.shared().core.realm_id;
-        let vrealm = self.hub.shared().core.virtual_realm_address();
-        let online = online_who_players_from_core_like_cpp(self.hub.shared().core);
+        let shared = self.hub.shared();
+        let requester_security = shared.core.security;
+        let can_two_side_who = shared.has_rbac_permission_like_cpp(RBAC_PERM_TWO_SIDE_WHO_LIST);
+        let can_see_all_sec =
+            shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
+        let realm_id = shared.core.realm_id;
+        let vrealm = shared.core.virtual_realm_address();
+        let online = online_who_players_from_core_like_cpp(shared.core);
         let requester_team = online
             .iter()
             .find(|p| p.guid == requester_guid)
             .map_or(0, |p| race_team_id(p.race));
-        let guild_reg = self.hub.shared().core.directory.guild_registry.clone();
-        let entries = filter_who_players_like_cpp(
+        let guild_reg = shared.core.directory.guild_registry.clone();
+        let entries = filter_who_players_with_rbac_like_cpp(
             requester_guid,
             requester_team,
-            requester_is_gm,
+            requester_security,
+            can_two_side_who,
+            can_see_all_sec,
             &req,
             &online,
             |guid| {
@@ -227,8 +278,13 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
                 return;
             }
         };
-        // C++ `RBAC_PERM_OPCODE_WHOIS`: GM-only command.
-        if self.hub.shared().core.security == 0 || req.char_name.is_empty() {
+        // C++ `RBAC_PERM_OPCODE_WHOIS` (`43`, `MiscHandler.cpp:810`).
+        if !self
+            .hub
+            .shared()
+            .has_rbac_permission_like_cpp(RBAC_PERM_OPCODE_WHOIS)
+            || req.char_name.is_empty()
+        {
             return;
         }
         let online = online_who_players_from_core_like_cpp(self.hub.shared().core);
@@ -256,6 +312,7 @@ mod tests {
             guid: ObjectGuid::create_player(0, low),
             account_id: low as u32,
             battlenet_account_id: 0,
+            recruiter_id: 0,
             name: name.into(),
             locale: "enUS".into(),
             race,
@@ -267,6 +324,12 @@ mod tests {
             zone_id,
             position: wow_core::Position::default(),
             is_gm,
+            is_gm_visible: true,
+            security: u8::from(is_gm),
+            can_see_all_sec_levels_in_who: is_gm,
+            can_two_side_who_list: is_gm,
+            is_afk: false,
+            is_dnd: false,
             is_in_world: true,
         }
     }

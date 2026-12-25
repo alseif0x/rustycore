@@ -149,7 +149,10 @@ impl<'a> TradeHandlerCxLikeCpp<'a> {
         policy: crate::TradePolicyLikeCpp,
         logging_out: bool,
     ) -> Self {
-        let two_side_permission = self.hub.shared().player_is_game_master_like_cpp() == Some(true);
+        let two_side_permission = self
+            .hub
+            .shared()
+            .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_ALLOW_TWO_SIDE_TRADE);
         self.initiate = crate::InitiateTradeContextLikeCpp {
             policy,
             logging_out,

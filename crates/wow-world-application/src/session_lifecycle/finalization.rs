@@ -312,6 +312,26 @@ async fn execute_finalization_step_with_catalogs<H: SessionLifecycleHostLikeCpp>
             if let Some(outcome) = super::cleanup::recovery_retirement_outcome(host) {
                 return outcome;
             }
+            // C++ `WorldSession.cpp:651`: `sSocialMgr->SendFriendStatus(_player, FRIEND_OFFLINE, _player->GetGUID(), true)`
+            // runs strictly before unregistering from the directory and before `OnPlayerLogout`.
+            let social_port = {
+                let (state, _) = host.split_lifecycle_ref();
+                state.social_persistence_port_like_cpp()
+            };
+            if let Some(port) = social_port
+                && let Some(subject) =
+                    wow_world_social::FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(
+                        host.core(),
+                    )
+            {
+                let _ = wow_world_social::broadcast_friend_status_like_cpp(
+                    host.core(),
+                    port.as_ref(),
+                    subject,
+                    wow_packet::packets::social::FriendsResult::Offline,
+                )
+                .await;
+            }
             {
                 let (state, hub) = host.split_lifecycle_ref();
                 state.unregister_from_player_registry(hub)

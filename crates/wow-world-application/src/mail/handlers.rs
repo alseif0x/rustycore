@@ -358,7 +358,11 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             return;
         };
 
-        if !sender_is_gm
+        let can_two_side_mail = self
+            .hub
+            .shared()
+            .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_MAIL);
+        if !can_two_side_mail
             && race_is_alliance_like_cpp(sender_race) != race_is_alliance_like_cpp(receiver_race)
         {
             self.send_mail_result_like_cpp(

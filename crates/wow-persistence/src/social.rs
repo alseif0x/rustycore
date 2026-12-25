@@ -15,6 +15,7 @@ pub enum SocialRelationshipKindLikeCpp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SocialContactLoadRowLikeCpp {
     pub friend_guid: i64,
+    pub account_id: u32,
     pub type_flags: u32,
     pub note: String,
     pub class_id: u32,
@@ -33,6 +34,7 @@ pub enum SocialContactListLoadOutcomeLikeCpp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SocialAddCandidateLikeCpp {
     pub guid: i64,
+    pub account_id: u32,
     pub race: u8,
     pub class_id: u32,
     pub level: i32,
@@ -121,4 +123,15 @@ pub trait SocialPersistencePortLikeCpp: Send + Sync {
         target_guid: i64,
         note: String,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp>;
+
+    /// C++ `CHAR_SEL_CHAR_SOCIAL` / `SocialMgr::BroadcastToFriendListers`:
+    /// return character GUID counters whose `character_social` table lists
+    /// `friend_guid` (restricted to `(flags & 1) <> 0` when `friends_only` is true).
+    fn load_friend_lister_guids_like_cpp<'a>(
+        &'a self,
+        _friend_guid: i64,
+        _friends_only: bool,
+    ) -> PersistenceFutureLikeCpp<'a, Vec<i64>> {
+        Box::pin(async { Vec::new() })
+    }
 }

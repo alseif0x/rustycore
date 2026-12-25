@@ -1041,30 +1041,13 @@ pub async fn handle_continue_player_login_with_catalogs_like_cpp<H: ContinueLogi
         let _ = host.sync_player_spell_hit_aura_authority_to_canonical_like_cpp();
     }
 
-    // Mark online in DB. This remains best-effort at the existing Rust
-    // sequencing point; #432 changes ownership, not login timing.
-    let _ = player_lifecycle_port
-        .mark_player_online_like_cpp(wow_persistence::PlayerOnlineMarkRequestLikeCpp {
-            player_guid: guid.counter() as u32,
-        })
-        .await;
-
-    // C++ `sScriptMgr->OnPlayerLogin(pCurrChar, firstLogin)`
-    // (TrinityCore `CharacterHandler.cpp:1390`; AzerothCore
-    // `CharacterHandler.cpp:1136`, `PlayerScript.h:332`), after the completed
-    // login and the login criteria update. Trusted linked modules observe here
-    // through the host's hook port (#1445). With no interested module nothing
-    // is read; otherwise the event's split borrow ends before the call, and no
-    // map guard or await is in scope.
-    if host.player_login_hook_wanted_like_cpp() {
-        let login_hook_event = {
-            let (_, hub) = host.split_lifecycle_ref();
-            PlayerLoginHookEventLikeCpp::from_hub_like_cpp(hub, first_login)
-        };
-        if let Some(event) = login_hook_event {
-            host.player_login_hook_like_cpp(&event);
-        }
-    }
+    super::social_broadcast::complete_login_online_broadcast_and_hook_like_cpp(
+        host,
+        &player_lifecycle_port,
+        guid,
+        first_login,
+    )
+    .await;
 }
 
 fn login_death_state(saved_health: Option<u32>, ghost_flag: bool) -> wow_constants::DeathState {
