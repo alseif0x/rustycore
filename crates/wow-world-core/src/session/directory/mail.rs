@@ -37,12 +37,13 @@ pub struct OnlineGuildTargetLikeCpp {
     pub registration: PlayerRegistration,
 }
 
-/// Owned projection for an online player returned to `/who`, `/whois`, and PvP log/AFK handlers.
+/// Owned projection for an online player returned to `/who`, `/whois`, friend broadcasts, and PvP log/AFK handlers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OnlineWhoPlayerSnapshotLikeCpp {
     pub guid: ObjectGuid,
     pub account_id: u32,
     pub battlenet_account_id: u32,
+    pub recruiter_id: u32,
     pub name: String,
     pub locale: String,
     pub race: u8,
@@ -54,7 +55,36 @@ pub struct OnlineWhoPlayerSnapshotLikeCpp {
     pub zone_id: u32,
     pub position: Position,
     pub is_gm: bool,
+    pub is_gm_visible: bool,
+    pub security: u8,
+    pub can_see_all_sec_levels_in_who: bool,
+    pub can_two_side_who_list: bool,
+    pub is_afk: bool,
+    pub is_dnd: bool,
     pub is_in_world: bool,
+}
+
+fn live_account_has_rbac_permission_like_cpp(
+    account_id: u32,
+    security: u8,
+    fallback: bool,
+    permission_id: u32,
+) -> bool {
+    if let Some(perms) =
+        wow_data::RbacAccountPermissionsLikeCpp::account_live_permissions_like_cpp(account_id)
+    {
+        return perms.has_permission_like_cpp(permission_id);
+    }
+    if security > 0 {
+        let catalog = wow_data::RbacCatalogLikeCpp::global_live_catalog_like_cpp();
+        return wow_data::RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(
+            security,
+            &[],
+            catalog.as_ref(),
+        )
+        .has_permission_like_cpp(permission_id);
+    }
+    fallback
 }
 
 impl PlayerRegistry {
@@ -114,7 +144,7 @@ impl PlayerRegistry {
         }
     }
 
-    /// Snapshot all currently online players for `/who`, `/whois`, and PvP log/AFK queries.
+    /// Snapshot all currently online players for `/who`, `/whois`, friend broadcasts, and PvP log/AFK queries.
     #[must_use]
     pub fn online_who_players_like_cpp(&self) -> Vec<OnlineWhoPlayerSnapshotLikeCpp> {
         let raw: Vec<_> = self
@@ -125,6 +155,7 @@ impl PlayerRegistry {
                     *entry.key(),
                     entry.identity.account_id,
                     entry.identity.battlenet_account_id,
+                    entry.identity.recruiter_id,
                     entry.identity.player_name.clone(),
                     entry.identity.locale.clone(),
                     entry.identity.race,
@@ -135,6 +166,9 @@ impl PlayerRegistry {
                     entry.placement.instance_id,
                     entry.placement.position,
                     entry.placement.is_in_world,
+                    entry.identity.security,
+                    entry.identity.can_see_all_sec_levels_in_who,
+                    entry.identity.can_two_side_who_list,
                 )
             })
             .collect();
@@ -144,6 +178,7 @@ impl PlayerRegistry {
                     guid,
                     account_id,
                     battlenet_account_id,
+                    recruiter_id,
                     name,
                     locale,
                     race,
@@ -154,19 +189,38 @@ impl PlayerRegistry {
                     instance_id,
                     position,
                     is_in_world,
+                    security,
+                    fallback_see_all_sec,
+                    fallback_two_side_who,
                 )| {
-                    let (zone_id, is_gm) = self
+                    let (zone_id, is_gm, is_gm_visible, is_afk, is_dnd) = self
                         .canonical_at(guid, map_id, instance_id, |player| {
                             (
                                 player.gameplay_state().world_local.zone_id_like_cpp(),
                                 player.is_game_master_like_cpp(),
+                                player.gameplay_state().gm_cheats.gm_visible,
+                                player.has_player_flag(crate::session::PLAYER_FLAGS_AFK_LIKE_CPP),
+                                player.has_player_flag(crate::session::PLAYER_FLAGS_DND_LIKE_CPP),
                             )
                         })
-                        .unwrap_or((0, false));
+                        .unwrap_or((0, false, true, false, false));
+                    let can_see_all_sec_levels_in_who = live_account_has_rbac_permission_like_cpp(
+                        account_id,
+                        security,
+                        fallback_see_all_sec,
+                        wow_data::RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
+                    );
+                    let can_two_side_who_list = live_account_has_rbac_permission_like_cpp(
+                        account_id,
+                        security,
+                        fallback_two_side_who,
+                        wow_data::RBAC_PERM_TWO_SIDE_WHO_LIST,
+                    );
                     OnlineWhoPlayerSnapshotLikeCpp {
                         guid,
                         account_id,
                         battlenet_account_id,
+                        recruiter_id,
                         name,
                         locale,
                         race,
@@ -178,6 +232,12 @@ impl PlayerRegistry {
                         zone_id,
                         position,
                         is_gm,
+                        is_gm_visible,
+                        security,
+                        can_see_all_sec_levels_in_who,
+                        can_two_side_who_list,
+                        is_afk,
+                        is_dnd,
                         is_in_world,
                     }
                 },

@@ -35,13 +35,19 @@ use wow_persistence::{
     SocialContactListLoadOutcomeLikeCpp, SocialPersistencePortLikeCpp,
     SocialRelationshipKindLikeCpp,
 };
+use wow_data::{
+    RBAC_PERM_ALLOW_GM_FRIEND, RBAC_PERM_TWO_SIDE_ADD_FRIEND, RBAC_PERM_TWO_SIDE_WHO_LIST,
+    RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
+};
+use wow_world_core::session::directory::online_who_players_from_core_like_cpp;
 use wow_world_core::session::state::hub_support::player_team_for_race_cpp;
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
-const FRIEND_STATUS_OFFLINE_LIKE_CPP: u8 = 0x00;
-const FRIEND_STATUS_ONLINE_LIKE_CPP: u8 = 0x01;
-const FRIEND_STATUS_AFK_LIKE_CPP: u8 = 0x02;
-const FRIEND_STATUS_DND_LIKE_CPP: u8 = 0x04;
+use crate::friend_broadcast::{
+    FRIEND_STATUS_AFK_LIKE_CPP, FRIEND_STATUS_DND_LIKE_CPP, FRIEND_STATUS_OFFLINE_LIKE_CPP,
+    FRIEND_STATUS_ONLINE_LIKE_CPP, compute_friend_online_status_like_cpp,
+    wow_account_guid_like_cpp,
+};
 
 pub fn normalize_player_name_like_cpp(name: &str) -> Option<String> {
     let mut lowered = String::new();
@@ -94,6 +100,59 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             .unwrap_or(FRIEND_STATUS_OFFLINE_LIKE_CPP)
     }
 
+    /// Resolve `SocialMgr::GetFriendInfo` (`SocialMgr.cpp:200-247`) for `guid`:
+    /// returns `(status, area_id, level, class_id)` where `area_id/level/class_id` are
+    /// live online values if visible online, or `(0, 0, 0, 0)` when offline/hidden.
+    fn resolve_friend_info_like_cpp(&self, guid: ObjectGuid) -> (u8, u32, u32, u32) {
+        if self.friend_status_for_guid_like_cpp(guid) == FRIEND_STATUS_OFFLINE_LIKE_CPP {
+            return (FRIEND_STATUS_OFFLINE_LIKE_CPP, 0, 0, 0);
+        }
+        let shared = self.hub.shared();
+        let Some(viewer_guid) = shared.core.player_guid() else {
+            return (FRIEND_STATUS_OFFLINE_LIKE_CPP, 0, 0, 0);
+        };
+        let viewer_account_id = shared.core.account_id;
+        let viewer_recruiter_id = shared.core.account_state.recruiter_id_like_cpp;
+        let viewer_race = shared.player_race_like_cpp();
+        let viewer_security = shared.core.security;
+        let can_see_all_sec =
+            shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
+        let can_two_side_who = shared.has_rbac_permission_like_cpp(RBAC_PERM_TWO_SIDE_WHO_LIST);
+        online_who_players_from_core_like_cpp(shared.core)
+            .into_iter()
+            .find(|p| p.guid == guid)
+            .map(|recipient| {
+                let status = compute_friend_online_status_like_cpp(
+                    recipient.guid,
+                    recipient.account_id,
+                    recipient.recruiter_id,
+                    recipient.race,
+                    recipient.security,
+                    recipient.is_gm_visible,
+                    recipient.is_afk,
+                    recipient.is_dnd,
+                    viewer_guid,
+                    viewer_account_id,
+                    viewer_recruiter_id,
+                    viewer_race,
+                    viewer_security,
+                    can_see_all_sec,
+                    can_two_side_who,
+                );
+                if status == FRIEND_STATUS_OFFLINE_LIKE_CPP {
+                    (FRIEND_STATUS_OFFLINE_LIKE_CPP, 0, 0, 0)
+                } else {
+                    (
+                        status,
+                        recipient.zone_id,
+                        u32::from(recipient.level),
+                        u32::from(recipient.class),
+                    )
+                }
+            })
+            .unwrap_or((FRIEND_STATUS_OFFLINE_LIKE_CPP, 0, 0, 0))
+    }
+
     pub async fn send_contact_list_like_cpp(&mut self, flags: u32) {
         let my_guid = match self.hub.shared().core.player_guid() {
             Some(g) => g,
@@ -130,19 +189,25 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
 
         for row in rows {
             let friend_guid = ObjectGuid::create_player(0, row.friend_guid);
-            let friend_status = self.friend_status_for_guid_like_cpp(friend_guid);
+            let (friend_status, live_area, live_level, live_class) =
+                self.resolve_friend_info_like_cpp(friend_guid);
+            let (area_id, level, class_id) = if friend_status != FRIEND_STATUS_OFFLINE_LIKE_CPP {
+                (live_area, live_level, live_class)
+            } else {
+                (0, 0, 0)
+            };
 
             contacts.push(ContactInfo {
                 guid: friend_guid,
-                wow_account_guid: ObjectGuid::EMPTY,
+                wow_account_guid: wow_account_guid_like_cpp(row.account_id),
                 virtual_realm_address: vra,
                 native_realm_address: vra,
                 type_flags: row.type_flags,
                 note: row.note,
                 status: friend_status,
-                area_id: row.zone_id,
-                level: row.level,
-                class_id: row.class_id,
+                area_id,
+                level,
+                class_id,
                 is_mobile: false,
             });
         }
@@ -197,18 +262,19 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         let vra = self.hub.shared().core.virtual_realm_address();
 
         macro_rules! send_status {
-            ($result:expr, $guid:expr) => {
-                self.publication_like_cpp().send_packet(&FriendStatusPkt {
-                    result: $result,
-                    guid: $guid,
-                    account_guid: ObjectGuid::EMPTY,
-                    virtual_realm_address: vra,
-                    status: 0,
-                    area_id: 0,
-                    level: 0,
-                    class_id: 0,
-                    notes: String::new(),
-                });
+            ($result:expr, $guid:expr, $account_guid:expr) => {
+                self.publication_like_cpp()
+                    .send_packet_realm(&FriendStatusPkt {
+                        result: $result,
+                        guid: $guid,
+                        account_guid: $account_guid,
+                        virtual_realm_address: vra,
+                        status: 0,
+                        area_id: 0,
+                        level: 0,
+                        class_id: 0,
+                        notes: String::new(),
+                    });
             };
         }
 
@@ -218,7 +284,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         {
             SocialAddCandidateLoadOutcomeLikeCpp::Found(candidate) => candidate,
             SocialAddCandidateLoadOutcomeLikeCpp::NotFound => {
-                send_status!(FriendsResult::NotFound, ObjectGuid::EMPTY);
+                send_status!(FriendsResult::NotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
                 return;
             }
             SocialAddCandidateLoadOutcomeLikeCpp::Failed { reason } => {
@@ -227,21 +293,39 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         };
         let friend_guid = ObjectGuid::create_player(0, candidate.guid);
+        let friend_account_guid = wow_account_guid_like_cpp(candidate.account_id);
 
-        // Can't add yourself
-        if friend_guid == my_guid {
-            send_status!(FriendsResult::Self_, friend_guid);
+        // C++ `SocialHandler.cpp:87-104`: non-GM cannot friend a GM account unless
+        // `RBAC_PERM_ALLOW_GM_FRIEND` (`40`) is granted.
+        if !self
+            .hub
+            .shared()
+            .has_rbac_permission_like_cpp(RBAC_PERM_ALLOW_GM_FRIEND)
+            && online_who_players_from_core_like_cpp(self.hub.shared().core)
+                .into_iter()
+                .any(|r| r.guid == friend_guid && r.security > 0)
+        {
+            send_status!(FriendsResult::NotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
             return;
         }
 
-        // C++: WorldSession::HandleAddFriendOpcode rejects enemy-faction
-        // contacts unless RBAC_PERM_TWO_SIDE_ADD_FRIEND is present. RustyCore
-        // does not yet have AccountMgr/RBAC runtime, so normal-player behavior
-        // is represented conservatively and the GM bypass remains a tracked gap.
+        // Can't add yourself
+        if friend_guid == my_guid {
+            send_status!(FriendsResult::Self_, friend_guid, friend_account_guid);
+            return;
+        }
+
+        // C++ `SocialHandler.cpp:67`: reject enemy-faction contacts unless
+        // `RBAC_PERM_TWO_SIDE_ADD_FRIEND` (`29`) is granted.
         let player_team = player_team_for_race_cpp(self.hub.shared().player_race_like_cpp());
         let friend_team = player_team_for_race_cpp(candidate.race);
-        if player_team != friend_team {
-            send_status!(FriendsResult::Enemy, friend_guid);
+        if player_team != friend_team
+            && !self
+                .hub
+                .shared()
+                .has_rbac_permission_like_cpp(RBAC_PERM_TWO_SIDE_ADD_FRIEND)
+        {
+            send_status!(FriendsResult::Enemy, friend_guid, friend_account_guid);
             return;
         }
 
@@ -253,11 +337,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             )
             .await;
         if relationship.already_present {
-            send_status!(FriendsResult::Already, friend_guid);
+            send_status!(FriendsResult::Already, friend_guid, friend_account_guid);
             return;
         }
         if relationship.relationship_count >= 50 {
-            send_status!(FriendsResult::ListFull, friend_guid);
+            send_status!(FriendsResult::ListFull, friend_guid, friend_account_guid);
             return;
         }
 
@@ -280,8 +364,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         }
 
-        // Is friend online? Check player registry.
-        let friend_status = self.friend_status_for_guid_like_cpp(friend_guid);
+        // C++ `SocialHandler.cpp:73-77` & `SocialMgr::GetFriendInfo`: online status
+        // respects `IsVisibleGloballyFor`, `RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS`, and
+        // `RBAC_PERM_TWO_SIDE_WHO_LIST`.
+        let (friend_status, live_area, live_level, live_class) =
+            self.resolve_friend_info_like_cpp(friend_guid);
         let is_online = friend_status != FRIEND_STATUS_OFFLINE_LIKE_CPP;
 
         let result = if is_online {
@@ -293,15 +380,15 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         let p = FriendStatusPkt {
             result,
             guid: friend_guid,
-            account_guid: ObjectGuid::EMPTY,
+            account_guid: friend_account_guid,
             virtual_realm_address: vra,
             status: friend_status,
-            area_id: candidate.zone_id,
-            level: candidate.level,
-            class_id: candidate.class_id,
+            area_id: if is_online { live_area as i32 } else { 0 },
+            level: if is_online { live_level as i32 } else { 0 },
+            class_id: if is_online { live_class } else { 0 },
             notes: notes.clone(),
         };
-        self.publication_like_cpp().send_packet(&p);
+        self.publication_like_cpp().send_packet_realm(&p);
         info!(
             "Player {:?} added friend {:?} ({})",
             my_guid, friend_guid, name
@@ -328,18 +415,19 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
 
         let vra = self.hub.shared().core.virtual_realm_address();
         macro_rules! send_status {
-            ($result:expr, $guid:expr) => {
-                self.publication_like_cpp().send_packet(&FriendStatusPkt {
-                    result: $result,
-                    guid: $guid,
-                    account_guid: ObjectGuid::EMPTY,
-                    virtual_realm_address: vra,
-                    status: 0,
-                    area_id: 0,
-                    level: 0,
-                    class_id: 0,
-                    notes: String::new(),
-                });
+            ($result:expr, $guid:expr, $account_guid:expr) => {
+                self.publication_like_cpp()
+                    .send_packet_realm(&FriendStatusPkt {
+                        result: $result,
+                        guid: $guid,
+                        account_guid: $account_guid,
+                        virtual_realm_address: vra,
+                        status: 0,
+                        area_id: 0,
+                        level: 0,
+                        class_id: 0,
+                        notes: String::new(),
+                    });
             };
         }
 
@@ -353,7 +441,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
         {
             SocialAddCandidateLoadOutcomeLikeCpp::Found(candidate) => candidate,
             SocialAddCandidateLoadOutcomeLikeCpp::NotFound => {
-                send_status!(FriendsResult::IgnoreNotFound, ObjectGuid::EMPTY);
+                send_status!(FriendsResult::IgnoreNotFound, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
                 return;
             }
             SocialAddCandidateLoadOutcomeLikeCpp::Failed { reason } => {
@@ -362,9 +450,10 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         };
         let ignore_guid = ObjectGuid::create_player(0, candidate.guid);
+        let ignore_account_guid = wow_account_guid_like_cpp(candidate.account_id);
 
         if ignore_guid == my_guid {
-            send_status!(FriendsResult::IgnoreSelf, ignore_guid);
+            send_status!(FriendsResult::IgnoreSelf, ignore_guid, ignore_account_guid);
             return;
         }
 
@@ -376,11 +465,11 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             )
             .await;
         if relationship.already_present {
-            send_status!(FriendsResult::IgnoreAlready, ignore_guid);
+            send_status!(FriendsResult::IgnoreAlready, ignore_guid, ignore_account_guid);
             return;
         }
         if relationship.relationship_count >= 50 {
-            send_status!(FriendsResult::IgnoreFull, ignore_guid);
+            send_status!(FriendsResult::IgnoreFull, ignore_guid, ignore_account_guid);
             return;
         }
         match port
@@ -400,7 +489,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         }
 
-        send_status!(FriendsResult::IgnoreAdded, ignore_guid);
+        send_status!(FriendsResult::IgnoreAdded, ignore_guid, ignore_account_guid);
         info!("Player {:?} ignored {:?} ({})", my_guid, ignore_guid, name);
     }
 
@@ -454,7 +543,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             class_id: 0,
             notes: String::new(),
         };
-        self.publication_like_cpp().send_packet(&p);
+        self.publication_like_cpp().send_packet_realm(&p);
     }
 
     /// Handle CMSG_DEL_IGNORE.
@@ -493,7 +582,7 @@ impl<'a> SocialContactsHandlerCxLikeCpp<'a> {
             }
         }
 
-        self.publication_like_cpp().send_packet(&FriendStatusPkt {
+        self.publication_like_cpp().send_packet_realm(&FriendStatusPkt {
             result: FriendsResult::IgnoreRemoved,
             guid: target_guid,
             account_guid: ObjectGuid::EMPTY,

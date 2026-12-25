@@ -12,12 +12,14 @@ use wow_persistence::{
 
 use crate::CharacterDatabase;
 
-const LOAD_CONTACTS_SQL: &str = "SELECT CAST(cs.friend AS SIGNED), cs.flags, cs.note, c.class, c.level, c.zone \
+const LOAD_CONTACTS_SQL: &str = "SELECT CAST(cs.friend AS SIGNED), c.account, cs.flags, cs.note, c.class, c.level, c.zone \
      FROM character_social cs \
      JOIN characters c ON c.guid = cs.friend \
      WHERE cs.guid = ? AND (cs.flags & ?) <> 0";
 const LOAD_FRIEND_SQL: &str = "SELECT CAST(guid AS SIGNED), account, race, class, level, zone FROM characters WHERE name = ? LIMIT 1";
-const LOAD_IGNORE_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM characters WHERE name = ? LIMIT 1";
+const LOAD_IGNORE_SQL: &str = "SELECT CAST(guid AS SIGNED), account FROM characters WHERE name = ? LIMIT 1";
+const LOAD_FRIEND_LISTERS_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ? AND (flags & 1) <> 0";
+const LOAD_ALL_SOCIAL_LISTERS_SQL: &str = "SELECT CAST(guid AS SIGNED) FROM character_social WHERE friend = ?";
 const SOCIAL_FLAG_FRIEND_LIKE_CPP: u32 = 0x01;
 const SOCIAL_FLAG_IGNORED_LIKE_CPP: u32 = 0x02;
 const PARTY_INVITE_IGNORE_SQL: &str = "SELECT COUNT(*) \
@@ -206,11 +208,12 @@ impl SocialPersistencePortLikeCpp for MariaDbSocialPersistenceAdapterLikeCpp {
                 rows.into_iter()
                     .map(|row| SocialContactLoadRowLikeCpp {
                         friend_guid: row.try_get(0).unwrap_or(0),
-                        type_flags: row.try_get::<u8, _>(1).unwrap_or(0) as u32,
-                        note: row.try_get(2).unwrap_or_default(),
-                        class_id: row.try_get::<u8, _>(3).unwrap_or(0) as u32,
-                        level: row.try_get::<u8, _>(4).unwrap_or(0) as u32,
-                        zone_id: row.try_get::<i32, _>(5).unwrap_or(0) as u32,
+                        account_id: row.try_get::<u32, _>(1).unwrap_or(0),
+                        type_flags: row.try_get::<u8, _>(2).unwrap_or(0) as u32,
+                        note: row.try_get(3).unwrap_or_default(),
+                        class_id: row.try_get::<u8, _>(4).unwrap_or(0) as u32,
+                        level: row.try_get::<u8, _>(5).unwrap_or(0) as u32,
+                        zone_id: row.try_get::<i32, _>(6).unwrap_or(0) as u32,
                     })
                     .collect(),
             )
@@ -248,8 +251,10 @@ impl SocialPersistencePortLikeCpp for MariaDbSocialPersistenceAdapterLikeCpp {
             };
 
             let guid = row.try_get::<i64, _>(0).unwrap_or(0);
+            let account_id = row.try_get::<u32, _>(1).unwrap_or(0);
             SocialAddCandidateLoadOutcomeLikeCpp::Found(SocialAddCandidateLikeCpp {
                 guid,
+                account_id,
                 race: if kind == SocialRelationshipKindLikeCpp::Friend {
                     row.try_get(2).unwrap_or(0)
                 } else {
@@ -425,6 +430,31 @@ impl SocialPersistencePortLikeCpp for MariaDbSocialPersistenceAdapterLikeCpp {
                 Err(error) => PersistenceOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
+            }
+        })
+    }
+
+    fn load_friend_lister_guids_like_cpp<'a>(
+        &'a self,
+        friend_guid: i64,
+        friends_only: bool,
+    ) -> PersistenceFutureLikeCpp<'a, Vec<i64>> {
+        Box::pin(async move {
+            let sql = if friends_only {
+                LOAD_FRIEND_LISTERS_SQL
+            } else {
+                LOAD_ALL_SOCIAL_LISTERS_SQL
+            };
+            match sqlx::query(sql)
+                .bind(friend_guid)
+                .fetch_all(self.character_db.pool())
+                .await
+            {
+                Ok(rows) => rows
+                    .into_iter()
+                    .filter_map(|row| row.try_get::<i64, _>(0).ok())
+                    .collect(),
+                Err(_) => Vec::new(),
             }
         })
     }

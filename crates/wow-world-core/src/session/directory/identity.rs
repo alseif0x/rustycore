@@ -32,6 +32,12 @@ pub struct PlayerDirectoryIdentityLikeCpp {
     /// C++ `WorldSession::HasPermission(RBAC_PERM_JOIN_DUNGEON_FINDER)` (`6`), used by
     /// `LFGMgr::JoinLfg` and `LFGMgr::GetLockedDungeons` (`LFGMgr.cpp:434, 457, 1740`).
     pub can_join_dungeon_finder: bool,
+    /// Account security level (`0 = Player`, `1 = Moderator`, `2 = GM`, `3 = Admin`).
+    pub security: u8,
+    /// Session-scoped fallback for `RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS` (`35`).
+    pub can_see_all_sec_levels_in_who: bool,
+    /// Session-scoped fallback for `RBAC_PERM_TWO_SIDE_WHO_LIST` (`28`).
+    pub can_two_side_who_list: bool,
 }
 
 impl PlayerDirectoryIdentityLikeCpp {
@@ -78,6 +84,9 @@ impl PlayerDirectoryIdentityLikeCpp {
             timezone_offset_minutes: 0,
             can_be_game_master: false,
             can_join_dungeon_finder: true,
+            security: 0,
+            can_see_all_sec_levels_in_who: false,
+            can_two_side_who_list: false,
             account_id,
             battlenet_account_id,
             recruiter_id,

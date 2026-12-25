@@ -78,7 +78,9 @@ pub mod chat_notify {
     pub const PLAYER_NOT_BANNED: u8 = 0x16;
     pub const PLAYER_ALREADY_MEMBER: u8 = 0x17;
     pub const INVITE: u8 = 0x18;
+    pub const INVITE_WRONG_FACTION: u8 = 0x19;
     pub const INVALID_NAME: u8 = 0x1B;
+    pub const PLAYER_INVITED: u8 = 0x1D;
 }
 
 /// One member inside a chat channel (`Channel::PlayerInfo`).

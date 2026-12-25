@@ -8,8 +8,13 @@ use std::sync::Arc;
 
 use tracing::{info, warn};
 use wow_core::ObjectGuid;
+use wow_core::guid::HighGuid;
+use wow_packet::ServerPacket;
 use wow_packet::packets::character::{CharDelete, DeleteChar, response_codes};
-use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
+use wow_packet::packets::social::{FriendStatusPkt, FriendsResult};
+use wow_persistence::{
+    CharacterAdministrationPersistencePortLikeCpp, SocialPersistencePortLikeCpp,
+};
 use wow_social::guild::GuildRegistry;
 use wow_world_instances::{ArenaTeamRegistryLikeCpp, global_arena_team_registry_like_cpp};
 
@@ -55,6 +60,17 @@ impl CharacterHandlerCxLikeCpp<'_> {
         port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
         pkt: CharDelete,
     ) -> CharDeleteStepLikeCpp {
+        let social_port = self.social_persistence.clone();
+        self.handle_char_delete_with_social_port_like_cpp(port, social_port, pkt)
+            .await
+    }
+
+    pub async fn handle_char_delete_with_social_port_like_cpp(
+        &mut self,
+        port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
+        social_port: Option<Arc<dyn SocialPersistencePortLikeCpp>>,
+        pkt: CharDelete,
+    ) -> CharDeleteStepLikeCpp {
         let port = match port {
             Some(port) => port,
             None => {
@@ -92,6 +108,15 @@ impl CharacterHandlerCxLikeCpp<'_> {
         }
 
         let account_id = self.hub.shared().core.account_id;
+        // C++ `Player::DeleteFromDB` (`Player.cpp:3953-3965`): query `CHAR_SEL_CHAR_SOCIAL`
+        // BEFORE the delete transaction removes `character_social` rows, but broadcast
+        // `SMSG_FRIEND_STATUS(FRIEND_REMOVED)` strictly AFTER the delete commits (`Applied`).
+        let friend_lister_counters: Vec<i64> = match social_port.as_ref() {
+            Some(sp) => sp
+                .load_friend_lister_guids_like_cpp(pkt.guid.counter(), false)
+                .await,
+            None => Vec::new(),
+        };
         match port
             .delete_owned_character_like_cpp(pkt.guid.counter() as u64, account_id)
             .await
@@ -102,6 +127,47 @@ impl CharacterHandlerCxLikeCpp<'_> {
                     pkt.guid, account_id
                 );
                 self.hub.remove_legit_character(&pkt.guid);
+                if !friend_lister_counters.is_empty() {
+                    let online =
+                        wow_world_core::session::directory::online_who_players_from_core_like_cpp(
+                            self.hub.shared().core,
+                        );
+                    let targets: Vec<ObjectGuid> = online
+                        .into_iter()
+                        .filter(|p| {
+                            p.guid != pkt.guid
+                                && friend_lister_counters.contains(&p.guid.counter())
+                        })
+                        .map(|p| p.guid)
+                        .collect();
+                    if !targets.is_empty() {
+                        let account_guid = if account_id == 0 {
+                            ObjectGuid::EMPTY
+                        } else {
+                            ObjectGuid::new(
+                                (HighGuid::WowAccount as i64) << 58,
+                                i64::from(account_id),
+                            )
+                        };
+                        let bytes = FriendStatusPkt {
+                            result: FriendsResult::Removed,
+                            guid: pkt.guid,
+                            account_guid,
+                            virtual_realm_address: self.hub.shared().core.virtual_realm_address(),
+                            status: 0,
+                            area_id: 0,
+                            level: 0,
+                            class_id: 0,
+                            notes: String::new(),
+                        }
+                        .to_bytes();
+                        let _ = wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
+                            self.hub.shared().core,
+                            &targets,
+                            &bytes,
+                        );
+                    }
+                }
 
                 // Clean up guild petitions owned by or signed by the deleted character
                 // (`PetitionMgr::RemovePetitionsByOwner` / `RemoveSignaturesBySigner`,

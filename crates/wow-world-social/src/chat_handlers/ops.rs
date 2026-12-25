@@ -619,6 +619,31 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             .and_then(|registry| registry.social_recipient_by_name(&target_name));
 
         if let (Some(registry), Some(target)) = (player_registry, target_info) {
+            if !crate::friend_broadcast::is_visible_globally_for_like_cpp(
+                target.guid,
+                target.is_gm_visible,
+                target.security,
+                sender_guid,
+                self.hub.shared().core.security,
+            ) {
+                self.publication_like_cpp()
+                    .send_packet(&ChatPlayerNotfound { name: target_name });
+                return;
+            }
+            // C++ `ChatHandler.cpp:311-323`: cross-faction whispers require
+            // `RBAC_PERM_TWO_SIDE_INTERACTION_CHAT` (`25`) unless target is an active GM.
+            if !target.is_game_master
+                && player_team_for_race_cpp(self.hub.shared().player_race_like_cpp())
+                    != player_team_for_race_cpp(target.race)
+                && !self
+                    .hub
+                    .shared()
+                    .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHAT)
+            {
+                self.publication_like_cpp()
+                    .send_packet(&ChatPlayerNotfound { name: target_name });
+                return;
+            }
             if self.has_gm_silence_aura_like_cpp() && !target.is_game_master {
                 self.send_gm_silence_notification_like_cpp();
                 return;
@@ -749,6 +774,10 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
 
         if player_team_for_race_cpp(self.hub.shared().player_race_like_cpp())
             != player_team_for_race_cpp(target.race)
+            && !self
+                .hub
+                .shared()
+                .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHAT)
         {
             if notify_missing {
                 self.publication_like_cpp()
@@ -858,5 +887,105 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         }
 
         false
+    }
+
+    /// C++ `Channel::Invite` (`Channel.cpp:795-836`): enforces `IsVisibleGloballyFor` and
+    /// `RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL` (`26`) on cross-faction invites.
+    pub(super) fn handle_chat_channel_invite_like_cpp(
+        &mut self,
+        channel_name: String,
+        target_name: String,
+    ) {
+        use wow_social::channel::chat_notify;
+        let shared = self.hub.shared();
+        let (actor_guid, actor_name) = player_name_and_guid_like_cpp(&shared);
+        let virtual_realm = shared.core.virtual_realm_address();
+        let sender_race = shared.player_race_like_cpp();
+        let sender_security = shared.core.security;
+        let sender_two_side = shared
+            .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL);
+        let core = shared.core;
+
+        let notify = |notify_type: u8, sender: String, sender_guid: ObjectGuid, target_guid: ObjectGuid| {
+            ChannelNotify {
+                notify_type,
+                channel: channel_name.clone(),
+                sender,
+                sender_guid,
+                sender_account_id: ObjectGuid::EMPTY,
+                sender_virtual_realm: virtual_realm,
+                target_guid,
+                target_virtual_realm: if target_guid.is_empty() { 0 } else { virtual_realm },
+                chat_channel_id: 0,
+                old_flags: 0,
+                new_flags: 0,
+            }
+        };
+
+        let target = wow_world_core::session::directory::online_who_players_from_core_like_cpp(core)
+            .into_iter()
+            .find(|p| {
+                p.name.eq_ignore_ascii_case(&target_name)
+                    && crate::friend_broadcast::is_visible_globally_for_like_cpp(
+                        p.guid,
+                        p.is_gm_visible,
+                        p.security,
+                        actor_guid,
+                        sender_security,
+                    )
+            });
+        let Some(target) = target else {
+            self.publication_like_cpp().send_packet(&notify(
+                chat_notify::PLAYER_NOT_FOUND,
+                target_name,
+                ObjectGuid::EMPTY,
+                ObjectGuid::EMPTY,
+            ));
+            return;
+        };
+
+        if player_team_for_race_cpp(sender_race) != player_team_for_race_cpp(target.race) {
+            let target_two_side = wow_data::RbacAccountPermissionsLikeCpp::account_live_permissions_like_cpp(
+                target.account_id,
+            )
+            .map(|p| p.has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL))
+            .unwrap_or_else(|| {
+                let catalog = wow_data::RbacCatalogLikeCpp::global_live_catalog_like_cpp();
+                wow_data::RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(
+                    target.security,
+                    &[],
+                    catalog.as_ref(),
+                )
+                .has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL)
+            });
+            if !sender_two_side || !target_two_side {
+                self.publication_like_cpp().send_packet(&notify(
+                    chat_notify::INVITE_WRONG_FACTION,
+                    String::new(),
+                    ObjectGuid::EMPTY,
+                    ObjectGuid::EMPTY,
+                ));
+                return;
+            }
+        }
+
+        let invite_bytes = notify(
+            chat_notify::INVITE,
+            actor_name,
+            actor_guid,
+            ObjectGuid::EMPTY,
+        )
+        .to_bytes();
+        let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+            core,
+            target.guid,
+            invite_bytes,
+        );
+        self.publication_like_cpp().send_packet(&notify(
+            chat_notify::PLAYER_INVITED,
+            target.name,
+            ObjectGuid::EMPTY,
+            target.guid,
+        ));
     }
 }

@@ -73,6 +73,7 @@ mod identity;
 mod login;
 mod login_hook;
 mod passive_auras;
+mod social_broadcast;
 mod spell_reset;
 
 pub use hydration::{
