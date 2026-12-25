@@ -29,4 +29,5 @@ mod player_registry_tests;
 pub mod runtime_plan;
 pub mod session;
 pub mod session_policy;
+pub mod support_mgr;
 pub mod terrain;

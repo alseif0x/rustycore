@@ -419,7 +419,9 @@ mod session_administration;
 pub use session_administration::{
     PacketSpoofAffectedAccountsLoadOutcomeLikeCpp, PacketSpoofBanPersistencePortLikeCpp,
     PacketSpoofBanTargetLikeCpp, PacketSpoofBanWriteRequestLikeCpp,
+    LoadedSupportTicketsSnapshotLikeCpp, SupportBugOrSuggestionRowLikeCpp,
     SupportBugReportPersistencePortLikeCpp, SupportBugReportWriteRequestLikeCpp,
+    SupportComplaintRowLikeCpp, SupportTicketChatLineRowLikeCpp, SupportTicketKindLikeCpp,
 };
 
 pub use catalogs::{
