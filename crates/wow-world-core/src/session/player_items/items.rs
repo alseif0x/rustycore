@@ -130,4 +130,22 @@ impl crate::session::state::SessionCatalogs {
         )
         .represented_item_fits_spell_requirements(item_id, equipped)
     }
+
+    /// Exact port of `Item::IsFitToSpellRequirements` (`Item.cpp:1064-1096`).
+    pub fn represented_item_fits_enchant_spell_requirements_like_cpp(
+        &self,
+        item_id: u32,
+        equipped: &SpellEquippedItemsEntry,
+        is_enchant_spell: bool,
+    ) -> bool {
+        crate::session::PlayerStatCatalogs::from_session_catalogs(
+            self,
+            wow_data::StatsLimitsLikeCpp::default(),
+        )
+        .represented_item_fits_enchant_spell_requirements_like_cpp(
+            item_id,
+            equipped,
+            is_enchant_spell,
+        )
+    }
 }

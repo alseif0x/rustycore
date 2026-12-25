@@ -273,11 +273,22 @@ pub const TUTORIAL_ACTION_CLEAR_LIKE_CPP: u8 = 1;
 
 pub const TUTORIAL_ACTION_RESET_LIKE_CPP: u8 = 2;
 
-/// Empty packet sent when a fishing bobber is clicked before a fish is hooked.
+/// Empty packet sent when a fishing bobber is clicked before a fish is hooked
+/// (`SMSG_FISH_NOT_HOOKED = 0x26cf`, `CONNECTION_TYPE_REALM`).
 pub struct FishNotHooked;
 
 impl ServerPacket for FishNotHooked {
     const OPCODE: ServerOpcodes = ServerOpcodes::FishNotHooked;
+
+    fn write(&self, _pkt: &mut WorldPacket) {}
+}
+
+/// Empty packet sent when a ready fishing bobber expires before the owner loots it
+/// (`SMSG_FISH_ESCAPED = 0x26d0`, `CONNECTION_TYPE_REALM`, `GameObjectPackets.h:104-110`).
+pub struct FishEscaped;
+
+impl ServerPacket for FishEscaped {
+    const OPCODE: ServerOpcodes = ServerOpcodes::FishEscaped;
 
     fn write(&self, _pkt: &mut WorldPacket) {}
 }

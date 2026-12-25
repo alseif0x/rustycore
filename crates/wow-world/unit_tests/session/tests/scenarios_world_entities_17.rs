@@ -892,12 +892,12 @@ fn gameobject_use_goober_state_branch_matches_cpp_custom_anim_and_go_cast() {
         .represented_gameobject_use_state_like_cpp(gameobject_guid)
         .unwrap();
     assert_eq!(state.go_state, None);
-    let mut expected = (ServerOpcodes::GameObjectCustomAnim as u16)
-        .to_le_bytes()
-        .to_vec();
-    expected.extend_from_slice(&gameobject_guid.to_raw_bytes());
-    expected.extend_from_slice(&123_u32.to_le_bytes());
-    expected.push(0x00);
+    let expected = wow_packet::packets::misc::GameObjectCustomAnim {
+        object_guid: gameobject_guid,
+        custom_anim: 123,
+        play_as_despawn: false,
+    }
+    .to_bytes();
     assert_eq!(send_rx.try_recv().unwrap(), expected);
     let command = match same_command_rx.try_recv() {
         Ok(SessionCommand::SendIfVisibleLikeCpp(command)) => command,

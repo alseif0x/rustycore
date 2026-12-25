@@ -871,18 +871,9 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     })
                     .unwrap_or(0);
                 super::profession_effects::dispatch_profession_effect_like_cpp(
-                    host,
-                    item_guid_generator,
-                    spell_id,
-                    x,
-                    direct_effect_base_points,
-                    direct_effect_misc_value_1,
-                    direct_effect_item_type,
-                    caster_guid,
-                    target_guid,
-                    player_guid,
-                    direct_effect_target_data,
-                    target_data,
+                    host, item_guid_generator, spell_id, x, direct_effect_base_points,
+                    direct_effect_misc_value_1, direct_effect_item_type, metadata.cast_item_entry,
+                    caster_guid, target_guid, player_guid, direct_effect_target_data, target_data,
                 );
             }
             x if super::pet_and_skill_effects::is_pet_or_skill_effect_like_cpp(x) => {

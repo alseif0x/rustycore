@@ -475,6 +475,11 @@ pub fn finish_or_cancel_active_channel_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 
     if let Some(caster_guid) = host.player_guid() {
+        super::fishing_bobber_spawn::cleanup_fishing_bobber_on_channel_finish_like_cpp(
+            host,
+            caster_guid,
+            &channel.channel_objects,
+        );
         let pkt = SpellChannelUpdatePkt {
             caster_guid,
             time_remaining_ms: 0,
