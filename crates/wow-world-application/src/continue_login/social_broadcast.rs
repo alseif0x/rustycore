@@ -12,7 +12,10 @@ use std::sync::Arc;
 use wow_core::ObjectGuid;
 use wow_packet::packets::social::FriendsResult;
 use wow_persistence::PlayerLifecyclePortLikeCpp;
-use wow_world_social::{FriendBroadcastSubjectLikeCpp, broadcast_friend_status_like_cpp};
+use wow_world_social::{
+    FriendBroadcastSubjectLikeCpp, broadcast_friend_status_like_cpp,
+    hydrate_player_social_ignores_on_login_like_cpp,
+};
 
 use super::{ContinueLoginHostLikeCpp, PlayerLoginHookEventLikeCpp};
 
@@ -33,21 +36,25 @@ pub(super) async fn complete_login_online_broadcast_and_hook_like_cpp<
         })
         .await;
 
-    // C++ `CharacterHandler.cpp:1224`: `sSocialMgr->SendFriendStatus(pCurrChar, FRIEND_ONLINE, pCurrChar->GetGUID(), true)`.
+    // C++ `SocialMgr::LoadFromDB` (`CharacterHandler.cpp:1049`) &
+    // `sSocialMgr->SendFriendStatus(pCurrChar, FRIEND_ONLINE, pCurrChar->GetGUID(), true)` (`:1224`).
     let social_port = {
         let (state, _) = host.split_lifecycle_ref();
         state.social_persistence_port_like_cpp()
     };
-    if let Some(port) = social_port
-        && let Some(subject) = FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(host.core())
-    {
-        let _ = broadcast_friend_status_like_cpp(
-            host.core(),
-            port.as_ref(),
-            subject,
-            FriendsResult::Online,
-        )
-        .await;
+    if let Some(port) = social_port {
+        let _ = hydrate_player_social_ignores_on_login_like_cpp(host.core(), port.as_ref(), guid)
+            .await;
+        if let Some(subject) = FriendBroadcastSubjectLikeCpp::from_session_core_like_cpp(host.core())
+        {
+            let _ = broadcast_friend_status_like_cpp(
+                host.core(),
+                port.as_ref(),
+                subject,
+                FriendsResult::Online,
+            )
+            .await;
+        }
     }
 
     // C++ `sScriptMgr->OnPlayerLogin(pCurrChar, firstLogin)` (`CharacterHandler.cpp:1390`).

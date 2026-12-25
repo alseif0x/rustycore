@@ -35,9 +35,9 @@ impl SessionSocialLimits {
             data.count = data.count.saturating_add(1);
             if data.count >= limit {
                 let new_mute = current.saturating_add(i64::from(config.mute_time_secs));
-                if hub.core.account_state.mute_time_like_cpp < new_mute {
-                    hub.core.account_state.mute_time_like_cpp = new_mute;
-                }
+                wow_world_core::account_mute_registry::apply_flood_mute_time_from_core_like_cpp(
+                    hub.core, new_mute,
+                );
                 data.count = 0;
             }
         } else {

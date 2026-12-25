@@ -238,6 +238,8 @@ impl SessionSocialLimits {
         if caster_has_duel {
             return;
         }
+        let caster_account_guid =
+            wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(hub.core);
         let Some((target_has_duel, target_ignores_caster, target_area_id)) = hub
             .core
             .mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
@@ -253,9 +255,7 @@ impl SessionSocialLimits {
                     player.duel_info_like_cpp().is_some(),
                     player
                         .gameplay_state()
-                        .social
-                        .ignore_guids
-                        .contains(&caster_guid),
+                        .has_ignore_like_cpp(caster_guid, caster_account_guid),
                     area,
                 )
             })

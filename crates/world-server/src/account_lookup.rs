@@ -29,26 +29,6 @@ impl AccountLookup for DbAccountLookup {
         let ticket = realm_join_ticket.to_owned();
         let realm_id = self.realm_id;
         Box::pin(async move {
-            // The realm_join_ticket is the game account username (e.g. "2#1").
-            // Query SEL_ACCOUNT_INFO_BY_NAME: params are (RealmID, username).
-            //
-            // Columns returned:
-            //  0: a.id                  (account_id)
-            //  1: a.session_key_bnet    (64 raw bytes; hex-encoded below for auth helper)
-            //  2: ba.last_ip
-            //  3: ba.locked
-            //  4: ba.lock_country
-            //  5: a.expansion
-            //  6: a.mutetime
-            //  7: ba.locale
-            //  8: a.recruiter
-            //  9: a.os
-            // 10: a.timezone_offset
-            // 11: ba.id                 (battlenet_account_id)
-            // 12: aa.SecurityLevel
-            // 13: bab ban expr          (is_banned_bnet)
-            // 14: ab ban expr           (is_banned_account)
-            // 15: r.id                  (recruiter)
             let mut stmt = self
                 .login_db
                 .prepare(LoginStatements::SEL_ACCOUNT_INFO_BY_NAME);
@@ -156,6 +136,9 @@ impl AccountLookup for DbAccountLookup {
                     return None;
                 }
             };
+            if mutetime >= 0 {
+                wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(account_id, mutetime);
+            }
             Some(AccountInfo {
                 id: account_id,
                 session_key_hex,
@@ -180,6 +163,17 @@ impl AccountLookup for DbAccountLookup {
                 client_address: None,            // Set by accept loop after auth
                 derived_session_key: Vec::new(), // Set by accept loop after auth
             })
+        })
+    }
+
+    fn persist_activated_mute_time_like_cpp(
+        &self,
+        account_id: u32,
+        activated_mute_time: i64,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            wow_world_core::account_mute_registry::set_live_account_mute_time_like_cpp(account_id, activated_mute_time);
+            wow_database::persist_activated_mute_time_best_effort_like_cpp(&self.login_db, account_id, activated_mute_time).await;
         })
     }
 }

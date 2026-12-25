@@ -332,7 +332,12 @@ impl GuildHandlerCxLikeCpp<'_> {
             );
             return;
         };
-        if target.auto_decline_guild_invites {
+        if target.auto_decline_guild_invites
+            || target.has_ignore_like_cpp(
+                inviter_guid,
+                wow_world_core::account_mute_registry::account_guid_from_core_like_cpp(core),
+            )
+        {
             self.send_guild_command_result(
                 GuildCommandType::InvitePlayer,
                 GuildCommandError::IgnoringYouS,

@@ -39,7 +39,9 @@ use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::IpLocationStore;
 use wow_crypto::{HmacSha256, SessionKeyGenerator256, WorldCrypt};
 use wow_packet::header::{HEADER_SIZE, PacketHeader, TAG_SIZE};
-use wow_packet::packets::auth::{AuthChallenge, AuthSession, EnterEncryptedMode, Ping, Pong};
+use wow_packet::packets::auth::{
+    AuthChallenge, AuthResponse, AuthSession, EnterEncryptedMode, Ping, Pong,
+};
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket, compression};
 
 // ── Protocol constants ────────────────────────────────────────────

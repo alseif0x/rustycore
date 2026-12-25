@@ -110,13 +110,11 @@ impl crate::session::state::SessionCore {
     }
 
     pub fn can_speak_like_cpp(&self) -> bool {
-        self.account_state.mute_time_like_cpp <= unix_now()
+        crate::account_mute_registry::effective_mute_time_from_core_like_cpp(self) <= unix_now()
     }
 
     pub fn mute_time_remaining_secs_like_cpp(&self) -> Option<u64> {
-        let remaining = self
-            .account_state
-            .mute_time_like_cpp
+        let remaining = crate::account_mute_registry::effective_mute_time_from_core_like_cpp(self)
             .saturating_sub(unix_now());
         (remaining > 0).then_some(remaining as u64)
     }

@@ -40,6 +40,7 @@ use crate::lfg_manager::{
     LFG_UPDATETYPE_JOIN_QUEUE_LIKE_CPP, LFG_UPDATETYPE_UPDATE_STATUS_LIKE_CPP,
     LfgJoinOutcomeLikeCpp, LfgProposalOutcomeLikeCpp, LfgRoleCheckOutcomeLikeCpp, LfgStateLikeCpp,
 };
+use crate::lfg_social_ignore::collect_online_lfg_social_ignore_snapshots_like_cpp;
 use crate::lfg_rewards::LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP;
 
 fn order_lfg_proposal_members_like_cpp(
@@ -336,10 +337,13 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             }
             queue_slots = candidates.into_iter().collect();
         }
+        let ignore_snapshots =
+            collect_online_lfg_social_ignore_snapshots_like_cpp(self.hub.shared().core);
         let (outcome, matched_proposal, contexts) = {
             let mut mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
+            mgr.sync_social_ignore_snapshots_like_cpp(ignore_snapshots);
             let outcome = mgr.join_lfg_with_selected_dungeons_like_cpp(
                 player_guid,
                 group_guid,
@@ -707,10 +711,13 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let (Some(group_guid), group_members) = self.group_context_for_player(player_guid) else {
             return;
         };
+        let ignore_snapshots =
+            collect_online_lfg_social_ignore_snapshots_like_cpp(self.hub.shared().core);
         let (outcome, matched_proposal, contexts) = {
             let mut mgr = GLOBAL_LFG_MANAGER
                 .lock()
                 .unwrap_or_else(|p| p.into_inner());
+            mgr.sync_social_ignore_snapshots_like_cpp(ignore_snapshots);
             let mut contexts = snapshot_participants_like_cpp(&mgr, group_members);
             let outcome = mgr.update_role_check(group_guid, player_guid, req.roles_desired);
             let matched_proposal = match &outcome {

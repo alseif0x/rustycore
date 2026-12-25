@@ -11,7 +11,7 @@
 //!   `UpdateProposal`, `UpdateBoot`, `GetLfgStatus`)
 //! - `DungeonFinding/LFG.h` (`LfgState`, `LfgRoles`, `LfgUpdateType`, `LfgJoinResult`)
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
@@ -217,6 +217,8 @@ pub enum LfgProposalOutcomeLikeCpp {
     },
 }
 
+pub use crate::lfg_social_ignore::LfgSocialIgnoreSnapshotLikeCpp;
+
 #[derive(Debug, Default)]
 pub struct LfgQueueManagerLikeCpp {
     next_ticket_id: u32,
@@ -227,6 +229,7 @@ pub struct LfgQueueManagerLikeCpp {
     pub(crate) proposals: HashMap<u32, LfgProposalState>,
     pub(crate) boots: HashMap<ObjectGuid, LfgBootVoteState>,
     pub(crate) active_runs: HashMap<ObjectGuid, LfgActiveDungeonRunLikeCpp>,
+    pub(crate) social_ignores: HashMap<ObjectGuid, LfgSocialIgnoreSnapshotLikeCpp>,
 }
 
 impl LfgQueueManagerLikeCpp {
@@ -249,6 +252,23 @@ impl LfgQueueManagerLikeCpp {
     #[must_use]
     pub fn get_proposal(&self, proposal_id: u32) -> Option<LfgProposalState> {
         self.proposals.get(&proposal_id).cloned()
+    }
+
+    /// Refresh live social ignore snapshots before matchmaking (`LFGMgr::HasIgnore`, `LFGMgr.cpp:1987`).
+    pub fn sync_social_ignore_snapshots_like_cpp(
+        &mut self,
+        snapshots: HashMap<ObjectGuid, LfgSocialIgnoreSnapshotLikeCpp>,
+    ) {
+        for (guid, snap) in snapshots {
+            self.social_ignores.insert(guid, snap);
+        }
+    }
+
+    /// C++ `LFGMgr::HasIgnore(guid1, guid2)` (`LFGMgr.cpp:1987-1994`): true if either player
+    /// ignores the other by character GUID or WoW account GUID.
+    #[must_use]
+    pub fn players_mutually_ignore_like_cpp(&self, a: ObjectGuid, b: ObjectGuid) -> bool {
+        crate::lfg_social_ignore::players_mutually_ignore_like_cpp(&self.social_ignores, a, b)
     }
 
     /// C++ `LFGMgr::GetSelectedDungeons(guid)` (`LFGMgr.cpp:1704-1708`).
@@ -645,44 +665,25 @@ impl LfgQueueManagerLikeCpp {
                     continue;
                 }
                 // Place backfill members first so all members of the active LFG group are included
-                // atomically, breaking ties by specialist count then GUID.
+                // atomically, breaking ties by specialist count then GUID, and enforcing C++
+                // `LFGQueue::CheckCompatibility` (`LFGQueue.cpp:460`, `LFGMgr::HasIgnore`).
                 pool.sort_unstable_by_key(|&(g, r, is_bf)| {
                     (!is_bf, (r & LFG_ROLE_ANY_COMBAT_LIKE_CPP).count_ones(), g)
                 });
-                let mut used = HashSet::new();
-                let tank = pool
-                    .iter()
-                    .find(|(g, r, _)| (r & LFG_ROLE_TANK_LIKE_CPP) != 0 && used.insert(*g))
-                    .map(|&(g, _, is_bf)| (g, LFG_ROLE_TANK_LIKE_CPP, is_bf));
-                let healer = pool
-                    .iter()
-                    .find(|(g, r, _)| (r & LFG_ROLE_HEALER_LIKE_CPP) != 0 && used.insert(*g))
-                    .map(|&(g, _, is_bf)| (g, LFG_ROLE_HEALER_LIKE_CPP, is_bf));
-                let mut dps = Vec::new();
-                for &(g, r, is_bf) in &pool {
-                    if dps.len() < 3 && (r & LFG_ROLE_DAMAGE_LIKE_CPP) != 0 && used.insert(g) {
-                        dps.push((g, LFG_ROLE_DAMAGE_LIKE_CPP, is_bf));
-                    }
-                }
-                let Some(t) = tank else { continue };
-                let Some(h) = healer else { continue };
-                if dps.len() != 3 {
+                let Some([t, h, d1, d2, d3]) =
+                    crate::lfg_social_ignore::select_compatible_five_man_like_cpp(
+                        &self.social_ignores,
+                        &pool,
+                        target_bf_group.is_some().then_some(bf_count),
+                    )
+                else {
                     continue;
-                }
-                // Ensure every member of the backfill LFG group was placed (no partial split).
-                if target_bf_group.is_some() {
-                    let placed_bf = usize::from(t.2) + usize::from(h.2) + dps.iter().filter(|x| x.2).count();
-                    if placed_bf != bf_count {
-                        continue;
-                    }
-                }
+                };
                 self.next_proposal_id = self.next_proposal_id.wrapping_add(1).max(1);
                 let proposal_id = self.next_proposal_id;
                 let is_new = target_bf_group.is_none();
                 let mut players = Vec::with_capacity(5);
-                players.push((t.0, t.1, (!is_new && t.2).then_some(true)));
-                players.push((h.0, h.1, (!is_new && h.2).then_some(true)));
-                for (g, r, is_bf) in dps {
+                for (g, r, is_bf) in [t, h, d1, d2, d3] {
                     players.push((g, r, (!is_new && is_bf).then_some(true)));
                 }
                 for (g, _, _) in &players {

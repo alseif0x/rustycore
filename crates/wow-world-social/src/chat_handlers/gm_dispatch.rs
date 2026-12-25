@@ -13,7 +13,6 @@ use wow_packet::WorldPacket;
 use wow_packet::packets::chat::{
     ChatMessage, ChatMessageChannel, ChatMessageEmote, ChatMessageWhisper,
 };
-use wow_world_core::session::connection_identity::unix_now;
 
 use super::{ChatHandlerHostLikeCpp, LANG_UNIVERSAL_LIKE_CPP, is_known_language_like_cpp};
 
@@ -76,7 +75,7 @@ where
         return false;
     }
     let cx = session.chat_handler_cx_like_cpp(catalogs);
-    if cx.hub.shared().core.account_state.mute_time_like_cpp > unix_now() {
+    if !cx.hub.shared().core.can_speak_like_cpp() {
         return false;
     }
     if !allow_while_gm_silenced && cx.has_gm_silence_aura_like_cpp() {

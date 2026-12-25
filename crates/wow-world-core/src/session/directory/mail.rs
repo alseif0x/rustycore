@@ -34,7 +34,22 @@ pub struct OnlineGuildTargetLikeCpp {
     pub level: u8,
     pub auto_decline_guild_invites: bool,
     pub ignore_guids: Vec<ObjectGuid>,
+    pub ignored_accounts: Vec<ObjectGuid>,
     pub registration: PlayerRegistration,
+}
+
+impl OnlineGuildTargetLikeCpp {
+    /// C++ `PlayerSocial::HasIgnore(ignore_guid, ignore_account_guid)` (`SocialMgr.cpp:189-192`).
+    #[must_use]
+    pub fn has_ignore_like_cpp(
+        &self,
+        ignore_guid: ObjectGuid,
+        ignore_account_guid: ObjectGuid,
+    ) -> bool {
+        (!ignore_guid.is_empty() && self.ignore_guids.contains(&ignore_guid))
+            || (!ignore_account_guid.is_empty()
+                && self.ignored_accounts.contains(&ignore_account_guid))
+    }
 }
 
 /// Owned projection for an online player returned to `/who`, `/whois`, friend broadcasts, and PvP log/AFK handlers.
@@ -113,15 +128,25 @@ impl PlayerRegistry {
         })?;
         let (guid, generation, name, race, fallback_level, map_id, instance_id) = found;
         const PLAYER_FLAGS_AUTO_DECLINE_GUILD: u32 = 0x0800_0000;
-        let (auto_decline_guild_invites, level, ignore_guids) = self
+        let (auto_decline_guild_invites, level, ignore_guids, ignored_accounts) = self
             .canonical_at(guid, map_id, instance_id, |player| {
+                let gs = player.gameplay_state();
+                let mut ignore_guids = gs.social.ignore_guids.clone();
+                for &ignored in gs.social_ignored_entries_like_cpp.keys() {
+                    if !ignore_guids.contains(&ignored) {
+                        ignore_guids.push(ignored);
+                    }
+                }
+                let ignored_accounts: Vec<ObjectGuid> =
+                    gs.social_ignored_accounts_like_cpp.iter().copied().collect();
                 (
                     player.has_player_flag(PLAYER_FLAGS_AUTO_DECLINE_GUILD),
                     player.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,
-                    player.gameplay_state().social.ignore_guids.clone(),
+                    ignore_guids,
+                    ignored_accounts,
                 )
             })
-            .unwrap_or((false, fallback_level, Vec::new()));
+            .unwrap_or((false, fallback_level, Vec::new(), Vec::new()));
         Some(OnlineGuildTargetLikeCpp {
             guid,
             name,
@@ -129,6 +154,7 @@ impl PlayerRegistry {
             level,
             auto_decline_guild_invites,
             ignore_guids,
+            ignored_accounts,
             registration: PlayerRegistration { guid, generation },
         })
     }
