@@ -439,7 +439,7 @@ pub struct Map<Terrain = NoopTerrainGridLoader, Lifecycle = NoopGridLifecycle> {
     /// holder stores only represented formation membership GUIDs produced by
     /// explicit `Creature::SearchFormation()` input; it does not own movement,
     /// AI, DB `FormationMgr`, waypoint, combat-assist, or session fanout runtime.
-    creature_group_holder_like_cpp: HashMap<SpawnId, HashSet<ObjectGuid>>,
+    pub(crate) creature_group_holder_like_cpp: HashMap<SpawnId, HashSet<ObjectGuid>>,
     /// Map-owned represented C++ `_dynamicTree` model-key registration/update seam.
     ///
     /// Source-of-truth is this `Map` instance. The represented key set is a

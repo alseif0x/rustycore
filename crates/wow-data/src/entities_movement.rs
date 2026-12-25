@@ -228,6 +228,33 @@ db2_store!(CreatureDisplayInfoExtraStore, CreatureDisplayInfoExtraEntry);
 db2_store!(CreatureFamilyStore, CreatureFamilyEntry);
 db2_store!(CreatureTypeStore, CreatureTypeEntry);
 db2_store!(DestructibleModelDataStore, DestructibleModelDataEntry);
+
+static GLOBAL_DESTRUCTIBLE_MODEL_DATA_STORE_LIKE_CPP: std::sync::OnceLock<
+    std::sync::RwLock<Option<std::sync::Arc<DestructibleModelDataStore>>>,
+> = std::sync::OnceLock::new();
+
+impl DestructibleModelDataStore {
+    /// Install the process-wide `sDestructibleModelDataStore` (`DB2Stores.cpp`)
+    /// so `GameObject::SetDestructibleState` can resolve `State1Wmo`/`State2Wmo`/
+    /// `State3Wmo` display IDs on live maps and in tests.
+    pub fn install_global_live_store_like_cpp(
+        store: Option<std::sync::Arc<DestructibleModelDataStore>>,
+    ) {
+        let lock = GLOBAL_DESTRUCTIBLE_MODEL_DATA_STORE_LIKE_CPP
+            .get_or_init(|| std::sync::RwLock::new(None));
+        if let Ok(mut guard) = lock.write() {
+            *guard = store;
+        }
+    }
+
+    /// Return the installed process-wide `DestructibleModelDataStore`, if any.
+    #[must_use]
+    pub fn global_live_store_like_cpp() -> Option<std::sync::Arc<DestructibleModelDataStore>> {
+        let lock = GLOBAL_DESTRUCTIBLE_MODEL_DATA_STORE_LIKE_CPP
+            .get_or_init(|| std::sync::RwLock::new(None));
+        lock.read().ok().and_then(|guard| guard.clone())
+    }
+}
 db2_store!(EmotesStore, EmotesEntry);
 db2_store!(EmotesTextStore, EmotesTextEntry);
 db2_store!(EmotesTextSoundStore, EmotesTextSoundEntry);

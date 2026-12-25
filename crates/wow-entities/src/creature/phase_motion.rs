@@ -12,8 +12,10 @@
 //! bridge no longer holds creature runtime state.
 
 use wow_movement::{
-    ChaseMovementGenerator, MoveSpline, MoveSplineInit, MoveSplineStopInput, MoveSplineStopResult,
+    ChaseMovementGenerator, FormationMovementGenerator, MoveSpline, MoveSplineInit,
+    MoveSplineStopInput, MoveSplineStopResult,
     MovementGeneratorType as RuntimeMovementGeneratorType, MovementSlot as RuntimeMovementSlot,
+    UNIT_STATE_FOLLOW_FORMATION_LIKE_CPP, UNIT_STATE_FOLLOW_FORMATION_MOVE_LIKE_CPP,
     WaypointMovementGenerator, WaypointRandomAtPathEnd,
 };
 
@@ -29,6 +31,44 @@ impl Creature {
 
     pub fn active_waypoint_random_at_path_end_like_cpp(&self) -> Option<WaypointRandomAtPathEnd> {
         self.runtime_like_cpp().active_waypoint_random_at_path_end
+    }
+
+    /// C++ `Creature::GetCurrentWaypointInfo().first` for `FormationMovementGenerator`
+    /// angle mirroring (`FormationMovementGenerator.cpp:104-106`).
+    #[must_use]
+    pub fn current_waypoint_node_id_like_cpp(&self) -> Option<u8> {
+        let wp = self.active_waypoint_generator_like_cpp()?;
+        if let Some(last) = wp.current_info_updates.last() {
+            return u8::try_from(last.node_id).ok();
+        }
+        u8::try_from(wp.current_node()).ok()
+    }
+
+    pub fn active_formation_generator_like_cpp(&self) -> Option<&FormationMovementGenerator> {
+        self.runtime_like_cpp().active_formation_generator.as_ref()
+    }
+
+    pub fn active_formation_generator_like_cpp_mut(
+        &mut self,
+    ) -> Option<&mut FormationMovementGenerator> {
+        self.runtime_like_cpp_mut()
+            .active_formation_generator
+            .as_mut()
+    }
+
+    pub fn set_active_formation_generator_like_cpp(
+        &mut self,
+        generator: Option<FormationMovementGenerator>,
+    ) {
+        if generator.is_some() {
+            self.unit_mut()
+                .add_unit_state(UNIT_STATE_FOLLOW_FORMATION_LIKE_CPP);
+        } else {
+            self.unit_mut().clear_unit_state(
+                UNIT_STATE_FOLLOW_FORMATION_LIKE_CPP | UNIT_STATE_FOLLOW_FORMATION_MOVE_LIKE_CPP,
+            );
+        }
+        self.runtime_like_cpp_mut().active_formation_generator = generator;
     }
 
     /// C++ `WorldObject::GetHomePosition()`.
@@ -63,6 +103,7 @@ impl Creature {
         runtime.active_move_spline = None;
         runtime.active_home_generator = None;
         runtime.active_chase_generator = None;
+        runtime.active_formation_generator = None;
         runtime.active_fleeing_generator = None;
         runtime.active_confused_generator = None;
         runtime.active_chase_path_poly_refs.clear();

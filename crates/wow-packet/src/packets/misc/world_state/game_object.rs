@@ -133,3 +133,63 @@ impl ServerPacket for UpdateCapturePoint {
         }
     }
 }
+
+// ── DestructibleBuildingDamage (SMSG 0x26f9) ────────────────────────
+
+/// C++ `WorldPackets::GameObject::DestructibleBuildingDamage`
+/// (`GameObjectPackets.h:82-94`, `GameObjectPackets.cpp:52-61`).
+///
+/// Exact 3.4.3 wire field order: `Target`, `Owner`, `Caster` (packed GUIDs),
+/// `int32 Damage`, `int32 SpellID`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DestructibleBuildingDamage {
+    pub target: ObjectGuid,
+    pub owner: ObjectGuid,
+    pub caster: ObjectGuid,
+    pub damage: i32,
+    pub spell_id: i32,
+}
+
+impl ServerPacket for DestructibleBuildingDamage {
+    const OPCODE: ServerOpcodes = ServerOpcodes::DestructibleBuildingDamage;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.target);
+        pkt.write_packed_guid(&self.owner);
+        pkt.write_packed_guid(&self.caster);
+        pkt.write_int32(self.damage);
+        pkt.write_int32(self.spell_id);
+    }
+}
+
+#[cfg(test)]
+mod destructible_building_damage_tests {
+    use super::*;
+
+    #[test]
+    fn destructible_building_damage_matches_cpp_343_wire_order_and_opcode() {
+        let target = ObjectGuid::create_gameobject_like_cpp(1, 607, 190_722, 42);
+        let owner = ObjectGuid::create_player(1, 1001);
+        let caster = ObjectGuid::create_creature_like_cpp(1, 607, 28_781, 77);
+        let pkt = DestructibleBuildingDamage {
+            target,
+            owner,
+            caster,
+            damage: 4_500,
+            spell_id: 50_639,
+        };
+        let bytes = pkt.to_bytes();
+        let opcode = u16::from_le_bytes([bytes[0], bytes[1]]);
+        assert_eq!(opcode, ServerOpcodes::DestructibleBuildingDamage as u16);
+        assert_eq!(opcode, 0x26f9);
+
+        let mut reader = WorldPacket::from_bytes(&bytes);
+        assert_eq!(reader.read_uint16().unwrap(), 0x26f9);
+        assert_eq!(reader.read_packed_guid().unwrap(), target);
+        assert_eq!(reader.read_packed_guid().unwrap(), owner);
+        assert_eq!(reader.read_packed_guid().unwrap(), caster);
+        assert_eq!(reader.read_int32().unwrap(), 4_500);
+        assert_eq!(reader.read_int32().unwrap(), 50_639);
+        assert_eq!(reader.remaining(), 0);
+    }
+}

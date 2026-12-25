@@ -13,10 +13,13 @@ use crate::{
     update_fields::{GAME_OBJECT_DATA_BITS, TYPEID_GAME_OBJECT},
 };
 
+mod destructible;
 mod ops_1;
 mod ops_2;
 mod state_1;
 mod state_2;
+#[allow(unused_imports)]
+pub use destructible::*;
 #[allow(unused_imports)]
 pub use ops_1::*;
 #[allow(unused_imports)]

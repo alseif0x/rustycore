@@ -109,6 +109,7 @@ mod creature_aggro_tick;
 mod creature_area_aura_tick;
 mod creature_cc_movement;
 mod creature_combat_commit;
+mod creature_formation_tick;
 mod creature_lifecycle_tick;
 mod creature_melee_share;
 mod creature_melee_split;
@@ -164,6 +165,7 @@ pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,
 };
+pub use creature_formation_tick::tick_creature_formations_on_maps_like_cpp;
 pub use creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp;
 pub use creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp;
 pub use transport_runtime::tick_live_transports_on_maps_like_cpp;

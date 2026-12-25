@@ -28,6 +28,7 @@ pub mod creature_spell_metadata;
 pub mod creature_spell_planning;
 pub mod creature_spell_publication;
 mod creature_visibility;
+mod destructible_siege;
 pub mod duel_runtime;
 pub mod environmental_hazards;
 #[cfg(any(test, feature = "test-fixtures"))]

@@ -17,11 +17,18 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use tracing::debug;
 use wow_core::{ObjectGuid, Position};
+use wow_data::DestructibleModelDataStore;
 use wow_data::spell::spell_effect_types as effect_types;
-use wow_entities::{GameObject, GoState, LootState, MapObjectRecord};
+use wow_entities::{
+    DestructibleBuildingWmoDisplaysLikeCpp, GameObject, GameObjectDestructibleStateLikeCpp,
+    GoState, LootState, MapObjectRecord,
+};
 use wow_packet::packets::spell::SpellTargetData;
 
 use super::SpellExecutionHostLikeCpp;
+use super::destructible_go_signals::{
+    PendingDestructibleBuildingEventLikeCpp, push_pending_destructible_building_event_like_cpp,
+};
 
 /// C++ `GO_FLAG_DAMAGED` (`SharedDefines.h:2907`).
 pub const GO_FLAG_DAMAGED_LIKE_CPP: u32 = 0x0000_0200;
@@ -83,49 +90,40 @@ impl GoDestructibleStateLikeCpp {
     }
 }
 
-/// Apply `GameObject::SetDestructibleState` / `ModifyHealth` (`SpellEffects.cpp:4932-4967`)
-/// onto a canonical `GameObject` (Wintergrasp walls, SotA/IoC gates, Ulduar beacons).
-pub fn apply_go_destructible_state_like_cpp(go: &mut GameObject, state: GoDestructibleStateLikeCpp) {
-    let base_flags = go.data().flags & !(GO_FLAG_DAMAGED_LIKE_CPP | GO_FLAG_DESTROYED_LIKE_CPP);
-    match state {
-        GoDestructibleStateLikeCpp::Intact | GoDestructibleStateLikeCpp::Rebuilding => {
-            go.set_flags(base_flags);
-            go.set_go_state(GoState::Ready);
-            go.set_percent_health(100);
-        }
-        GoDestructibleStateLikeCpp::Damaged => {
-            go.set_flags(base_flags | GO_FLAG_DAMAGED_LIKE_CPP);
-            go.set_go_state(GoState::Ready);
-            if go.data().percent_health > 50 || go.data().percent_health == 0 {
-                go.set_percent_health(50);
-            }
-        }
-        GoDestructibleStateLikeCpp::Destroyed => {
-            go.set_flags(base_flags | GO_FLAG_DESTROYED_LIKE_CPP);
-            go.set_go_state(GoState::Destroyed);
-            go.set_percent_health(0);
-        }
+/// Resolve `DestructibleModelData.db2` WMO display IDs for `model_rec` from the
+/// process-wide `DestructibleModelDataStore`, if installed.
+fn lookup_wmo_displays_like_cpp(model_rec: u32) -> Option<DestructibleBuildingWmoDisplaysLikeCpp> {
+    if model_rec == 0 {
+        return None;
     }
+    let store = DestructibleModelDataStore::global_live_store_like_cpp()?;
+    let entry = store.get(model_rec)?;
+    Some(DestructibleBuildingWmoDisplaysLikeCpp {
+        state1_wmo: entry.state1_wmo,
+        state2_wmo: entry.state2_wmo,
+        state3_wmo: entry.state3_wmo,
+    })
+}
+
+/// Apply `GameObject::SetDestructibleState` (`SpellEffects.cpp:4958-4967`) onto a canonical
+/// `GameObject` (Wintergrasp walls, SotA/IoC gates, Ulduar beacons).
+pub fn apply_go_destructible_state_like_cpp(go: &mut GameObject, state: GoDestructibleStateLikeCpp) {
+    let target = match state {
+        GoDestructibleStateLikeCpp::Intact => GameObjectDestructibleStateLikeCpp::Intact,
+        GoDestructibleStateLikeCpp::Damaged => GameObjectDestructibleStateLikeCpp::Damaged,
+        GoDestructibleStateLikeCpp::Destroyed => GameObjectDestructibleStateLikeCpp::Destroyed,
+        GoDestructibleStateLikeCpp::Rebuilding => GameObjectDestructibleStateLikeCpp::Rebuilding,
+    };
+    let wmo = lookup_wmo_displays_like_cpp(go.destructible_model_rec_like_cpp());
+    let _ = go.set_destructible_state_like_cpp(target, false, true, wmo);
 }
 
 /// Apply siege damage or repair (`delta < 0` damages, `delta > 0` repairs) on a canonical `GameObject`.
-/// Returns the resulting `percent_health` (`0..=100`).
-pub fn modify_go_health_pct_like_cpp(go: &mut GameObject, delta_pct: i32) -> u8 {
-    let current = i32::from(go.data().percent_health);
-    let next = current.saturating_add(delta_pct).clamp(0, 100) as u8;
-    go.set_percent_health(next);
-    let base_flags = go.data().flags & !(GO_FLAG_DAMAGED_LIKE_CPP | GO_FLAG_DESTROYED_LIKE_CPP);
-    if next == 0 {
-        go.set_flags(base_flags | GO_FLAG_DESTROYED_LIKE_CPP);
-        go.set_go_state(GoState::Destroyed);
-    } else if next <= 50 {
-        go.set_flags(base_flags | GO_FLAG_DAMAGED_LIKE_CPP);
-        go.set_go_state(GoState::Ready);
-    } else {
-        go.set_flags(base_flags);
-        go.set_go_state(GoState::Ready);
-    }
-    next
+/// Returns the resulting `GoAnimProgress` / `percent_health` (`0..=255`).
+pub fn modify_go_health_pct_like_cpp(go: &mut GameObject, delta: i32) -> u8 {
+    let wmo = lookup_wmo_displays_like_cpp(go.destructible_model_rec_like_cpp());
+    let outcome = go.modify_destructible_health_like_cpp(delta, false, wmo);
+    outcome.anim_progress
 }
 
 /// Dispatch Wave P2.48 direct spell effects on canonical Player/Map/GameObject state.
@@ -201,7 +199,8 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             if !go_guid.is_game_object() {
                 return;
             }
-            let delta = base_points.abs().clamp(1, 100);
+            let faction_templates = host.hub_ref().catalogs.faction_template_store().cloned();
+            let raw_amount = base_points.abs().max(1);
             let core = host.core();
             if let Some(handle) = core.player_handle_like_cpp
                 && let Some(lock) = core.canonical_map_manager.as_ref()
@@ -209,21 +208,155 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 && let Some(wow_map::PlayerResidenceLikeCpp::Active(key)) =
                     mgr.player_residence_like_cpp(handle)
                 && let Some(map_entry) = mgr.find_map_mut(key.map_id, key.instance_id)
-                && let Some(go) = map_entry.map_mut().get_typed_game_object_mut(go_guid)
             {
-                match effect_type {
-                    effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE => {
-                        let next = modify_go_health_pct_like_cpp(go, -delta);
-                        debug!(spell_id, %go_guid, next, "SPELL_EFFECT_GAMEOBJECT_DAMAGE");
+                let map = map_entry.map_mut();
+                let caster_faction_id = if caster_guid.is_player() {
+                    map.get_typed_player(caster_guid)
+                        .map(|p| p.unit().data().faction_template as u32)
+                } else if caster_guid.is_creature() {
+                    map.get_typed_creature(caster_guid)
+                        .map(|c| c.unit().data().faction_template as u32)
+                } else {
+                    map.get_typed_player(player_guid)
+                        .map(|p| p.unit().data().faction_template as u32)
+                }
+                .unwrap_or(0);
+
+                if let Some(go) = map.get_typed_game_object_mut(go_guid) {
+                    let target_faction_id = go.data().faction_template.max(0) as u32;
+                    // C++ `Spell::EffectGameObjectDamage` (`SpellEffects.cpp:4940-4944`):
+                    // do not allow damaging friendly destructible GOs (Wintergrasp walls / Ulduar beacons).
+                    if effect_type == effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE
+                        && let Some(store) = faction_templates.as_deref()
+                        && let Some(target_tpl) = store.get(target_faction_id)
+                        && let Some(caster_tpl) = store.get(caster_faction_id)
+                        && caster_tpl.is_friendly_to_like_cpp(target_tpl)
+                    {
+                        debug!(
+                            spell_id,
+                            %go_guid,
+                            caster_faction_id,
+                            target_faction_id,
+                            "SPELL_EFFECT_GAMEOBJECT_DAMAGE blocked by friendly faction"
+                        );
+                        return;
                     }
-                    effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR => {
-                        let next = modify_go_health_pct_like_cpp(go, delta);
-                        debug!(spell_id, %go_guid, next, "SPELL_EFFECT_GAMEOBJECT_REPAIR");
-                    }
-                    _ => {
-                        let state = GoDestructibleStateLikeCpp::from_misc(misc_value_1);
-                        apply_go_destructible_state_like_cpp(go, state);
-                        debug!(spell_id, %go_guid, ?state, "SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE");
+
+                    let go_entry = go.world().object().entry();
+                    let wmo = lookup_wmo_displays_like_cpp(go.destructible_model_rec_like_cpp());
+                    match effect_type {
+                        effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE => {
+                            let outcome =
+                                go.modify_destructible_health_like_cpp(-raw_amount, true, wmo);
+                            if outcome.applied {
+                                let values_update = go.values_update();
+                                go.clear_game_object_data_changes();
+                                let mut event_ids = Vec::new();
+                                if let Some(ev) = outcome.damage_event {
+                                    event_ids.push(ev);
+                                }
+                                if let Some(ev) = outcome.transition_event {
+                                    event_ids.push(ev);
+                                }
+                                push_pending_destructible_building_event_like_cpp(
+                                    player_guid,
+                                    PendingDestructibleBuildingEventLikeCpp {
+                                        map_id: key.map_id as u16,
+                                        instance_id: key.instance_id,
+                                        go_guid,
+                                        go_entry,
+                                        caster_guid,
+                                        owner_player_guid: player_guid,
+                                        spell_id,
+                                        wire_damage: raw_amount,
+                                        send_damage_packet: true,
+                                        new_state: outcome.new_state,
+                                        state_changed: outcome.state_changed,
+                                        values_update,
+                                        event_ids_to_trigger: event_ids,
+                                    },
+                                );
+                                debug!(
+                                    spell_id,
+                                    %go_guid,
+                                    hp = outcome.health,
+                                    max_hp = outcome.max_health,
+                                    anim = outcome.anim_progress,
+                                    "SPELL_EFFECT_GAMEOBJECT_DAMAGE"
+                                );
+                            }
+                        }
+                        effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR => {
+                            let outcome =
+                                go.modify_destructible_health_like_cpp(raw_amount, true, wmo);
+                            if outcome.applied {
+                                let values_update = go.values_update();
+                                go.clear_game_object_data_changes();
+                                let mut event_ids = Vec::new();
+                                if let Some(ev) = outcome.transition_event {
+                                    event_ids.push(ev);
+                                }
+                                push_pending_destructible_building_event_like_cpp(
+                                    player_guid,
+                                    PendingDestructibleBuildingEventLikeCpp {
+                                        map_id: key.map_id as u16,
+                                        instance_id: key.instance_id,
+                                        go_guid,
+                                        go_entry,
+                                        caster_guid,
+                                        owner_player_guid: player_guid,
+                                        spell_id: 0,
+                                        wire_damage: -raw_amount,
+                                        send_damage_packet: true,
+                                        new_state: outcome.new_state,
+                                        state_changed: outcome.state_changed,
+                                        values_update,
+                                        event_ids_to_trigger: event_ids,
+                                    },
+                                );
+                                debug!(
+                                    spell_id,
+                                    %go_guid,
+                                    hp = outcome.health,
+                                    max_hp = outcome.max_health,
+                                    "SPELL_EFFECT_GAMEOBJECT_REPAIR"
+                                );
+                            }
+                        }
+                        _ => {
+                            let prev_state = go.destructible_state_like_cpp();
+                            let new_state =
+                                GameObjectDestructibleStateLikeCpp::from_misc_value(misc_value_1);
+                            let transition_ev =
+                                go.set_destructible_state_like_cpp(new_state, true, true, wmo);
+                            let values_update = go.values_update();
+                            go.clear_game_object_data_changes();
+                            let event_ids = transition_ev.into_iter().collect();
+                            push_pending_destructible_building_event_like_cpp(
+                                player_guid,
+                                PendingDestructibleBuildingEventLikeCpp {
+                                    map_id: key.map_id as u16,
+                                    instance_id: key.instance_id,
+                                    go_guid,
+                                    go_entry,
+                                    caster_guid,
+                                    owner_player_guid: player_guid,
+                                    spell_id,
+                                    wire_damage: 0,
+                                    send_damage_packet: false,
+                                    new_state,
+                                    state_changed: prev_state != new_state,
+                                    values_update,
+                                    event_ids_to_trigger: event_ids,
+                                },
+                            );
+                            debug!(
+                                spell_id,
+                                %go_guid,
+                                ?new_state,
+                                "SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE"
+                            );
+                        }
                     }
                 }
             }
@@ -302,18 +435,19 @@ mod tests {
         assert_eq!(glyph_slot_min_level_like_cpp(6), None);
 
         let mut go = GameObject::new();
-        go.set_percent_health(100);
-        // Siege hit 1 (-60%) -> 40% health, GO_FLAG_DAMAGED set.
-        assert_eq!(modify_go_health_pct_like_cpp(&mut go, -60), 40);
+        // Default C++ building HP = 20_000, damaged threshold = 10_000, GoAnimProgress = 0..=255.
+        // Siege hit 1 (-12_000) -> 8_000 / 20_000 (anim = 102), GO_FLAG_DAMAGED set.
+        assert_eq!(modify_go_health_pct_like_cpp(&mut go, -12_000), 102);
+        assert_eq!(go.destructible_health_like_cpp(), Some((8_000, 20_000)));
         assert_ne!(go.data().flags & GO_FLAG_DAMAGED_LIKE_CPP, 0);
         assert_eq!(go.data().flags & GO_FLAG_DESTROYED_LIKE_CPP, 0);
         assert_eq!(go.data().state, GoState::Ready as i8);
-        // Siege hit 2 (-50%) -> 0% health, GO_FLAG_DESTROYED + GoState::Destroyed.
-        assert_eq!(modify_go_health_pct_like_cpp(&mut go, -50), 0);
+        // Siege hit 2 (-10_000) -> 0 / 20_000 (anim = 0), GO_FLAG_DESTROYED + GoState::Destroyed.
+        assert_eq!(modify_go_health_pct_like_cpp(&mut go, -10_000), 0);
         assert_ne!(go.data().flags & GO_FLAG_DESTROYED_LIKE_CPP, 0);
         assert_eq!(go.data().state, GoState::Destroyed as i8);
-        // Repair (+80%) -> intact again.
-        assert_eq!(modify_go_health_pct_like_cpp(&mut go, 80), 80);
+        // Repair (+20_000) -> full HP (anim = 255), intact again.
+        assert_eq!(modify_go_health_pct_like_cpp(&mut go, 20_000), 255);
         assert_eq!(
             go.data().flags & (GO_FLAG_DAMAGED_LIKE_CPP | GO_FLAG_DESTROYED_LIKE_CPP),
             0

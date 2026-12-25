@@ -590,7 +590,8 @@ pub use outdoor_pvp::{
 pub use bg_match_runtime::{
     BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
     bg_runtime_ab_interact_node_like_cpp, bg_runtime_av_boss_killed_like_cpp,
-    bg_runtime_av_interact_node_like_cpp, bg_runtime_end_match_like_cpp,
+    bg_runtime_av_interact_node_like_cpp, bg_runtime_destroy_destructible_go_like_cpp,
+    bg_runtime_end_match_like_cpp,
     bg_runtime_ey_capture_flag_like_cpp, bg_runtime_ey_drop_flag_like_cpp,
     bg_runtime_ey_pickup_flag_like_cpp, bg_runtime_ey_set_tower_owner_like_cpp,
     bg_runtime_ioc_interact_node_like_cpp, bg_runtime_match_snapshot_like_cpp,

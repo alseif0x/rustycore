@@ -902,6 +902,26 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
     }
     if let Some(target_entry) = newly_engaged_entry {
         host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);
+        // C++ `CreatureGroup::MemberEngagingTarget` (`CreatureGroups.cpp:226-260`, Wave P2.213):
+        // propagate initial aggro across formation companions (`FLAG_MEMBERS_ASSIST_LEADER` /
+        // `FLAG_LEADER_ASSISTS_MEMBER`) and notify attack start outside `MapManager`.
+        let formation_assisted: Vec<ObjectGuid> = host
+            .core()
+            .current_canonical_player_map_key_like_cpp()
+            .and_then(|key| {
+                let lock = host.core().canonical_map_manager.as_ref()?;
+                let mut guard = lock.lock().ok()?;
+                let managed = guard.find_map_mut(key.map_id, key.instance_id)?;
+                Some(
+                    managed
+                        .map_mut()
+                        .propagate_formation_aggro_like_cpp(target_guid, caster_guid),
+                )
+            })
+            .unwrap_or_default();
+        for companion_guid in formation_assisted {
+            host.publish_spell_pull_attack_start_like_cpp(companion_guid, caster_guid);
+        }
         let (boss_map_id, boss_instance_id) = host.core().current_runtime_map_key_like_cpp();
         let _ = wow_world_instances::instance_script_register_for_map_like_cpp(
             boss_map_id,
