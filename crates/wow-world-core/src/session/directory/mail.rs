@@ -407,11 +407,26 @@ impl PlayerRegistry {
         self.entries.iter().map(|entry| *entry.key()).collect()
     }
 
-    /// Deliver a serialized server packet directly to an online player session if connected.
+    /// Deliver a serialized server packet directly to an online player session if connected,
+    /// routing `CONNECTION_TYPE_REALM` periodic reset opcodes (`SMSG_DAILY_QUESTS_RESET`,
+    /// `SMSG_GUILD_MEMBER_DAILY_RESET`, `SMSG_RESET_WEEKLY_CURRENCY`, `SMSG_ARENA_TEAM_STATS`)
+    /// over the realm socket matching C++ `Opcodes.cpp`.
     #[must_use]
     pub fn send_packet_to_online_player_like_cpp(&self, guid: ObjectGuid, bytes: Vec<u8>) -> bool {
-        self.current_registration_like_cpp(guid)
-            .is_some_and(|reg| self.send_current_packet(reg, bytes).is_ok())
+        let is_realm_opcode = bytes.len() >= 2 && {
+            let op = u16::from_le_bytes([bytes[0], bytes[1]]);
+            op == wow_constants::ServerOpcodes::DailyQuestsReset as u16
+                || op == wow_constants::ServerOpcodes::GuildMemberDailyReset as u16
+                || op == wow_constants::ServerOpcodes::ResetWeeklyCurrency as u16
+                || op == wow_constants::ServerOpcodes::ArenaTeamStats as u16
+        };
+        self.current_registration_like_cpp(guid).is_some_and(|reg| {
+            if is_realm_opcode {
+                self.try_send_current_realm_packet(reg, bytes).is_ok()
+            } else {
+                self.send_current_packet(reg, bytes).is_ok()
+            }
+        })
     }
 
     /// Deliver committed Auction House settlement mails and direct notifications

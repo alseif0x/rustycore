@@ -287,6 +287,8 @@ pub struct PlayerGameplayState {
     pub social_ignored_entries_like_cpp: BTreeMap<ObjectGuid, ObjectGuid>,
     /// C++ `PlayerSocial::_ignoredAccounts`: WoW account GUIDs (`HighGuid::WowAccount`) ignored by this player.
     pub social_ignored_accounts_like_cpp: BTreeSet<ObjectGuid>,
+    /// C++ `Player::m_IsbgRandomWinner` (`World::ResetRandomBG`, `World.cpp:3761-3774`).
+    pub is_random_bg_winner_like_cpp: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -687,6 +689,22 @@ impl PlayerGameplayState {
                 self.social_ignored_accounts_like_cpp.insert(account_guid);
             }
         }
+    }
+
+    /// C++ `Player::ResetCurrencyWeekCap` (`Player.cpp:7137-7141`): zero every currency's
+    /// `weekly_quantity` and mark changed rows dirty for next save.
+    pub fn reset_currency_weekly_quantities_like_cpp(&mut self) -> usize {
+        let mut reset_count = 0usize;
+        for currency in self.currencies.values_mut() {
+            if currency.weekly_quantity != 0 {
+                reset_count += 1;
+            }
+            currency.weekly_quantity = 0;
+            if currency.state != PlayerCurrencyState::New {
+                currency.state = PlayerCurrencyState::Changed;
+            }
+        }
+        reset_count
     }
 
     pub fn is_empty(&self) -> bool {

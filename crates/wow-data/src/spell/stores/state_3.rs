@@ -677,6 +677,8 @@ pub struct SpellStore {
     pub(super) keybound_overrides_like_cpp: HashMap<u32, i32>,
     /// C++ `sNpcManaCostScalerGameTable` (`gt/NPCManaCostScaler.txt`: 1-based `Level -> Scalar`).
     pub(super) npc_mana_cost_scaler_like_cpp: BTreeMap<u32, f32>,
+    /// C++ `sSpellNameStore` (`SpellName.db2`: `ID -> Name`) for `.lookup spell` and diagnostics.
+    pub(super) spell_names_like_cpp: HashMap<u32, String>,
 }
 
 /// Effective DB2 authorities consumed together by C++

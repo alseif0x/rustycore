@@ -178,6 +178,10 @@ macro_rules! db2_store {
                 self.entries.get(&id)
             }
 
+            pub fn values(&self) -> impl Iterator<Item = &$entry> {
+                self.entries.values()
+            }
+
             pub fn len(&self) -> usize {
                 self.entries.len()
             }

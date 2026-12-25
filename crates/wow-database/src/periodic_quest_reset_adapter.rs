@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use wow_persistence::{
+    ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
     PeriodicQuestResetPersistenceOutcomeLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
     PersistenceFutureLikeCpp, QuestCatalogLoadOutcomeLikeCpp,
     QuestPoolSavedActivePersistenceRowLikeCpp,
@@ -19,6 +20,42 @@ use crate::result::collect_rows_like_cpp;
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
+
+/// Exact SQL executed by `World::ResetCurrencyWeekCap` (`World.cpp:3737`).
+pub const RESET_CURRENCY_WEEK_CAP_SQL_LIKE_CPP: &str =
+    "UPDATE character_currency SET WeeklyQuantity = 0";
+
+/// Build the transactional prepared statements for saving weekly-reset Arena teams
+/// (`CHAR_UPD_ARENA_TEAM_STATS` + `CHAR_UPD_ARENA_TEAM_MEMBER`).
+#[must_use]
+pub fn build_arena_team_weekly_reset_statements_like_cpp(
+    teams: &[(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)],
+) -> Vec<PreparedStatement> {
+    let mut stmts = Vec::new();
+    for (team, members) in teams {
+        let mut s = PreparedStatement::for_statement(CharStatements::UPD_ARENA_TEAM_STATS);
+        s.set_u16(0, team.rating);
+        s.set_u16(1, team.season_games);
+        s.set_u16(2, team.season_wins);
+        s.set_u16(3, team.week_games);
+        s.set_u16(4, team.week_wins);
+        s.set_u32(5, team.rank);
+        s.set_u32(6, team.arena_team_id);
+        stmts.push(s);
+        for member in members {
+            let mut m = PreparedStatement::for_statement(CharStatements::UPD_ARENA_TEAM_MEMBER);
+            m.set_u16(0, member.personal_rating);
+            m.set_u16(1, member.week_games);
+            m.set_u16(2, member.week_wins);
+            m.set_u16(3, member.season_games);
+            m.set_u16(4, member.season_wins);
+            m.set_u32(5, member.arena_team_id);
+            m.set_u64(6, member.player_guid_low);
+            stmts.push(m);
+        }
+    }
+    stmts
+}
 
 /// MariaDB implementation of [`PeriodicQuestResetPersistencePortLikeCpp`].
 pub struct MariaDbPeriodicQuestResetAdapterLikeCpp {
@@ -115,5 +152,119 @@ impl PeriodicQuestResetPersistencePortLikeCpp for MariaDbPeriodicQuestResetAdapt
                 },
             }
         })
+    }
+
+    fn reset_currency_week_cap_db_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            let mut trans = SqlTransaction::new();
+            trans.append_raw_sql_like_cpp(RESET_CURRENCY_WEEK_CAP_SQL_LIKE_CPP);
+            match trans
+                .commit_with_outcome_like_cpp(self.char_db.pool())
+                .await
+            {
+                Ok(()) => PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed,
+                Err(SqlTransactionCommitError::DefinitelyRolledBack(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                        reason: err.to_string(),
+                    }
+                }
+                Err(SqlTransactionCommitError::CommitOutcomeUnknown(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                        reason: err.to_string(),
+                    }
+                }
+            }
+        })
+    }
+
+    fn reset_random_bg_all_db_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            self.execute_reset(CharStatements::DEL_BATTLEGROUND_RANDOM_ALL)
+                .await
+        })
+    }
+
+    fn save_arena_team_weekly_reset_db_like_cpp(
+        &self,
+        teams: Vec<(
+            ArenaTeamPersistRowLikeCpp,
+            Vec<ArenaTeamMemberPersistRowLikeCpp>,
+        )>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            if teams.is_empty() {
+                return PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed;
+            }
+            let mut trans = SqlTransaction::new();
+            for stmt in build_arena_team_weekly_reset_statements_like_cpp(&teams) {
+                trans.append(stmt);
+            }
+            match trans
+                .commit_with_outcome_like_cpp(self.char_db.pool())
+                .await
+            {
+                Ok(()) => PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed,
+                Err(SqlTransactionCommitError::DefinitelyRolledBack(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                        reason: err.to_string(),
+                    }
+                }
+                Err(SqlTransactionCommitError::CommitOutcomeUnknown(err)) => {
+                    PeriodicQuestResetPersistenceOutcomeLikeCpp::CommitOutcomeUnknown {
+                        reason: err.to_string(),
+                    }
+                }
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::statements::StatementDef;
+
+    #[test]
+    fn currency_and_arena_weekly_reset_sql_plans_match_cpp() {
+        assert_eq!(
+            RESET_CURRENCY_WEEK_CAP_SQL_LIKE_CPP,
+            "UPDATE character_currency SET WeeklyQuantity = 0"
+        );
+        let team = ArenaTeamPersistRowLikeCpp {
+            arena_team_id: 11,
+            name: "Glads".into(),
+            captain_guid_low: 100,
+            bracket_type: 2,
+            rating: 1900,
+            season_games: 20,
+            season_wins: 15,
+            week_games: 0,
+            week_wins: 0,
+            rank: 1,
+            background_color: 0,
+            emblem_style: 0,
+            emblem_color: 0,
+            border_style: 0,
+            border_color: 0,
+        };
+        let member = ArenaTeamMemberPersistRowLikeCpp {
+            arena_team_id: 11,
+            player_guid_low: 100,
+            bracket_slot: 0,
+            personal_rating: 1900,
+            match_maker_rating: 1920,
+            week_games: 0,
+            week_wins: 0,
+            season_games: 20,
+            season_wins: 15,
+        };
+        let stmts = build_arena_team_weekly_reset_statements_like_cpp(&[(team, vec![member])]);
+        assert_eq!(stmts.len(), 2);
+        assert_eq!(stmts[0].sql(), CharStatements::UPD_ARENA_TEAM_STATS.sql());
+        assert_eq!(stmts[1].sql(), CharStatements::UPD_ARENA_TEAM_MEMBER.sql());
     }
 }

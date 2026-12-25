@@ -383,6 +383,29 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
                 now_unix_secs,
             )
             .await;
+            if summary.daily_reset_triggered {
+                let _ = crate::weekly_currency_and_bg_reset::run_daily_random_bg_reset_like_cpp(
+                    &map_manager,
+                    &online_guids,
+                    quest_reset_port.as_ref(),
+                )
+                .await;
+            }
+            if summary.weekly_reset_triggered {
+                // WotLK 3.4.3 default (`ArenaTeam.cpp:777`): zero weekly counters without legacy
+                // 3.3.5 Arena Point payouts.
+                let award_legacy_arena_points = false;
+                let weekly =
+                    crate::weekly_currency_and_bg_reset::run_weekly_currency_and_arena_reset_like_cpp(
+                        &map_manager,
+                        global_arena_team_registry_like_cpp(),
+                        &online_guids,
+                        quest_reset_port.as_ref(),
+                        award_legacy_arena_points,
+                    )
+                    .await;
+                summary.packets_to_deliver.extend(weekly.packets_to_deliver);
+            }
             if summary.daily_reset_triggered
                 && let Some(reg) = guild_registry.as_ref()
             {

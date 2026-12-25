@@ -21,6 +21,7 @@
 #[cfg(test)]
 #[path = "../unit_tests/account_collections_tests.rs"]
 mod account_collections_tests;
+mod account_moderation;
 mod achievement_criteria;
 mod arena_and_pet;
 mod auction;
@@ -43,6 +44,7 @@ mod stored_item;
 mod vendor_trade;
 mod world;
 
+pub use account_moderation::AccountModerationPersistencePortLikeCpp;
 pub use achievement_criteria::{
     AchievementCriteriaPersistenceOutcomeLikeCpp, AchievementCriteriaPersistencePortLikeCpp,
     CharacterAchievementPersistRowLikeCpp, CharacterCriteriaProgressPersistRowLikeCpp,

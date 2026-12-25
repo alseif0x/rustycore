@@ -12,13 +12,41 @@
 //! inherent methods.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 
 use dashmap::DashMap;
 use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
+use wow_persistence::AccountModerationPersistencePortLikeCpp;
 
 use crate::session::state::SessionCore;
+
+fn global_account_moderation_port_slot(
+) -> &'static RwLock<Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>> {
+    static PORT: OnceLock<RwLock<Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>>> =
+        OnceLock::new();
+    PORT.get_or_init(|| RwLock::new(None))
+}
+
+/// Install or clear the process-wide `AccountModerationPersistencePortLikeCpp` used by
+/// GM `.mute`/`.unmute`/`.ban`/`.unban` without adding `WorldSession` or `SessionResources` fields.
+pub fn install_global_account_moderation_port_like_cpp(
+    port: Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>,
+) {
+    if let Ok(mut guard) = global_account_moderation_port_slot().write() {
+        *guard = port;
+    }
+}
+
+/// Read the process-wide `AccountModerationPersistencePortLikeCpp`, if installed.
+#[must_use]
+pub fn global_account_moderation_port_like_cpp(
+) -> Option<Arc<dyn AccountModerationPersistencePortLikeCpp>> {
+    global_account_moderation_port_slot()
+        .read()
+        .ok()
+        .and_then(|guard| guard.clone())
+}
 
 fn live_account_mutes() -> &'static DashMap<u32, i64> {
     static MAP: OnceLock<DashMap<u32, i64>> = OnceLock::new();
