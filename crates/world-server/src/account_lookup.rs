@@ -111,35 +111,29 @@ impl AccountLookup for DbAccountLookup {
                 "Account lookup OK: id={account_id}, bnet_id={bnet_id}, os={os}, locale_raw='{locale_raw}', locale='{locale_name}'"
             );
 
-            let mut rbac_stmt = self
-                .login_db
-                .prepare(LoginStatements::SEL_RBAC_ACCOUNT_PERMISSIONS);
-            rbac_stmt.set_u32(0, account_id);
-            rbac_stmt.set_i32(1, i32::from(realm_id));
-            let account_permissions = match self.login_db.query(&rbac_stmt).await {
-                Ok(mut result) => {
-                    let mut permissions = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            let permission_id: u32 = result.read(0);
-                            if matches!(permission_id, 1 | 6 | 194 | 199) {
-                                let granted: bool = result.read(1);
-                                permissions.push((permission_id, granted));
-                            }
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    permissions
-                }
-                Err(e) => {
-                    tracing::error!(
-                        "DB error loading instant-logout RBAC permissions for account {account_id}, realm {realm_id}: {e}; using default security only"
-                    );
-                    Vec::new()
-                }
-            };
+            if let Some(rows) =
+                wow_database::load_rbac_catalog_rows_once_like_cpp(&self.login_db, realm_id).await
+            {
+                let cat = wow_data::RbacCatalogLikeCpp::from_db_rows_like_cpp(
+                    rows.permissions,
+                    rows.linked,
+                    rows.defaults,
+                );
+                wow_data::RbacCatalogLikeCpp::install_global_live_catalog_like_cpp(Arc::new(cat));
+            }
+            let account_permissions = wow_database::load_rbac_account_permissions_like_cpp(
+                &self.login_db,
+                account_id,
+                realm_id,
+            )
+            .await;
+            wow_data::RbacAccountPermissionsLikeCpp::install_account_live_permissions_like_cpp(
+                account_id,
+                wow_data::RbacAccountPermissionsLikeCpp::compute_global_effective_like_cpp(
+                    security,
+                    &account_permissions,
+                ),
+            );
             let instant_logout_permission =
                 wow_world_core::session::effective_instant_logout_permission_like_cpp(
                     security,

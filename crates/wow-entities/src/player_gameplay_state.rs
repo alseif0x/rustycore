@@ -114,6 +114,35 @@ pub struct PlayerPendingSummonLikeCpp {
     pub spell_id: i32,
 }
 
+/// C++ `Player::m_CommandStatus` & GM visibility/fly runtime flags
+/// (`Player.h:PLAYER_CHEAT_*`, `cs_cheat.cpp`, `cs_gm.cpp`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerGmCheatsLikeCpp {
+    pub god: bool,
+    pub casttime: bool,
+    pub cooldown: bool,
+    pub power: bool,
+    pub taxi: bool,
+    pub waterwalk: bool,
+    pub gm_visible: bool,
+    pub gm_fly: bool,
+}
+
+impl Default for PlayerGmCheatsLikeCpp {
+    fn default() -> Self {
+        Self {
+            god: false,
+            casttime: false,
+            cooldown: false,
+            power: false,
+            taxi: false,
+            waterwalk: false,
+            gm_visible: true,
+            gm_fly: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlayerGameplayState {
     /// C++ `Player::m_createMode`.
@@ -251,6 +280,8 @@ pub struct PlayerGameplayState {
     /// keys remain explicit at the database boundary; mutable collection
     /// decisions no longer live on the protocol Session shell.
     pub collections: PlayerCollectionStateLikeCpp,
+    /// C++ `Player::m_CommandStatus` GM cheat toggles & GM visibility/fly state.
+    pub gm_cheats: PlayerGmCheatsLikeCpp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

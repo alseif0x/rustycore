@@ -1,0 +1,386 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! World, GM mode, teleport, inspection, and persistence GM commands
+//! (`cs_gm.cpp`, `cs_tele.cpp`, `cs_go.cpp`, `cs_server.cpp`, `cs_npc.cpp`, `cs_misc.cpp`).
+
+use wow_core::Position;
+use wow_data::GameTeleStoreLikeCpp;
+use wow_entities::PlayerPendingSummonLikeCpp;
+use wow_packet::ServerPacket;
+use wow_packet::packets::world_services::SummonRequest;
+use wow_world_core::session::connection_identity::unix_now;
+use wow_world_core::session::directory::{
+    online_who_players_from_core_like_cpp, send_online_packet_from_core_like_cpp,
+};
+use wow_world_entities::{PlayerTeleportHostLikeCpp, teleport_to_with_options_checked};
+use wow_world_lifecycle::PlayerSaveHostLikeCpp;
+use wow_world_social::command_parser::tokenize_gm_args_like_cpp;
+
+use super::{GmCommandCatalogsLikeCpp, parse_optional_bool_toggle};
+
+/// C++ `PLAYER_FLAGS_GM` (`Player.h:435`).
+pub(crate) const PLAYER_FLAGS_GM_LIKE_CPP: u32 = 0x0000_0008;
+
+/// C++ `TELE_TO_GM_MODE` (`Player.h`).
+const TELE_TO_GM_MODE_LIKE_CPP: u32 = 0x01;
+
+pub(super) fn handle_gm_mode<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &mut H,
+    args: &str,
+) -> String {
+    let desired = match parse_optional_bool_toggle(args) {
+        Ok(v) => v,
+        Err(msg) => return msg.to_string(),
+    };
+
+    let Some((now_on, update)) = host.core().with_owned_player_mut_like_cpp(|player| {
+        let currently_on = player.has_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
+        let target = desired.unwrap_or(currently_on);
+        if desired.is_some() {
+            if target {
+                player.set_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
+            } else {
+                player.remove_player_flag(PLAYER_FLAGS_GM_LIKE_CPP);
+            }
+        }
+        let update = desired.map(|_| player.values_update(false));
+        (target, update)
+    }) else {
+        return "Player state unavailable.".to_string();
+    };
+
+    if let Some(update) = update {
+        host.core().send_player_values_update_like_cpp(&update);
+    }
+
+    if now_on {
+        "GM mode is ON".to_string()
+    } else {
+        "GM mode is OFF".to_string()
+    }
+}
+
+pub(super) fn handle_gm_visible<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &mut H,
+    args: &str,
+) -> String {
+    let desired = match parse_optional_bool_toggle(args) {
+        Ok(v) => v,
+        Err(msg) => return msg.to_string(),
+    };
+    let Some(now_visible) = host.core().with_owned_player_mut_like_cpp(|player| {
+        if let Some(flag) = desired {
+            player.gameplay_state_mut().gm_cheats.gm_visible = flag;
+        }
+        player.gameplay_state().gm_cheats.gm_visible
+    }) else {
+        return "Player state unavailable.".to_string();
+    };
+    if now_visible {
+        "You are visible.".to_string()
+    } else {
+        "You are invisible.".to_string()
+    }
+}
+
+pub(super) fn handle_gm_fly<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &mut H,
+    args: &str,
+) -> String {
+    let desired = match parse_optional_bool_toggle(args) {
+        Ok(Some(v)) => v,
+        Ok(None) => return "Syntax: .gm fly <on|off>".to_string(),
+        Err(msg) => return msg.to_string(),
+    };
+    let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+        player.gameplay_state_mut().gm_cheats.gm_fly = desired;
+    });
+    let mut hub = host.hub_mut();
+    let (_presentation, mut control) = hub.aura_removal_mount_accesses_like_cpp();
+    let _ = control.set_represented_can_fly_like_cpp(desired);
+    if desired {
+        "Fly Mode ON".to_string()
+    } else {
+        "Fly Mode OFF".to_string()
+    }
+}
+
+pub(super) fn handle_server_info<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &H,
+) -> String {
+    let online_players = online_who_players_from_core_like_cpp(host.core()).len();
+    let mut active_maps = 0_usize;
+    if let Some(mgr) = host.core().canonical_map_manager.as_ref()
+        && let Ok(guard) = mgr.lock()
+    {
+        guard.do_for_all_maps(|_| {
+            active_maps += 1;
+        });
+    }
+    format!(
+        "RustyCore WotLK 3.4.3.54261\nConnected players: {online_players}\nActive maps: {active_maps}"
+    )
+}
+
+pub(super) fn handle_gps<H: wow_world_core::session::SessionHubHostLikeCpp>(host: &H) -> String {
+    let name = host
+        .hub_ref()
+        .player_name_like_cpp()
+        .unwrap_or_else(|| "<unknown>".to_string());
+    let Some((map_id, instance_id, zone_id, area_id, pos, phases)) =
+        host.core().with_owned_player_like_cpp(|player| {
+            let world = player.unit().world();
+            let phases: Vec<u32> = world.phase_shift().phases_like_cpp().map(|p| p.id()).collect();
+            (
+                world.map_id(),
+                world.instance_id(),
+                world.zone_id(),
+                world.area_id(),
+                world.position(),
+                phases,
+            )
+        })
+    else {
+        return "Player state unavailable.".to_string();
+    };
+    format!(
+        "GPS ({name}): Map: {map_id} (Instance: {instance_id}) Zone: {zone_id} Area: {area_id}\nX: {:.2} Y: {:.2} Z: {:.2} Orientation: {:.2}\nPhases: {:?}",
+        pos.x, pos.y, pos.z, pos.orientation, phases
+    )
+}
+
+pub(super) async fn handle_tele<H: PlayerTeleportHostLikeCpp>(host: &mut H, args: &str) -> String {
+    let tokens = tokenize_gm_args_like_cpp(args);
+    let Some(location) = tokens.first().map(String::as_str) else {
+        return "Syntax: .tele <location>".to_string();
+    };
+    let Some(store) = GameTeleStoreLikeCpp::global_live_store_like_cpp() else {
+        return "Teleport location catalog (`world.game_tele`) is not loaded.".to_string();
+    };
+    let Some(tele) = store.get_game_tele_like_cpp(location).cloned() else {
+        return format!("Teleport location '{location}' not found.");
+    };
+    if teleport_to_with_options_checked(host, tele.map_id, tele.position, TELE_TO_GM_MODE_LIKE_CPP)
+        .await
+    {
+        format!(
+            "Teleporting to {} (Map {}, X: {:.2}, Y: {:.2}, Z: {:.2}).",
+            tele.name, tele.map_id, tele.position.x, tele.position.y, tele.position.z
+        )
+    } else {
+        format!(
+            "Failed to teleport to '{}' (map {} unavailable or invalid).",
+            tele.name, tele.map_id
+        )
+    }
+}
+
+pub(super) async fn handle_go_xyz<H: PlayerTeleportHostLikeCpp>(
+    host: &mut H,
+    args: &str,
+) -> String {
+    let parts: Vec<&str> = args.split_whitespace().collect();
+    if parts.len() < 3 {
+        return "Syntax: .go xyz <x> <y> <z> [map_id] [orientation]".to_string();
+    }
+    let (Ok(x), Ok(y), Ok(z)) = (
+        parts[0].parse::<f32>(),
+        parts[1].parse::<f32>(),
+        parts[2].parse::<f32>(),
+    ) else {
+        return "Invalid coordinates. Syntax: .go xyz <x> <y> <z> [map_id] [orientation]"
+            .to_string();
+    };
+    let default_map = u32::from(host.core().player_map_id_like_cpp());
+    let map_id = match parts.get(3) {
+        Some(raw) => match raw.parse::<u32>() {
+            Ok(id) => id,
+            Err(_) => return format!("Invalid map_id '{raw}'."),
+        },
+        None => default_map,
+    };
+    let orientation = match parts.get(4) {
+        Some(raw) => match raw.parse::<f32>() {
+            Ok(o) if o.is_finite() => o,
+            _ => return format!("Invalid orientation '{raw}'."),
+        },
+        None => host
+            .core()
+            .with_owned_player_like_cpp(|p| p.unit().world().position().orientation)
+            .unwrap_or(0.0),
+    };
+    let pos = Position::new(x, y, z, orientation);
+    if !pos.is_valid_map_coord_like_cpp() {
+        return "Invalid map coordinates.".to_string();
+    }
+    if teleport_to_with_options_checked(host, map_id, pos, TELE_TO_GM_MODE_LIKE_CPP).await {
+        format!("Teleporting to Map {map_id} ({x:.2}, {y:.2}, {z:.2}, O: {orientation:.2}).")
+    } else {
+        format!("Failed to teleport to Map {map_id} ({x:.2}, {y:.2}, {z:.2}).")
+    }
+}
+
+pub(super) async fn handle_appear<H: PlayerTeleportHostLikeCpp>(
+    host: &mut H,
+    args: &str,
+) -> String {
+    let target_name = args.trim();
+    if target_name.is_empty() {
+        return "Syntax: .appear <player_name>".to_string();
+    }
+    let online = online_who_players_from_core_like_cpp(host.core());
+    let Some(target) = online
+        .into_iter()
+        .find(|p| p.name.eq_ignore_ascii_case(target_name))
+    else {
+        return format!("Player '{target_name}' is not online.");
+    };
+    if teleport_to_with_options_checked(
+        host,
+        u32::from(target.map_id),
+        target.position,
+        TELE_TO_GM_MODE_LIKE_CPP,
+    )
+    .await
+    {
+        format!(
+            "Appearing at {}'s location (Map {}).",
+            target.name, target.map_id
+        )
+    } else {
+        format!("Failed to teleport to {}'s location.", target.name)
+    }
+}
+
+pub(super) fn handle_summon<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &H,
+    args: &str,
+) -> String {
+    let target_name = args.trim();
+    if target_name.is_empty() {
+        return "Syntax: .summon <player_name>".to_string();
+    }
+    let Some((summoner_guid, map_id, instance_id, area_id, pos)) =
+        host.core().with_owned_player_like_cpp(|player| {
+            let world = player.unit().world();
+            (
+                player.guid(),
+                world.map_id(),
+                world.instance_id(),
+                world.area_id(),
+                world.position(),
+            )
+        })
+    else {
+        return "Player state unavailable.".to_string();
+    };
+
+    let online = online_who_players_from_core_like_cpp(host.core());
+    let Some(target) = online
+        .into_iter()
+        .find(|p| p.name.eq_ignore_ascii_case(target_name))
+    else {
+        return format!("Player '{target_name}' is not online.");
+    };
+    if target.guid == summoner_guid {
+        return "You cannot summon yourself.".to_string();
+    }
+
+    // Record pending summon on canonical target Player inside a leaf lock (dropped before sending).
+    if let Some(mgr) = host.core().canonical_map_manager.as_ref()
+        && let Ok(mut guard) = mgr.lock()
+    {
+        guard.do_for_all_maps_mut(|map| {
+            if let Some(player) = map.map_mut().get_typed_player_mut(target.guid) {
+                player.gameplay_state_mut().pending_summon = Some(PlayerPendingSummonLikeCpp {
+                    summoner_guid,
+                    map_id,
+                    instance_id,
+                    position: pos,
+                    expire_unix_secs: unix_now() + 120,
+                    spell_id: 0,
+                });
+            }
+        });
+    }
+
+    let pkt = SummonRequest {
+        summoner_guid,
+        summoner_virtual_realm_address: host.core().virtual_realm_address(),
+        area_id: area_id as i32,
+        reason: 0,
+        skip_starting_area: false,
+    };
+    let _ = send_online_packet_from_core_like_cpp(host.core(), target.guid, pkt.to_bytes());
+    format!("Summon request sent to {}.", target.name)
+}
+
+pub(super) fn handle_npc_info<H: wow_world_core::session::SessionHubHostLikeCpp>(
+    host: &H,
+) -> String {
+    let Some((target_guid, map_id, instance_id)) =
+        host.core().with_owned_player_like_cpp(|player| {
+            (
+                player.unit().data().target,
+                player.unit().world().map_id(),
+                player.unit().world().instance_id(),
+            )
+        })
+    else {
+        return "Player state unavailable.".to_string();
+    };
+    if target_guid.is_empty() || !target_guid.is_any_type_creature() {
+        return "You must select a creature.".to_string();
+    }
+    let Some(mgr) = host.core().canonical_map_manager.as_ref() else {
+        return "Map manager unavailable.".to_string();
+    };
+    let Ok(guard) = mgr.lock() else {
+        return "Map manager lock unavailable.".to_string();
+    };
+    let Some(map_ref) = guard.find_map(map_id, instance_id) else {
+        return "Current map unavailable.".to_string();
+    };
+    let Some(creature) = map_ref.map().get_typed_creature(target_guid) else {
+        return "Selected creature not found on current map.".to_string();
+    };
+    let unit = creature.unit();
+    let pos = unit.world().position();
+    format!(
+        "NPC Info: Entry={} SpawnId={} GUID={}\nLevel={} Faction={} DisplayId={} HP={}/{}\nPos=({:.2}, {:.2}, {:.2}, O: {:.2}) Alive={}",
+        creature.entry(),
+        creature.spawn_id(),
+        target_guid.counter(),
+        unit.data().level,
+        unit.data().faction_template,
+        unit.data().display_id,
+        unit.data().health,
+        unit.data().max_health,
+        pos.x,
+        pos.y,
+        pos.z,
+        pos.orientation,
+        unit.is_alive(),
+    )
+}
+
+pub(super) async fn handle_save<H: PlayerSaveHostLikeCpp + Send>(
+    host: &mut H,
+    catalogs: GmCommandCatalogsLikeCpp<'_>,
+) -> String {
+    match wow_world_lifecycle::save_current_player_to_db_with_generator_like_cpp(
+        host,
+        catalogs.item_guid_generator,
+    )
+    .await
+    {
+        wow_world_lifecycle::PlayerSaveOutcomeLikeCpp::Applied => "Player saved.".to_string(),
+        wow_world_lifecycle::PlayerSaveOutcomeLikeCpp::Deferred => {
+            "Player save deferred until transfer completes.".to_string()
+        }
+        other => format!("Player save could not complete ({other:?})."),
+    }
+}

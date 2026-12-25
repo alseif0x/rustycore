@@ -6,6 +6,7 @@
 //! C++ `ObjectMgr::LoadGameTele` data model.
 
 use std::collections::HashMap;
+use std::sync::{Arc, OnceLock, RwLock};
 
 use wow_core::Position;
 
@@ -47,7 +48,26 @@ pub struct GameTeleLoadOutcomeLikeCpp {
     pub report: GameTeleLoadReportLikeCpp,
 }
 
+static GLOBAL_GAME_TELE_STORE_LIKE_CPP: OnceLock<RwLock<Option<Arc<GameTeleStoreLikeCpp>>>> =
+    OnceLock::new();
+
 impl GameTeleStoreLikeCpp {
+    /// Install a process-wide live `world.game_tele` store for `.tele` lookups.
+    pub fn install_global_live_store_like_cpp(store: Arc<Self>) {
+        let cell = GLOBAL_GAME_TELE_STORE_LIKE_CPP.get_or_init(|| RwLock::new(None));
+        if let Ok(mut guard) = cell.write() {
+            *guard = Some(store);
+        }
+    }
+
+    /// Read the process-wide live `world.game_tele` store, if installed.
+    pub fn global_live_store_like_cpp() -> Option<Arc<Self>> {
+        GLOBAL_GAME_TELE_STORE_LIKE_CPP
+            .get()
+            .and_then(|cell| cell.read().ok())
+            .and_then(|guard| guard.as_ref().map(Arc::clone))
+    }
+
     pub fn from_rows_like_cpp(
         rows: impl IntoIterator<Item = GameTeleRowLikeCpp>,
     ) -> GameTeleLoadOutcomeLikeCpp {

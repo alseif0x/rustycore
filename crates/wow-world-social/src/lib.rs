@@ -96,9 +96,12 @@ pub use calendar_handlers::{
     CalendarHandlerCxLikeCpp, CalendarHandlerHostLikeCpp, register_calendar_handlers_like_cpp,
 };
 pub use calendar_persistence::hydrate_calendar_registry_from_snapshot_like_cpp;
+pub use gm_weather_command::execute_gm_wchange_args_like_cpp;
+pub use wow_chat::command_parser;
 pub use chat_handlers::{
     ChatHandlerCxLikeCpp, ChatHandlerHostLikeCpp, register_chat_handlers_like_cpp,
 };
+pub use chat_handlers::GmCommandDispatchCatalogLikeCpp;
 pub use chat_handlers::{
     GM_SILENCE_AURA_LIKE_CPP, LANG_ADDON_LIKE_CPP, LANG_ADDON_LOGGED_LIKE_CPP,
     LANG_UNIVERSAL_LIKE_CPP, secs_to_full_time_string_like_cpp,

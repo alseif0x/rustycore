@@ -10,6 +10,7 @@ pub use character_account_handlers::{
 };
 mod continue_login;
 mod creature_damage_kill;
+pub mod gm_commands;
 mod mail;
 mod pet_lifecycle_live;
 mod pet_reagents;
