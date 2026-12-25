@@ -6,7 +6,13 @@
 //! MariaDB helpers for `auth.account` mute activation and `account_banned` / `account_muted`
 //! moderation statements (`WorldSocket.cpp:830-838`, `AccountMgr.cpp`, `cs_mute.cpp`, `cs_ban.cpp`).
 
-use crate::{LoginDatabase, LoginStatements};
+use std::sync::Arc;
+
+use wow_persistence::{
+    AccountModerationPersistencePortLikeCpp, PersistenceFutureLikeCpp, PersistenceOutcomeLikeCpp,
+};
+
+use crate::{CharStatements, CharacterDatabase, LoginDatabase, LoginStatements};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AccountModerationSqlBindLikeCpp {
@@ -223,6 +229,123 @@ pub async fn clear_account_ban_like_cpp(
     account_id: u32,
 ) -> Result<u64, String> {
     execute_login_plan_like_cpp(login_db, plan_clear_account_ban_like_cpp(account_id)).await
+}
+
+/// MariaDB implementation of [`AccountModerationPersistencePortLikeCpp`].
+pub struct MariaDbAccountModerationPersistenceAdapterLikeCpp {
+    login_db: Arc<LoginDatabase>,
+    char_db: Arc<CharacterDatabase>,
+}
+
+impl MariaDbAccountModerationPersistenceAdapterLikeCpp {
+    #[must_use]
+    pub fn new(login_db: Arc<LoginDatabase>, char_db: Arc<CharacterDatabase>) -> Self {
+        Self { login_db, char_db }
+    }
+}
+
+impl AccountModerationPersistencePortLikeCpp for MariaDbAccountModerationPersistenceAdapterLikeCpp {
+    fn resolve_account_id_by_username_like_cpp<'a>(
+        &'a self,
+        username: String,
+    ) -> PersistenceFutureLikeCpp<'a, Option<u32>> {
+        Box::pin(async move {
+            let mut stmt = self.login_db.prepare(LoginStatements::SEL_ACCOUNT_ID_BY_NAME);
+            stmt.set_string(0, &username);
+            let res = self.login_db.query(&stmt).await.ok()?;
+            if res.is_empty() {
+                return None;
+            }
+            res.try_read::<u32>(0).filter(|id| *id != 0)
+        })
+    }
+
+    fn resolve_character_account_id_by_name_like_cpp<'a>(
+        &'a self,
+        character_name: String,
+    ) -> PersistenceFutureLikeCpp<'a, Option<u32>> {
+        Box::pin(async move {
+            let mut stmt = self.char_db.prepare(CharStatements::SEL_CHAR_PINFO);
+            stmt.set_string(0, &character_name);
+            let res = self.char_db.query(&stmt).await.ok()?;
+            if res.is_empty() {
+                return None;
+            }
+            res.try_read::<u32>(1).filter(|id| *id != 0)
+        })
+    }
+
+    fn mute_account_like_cpp<'a>(
+        &'a self,
+        account_id: u32,
+        mute_time: i64,
+        duration_minutes: u32,
+        muted_by: String,
+        reason: String,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            match apply_account_mute_like_cpp(
+                &self.login_db,
+                account_id,
+                mute_time,
+                duration_minutes,
+                &muted_by,
+                &reason,
+            )
+            .await
+            {
+                Ok(rows) => PersistenceOutcomeLikeCpp::Applied { rows },
+                Err(reason) => PersistenceOutcomeLikeCpp::Failed { reason },
+            }
+        })
+    }
+
+    fn unmute_account_like_cpp<'a>(
+        &'a self,
+        account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            match clear_account_mute_like_cpp(&self.login_db, account_id).await {
+                Ok(rows) => PersistenceOutcomeLikeCpp::Applied { rows },
+                Err(reason) => PersistenceOutcomeLikeCpp::Failed { reason },
+            }
+        })
+    }
+
+    fn ban_account_like_cpp<'a>(
+        &'a self,
+        account_id: u32,
+        duration_secs: i64,
+        banned_by: String,
+        reason: String,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            match insert_account_ban_like_cpp(
+                &self.login_db,
+                account_id,
+                duration_secs,
+                &banned_by,
+                &reason,
+            )
+            .await
+            {
+                Ok(rows) => PersistenceOutcomeLikeCpp::Applied { rows },
+                Err(reason) => PersistenceOutcomeLikeCpp::Failed { reason },
+            }
+        })
+    }
+
+    fn unban_account_like_cpp<'a>(
+        &'a self,
+        account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            match clear_account_ban_like_cpp(&self.login_db, account_id).await {
+                Ok(rows) => PersistenceOutcomeLikeCpp::Applied { rows },
+                Err(reason) => PersistenceOutcomeLikeCpp::Failed { reason },
+            }
+        })
+    }
 }
 
 #[cfg(test)]

@@ -51,4 +51,31 @@ pub trait PeriodicQuestResetPersistencePortLikeCpp: Send + Sync {
     > {
         Box::pin(async { crate::QuestCatalogLoadOutcomeLikeCpp::Loaded(Vec::new()) })
     }
+
+    /// Execute `UPDATE character_currency SET WeeklyQuantity = 0` (`World::ResetCurrencyWeekCap`,
+    /// `World.cpp:3737`).
+    fn reset_currency_week_cap_db_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Execute `CHAR_DEL_BATTLEGROUND_RANDOM_ALL` (`World::ResetRandomBG`, `World.cpp:3765`).
+    fn reset_random_bg_all_db_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
+    }
+
+    /// Persist weekly-reset Arena Team & member stats (`CHAR_UPD_ARENA_TEAM_STATS` +
+    /// `CHAR_UPD_ARENA_TEAM_MEMBER`, `Player.cpp:7131-7132`) in one atomic transaction.
+    fn save_arena_team_weekly_reset_db_like_cpp(
+        &self,
+        _teams: Vec<(
+            crate::ArenaTeamPersistRowLikeCpp,
+            Vec<crate::ArenaTeamMemberPersistRowLikeCpp>,
+        )>,
+    ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed })
+    }
 }

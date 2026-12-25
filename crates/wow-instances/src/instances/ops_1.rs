@@ -605,6 +605,38 @@ impl InstanceLockMgr {
 
         result
     }
+    /// GM `.instance unbind <all|map_id> [difficulty]` helper (`cs_instance.cpp`).
+    ///
+    /// Removes non-in-use locks matching the optional map and difficulty filters for `player_guid`.
+    pub fn gm_unbind_player_locks_like_cpp(
+        &mut self,
+        player_guid: ObjectGuid,
+        map_id: Option<u32>,
+        difficulty_id: Option<u8>,
+    ) -> usize {
+        let Some(player_locks) = self.instance_locks_by_player.get_mut(&player_guid) else {
+            return 0;
+        };
+        let keys_to_remove: Vec<InstanceLockKey> = player_locks
+            .iter()
+            .filter_map(|(key, lock)| {
+                if lock.is_in_use {
+                    return None;
+                }
+                if map_id.is_some_and(|expected| expected != lock.map_id)
+                    || difficulty_id.is_some_and(|expected| expected != lock.difficulty_id)
+                {
+                    return None;
+                }
+                Some(*key)
+            })
+            .collect();
+        let removed = keys_to_remove.len();
+        for key in keys_to_remove {
+            player_locks.remove(&key);
+        }
+        removed
+    }
     /// C++ `InstanceLockMgr::ResetInstanceLocksForPlayer`.
     ///
     /// Mutates resettable locks and appends one

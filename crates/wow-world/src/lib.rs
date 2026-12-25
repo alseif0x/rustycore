@@ -38,6 +38,7 @@ mod handler_contract_tests;
 mod player;
 mod periodic_maintenance;
 mod player_cast;
+pub mod weekly_currency_and_bg_reset;
 pub mod player_choice;
 #[path = "session/directory.rs"]
 pub mod player_directory;
@@ -79,6 +80,10 @@ mod native_death_test_fixtures;
 
 pub use battle_pet_account::{BattlePetAccountAttachmentLikeCpp, BattlePetAccountRegistryLikeCpp};
 pub use wow_world_instances::hydrate_instance_scripts_from_rows_like_cpp;
+pub use weekly_currency_and_bg_reset::{
+    DailyRandomBgResetSummaryLikeCpp, WeeklyCurrencyAndArenaResetSummaryLikeCpp,
+    run_daily_random_bg_reset_like_cpp, run_weekly_currency_and_arena_reset_like_cpp,
+};
 pub use periodic_maintenance::{
     CorpseDecayScheduleLikeCpp, PeriodicCorpseDecayConfigLikeCpp,
     PeriodicCorpseDecaySummaryLikeCpp, StartupSocialHydrationSummaryLikeCpp,

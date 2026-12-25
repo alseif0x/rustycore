@@ -52,7 +52,19 @@ impl SpellStore {
             spell_required_areas_id_like_cpp: HashMap::new(),
             keybound_overrides_like_cpp: HashMap::new(),
             npc_mana_cost_scaler_like_cpp: BTreeMap::new(),
+            spell_names_like_cpp: HashMap::new(),
         }
+    }
+
+    /// Insert a spell name entry (`SpellName.db2`: `ID -> Name`).
+    pub fn insert_spell_name_like_cpp(&mut self, spell_id: u32, name: impl Into<String>) {
+        self.spell_names_like_cpp.insert(spell_id, name.into());
+    }
+
+    /// Borrow all known spell names (`ID -> Name`) loaded from `SpellName.db2`.
+    #[must_use]
+    pub fn spell_names_like_cpp(&self) -> &HashMap<u32, String> {
+        &self.spell_names_like_cpp
     }
 
     /// Insert a `SpellKeyboundOverride.db2` row (`override_id -> spell_id`).
@@ -417,6 +429,11 @@ impl SpellStore {
             )?;
         let mut store = Self::new();
         store.spell_info_keys_like_cpp = spell_info_keys_like_cpp;
+        for entry in spell_name_store.entries_like_cpp() {
+            store
+                .spell_names_like_cpp
+                .insert(entry.id, entry.name.clone());
+        }
         if let Ok(kb) = crate::spell_db2::SpellKeyboundOverrideStore::load(data_dir, locale) {
             for entry in kb.entries_like_cpp() {
                 store.keybound_overrides_like_cpp.insert(entry.id, entry.data);
@@ -445,6 +462,7 @@ impl SpellStore {
         store.spell_info_keys_like_cpp = self.spell_info_keys_like_cpp;
         store.keybound_overrides_like_cpp = self.keybound_overrides_like_cpp;
         store.npc_mana_cost_scaler_like_cpp = self.npc_mana_cost_scaler_like_cpp;
+        store.spell_names_like_cpp = self.spell_names_like_cpp;
         store.apply_db2_interrupts_like_cpp(&stores.spell_interrupts);
         store.apply_db2_cast_times_like_cpp(&stores.spell_misc, &stores.spell_cast_times);
         store.apply_db2_cooldowns_like_cpp(&stores.spell_cooldowns);

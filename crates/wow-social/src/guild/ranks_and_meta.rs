@@ -386,4 +386,52 @@ impl GuildRegistry {
         guild.emblem = emblem;
         Ok((guild_id, guild.member_guids()))
     }
+
+    /// Rename a guild by current name (`cs_guild.cpp:HandleGuildRenameCommand`).
+    pub fn rename_guild_by_name_like_cpp(
+        &self,
+        old_name: &str,
+        new_name: &str,
+    ) -> Result<GuildId, GuildOpError> {
+        let trimmed_new = new_name.trim();
+        if trimmed_new.is_empty() || trimmed_new.len() > GUILD_NAME_MAX_BYTES {
+            return Err(GuildOpError::new(
+                GuildCommandType::CreateGuild,
+                GuildCommandError::NameInvalid,
+                trimmed_new,
+            ));
+        }
+        let old_key = old_name.trim().to_ascii_lowercase();
+        let new_key = trimmed_new.to_ascii_lowercase();
+        let Some(guild_id) = self.name_index.get(&old_key).map(|e| *e.value()) else {
+            return Err(GuildOpError::new(
+                GuildCommandType::CreateGuild,
+                GuildCommandError::PlayerNotInGuild,
+                old_name,
+            ));
+        };
+        if old_key != new_key && self.name_index.contains_key(&new_key) {
+            return Err(GuildOpError::new(
+                GuildCommandType::CreateGuild,
+                GuildCommandError::NameExistsS,
+                trimmed_new,
+            ));
+        }
+        if let Some(mut guild) = self.guilds.get_mut(&guild_id) {
+            guild.name = trimmed_new.to_owned();
+        }
+        if old_key != new_key {
+            self.name_index.remove(&old_key);
+            self.name_index.insert(new_key, guild_id);
+        }
+        Ok(guild_id)
+    }
+
+    /// Look up a guild ID by case-insensitive guild name.
+    #[must_use]
+    pub fn guild_id_by_name_like_cpp(&self, name: &str) -> Option<GuildId> {
+        self.name_index
+            .get(&name.trim().to_ascii_lowercase())
+            .map(|e| *e.value())
+    }
 }

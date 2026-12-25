@@ -295,6 +295,17 @@ impl ServerPacket for PvpMatchInitialize {
     }
 }
 
+/// C++ `WorldPackets::Misc::ResetWeeklyCurrency` (`SMSG_RESET_WEEKLY_CURRENCY = 0x2575`,
+/// `STATUS_NEVER`, `CONNECTION_TYPE_REALM`, `Opcodes.cpp:2013`, 0-byte payload).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ResetWeeklyCurrency;
+
+impl ServerPacket for ResetWeeklyCurrency {
+    const OPCODE: ServerOpcodes = ServerOpcodes::ResetWeeklyCurrency;
+
+    fn write(&self, _pkt: &mut WorldPacket) {}
+}
+
 /// C++ `SMSG_ARENA_TEAM_STATS` (`0x2764`, `CONNECTION_TYPE_REALM`, `Opcodes.cpp:1086`,
 /// `ArenaTeam::NotifyStatsChanged`, `ArenaTeam.cpp:398-418`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -518,5 +529,11 @@ mod tests {
         assert_eq!(sr.read_uint32().unwrap(), 31);
         assert_eq!(sr.read_uint32().unwrap(), 3);
         assert_eq!(sr.remaining(), 0);
+
+        let reset_bytes = ResetWeeklyCurrency.to_bytes();
+        assert_eq!(
+            reset_bytes,
+            (ServerOpcodes::ResetWeeklyCurrency as u16).to_le_bytes()
+        );
     }
 }

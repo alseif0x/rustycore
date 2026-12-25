@@ -192,6 +192,11 @@ impl ArenaTeamRegistryLikeCpp {
         self.teams.get(&team_id)
     }
 
+    /// Iterate all registered Arena Teams (`sArenaTeamMgr`).
+    pub fn all_teams_like_cpp(&self) -> impl Iterator<Item = &ArenaTeamEntryLikeCpp> {
+        self.teams.values()
+    }
+
     pub fn get_mut(&mut self, team_id: u32) -> Option<&mut ArenaTeamEntryLikeCpp> {
         self.teams.get_mut(&team_id)
     }

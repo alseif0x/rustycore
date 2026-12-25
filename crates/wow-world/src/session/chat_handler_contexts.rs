@@ -63,6 +63,7 @@ impl GmCommandDispatchCatalogLikeCpp<WorldSession> for SessionHandlerCatalogsLik
                 session,
                 wow_world_application::gm_commands::GmCommandCatalogsLikeCpp {
                     creature_spawns: self.creature_spawns.as_ref(),
+                    object_mgr: self.object_mgr.as_ref(),
                     item_guid_generator: self.id_generators.item.as_ref(),
                     resurrection: wow_world_application::ResurrectionOperationCatalogs {
                         item_guid_generator: self.id_generators.item.as_ref(),

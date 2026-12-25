@@ -112,6 +112,7 @@ pub use social_ignore::{
 };
 pub use gm_weather_command::execute_gm_wchange_args_like_cpp;
 pub use wow_chat::command_parser;
+pub use wow_social::guild::GuildMemberSeed;
 pub use chat_handlers::{
     ChatHandlerCxLikeCpp, ChatHandlerHostLikeCpp, register_chat_handlers_like_cpp,
 };

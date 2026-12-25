@@ -111,6 +111,10 @@ impl CreatureQueryCatalogLikeCpp {
     pub fn len(&self) -> usize {
         self.templates.len()
     }
+
+    pub fn iter_templates_like_cpp(&self) -> impl Iterator<Item = &CreatureQueryTemplateLikeCpp> {
+        self.templates.values()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -193,6 +197,10 @@ impl GameObjectQueryCatalogLikeCpp {
 
     pub fn get(&self, entry: u32) -> Option<&GameObjectQueryTemplateLikeCpp> {
         self.templates.get(&entry)
+    }
+
+    pub fn iter_templates_like_cpp(&self) -> impl Iterator<Item = &GameObjectQueryTemplateLikeCpp> {
+        self.templates.values()
     }
 
     pub fn len(&self) -> usize {
