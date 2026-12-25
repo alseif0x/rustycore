@@ -254,6 +254,7 @@ impl TradeHandlerCxLikeCpp<'_> {
         let difficulty_id = self.hub.shared().core.current_map_difficulty_id_like_cpp();
         let spell_store = self.hub.catalogs.spell_store().map(Arc::clone);
         let difficulty_store = self.hub.catalogs.difficulty_store().map(Arc::clone);
+        let item_stats_store = self.hub.catalogs.items.stats_store.as_ref().map(Arc::clone);
 
         self.run_trade_transition_like_cpp(|pair, cx, fx| {
             let partner_trade = pair
@@ -421,6 +422,7 @@ impl TradeHandlerCxLikeCpp<'_> {
                         difficulty_id,
                         spell_store.as_deref(),
                         difficulty_store.as_deref(),
+                        item_stats_store.as_deref(),
                     )
                 });
                 match check {

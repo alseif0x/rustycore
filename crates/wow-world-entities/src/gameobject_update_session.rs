@@ -191,22 +191,26 @@ pub fn tick_represented_gameobject_update_like_cpp<H: WorldEntitiesHostLikeCpp>(
             (is_not_ready && !has_special_not_ready_branch).then_some(guid)
         })
         .collect::<Vec<_>>();
-    let ready_fishing_bobbers = host
-        .world_entities()
-        .represented_gameobject_use_states_iter_like_cpp()
-        .filter_map(|(&guid, state)| {
-            let is_fishing_bobber =
-                state.go_type.map(u32::from) == Some(wow_entities::GAMEOBJECT_TYPE_FISHING_NODE);
-            let is_not_ready = state.loot_state == Some(wow_entities::LootState::NotReady);
-            let ready = state
-                .fishing_bobber_ready_at
-                .is_some_and(|ready_at| ready_at <= now);
-            (is_fishing_bobber && is_not_ready && ready).then_some((
-                guid,
-                state.owner_guid.unwrap_or(wow_core::ObjectGuid::EMPTY),
-            ))
-        })
-        .collect::<Vec<_>>();
+    let ready_fishing_bobbers = if wow_world_core::session::has_combat_smart_ai_dispatch_hook_like_cpp()
+    {
+        Vec::new()
+    } else {
+        host.world_entities()
+            .represented_gameobject_use_states_iter_like_cpp()
+            .filter_map(|(&guid, state)| {
+                let is_fishing_bobber =
+                    state.go_type.map(u32::from) == Some(wow_entities::GAMEOBJECT_TYPE_FISHING_NODE);
+                let is_not_ready = state.loot_state == Some(wow_entities::LootState::NotReady);
+                let ready = state
+                    .fishing_bobber_ready_at
+                    .is_some_and(|ready_at| ready_at <= now);
+                (is_fishing_bobber && is_not_ready && ready).then_some((
+                    guid,
+                    state.owner_guid.unwrap_or(wow_core::ObjectGuid::EMPTY),
+                ))
+            })
+            .collect::<Vec<_>>()
+    };
     let restocked_chests = host
         .world_entities()
         .represented_gameobject_use_states_iter_like_cpp()

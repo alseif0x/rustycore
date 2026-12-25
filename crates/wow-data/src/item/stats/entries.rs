@@ -78,6 +78,26 @@ pub struct ItemSparseTemplateEntry {
     pub inventory_type: i8,
 }
 
+/// C++ `ITEM_FLAG_NO_REAGENT_COST` (`ItemTemplate.h`, `flags[0]`).
+pub const ITEM_FLAG_NO_REAGENT_COST_LIKE_CPP: u32 = 0x1000_0000;
+/// C++ `ITEM_FLAG3_CAN_STORE_ENCHANTS` (`ItemTemplate.h:272`, `flags[2]`).
+pub const ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP: u32 = 0x0100_0000;
+
+impl ItemSparseTemplateEntry {
+    /// Exact port of `ItemTemplate::IsVellum` (`ItemTemplate.h:862`).
+    #[must_use]
+    pub const fn is_vellum_like_cpp(&self) -> bool {
+        (self.flags[2] & ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP) != 0
+    }
+
+    /// Exact port of `ItemTemplate::HasFlag(ITEM_FLAG_NO_REAGENT_COST)` (`Spell.cpp:7480`,
+    /// `SpellEffects.cpp:2374`).
+    #[must_use]
+    pub const fn has_no_reagent_cost_like_cpp(&self) -> bool {
+        (self.flags[0] & ITEM_FLAG_NO_REAGENT_COST_LIKE_CPP) != 0
+    }
+}
+
 /// C++ `ItemSparseEntry` fields used by `ItemEnchantmentMgr::GenerateRandomProperties`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemRandomPropertyTemplateEntry {

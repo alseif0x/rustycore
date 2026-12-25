@@ -272,12 +272,17 @@ pub fn prepare(runtime: &mut impl Runtime, request: PendingSpellCastRequestLikeC
     // already includes the caster's `ModCastingSpeed`, before `CheckCast(true)`.
     let cast_time_ms = (spell.cast_time_ms as f32 * runtime.cast_time_multiplier()).max(0.0) as u32;
     let dst_pos = request.target_data.dst_location.map(|loc| loc.position);
+    let prereq_target = if !request.target_data.item.is_empty() {
+        request.target_data.item
+    } else {
+        request.target_guid
+    };
     if !runtime.check_preconditions(&spell, server_id, &visual, metadata)
         || !runtime.check_cast_prerequisites_like_cpp(
             &spell,
             server_id,
             &visual,
-            request.target_guid,
+            prereq_target,
             dst_pos,
             cast_time_ms,
             metadata,
@@ -604,11 +609,16 @@ pub fn prepare_client_item_use_like_cpp(
         Ok(false) => return ServerNormalPrepareOutcomeLikeCpp::Rejected,
         Err(reason) => return ServerNormalPrepareOutcomeLikeCpp::Unavailable(reason),
     }
+    let prereq_target = if !target_data.item.is_empty() {
+        target_data.item
+    } else {
+        target_guid
+    };
     if !runtime.check_cast_prerequisites_like_cpp(
         &spell,
         cast_id,
         &visual,
-        target_guid,
+        prereq_target,
         dst_pos,
         cast_time_ms,
         metadata,

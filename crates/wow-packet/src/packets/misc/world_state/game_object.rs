@@ -25,7 +25,11 @@ impl ServerPacket for GameObjectInteraction {
 
 // ── GameObjectCustomAnim (SMSG 0x25c4) ───────────────────────────────
 
-/// Broadcasts a custom animation for a gameobject.
+/// Broadcasts a custom animation for a gameobject (`GameObjectPackets.cpp:63-71`).
+///
+/// Parity contract (Wave P2.218): C++ `_worldPacket << ObjectGUID` writes a 3.4.3
+/// packed 128-bit GUID (`ObjectGuid.cpp:758`), followed by `uint32 CustomAnim`,
+/// `1` bit `PlayAsDespawn`, and `FlushBits()`.
 pub struct GameObjectCustomAnim {
     pub object_guid: ObjectGuid,
     pub custom_anim: u32,
@@ -36,9 +40,7 @@ impl ServerPacket for GameObjectCustomAnim {
     const OPCODE: ServerOpcodes = ServerOpcodes::GameObjectCustomAnim;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        for byte in self.object_guid.to_raw_bytes() {
-            pkt.write_uint8(byte);
-        }
+        pkt.write_packed_guid(&self.object_guid);
         pkt.write_uint32(self.custom_anim);
         pkt.write_bit(self.play_as_despawn);
         pkt.flush_bits();

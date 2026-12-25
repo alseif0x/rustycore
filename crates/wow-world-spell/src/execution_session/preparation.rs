@@ -66,15 +66,27 @@ pub(super) fn prepare_represented_spell_execution_like_cpp<H: SpellExecutionHost
     };
 
     let dst_pos = target_data.dst_location.as_ref().map(|loc| loc.position);
+    let prereq_target = if !target_data.item.is_empty() {
+        target_data.item
+    } else {
+        target_guid
+    };
     if !check_client_cast_prerequisites_like_cpp(
         host,
         spell_info,
         cast_id,
         spell_visual,
-        target_guid,
+        prereq_target,
         dst_pos,
         spell_info.cast_time_ms,
         false,
+        metadata,
+    ) || !super::vellum_enchant::check_enchant_item_cast_prerequisites_like_cpp(
+        host,
+        spell_info,
+        cast_id,
+        spell_visual,
+        target_data,
         metadata,
     ) {
         publish_player_cast_interrupted_frames_like_cpp(

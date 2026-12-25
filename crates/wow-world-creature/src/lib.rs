@@ -157,11 +157,16 @@ mod smart_script_triggers;
 mod smart_script_waypoints_and_gossip;
 mod smart_script_world_actions;
 mod smart_script_world_effects;
+mod fishing_bobber_world_tick;
 mod totem_ai_tick;
 mod trap_spell_effects;
 mod trap_world_tick;
 pub mod transport_runtime;
 pub mod weather_broadcast;
+pub use fishing_bobber_world_tick::{
+    FISHING_BOBBER_READY_TIME_SECS_LIKE_CPP, tick_live_fishing_bobbers_on_maps_at_unix_like_cpp,
+    tick_live_fishing_bobbers_on_maps_like_cpp,
+};
 pub use creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp;
 pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,

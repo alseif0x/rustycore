@@ -10,7 +10,7 @@ use wow_constants::{EnchantmentSlot, ItemUpdateState, SpellCastResult, UnitFlags
 use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
 use wow_data::spell::{attributes, spell_effect_types};
-use wow_data::{DifficultyStore, SpellStore};
+use wow_data::{DifficultyStore, ItemStatsStore, SpellStore};
 use wow_entities::{Player, TradeTakenItemLikeCpp};
 use wow_packet::ServerPacket;
 use wow_packet::packets::item::EnchantmentLog;
@@ -54,6 +54,7 @@ pub(crate) fn validate_trade_spell_at_accept_like_cpp(
     difficulty_id: u8,
     spell_store: Option<&SpellStore>,
     difficulties: Option<&DifficultyStore>,
+    item_stats_store: Option<&ItemStatsStore>,
 ) -> Result<Option<TradeSpellPlanLikeCpp>, TradeSpellRejectLikeCpp> {
     let Some(caster_trade) = caster.trade_state_snapshot_like_cpp() else {
         return Ok(None);
@@ -196,6 +197,18 @@ pub(crate) fn validate_trade_spell_at_accept_like_cpp(
     }
 
     let (enchant_slot, enchant_id, enchant_duration_ms) = extract_enchant_effect(spell_info)?;
+
+    // C++ `Spell::CheckCast` (`Spell.cpp:7473-7478`): cannot enchant a vellum owned by another player
+    // (`TRADE_SLOT_NONTRADED` always belongs to the trade partner).
+    if enchant_slot == Some(EnchantmentSlot::EnhancementPermanent)
+        && item_stats_store
+            .and_then(|store| store.sparse_template(target_item.object().entry()))
+            .is_some_and(|tpl| tpl.is_vellum_like_cpp())
+    {
+        return Err(TradeSpellRejectLikeCpp::CheckCastFailed(
+            SpellCastResult::NotTradeable,
+        ));
+    }
 
     Ok(Some(TradeSpellPlanLikeCpp {
         spell_id,

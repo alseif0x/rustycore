@@ -160,6 +160,67 @@ impl<'a> PlayerStatCatalogs<'a> {
         true
     }
 
+    /// Exact port of `Item::IsFitToSpellRequirements` (`Item.cpp:1064-1096`), including the
+    /// Enchanting Vellum (`ITEM_FLAG3_CAN_STORE_ENCHANTS`) bypass and `INVTYPE_WEAPON`
+    /// mainhand/offhand inventory-type special case.
+    pub fn represented_item_fits_enchant_spell_requirements_like_cpp(
+        &self,
+        item_id: u32,
+        equipped: &wow_data::SpellEquippedItemsEntry,
+        is_enchant_spell: bool,
+    ) -> bool {
+        let Some(item) = self.item_store.and_then(|store| store.get(item_id)) else {
+            return false;
+        };
+
+        if equipped.equipped_item_class >= 0 {
+            if is_enchant_spell
+                && self
+                    .item_stats
+                    .and_then(|store| store.sparse_template(item_id))
+                    .is_some_and(|tpl| tpl.is_vellum_like_cpp())
+            {
+                return true;
+            }
+
+            if equipped.equipped_item_class != item.class_id as i8 {
+                return false;
+            }
+
+            if equipped.equipped_item_subclass != 0 {
+                let subclass = u32::from(item.subclass_id);
+                if subclass >= i32::BITS
+                    || (equipped.equipped_item_subclass & (1_i32 << subclass)) == 0
+                {
+                    return false;
+                }
+            }
+        }
+
+        if is_enchant_spell && equipped.equipped_item_inv_types != 0 {
+            const INVTYPE_WEAPON_LIKE_CPP: u32 = 13;
+            const INVTYPE_WEAPONMAINHAND_LIKE_CPP: u32 = 21;
+            const INVTYPE_WEAPONOFFHAND_LIKE_CPP: u32 = 22;
+            let inv_type = u32::from(item.inventory_type as u8);
+            if inv_type == INVTYPE_WEAPON_LIKE_CPP
+                && ((equipped.equipped_item_inv_types & (1_i32 << INVTYPE_WEAPONMAINHAND_LIKE_CPP))
+                    != 0
+                    || (equipped.equipped_item_inv_types
+                        & (1_i32 << INVTYPE_WEAPONOFFHAND_LIKE_CPP))
+                        != 0)
+            {
+                return true;
+            }
+            if inv_type >= i32::BITS
+                || (equipped.equipped_item_inv_types & (1_i32 << inv_type)) == 0
+            {
+                return false;
+            }
+        }
+
+        true
+    }
+
     pub fn represented_aura_spell_fits_weapon(
         &self,
         spell_id: i32,

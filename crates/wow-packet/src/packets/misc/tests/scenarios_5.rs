@@ -744,14 +744,15 @@ fn gameobject_custom_anim_writes_guid_anim_and_despawn_bit_like_cpp() {
         play_as_despawn: false,
     }
     .to_bytes();
+    let mut reader = WorldPacket::from_bytes(&bytes);
     assert_eq!(
-        bytes[0..2],
-        (ServerOpcodes::GameObjectCustomAnim as u16).to_le_bytes()
+        reader.read_uint16().unwrap(),
+        ServerOpcodes::GameObjectCustomAnim as u16
     );
-    assert_eq!(&bytes[2..18], &guid.to_raw_bytes());
-    assert_eq!(&bytes[18..22], &255_u32.to_le_bytes());
-    assert_eq!(bytes[22], 0x00);
-    assert_eq!(bytes.len(), 23);
+    assert_eq!(reader.read_packed_guid().unwrap(), guid);
+    assert_eq!(reader.read_uint32().unwrap(), 255);
+    assert!(!reader.read_bit().unwrap());
+    assert_eq!(reader.remaining(), 0);
 
     let despawn_bytes = GameObjectCustomAnim {
         object_guid: guid,
@@ -759,7 +760,20 @@ fn gameobject_custom_anim_writes_guid_anim_and_despawn_bit_like_cpp() {
         play_as_despawn: true,
     }
     .to_bytes();
-    assert_eq!(despawn_bytes[22], 0x80);
+    let mut despawn_reader = WorldPacket::from_bytes(&despawn_bytes);
+    assert_eq!(
+        despawn_reader.read_uint16().unwrap(),
+        ServerOpcodes::GameObjectCustomAnim as u16
+    );
+    assert_eq!(despawn_reader.read_packed_guid().unwrap(), guid);
+    assert_eq!(despawn_reader.read_uint32().unwrap(), 7);
+    assert!(despawn_reader.read_bit().unwrap());
+    assert_eq!(despawn_reader.remaining(), 0);
+
+    assert_eq!(
+        FishEscaped.to_bytes(),
+        (ServerOpcodes::FishEscaped as u16).to_le_bytes()
+    );
 }
 
 #[test]

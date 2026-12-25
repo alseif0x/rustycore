@@ -18,9 +18,7 @@
 //! - `SPELL_EFFECT_GIVE_CURRENCY` (`166`, `SpellEffects.cpp:5135-5145`)
 //! - `SPELL_EFFECT_DESTROY_ITEM` (`169`, `SpellEffects.cpp:5392-5404`)
 
-#[cfg(test)]
-use wow_constants::item::ItemFieldFlags;
-use wow_constants::item::EnchantmentSlot;
+use wow_constants::item::{EnchantmentSlot, ItemFieldFlags};
 use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_data::spell::spell_effect_types as effect_types;
 #[cfg(test)]
@@ -76,6 +74,7 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     base_points: i32,
     misc_value_1: i32,
     effect_item_type: i32,
+    cast_item_entry: Option<u32>,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
@@ -120,14 +119,8 @@ pub(super) fn dispatch_profession_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         | effect_types::SPELL_EFFECT_ENCHANT_HELD_ITEM
         | effect_types::SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC => {
             apply_enchant_item_effect_like_cpp(
-                host,
-                spell_id,
-                effect,
-                base_points,
-                misc_value_1,
-                target_item_guid,
-                caster_guid,
-                target_guid,
+                host, item_guid_generator, spell_id, effect, base_points, misc_value_1,
+                effect_item_type, cast_item_entry, target_item_guid, caster_guid, target_guid,
                 player_guid,
             );
         }
@@ -432,6 +425,9 @@ fn enchant_player_item_like_cpp(
 
     // 2) Mutate ItemData::Enchantment[slot] + register duration tracking (`Player::AddEnchantmentDuration`).
     item.set_enchantment(slot, enchant_id, duration_ms, 0);
+    if effect == effect_types::SPELL_EFFECT_ENCHANT_ITEM {
+        item.remove_item_flag(ItemFieldFlags::BOP_TRADEABLE);
+    }
     if matches!(
         effect,
         effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY
@@ -475,15 +471,32 @@ fn enchant_player_item_like_cpp(
 #[allow(clippy::too_many_arguments)]
 fn apply_enchant_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
+    item_guid_generator: &ObjectGuidGenerator,
     spell_id: i32,
     effect: u32,
     base_points: i32,
     misc_value_1: i32,
+    effect_item_type: i32,
+    cast_item_entry: Option<u32>,
     target_item_guid: ObjectGuid,
     caster_guid: ObjectGuid,
     target_guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) {
+    // C++ `Spell::EffectEnchantItemPerm` (`SpellEffects.cpp:2359-2370`): Enchanting Vellum creates a scroll.
+    if effect == effect_types::SPELL_EFFECT_ENCHANT_ITEM
+        && super::vellum_enchant::try_execute_vellum_enchant_like_cpp(
+            host,
+            item_guid_generator,
+            spell_id,
+            effect_item_type,
+            target_item_guid,
+            caster_guid,
+            player_guid,
+        )
+    {
+        return;
+    }
     if misc_value_1 <= 0 {
         return;
     }
@@ -566,6 +579,15 @@ fn apply_enchant_item_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             .packet_publication_access_like_cpp()
             .publish_item_values_update_like_cpp(item_guid, &values_update);
 
+        if effect == effect_types::SPELL_EFFECT_ENCHANT_ITEM
+            && spell_id > 0
+            && super::vellum_enchant::should_award_perm_enchant_craft_skill_like_cpp(
+                host,
+                cast_item_entry,
+            )
+        {
+            let _ = host.hub_ref().update_craft_skill_like_cpp(spell_id);
+        }
         if matches!(
             effect,
             effect_types::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY

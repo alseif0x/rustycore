@@ -626,6 +626,8 @@ async fn consume_summon_trans_door_like_cpp<H: SpellExecutionHostLikeCpp>(
     );
     let lifecycle_record = wow_data::gameobject_template_lifecycle_record_like_cpp(&template);
     let is_ritual = template.go_type == GAMEOBJECT_TYPE_RITUAL;
+    let is_fishing_node = template.go_type == wow_entities::GAMEOBJECT_TYPE_FISHING_NODE;
+    let now_unix = wow_world_core::session::connection_identity::unix_now();
     let dst_pos = target_data
         .dst_location
         .as_ref()
@@ -637,7 +639,7 @@ async fn consume_summon_trans_door_like_cpp<H: SpellExecutionHostLikeCpp>(
     let Some(manager_lock) = host.core().canonical_map_manager.clone() else {
         return;
     };
-    let spawned = {
+    let spawned_bobber: Option<ObjectGuid> = {
         let Ok(mut mgr) = manager_lock.lock() else {
             return;
         };
@@ -670,17 +672,35 @@ async fn consume_summon_trans_door_like_cpp<H: SpellExecutionHostLikeCpp>(
             spawn_pos,
             duration_ms,
         );
-        if let Some(go_guid) = outcome.guid
-            && let Some(go) = map.get_typed_game_object_mut(go_guid)
-        {
-            *go.world_mut().phase_shift_mut() = caster_phase;
-            true
+        if let Some(go_guid) = outcome.guid {
+            if let Some(go) = map.get_typed_game_object_mut(go_guid) {
+                *go.world_mut().phase_shift_mut() = caster_phase;
+            }
+            if is_fishing_node {
+                super::fishing_bobber_spawn::configure_spawned_fishing_bobber_like_cpp(
+                    map,
+                    caster_guid,
+                    go_guid,
+                    duration_ms,
+                    now_unix,
+                );
+                Some(go_guid)
+            } else {
+                Some(ObjectGuid::EMPTY)
+            }
         } else {
-            false
+            None
         }
     };
 
-    if spawned {
+    if let Some(bobber_or_empty) = spawned_bobber {
+        if is_fishing_node && !bobber_or_empty.is_empty() {
+            super::fishing_bobber_spawn::bind_fishing_bobber_channel_object_like_cpp(
+                host,
+                caster_guid,
+                bobber_or_empty,
+            );
+        }
         crate::effect_session::notify_other_players_visibility_changed_like_cpp(host);
         host.force_update_visibility_with_catalogs_like_cpp(creature_spawn_catalogs)
             .await;
