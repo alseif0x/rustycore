@@ -26,10 +26,10 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
     spell_id: i32,
-    target_guid: ObjectGuid,
+    mut target_guid: ObjectGuid,
     cast_id: ObjectGuid,
     mut spell_visual: wow_packet::packets::spell::SpellCastVisual,
-    target_data: SpellTargetData,
+    mut target_data: SpellTargetData,
     mut metadata: SpellCastMetadata,
 ) -> Result<(), &'static str> {
     let player_guid = host.player_guid().ok_or("No player GUID")?;
@@ -49,7 +49,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         selected_aura_routes.server_triggered_player_ghost_wisp;
     let selected_full_server_aura = selected_aura_routes.selected_full_server_aura();
     let selected_execution_effects = selected_aura_routes.selected_effects();
-    let effect_route_context = super::execution_support::SpellEffectRouteContextLikeCpp {
+    let mut effect_route_context = super::execution_support::SpellEffectRouteContextLikeCpp {
         player_guid,
         target_guid,
         selected_aura_constructor: selected_execution_effects,
@@ -272,6 +272,27 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         if !taken.is_empty() {
             metadata.consumed_power_costs_like_cpp = taken;
         }
+    }
+
+    // C++ `Spell::SelectExplicitTargets` (`Spell.cpp:707-734`): redirect hostile
+    // single-target Magic (`SPELL_AURA_SPELL_MAGNET`) or Melee/Ranged
+    // (`SPELL_AURA_INTERCEPT_MELEE_RANGED_ATTACKS`) casts before implicit target
+    // resolution, `SMSG_SPELL_GO`, missile travel, and effect execution.
+    if !is_delayed_impact
+        && let Some(redirect) = super::target_redirect::resolve_explicit_spell_redirect_like_cpp(
+            host,
+            &spell_info,
+            spell_id,
+            spell_difficulty_id,
+            caster_guid,
+            target_guid,
+            &target_data,
+        )
+    {
+        target_guid = redirect.redirected_target_guid;
+        effect_route_context.target_guid = target_guid;
+        target_data.unit = target_guid;
+        target_data.flags |= super::target_redirect::TARGET_FLAG_UNIT_LIKE_CPP;
     }
 
     // C++ `Spell::SelectSpellTargets` resolves implicit destinations in

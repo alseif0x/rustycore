@@ -568,6 +568,7 @@ pub struct PlayerMeleeTickOutcomeLikeCpp {
     pub attacker_unavailable: usize,
     pub in_combat_reconciles: usize,
     pub commands: Vec<wow_world_core::session::mailbox::ApplyPlayerMeleeResultLikeCppCommand>,
+    pub plan: wow_world_core::runtime_plan::RuntimePlan,
 }
 
 /// One resolved white swing: the damage after every C++

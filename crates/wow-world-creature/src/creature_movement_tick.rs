@@ -534,6 +534,7 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_player_on_map_like_cpp(
     victim_guid: ObjectGuid,
     damage: Option<u32>,
     wire_health_before: Option<u64>,
+    skip_range_and_facing: bool,
 ) -> CreatureMeleeApplyResultLikeCpp {
     let Some(managed) = canonical_map_manager.find_map_mut(map_id, instance_id) else {
         return CreatureMeleeApplyResultLikeCpp::MissingVictim;
@@ -548,23 +549,25 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_player_on_map_like_cpp(
         let victim_position = victim.unit().world().position();
         let victim_data = victim.unit().data();
         let victim_combat_reach = victim_data.combat_reach;
-        if !is_within_melee_range_like_cpp(
-            attacker_position,
-            attacker_combat_reach,
-            victim_position,
-            victim_combat_reach,
-        ) {
-            return CreatureMeleeApplyResultLikeCpp::OutOfRange;
-        }
-        if !is_within_target_boundary_radius_like_cpp(
-            attacker_position,
-            attacker_combat_reach,
-            victim_position,
-            victim_combat_reach,
-            victim_data.bounding_radius,
-        ) && !is_unit_facing_target_for_melee_like_cpp(attacker_position, victim_position)
-        {
-            return CreatureMeleeApplyResultLikeCpp::BadFacing;
+        if !skip_range_and_facing {
+            if !is_within_melee_range_like_cpp(
+                attacker_position,
+                attacker_combat_reach,
+                victim_position,
+                victim_combat_reach,
+            ) {
+                return CreatureMeleeApplyResultLikeCpp::OutOfRange;
+            }
+            if !is_within_target_boundary_radius_like_cpp(
+                attacker_position,
+                attacker_combat_reach,
+                victim_position,
+                victim_combat_reach,
+                victim_data.bounding_radius,
+            ) && !is_unit_facing_target_for_melee_like_cpp(attacker_position, victim_position)
+            {
+                return CreatureMeleeApplyResultLikeCpp::BadFacing;
+            }
         }
         if (!victim.unit().is_alive() || victim.unit().data().health == 0)
             && wire_health_before.is_none()
@@ -703,6 +706,7 @@ pub(crate) fn preview_creature_melee_attacker_state_event_like_cpp(
         None,
         None,
         threat_plan,
+        swing.redirected,
     ) {
         CreatureMeleeApplyResultLikeCpp::Ready => {}
         rejected => return Err(rejected),
@@ -780,6 +784,7 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
     wire_health_before: Option<u64>,
     represented_damage_done: Option<u32>,
     threat_plan: super::creature_melee_threat::CreatureDamageThreatPlanLikeCpp,
+    skip_range_and_facing: bool,
 ) -> CreatureMeleeApplyResultLikeCpp {
     use wow_packet::ServerPacket;
     use wow_packet::packets::combat::{
@@ -796,23 +801,25 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
             let victim_position = victim.unit().world().position();
             let victim_data = victim.unit().data();
             let victim_combat_reach = victim_data.combat_reach;
-            if !is_within_melee_range_like_cpp(
-                attacker_position,
-                attacker_combat_reach,
-                victim_position,
-                victim_combat_reach,
-            ) {
-                return Err(CreatureMeleeApplyResultLikeCpp::OutOfRange);
-            }
-            if !is_within_target_boundary_radius_like_cpp(
-                attacker_position,
-                attacker_combat_reach,
-                victim_position,
-                victim_combat_reach,
-                victim_data.bounding_radius,
-            ) && !is_unit_facing_target_for_melee_like_cpp(attacker_position, victim_position)
-            {
-                return Err(CreatureMeleeApplyResultLikeCpp::BadFacing);
+            if !skip_range_and_facing {
+                if !is_within_melee_range_like_cpp(
+                    attacker_position,
+                    attacker_combat_reach,
+                    victim_position,
+                    victim_combat_reach,
+                ) {
+                    return Err(CreatureMeleeApplyResultLikeCpp::OutOfRange);
+                }
+                if !is_within_target_boundary_radius_like_cpp(
+                    attacker_position,
+                    attacker_combat_reach,
+                    victim_position,
+                    victim_combat_reach,
+                    victim_data.bounding_radius,
+                ) && !is_unit_facing_target_for_melee_like_cpp(attacker_position, victim_position)
+                {
+                    return Err(CreatureMeleeApplyResultLikeCpp::BadFacing);
+                }
             }
             if !victim.is_alive() && wire_health_before.is_none() {
                 return Err(CreatureMeleeApplyResultLikeCpp::VictimNotAlive);

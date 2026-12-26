@@ -66,6 +66,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
             combat_call(MapPlayerCombatCall::NativeDeath(death?)).await?;
         }
     }
+    outcome.melee.plan.events.append(&mut outcome.player_melee.plan.events);
     let mut selection = admission.objects.clone();
     {
         let mut manager = manager
@@ -160,7 +161,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
         );
         collect_creature_melee_swings_on_store_like_cpp(&mut store, &mut outcome.melee)
     };
-    for swing in pending {
+    for mut swing in pending {
         let (prepared, committed, primary_creature_identity) = {
             let mut manager = manager
                 .lock()
@@ -184,7 +185,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
             ) {
                 return Err("Creature melee selected record changed before calculation".into());
             }
-            let primary_creature_identity = if swing.victim_guid.is_player() {
+            let mut primary_creature_identity = if swing.victim_guid.is_player() {
                 None
             } else {
                 manager
@@ -204,6 +205,23 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
                 inputs.config,
                 &mut outcome.melee,
             );
+            if let Some(ref prepared_swing) = prepared
+                && prepared_swing.swing.victim_guid != swing.victim_guid
+            {
+                swing = prepared_swing.swing;
+                primary_creature_identity = if swing.victim_guid.is_player() {
+                    None
+                } else {
+                    manager
+                        .find_map(u32::from(swing.map_id), swing.instance_id)
+                        .and_then(|managed| {
+                            managed.map().with_creature_like_cpp(
+                                swing.victim_guid,
+                                super::admission::canonical_creature_record_identity_like_cpp,
+                            )
+                        })
+                };
+            }
             if prepared.is_some()
                 && !swing.victim_guid.is_player()
                 && primary_creature_identity.is_none()
@@ -761,6 +779,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
                 &mut CanonicalCreatureMeleeAttackersLikeCpp,
                 prepared,
                 secondary,
+                inputs.config,
                 &mut outcome.melee,
                 Some(&mut death),
                 true,

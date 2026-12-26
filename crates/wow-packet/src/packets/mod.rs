@@ -16,6 +16,7 @@ pub mod character_lobby;
 pub mod chat;
 pub mod collection;
 pub mod combat;
+pub mod damage_shield;
 pub mod gossip;
 pub mod guild;
 pub mod inspect;
