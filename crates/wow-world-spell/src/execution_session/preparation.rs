@@ -131,15 +131,51 @@ pub(super) fn prepare_represented_spell_execution_like_cpp<H: SpellExecutionHost
         return Ok(None);
     }
 
+    let script_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    let check_cast_caster = metadata.caster_guid_override.unwrap_or(player_guid);
+    if let Some((reason, custom_err)) = crate::spell_scripts::run_session_check_cast_hook_like_cpp(
+        host.core(),
+        script_store.as_deref(),
+        spell_id,
+        check_cast_caster,
+        target_guid,
+    ) {
+        host.send_packet(&wow_packet::packets::spell::CastFailed {
+            cast_id,
+            spell_id,
+            visual: spell_visual.clone(),
+            reason: i32::from(reason),
+            fail_arg1: custom_err as i32,
+            fail_arg2: 0,
+        });
+        publish_player_cast_interrupted_frames_like_cpp(
+            host,
+            metadata,
+            cast_id,
+            spell_id,
+            spell_visual,
+        );
+        return Ok(None);
+    }
+
     let spell_has_no_unrepresented_runtime_hooks = u32::try_from(spell_id)
         .is_ok_and(|spell_id| host.spell_has_no_unrepresented_runtime_hooks_like_cpp(spell_id));
-    super::execution_support::validate_spell_effect_routes_like_cpp(
+    let has_registered_spell_script = u32::try_from(spell_id).is_ok_and(|sid| {
+        crate::spell_scripts::has_registered_spell_script_like_cpp(script_store.as_deref(), sid)
+    });
+    super::execution_support::validate_spell_effect_routes_with_script_like_cpp(
         spell_info,
         spell_info.effect_type,
         player_guid,
         target_guid,
         selected_aura_constructor,
         spell_has_no_unrepresented_runtime_hooks,
+        has_registered_spell_script,
     )?;
 
     if metadata.from_client {

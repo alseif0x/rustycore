@@ -417,3 +417,62 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
         }
     }
 }
+
+/// Dispatch `SpellScript::EffectSuccessfulDispel` and `AuraScript::AfterDispel`
+/// hooks plus aura-state cleanup for dispelled entries strictly outside map locks.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn dispatch_dispel_script_hooks_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    dispel_spell_id: i32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    succeeded: &[super::dispel_core::DispelSuccessEntryLikeCpp],
+) {
+    let store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    let mut actions = crate::spell_scripts::run_session_effect_dispel_hook_like_cpp(
+        host.core(),
+        store.as_deref(),
+        dispel_spell_id,
+        caster_guid,
+        target_guid,
+    );
+    for entry in succeeded {
+        let out = crate::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+            host.core(),
+            store.as_deref(),
+            crate::spell_scripts::AuraHookKindLikeCpp::AfterDispel,
+            entry.spell_id,
+            0,
+            entry.caster_guid,
+            target_guid,
+            entry
+                .represented_effect_amounts
+                .first()
+                .map_or(0, |r| r.amount),
+            entry.removed_charges.max(1),
+            3,
+            Some(caster_guid),
+        );
+        actions.extend(out.actions);
+        if let Ok(sid) = u32::try_from(entry.spell_id) {
+            crate::spell_scripts::cleanup_aura_state_like_cpp(target_guid, sid, entry.caster_guid);
+        }
+    }
+    if !actions.is_empty() {
+        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            actions,
+            1,
+        )
+        .await;
+    }
+}

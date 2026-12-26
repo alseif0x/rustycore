@@ -88,6 +88,12 @@ pub struct SpellProcPersistenceRowLikeCpp {
     pub charges: u8,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpellScriptNamePersistenceRowLikeCpp {
+    pub spell_id: i32,
+    pub script_name: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpellTargetPositionPersistenceRowLikeCpp {
     pub spell_id: u32,
@@ -172,4 +178,13 @@ pub trait SpellWorldCatalogPersistencePortLikeCpp: Send + Sync {
         '_,
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellPetAuraPersistenceRowLikeCpp>,
     >;
+
+    fn load_spell_script_name_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        SpellWorldCatalogLoadOutcomeLikeCpp<SpellScriptNamePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { SpellWorldCatalogLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
 }

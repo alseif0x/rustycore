@@ -348,6 +348,8 @@ pub enum WorldStatements {
     SEL_SPELL_PROC,
     /// C++ SpellMgr::LoadSpellAreas startup query.
     SEL_SPELL_AREA,
+    /// C++ ObjectMgr::LoadSpellScriptNames startup query.
+    SEL_SPELL_SCRIPT_NAMES,
     /// C++ SpellMgr::LoadSpellInfoCustomAttributes startup query.
     SEL_SPELL_CUSTOM_ATTR,
     /// C++ SpellMgr::LoadSpellInfoServerside spell-effect startup query.

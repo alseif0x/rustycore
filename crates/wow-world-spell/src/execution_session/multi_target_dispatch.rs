@@ -45,6 +45,7 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
     metadata: SpellCastMetadata,
     last_weapon_damage_effect_index: Option<u32>,
     targets: &[ResolvedEffectUnitTargetLikeCpp],
+    script_state: &mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
 ) -> Result<(u32, u32, bool), &'static str> {
     if targets.is_empty() {
         return Ok((0, 0, false));
@@ -78,6 +79,23 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
     for target in targets {
         let t_guid = target.guid;
         let chain_mult = target.chain_multiplier;
+        let (prevent_default, direct_effect_base_points) =
+            super::execution_effects_batches::run_direct_effect_spell_script_hooks_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                spell_id,
+                direct_effect_index,
+                caster_guid,
+                t_guid,
+                direct_effect_base_points,
+                metadata.proc_chain_length_like_cpp,
+                script_state,
+            )
+            .await;
+        if prevent_default {
+            continue;
+        }
         match direct_effect_type {
             x if x == spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE => {
                 if let Ok(base_damage) = u32::try_from(direct_effect_base_points) {
@@ -90,6 +108,20 @@ pub(super) async fn execute_multi_target_direct_effect_like_cpp<H: SpellExecutio
                         spell_info.effect_bonus_coefficient,
                         direct_effect_bonus_coefficient_from_ap,
                         base_damage,
+                    );
+                    let bonus_damage = crate::spell_scripts::run_session_calc_value_hook_like_cpp(
+                        host.core(),
+                        host.hub_ref()
+                            .catalogs
+                            .spell_catalogs
+                            .spell_script_names_store_like_cpp()
+                            .map(AsRef::as_ref),
+                        crate::spell_scripts::SpellHookKindLikeCpp::CalcDamage,
+                        spell_id,
+                        direct_effect_index,
+                        caster_guid,
+                        t_guid,
+                        bonus_damage,
                     );
                     let scaled = scale_multi_target_amount_like_cpp(
                         bonus_damage,

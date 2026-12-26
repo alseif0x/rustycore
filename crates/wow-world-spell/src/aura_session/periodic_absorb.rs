@@ -43,8 +43,30 @@ pub(super) fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp
             difficulty_store.as_deref(),
             school_mask,
         );
-        let absorb =
-            crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0);
+        let script_store = host
+            .hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_script_names_store_like_cpp()
+            .cloned();
+        let (absorb, script_actions) = if let Some(store) = script_store.as_deref() {
+            let owner_snap = crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
+                host.core(),
+                target_guid,
+            );
+            crate::melee_rules::represented_melee_absorb_with_scripts_like_cpp(
+                &shields, raw_damage, 0.0, Some(store), &owner_snap, None,
+            )
+        } else {
+            (
+                crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0),
+                Vec::new(),
+            )
+        };
+        let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(
+            host,
+            script_actions,
+        );
         if absorb.absorbed == 0 {
             return (absorb.damage, 0);
         }
@@ -77,8 +99,30 @@ pub(super) fn apply_periodic_damage_absorb_like_cpp<H: SpellExecutionHostLikeCpp
         else {
             return (raw_damage, 0);
         };
-        let absorb =
-            crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0);
+        let script_store = host
+            .hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_script_names_store_like_cpp()
+            .cloned();
+        let (absorb, script_actions) = if let Some(store) = script_store.as_deref() {
+            let owner_snap = crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(
+                host.core(),
+                target_guid,
+            );
+            crate::melee_rules::represented_melee_absorb_with_scripts_like_cpp(
+                &shields, raw_damage, 0.0, Some(store), &owner_snap, None,
+            )
+        } else {
+            (
+                crate::melee_rules::represented_melee_absorb_like_cpp(&shields, raw_damage, 0.0),
+                Vec::new(),
+            )
+        };
+        let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(
+            host,
+            script_actions,
+        );
         if absorb.absorbed == 0 {
             return (absorb.damage, 0);
         }

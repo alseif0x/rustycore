@@ -58,6 +58,7 @@ pub struct SpellCatalogsLikeCpp {
     pub spell_radius_store: Option<Arc<wow_data::SpellRadiusStore>>,
     pub spell_range_store: Option<Arc<wow_data::SpellRangeStore>>,
     pub spell_required_store: Option<Arc<wow_data::SpellRequiredStoreLikeCpp>>,
+    pub spell_script_names_store: Option<Arc<wow_data::SpellScriptNamesStoreLikeCpp>>,
     pub spell_shapeshift_form_store: Option<Arc<wow_data::SpellShapeshiftFormStore>>,
     pub spell_store: Option<Arc<wow_data::SpellStore>>,
     pub spell_target_position_store: Option<Arc<wow_data::SpellTargetPositionStoreLikeCpp>>,
@@ -159,6 +160,12 @@ impl SpellCatalogsLikeCpp {
     pub fn set_spell_required_store(&mut self, store: Arc<wow_data::SpellRequiredStoreLikeCpp>) {
         self.spell_required_store = Some(store);
     }
+    pub fn set_spell_script_names_store_like_cpp(
+        &mut self,
+        store: Arc<wow_data::SpellScriptNamesStoreLikeCpp>,
+    ) {
+        self.spell_script_names_store = Some(store);
+    }
     pub fn set_spell_shapeshift_form_store(
         &mut self,
         store: Arc<wow_data::SpellShapeshiftFormStore>,
@@ -234,6 +241,11 @@ impl SpellCatalogsLikeCpp {
         &self,
     ) -> Option<&Arc<wow_data::SpellRequiredStoreLikeCpp>> {
         self.spell_required_store.as_ref()
+    }
+    pub fn spell_script_names_store_like_cpp(
+        &self,
+    ) -> Option<&Arc<wow_data::SpellScriptNamesStoreLikeCpp>> {
+        self.spell_script_names_store.as_ref()
     }
     #[allow(dead_code)]
     pub fn spell_shapeshift_form_store(&self) -> Option<&Arc<wow_data::SpellShapeshiftFormStore>> {

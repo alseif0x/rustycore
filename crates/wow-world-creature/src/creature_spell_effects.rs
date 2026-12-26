@@ -9,11 +9,9 @@
 //! CC `UnitFlags` sync, and lethal player death admission) shared across `CombatAI`,
 //! `TurretAI`, `SmartAI`, and `BossAI`.
 
-use wow_constants::{DeathState, PowerType, UnitState};
-use wow_core::{
-    ObjectGuid, Position, irand_like_cpp, rand_norm_like_cpp, urand_like_cpp,
-};
-use wow_data::spell::{aura_types, spell_effect_types};
+use wow_constants::{DeathState, UnitState};
+use wow_core::{ObjectGuid, Position, irand_like_cpp, urand_like_cpp};
+use wow_data::spell::spell_effect_types;
 use wow_data::{DifficultyStore, SpellDurationStore, SpellStore};
 use wow_entities::Unit;
 use wow_map::{MapKey, MapManager};
@@ -49,15 +47,9 @@ const SPELL_ATTR2_NO_SCHOOL_IMMUNITIES_LIKE_CPP: u32 = 0x0400_0000;
 /// C++ `SPELL_ATTR1_NO_REFLECTION` (`SharedDefines.h`).
 const SPELL_ATTR1_NO_REFLECTION_LIKE_CPP: u32 = 0x0000_0080;
 
-/// Resolved damage breakdown after C++ armor, school resist, victim damage-taken
-/// modifiers (`14`/`87`/`255`), and absorb pools (`69` `SCHOOL_ABSORB`, `97` `MANA_SHIELD`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct CreatureSpellDamageResolutionLikeCpp {
-    pub original_damage: u32,
-    pub final_damage: u32,
-    pub absorbed: u32,
-    pub resisted: u32,
-}
+pub(crate) use crate::creature_spell_mitigation::{
+    CreatureSpellDamageResolutionLikeCpp, apply_creature_spell_damage_mitigation_like_cpp,
+};
 
 /// C++ `SpellEffectInfo::CalcValue` (`SpellInfo.cpp:495-561`) for creature casts.
 ///
@@ -113,136 +105,10 @@ pub(crate) fn calc_creature_spell_effect_value_like_cpp(
     value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
-/// First magic school index (`1..=6`) from a C++ `SpellSchoolMask` bitmask.
-#[must_use]
-fn first_resistance_school_index_like_cpp(school_mask: u32) -> Option<usize> {
-    (1..7).find(|&school| (school_mask & (1u32 << school)) != 0)
-}
-
 /// Recompute unit CC `UnitFlags`, `MovementFlag::ROOT`, and `UnitState`
 /// (`STUNNED`, `CONFUSED`, `FLEEING`, `ROOT`) from active runtime + applied auras.
 pub(crate) fn sync_unit_cc_flags_from_auras_like_cpp(unit: &mut Unit) {
     wow_world_spell::sync_unit_cc_flags_and_states_from_auras_like_cpp(unit, None, None, 0);
-}
-
-/// Apply C++ `Unit::CalcArmorReducedDamage` (`Unit.cpp:1623`),
-/// `Unit::CalcSpellResistedDamage` (`Unit.cpp:1688`), `Unit::SpellDamageBonusTaken`
-/// (`14`/`87`/`255`), and `Unit::CalcAbsorbResist` (`69` `SCHOOL_ABSORB`, `97` `MANA_SHIELD`)
-/// against a canonical target `Unit`.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn apply_creature_spell_damage_mitigation_like_cpp(
-    target_unit: &mut Unit,
-    target_armor: i32,
-    target_resistances: [i32; 7],
-    caster_level: u8,
-    school_mask: u32,
-    mechanic_mask: u32,
-    ignore_damage_taken_mods: bool,
-    raw_damage: u32,
-) -> CreatureSpellDamageResolutionLikeCpp {
-    if raw_damage == 0 {
-        return CreatureSpellDamageResolutionLikeCpp::default();
-    }
-    let victim_level = target_unit.data().level.clamp(1, i32::from(u8::MAX)) as u8;
-    let effective_school_mask = school_mask.max(1);
-
-    // 1. Physical armor mitigation (`Unit::CalcArmorReducedDamage`).
-    let post_armor = if (effective_school_mask & 0x01) != 0 && target_armor > 0 {
-        wow_world_spell::melee_damage::armor_reduced_damage_like_cpp(
-            raw_damage,
-            caster_level,
-            victim_level,
-            target_armor,
-            0.0,
-            0,
-            0.0,
-            0.0,
-        )
-    } else {
-        raw_damage
-    };
-
-    // 2. Magic school partial resistance (`Unit::CalcSpellResistedDamage`).
-    let resisted = if (effective_school_mask & 0x01) == 0 {
-        let school_resist = first_resistance_school_index_like_cpp(effective_school_mask)
-            .map_or(0, |idx| target_resistances[idx].max(0));
-        let avg_resist =
-            wow_world_spell::spell_crit_and_resist::calculate_average_resist_reduction_like_cpp(
-                school_resist as f32,
-                0,
-                0,
-                effective_school_mask,
-                caster_level,
-                victim_level,
-                false,
-            );
-        if avg_resist > 0.0 {
-            let roll = rand_norm_like_cpp();
-            wow_world_spell::spell_crit_and_resist::calc_spell_resisted_damage_with_roll_like_cpp(
-                post_armor,
-                effective_school_mask,
-                true,
-                avg_resist,
-                0,
-                roll,
-            )
-        } else {
-            0
-        }
-    } else {
-        0
-    };
-    let mut working = post_armor.saturating_sub(resisted);
-
-    // 3. Victim mechanic damage-taken multiplier (`SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT` 255).
-    if !ignore_damage_taken_mods && mechanic_mask != 0 {
-        let mech_mult = target_unit
-            .subsystems()
-            .auras
-            .total_aura_multiplier_by_misc_mask_like_cpp(
-                aura_types::SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT,
-                mechanic_mask,
-            )
-            .max(0.0);
-        if (mech_mult - 1.0).abs() > 1e-5 {
-            working = ((working as f32) * mech_mult)
-                .round()
-                .clamp(0.0, u32::MAX as f32) as u32;
-        }
-    }
-
-    // 4. Victim damage-taken modifiers (`14`/`87`) and absorbs (`69` `SCHOOL_ABSORB`, `97` `MANA_SHIELD`).
-    let mut current_mana = target_unit.get_power(PowerType::Mana).max(0) as u32;
-    let mana_before = current_mana;
-    let (final_damage, absorbed) = if ignore_damage_taken_mods {
-        let auras = &mut target_unit.subsystems_mut().auras;
-        let (school_abs, _) = auras.consume_school_absorb_like_cpp(effective_school_mask, working);
-        let after_school = working.saturating_sub(school_abs);
-        let (mana_abs, _) =
-            auras.consume_mana_shield_like_cpp(effective_school_mask, after_school, &mut current_mana);
-        let total_abs = school_abs.saturating_add(mana_abs);
-        (working.saturating_sub(total_abs), total_abs)
-    } else {
-        let (final_dmg, total_abs, _) = target_unit
-            .subsystems_mut()
-            .auras
-            .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
-                effective_school_mask,
-                working,
-                &mut current_mana,
-            );
-        (final_dmg, total_abs)
-    };
-    if current_mana != mana_before {
-        target_unit.set_power(PowerType::Mana, current_mana.min(i32::MAX as u32) as i32);
-    }
-
-    CreatureSpellDamageResolutionLikeCpp {
-        original_damage: raw_damage,
-        final_damage,
-        absorbed,
-        resisted,
-    }
 }
 
 /// Evaluate C++ `Spell::AddUnitTarget` reflection return (`Spell.cpp:2480-2494`):
@@ -584,6 +450,8 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
     let mut mechanic_mask = 0u32;
     let mut aura_effects: Vec<(u32, i32, i32, i32)> = Vec::new();
     let mut has_unit_area_aura = false;
+    let mut script_actions: Vec<wow_world_spell::spell_scripts::ScriptActionLikeCpp> = Vec::new();
+    let script_store = config.spell_script_names_store.as_deref();
     for eff in effective_spell.effects() {
         if let Ok(mech) = u32::try_from(eff.effect_mechanic)
             && mech > 0
@@ -591,17 +459,47 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
         {
             mechanic_mask |= 1u32 << mech;
         }
+        let mut eff_prevented = false;
+        let mut eff_val_override: Option<i32> = None;
+        if let Some(store) = script_store
+            && let Some(managed) = manager.find_map(u32::from(map_id), instance_id)
+        {
+            use wow_world_spell::spell_scripts::{
+                SpellHookKindLikeCpp as Hk, run_map_effect_hit_hook_like_cpp,
+            };
+            let idx_u8 = eff.effect_index.min(u32::from(u8::MAX)) as u8;
+            let mut cur_val = eff.effect_base_points;
+            for hk in [Hk::EffectLaunchTarget, Hk::EffectHit, Hk::EffectHitTarget] {
+                let out = run_map_effect_hit_hook_like_cpp(
+                    managed.map(), map_id, Some(store), hk, spell_id, idx_u8, caster_guid,
+                    effective_target_guid, cur_val, cur_val, cur_val,
+                );
+                eff_prevented |= out.prevent_default_effect;
+                if out.effect_value != cur_val {
+                    cur_val = out.effect_value;
+                    eff_val_override = Some(cur_val);
+                } else if out.hit_damage != cur_val {
+                    cur_val = out.hit_damage;
+                    eff_val_override = Some(cur_val);
+                } else if out.hit_heal != cur_val {
+                    cur_val = out.hit_heal;
+                    eff_val_override = Some(cur_val);
+                }
+                script_actions.extend(out.actions);
+            }
+        }
+        if eff_prevented {
+            continue;
+        }
         match eff.effect {
             spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
             | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
             | spell_effect_types::SPELL_EFFECT_WEAPON_DAMAGE
             | spell_effect_types::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE
             | spell_effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG => {
-                let val = calc_creature_spell_effect_value_like_cpp(
-                    eff,
-                    weapon_min_dmg,
-                    weapon_max_dmg,
-                );
+                let val = eff_val_override.unwrap_or_else(|| {
+                    calc_creature_spell_effect_value_like_cpp(eff, weapon_min_dmg, weapon_max_dmg)
+                });
                 if val > 0 {
                     damage_raw = damage_raw.saturating_add(val as u32);
                 }
@@ -609,20 +507,28 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             spell_effect_types::SPELL_EFFECT_HEAL
             | spell_effect_types::SPELL_EFFECT_HEAL_MECHANICAL => {
                 if !reflected {
-                    let val = calc_creature_spell_effect_value_like_cpp(eff, 0, 0);
+                    let val = eff_val_override
+                        .unwrap_or_else(|| calc_creature_spell_effect_value_like_cpp(eff, 0, 0));
                     if val > 0 {
                         heal_raw = heal_raw.saturating_add(val as u32);
                     }
                 }
             }
             spell_effect_types::SPELL_EFFECT_APPLY_AURA => {
-                let val = calc_creature_spell_effect_value_like_cpp(eff, 0, 0);
-                aura_effects.push((
-                    eff.effect_index,
-                    eff.effect_aura,
-                    val,
-                    eff.effect_misc_value_1,
-                ));
+                let base_val = eff_val_override
+                    .unwrap_or_else(|| calc_creature_spell_effect_value_like_cpp(eff, 0, 0));
+                let val = if let Some(store) = script_store
+                    && let Some(managed) = manager.find_map(u32::from(map_id), instance_id)
+                {
+                    wow_world_spell::spell_scripts::run_map_aura_calc_amount_hook_like_cpp(
+                        managed.map(), map_id, Some(store), spell_id,
+                        eff.effect_index.min(u32::from(u8::MAX)) as u8,
+                        caster_guid, effective_target_guid, base_val,
+                    )
+                } else {
+                    base_val
+                };
+                aura_effects.push((eff.effect_index, eff.effect_aura, val, eff.effect_misc_value_1));
             }
             e if spell_effect_types::is_unit_area_aura_effect_like_cpp(e) => {
                 has_unit_area_aura = true;
@@ -842,6 +748,30 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
             );
             sync_unit_cc_flags_from_auras_like_cpp(creature.unit_mut());
         }
+    }
+
+    if applied_aura.is_some()
+        && let Some(store) = script_store
+        && let Some(managed) = manager.find_map(u32::from(map_id), instance_id)
+    {
+        use wow_world_spell::spell_scripts::{
+            AuraHookKindLikeCpp as Hk, run_map_aura_lifecycle_hook_like_cpp,
+        };
+        for &(eff_idx, _, amt, _) in &aura_effects {
+            for hk in [Hk::OnEffectApply, Hk::AfterEffectApply] {
+                let out = run_map_aura_lifecycle_hook_like_cpp(
+                    managed.map(), map_id, Some(store), hk, spell_id,
+                    eff_idx.min(u32::from(u8::MAX)) as u8, caster_guid, effective_target_guid,
+                    amt, 1, 0,
+                );
+                script_actions.extend(out.actions);
+            }
+        }
+    }
+    if !script_actions.is_empty() {
+        let _ = wow_world_spell::spell_scripts::flush_script_actions_for_creature_map_like_cpp(
+            manager, map_id, instance_id, script_actions,
+        );
     }
 
     // Emit follow-up combat log, aura, and health update packets onto `plan`.

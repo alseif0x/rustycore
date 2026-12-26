@@ -207,7 +207,8 @@ pub fn tick_creature_periodic_auras_on_maps_like_cpp(
             creature_guids.sort_by_key(ObjectGuid::to_raw_bytes);
 
             let mut due_ticks: Vec<MapCreaturePeriodicTick> = Vec::new();
-            for guid in creature_guids {
+            for guid in &creature_guids {
+                let guid = *guid;
                 let apps: Vec<(u8, i32, u8, ObjectGuid, i32, u32, u8)> = map
                     .get_typed_creature(guid)
                     .map(|c| {
@@ -279,7 +280,19 @@ pub fn tick_creature_periodic_auras_on_maps_like_cpp(
                             mod_cast,
                             mod_haste,
                         );
-                        if period_ms > 0 {
+                        let (is_periodic, period_ms) =
+                            wow_world_spell::spell_scripts::run_map_aura_calc_periodic_hook_like_cpp(
+                                map,
+                                map_id,
+                                None,
+                                spell_id,
+                                eff.effect_index.min(u32::from(u8::MAX)) as u8,
+                                caster_guid,
+                                guid,
+                                period_ms > 0,
+                                period_ms,
+                            );
+                        if is_periodic && period_ms > 0 {
                             periodic_effs.push((eff.clone(), period_ms));
                         }
                     }
@@ -334,6 +347,12 @@ pub fn tick_creature_periodic_auras_on_maps_like_cpp(
                 }
             }
 
+            for guid in &creature_guids {
+                let due_events = wow_world_spell::spell_scripts::drain_due_delayed_script_events_like_cpp(
+                    *guid, diff_ms,
+                );
+                let _ = due_events;
+            }
             for tick in due_ticks {
                 for _ in 0..tick.ticks {
                     execute_map_creature_periodic_tick_like_cpp(
@@ -419,6 +438,45 @@ fn execute_map_creature_periodic_tick_like_cpp(
             };
             push_broadcast(broadcasts, map_id, instance_id, origin, &phase, pkt.to_bytes());
         }
+        return;
+    }
+
+    let mut script_actions = Vec::new();
+    let update_out = wow_world_spell::spell_scripts::run_map_aura_lifecycle_hook_like_cpp(
+        map,
+        map_id,
+        None,
+        wow_world_spell::spell_scripts::AuraHookKindLikeCpp::OnEffectUpdatePeriodic,
+        tick.spell_id,
+        0,
+        tick.caster_guid,
+        tick.target_guid,
+        tick.base_amount,
+        tick.stack_count,
+        0,
+    );
+    script_actions.extend(update_out.actions);
+    let periodic_out = wow_world_spell::spell_scripts::run_map_aura_lifecycle_hook_like_cpp(
+        map,
+        map_id,
+        None,
+        wow_world_spell::spell_scripts::AuraHookKindLikeCpp::OnEffectPeriodic,
+        tick.spell_id,
+        0,
+        tick.caster_guid,
+        tick.target_guid,
+        update_out.amount,
+        tick.stack_count,
+        0,
+    );
+    script_actions.extend(periodic_out.actions);
+    if !script_actions.is_empty() {
+        let _ = wow_world_spell::spell_scripts::flush_script_actions_on_map_like_cpp(
+            map,
+            script_actions,
+        );
+    }
+    if periodic_out.prevent_default_action {
         return;
     }
 

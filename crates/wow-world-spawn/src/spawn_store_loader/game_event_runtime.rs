@@ -4,8 +4,16 @@
 use super::*;
 
 impl CanonicalSpawnMetadataLikeCpp {
+    pub(crate) fn sync_active_npc_flag_snapshot_like_cpp(&self) {
+        let masks = self.game_event_mgr.active_npc_flags_map_like_cpp();
+        if let Ok(mut guard) = self.active_npc_flag_snapshot.write() {
+            *guard = masks;
+        }
+    }
+
     pub fn clear_active_game_events_like_cpp(&mut self) {
         self.game_event_mgr.clear_active_game_events_like_cpp();
+        self.sync_active_npc_flag_snapshot_like_cpp();
     }
 
     pub fn with_game_event_arena_seasons_like_cpp(
@@ -22,8 +30,11 @@ impl CanonicalSpawnMetadataLikeCpp {
         season: u8,
         current_time_secs: u64,
     ) -> Option<GameEventStartOutcomeLikeCpp> {
-        self.game_event_mgr
-            .start_arena_season_like_cpp(season, current_time_secs)
+        let out = self
+            .game_event_mgr
+            .start_arena_season_like_cpp(season, current_time_secs);
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     /// C++ `World::SetInitialWorldSettings` (`World.cpp:2440-2458`):
@@ -75,8 +86,11 @@ impl CanonicalSpawnMetadataLikeCpp {
         quest_id: u32,
         current_time_secs: u64,
     ) -> GameEventQuestCompleteOutcomeLikeCpp {
-        self.game_event_mgr
-            .represented_handle_game_event_quest_complete_like_cpp(quest_id, current_time_secs)
+        let out = self
+            .game_event_mgr
+            .represented_handle_game_event_quest_complete_like_cpp(quest_id, current_time_secs);
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     pub fn represented_update_game_event_condition_progress_like_cpp(
@@ -86,13 +100,16 @@ impl CanonicalSpawnMetadataLikeCpp {
         num: f32,
         current_time_secs: u64,
     ) -> GameEventConditionProgressOutcomeLikeCpp {
-        self.game_event_mgr
+        let out = self
+            .game_event_mgr
             .represented_update_game_event_condition_progress_like_cpp(
                 event_id,
                 condition_id,
                 num,
                 current_time_secs,
-            )
+            );
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     pub fn start_game_event_like_cpp(
@@ -102,12 +119,14 @@ impl CanonicalSpawnMetadataLikeCpp {
         current_time_secs: u64,
         world_conditions_met: bool,
     ) -> GameEventStartOutcomeLikeCpp {
-        self.game_event_mgr.start_game_event_like_cpp(
+        let out = self.game_event_mgr.start_game_event_like_cpp(
             event_id,
             overwrite,
             current_time_secs,
             world_conditions_met,
-        )
+        );
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     pub fn stop_game_event_like_cpp(
@@ -116,8 +135,11 @@ impl CanonicalSpawnMetadataLikeCpp {
         overwrite: bool,
         current_time_secs: u64,
     ) -> GameEventStopOutcomeLikeCpp {
-        self.game_event_mgr
-            .stop_game_event_like_cpp(event_id, overwrite, current_time_secs)
+        let out = self
+            .game_event_mgr
+            .stop_game_event_like_cpp(event_id, overwrite, current_time_secs);
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     pub fn update_game_events_like_cpp<F>(
@@ -129,11 +151,13 @@ impl CanonicalSpawnMetadataLikeCpp {
     where
         F: FnMut(u16) -> bool,
     {
-        self.game_event_mgr.update_game_events_like_cpp(
+        let out = self.game_event_mgr.update_game_events_like_cpp(
             current_time_secs,
             is_system_init,
             world_conditions_met,
-        )
+        );
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     #[must_use]
@@ -147,8 +171,11 @@ impl CanonicalSpawnMetadataLikeCpp {
         current_time_secs: u64,
         is_system_init: bool,
     ) -> GameEventUpdateOutcomeLikeCpp {
-        self.game_event_mgr
-            .update_game_events_with_catalog_conditions_like_cpp(current_time_secs, is_system_init)
+        let out = self
+            .game_event_mgr
+            .update_game_events_with_catalog_conditions_like_cpp(current_time_secs, is_system_init);
+        self.sync_active_npc_flag_snapshot_like_cpp();
+        out
     }
 
     #[allow(dead_code)]
@@ -442,16 +469,29 @@ impl CanonicalSpawnMetadataLikeCpp {
 /// Install the process-wide `GameEventMgr::GetNPCFlag` hook backed by the shared
 /// `CanonicalSpawnMetadataLikeCpp` authority so newly spawned creatures include
 /// active `game_event_npcflag` bits (`GameEventMgr.cpp:920-935`).
+///
+/// Uses `try_lock()` with an independent lock-ordered `RwLock` snapshot so
+/// grid-load paths that already hold `CanonicalSpawnMetadataLikeCpp` never
+/// self-deadlock on re-entrant hook reads.
 pub fn install_global_game_event_npc_flag_hook_like_cpp(
     shared: &std::sync::Arc<std::sync::Mutex<CanonicalSpawnMetadataLikeCpp>>,
 ) {
+    let snapshot = match shared.lock() {
+        Ok(meta) => {
+            meta.sync_active_npc_flag_snapshot_like_cpp();
+            std::sync::Arc::clone(&meta.active_npc_flag_snapshot)
+        }
+        Err(_) => return,
+    };
     let shared = std::sync::Arc::clone(shared);
     wow_game_events::install_global_game_event_npc_flag_hook_like_cpp(Some(std::sync::Arc::new(
-        move |spawn_id| {
-            shared
-                .lock()
-                .map(|meta| meta.active_game_event_npc_flags_for_spawn_like_cpp(spawn_id))
-                .unwrap_or(0)
+        move |spawn_id| match shared.try_lock() {
+            Ok(meta) => meta.active_game_event_npc_flags_for_spawn_like_cpp(spawn_id),
+            Err(_) => snapshot
+                .read()
+                .ok()
+                .and_then(|masks| masks.get(&spawn_id).copied())
+                .unwrap_or(0),
         },
     )));
 }

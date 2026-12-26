@@ -8,6 +8,7 @@ pub(super) struct StaticDataWorldLikeCpp {
     pub spell_world_catalog_persistence:
         wow_database::MariaDbSpellWorldCatalogPersistenceAdapterLikeCpp,
     pub spell_area_store: Arc<wow_data::SpellAreaStoreLikeCpp>,
+    pub spell_script_names_store: Arc<wow_data::SpellScriptNamesStoreLikeCpp>,
     pub access_requirement_store: Arc<wow_data::AccessRequirementStoreLikeCpp>,
     pub disable_mgr: Arc<wow_data::DisableMgrLikeCpp>,
     pub mmap_disabled_map_ids: std::collections::HashSet<u32>,
@@ -128,6 +129,29 @@ pub(super) async fn load_like_cpp(
         "Loaded {} C++ spell_area rows ({} validation issues; SpellInfo no-aura-cancel mutation still pending)",
         spell_area_outcome.loaded_row_count,
         spell_area_outcome.errors.len()
+    );
+    let spell_script_names_outcome = crate::spell::world_catalog::load_spell_script_names_like_cpp(
+        &spell_world_catalog_persistence,
+        |spell_id| {
+            skills.spell_store.get(spell_id as i32).is_some()
+                || items
+                    .serverside_spell_store
+                    .get_serverside_spell_like_cpp(spell_id, 0)
+                    .is_some()
+        },
+        Some(items.spell_chain_store.as_ref()),
+    )
+    .await
+    .context("Failed to load C++ spell_script_names rows")?;
+    let spell_script_names_store = Arc::new(spell_script_names_outcome.store);
+    info!(
+        "Loaded {} C++ spell_script_names rows -> {} bindings across {} spells ({} missing, {} empty, {} duplicate)",
+        spell_script_names_outcome.report.loaded_row_count,
+        spell_script_names_outcome.report.expanded_binding_count,
+        spell_script_names_store.len_spells_like_cpp(),
+        spell_script_names_outcome.report.skipped_missing_spell,
+        spell_script_names_outcome.report.skipped_empty_name,
+        spell_script_names_outcome.report.skipped_duplicate
     );
     let access_requirement_outcome =
         crate::world::auxiliary_catalog::load_access_requirements_like_cpp(
@@ -443,6 +467,7 @@ pub(super) async fn load_like_cpp(
         lfg_dungeon_store_like_cpp,
         spell_world_catalog_persistence,
         spell_area_store,
+        spell_script_names_store,
         access_requirement_store,
         disable_mgr,
         mmap_disabled_map_ids,

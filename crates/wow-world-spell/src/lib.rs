@@ -43,6 +43,7 @@ pub mod spell_cast_adapter;
 mod spell_click_session;
 pub mod spell_crit_and_resist;
 mod spell_history_maintenance;
+pub mod spell_scripts;
 mod spell_state_session;
 mod spellbook_session;
 mod state;

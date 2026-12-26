@@ -80,7 +80,9 @@ pub use deferred_signals_items_world::{
 mod destinations;
 mod execution;
 mod execution_auras;
+mod execution_auras_mixed;
 mod execution_effects;
+mod execution_effects_batches;
 mod execution_support;
 mod farsight;
 mod guardian_stats;
@@ -219,7 +221,9 @@ pub(crate) use execution::spell_go_original_cast_id_like_cpp;
 pub use execution::*;
 pub use execution_support::validate_server_normal_spell_execution_availability_like_cpp;
 #[cfg(test)]
-pub(crate) use execution_support::validate_spell_effect_routes_like_cpp;
+pub(crate) use execution_support::{
+    validate_spell_effect_routes_like_cpp, validate_spell_effect_routes_with_script_like_cpp,
+};
 pub use farsight::*;
 pub use item_effects::*;
 pub use nearby_entry::*;

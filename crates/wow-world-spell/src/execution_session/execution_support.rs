@@ -22,6 +22,7 @@ pub(super) struct SpellEffectRouteContextLikeCpp {
     pub target_guid: ObjectGuid,
     pub selected_aura_constructor: bool,
     pub spell_has_no_unrepresented_runtime_hooks: bool,
+    pub has_registered_spell_script: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -308,8 +309,15 @@ pub(super) fn classify_spell_effect_route_like_cpp(
         && effect_type == 77
         && effect_index == Some(1)
         && context.spell_has_no_unrepresented_runtime_hooks
+        && !context.has_registered_spell_script
     {
         return SpellEffectExecutionRouteLikeCpp::SourceInert;
+    }
+    if (effect_type == effect_types::SPELL_EFFECT_DUMMY
+        || effect_type == effect_types::SPELL_EFFECT_SCRIPT_EFFECT)
+        && context.has_registered_spell_script
+    {
+        return SpellEffectExecutionRouteLikeCpp::Direct;
     }
     if effect_types::is_unit_area_aura_effect_like_cpp(effect_type) {
         return SpellEffectExecutionRouteLikeCpp::ApplyAura;
@@ -353,15 +361,18 @@ fn route_context(
     target_guid: ObjectGuid,
     selected_aura_constructor: bool,
     spell_has_no_unrepresented_runtime_hooks: bool,
+    has_registered_spell_script: bool,
 ) -> SpellEffectRouteContextLikeCpp {
     SpellEffectRouteContextLikeCpp {
         player_guid,
         target_guid,
         selected_aura_constructor,
         spell_has_no_unrepresented_runtime_hooks,
+        has_registered_spell_script,
     }
 }
 
+#[cfg(test)]
 pub(crate) fn validate_spell_effect_routes_like_cpp(
     spell_info: &wow_data::SpellInfo,
     primary_effect_type: u32,
@@ -370,11 +381,32 @@ pub(crate) fn validate_spell_effect_routes_like_cpp(
     selected_aura_constructor: bool,
     spell_has_no_unrepresented_runtime_hooks: bool,
 ) -> Result<(), &'static str> {
+    validate_spell_effect_routes_with_script_like_cpp(
+        spell_info,
+        primary_effect_type,
+        player_guid,
+        target_guid,
+        selected_aura_constructor,
+        spell_has_no_unrepresented_runtime_hooks,
+        false,
+    )
+}
+
+pub(crate) fn validate_spell_effect_routes_with_script_like_cpp(
+    spell_info: &wow_data::SpellInfo,
+    primary_effect_type: u32,
+    player_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    selected_aura_constructor: bool,
+    spell_has_no_unrepresented_runtime_hooks: bool,
+    has_registered_spell_script: bool,
+) -> Result<(), &'static str> {
     let context = route_context(
         player_guid,
         target_guid,
         selected_aura_constructor,
         spell_has_no_unrepresented_runtime_hooks,
+        has_registered_spell_script,
     );
     if spell_info.effects().is_empty() {
         if primary_effect_type != 0
@@ -489,13 +521,24 @@ pub fn validate_server_normal_spell_execution_availability_like_cpp<
     );
     let spell_has_no_unrepresented_runtime_hooks = u32::try_from(spell_info.spell_id)
         .is_ok_and(|spell_id| host.spell_has_no_unrepresented_runtime_hooks_like_cpp(spell_id));
-    validate_spell_effect_routes_like_cpp(
+    let has_registered_spell_script = u32::try_from(spell_info.spell_id).is_ok_and(|sid| {
+        crate::spell_scripts::has_registered_spell_script_like_cpp(
+            host.hub_ref()
+                .catalogs
+                .spell_catalogs
+                .spell_script_names_store_like_cpp()
+                .map(AsRef::as_ref),
+            sid,
+        )
+    });
+    validate_spell_effect_routes_with_script_like_cpp(
         spell_info,
         spell_info.effect_type,
         player_guid,
         target_guid,
         selected_routes.selected_effects(),
         spell_has_no_unrepresented_runtime_hooks,
+        has_registered_spell_script,
     )
 }
 

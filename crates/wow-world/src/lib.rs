@@ -237,6 +237,18 @@ pub fn install_summon_properties_store_like_cpp(
         .set_summon_properties_store(store);
 }
 
+/// Install an immutable `SpellScriptNamesStoreLikeCpp` (`spell_script_names`)
+/// onto `session` for spell and aura script dispatch (`ObjectMgr::LoadSpellScriptNames`).
+pub fn install_spell_script_names_store_like_cpp(
+    session: &mut WorldSession,
+    store: std::sync::Arc<wow_data::SpellScriptNamesStoreLikeCpp>,
+) {
+    session
+        .catalogs
+        .spell_catalogs
+        .set_spell_script_names_store_like_cpp(store);
+}
+
 /// Dispatch live `SmartAI::OnSpellClick` (`SMART_EVENT_ON_SPELLCLICK = 73`) after
 /// a handled `CMSG_SPELL_CLICK` completes, outside all session/map locks.
 pub fn dispatch_spell_click_smart_ai_for_session_like_cpp(

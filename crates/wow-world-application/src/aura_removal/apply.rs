@@ -244,7 +244,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         } else {
             (None, 0, None, 1.0)
         };
-        let represented_effect_amounts: Vec<_> = total_stat_percentage_effects
+        let mut represented_effect_amounts: Vec<_> = total_stat_percentage_effects
             .iter()
             .filter_map(|(effect_index, amount, _, _)| {
                 u8::try_from(*effect_index).ok().map(|effect_index| {
@@ -255,6 +255,76 @@ impl AuraRemovalCxLikeCpp<'_> {
                 })
             })
             .collect();
+        if let Some(script_store) = self.spell_script_names_store
+            && u32::try_from(spell_id).is_ok_and(|sid| {
+                wow_world_spell::spell_scripts::has_registered_aura_script_like_cpp(
+                    Some(script_store),
+                    sid,
+                )
+            })
+        {
+            let core = self.mount.core_like_cpp();
+            let owner_guid = core.player_guid().unwrap_or(ObjectGuid::EMPTY);
+            for eff_idx in 0u8..32 {
+                if (effect_mask & (1u32 << eff_idx)) == 0 {
+                    continue;
+                }
+                let base_amt = represented_effect_amounts
+                    .iter()
+                    .find(|r| r.effect_index == eff_idx)
+                    .map(|r| r.amount)
+                    .or_else(|| {
+                        spell_store.and_then(|s| s.get(spell_id)).and_then(|info| {
+                            info.effects()
+                                .iter()
+                                .find(|e| e.effect_index == u32::from(eff_idx))
+                                .map(|e| e.effect_base_points)
+                        })
+                    })
+                    .unwrap_or(0);
+                let (new_amt, _) =
+                    wow_world_spell::spell_scripts::run_session_aura_calc_amount_hook_like_cpp(
+                        core,
+                        Some(script_store),
+                        spell_id,
+                        eff_idx,
+                        caster_guid,
+                        owner_guid,
+                        base_amt,
+                    );
+                if new_amt != base_amt {
+                    if let Some(row) = represented_effect_amounts
+                        .iter_mut()
+                        .find(|r| r.effect_index == eff_idx)
+                    {
+                        row.amount = new_amt;
+                    } else {
+                        represented_effect_amounts.push(RepresentedAuraEffectAmountLikeCpp {
+                            effect_index: eff_idx,
+                            amount: new_amt,
+                        });
+                    }
+                }
+                let on_apply =
+                    wow_world_spell::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+                        core,
+                        Some(script_store),
+                        wow_world_spell::spell_scripts::AuraHookKindLikeCpp::OnEffectApply,
+                        spell_id,
+                        eff_idx,
+                        caster_guid,
+                        owner_guid,
+                        new_amt,
+                        stack_count,
+                        0,
+                        None,
+                    );
+                wow_world_spell::spell_scripts::queue_deferred_script_actions_like_cpp(
+                    owner_guid,
+                    on_apply.actions,
+                );
+            }
+        }
 
         // Create or refresh aura
         let aura_difficulty_id = self.player.aura_difficulty_like_cpp();
@@ -447,6 +517,45 @@ impl AuraRemovalCxLikeCpp<'_> {
             aura_difficulty_id,
             effect_mask,
         );
+        if let Some(script_store) = self.spell_script_names_store
+            && u32::try_from(spell_id).is_ok_and(|sid| {
+                wow_world_spell::spell_scripts::has_aura_hook_like_cpp(
+                    Some(script_store),
+                    sid,
+                    wow_world_spell::spell_scripts::AuraHookKindLikeCpp::AfterEffectApply,
+                )
+            })
+        {
+            let core = self.mount.core_like_cpp();
+            let owner_guid = core.player_guid().unwrap_or(ObjectGuid::EMPTY);
+            for eff_idx in 0u8..32 {
+                if (effect_mask & (1u32 << eff_idx)) == 0 {
+                    continue;
+                }
+                let amt = represented_effect_amounts
+                    .iter()
+                    .find(|r| r.effect_index == eff_idx)
+                    .map_or(represented_amount, |r| r.amount);
+                let after =
+                    wow_world_spell::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+                        core,
+                        Some(script_store),
+                        wow_world_spell::spell_scripts::AuraHookKindLikeCpp::AfterEffectApply,
+                        spell_id,
+                        eff_idx,
+                        caster_guid,
+                        owner_guid,
+                        amt,
+                        stack_count,
+                        0,
+                        None,
+                    );
+                wow_world_spell::spell_scripts::queue_deferred_script_actions_like_cpp(
+                    owner_guid,
+                    after.actions,
+                );
+            }
+        }
 
         Ok(())
     }

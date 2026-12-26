@@ -18,6 +18,7 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     spell_group_store: Option<&'a wow_data::SpellGroupStoreLikeCpp>,
     spell_group_stack_rule_store: Option<&'a wow_data::SpellGroupStackRuleStoreLikeCpp>,
     spell_chain_store: Option<&'a wow_data::SpellChainStoreLikeCpp>,
+    spell_script_names_store: Option<&'a wow_data::SpellScriptNamesStoreLikeCpp>,
     classes_store: Option<&'a wow_data::character_progression::ChrClassesStore>,
     difficulty_store: Option<&'a wow_data::DifficultyStore>,
     item_store: Option<&'a Arc<wow_data::ItemStore>>,
@@ -80,6 +81,7 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             spell_group_store: None,
             spell_group_stack_rule_store: None,
             spell_chain_store: None,
+            spell_script_names_store: None,
             classes_store,
             difficulty_store,
             item_store,
@@ -151,6 +153,14 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
     ) -> Self {
         self.phase_store = phase_store;
         self.phase_group_store = phase_group_store;
+        self
+    }
+
+    pub fn with_spell_script_names_store_like_cpp(
+        mut self,
+        store: Option<&'a wow_data::SpellScriptNamesStoreLikeCpp>,
+    ) -> Self {
+        self.spell_script_names_store = store;
         self
     }
 }
@@ -270,6 +280,7 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             spell_group_store: catalogs.spell_group_store,
             spell_group_stack_rule_store: catalogs.spell_group_stack_rule_store,
             spell_chain_store: catalogs.spell_chain_store,
+            spell_script_names_store: catalogs.spell_script_names_store,
             classes_store: catalogs.classes_store,
             difficulty_store: catalogs.difficulty_store,
             item_store: catalogs.item_store,
@@ -482,6 +493,12 @@ pub fn player_aura_application_cx_like_cpp<'a>(
     .with_phase_stores_like_cpp(
         catalogs.phase_store.as_deref(),
         catalogs.phase_group_store.as_deref(),
+    )
+    .with_spell_script_names_store_like_cpp(
+        catalogs
+            .spell_catalogs
+            .spell_script_names_store_like_cpp()
+            .map(AsRef::as_ref),
     );
     AuraRemovalCxLikeCpp::new(
         spell_state,

@@ -262,6 +262,8 @@ pub struct CanonicalSpawnMetadataLikeCpp {
     gameobject_runtime_rows: BTreeMap<SpawnId, GameObjectSpawnRuntimeRowLikeCpp>,
     area_trigger_runtime_rows: BTreeMap<SpawnId, AreaTriggerSpawnRuntimeRowLikeCpp>,
     creature_formations: BTreeMap<SpawnId, CreatureFormationInfoLikeCpp>,
+    active_npc_flag_snapshot:
+        std::sync::Arc<std::sync::RwLock<std::collections::HashMap<SpawnId, u64>>>,
 }
 
 impl CanonicalSpawnMetadataLikeCpp {
@@ -280,6 +282,9 @@ impl CanonicalSpawnMetadataLikeCpp {
             gameobject_runtime_rows: BTreeMap::new(),
             area_trigger_runtime_rows: BTreeMap::new(),
             creature_formations: BTreeMap::new(),
+            active_npc_flag_snapshot: std::sync::Arc::new(std::sync::RwLock::new(
+                std::collections::HashMap::new(),
+            )),
         }
     }
 

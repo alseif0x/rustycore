@@ -1153,18 +1153,12 @@ async fn run_inner(
             spell_store: Arc::clone(&spell_store),
             serverside_spell_store: Arc::clone(&items.serverside_spell_store),
             spell_acquisition_catalog: Arc::clone(&items.spell_acquisition_catalog),
-            spell_acquisition_safe_cast_spell_ids: Arc::clone(
-                &spell_acquisition_safe_cast_spell_ids,
-            ),
-            spell_acquisition_valid_craft_spell_ids: Arc::clone(
-                &spell_acquisition_valid_craft_spell_ids,
-            ),
+            spell_acquisition_safe_cast_spell_ids: Arc::clone(&spell_acquisition_safe_cast_spell_ids),
+            spell_acquisition_valid_craft_spell_ids: Arc::clone(&spell_acquisition_valid_craft_spell_ids),
             spell_script_exact_spell_ids: Arc::clone(&spell_script_exact_spell_ids),
             spell_script_all_rank_root_spell_ids: Arc::clone(&spell_script_all_rank_root_spell_ids),
             legacy_spell_script_spell_ids: Arc::clone(&legacy_spell_script_spell_ids),
-            spell_linked_rejected_trigger_spell_ids: Arc::clone(
-                &spell_linked_rejected_trigger_spell_ids,
-            ),
+            spell_linked_rejected_trigger_spell_ids: Arc::clone(&spell_linked_rejected_trigger_spell_ids),
             spell_levels_store: Arc::clone(&skills.spell_levels_store),
             spell_category_store: Arc::clone(&skills.spell_category_store),
             spell_class_options_store: Arc::clone(&skills.spell_class_options_store),
@@ -1180,6 +1174,7 @@ async fn run_inner(
             spell_linked_store: Arc::clone(&spell_linked_store),
             spell_pet_aura_store: Arc::clone(&spell_pet_aura_store),
             spell_area_store: Arc::clone(&world.spell_area_store),
+            spell_script_names_store: Arc::clone(&world.spell_script_names_store),
             spell_custom_attribute_store: Arc::clone(&items.spell_custom_attribute_store),
             spell_learn_skill_store: Arc::clone(&items.spell_learn_skill_store),
             spell_learn_spell_store: Arc::clone(&items.spell_learn_spell_store),
@@ -1352,6 +1347,7 @@ async fn run_inner(
     creature_aggro_config.spell_chain_store = Some(Arc::clone(&items.spell_chain_store));
     creature_aggro_config.spell_linked_store = Some(Arc::clone(&spell_linked_store));
     creature_aggro_config.spell_condition_store = Some(Arc::clone(&condition_store));
+    creature_aggro_config.spell_script_names_store = Some(Arc::clone(&world.spell_script_names_store));
     creature_aggro_config.spell_script_exact_spell_ids_like_cpp = Some(Arc::clone(&spell_script_exact_spell_ids));
     creature_aggro_config.spell_script_all_rank_root_spell_ids_like_cpp = Some(Arc::clone(&spell_script_all_rank_root_spell_ids));
     creature_aggro_config.legacy_spell_script_spell_ids_like_cpp = Some(Arc::clone(&legacy_spell_script_spell_ids));
@@ -1366,8 +1362,7 @@ async fn run_inner(
     creature_aggro_config.spell_levels_store = Some(Arc::clone(&skills.spell_levels_store));
     creature_aggro_config.spell_class_options_store = Some(Arc::clone(&skills.spell_class_options_store));
     creature_aggro_config.item_store = Some(Arc::clone(&core.item_store));
-    creature_aggro_config.item_modified_appearance_store =
-        Some(Arc::clone(&items.item_modified_appearance_store));
+    creature_aggro_config.item_modified_appearance_store = Some(Arc::clone(&items.item_modified_appearance_store));
     creature_aggro_config.item_appearance_store = Some(Arc::clone(&items.item_appearance_store));
     creature_aggro_config.spell_radius_store = Some(Arc::clone(&items.spell_radius_store));
     let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();

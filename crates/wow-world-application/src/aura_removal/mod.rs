@@ -53,6 +53,7 @@ pub struct AuraRemovalCxLikeCpp<'a> {
     spell_group_store: Option<&'a wow_data::SpellGroupStoreLikeCpp>,
     spell_group_stack_rule_store: Option<&'a wow_data::SpellGroupStackRuleStoreLikeCpp>,
     spell_chain_store: Option<&'a wow_data::SpellChainStoreLikeCpp>,
+    spell_script_names_store: Option<&'a wow_data::SpellScriptNamesStoreLikeCpp>,
     classes_store: Option<&'a wow_data::character_progression::ChrClassesStore>,
     difficulty_store: Option<&'a wow_data::DifficultyStore>,
     item_sets: wow_world_core::session::OwnedItemSetAccessLikeCpp<'a>,

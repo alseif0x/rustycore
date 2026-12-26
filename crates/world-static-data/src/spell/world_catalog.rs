@@ -5,9 +5,10 @@ use wow_persistence::{
     SpellAreaPersistenceRowLikeCpp, SpellGroupPersistenceRowLikeCpp,
     SpellGroupStackRulePersistenceRowLikeCpp, SpellLinkedPersistenceRowLikeCpp,
     SpellPetAuraPersistenceRowLikeCpp, SpellProcPersistenceRowLikeCpp,
-    SpellRequiredPersistenceRowLikeCpp, SpellTargetPositionPersistenceRowLikeCpp,
-    SpellThreatPersistenceRowLikeCpp, SpellTotemModelPersistenceRowLikeCpp,
-    SpellWorldCatalogLoadOutcomeLikeCpp, SpellWorldCatalogPersistencePortLikeCpp,
+    SpellRequiredPersistenceRowLikeCpp, SpellScriptNamePersistenceRowLikeCpp,
+    SpellTargetPositionPersistenceRowLikeCpp, SpellThreatPersistenceRowLikeCpp,
+    SpellTotemModelPersistenceRowLikeCpp, SpellWorldCatalogLoadOutcomeLikeCpp,
+    SpellWorldCatalogPersistencePortLikeCpp,
 };
 
 fn loaded_rows_like_cpp<T>(outcome: SpellWorldCatalogLoadOutcomeLikeCpp<T>) -> Result<Vec<T>> {
@@ -126,6 +127,21 @@ fn proc_row_like_cpp(row: SpellProcPersistenceRowLikeCpp) -> wow_data::SpellProc
         cooldown_ms: row.cooldown_ms,
         charges: row.charges,
     }
+}
+
+fn script_name_row_like_cpp(
+    row: SpellScriptNamePersistenceRowLikeCpp,
+) -> wow_data::SpellScriptNameRowLikeCpp {
+    wow_data::SpellScriptNameRowLikeCpp {
+        spell_id: row.spell_id,
+        script_name: row.script_name,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SpellScriptNamesLoadOutcomeLikeCpp {
+    pub store: wow_data::SpellScriptNamesStoreLikeCpp,
+    pub report: wow_data::SpellScriptNamesLoadReportLikeCpp,
 }
 
 pub async fn load_spell_area_like_cpp<SpellExists, AreaExists, QuestExists>(
@@ -302,6 +318,23 @@ pub async fn load_spell_pet_aura_like_cpp(
     )
 }
 
+pub async fn load_spell_script_names_like_cpp<SpellExists>(
+    persistence: &dyn SpellWorldCatalogPersistencePortLikeCpp,
+    spell_exists: SpellExists,
+    chains: Option<&wow_data::SpellChainStoreLikeCpp>,
+) -> Result<SpellScriptNamesLoadOutcomeLikeCpp>
+where
+    SpellExists: Fn(u32) -> bool,
+{
+    let rows = loaded_rows_like_cpp(persistence.load_spell_script_name_rows_like_cpp().await)?;
+    let (store, report) = wow_data::SpellScriptNamesStoreLikeCpp::from_rows_and_stores_like_cpp(
+        rows.into_iter().map(script_name_row_like_cpp),
+        spell_exists,
+        chains,
+    );
+    Ok(SpellScriptNamesLoadOutcomeLikeCpp { store, report })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,6 +502,16 @@ mod tests {
                 chance: 15.5,
                 cooldown_ms: 16,
                 charges: 17,
+            }
+        );
+        assert_eq!(
+            script_name_row_like_cpp(SpellScriptNamePersistenceRowLikeCpp {
+                spell_id: -35,
+                script_name: "spell_test_script".to_string(),
+            }),
+            wow_data::SpellScriptNameRowLikeCpp {
+                spell_id: -35,
+                script_name: "spell_test_script".to_string(),
             }
         );
     }

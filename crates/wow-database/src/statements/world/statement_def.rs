@@ -703,6 +703,7 @@ impl StatementDef for WorldStatements {
             Self::SEL_SPELL_AREA => {
                 "SELECT spell, area, quest_start, quest_start_status, quest_end_status, quest_end, aura_spell, racemask, gender, flags FROM spell_area"
             }
+            Self::SEL_SPELL_SCRIPT_NAMES => "SELECT spell_id, ScriptName FROM spell_script_names",
             Self::SEL_SPELL_CUSTOM_ATTR => "SELECT entry, attributes FROM spell_custom_attr",
             Self::SEL_SERVERSIDE_SPELL_EFFECT => concat!(
                 "SELECT SpellID, EffectIndex, DifficultyID, Effect, EffectAura, EffectAmplitude, EffectAttributes, ",

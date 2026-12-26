@@ -14,6 +14,7 @@ mod catalog;
 mod corrections;
 mod proc_sources;
 mod resolution;
+mod script_names;
 mod stores;
 mod visuals;
 
@@ -22,6 +23,7 @@ pub use cast_costs::*;
 pub use catalog::*;
 pub use corrections::*;
 pub use resolution::*;
+pub use script_names::*;
 pub use stores::*;
 pub use visuals::*;
 

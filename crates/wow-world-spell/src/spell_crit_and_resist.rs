@@ -111,6 +111,13 @@ pub fn roll_spell_crit_like_cpp(crit_chance_pct: f32, roll_0_to_100: f32) -> boo
     crit_chance_pct > 0.0 && roll_0_to_100 < crit_chance_pct
 }
 
+/// Apply an additive `SpellScript::CalcCritChance` / `AuraScript::DoEffectCalcCritChance`
+/// delta to `base_crit_pct`, clamping non-negative.
+#[must_use]
+pub fn apply_crit_chance_mod_like_cpp(base_crit_pct: f32, crit_chance_mod: f32) -> f32 {
+    (base_crit_pct + crit_chance_mod).max(0.0)
+}
+
 /// C++ `roll_chance_i(reflectchance)` (`Object.cpp:2652`):
 /// returns `true` when `reflect_chance > 0` and `roll_0_to_100 < reflect_chance`.
 pub fn roll_spell_reflect_like_cpp(reflect_chance: i32, roll_0_to_100: f32) -> bool {

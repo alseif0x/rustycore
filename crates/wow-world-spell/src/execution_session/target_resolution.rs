@@ -171,6 +171,48 @@ pub(super) fn resolve_spell_effect_target_data_like_cpp<H: SpellExecutionHostLik
             // world coordinates for effect execution.
             destination.position = world_position;
         }
+        let script_store = host
+            .hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_script_names_store_like_cpp()
+            .cloned();
+        let expl_dest = target_data
+            .dst_location
+            .as_ref()
+            .map(|d| (d.position.x, d.position.y, d.position.z));
+        let mut hit_dest = effect_target_data
+            .dst_location
+            .as_ref()
+            .map(|d| (d.position.x, d.position.y, d.position.z));
+        let mut dest_state = crate::spell_scripts::SpellCastScriptStateLikeCpp::default();
+        let dest_actions = crate::spell_scripts::run_session_dest_target_select_hook_like_cpp(
+            host.core(),
+            script_store.as_deref(),
+            spell_id,
+            effect.effect_index.min(u32::from(u8::MAX)) as u8,
+            caster_guid,
+            expl_dest,
+            &mut hit_dest,
+            &mut dest_state,
+        );
+        if let Some((x, y, z)) = hit_dest {
+            if let Some(dst) = effect_target_data.dst_location.as_mut() {
+                dst.position.x = x;
+                dst.position.y = y;
+                dst.position.z = z;
+            } else {
+                effect_target_data.flags |= 0x0000_0040;
+                effect_target_data.dst_location = Some(wow_packet::packets::spell::TargetLocation {
+                    transport: ObjectGuid::EMPTY,
+                    position: wow_core::Position::new(x, y, z, 0.0),
+                });
+            }
+        }
+        let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(
+            host,
+            dest_actions,
+        );
         effect_target_data_like_cpp.push((effect.effect_index, effect_target_data));
     }
 
@@ -239,6 +281,82 @@ pub(super) fn spell_go_hit_targets_like_cpp(
     } else {
         vec![target_guid]
     }
+}
+
+/// Run `ObjectAreaTargetSelect` and `ObjectTargetSelect` spell-script hooks on
+/// resolved unit targets before `SMSG_SPELL_GO` and effect execution.
+pub(super) fn apply_spell_script_target_select_hooks_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    resolved_multi_targets: &mut super::area_targets::ResolvedMultiTargetsLikeCpp,
+    hit_targets: &mut Vec<ObjectGuid>,
+    script_state: &mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
+) {
+    let store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    if resolved_multi_targets.has_multi_target_effects {
+        let mut any_changed = false;
+        for (eff_idx, list) in &mut resolved_multi_targets.by_effect {
+            let mut guids: Vec<ObjectGuid> = list.iter().map(|t| t.guid).collect();
+            let before = guids.clone();
+            let actions = crate::spell_scripts::run_session_target_select_hook_like_cpp(
+                host.core(),
+                store.as_deref(),
+                crate::spell_scripts::SpellHookKindLikeCpp::ObjectAreaTargetSelect,
+                spell_id,
+                (*eff_idx).min(u32::from(u8::MAX)) as u8,
+                caster_guid,
+                &mut guids,
+                script_state,
+            );
+            let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(
+                host, actions,
+            );
+            if guids != before {
+                any_changed = true;
+                let mut rebuilt = Vec::with_capacity(guids.len());
+                for g in guids {
+                    let mult = list
+                        .iter()
+                        .find(|t| t.guid == g)
+                        .map_or(1.0, |t| t.chain_multiplier);
+                    rebuilt.push(super::area_targets::ResolvedEffectUnitTargetLikeCpp {
+                        guid: g,
+                        chain_multiplier: mult,
+                    });
+                }
+                *list = rebuilt;
+            }
+        }
+        if any_changed {
+            let mut dedup = Vec::new();
+            for (_, list) in &resolved_multi_targets.by_effect {
+                for t in list {
+                    if !dedup.contains(&t.guid) {
+                        dedup.push(t.guid);
+                    }
+                }
+            }
+            resolved_multi_targets.hit_targets = dedup.clone();
+            *hit_targets = dedup;
+        }
+    }
+    let actions = crate::spell_scripts::run_session_target_select_hook_like_cpp(
+        host.core(),
+        store.as_deref(),
+        crate::spell_scripts::SpellHookKindLikeCpp::ObjectTargetSelect,
+        spell_id,
+        0,
+        caster_guid,
+        hit_targets,
+        script_state,
+    );
+    let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(host, actions);
 }
 
 #[cfg(test)]

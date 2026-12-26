@@ -171,6 +171,16 @@ pub async fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             spell_durations.as_deref(),
         ).await;
     }
+    super::dispel_backlash::dispatch_dispel_script_hooks_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        dispel_spell_id,
+        caster_guid,
+        target_guid,
+        &roll_outcome.succeeded,
+    )
+    .await;
     count
 }
 

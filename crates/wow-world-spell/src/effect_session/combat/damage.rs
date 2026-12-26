@@ -373,5 +373,19 @@ pub fn represented_melee_damage_bonus_done_like_cpp<H: SpellEffectHostLikeCpp>(
         wow_constants::SpellModOp::HealingAndDamage,
         damage_f,
     );
-    modded.clamp(0.0, u32::MAX as f32) as u32
+    let base_out = modded.clamp(0.0, u32::MAX as f32) as u32;
+    crate::spell_scripts::run_session_calc_value_hook_like_cpp(
+        host.core(),
+        host.hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_script_names_store_like_cpp()
+            .map(AsRef::as_ref),
+        crate::spell_scripts::SpellHookKindLikeCpp::CalcDamage,
+        spell_id,
+        effect_index,
+        caster_guid,
+        target_guid,
+        base_out,
+    )
 }
