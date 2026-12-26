@@ -255,12 +255,20 @@ pub use login_spell_application::{
     apply_login_known_spell_combat_capabilities_like_cpp,
     apply_represented_first_login_cast_spells_with_catalogs_like_cpp,
     apply_represented_first_login_flag_if_needed_like_cpp,
-    apply_represented_start_all_spells_with_catalogs_like_cpp, load_account_mounts_like_cpp,
+    apply_represented_start_all_spells_with_catalogs_like_cpp,
+    init_death_knight_runes_on_login_like_cpp, load_account_mounts_like_cpp,
     promote_loaded_character_mount_spells_like_cpp, set_account_mounts_like_cpp,
     set_known_spells_like_cpp, set_represented_favorite_known_spells_like_cpp,
 };
 pub use module_hooks::SpellCastHookEventLikeCpp;
-pub use player_cast::PlayerCastPublicationPhaseLikeCpp;
+pub use player_cast::{
+    DkRuneSpellCostLikeCpp, PlayerCastPublicationPhaseLikeCpp,
+    add_rune_power_packet_from_mask_like_cpp, check_dk_rune_costs_like_cpp,
+    convert_rune_packet_from_result_like_cpp, is_rune_power_type_like_cpp,
+    resync_runes_packet_from_snapshot_like_cpp, rune_data_from_snapshot_like_cpp,
+    rune_regen_debug_packet_for_player_like_cpp, take_dk_rune_power_like_cpp,
+    tick_dk_runes_for_session_like_cpp,
+};
 pub use player_cast::{
     PhysicalCastItemLikeCpp, ServerNormalCastCostFactsLikeCpp, ServerNormalCastItemUsePlanLikeCpp,
     ServerNormalCastItemUsePlanResultLikeCpp, ServerNormalCooldownFactsLikeCpp,

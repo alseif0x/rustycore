@@ -56,6 +56,7 @@ mod melee_publication;
 mod module_hooks;
 mod pet_ops;
 mod pet_spell_cast;
+mod pet_stable_handlers;
 mod pet_stable_ops;
 pub mod pet_temporary_lifecycle;
 mod world_combat_ops;
@@ -367,6 +368,11 @@ pub use visibility_session::{
     normalize_creature_template_speed_run_like_cpp,
     normalize_creature_template_speed_walk_like_cpp, normalized_creature_wander_distance_like_cpp,
     spawn_difficulties_contains_spawn_mode_like_cpp,
+};
+pub use pet_stable_handlers::{
+    SPELL_HUNTER_BEAST_MASTERY_LIKE_CPP, find_first_empty_active_slot_like_cpp,
+    find_first_empty_stabled_slot_like_cpp, resolve_pet_talent_spell_like_cpp, select_active_pet_number_for_stable_like_cpp,
+    set_warden_boundary_active_like_cpp, warden_boundary_snapshot_like_cpp,
 };
 pub use pet_stable_ops::{
     PET_STABLE_RESULT_INTERNAL_ERROR_LIKE_CPP, PET_STABLE_RESULT_INVALID_SLOT_LIKE_CPP,

@@ -40,6 +40,9 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x315E	ClearTradeItem	handle_clear_trade_item	LoggedIn	ThreadUnsafe
 0x315F	SetTradeGold	handle_set_trade_gold	LoggedIn	ThreadUnsafe
 0x3160	SetTradeSpell	handle_set_trade_spell	LoggedIn	ThreadUnsafe
+0x3168	StablePet	handle_stable_pet	LoggedIn	ThreadUnsafe
+0x3169	UnstablePet	handle_unstable_pet	LoggedIn	ThreadUnsafe
+0x316A	StableSwapPet	handle_stable_swap_pet	LoggedIn	ThreadUnsafe
 0x316C	SetCurrencyFlags	handle_set_currency_flags	LoggedIn	Inplace
 0x3175	BattlefieldLeave	handle_battlefield_leave	LoggedIn	ThreadUnsafe
 0x3177	QueryQuestCompletionNpcs	handle_query_quest_completion_npcs	LoggedIn	Inplace
@@ -250,6 +253,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3526	RepopRequest	handle_repop_request	LoggedIn	ThreadUnsafe
 0x3528	SetSelection	handle_set_selection	LoggedIn	ThreadUnsafe
 0x3529	Inspect	handle_inspect	LoggedIn	Inplace
+0x352A	RequestCrowdControlSpell	handle_request_crowd_control_spell	LoggedIn	Inplace
 0x352B	BlackMarketOpen	handle_black_market_open	LoggedIn	ThreadUnsafe
 0x352E	QuestLogRemoveQuest	handle_quest_log_remove_quest	LoggedIn	Inplace
 0x352F	GetItemPurchaseData	handle_get_item_purchase_data	LoggedIn	Inplace
@@ -273,6 +277,8 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x3549	QuestGiverCloseQuest	handle_quest_giver_close_quest	LoggedIn	Inplace
 0x3552	LearnTalent	handle_learn_talent	LoggedIn	ThreadUnsafe
 0x3553	LearnPreviewTalents	handle_learn_preview_talents	LoggedIn	ThreadUnsafe
+0x3554	PetLearnTalent	handle_pet_learn_talent	LoggedIn	ThreadUnsafe
+0x3555	LearnPreviewTalentsPet	handle_learn_preview_talents_pet	LoggedIn	ThreadUnsafe
 0x355D	SetActionButton	handle_set_action_button	LoggedIn	ThreadUnsafe
 0x355E	SetAmmo	handle_set_ammo	LoggedIn	ThreadUnsafe
 0x3568	ShowingHelm	handle_showing_helm	LoggedIn	ThreadUnsafe
@@ -291,6 +297,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x35E9	EnumCharacters	handle_enum_characters	Authed	ThreadUnsafe
 0x35EA	ReorderCharacters	handle_reorder_characters	Authed	ThreadUnsafe
 0x35EB	PlayerLogin	handle_player_login	Authed	ThreadUnsafe
+0x35ED	Warden3Data	handle_warden3_data	Authed	ThreadSafe
 0x35F8	RequestPartyJoinUpdates	handle_request_party_join_updates	LoggedIn	ThreadUnsafe
 0x35F9	LoadingScreenNotify	handle_loading_screen_notify	Authed	ThreadUnsafe
 0x35FA	WorldPortResponse	handle_world_port_response	Transfer	ThreadUnsafe
@@ -384,6 +391,7 @@ opcode_value	opcode_name	handler_name	session_status	packet_processing
 0x369C	ServerTimeOffsetRequest	handle_server_time_offset_request	Authed	Inplace
 0x369D	CharDelete	handle_char_delete	Authed	ThreadUnsafe
 0x36A1	LowLevelRaid1	handle_low_level_raid1	LoggedIn	ThreadUnsafe
+0x36A3	InspectPvp	handle_inspect_pvp	LoggedIn	Inplace
 0x36A4	QueryArenaTeam	handle_query_arena_team	LoggedIn	ThreadUnsafe
 0x36AA	ReportFrozenWhileLoadingMap	handle_report_frozen_while_loading_map	Authed	ThreadUnsafe
 0x36B2	QuestPoiQuery	handle_quest_poi_query	LoggedIn	Inplace

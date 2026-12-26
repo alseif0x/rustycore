@@ -91,14 +91,24 @@ fn submit_user_feedback_reads_header_note_and_suggestion_bit_like_cpp() {
 }
 
 #[test]
-fn support_ticket_submit_suggestion_reads_10_bit_message_like_cpp() {
+fn support_ticket_submit_suggestion_reads_header_and_10_bit_message_like_54261() {
     let mut pkt = WorldPacket::new_empty();
     let message = "future idea text";
+    pkt.write_int32(571);
+    pkt.write_float(1.25);
+    pkt.write_float(2.5);
+    pkt.write_float(3.75);
+    pkt.write_float(4.0);
+    pkt.write_int32(9);
     pkt.write_bits(message.len() as u32, 10);
     pkt.write_string(message);
 
     let suggestion = SupportTicketSubmitSuggestion::read(&mut pkt).unwrap();
 
+    assert_eq!(suggestion.header.map_id, 571);
+    assert_eq!(suggestion.header.position, Position::xyz(1.25, 2.5, 3.75));
+    assert_eq!(suggestion.header.facing, 4.0);
+    assert_eq!(suggestion.header.program, 9);
     assert_eq!(suggestion.message, message);
     assert_eq!(pkt.remaining(), 0);
 }
@@ -646,38 +656,56 @@ fn arena_team_roster_reads_cpp_team_id() {
 }
 
 #[test]
-fn arena_team_decline_reads_empty_cpp_packet() {
+fn arena_team_decline_reads_two_packed_guids_like_54261() {
+    let inviter = ObjectGuid::create_player(1, 101);
+    let team = ObjectGuid::create_guild(wow_core::guid::HighGuid::ArenaTeam, 1, 77);
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&inviter);
+    pkt.write_packed_guid(&team);
 
-    ArenaTeamDecline::read(&mut pkt).unwrap();
+    let req = ArenaTeamDecline::read(&mut pkt).unwrap();
+    assert_eq!(req.inviter_guid, inviter);
+    assert_eq!(req.team_guid, team);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
-fn arena_team_accept_reads_empty_cpp_packet() {
+fn arena_team_accept_reads_two_packed_guids_like_54261() {
+    let inviter = ObjectGuid::create_player(1, 102);
+    let team = ObjectGuid::create_guild(wow_core::guid::HighGuid::ArenaTeam, 1, 88);
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&inviter);
+    pkt.write_packed_guid(&team);
 
-    ArenaTeamAccept::read(&mut pkt).unwrap();
+    let req = ArenaTeamAccept::read(&mut pkt).unwrap();
+    assert_eq!(req.inviter_guid, inviter);
+    assert_eq!(req.team_guid, team);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
-fn arena_team_leave_reads_empty_cpp_packet() {
+fn arena_team_leave_reads_team_id_like_54261() {
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_uint32(0x0000_0042);
 
-    ArenaTeamLeave::read(&mut pkt).unwrap();
+    let req = ArenaTeamLeave::read(&mut pkt).unwrap();
+    assert_eq!(req.team_id, 0x0000_0042);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
-fn arena_team_remove_reads_team_id_and_9bit_target_name_like_cpp() {
+fn arena_team_remove_reads_team_id_and_target_guid_like_54261() {
+    let target = ObjectGuid::create_player(1, 303);
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(0x0102_0304);
-    pkt.write_bits(7, 9);
-    pkt.write_string("Playerx");
+    pkt.write_packed_guid(&target);
     pkt.reset_read();
 
     let request = ArenaTeamRemove::read(&mut pkt).unwrap();
 
     assert_eq!(request.team_id, 0x0102_0304);
-    assert_eq!(request.target_name, "Playerx");
+    assert_eq!(request.target_guid, target);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
@@ -692,17 +720,18 @@ fn arena_team_disband_reads_team_id_like_cpp() {
 }
 
 #[test]
-fn arena_team_leader_reads_team_id_and_9bit_target_name_like_cpp() {
+fn arena_team_leader_reads_team_id_and_target_guid_like_54261() {
+    let target = ObjectGuid::create_player(1, 404);
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(0x5566_7788);
-    pkt.write_bits(6, 9);
-    pkt.write_string("Leader");
+    pkt.write_packed_guid(&target);
     pkt.reset_read();
 
     let request = ArenaTeamLeader::read(&mut pkt).unwrap();
 
     assert_eq!(request.team_id, 0x5566_7788);
-    assert_eq!(request.target_name, "Leader");
+    assert_eq!(request.target_guid, target);
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]

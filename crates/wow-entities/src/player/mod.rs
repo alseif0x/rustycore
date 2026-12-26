@@ -72,6 +72,7 @@ pub use quest_state::{
     QuestBoundItemObjectiveProgressLikeCpp, QuestItemObjectiveProgressLikeCpp,
 };
 pub use records::*;
+pub use crate::player_dk_runes::*;
 pub use crate::player_duel::*;
 pub use reputation::{
     PlayerFactionStateLikeCpp, PlayerReputationStateLikeCpp, ReputationRankCounterLikeCpp,
@@ -645,6 +646,7 @@ pub struct Player {
     pub(crate) duel: Option<PlayerDuelInfoLikeCpp>,
     pub(crate) duel_arbiter: Option<ObjectGuid>,
     pub(crate) duel_runtime: Option<PlayerDuelRuntimeLikeCpp>,
+    pub(crate) dk_runes: Option<PlayerDkRuneStateLikeCpp>,
 }
 
 impl Player {
@@ -694,6 +696,7 @@ impl Player {
             duel: None,
             duel_arbiter: None,
             duel_runtime: None,
+            dk_runes: None,
         }
     }
 

@@ -109,9 +109,11 @@ pub async fn tick_active_spell_cast_with_generator_like_cpp<H: SpellExecutionHos
     }
 
     // 2. Drive active channeled spell completion/target-loss, ground-AOE DynamicObjects,
-    // and player-owned UnitAura area auras (`Aura::UpdateTargetMap`, 500ms interval).
+    // player-owned UnitAura area auras (`Aura::UpdateTargetMap`, 500ms interval),
+    // and Death Knight rune recharge (`Player::RegenerateAll`, `Player.cpp:1618-1638`).
     crate::tick_active_channel_and_area_spells_like_cpp(host, creature_spawn_catalogs).await;
     crate::tick_player_owned_unit_area_auras_like_cpp(host, 100);
+    let _ = crate::player_cast::tick_dk_runes_for_session_like_cpp(host, 100);
 
     // 2.5. Execute any `CURRENT_MELEE_SPELL` consumed by a ready `BASE_ATTACK` swing
     // and advance `CURRENT_AUTOREPEAT_SPELL` (`Unit::_UpdateAutoRepeatSpell`).

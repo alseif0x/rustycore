@@ -577,7 +577,7 @@ pub(super) fn write_create_block(
     // Contains: 3 bits (HasSceneInstanceIDs, HasRuneState, HasActionButtons)
     //           + optional scene IDs, rune data, and 180 action buttons.
     if write_active_player_movement {
-        write_active_player_movement_block(buf, &create_data.action_buttons);
+        write_active_player_movement_block(buf, create_data);
     }
 
     // No Conversation block (bit 17 = false)

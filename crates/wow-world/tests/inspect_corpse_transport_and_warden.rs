@@ -328,13 +328,9 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         .expect("create guild");
     let guild_id = guild.id;
     let expected_guild_guid = guild.guid(1);
-    global_guild_achievement_registry_like_cpp().with_guild_state_mut_like_cpp(
-        guild_id,
-        1,
-        |st| {
-            st.achievement_points = 350;
-        },
-    );
+    global_guild_achievement_registry_like_cpp().with_guild_state_mut_like_cpp(guild_id, 1, |st| {
+        st.achievement_points = 350;
+    });
 
     // Seed 2v2 Arena Team for target.
     let arena_team_id = 962_102;
@@ -390,7 +386,10 @@ async fn inspect_and_honor_stats_hydrate_all_canonical_fields_and_enforce_gates(
         .find(|(op, _)| *op == ServerOpcodes::InspectResult as u16)
         .expect("SMSG_INSPECT_RESULT emitted");
     let mut p = WorldPacket::from_bytes(raw);
-    assert_eq!(p.read_uint16().unwrap(), ServerOpcodes::InspectResult as u16);
+    assert_eq!(
+        p.read_uint16().unwrap(),
+        ServerOpcodes::InspectResult as u16
+    );
     assert_eq!(p.read_packed_guid().unwrap(), target_guid);
     assert_eq!(p.read_int32().unwrap(), 250); // SpecializationID
     assert_eq!(p.read_uint32().unwrap(), 1); // Items.Count
@@ -606,11 +605,12 @@ async fn query_inspect_achievements_hydrates_canonical_earned_and_progress() {
                 achievement_id: 6,
                 completed_at: Some(1_700_000_000),
             });
-            gs.achievement_criteria.push(PlayerAchievementCriteriaRecord {
-                criteria_id: 901,
-                counter: 42,
-                completed_at: Some(1_700_000_100),
-            });
+            gs.achievement_criteria
+                .push(PlayerAchievementCriteriaRecord {
+                    criteria_id: 901,
+                    counter: 42,
+                    completed_at: Some(1_700_000_100),
+                });
         },
     );
     let (_far, _far_rx) = spawn_session(
@@ -839,10 +839,12 @@ async fn create_corpse_on_transport_captures_offset_for_query_corpse_transport()
 #[test]
 fn warden_data_framing_and_boundary_match_cpp_contract() {
     let mut w = WorldPacket::new_empty();
+    w.write_uint32(0x1234_5678); // 3.4.3.54261 warden_token
     w.write_uint32(5);
     w.write_bytes(&[1, 2, 3, 4, 5]);
     let mut pkt = WorldPacket::from_bytes(&w.into_data());
     let decoded = WardenData::read(&mut pkt).expect("valid warden frame");
+    assert_eq!(decoded.warden_token, 0x1234_5678);
     assert_eq!(decoded.data, vec![1, 2, 3, 4, 5]);
 
     let mut state = WardenBoundaryStateLikeCpp::default();
@@ -865,7 +867,14 @@ fn warden_data_framing_and_boundary_match_cpp_contract() {
 
     // Oversized frame rejected before allocation.
     let mut oversized = WorldPacket::new_empty();
+    oversized.write_uint32(0); // warden_token
     oversized.write_uint32((WARDEN_DATA_MAX_PAYLOAD_LEN_LIKE_CPP + 1) as u32);
     let mut bad = WorldPacket::from_bytes(&oversized.into_data());
     assert!(WardenData::read(&mut bad).is_err());
+
+    // Verify CMSG_WARDEN3_DATA is registered at Authed / ThreadSafe in the composed table.
+    let warden_entry = registered_handler_entries_like_cpp()
+        .find(|e| e.opcode == ClientOpcodes::Warden3Data)
+        .expect("CMSG_WARDEN3_DATA registered");
+    assert_eq!(warden_entry.handler_name, "handle_warden3_data");
 }

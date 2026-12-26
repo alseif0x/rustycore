@@ -9,8 +9,11 @@ use wow_constants::ServerOpcodes;
 use wow_core::ObjectGuid;
 
 use crate::packets::item::ItemInstance;
-use crate::packets::mail::{MailItemEnchantData, MailItemGemData};
+use crate::packets::mail::{MailItemEnchantData, MailItemGemData, MailListEntry};
 use crate::{ServerPacket, WorldPacket};
+
+#[cfg(test)]
+mod list_54261;
 
 /// C++ `WorldPackets::AuctionHouse::AuctionBucketKey` (`AuctionHousePackets.cpp:64-79`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -199,7 +202,15 @@ impl ServerPacket for AuctionCommandResult {
     }
 }
 
-/// C++ `WorldPackets::AuctionHouse::AuctionListItemsResult` (`SMSG_AUCTION_LIST_ITEMS_RESULT`, `AuctionHousePackets.cpp:628-644`).
+/// `SMSG_AUCTION_LIST_ITEMS_RESULT` (`0x2863`).
+///
+/// Exact `3.4.3.54261` client reader `0x1406b7f20` + `0x14070b070`:
+/// `items.len() as u32`, `total_count: u32`, `desired_delay: u32`,
+/// `only_usable: 1-bit` (MSB of 1 byte, `shr al, 7`), then each `AuctionItem`.
+///
+/// Legacy Retail 8.3+ struct fields (`unknown_830`, `list_type`, `has_more_results`,
+/// `bucket_key`) are retained for source-compatibility with existing callers and
+/// are intentionally NOT written on the `3.4.3.54261` wire.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AuctionListItemsResult {
     pub items: Vec<AuctionItem>,
@@ -208,6 +219,7 @@ pub struct AuctionListItemsResult {
     pub desired_delay: u32,
     pub list_type: u8,
     pub has_more_results: bool,
+    pub only_usable: bool,
     pub bucket_key: AuctionBucketKey,
 }
 
@@ -216,26 +228,25 @@ impl ServerPacket for AuctionListItemsResult {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_uint32(self.items.len() as u32);
-        pkt.write_uint32(self.unknown_830);
         pkt.write_uint32(self.total_count);
         pkt.write_uint32(self.desired_delay);
-        pkt.write_bits(u32::from(self.list_type), 2);
-        pkt.write_bit(self.has_more_results);
+        pkt.write_bit(self.only_usable);
         pkt.flush_bits();
-
-        self.bucket_key.write(pkt);
         for item in &self.items {
             item.write(pkt);
         }
     }
 }
 
-/// Populated `SMSG_AUCTION_LIST_BIDDER_ITEMS_RESULT` (`AuctionHousePackets.cpp:599-610`).
+/// Populated `SMSG_AUCTION_LIST_BIDDER_ITEMS_RESULT` (`0x287D`).
+///
+/// Exact `3.4.3.54261` client reader `0x1406b7df0` + `0x14070b070`:
+/// `items.len() as u32`, `total_count: u32`, `desired_delay: u32`, then each `AuctionItem`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AuctionListBiddedItemsResult {
     pub items: Vec<AuctionItem>,
+    pub total_count: u32,
     pub desired_delay: u32,
-    pub has_more_results: bool,
 }
 
 impl ServerPacket for AuctionListBiddedItemsResult {
@@ -243,38 +254,56 @@ impl ServerPacket for AuctionListBiddedItemsResult {
 
     fn write(&self, pkt: &mut WorldPacket) {
         pkt.write_uint32(self.items.len() as u32);
+        pkt.write_uint32(self.total_count);
         pkt.write_uint32(self.desired_delay);
-        pkt.write_bit(self.has_more_results);
-        pkt.flush_bits();
         for item in &self.items {
             item.write(pkt);
         }
     }
 }
 
-/// Populated `SMSG_AUCTION_LIST_OWNER_ITEMS_RESULT` (`AuctionHousePackets.cpp:646-661`).
+/// Populated `SMSG_AUCTION_LIST_OWNER_ITEMS_RESULT` (`0x287C`).
+///
+/// Exact `3.4.3.54261` client reader `0x1406b7df0` + `0x14070b070`:
+/// `items.len() as u32`, `total_count: u32`, `desired_delay: u32`, then each `AuctionItem`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AuctionListOwnedItemsResult {
     pub items: Vec<AuctionItem>,
-    pub sold_items: Vec<AuctionItem>,
+    pub total_count: u32,
     pub desired_delay: u32,
-    pub has_more_results: bool,
 }
 
 impl ServerPacket for AuctionListOwnedItemsResult {
     const OPCODE: ServerOpcodes = ServerOpcodes::AuctionListOwnerItemsResult;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_int32(self.items.len() as i32);
-        pkt.write_int32(self.sold_items.len() as i32);
+        pkt.write_uint32(self.items.len() as u32);
+        pkt.write_uint32(self.total_count);
         pkt.write_uint32(self.desired_delay);
-        pkt.write_bit(self.has_more_results);
-        pkt.flush_bits();
         for item in &self.items {
             item.write(pkt);
         }
-        for item in &self.sold_items {
-            item.write(pkt);
+    }
+}
+
+/// Populated `SMSG_AUCTION_LIST_PENDING_SALES_RESULT` (`0x26F5`).
+///
+/// Exact `3.4.3.54261` client reader `0x1406b8170` + `0x14070c6e0`:
+/// `mails.len() as u32`, `total_num_records: u32`, then each `MailListEntry`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AuctionListPendingSalesResult {
+    pub mails: Vec<MailListEntry>,
+    pub total_num_records: u32,
+}
+
+impl ServerPacket for AuctionListPendingSalesResult {
+    const OPCODE: ServerOpcodes = ServerOpcodes::AuctionListPendingSalesResult;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.mails.len() as u32);
+        pkt.write_uint32(self.total_num_records);
+        for mail in &self.mails {
+            mail.write(pkt);
         }
     }
 }

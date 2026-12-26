@@ -41,10 +41,12 @@ mod cast_tests;
 mod cast_types;
 mod cooldown_and_failed;
 mod resurrection;
+mod runes;
 pub use cooldown_and_failed::{
     CastFailed, ClearCooldowns, CooldownEvent, SetSpellCharges, SpellCooldownEntry,
     SpellCooldownPkt,
 };
+pub use runes::*;
 
 pub use resurrection::ResurrectRequest;
 

@@ -123,6 +123,12 @@ fn support_ticket_submit_complaint_packet(note: &str) -> WorldPacket {
 
 fn support_ticket_submit_suggestion_packet(message: &str) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
+    pkt.write_int32(571);
+    pkt.write_float(1.25);
+    pkt.write_float(2.5);
+    pkt.write_float(3.75);
+    pkt.write_float(4.0);
+    pkt.write_int32(9);
     pkt.write_bits(message.len() as u32, 10);
     pkt.write_string(message);
     pkt
@@ -265,12 +271,25 @@ async fn support_ticket_submit_suggestion_obeys_support_system_gate_like_cpp() {
 
     host.support_policy.support_enabled = true;
     host.support_policy.suggestions_enabled = true;
+    let player_guid = ObjectGuid::create_player(1, 54_261);
+    host.set_player_guid(Some(player_guid));
+    let note = "track-a-54261-suggestion-commit";
     host.support_cx()
-        .handle_support_ticket_submit_suggestion(support_ticket_submit_suggestion_packet(
-            "suggest me too",
-        ))
+        .handle_support_ticket_submit_suggestion(support_ticket_submit_suggestion_packet(note))
         .await;
     assert!(send_rx.try_recv().is_err());
+
+    let mgr = wow_world_core::support_mgr::global_support_mgr_like_cpp();
+    let created = mgr
+        .list_tickets_like_cpp(wow_persistence::SupportTicketKindLikeCpp::Suggestion, false)
+        .into_iter()
+        .find(|t| t.player_guid == player_guid && t.note == note)
+        .expect("CMSG_SUPPORT_TICKET_SUBMIT_SUGGESTION must commit to SupportMgr");
+    assert_eq!(created.map_id, 571);
+    let _ = mgr.commit_delete_ticket_like_cpp(
+        wow_persistence::SupportTicketKindLikeCpp::Suggestion,
+        created.id,
+    );
 }
 
 #[tokio::test]
@@ -284,10 +303,23 @@ async fn support_ticket_submit_bug_obeys_support_system_gate_like_cpp() {
 
     host.support_policy.support_enabled = true;
     host.support_policy.bugs_enabled = true;
+    let player_guid = ObjectGuid::create_player(1, 54_262);
+    host.set_player_guid(Some(player_guid));
+    let note = "track-a-54261-bug-commit";
     host.support_cx()
-        .handle_support_ticket_submit_bug(support_ticket_submit_bug_packet("still broken"))
+        .handle_support_ticket_submit_bug(support_ticket_submit_bug_packet(note))
         .await;
     assert!(send_rx.try_recv().is_err());
+
+    let mgr = wow_world_core::support_mgr::global_support_mgr_like_cpp();
+    let created = mgr
+        .list_tickets_like_cpp(wow_persistence::SupportTicketKindLikeCpp::Bug, false)
+        .into_iter()
+        .find(|t| t.player_guid == player_guid && t.note == note)
+        .expect("CMSG_SUPPORT_TICKET_SUBMIT_BUG must commit to SupportMgr");
+    assert_eq!(created.map_id, 571);
+    let _ = mgr
+        .commit_delete_ticket_like_cpp(wow_persistence::SupportTicketKindLikeCpp::Bug, created.id);
 }
 
 #[tokio::test]

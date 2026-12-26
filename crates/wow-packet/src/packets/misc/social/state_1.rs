@@ -198,16 +198,14 @@ impl SupportTicketHeader {
     }
 }
 
-/// C++ `WorldPackets::Ticket::SupportTicketSubmitBug`.
+/// C++ `WorldPackets::Ticket::SupportTicketSubmitBug` (`0x3648`, verified `3.4.3.54261` `0x140769a30`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SupportTicketSubmitBug {
     pub header: SupportTicketHeader,
     pub message: String,
 }
-
 impl ClientPacket for SupportTicketSubmitBug {
     const OPCODE: ClientOpcodes = ClientOpcodes::SupportTicketSubmitBug;
-
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let header = SupportTicketHeader::read(pkt)?;
         let message_len = pkt.read_bits(10)? as usize;
@@ -216,19 +214,19 @@ impl ClientPacket for SupportTicketSubmitBug {
     }
 }
 
-/// C++ `WorldPackets::Ticket::SupportTicketSubmitSuggestion`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `CMSG_SUPPORT_TICKET_SUBMIT_SUGGESTION` (`0x3649`, verified `3.4.3.54261` `0x140769b70`).
+#[derive(Debug, Clone, PartialEq)]
 pub struct SupportTicketSubmitSuggestion {
+    pub header: SupportTicketHeader,
     pub message: String,
 }
-
 impl ClientPacket for SupportTicketSubmitSuggestion {
     const OPCODE: ClientOpcodes = ClientOpcodes::SupportTicketSubmitSuggestion;
-
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let header = SupportTicketHeader::read(pkt)?;
         let message_len = pkt.read_bits(10)? as usize;
         let message = pkt.read_string(message_len)?;
-        Ok(Self { message })
+        Ok(Self { header, message })
     }
 }
 

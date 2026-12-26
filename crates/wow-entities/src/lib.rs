@@ -22,6 +22,7 @@ mod pet;
 mod player;
 mod player_bg_entry_point;
 mod player_cinematic_location;
+mod player_dk_runes;
 mod player_duel;
 mod player_gameplay_state;
 mod player_scene;
@@ -366,6 +367,12 @@ pub use player::{
     represented_avg_total_item_level_maybe_replace_slot_like_cpp,
     represented_item_bonus_action_updates_stats_like_cpp,
     represented_total_avg_equipment_slot_candidates_like_cpp,
+};
+pub use player_dk_runes::{
+    ConvertRuneResultLikeCpp, MAX_RUNES_LIKE_CPP, PlayerDkRuneStateLikeCpp,
+    RUNE_ALL_READY_MASK_LIKE_CPP, RUNE_BASE_COOLDOWN_MS_LIKE_CPP, RUNE_BASE_SLOTS_LIKE_CPP,
+    RUNE_MISS_COOLDOWN_MS_LIKE_CPP, RuneActivateResultLikeCpp, RuneDataSnapshotLikeCpp,
+    RuneSlotStateLikeCpp, RuneSpendResultLikeCpp, RuneTypeLikeCpp,
 };
 pub use player_duel::{
     PLAYER_DATA_DUEL_ARBITER_BIT, PLAYER_DATA_DUEL_TEAM_BIT, PlayerDuelCompleteTypeLikeCpp,

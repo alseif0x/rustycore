@@ -293,6 +293,84 @@ fn handle_update_missile_trajectory_thunk<'a, S: CombatHandlerHostLikeCpp<C> + S
     })
 }
 
+fn handle_stable_pet_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_stable_pet(pkt)
+            .await;
+    })
+}
+
+fn handle_unstable_pet_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_unstable_pet(pkt)
+            .await;
+    })
+}
+
+fn handle_stable_swap_pet_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_stable_swap_pet(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_learn_talent_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_learn_talent(pkt)
+            .await;
+    })
+}
+
+fn handle_learn_preview_talents_pet_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_learn_preview_talents_pet(pkt)
+            .await;
+    })
+}
+
+fn handle_warden3_data_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_warden3_data(pkt)
+            .await;
+    })
+}
+
 /// Registers the combat and pet-control handlers on the packet registry.
 pub fn register_combat_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -412,6 +490,48 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_update_missile_trajectory",
         handler: handle_update_missile_trajectory_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::StablePet,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_stable_pet",
+        handler: handle_stable_pet_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UnstablePet,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_unstable_pet",
+        handler: handle_unstable_pet_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::StableSwapPet,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_stable_swap_pet",
+        handler: handle_stable_swap_pet_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetLearnTalent,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pet_learn_talent",
+        handler: handle_pet_learn_talent_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::LearnPreviewTalentsPet,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_learn_preview_talents_pet",
+        handler: handle_learn_preview_talents_pet_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::Warden3Data,
+        status: SessionStatus::Authed,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_warden3_data",
+        handler: handle_warden3_data_thunk::<S, C>,
     })?;
     Ok(())
 }

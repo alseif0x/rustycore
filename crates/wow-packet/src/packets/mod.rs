@@ -40,6 +40,8 @@ pub mod spell;
 pub mod start_timer;
 pub mod talent;
 pub mod totem;
+pub mod track_a_pet_pvp;
+pub mod track_a_social_pvp;
 pub mod trainer;
 pub mod update;
 pub mod vehicle;

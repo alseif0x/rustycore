@@ -943,6 +943,7 @@ pub struct PlayerCreateData {
     /// (`Owner=0x01`, `PartyMember=0x02`, `UnitAll=0x04`, `Empath=0x08`).
     /// When `None`, defaults to `0x03` for `is_self` and `0x00` otherwise.
     pub update_field_flags: Option<u8>,
+    pub rune_state: Option<crate::packets::spell::RuneData>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -6,6 +6,7 @@
 //! World server core: session management, handlers, and world state.
 
 pub(crate) use wow_world_core::battle_pet_account;
+pub(crate) mod arena_team_backend;
 pub(crate) mod battle_pet_purchase;
 pub(crate) mod bg_gameobject_objectives;
 pub(crate) mod boss_encounter_dispatch;
