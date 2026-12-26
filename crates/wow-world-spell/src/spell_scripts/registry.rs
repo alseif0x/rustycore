@@ -337,4 +337,5 @@ pub(crate) fn register_all_builtin_spell_scripts_like_cpp(reg: &mut SpellScriptR
     super::generic::register(reg);
     super::item::register(reg);
     super::events::register(reg);
+    super::zones::register(reg);
 }
