@@ -27,6 +27,9 @@ pub const SPELL_AURA_MOD_TAUNT: i32 = 11;
 pub const SPELL_AURA_MOD_STUN: i32 = 12;
 pub const SPELL_AURA_MOD_DAMAGE_DONE: i32 = 13;
 pub const SPELL_AURA_MOD_DAMAGE_TAKEN: i32 = 14;
+/// C++ `AuraType::SPELL_AURA_DAMAGE_SHIELD` (`SpellAuraDefines.h:110`),
+/// implemented in `Unit::DoAttackDamage` (`Unit.cpp:1546-1592`).
+pub const SPELL_AURA_DAMAGE_SHIELD: i32 = 15;
 pub const SPELL_AURA_MOD_STEALTH: i32 = 16;
 pub const SPELL_AURA_MOD_STEALTH_DETECT: i32 = 17;
 pub const SPELL_AURA_MOD_INVISIBILITY: i32 = 18;

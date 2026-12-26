@@ -124,6 +124,7 @@ pub use talent_spec_signals::{
     PendingTalentSpecSignalLikeCpp, push_pending_talent_spec_signal_like_cpp,
     take_pending_talent_spec_signals_like_cpp,
 };
+mod target_redirect;
 mod target_resolution;
 pub(crate) mod totem_and_summon;
 mod totem_summon_helpers;
@@ -217,6 +218,7 @@ pub use item_effects::*;
 pub use nearby_entry::*;
 pub use overloads::*;
 pub use player_effects::*;
+pub use target_redirect::*;
 
 /// The World session as the spell execution's host (supertrait: the spell
 /// effect host). The effect bodies that reach the World quest, social,

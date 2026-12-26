@@ -133,6 +133,7 @@ mod creature_threat_sync;
 mod creature_tick;
 pub mod dynamic_go_collision_sync;
 mod guardian_ai_tick;
+pub mod melee_damage_shield;
 pub mod melee_parry_haste;
 mod native_player_death;
 mod pet_ai_tick;
@@ -176,6 +177,11 @@ pub use gameobject_world_tick::{
 };
 pub use static_transport_tick::tick_static_transports_on_maps_like_cpp;
 pub use creature_spell_effects::execute_creature_spell_effects_on_map_like_cpp;
+pub use melee_damage_shield::{
+    DamageShieldOutcomeLikeCpp, RedirectTargetOutcomeLikeCpp, SPELL_ATTR1_NO_REDIRECTION_LIKE_CPP,
+    apply_damage_shield_for_melee_hit_on_map_like_cpp, redirect_spell_target_like_cpp,
+    resolve_magic_hit_redirect_on_map_like_cpp, resolve_melee_hit_redirect_on_map_like_cpp,
+};
 pub use creature_area_aura_tick::{
     tick_creature_owned_unit_area_auras_on_maps_like_cpp,
     tick_creature_owned_unit_area_auras_with_factions_like_cpp,

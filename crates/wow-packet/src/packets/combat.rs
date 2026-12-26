@@ -955,6 +955,7 @@ impl ServerPacket for CancelAutoRepeatPkt {
 
 #[path = "combat_threat.rs"]
 mod combat_threat;
+pub use super::damage_shield::SpellDamageShield;
 pub use combat_threat::{
     HighestThreatUpdatePkt, ThreatClearPkt, ThreatInfo, ThreatRemovePkt, ThreatUpdatePkt,
 };

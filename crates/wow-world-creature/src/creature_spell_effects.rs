@@ -573,7 +573,11 @@ pub fn execute_creature_spell_effects_on_map_like_cpp(
         return;
     }
 
-    let effective_target_guid = if reflected { caster_guid } else { target_guid };
+    let effective_target_guid = crate::melee_damage_shield::redirect_spell_target_like_cpp(
+        manager,
+        (map_id, instance_id, caster_guid, target_guid, reflected),
+        (&effective_spell, config, plan),
+    );
 
     let mut damage_raw = 0u32;
     let mut heal_raw = 0u32;

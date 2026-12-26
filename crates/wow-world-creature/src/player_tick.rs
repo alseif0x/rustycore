@@ -489,7 +489,32 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     let Some((damages, swing_error_update)) = swing_result else {
         return;
     };
+    let mut victim_guid = swing.victim_guid;
+    let mut victim_is_creature = victim_is_creature;
+    if !damages.is_empty() {
+        let redir = crate::melee_damage_shield::resolve_melee_hit_redirect_on_map_like_cpp(
+            canonical_manager,
+            attacker.map_id,
+            attacker.instance_id,
+            attacker.player_guid,
+            victim_guid,
+            config,
+        );
+        if redir.redirected {
+            victim_guid = redir.target_guid;
+            victim_is_creature = !victim_guid.is_player();
+            outcome.plan.events.extend(redir.events);
+        }
+    }
+    let Some(managed) =
+        canonical_manager.find_map_mut(u32::from(attacker.map_id), attacker.instance_id)
+    else {
+        outcome.attacker_unavailable += 1;
+        return;
+    };
+    let map = managed.map_mut();
     if swing.extra_attack_count.is_none()
+        && let Some(player) = map.get_typed_player_mut(attacker.player_guid)
         && let Some(melee) = player
             .unit_mut()
             .subsystems_mut()
@@ -500,14 +525,14 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         && melee.ready_for_execution
         && melee.triggered_target_guid.is_none()
     {
-        melee.triggered_target_guid = Some(swing.victim_guid);
+        melee.triggered_target_guid = Some(victim_guid);
     }
 
     let mut command = wow_world_core::session::mailbox::ApplyPlayerMeleeResultLikeCppCommand {
         attacker_guid: attacker.player_guid,
         map_id: attacker.map_id,
         instance_id: attacker.instance_id,
-        victim_guid: Some(swing.victim_guid),
+        victim_guid: Some(victim_guid),
         swing_error_after: swing_error_update,
         combat_target_after: None,
         in_combat_after: None,
@@ -522,7 +547,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             map,
             attacker.map_id,
             attacker.instance_id,
-            swing.victim_guid,
+            victim_guid,
             attacker.player_guid,
             &attacker.tap_group_guids,
             &damages,
@@ -566,7 +591,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
             outcome.creature_kills += 1;
             command.killed_creature = Some(
                 wow_world_core::session::mailbox::PlayerMeleeCreatureKillLikeCpp {
-                    creature_guid: swing.victim_guid,
+                    creature_guid: victim_guid,
                     creature_entry: hit.entry,
                     creature_level: hit.level,
                     move_stop: hit.move_stop,
@@ -577,7 +602,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         }
     } else {
         victims.release_creature_victims_like_cpp();
-        let Some(victim) = map.get_typed_player_mut(swing.victim_guid) else {
+        let Some(victim) = map.get_typed_player_mut(victim_guid) else {
             outcome.victim_missing += 1;
             outcome.commands.push(command);
             return;
@@ -643,19 +668,46 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     reward_attacker_melee_rage_like_cpp(
         map,
         attacker.player_guid,
-        swing.victim_guid,
+        victim_guid,
         &damages,
         config,
     );
+    let mut attacker_pending_death = None;
+    for landed in &command.swings {
+        if landed.damage == 0 {
+            continue;
+        }
+        let shield = crate::melee_damage_shield::apply_damage_shield_for_melee_hit_on_map_like_cpp(
+            canonical_manager,
+            attacker.map_id,
+            attacker.instance_id,
+            attacker.player_guid,
+            victim_guid,
+            landed.damage,
+            config,
+            !needs_native_death && native_death.is_some(),
+        );
+        outcome.plan.events.extend(shield.events);
+        if shield.pending_player_death.is_some() {
+            attacker_pending_death = shield.pending_player_death;
+        }
+        if shield.attacker_killed {
+            break;
+        }
+    }
     outcome.commands.push(command);
     if needs_native_death && let Some(native_death) = native_death {
         *native_death = Some(super::native_player_death::admit_map_player_death(
             canonical_manager,
             wow_map::MapKey::new(u32::from(attacker.map_id), attacker.instance_id),
-            swing.victim_guid,
+            victim_guid,
             attacker.player_guid,
             true,
         ));
+    } else if let Some(attacker_death) = attacker_pending_death
+        && let Some(native_death) = native_death
+    {
+        *native_death = Some(attacker_death);
     }
 }
 

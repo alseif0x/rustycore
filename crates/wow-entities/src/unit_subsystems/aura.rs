@@ -762,6 +762,7 @@ impl AuraSubsystem {
                     | 8 /* SPELL_AURA_PERIODIC_HEAL */
                     | 12 /* SPELL_AURA_MOD_STUN */
                     | 14 /* SPELL_AURA_MOD_DAMAGE_TAKEN */
+                    | 15 /* SPELL_AURA_DAMAGE_SHIELD */
                     | 25 /* SPELL_AURA_MOD_PACIFY */
                     | 26 /* SPELL_AURA_MOD_ROOT */
                     | 27 /* SPELL_AURA_MOD_SILENCE */
@@ -772,7 +773,9 @@ impl AuraSubsystem {
                     | 69 /* SPELL_AURA_SCHOOL_ABSORB */
                     | 74 /* SPELL_AURA_REFLECT_SPELLS_SCHOOL */
                     | 87 /* SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN */
+                    | 96 /* SPELL_AURA_SPELL_MAGNET */
                     | 97 /* SPELL_AURA_MANA_SHIELD */
+                    | 111 /* SPELL_AURA_INTERCEPT_MELEE_RANGED_ATTACKS */
                     | 255 /* SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT */
                     | 287 /* SPELL_AURA_DEFLECT_SPELLS */
                     | 288 /* SPELL_AURA_IGNORE_HIT_DIRECTION */

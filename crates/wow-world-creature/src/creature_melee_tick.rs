@@ -45,6 +45,7 @@ pub(super) struct PendingCreatureSwingLikeCpp {
     pub(super) attacker_combat_reach: f32,
     pub(super) attacker_can_state_update: bool,
     pub(super) victim_guid: ObjectGuid,
+    pub(super) redirected: bool,
 }
 
 /// C++ `Creature::Update` calls `DoMeleeAttackIfReady()` from the map object
@@ -171,6 +172,7 @@ pub(super) fn collect_creature_melee_swings_on_store_like_cpp(
                     .unit()
                     .can_attacker_state_update_melee_like_cpp(false),
                 victim_guid,
+                redirected: false,
             });
             outcome.swings_ready += 1;
         }
@@ -431,6 +433,7 @@ pub(crate) fn prepare_creature_melee_swing_like_cpp(
                 swing.victim_guid,
                 None,
                 None,
+                false,
             )
         } else {
             apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
@@ -448,6 +451,7 @@ pub(crate) fn prepare_creature_melee_swing_like_cpp(
                 None,
                 None,
                 primary_threat_plan,
+                false,
             )
         }
     };
@@ -464,13 +468,14 @@ pub(crate) fn prepare_creature_melee_swing_like_cpp(
     }
     if !swing.attacker_can_state_update {
         outcome.attacker_state_rejections += 1;
-        rearm(
-            attackers,
-            canonical_manager,
-            &swing,
-            CreatureMeleeRearmLikeCpp::Swing,
-        );
+        rearm(attackers, canonical_manager, &swing, CreatureMeleeRearmLikeCpp::Swing);
         return None;
+    }
+    let redir = crate::melee_damage_shield::resolve_melee_hit_redirect_on_map_like_cpp(canonical_manager, swing.map_id, swing.instance_id, swing.attacker_guid, swing.victim_guid, config);
+    if redir.redirected {
+        swing.victim_guid = redir.target_guid;
+        swing.redirected = true;
+        outcome.plan.events.extend(redir.events);
     }
     // Keep the established damage roll and RNG ownership in this single
     // preparation body for both the sync and awaited production paths.
@@ -607,6 +612,7 @@ pub(crate) fn execute_creature_melee_swing_before_native_death(
         attackers,
         prepared,
         secondary,
+        config,
         outcome,
         native_death,
         false,
@@ -660,6 +666,7 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
     attackers: &mut CanonicalCreatureMeleeAttackersLikeCpp,
     mut prepared: PreparedCreatureMeleeSwingLikeCpp,
     secondary: MeleeSecondaryTargetsOutcomeLikeCpp,
+    config: &wow_world_core::session::CreatureAggroConfigLikeCpp,
     outcome: &mut CreatureMeleeTickOutcomeLikeCpp,
     native_death: Option<&mut Option<Result<super::PendingMapPlayerDeath, &'static str>>>,
     prefix_already_published: bool,
@@ -673,33 +680,16 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
                  represented_damage_done: Option<u32>| {
         if swing.victim_guid.is_player() {
             apply_creature_melee_damage_to_canonical_player_on_map_like_cpp(
-                manager,
-                u32::from(swing.map_id),
-                swing.instance_id,
-                swing.attacker_guid,
-                swing.attacker_position,
-                swing.attacker_combat_reach,
-                swing.attacker_can_state_update,
-                swing.victim_guid,
-                damage,
-                wire_health_before,
+                manager, u32::from(swing.map_id), swing.instance_id, swing.attacker_guid,
+                swing.attacker_position, swing.attacker_combat_reach, swing.attacker_can_state_update,
+                swing.victim_guid, damage, wire_health_before, swing.redirected,
             )
         } else {
             apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
-                manager,
-                u32::from(swing.map_id),
-                swing.instance_id,
-                swing.attacker_guid,
-                swing.attacker_position,
-                swing.attacker_combat_reach,
-                swing.attacker_can_state_update,
-                swing.victim_guid,
-                damage,
-                state.creature_victim_presentation,
-                state.absorbed_damage,
-                wire_health_before,
-                represented_damage_done,
-                prepared.primary_threat_plan,
+                manager, u32::from(swing.map_id), swing.instance_id, swing.attacker_guid,
+                swing.attacker_position, swing.attacker_combat_reach, swing.attacker_can_state_update,
+                swing.victim_guid, damage, state.creature_victim_presentation, state.absorbed_damage,
+                wire_health_before, represented_damage_done, prepared.primary_threat_plan, swing.redirected,
             )
         }
     };
@@ -733,6 +723,12 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
                 })
                 .unwrap_or_default();
             outcome.canonical_hits += 1;
+    if damage > 0 {
+        let shield = crate::melee_damage_shield::apply_damage_shield_for_melee_hit_on_map_like_cpp(
+            manager, swing.map_id, swing.instance_id, swing.attacker_guid, swing.victim_guid, damage, config, false,
+        );
+        outcome.plan.events.extend(shield.events);
+    }
             return;
         }
     }
@@ -865,6 +861,12 @@ pub(crate) fn finish_prepared_creature_melee_swing_like_cpp(
         })
         .unwrap_or_default();
     outcome.canonical_hits += 1;
+    if damage > 0 {
+        let shield = crate::melee_damage_shield::apply_damage_shield_for_melee_hit_on_map_like_cpp(
+            manager, swing.map_id, swing.instance_id, swing.attacker_guid, swing.victim_guid, damage, config, false,
+        );
+        outcome.plan.events.extend(shield.events);
+    }
     if swing.victim_guid.is_player() {
         if damage > 0 && swing.attacker_guid.is_any_type_creature() {
             outcome.damaged_targets.push(
