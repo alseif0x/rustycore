@@ -144,6 +144,23 @@ pub use faction_reactions::{
     resolve_faction_reaction_with_raid,
 };
 mod combat;
+mod condition_snapshots;
+mod unit_condition_snapshots;
+pub use condition_snapshots::{
+    FullPlayerConditionContextLikeCpp, build_condition_unit_snapshot_for_creature_like_cpp,
+    build_smart_event_condition_filter_on_map_like_cpp,
+    evaluate_condition_list_for_player_like_cpp,
+    evaluate_creature_template_vehicle_conditions_for_player_like_cpp,
+    evaluate_spell_proc_conditions_on_map_like_cpp,
+    evaluate_vehicle_spell_conditions_for_player_like_cpp, global_condition_mgr_store_like_cpp,
+    is_area_trigger_client_conditions_met_for_player_like_cpp,
+};
+pub use unit_condition_snapshots::{
+    build_unit_condition_snapshot_for_creature_like_cpp,
+    build_unit_condition_snapshot_for_player_like_cpp,
+    evaluate_unit_condition_id_for_creature_like_cpp,
+    evaluate_unit_condition_id_for_player_like_cpp,
+};
 pub use combat::{
     DAMAGE_DROWNING_LIKE_CPP, DAMAGE_EXHAUSTED_LIKE_CPP, DAMAGE_FALL_LIKE_CPP,
     DAMAGE_FALL_TO_VOID_LIKE_CPP, DAMAGE_FIRE_LIKE_CPP, DAMAGE_LAVA_LIKE_CPP,

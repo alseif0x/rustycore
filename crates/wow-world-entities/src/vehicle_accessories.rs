@@ -709,3 +709,58 @@ pub fn cleanup_player_vehicles_and_charms_from_core_like_cpp(core: &SessionCore)
 
     deliver_charm_transition_packets_from_core_like_cpp(core, &combined);
 }
+
+/// C++ `Player::VehicleSpellInitialize` (`Player.cpp:21286-21307`): filter vehicle
+/// creature spells through `CONDITION_SOURCE_TYPE_VEHICLE_SPELL` and self-apply any
+/// passing passive spells onto `vehicle_guid`.
+pub(crate) fn filter_and_apply_vehicle_spells_on_map_like_cpp(
+    map: &mut ManagedMapInnerLikeCpp,
+    player_guid: ObjectGuid,
+    vehicle_guid: ObjectGuid,
+    creature_spells: [u32; 8],
+    spell_store: Option<&wow_data::SpellStore>,
+) -> [u32; 8] {
+    let mut filtered = creature_spells;
+    let mut passive_to_apply: Vec<u32> = Vec::new();
+    if vehicle_guid.is_creature_or_vehicle()
+        && let (Some(player), Some(vehicle)) = (
+            map.get_typed_player(player_guid),
+            map.get_typed_creature(vehicle_guid),
+        )
+    {
+        let veh_entry = vehicle.entry();
+        let cond_ctx = wow_world_core::session::FullPlayerConditionContextLikeCpp::default();
+        for spell_slot in &mut filtered {
+            let sid = *spell_slot;
+            if sid == 0 {
+                continue;
+            }
+            if !wow_world_core::session::evaluate_vehicle_spell_conditions_for_player_like_cpp(
+                None, veh_entry, sid, player, vehicle, &cond_ctx,
+            ) {
+                *spell_slot = 0;
+                continue;
+            }
+            if spell_store.is_some_and(|s| s.is_passive_like_cpp(sid as i32)) {
+                passive_to_apply.push(sid);
+            }
+        }
+    }
+    if !passive_to_apply.is_empty()
+        && let Some(veh_creature) = map.get_typed_creature_mut(vehicle_guid)
+    {
+        let auras = &mut veh_creature.unit_mut().subsystems_mut().auras;
+        for sid in passive_to_apply {
+            if !auras.applied_auras.iter().any(|a| a.spell_id == sid) {
+                let slot = auras.applied_auras.len().min(usize::from(u8::MAX)) as u8;
+                auras.applied_auras.push(wow_entities::AppliedAuraRef {
+                    spell_id: sid,
+                    caster_guid: vehicle_guid,
+                    effect_mask: 1,
+                    slot,
+                });
+            }
+        }
+    }
+    filtered
+}

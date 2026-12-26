@@ -571,6 +571,23 @@ impl SmartScriptRuntime {
                     continue;
                 }
                 PollingEvalResult::Matched { override_invoker } => {
+                    let effective_invoker = override_invoker.or(ctx.invoker);
+                    let holder = &self.events[idx].holder;
+                    // C++ `SmartScript::ProcessTimedAction` (`SmartScript.cpp:2546-2553`):
+                    // if `CONDITION_SOURCE_TYPE_SMART_EVENT` fails, skip firing and re-check
+                    // after `min(repeatMin, 5000)` instead of waiting the full repeat timer.
+                    if let Some(filter) = &ctx.condition_filter
+                        && !filter.meets(
+                            holder.entry_or_guid,
+                            holder.event_id,
+                            holder.source_type as u32,
+                            effective_invoker,
+                        )
+                    {
+                        let repeat_min = polling_repeat_min_ms_like_cpp(holder);
+                        self.events[idx].timer_ms = repeat_min.min(5_000);
+                        continue;
+                    }
                     if let Some(inv) = override_invoker {
                         let mut matched_ctx = ctx.clone();
                         matched_ctx.invoker = Some(inv);
@@ -666,6 +683,18 @@ impl SmartScriptRuntime {
             // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3020-3021`):
             // charmed creatures skip events unless `SMART_EVENT_FLAG_WHILE_CHARMED` is set.
             if ctx.is_charmed && (holder.event_flags & smart_event_flags::WHILE_CHARMED) == 0 {
+                continue;
+            }
+            // C++ `SmartScript::ProcessEventsFor` (`SmartScript.cpp:258`):
+            // evaluate `CONDITION_SOURCE_TYPE_SMART_EVENT` before `ProcessEvent`.
+            if let Some(filter) = &ctx.condition_filter
+                && !filter.meets(
+                    holder.entry_or_guid,
+                    holder.event_id,
+                    holder.source_type as u32,
+                    ctx.invoker,
+                )
+            {
                 continue;
             }
             if !event_condition_matches(event_type, holder, ctx) {
@@ -876,6 +905,16 @@ impl SmartScriptRuntime {
         } else if self.action_list.is_none() {
             self.action_list_invoker = None;
         }
+    }
+}
+
+pub(super) fn polling_repeat_min_ms_like_cpp(holder: &SmartScriptHolder) -> u32 {
+    let p = holder.event_params;
+    match holder.event() {
+        Some(SmartEventType::VictimCasting) => p[0],
+        Some(SmartEventType::FriendlyIsCc) => p[1],
+        Some(SmartEventType::DistanceCreature | SmartEventType::DistanceGameObject) => p[3],
+        _ => p[2],
     }
 }
 

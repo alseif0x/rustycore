@@ -76,6 +76,7 @@ pub mod trainer;
 pub mod trait_tree;
 pub mod trinity_string;
 pub mod ui_map;
+pub mod unit_condition;
 pub mod vehicle;
 pub mod vendor;
 pub mod wdc4;
@@ -706,5 +707,10 @@ pub use rbac::{
     RBAC_PERM_TWO_SIDE_WHO_LIST, RBAC_PERM_USE_CHARACTER_TEMPLATES,
     RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS, RBAC_ROLE_ADMINISTRATOR, RBAC_ROLE_GAMEMASTER,
     RBAC_ROLE_MODERATOR, RBAC_ROLE_PLAYER, RbacAccountPermissionsLikeCpp, RbacCatalogLikeCpp,
+};
+pub use unit_condition::{
+    MAX_UNIT_CONDITION_VALUES_LIKE_CPP, UNIT_CONDITION_FLAG_LOGIC_OR_LIKE_CPP,
+    UNIT_CONDITION_TABLE_HASH_LIKE_CPP, UnitConditionEntryLikeCpp, UnitConditionOpLikeCpp,
+    UnitConditionStoreLikeCpp,
 };
 pub use xp::{ExplorationBaseXpRowLikeCpp, ExplorationBaseXpStoreLikeCpp};

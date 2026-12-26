@@ -222,6 +222,34 @@ pub(crate) fn tick_admitted_creatures_on_update_like_cpp(
                         needs,
                         &mut ctx,
                     );
+                    let script_holders = store.get_script_for_creature(entry, spawn_id);
+                    let mut cand_invokers = vec![ctx.invoker];
+                    if ctx.invoker.is_some() {
+                        cand_invokers.push(None);
+                    }
+                    for f in &ctx.nearby_friendly_units {
+                        if !cand_invokers.contains(&Some(f.guid)) {
+                            cand_invokers.push(Some(f.guid));
+                        }
+                    }
+                    let cond_ctx = wow_world_core::session::FullPlayerConditionContextLikeCpp {
+                        area_table_store: catalogs.area_table_store.as_deref(),
+                        quest_store: catalogs.quest_store.as_deref(),
+                        faction_store: catalogs.faction_store.as_deref(),
+                        player_condition_store: catalogs.player_condition_store.as_deref(),
+                        active_expansion: catalogs.server_expansion,
+                        server_expansion: catalogs.server_expansion,
+                        ..Default::default()
+                    };
+                    ctx.condition_filter =
+                        wow_world_core::session::build_smart_event_condition_filter_on_map_like_cpp(
+                            catalogs.condition_store.as_deref(),
+                            map,
+                            script_holders,
+                            guid,
+                            &cand_invokers,
+                            &cond_ctx,
+                        );
                     let mut actions = if newly_created {
                         rt.on_initialize(Some(store), &ctx)
                     } else {

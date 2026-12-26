@@ -24,7 +24,8 @@ pub mod smart_script;
 mod tests;
 pub use ai::*;
 pub use smart_script::{
-    FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventContext, SmartEventType,
+    FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventConditionEvaluatorLikeCpp,
+    SmartEventConditionFilterLikeCpp, SmartEventContext, SmartEventType,
     SmartNearbyFriendlyUnitSnapshot, SmartNearbyObjectSnapshot, SmartReactState,
     SmartScriptHolder, SmartScriptRuntime, SmartScriptStore, SmartScriptType, SmartTargetSpec,
     SmartTargetType, smart_event_flags,

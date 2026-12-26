@@ -163,6 +163,32 @@ fn dispatch_interactive_smart_ai_like_cpp(
             if let Some(managed_map) = map_guard.find_map_mut(u32::from(map_id), instance_id) {
                 let diff_id = managed_map.difficulty() as u32;
                 if source_guid.is_any_type_creature() {
+                    let cond_filter = managed_map
+                        .map()
+                        .get_typed_creature(source_guid)
+                        .and_then(|c| {
+                            let holders = store.get_script_for_creature(c.entry(), c.spawn_id());
+                            let cond_ctx =
+                                wow_world_core::session::FullPlayerConditionContextLikeCpp {
+                                    area_table_store: catalogs.area_table_store.as_deref(),
+                                    quest_store: catalogs.quest_store.as_deref(),
+                                    faction_store: catalogs.faction_store.as_deref(),
+                                    player_condition_store: catalogs
+                                        .player_condition_store
+                                        .as_deref(),
+                                    active_expansion: catalogs.server_expansion,
+                                    server_expansion: catalogs.server_expansion,
+                                    ..Default::default()
+                                };
+                            wow_world_core::session::build_smart_event_condition_filter_on_map_like_cpp(
+                                catalogs.condition_store.as_deref(),
+                                managed_map.map(),
+                                holders,
+                                source_guid,
+                                &[Some(player_guid), None],
+                                &cond_ctx,
+                            )
+                        });
                     let _ = managed_map.map_mut().with_creature_mut_like_cpp(
                         source_guid,
                         |creature| {
@@ -174,13 +200,14 @@ fn dispatch_interactive_smart_ai_like_cpp(
                                 spawn_id,
                                 store,
                             ) {
-                                let ctx = build_event_context(
+                                let mut ctx = build_event_context(
                                     creature,
                                     Some(player_guid),
                                     kind.var0(),
                                     kind.var1(),
                                     diff_id,
                                 );
+                                ctx.condition_filter = cond_filter.clone();
                                 let mut actions = if newly_created {
                                     rt.on_initialize(Some(store), &ctx)
                                 } else {

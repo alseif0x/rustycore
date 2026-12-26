@@ -355,10 +355,18 @@ pub fn set_charmed_by_on_map_like_cpp(
         match charm_type {
             CharmType::Vehicle => {
                 push_control_update(&mut outcome.packets, charmer_guid, target_guid, true);
+                let filtered_spells =
+                    crate::vehicle_accessories::filter_and_apply_vehicle_spells_on_map_like_cpp(
+                        map,
+                        charmer_guid,
+                        target_guid,
+                        creature_spells,
+                        spell_store,
+                    );
                 let pkt = build_vehicle_spell_bar_packet_like_cpp(
                     target_guid,
                     react_state,
-                    &creature_spells,
+                    &filtered_spells,
                     spell_store,
                 );
                 push_instance_pkt(&mut outcome.packets, charmer_guid, &pkt);
