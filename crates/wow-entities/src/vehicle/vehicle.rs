@@ -289,6 +289,36 @@ impl Vehicle {
             .find_map(|seat| (seat.passenger.guid == passenger).then_some(seat.seat_addon))
     }
 
+    /// Return `(was_gravity_disabled, was_uninteractible)` recorded on `VehicleSeat::Passenger`
+    /// when `passenger` boarded (`Vehicle.cpp:823-824`), used by `Vehicle::RemovePassenger`
+    /// (`Vehicle.cpp:510-516`) so prior player flags are preserved on exit.
+    #[must_use]
+    pub fn seat_passenger_prior_flags_like_cpp(
+        &self,
+        passenger: ObjectGuid,
+    ) -> Option<(bool, bool)> {
+        self.seats.values().find_map(|seat| {
+            (seat.passenger.guid == passenger).then_some((
+                seat.passenger.is_gravity_disabled,
+                seat.passenger.is_uninteractible,
+            ))
+        })
+    }
+
+    /// Preserve pre-boarding `(is_gravity_disabled, is_uninteractible)` flags when
+    /// moving an already-seated passenger across seats (`Vehicle.cpp:823-824`).
+    pub fn set_seat_passenger_prior_flags_like_cpp(
+        &mut self,
+        seat_id: i8,
+        is_gravity_disabled: bool,
+        is_uninteractible: bool,
+    ) {
+        if let Some(seat) = self.seats.get_mut(&seat_id) {
+            seat.passenger.is_gravity_disabled = is_gravity_disabled;
+            seat.passenger.is_uninteractible = is_uninteractible;
+        }
+    }
+
     pub fn available_seat_count(&self) -> u8 {
         self.seats
             .iter()

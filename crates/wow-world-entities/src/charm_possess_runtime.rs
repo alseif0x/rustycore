@@ -54,6 +54,23 @@ pub struct CharmTransitionOutcomeLikeCpp {
     pub packets: Vec<PendingControlPacketLikeCpp>,
     /// Creatures whose threat list was cleared and need `SMSG_THREAT_CLEAR` (`REALM`) flushed.
     pub threat_clear_creatures: Vec<ObjectGuid>,
+    /// Deferred `SmartAI::PassengerBoarded(passenger, seat_id, apply)` (`27` / `28`)
+    /// notifications `(vehicle_guid, passenger_guid, seat_id, apply)` (`Vehicle.cpp:535, 905`).
+    pub passenger_boarded_events: Vec<(ObjectGuid, ObjectGuid, i8, bool)>,
+    /// Deferred player GUIDs whose carried battleground flags must be dropped (`Vehicle.cpp:850`).
+    pub bg_flag_drop_players: Vec<ObjectGuid>,
+}
+
+impl CharmTransitionOutcomeLikeCpp {
+    pub fn extend_from_like_cpp(&mut self, other: Self) {
+        self.packets.extend(other.packets);
+        self.threat_clear_creatures
+            .extend(other.threat_clear_creatures);
+        self.passenger_boarded_events
+            .extend(other.passenger_boarded_events);
+        self.bg_flag_drop_players
+            .extend(other.bg_flag_drop_players);
+    }
 }
 
 fn push_control_update(
@@ -157,7 +174,7 @@ fn unit_ref_on_map<'a>(map: &'a ManagedMapInnerLikeCpp, guid: ObjectGuid) -> Opt
         map.get_typed_player(guid).map(|p| p.unit())
     } else if guid.is_pet() {
         map.get_typed_pet(guid).map(|p| p.creature().unit())
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature(guid).map(|c| c.unit())
     } else {
         None
@@ -172,7 +189,7 @@ fn unit_mut_on_map<'a>(
         map.get_typed_player_mut(guid).map(|p| p.unit_mut())
     } else if guid.is_pet() {
         map.get_typed_pet_mut(guid).map(|p| p.creature_mut().unit_mut())
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {
         None
@@ -221,7 +238,7 @@ pub fn set_charmed_by_on_map_like_cpp(
             map.get_typed_pet(target_guid).map_or(([0u32; 8], 1u8), |p| {
                 (p.creature().spells(), p.creature().react_state() as u8)
             })
-        } else if target_guid.is_creature() {
+        } else if target_guid.is_creature_or_vehicle() {
             map.get_typed_creature(target_guid)
                 .map_or(([0u32; 8], 1u8), |c| (c.spells(), c.react_state() as u8))
         } else {
@@ -256,7 +273,7 @@ pub fn set_charmed_by_on_map_like_cpp(
         target.set_faction(charmer_faction);
         target.add_unit_state(UnitState::CHARMED.bits());
         let had_threat = !target.subsystems().combat.threat_refs.is_empty();
-        if target_guid.is_creature() {
+        if target_guid.is_creature_or_vehicle() {
             target.subsystems_mut().combat.clear_threat();
             target.subsystems_mut().combat.clear_attackers();
             if had_threat {
@@ -437,7 +454,7 @@ pub fn remove_charmed_by_on_map_like_cpp(
             let f = target.unit_flags_like_cpp();
             target.set_unit_flags_like_cpp(f & !UnitFlags::POSSESSED);
         }
-        if target_guid.is_creature() {
+        if target_guid.is_creature_or_vehicle() {
             let had_threat = !target.subsystems().combat.threat_refs.is_empty();
             target.subsystems_mut().combat.clear_threat();
             target.subsystems_mut().combat.clear_attackers();
@@ -562,6 +579,18 @@ pub fn deliver_charm_transition_packets_from_core_like_cpp(
         let _ = flush_creatures_pending_threat_packets_from_core_like_cpp(
             core,
             &outcome.threat_clear_creatures,
+        );
+    }
+    for &player_guid in &outcome.bg_flag_drop_players {
+        let _ = wow_world_core::session::dispatch_bg_flag_drop_hook_like_cpp(core, player_guid);
+    }
+    for &(vehicle_guid, passenger_guid, seat_id, apply) in &outcome.passenger_boarded_events {
+        wow_world_core::session::dispatch_passenger_boarded_smart_ai_hook_like_cpp(
+            core,
+            vehicle_guid,
+            passenger_guid,
+            seat_id,
+            apply,
         );
     }
 }
@@ -690,7 +719,7 @@ pub fn execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
     requested_target: ObjectGuid,
     client_cast_id: Option<ObjectGuid>,
 ) -> bool {
-    if !creature_guid.is_creature() || spell_id == 0 {
+    if !creature_guid.is_creature_or_vehicle() || spell_id == 0 {
         return false;
     }
     let Some(player_guid) = core.player_guid() else {
@@ -770,7 +799,7 @@ pub fn execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
                 wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE => {
                     let dmg = eff.effect_base_points.max(0) as u32;
                     if dmg > 0 && target_guid != creature_guid {
-                        if target_guid.is_creature()
+                        if target_guid.is_creature_or_vehicle()
                             && let Some(victim) = map.get_typed_creature_mut(target_guid)
                             && victim.is_alive()
                         {

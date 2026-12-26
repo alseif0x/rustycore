@@ -53,11 +53,12 @@ enum InteractiveSmartEventKindLikeCpp {
     GossipHello { report_use: bool },
     GossipSelect { menu_id: u32, order_index: u32 },
     ReceiveEmote { text_emote_id: u32 },
+    PassengerBoarded { seat_id: i8, apply: bool },
 }
 
 impl InteractiveSmartEventKindLikeCpp {
     fn allows_gameobject(self) -> bool {
-        !matches!(self, Self::ReceiveEmote { .. })
+        !matches!(self, Self::ReceiveEmote { .. } | Self::PassengerBoarded { .. })
     }
 
     fn var0(self) -> u32 {
@@ -65,12 +66,15 @@ impl InteractiveSmartEventKindLikeCpp {
             Self::GossipHello { report_use } => u32::from(report_use),
             Self::GossipSelect { menu_id, .. } => menu_id,
             Self::ReceiveEmote { text_emote_id } => text_emote_id,
+            Self::PassengerBoarded { seat_id, .. } => u32::from(seat_id as u8),
         }
     }
 
     fn var1(self) -> u32 {
         match self {
-            Self::GossipHello { .. } | Self::ReceiveEmote { .. } => 0,
+            Self::GossipHello { .. }
+            | Self::ReceiveEmote { .. }
+            | Self::PassengerBoarded { .. } => 0,
             Self::GossipSelect { order_index, .. } => order_index,
         }
     }
@@ -92,6 +96,9 @@ impl InteractiveSmartEventKindLikeCpp {
             } => rt.on_gossip_select_like_cpp(player_guid, menu_id, order_index, ctx, Some(store)),
             Self::ReceiveEmote { text_emote_id } => {
                 rt.on_receive_emote_like_cpp(player_guid, text_emote_id, ctx, Some(store))
+            }
+            Self::PassengerBoarded { seat_id, apply } => {
+                rt.on_passenger_boarded_like_cpp(player_guid, seat_id, apply, ctx, Some(store))
             }
         }
     }
@@ -541,5 +548,74 @@ pub(crate) fn dispatch_receive_emote_smart_ai_from_session_core_hook_like_cpp(
         core,
         target_guid,
         InteractiveSmartEventKindLikeCpp::ReceiveEmote { text_emote_id },
+    );
+}
+
+/// Dispatch live `SmartAI::PassengerBoarded(passenger, seat_id, apply)` (`27` / `28`)
+/// for a canonical vehicle creature on `(map_id, instance_id)`.
+#[allow(clippy::too_many_arguments)]
+pub fn dispatch_passenger_boarded_smart_ai_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    vehicle_creature_guid: ObjectGuid,
+    passenger_guid: ObjectGuid,
+    seat_id: i8,
+    apply: bool,
+    catalogs: &CreatureTextCatalogsLikeCpp,
+    manager: &SharedCanonicalMapManager,
+    registry: &PlayerRegistry,
+    group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
+) -> InteractiveSmartAiDispatchSummaryLikeCpp {
+    dispatch_interactive_smart_ai_like_cpp(
+        map_id,
+        instance_id,
+        vehicle_creature_guid,
+        passenger_guid,
+        InteractiveSmartEventKindLikeCpp::PassengerBoarded { seat_id, apply },
+        catalogs,
+        manager,
+        registry,
+        group_for_player,
+    )
+}
+
+pub(crate) fn dispatch_passenger_boarded_smart_ai_from_session_core_hook_like_cpp(
+    core: &SessionCore,
+    vehicle_guid: ObjectGuid,
+    passenger_guid: ObjectGuid,
+    seat_id: i8,
+    apply: bool,
+) {
+    if !vehicle_guid.is_any_type_creature() || passenger_guid.is_empty() {
+        return;
+    }
+    let (Some(manager), Some(registry), Some(catalogs)) = (
+        core.canonical_map_manager.as_ref(),
+        core.player_registry.as_deref(),
+        crate::live_creature_text_catalogs_like_cpp(),
+    ) else {
+        return;
+    };
+    let (map_id, instance_id) = core.current_runtime_map_key_like_cpp();
+    let group_snapshots = core
+        .group_registry()
+        .map(|reg| reg.snapshots())
+        .unwrap_or_default();
+    let _ = dispatch_passenger_boarded_smart_ai_like_cpp(
+        map_id,
+        instance_id,
+        vehicle_guid,
+        passenger_guid,
+        seat_id,
+        apply,
+        catalogs,
+        manager,
+        registry,
+        |p_guid| {
+            group_snapshots
+                .iter()
+                .find(|group| group.members.contains(&p_guid))
+                .map(|group| ObjectGuid::create_group(group.group_guid))
+        },
     );
 }

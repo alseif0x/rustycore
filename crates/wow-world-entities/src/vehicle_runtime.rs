@@ -22,6 +22,7 @@ use wow_entities::{
 };
 use wow_map::ManagedMapInnerLikeCpp;
 use wow_packet::ServerPacket;
+use wow_packet::packets::combat::BreakTarget;
 use wow_packet::packets::vehicle::OnCancelExpectedRideVehicleAura;
 use wow_world_core::session::SessionCore;
 
@@ -31,6 +32,10 @@ use crate::charm_possess_runtime::{
     set_charmed_by_on_map_like_cpp,
 };
 use crate::threat_sync::add_threat_with_redirects_on_map_like_cpp;
+use crate::vehicle_accessories::{
+    apply_vehicle_parachute_on_exit_like_cpp, despawn_vehicle_accessory_if_minion_on_map_like_cpp,
+    sync_vehicle_npc_flags_on_map_like_cpp,
+};
 
 /// Pack `VehicleSeatInfo` booleans back into the canonical `VehicleSeatFlags` bitmask
 /// stored on `Player` (`player_vehicle_seat_state_like_cpp`).
@@ -64,7 +69,7 @@ pub fn ensure_creature_vehicle_kit_on_map_like_cpp(
     vehicle_store: Option<&VehicleStore>,
     vehicle_seat_store: Option<&VehicleSeatStore>,
 ) -> bool {
-    if vehicle_id == 0 || !creature_guid.is_creature() {
+    if vehicle_id == 0 || !creature_guid.is_creature_or_vehicle() {
         return false;
     }
     let Some(creature) = map.get_typed_creature_mut(creature_guid) else {
@@ -104,14 +109,15 @@ pub fn ensure_creature_vehicle_kit_on_map_like_cpp(
         return false;
     }
     veh.install_vehicle_kit_like_cpp();
+    sync_vehicle_npc_flags_on_map_like_cpp(map, creature_guid);
     true
 }
 
-fn vehicle_kit_ref_on_map<'a>(
+pub(crate) fn vehicle_kit_ref_on_map<'a>(
     map: &'a ManagedMapInnerLikeCpp,
     vehicle_guid: ObjectGuid,
 ) -> Option<&'a Vehicle> {
-    if vehicle_guid.is_creature() {
+    if vehicle_guid.is_creature_or_vehicle() {
         map.get_typed_creature(vehicle_guid)?
             .unit()
             .subsystems()
@@ -134,11 +140,11 @@ fn vehicle_kit_ref_on_map<'a>(
     }
 }
 
-fn vehicle_kit_mut_on_map<'a>(
+pub(crate) fn vehicle_kit_mut_on_map<'a>(
     map: &'a mut ManagedMapInnerLikeCpp,
     vehicle_guid: ObjectGuid,
 ) -> Option<&'a mut Vehicle> {
-    if vehicle_guid.is_creature() {
+    if vehicle_guid.is_creature_or_vehicle() {
         map.get_typed_creature_mut(vehicle_guid)?
             .unit_mut()
             .subsystems_mut()
@@ -165,7 +171,7 @@ fn unit_position_on_map(map: &ManagedMapInnerLikeCpp, guid: ObjectGuid) -> Optio
     if guid.is_player() {
         map.get_typed_player(guid)
             .map(|p| p.unit().world().position())
-    } else if guid.is_creature() {
+    } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature(guid).map(|c| c.position())
     } else if guid.is_pet() {
         map.get_typed_pet(guid).map(|p| p.creature().position())
@@ -181,7 +187,7 @@ fn passenger_current_vehicle_on_map(
     if passenger_guid.is_player() {
         let veh = &map.get_typed_player(passenger_guid)?.unit().subsystems().vehicle;
         Some((veh.vehicle_guid?, veh.seat_id))
-    } else if passenger_guid.is_creature() {
+    } else if passenger_guid.is_creature_or_vehicle() {
         let veh = &map.get_typed_creature(passenger_guid)?.unit().subsystems().vehicle;
         Some((veh.vehicle_guid?, veh.seat_id))
     } else if passenger_guid.is_pet() {
@@ -207,7 +213,7 @@ fn transfer_passenger_threat_to_vehicle_on_map_like_cpp(
     let threatened_owners: Vec<ObjectGuid> = if passenger_guid.is_player() {
         map.get_typed_player(passenger_guid)
             .map_or_else(Vec::new, |p| p.unit().subsystems().combat.threatened_by_me_owner_guids())
-    } else if passenger_guid.is_creature() {
+    } else if passenger_guid.is_creature_or_vehicle() {
         map.get_typed_creature(passenger_guid)
             .map_or_else(Vec::new, |c| c.unit().subsystems().combat.threatened_by_me_owner_guids())
     } else {
@@ -256,18 +262,47 @@ pub fn enter_vehicle_on_map_like_cpp(
             return None;
         }
         if let Some(exit_out) = exit_vehicle_on_map_like_cpp(map, passenger_guid, None) {
-            outcome.packets.extend(exit_out.packets);
-            outcome
-                .threat_clear_creatures
-                .extend(exit_out.threat_clear_creatures);
+            outcome.extend_from_like_cpp(exit_out);
         }
     }
 
     let vehicle_pos = unit_position_on_map(map, vehicle_guid)?;
-    let is_accessory = passenger_guid.is_creature()
-        && map
-            .get_typed_creature(passenger_guid)
-            .is_some_and(|c| c.has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY));
+    let (is_accessory, was_uninteractible, was_gravity_disabled) = if passenger_guid.is_player() {
+        let p = map.get_typed_player(passenger_guid)?;
+        let u = p.unit();
+        (
+            false,
+            u.unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE),
+            u.movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY),
+        )
+    } else if passenger_guid.is_creature_or_vehicle() {
+        let c = map.get_typed_creature(passenger_guid)?;
+        let u = c.unit();
+        (
+            c.has_unit_type_mask_like_cpp(UNIT_MASK_ACCESSORY),
+            u.unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE),
+            u.movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY),
+        )
+    } else {
+        (false, false, false)
+    };
+    // C++ `Vehicle::AddVehiclePassenger` (`Vehicle.cpp:468-473`): eject an existing occupant
+    // cleanly before boarding the incoming passenger onto an explicitly requested seat.
+    let pre_displaced = if seat_id >= 0 {
+        vehicle_kit_ref_on_map(map, vehicle_guid)
+            .and_then(|kit| kit.passenger(seat_id))
+            .filter(|&occ| occ != passenger_guid)
+    } else {
+        None
+    };
+    if let Some(displaced) = pre_displaced
+        && let Some(exit_out) = exit_vehicle_on_map_like_cpp(map, displaced, None)
+    {
+        outcome.extend_from_like_cpp(exit_out);
+    }
+
     let (chosen_seat, seat_info, seat_addon, vehicle_id, base_type_id) = {
         let kit = vehicle_kit_mut_on_map(map, vehicle_guid)?;
         kit.set_base_position(vehicle_pos);
@@ -276,9 +311,6 @@ pub fn enter_vehicle_on_map_like_cpp(
             return None;
         }
         let chosen = plan.seat_id?;
-        if let Some(displaced) = plan.displaced_passenger {
-            let _ = displaced;
-        }
         let seat_info = kit.seats().get(&chosen)?.seat_info;
         let seat_addon = kit.seats().get(&chosen)?.seat_addon;
         let vehicle_id = kit.vehicle_id();
@@ -294,14 +326,15 @@ pub fn enter_vehicle_on_map_like_cpp(
             true,
             false,
             passenger_type,
-            seat_info.passenger_not_selectable,
-            seat_info.disables_gravity,
+            was_uninteractible,
+            was_gravity_disabled,
             false,
             is_accessory,
             true,
         )?;
         (chosen, seat_info, seat_addon, vehicle_id, base_type_id)
     };
+    sync_vehicle_npc_flags_on_map_like_cpp(map, vehicle_guid);
 
     let offset = Position::new(
         seat_info.attachment_offset.x,
@@ -347,7 +380,18 @@ pub fn enter_vehicle_on_map_like_cpp(
             realm_connection: false,
             bytes: OnCancelExpectedRideVehicleAura.to_bytes(),
         });
-    } else if passenger_guid.is_creature() {
+        // C++ `Vehicle.cpp:886`: `Passenger->SendClearTarget()` -> `SMSG_BREAK_TARGET`.
+        outcome.packets.push(PendingControlPacketLikeCpp {
+            recipient_guid: passenger_guid,
+            realm_connection: false,
+            bytes: BreakTarget {
+                unit_guid: passenger_guid,
+            }
+            .to_bytes(),
+        });
+        // C++ `Vehicle.cpp:850-851`: drop carried BG flag when a player boards a vehicle.
+        outcome.bg_flag_drop_players.push(passenger_guid);
+    } else if passenger_guid.is_creature_or_vehicle() {
         let creature = map.get_typed_creature_mut(passenger_guid)?;
         let unit = creature.unit_mut();
         unit.world_mut().relocate(world_pos);
@@ -374,13 +418,15 @@ pub fn enter_vehicle_on_map_like_cpp(
             spell_store,
         )
     {
-        outcome.packets.extend(charm_out.packets);
-        outcome
-            .threat_clear_creatures
-            .extend(charm_out.threat_clear_creatures);
+        outcome.extend_from_like_cpp(charm_out);
     }
 
     transfer_passenger_threat_to_vehicle_on_map_like_cpp(map, passenger_guid, vehicle_guid);
+    if base_type_id == TypeId::Unit {
+        outcome
+            .passenger_boarded_events
+            .push((vehicle_guid, passenger_guid, chosen_seat, true));
+    }
     Some((chosen_seat, outcome))
 }
 
@@ -396,35 +442,38 @@ pub fn exit_vehicle_on_map_like_cpp(
     let mut outcome = CharmTransitionOutcomeLikeCpp::default();
 
     let vehicle_pos = unit_position_on_map(map, vehicle_guid).unwrap_or(Position::ZERO);
-    let (seat_info, seat_addon, had_vehicle_charm) = {
+    let (seat_id_removed, seat_info, seat_addon, prior_flags, base_type_id, had_vehicle_charm) = {
         let info_and_addon = vehicle_kit_mut_on_map(map, vehicle_guid).and_then(|kit| {
-            let info = kit.seat_info_for_passenger_like_cpp(passenger_guid)?;
+            let (sid, info) = kit.seat_id_and_info_for_passenger_like_cpp(passenger_guid)?;
             let addon = kit.seat_addon_for_passenger_like_cpp(passenger_guid)?;
+            let prior = kit
+                .seat_passenger_prior_flags_like_cpp(passenger_guid)
+                .unwrap_or((false, false));
+            let base_ty = kit.base_type_id();
             let _ = kit.remove_passenger(passenger_guid);
-            Some((info, addon))
+            Some((sid, info, addon, prior, base_ty))
         });
         let charmed = map
             .get_typed_creature(vehicle_guid)
             .is_some_and(|c| c.unit().subsystems().control.charmer_guid == Some(passenger_guid));
-        (
-            info_and_addon.map(|(i, _)| i),
-            info_and_addon.map(|(_, a)| a),
-            charmed,
-        )
+        match info_and_addon {
+            Some((sid, info, addon, prior, base_ty)) => {
+                (Some(sid), Some(info), Some(addon), prior, Some(base_ty), charmed)
+            }
+            None => (None, None, None, (false, false), None, charmed),
+        }
     };
+    sync_vehicle_npc_flags_on_map_like_cpp(map, vehicle_guid);
 
     if had_vehicle_charm
         && let Some(charm_out) =
             remove_charmed_by_on_map_like_cpp(map, vehicle_guid, Some(passenger_guid))
     {
-        outcome.packets.extend(charm_out.packets);
-        outcome
-            .threat_clear_creatures
-            .extend(charm_out.threat_clear_creatures);
+        outcome.extend_from_like_cpp(charm_out);
     }
 
     // Remove any `SPELL_AURA_CONTROL_VEHICLE` aura cast by `passenger_guid` on `vehicle_guid`.
-    if vehicle_guid.is_creature()
+    if vehicle_guid.is_creature_or_vehicle()
         && let Some(veh) = map.get_typed_creature_mut(vehicle_guid)
     {
         let auras = &mut veh.unit_mut().subsystems_mut().auras;
@@ -479,6 +528,10 @@ pub fn exit_vehicle_on_map_like_cpp(
 
     if passenger_guid.is_player() {
         if let Some(player) = map.get_typed_player_mut(passenger_guid) {
+            let was_flying = player
+                .unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::FLYING);
             player.set_vehicle_seat_like_cpp(None, None);
             player.set_transport_like_cpp(None);
             let unit = player.unit_mut();
@@ -487,28 +540,49 @@ pub fn exit_vehicle_on_map_like_cpp(
             unit.clear_unit_state(UnitState::ROOT.bits());
             let mut mov = unit.movement_flags_like_cpp();
             mov.remove(MovementFlag::ROOT);
-            if seat_info.is_some_and(|i| i.disables_gravity) {
+            // C++ `Vehicle.cpp:510-516`: only clear flags not already set prior to boarding.
+            if seat_info.is_some_and(|i| i.disables_gravity) && !prior_flags.0 {
                 mov.remove(MovementFlag::DISABLE_GRAVITY);
             }
             unit.set_movement_flags_like_cpp(mov);
-            if seat_info.is_some_and(|i| i.passenger_not_selectable) {
+            if seat_info.is_some_and(|i| i.passenger_not_selectable) && !prior_flags.1 {
+                let f = unit.unit_flags_like_cpp();
+                unit.set_unit_flags_like_cpp(f & !UnitFlags::UNINTERACTIBLE);
+            }
+            unit.world_mut().relocate(exit_pos);
+            // C++ `Vehicle.cpp:532-533`: cast VEHICLE_SPELL_PARACHUTE (45472) on flying exit.
+            if was_flying
+                && let Some(parachute_bytes) =
+                    apply_vehicle_parachute_on_exit_like_cpp(player, vehicle_guid)
+            {
+                outcome.packets.push(PendingControlPacketLikeCpp {
+                    recipient_guid: passenger_guid,
+                    realm_connection: false,
+                    bytes: parachute_bytes,
+                });
+            }
+        }
+    } else if passenger_guid.is_creature_or_vehicle() {
+        if let Some(creature) = map.get_typed_creature_mut(passenger_guid) {
+            let unit = creature.unit_mut();
+            unit.subsystems_mut().vehicle.exit_vehicle();
+            unit.subsystems_mut().vehicle.base_vehicle_guid = None;
+            unit.clear_unit_state(UnitState::ROOT.bits());
+            if seat_info.is_some_and(|i| i.passenger_not_selectable) && !prior_flags.1 {
                 let f = unit.unit_flags_like_cpp();
                 unit.set_unit_flags_like_cpp(f & !UnitFlags::UNINTERACTIBLE);
             }
             unit.world_mut().relocate(exit_pos);
         }
-    } else if passenger_guid.is_creature()
-        && let Some(creature) = map.get_typed_creature_mut(passenger_guid)
+        let _ = despawn_vehicle_accessory_if_minion_on_map_like_cpp(map, passenger_guid);
+    }
+
+    if base_type_id == Some(TypeId::Unit)
+        && let Some(sid) = seat_id_removed
     {
-        let unit = creature.unit_mut();
-        unit.subsystems_mut().vehicle.exit_vehicle();
-        unit.subsystems_mut().vehicle.base_vehicle_guid = None;
-        unit.clear_unit_state(UnitState::ROOT.bits());
-        if seat_info.is_some_and(|i| i.passenger_not_selectable) {
-            let f = unit.unit_flags_like_cpp();
-            unit.set_unit_flags_like_cpp(f & !UnitFlags::UNINTERACTIBLE);
-        }
-        unit.world_mut().relocate(exit_pos);
+        outcome
+            .passenger_boarded_events
+            .push((vehicle_guid, passenger_guid, sid, false));
     }
 
     Some(outcome)
@@ -527,7 +601,7 @@ pub fn change_vehicle_seat_on_map_like_cpp(
     let (vehicle_guid, _) = passenger_current_vehicle_on_map(map, passenger_guid)?;
     let vehicle_pos = unit_position_on_map(map, vehicle_guid)?;
 
-    let (old_seat_id, old_info, new_seat_id, new_info, new_addon, vehicle_id, base_type_id) = {
+    let (old_seat_id, old_info, new_seat_id, new_info, new_addon, prior_flags, vehicle_id, base_type_id) = {
         let kit = vehicle_kit_mut_on_map(map, vehicle_guid)?;
         let (cur_seat, cur_info) = kit.seat_id_and_info_for_passenger_like_cpp(passenger_guid)?;
         if !cur_info.can_switch_from_seat {
@@ -545,31 +619,34 @@ pub fn change_vehicle_seat_on_map_like_cpp(
         };
         let target_info = kit.seats().get(&target_seat)?.seat_info;
         let target_addon = kit.seats().get(&target_seat)?.seat_addon;
+        let prior_flags = kit
+            .seat_passenger_prior_flags_like_cpp(passenger_guid)
+            .unwrap_or((false, false));
         let _ = kit.remove_passenger(passenger_guid);
         if !kit.add_vehicle_passenger(passenger_guid, target_seat) {
             let _ = kit.add_vehicle_passenger(passenger_guid, cur_seat);
             return None;
         }
+        kit.set_seat_passenger_prior_flags_like_cpp(target_seat, prior_flags.0, prior_flags.1);
         (
             cur_seat,
             cur_info,
             target_seat,
             target_info,
             target_addon,
+            prior_flags,
             kit.vehicle_id(),
             kit.base_type_id(),
         )
     };
+    sync_vehicle_npc_flags_on_map_like_cpp(map, vehicle_guid);
     let _ = old_seat_id;
 
     let mut outcome = CharmTransitionOutcomeLikeCpp::default();
     if old_info.can_control && !new_info.can_control {
         if let Some(out) = remove_charmed_by_on_map_like_cpp(map, vehicle_guid, Some(passenger_guid))
         {
-            outcome.packets.extend(out.packets);
-            outcome
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
+            outcome.extend_from_like_cpp(out);
         }
     } else if !old_info.can_control
         && new_info.can_control
@@ -583,10 +660,7 @@ pub fn change_vehicle_seat_on_map_like_cpp(
             spell_store,
         )
     {
-        outcome.packets.extend(out.packets);
-        outcome
-            .threat_clear_creatures
-            .extend(out.threat_clear_creatures);
+        outcome.extend_from_like_cpp(out);
     }
 
     let offset = Position::new(
@@ -617,16 +691,45 @@ pub fn change_vehicle_seat_on_map_like_cpp(
         unit.subsystems_mut()
             .vehicle
             .enter_vehicle(vehicle_guid, Some(new_seat_id));
+        // Reconcile `DISABLE_GRAVITY` and `UNINTERACTIBLE` across seat switch (`Vehicle.cpp:510-516, 860`).
+        let mut mov = unit.movement_flags_like_cpp();
+        if new_info.disables_gravity {
+            mov |= MovementFlag::DISABLE_GRAVITY;
+        } else if old_info.disables_gravity && !prior_flags.0 {
+            mov.remove(MovementFlag::DISABLE_GRAVITY);
+        }
+        unit.set_movement_flags_like_cpp(mov);
+        let mut uf = unit.unit_flags_like_cpp();
+        if new_info.passenger_not_selectable {
+            uf |= UnitFlags::UNINTERACTIBLE;
+        } else if old_info.passenger_not_selectable && !prior_flags.1 {
+            uf &= !UnitFlags::UNINTERACTIBLE;
+        }
+        unit.set_unit_flags_like_cpp(uf);
         unit.world_mut().relocate(world_pos);
-    } else if passenger_guid.is_creature()
+        outcome.packets.push(PendingControlPacketLikeCpp {
+            recipient_guid: passenger_guid,
+            realm_connection: false,
+            bytes: BreakTarget {
+                unit_guid: passenger_guid,
+            }
+            .to_bytes(),
+        });
+    } else if passenger_guid.is_creature_or_vehicle()
         && let Some(creature) = map.get_typed_creature_mut(passenger_guid)
     {
-        creature
-            .unit_mut()
-            .subsystems_mut()
+        let unit = creature.unit_mut();
+        unit.subsystems_mut()
             .vehicle
             .enter_vehicle(vehicle_guid, Some(new_seat_id));
-        creature.unit_mut().world_mut().relocate(world_pos);
+        let mut uf = unit.unit_flags_like_cpp();
+        if new_info.passenger_not_selectable {
+            uf |= UnitFlags::UNINTERACTIBLE;
+        } else if old_info.passenger_not_selectable && !prior_flags.1 {
+            uf &= !UnitFlags::UNINTERACTIBLE;
+        }
+        unit.set_unit_flags_like_cpp(uf);
+        unit.world_mut().relocate(world_pos);
     }
 
     Some((new_seat_id, outcome))
@@ -680,18 +783,17 @@ pub fn uninstall_vehicle_and_eject_all_on_map_like_cpp(
         .unwrap_or_default();
     for passenger in passengers {
         if let Some(out) = exit_vehicle_on_map_like_cpp(map, passenger, None) {
-            combined.packets.extend(out.packets);
-            combined
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
+            combined.extend_from_like_cpp(out);
         }
     }
-    if vehicle_guid.is_creature() {
+    if vehicle_guid.is_creature_or_vehicle() {
         if let Some(c) = map.get_typed_creature_mut(vehicle_guid) {
             c.unit_mut()
                 .subsystems_mut()
                 .vehicle
                 .remove_vehicle_kit_like_cpp(false);
+            let f = c.npc_flags() & !wow_constants::unit::NPCFlags1::SPELL_CLICK.bits();
+            c.set_npc_flags_runtime_like_cpp(f);
         }
     } else if vehicle_guid.is_player()
         && let Some(p) = map.get_typed_player_mut(vehicle_guid)
@@ -700,6 +802,9 @@ pub fn uninstall_vehicle_and_eject_all_on_map_like_cpp(
             .subsystems_mut()
             .vehicle
             .remove_vehicle_kit_like_cpp(false);
+        let f = p.unit().npc_flags_like_cpp()[0]
+            & !wow_constants::unit::NPCFlags1::PLAYER_VEHICLE.bits();
+        p.unit_mut().set_npc_flags_like_cpp(f);
     }
     combined
 }
@@ -723,7 +828,7 @@ pub fn enter_vehicle_from_core_like_cpp(
         };
         let managed = guard.find_map_mut(map_key.map_id, map_key.instance_id)?;
         let map = managed.map_mut();
-        if vehicle_guid.is_creature()
+        if vehicle_guid.is_creature_or_vehicle()
             && let Some(vid) = map
                 .get_typed_creature(vehicle_guid)
                 .and_then(|c| c.lifecycle_metadata().vehicle_id)
@@ -764,11 +869,12 @@ pub fn exit_vehicle_from_core_like_cpp(
         };
         let map = managed.map_mut();
         if require_can_enter_or_exit {
+            // C++ `VehicleHandler.cpp:184`: `if (itr->second.SeatInfo->CanEnterOrExit())`
             let allowed = passenger_current_vehicle_on_map(map, passenger_guid)
                 .and_then(|(vg, _)| {
                     vehicle_kit_ref_on_map(map, vg)?.seat_info_for_passenger_like_cpp(passenger_guid)
                 })
-                .is_some_and(|info| info.can_enter_or_exit || info.can_control);
+                .is_some_and(|info| info.can_enter_or_exit);
             if !allowed {
                 return false;
             }
@@ -835,111 +941,7 @@ pub fn eject_passenger_from_core_like_cpp(
     true
 }
 
-/// Eject all seated passengers and uninstall `vehicle_guid`'s kit (e.g. when a vehicle
-/// creature dies or despawns).
-pub fn uninstall_vehicle_and_eject_all_from_core_like_cpp(
-    core: &SessionCore,
-    vehicle_guid: ObjectGuid,
-) {
-    let Some(map_key) = core.current_canonical_player_map_key_like_cpp() else {
-        return;
-    };
-    let Some(manager) = core.canonical_map_manager.as_ref().cloned() else {
-        return;
-    };
-    let outcome = {
-        let Ok(mut guard) = manager.lock() else {
-            return;
-        };
-        let Some(managed) = guard.find_map_mut(map_key.map_id, map_key.instance_id) else {
-            return;
-        };
-        uninstall_vehicle_and_eject_all_on_map_like_cpp(managed.map_mut(), vehicle_guid)
-    };
-    deliver_charm_transition_packets_from_core_like_cpp(core, &outcome);
-}
-
-/// Single canonical cleanup for a player's active vehicle ride, owned multi-passenger
-/// mount kit, outgoing charm/possess, and incoming charm/possess — called on player
-/// native death (`player_death.rs`) and player logout (`session_lifecycle/cleanup.rs`).
-pub fn cleanup_player_vehicles_and_charms_from_core_like_cpp(core: &SessionCore) {
-    let Some(player_guid) = core.player_guid() else {
-        return;
-    };
-    let Some(map_key) = core.current_canonical_player_map_key_like_cpp() else {
-        return;
-    };
-    let Some(manager) = core.canonical_map_manager.as_ref().cloned() else {
-        return;
-    };
-    let combined = {
-        let Ok(mut guard) = manager.lock() else {
-            return;
-        };
-        let Some(managed) = guard.find_map_mut(map_key.map_id, map_key.instance_id) else {
-            return;
-        };
-        let map = managed.map_mut();
-        let mut combined = CharmTransitionOutcomeLikeCpp::default();
-
-        // 1. Exit any ridden vehicle (also releases `CharmType::Vehicle`).
-        if let Some(out) = exit_vehicle_on_map_like_cpp(map, player_guid, None) {
-            combined.packets.extend(out.packets);
-            combined
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
-        }
-
-        // 2. Uninstall player's own multi-passenger mount vehicle kit, ejecting all passengers.
-        let has_own_kit = map
-            .get_typed_player(player_guid)
-            .is_some_and(|p| p.unit().subsystems().vehicle.kit.is_some());
-        if has_own_kit {
-            let out = uninstall_vehicle_and_eject_all_on_map_like_cpp(map, player_guid);
-            combined.packets.extend(out.packets);
-            combined
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
-        }
-
-        // 3. Release any unit charmed/possessed by this player (excluding own permanent pet).
-        let (charmed_guid, charmer_guid) = map
-            .get_typed_player(player_guid)
-            .map_or((None, None), |p| {
-                let ctrl = &p.unit().subsystems().control;
-                (ctrl.charmed_guid, ctrl.charmer_guid)
-            });
-        if let Some(charmed) = charmed_guid
-            && let Some(out) = remove_charmed_by_on_map_like_cpp(map, charmed, Some(player_guid))
-        {
-            combined.packets.extend(out.packets);
-            combined
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
-        }
-        if let Some(p) = map.get_typed_player_mut(player_guid) {
-            let ctrl = &mut p.unit_mut().subsystems_mut().control;
-            ctrl.charmed_guid = None;
-            if let Some(charmed) = charmed_guid {
-                ctrl.controlled_guids.remove(&charmed);
-            }
-            let f = p.unit().unit_flags_like_cpp();
-            p.unit_mut()
-                .set_unit_flags_like_cpp(f & !UnitFlags::REMOVE_CLIENT_CONTROL);
-        }
-
-        // 4. Release any incoming charm/possess on this player.
-        if charmer_guid.is_some()
-            && let Some(out) = remove_charmed_by_on_map_like_cpp(map, player_guid, None)
-        {
-            combined.packets.extend(out.packets);
-            combined
-                .threat_clear_creatures
-                .extend(out.threat_clear_creatures);
-        }
-
-        combined
-    };
-
-    deliver_charm_transition_packets_from_core_like_cpp(core, &combined);
-}
+pub use crate::vehicle_accessories::{
+    cleanup_player_vehicles_and_charms_from_core_like_cpp,
+    uninstall_vehicle_and_eject_all_from_core_like_cpp,
+};

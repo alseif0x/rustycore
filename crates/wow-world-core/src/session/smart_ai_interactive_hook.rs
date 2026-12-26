@@ -49,12 +49,24 @@ pub type GossipSelectSmartAiDispatchHookLikeCpp =
 /// (`(core, target_creature_guid, text_emote_id)`).
 pub type ReceiveEmoteSmartAiDispatchHookLikeCpp = fn(&SessionCore, ObjectGuid, u32);
 
+/// Process-installed `PassengerBoarded` SmartAI dispatcher
+/// (`(core, vehicle_creature_guid, passenger_guid, seat_id, apply)`, `SmartAI.cpp:665-668`).
+pub type PassengerBoardedSmartAiDispatchHookLikeCpp =
+    fn(&SessionCore, ObjectGuid, ObjectGuid, i8, bool);
+
+/// Process-installed battleground flag-drop dispatcher (`(core, player_guid) -> dropped`,
+/// `Vehicle.cpp:850-851`).
+pub type BgFlagDropHookLikeCpp = fn(&SessionCore, ObjectGuid) -> bool;
+
 static GOSSIP_HELLO_SMART_AI_HOOK: OnceLock<GossipHelloSmartAiDispatchHookLikeCpp> =
     OnceLock::new();
 static GOSSIP_SELECT_SMART_AI_HOOK: OnceLock<GossipSelectSmartAiDispatchHookLikeCpp> =
     OnceLock::new();
 static RECEIVE_EMOTE_SMART_AI_HOOK: OnceLock<ReceiveEmoteSmartAiDispatchHookLikeCpp> =
     OnceLock::new();
+static PASSENGER_BOARDED_SMART_AI_HOOK: OnceLock<PassengerBoardedSmartAiDispatchHookLikeCpp> =
+    OnceLock::new();
+static BG_FLAG_DROP_HOOK: OnceLock<BgFlagDropHookLikeCpp> = OnceLock::new();
 
 /// Install the process-wide `OnGossipHello` / `OnReportUse` SmartAI dispatcher once at startup.
 pub fn register_gossip_hello_smart_ai_dispatch_hook_like_cpp(
@@ -75,6 +87,18 @@ pub fn register_receive_emote_smart_ai_dispatch_hook_like_cpp(
     hook: ReceiveEmoteSmartAiDispatchHookLikeCpp,
 ) {
     let _ = RECEIVE_EMOTE_SMART_AI_HOOK.set(hook);
+}
+
+/// Install the process-wide `PassengerBoarded` SmartAI dispatcher once at startup.
+pub fn register_passenger_boarded_smart_ai_dispatch_hook_like_cpp(
+    hook: PassengerBoardedSmartAiDispatchHookLikeCpp,
+) {
+    let _ = PASSENGER_BOARDED_SMART_AI_HOOK.set(hook);
+}
+
+/// Install the process-wide battleground flag-drop dispatcher once at startup.
+pub fn register_bg_flag_drop_hook_like_cpp(hook: BgFlagDropHookLikeCpp) {
+    let _ = BG_FLAG_DROP_HOOK.set(hook);
 }
 
 /// Dispatch live `SmartAI::OnGossipHello` / `SmartGameObjectAI::OnGossipHello`
@@ -114,4 +138,26 @@ pub fn dispatch_receive_emote_smart_ai_hook_like_cpp(
     if let Some(hook) = RECEIVE_EMOTE_SMART_AI_HOOK.get() {
         hook(core, target_guid, text_emote_id);
     }
+}
+
+/// Dispatch live `SmartAI::PassengerBoarded(passenger, seat_id, apply)` (`27` / `28`)
+/// when `vehicle_guid` is a canonical creature on the current map.
+pub fn dispatch_passenger_boarded_smart_ai_hook_like_cpp(
+    core: &SessionCore,
+    vehicle_guid: ObjectGuid,
+    passenger_guid: ObjectGuid,
+    seat_id: i8,
+    apply: bool,
+) {
+    if let Some(hook) = PASSENGER_BOARDED_SMART_AI_HOOK.get() {
+        hook(core, vehicle_guid, passenger_guid, seat_id, apply);
+    }
+}
+
+/// Drop any carried battleground flag for `player_guid` (`Vehicle.cpp:850-851`).
+#[must_use]
+pub fn dispatch_bg_flag_drop_hook_like_cpp(core: &SessionCore, player_guid: ObjectGuid) -> bool {
+    BG_FLAG_DROP_HOOK
+        .get()
+        .is_some_and(|hook| hook(core, player_guid))
 }

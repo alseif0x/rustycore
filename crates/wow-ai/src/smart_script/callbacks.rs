@@ -163,4 +163,27 @@ impl SmartScriptRuntime {
         event_ctx.var1 = 0;
         self.process_events_for(SmartEventType::GoEventInform, &event_ctx, store)
     }
+
+    /// C++ `SmartAI::PassengerBoarded(Unit* who, int8 seatId, bool apply)` (`SmartAI.cpp:665-668`,
+    /// `SMART_EVENT_PASSENGER_BOARDED = 27`, `SMART_EVENT_PASSENGER_REMOVED = 28`).
+    pub fn on_passenger_boarded_like_cpp(
+        &mut self,
+        passenger: ObjectGuid,
+        seat_id: i8,
+        apply: bool,
+        ctx: &SmartEventContext,
+        store: Option<&SmartScriptStore>,
+    ) -> Vec<SmartActionOutput> {
+        let mut event_ctx = ctx.clone();
+        event_ctx.invoker = Some(passenger);
+        event_ctx.is_player_invoker = passenger.is_player();
+        event_ctx.var0 = u32::from(seat_id as u8);
+        event_ctx.var1 = 0;
+        let event_type = if apply {
+            SmartEventType::PassengerBoarded
+        } else {
+            SmartEventType::PassengerRemoved
+        };
+        self.process_events_for(event_type, &event_ctx, store)
+    }
 }

@@ -765,9 +765,13 @@ impl SmartScriptRuntime {
                     self.events[idx].run_once = true;
                 }
             }
-            Some(SmartEventType::Kill) => {
-                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3213`):
-                // `kill.cooldownMin..kill.cooldownMax` live in `param1..param2` (`p[0], p[1]`).
+            Some(
+                SmartEventType::Kill
+                | SmartEventType::PassengerBoarded
+                | SmartEventType::PassengerRemoved,
+            ) => {
+                // C++ `SmartScript::ProcessEvent` (`SmartScript.cpp:3213, 3403-3411`):
+                // `minMax.repeatMin..repeatMax` / `kill.cooldownMin..Max` live in `param1..param2`.
                 self.events[idx].timer_ms = if p[1] > 0 {
                     roll_range(&mut self.rng, p[0], p[1])
                 } else {

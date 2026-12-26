@@ -837,6 +837,20 @@ impl PlayerRegistry {
         .is_some()
     }
 
+    /// Update only the cached placement position for an online player (used when a
+    /// vehicle base relocates its seated passengers in `Vehicle::RelocatePassengers`).
+    pub fn update_placement_position_like_cpp(
+        &self,
+        guid: ObjectGuid,
+        position: Position,
+    ) -> bool {
+        let Some(mut entry) = self.entries.get_mut(&guid) else {
+            return false;
+        };
+        entry.placement.position = position;
+        true
+    }
+
     /// Refresh movement mirrors only for the session that owns the control channel.
     pub fn publish_movement_for_control_channel(
         &self,

@@ -35,6 +35,12 @@ impl AuraRemovalCxLikeCpp<'_> {
             vehicle_id
         };
         let mount_capability_id = aura.represented_amount;
+        if let Some(player_guid) = self.mount.core_like_cpp().player_guid() {
+            wow_world_entities::uninstall_vehicle_and_eject_all_from_core_like_cpp(
+                self.mount.core_like_cpp(),
+                player_guid,
+            );
+        }
         let _ = self.mount.remove_mount_vehicle_kit_like_cpp();
         #[cfg(any(test, feature = "test-fixtures"))]
         if self.consumer_test {

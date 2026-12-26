@@ -313,6 +313,7 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
         .hub_ref()
         .adjust_client_movement_time_like_cpp(info.time);
     let adjusted_time = info.time;
+    let mut relocated_passengers = Vec::new();
 
     if mover_is_player {
         host.hub_mut().set_player_movement_time_like_cpp(info.time);
@@ -349,6 +350,13 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
 
         // Update server-side player position.
         host.hub_mut().set_player_position_like_cpp(info.position);
+        // C++ `Unit.cpp:7841-7847` / `Vehicle::RelocatePassengers`: keep multi-passenger
+        // mount passengers & accessories synced with player vehicle movement.
+        relocated_passengers = crate::vehicle_accessories::relocate_vehicle_passengers_from_core_like_cpp(
+            host.core(),
+            mover_guid,
+            info.position,
+        );
         // C++ `WorldObject::UpdatePositionData` -> `Unit::ProcessPositionDataChanged` ->
         // `Player::ProcessTerrainStatusUpdate` (`Object.cpp:999-1015`, `TerrainMgr.cpp:325-472`):
         // resolve static VMap WMO area/outdoors/liquid + `.map` terrain, stamp canonical
@@ -543,6 +551,14 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
                 creature.set_movement_flags_runtime_like_cpp(info.flags);
             })
             .is_some();
+        if moved {
+            relocated_passengers =
+                crate::vehicle_accessories::relocate_vehicle_passengers_from_core_like_cpp(
+                    host.core(),
+                    mover_guid,
+                    info.position,
+                );
+        }
         trace!(
             account = host.core().account_id,
             mover = ?mover_guid,
@@ -562,6 +578,11 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
     // Candidate routing is cheap here; the receiver session applies the
     // final HaveAtClient gate through `SendIfVisibleLikeCpp`.
     if let Some(registry) = host.core().player_registry() {
+        for &(p_guid, p_pos) in &relocated_passengers {
+            if p_guid.is_player() {
+                let _ = registry.update_placement_position_like_cpp(p_guid, p_pos);
+            }
+        }
         let move_update = MoveUpdate { info };
         let packet_bytes = move_update.to_bytes();
         let map_id = host.core().player_map_id_like_cpp();
