@@ -10,6 +10,7 @@ mod bg_matchmaker;
 mod bg_objectives;
 mod bg_objectives_av;
 mod bg_objectives_sota_ioc;
+mod bg_prep_and_triggers;
 mod bg_queue_live;
 mod bg_teleport;
 mod bg_wg_spawns;
@@ -239,11 +240,22 @@ pub use pvp_handlers::{
     is_battleground_or_arena_map_like_cpp, is_non_arena_battleground_map_like_cpp,
     reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
 };
+pub use bg_prep_and_triggers::{
+    ARENA_COUNTDOWN_MAX_SECS_LIKE_CPP, BG_COUNTDOWN_MAX_SECS_LIKE_CPP,
+    BG_COUNTDOWN_PACKET_INTERVAL_MS_LIKE_CPP, BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP,
+    BG_STARTING_EVENT_1_LIKE_CPP, BG_STARTING_EVENT_2_LIKE_CPP, BG_STARTING_EVENT_3_LIKE_CPP,
+    BG_STARTING_EVENT_4_LIKE_CPP, BgAreaTriggerActionLikeCpp, BgMatchStartedEventLikeCpp,
+    BgPrepStateLikeCpp, BgPrepTickEventsLikeCpp, BgStartTimerBroadcastLikeCpp,
+    SPELL_ARENA_PREPARATION_LIKE_CPP, SPELL_BACK_DOOR_JOB_ACHIEVEMENT_LIKE_CPP,
+    SPELL_BG_PREPARATION_LIKE_CPP, SPELL_WARL_DEMONIC_CIRCLE_LIKE_CPP,
+    bg_arena_under_map_rescue_pos_like_cpp, handle_bg_area_trigger_like_cpp,
+    install_global_bg_under_map_rescue_hook_like_cpp, tick_bg_prep_and_offline_queue_like_cpp,
+};
 pub use pvp_spawn_runtime::{
     PvpMapSpawnActionLikeCpp, active_pvp_vehicle_count_like_cpp,
     apply_pending_pvp_map_spawn_actions_like_cpp, enqueue_pvp_map_spawn_action_like_cpp,
-    register_sota_objective_gos_like_cpp, register_wg_titan_relic_go_like_cpp,
-    reset_global_pvp_spawn_runtime_for_tests_like_cpp,
+    register_bg_prep_doors_like_cpp, register_sota_objective_gos_like_cpp,
+    register_wg_titan_relic_go_like_cpp, reset_global_pvp_spawn_runtime_for_tests_like_cpp,
     spawn_wg_workshop_vehicle_on_manager_like_cpp,
 };
 pub use binding::{
@@ -592,17 +604,18 @@ pub use outdoor_pvp::{
 };
 pub use bg_match_runtime::{
     BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
-    bg_runtime_ab_interact_node_like_cpp, bg_runtime_av_boss_killed_like_cpp,
-    bg_runtime_av_interact_node_like_cpp, bg_runtime_destroy_destructible_go_like_cpp,
-    bg_runtime_end_match_like_cpp,
+    bg_match_begin_wait_join_prep_like_cpp, bg_match_mark_player_offline_like_cpp,
+    bg_match_mark_player_online_like_cpp, bg_runtime_ab_interact_node_like_cpp,
+    bg_runtime_av_boss_killed_like_cpp, bg_runtime_av_interact_node_like_cpp,
+    bg_runtime_destroy_destructible_go_like_cpp, bg_runtime_end_match_like_cpp,
     bg_runtime_ey_capture_flag_like_cpp, bg_runtime_ey_drop_flag_like_cpp,
     bg_runtime_ey_pickup_flag_like_cpp, bg_runtime_ey_set_tower_owner_like_cpp,
     bg_runtime_ioc_interact_node_like_cpp, bg_runtime_match_snapshot_like_cpp,
     bg_runtime_sota_activate_titan_relic_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
     bg_runtime_sota_destroy_gate_like_cpp, bg_runtime_wsg_capture_flag_like_cpp,
     bg_runtime_wsg_drop_flag_like_cpp, bg_runtime_wsg_interact_flag_like_cpp,
-    drain_bg_tick_world_state_deltas_like_cpp, drop_bg_flags_for_player_from_core_like_cpp,
-    tick_global_bg_matches_like_cpp,
+    drain_bg_prep_tick_events_like_cpp, drain_bg_tick_world_state_deltas_like_cpp,
+    drop_bg_flags_for_player_from_core_like_cpp, tick_global_bg_matches_like_cpp,
 };
 pub use bg_match_tracker::{
     BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,

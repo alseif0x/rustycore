@@ -33,6 +33,7 @@ impl AuraRemovalCxLikeCpp<'_> {
             return;
         };
 
+        let mut has_bind_sight = false;
         let mut has_charm = false;
         let mut has_possess_pet = false;
         let mut has_control_vehicle = false;
@@ -44,6 +45,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 continue;
             }
             match eff.effect_aura {
+                aura_types::SPELL_AURA_BIND_SIGHT => has_bind_sight = true,
                 aura_types::SPELL_AURA_MOD_POSSESS
                 | aura_types::SPELL_AURA_MOD_CHARM
                 | aura_types::SPELL_AURA_AOE_CHARM => has_charm = true,
@@ -53,6 +55,13 @@ impl AuraRemovalCxLikeCpp<'_> {
             }
         }
 
+        if has_bind_sight && caster_guid.is_player() {
+            let _ = wow_world_entities::remove_bind_sight_viewpoint_from_core_like_cpp(
+                core,
+                caster_guid,
+                player_guid,
+            );
+        }
         if has_charm {
             let _ = wow_world_entities::remove_charm_or_possess_aura_from_core_like_cpp(
                 core,

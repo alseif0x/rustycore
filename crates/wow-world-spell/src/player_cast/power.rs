@@ -93,13 +93,23 @@ impl SessionSpellState {
         let Some((caster_create_mana, power_costs, before_power, check_result)) =
             hub.core.mutate_canonical_player_like_cpp(|player| {
                 let caster_create_mana = player.unit().get_create_mana_like_cpp();
-                let power_costs = calc_player_spell_power_costs_like_cpp(
+                let power_costs = if crate::override_spell_ignores_power_cost_like_cpp(
                     player,
-                    spell_info,
+                    spell_info.spell_id,
                     difficulty,
-                    school_mask,
-                    catalogs,
-                );
+                    catalogs.spell_store,
+                    catalogs.difficulty_store,
+                ) {
+                    Vec::new()
+                } else {
+                    calc_player_spell_power_costs_like_cpp(
+                        player,
+                        spell_info,
+                        difficulty,
+                        school_mask,
+                        catalogs,
+                    )
+                };
                 let check_result = check_player_spell_power_costs_like_cpp(player, &power_costs);
                 let before_power = snapshot_player_power_rows_like_cpp(player, &power_costs);
                 (caster_create_mana, power_costs, before_power, check_result)

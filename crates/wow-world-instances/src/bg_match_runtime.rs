@@ -33,6 +33,10 @@ use crate::bg_objectives_sota_ioc::{
     IocNodeLikeCpp, IocNodeStateLikeCpp, IocObjectivesStateLikeCpp, SotaGateLikeCpp,
     SotaGraveyardLikeCpp, SotaObjectivesStateLikeCpp, SotaPhaseLikeCpp,
 };
+use crate::bg_prep_and_triggers::{
+    BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP, BgPrepStateLikeCpp, BgPrepTickEventsLikeCpp,
+    install_global_bg_under_map_rescue_hook_like_cpp, tick_bg_prep_and_offline_queue_like_cpp,
+};
 use crate::pvp_spawn_runtime::{PvpMapSpawnActionLikeCpp, enqueue_pvp_map_spawn_action_like_cpp};
 
 /// Typed per-map Battleground objective state machine embedded inside [`BgMatchStateLikeCpp`].
@@ -174,6 +178,7 @@ fn ensure_bg_match_mut(
     wow_world_core::session::register_bg_flag_drop_hook_like_cpp(
         drop_bg_flags_for_player_from_core_like_cpp,
     );
+    install_global_bg_under_map_rescue_hook_like_cpp();
     matches
         .entry((map_id, instance_id))
         .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now_secs))
@@ -192,6 +197,37 @@ pub fn drain_bg_tick_world_state_deltas_like_cpp() -> Vec<(u16, u32, Vec<(u32, i
         .unwrap_or_default()
 }
 
+static BG_PREP_TICK_EVENTS: LazyLock<Mutex<BgPrepTickEventsLikeCpp>> =
+    LazyLock::new(|| Mutex::new(BgPrepTickEventsLikeCpp::default()));
+
+#[must_use]
+pub fn drain_bg_prep_tick_events_like_cpp() -> BgPrepTickEventsLikeCpp {
+    BG_PREP_TICK_EVENTS.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default()
+}
+pub fn bg_match_begin_wait_join_prep_like_cpp(map_id: u16, instance_id: u32, door_guids: Vec<ObjectGuid>) {
+    if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
+        return;
+    }
+    if !door_guids.is_empty() {
+        crate::pvp_spawn_runtime::register_bg_prep_doors_like_cpp(map_id, instance_id, door_guids);
+    }
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() {
+        let bg = ensure_bg_match_mut(&mut reg.matches, map_id, instance_id, unix_now());
+        bg.status = BgMatchStatusLikeCpp::WaitJoin;
+        bg.prep = BgPrepStateLikeCpp::new_wait_join_like_cpp(bg.arena.is_some());
+    }
+}
+pub fn bg_match_mark_player_offline_like_cpp(map_id: u16, instance_id: u32, player_guid: ObjectGuid, now_secs: i64) {
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id)) {
+        bg.prep.offline_remove_at_secs.insert(player_guid, now_secs.saturating_add(BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP));
+    }
+}
+pub fn bg_match_mark_player_online_like_cpp(map_id: u16, instance_id: u32, player_guid: ObjectGuid) {
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id)) {
+        bg.prep.offline_remove_at_secs.remove(&player_guid);
+    }
+}
+
 /// Advance all live Battleground objective engines, emit once-per-match end events
 /// for newly completed matches, and retire expired `WaitLeave` instances after
 /// `TIME_AUTOCLOSE_BATTLEGROUND` (`120_000 ms`).
@@ -199,6 +235,7 @@ pub fn drain_bg_tick_world_state_deltas_like_cpp() -> Vec<(u16, u32, Vec<(u32, i
 pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeCpp> {
     let mut spawn_actions = Vec::new();
     let mut ws_deltas: Vec<(u16, u32, Vec<(u32, i32)>)> = Vec::new();
+    let mut prep_events = BgPrepTickEventsLikeCpp::default();
     let newly_ended = {
         let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
             return Vec::new();
@@ -208,7 +245,9 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
         let mut expired_keys = Vec::new();
 
         for (&key, bg) in &mut reg.matches {
-            if bg.status != BgMatchStatusLikeCpp::WaitLeave {
+            let was_in_progress = bg.status == BgMatchStatusLikeCpp::InProgress;
+            tick_bg_prep_and_offline_queue_like_cpp(bg, diff_ms, now_secs, &mut spawn_actions, &mut prep_events);
+            if was_in_progress && bg.status == BgMatchStatusLikeCpp::InProgress {
                 let prev_ws = crate::bg_world_states::bg_world_states_from_match_like_cpp(bg);
                 if let Some(mut objectives) = bg.objectives.take() {
                     objectives.tick_like_cpp(bg, diff_ms, now_secs, &mut spawn_actions);
@@ -286,6 +325,11 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
         && let Ok(mut pending) = BG_TICK_WORLD_STATE_DELTAS.lock()
     {
         pending.extend(ws_deltas);
+    }
+    if !prep_events.is_empty_like_cpp()
+        && let Ok(mut pending) = BG_PREP_TICK_EVENTS.lock()
+    {
+        pending.extend_from_like_cpp(prep_events);
     }
     newly_ended
 }

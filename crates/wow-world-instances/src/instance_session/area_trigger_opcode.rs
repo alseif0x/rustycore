@@ -164,6 +164,29 @@ pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCp
             .await;
     }
 
+    let (cur_map, cur_inst) = host.core().current_runtime_map_key_like_cpp();
+    if crate::is_battleground_or_arena_map_like_cpp(cur_map) {
+        let team = crate::bg_prep_and_triggers::bg_team_from_core(host.core(), cur_map, cur_inst);
+        match crate::handle_bg_area_trigger_like_cpp(cur_map, cur_inst, team, trigger_id, entered) {
+            crate::BgAreaTriggerActionLikeCpp::ExploitTeleport(pos) => {
+                let _ = wow_world_entities::initiate_bg_under_map_near_teleport_like_cpp(host, pos);
+                return;
+            }
+            crate::BgAreaTriggerActionLikeCpp::RemoveAuraSpell(spell_id) => {
+                let core = host.core();
+                let rem = |p: &mut wow_entities::Player| {
+                    crate::remove_simple_player_aura_like_cpp(p, spell_id)
+                };
+                if let Some(bytes) = core.with_owned_player_mut_like_cpp(rem).flatten() {
+                    core.send_raw_packet(&bytes);
+                }
+                return;
+            }
+            crate::BgAreaTriggerActionLikeCpp::CastSelfSpell(_) => return,
+            crate::BgAreaTriggerActionLikeCpp::None => {}
+        }
+    }
+
     if crate::handle_represented_tavern_area_trigger_with_catalog_like_cpp(
         host,
         catalogs.taverns().as_ref(),

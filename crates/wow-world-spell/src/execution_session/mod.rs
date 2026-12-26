@@ -92,6 +92,13 @@ mod item_effects;
 mod multi_target_dispatch;
 mod nearby_entry;
 mod overloads;
+pub(crate) mod override_actionbar;
+pub use override_actionbar::{
+    SPELL_ATTR8_IGNORE_SPELLCAST_OVERRIDE_COST_LIKE_CPP,
+    override_spell_ignores_power_cost_like_cpp,
+    represented_cast_spell_info_with_trigger_flags_like_cpp,
+    resolve_actionbar_override_from_player_auras_like_cpp,
+};
 mod pet_and_skill_effects;
 pub use pet_and_skill_effects::{
     SPELL_FEED_PET_EFFECT_LIKE_CPP, feed_pet_benefit_pct_like_cpp,

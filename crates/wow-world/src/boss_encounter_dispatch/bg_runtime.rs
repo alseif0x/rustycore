@@ -27,23 +27,29 @@ use std::sync::Arc;
 
 use wow_constants::{DeathState, UnitFlags};
 use wow_core::ObjectGuid;
+use wow_data::spell::aura_types::SPELL_AURA_MOD_INVISIBILITY;
+use wow_entities::RepresentedAuraEffectLikeCpp;
 use wow_packet::ServerPacket;
 use wow_packet::packets::battleground_status::ArenaTeamStats;
-use wow_packet::packets::misc::{PlaySound, UpdateWorldState};
+use wow_packet::packets::misc::{AuraInfoLikeCpp, AuraUpdate, PlaySound, UpdateWorldState};
 use wow_packet::packets::pvp_log::{
     PvpMatchPlayerStatistics, PvpMatchRatingData, PvpMatchStatistics, PvpMatchStatisticsMessage,
 };
+use wow_packet::packets::start_timer::{StartTimer, TIMER_TYPE_PVP_LIKE_CPP};
 use wow_world_core::session::connection_identity::unix_now;
 use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp, CriteriaTypeLikeCpp,
-    SharedCanonicalMapManager, global_guild_achievement_registry_like_cpp,
+    SharedCanonicalMapManager, apply_at_start_of_encounter_to_player_like_cpp,
+    global_guild_achievement_registry_like_cpp,
 };
 use wow_world_creature::{CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp};
 use wow_world_instances::{
     ArenaMatchResolutionLikeCpp, BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP,
-    BgMatchEndEventLikeCpp, BgTeamLikeCpp, apply_pending_pvp_map_spawn_actions_like_cpp,
-    drain_bg_tick_world_state_deltas_like_cpp, global_arena_team_registry_like_cpp,
+    BgMatchEndEventLikeCpp, BgTeamLikeCpp, SPELL_ARENA_PREPARATION_LIKE_CPP,
+    SPELL_BG_PREPARATION_LIKE_CPP, apply_pending_pvp_map_spawn_actions_like_cpp,
+    drain_bg_prep_tick_events_like_cpp, drain_bg_tick_world_state_deltas_like_cpp,
+    global_arena_team_registry_like_cpp, remove_simple_player_aura_like_cpp,
     sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
     tick_area_spirit_healers_on_manager_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
     tick_global_bg_matches_like_cpp, tick_global_outdoor_pvp_like_cpp,
@@ -74,9 +80,10 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     // 1. Advance Wintergrasp (`BattlefieldWG::Update`) & Classic/TBC OutdoorPvP timers.
     let _ = tick_global_outdoor_pvp_like_cpp(admitted_diff_ms);
 
-    // 2. Advance live BG & Arena engines and drain any newly completed matches and WorldState deltas.
+    // 2. Advance live BG & Arena engines and drain completed matches, WorldState deltas, and prep events.
     let ended_matches = tick_global_bg_matches_like_cpp(admitted_diff_ms);
     let tick_ws_deltas = drain_bg_tick_world_state_deltas_like_cpp();
+    let prep_events = drain_bg_prep_tick_events_like_cpp();
 
     // 3. Apply any pending Wintergrasp / SotA / IoC siege vehicle & GO spawn actions
     //    strictly outside `BG_MATCH_REGISTRY` and `GLOBAL_OUTDOOR_PVP_RUNTIME`.
@@ -137,6 +144,49 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
         }
     }
 
+    // 6. Broadcast prep `SMSG_START_TIMER` (`0x25A5`, realm) and run match-start cleanup.
+    for st in &prep_events.start_timers {
+        let bytes = StartTimer::new(st.total_time_secs, st.time_left_secs, TIMER_TYPE_PVP_LIKE_CPP)
+            .to_bytes();
+        for r in recipients {
+            if r.is_in_world && r.map_id == st.map_id && r.instance_id == st.instance_id {
+                deliveries.push(CreatureTextDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration,
+                    packet_bytes: bytes.clone(),
+                    realm: true,
+                });
+            }
+        }
+    }
+    if !prep_events.started_matches.is_empty() {
+        let (spells, diffs) = (catalogs.spell_store.as_deref(), catalogs.difficulty_store.as_deref());
+        let mut buf: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+        if let Ok(mut mg) = manager.lock() {
+            for s in &prep_events.started_matches {
+                let Some(e) = mg.find_map_mut(u32::from(s.map_id), s.instance_id) else { continue };
+                let diff = e.difficulty();
+                let prep_id = if s.is_arena { SPELL_ARENA_PREPARATION_LIKE_CPP } else { SPELL_BG_PREPARATION_LIKE_CPP };
+                for pg in e.map().map_reference_order_like_cpp().to_vec() {
+                    let Some(p) = e.map_mut().get_typed_player_mut(pg) else { continue };
+                    let enc = apply_at_start_of_encounter_to_player_like_cpp(p, false, diff, spells, diffs);
+                    buf.extend(enc.packets.into_iter().map(|b| (pg, b)));
+                    if let Some(b) = remove_simple_player_aura_like_cpp(p, prep_id) { buf.push((pg, b)); }
+                    if s.is_arena && !p.is_game_master_like_cpp()
+                        && let Some(b) = strip_arena_start_buffs_like_cpp(p, spells, diffs)
+                    {
+                        buf.push((pg, b));
+                    }
+                }
+            }
+        }
+        for (pg, packet_bytes) in buf {
+            if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+                deliveries.push(CreatureTextDeliveryLikeCpp { recipient_guid: pg, registration: r.registration, packet_bytes, realm: false });
+            }
+        }
+    }
+
     if ended_matches.is_empty() {
         return;
     }
@@ -153,6 +203,40 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
             deliveries,
         );
     }
+}
+
+fn strip_arena_start_buffs_like_cpp(
+    player: &mut wow_entities::Player,
+    spells: Option<&wow_data::SpellStore>,
+    diffs: Option<&wow_data::DifficultyStore>,
+) -> Option<Vec<u8>> {
+    let pg = player.guid();
+    let auras = &mut player.unit_mut().subsystems_mut().auras;
+    let mut slots: Vec<u8> = auras
+        .runtime_applications_like_cpp()
+        .values()
+        .filter(|a| {
+            a.duration_total > 0 && a.duration_remaining <= 30_000 && (a.aura_flags & 0x0100) != 0
+                && a.represented_effect != Some(RepresentedAuraEffectLikeCpp::Invisibility)
+                && !spells.is_some_and(|st| {
+                    st.has_attribute0_like_cpp(a.spell_id, 0x0000_0080)
+                        || st
+                            .effects_for_difficulty_like_cpp(a.spell_id, a.difficulty_id, diffs)
+                            .filter(|es| !es.is_empty())
+                            .or_else(|| st.get(a.spell_id).map(|i| i.effects.as_slice()))
+                            .is_some_and(|es| es.iter().any(|ef| ef.effect_aura == SPELL_AURA_MOD_INVISIBILITY))
+                })
+        })
+        .map(|a| a.slot)
+        .collect();
+    if slots.is_empty() { return None; }
+    slots.sort_unstable();
+    let rm = slots.into_iter().map(|slot| {
+        for r in auras.applied_auras.clone() { if r.slot == slot { let _ = auras.unapply_aura(r, 0); } }
+        let _ = (auras.clear_visible(slot), auras.remove_runtime_application_like_cpp(slot));
+        AuraInfoLikeCpp { slot, aura_data: None }
+    }).collect();
+    Some(AuraUpdate { unit_guid: pg, update_all: false, auras: rm }.to_bytes())
 }
 
 fn dispatch_bg_match_end_like_cpp(

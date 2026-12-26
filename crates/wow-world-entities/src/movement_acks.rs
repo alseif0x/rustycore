@@ -824,6 +824,20 @@ pub async fn handle_under_map_like_cpp<H: PlayerMovementHostLikeCpp>(
         return None;
     }
 
+    // C++ `MovementHandler.cpp:439`: `Battleground::HandlePlayerUnderMap` rescue before void damage.
+    if let (Some(map_key), Some(player_guid)) = (
+        host.core().current_canonical_player_map_key_like_cpp(),
+        host.player_guid(),
+    ) && let Some(rescue_pos) = crate::try_bg_under_map_rescue_like_cpp(
+        map_key.map_id as u16,
+        map_key.instance_id,
+        player_guid,
+        movement_info.position.orientation,
+    ) {
+        let _ = crate::initiate_bg_under_map_near_teleport_like_cpp(host, rescue_pos);
+        return None;
+    }
+
     let (original_health, max_health, player_is_alive) =
         host.hub_ref().resolved_player_vitals_like_cpp()?;
     if !player_is_alive {

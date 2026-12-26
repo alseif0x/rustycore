@@ -835,6 +835,10 @@ pub fn enter_vehicle_from_core_like_cpp(
     vehicle_guid: ObjectGuid,
     seat_id: i8,
 ) -> Option<i8> {
+    if passenger_guid.is_player() {
+        let _ =
+            crate::stop_casting_bind_sight_from_core_like_cpp(core, passenger_guid, spell_store);
+    }
     let map_key = core.current_canonical_player_map_key_like_cpp()?;
     let manager = core.canonical_map_manager.as_ref().cloned()?;
     let (chosen_seat, outcome) = {
