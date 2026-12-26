@@ -43,6 +43,8 @@ impl SessionSocialLimits {
                             PlayerAwayModeLikeCpp::Afk => player.toggle_afk_like_cpp(),
                             PlayerAwayModeLikeCpp::Dnd => player.toggle_dnd_like_cpp(),
                         }
+                        player.gameplay_state_mut().group_update_mask_like_cpp |=
+                            crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
                     } else {
                         player.set_auto_reply_message_like_cpp(text);
                     }
@@ -68,6 +70,8 @@ impl SessionSocialLimits {
                         player.toggle_dnd_like_cpp();
                     }
                 }
+                player.gameplay_state_mut().group_update_mask_like_cpp |=
+                    crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
             })
             .is_some()
     }

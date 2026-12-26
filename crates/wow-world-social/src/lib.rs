@@ -20,6 +20,7 @@ mod gm_weather_command;
 mod group;
 pub mod group_fanout;
 mod group_handlers;
+pub mod group_out_of_range;
 mod group_owner;
 mod guild;
 mod guild_bank_handlers;
@@ -134,9 +135,21 @@ pub use contracts::{
     RepresentedDeclinePetitionLikeCpp, RepresentedQueryPetitionLikeCpp,
     RepresentedSignPetitionLikeCpp,
 };
+pub use group_fanout::party_member_full_state_from_player_like_cpp;
 pub use group_handlers::{
     SocialGroupHandlerCxLikeCpp, SocialGroupHandlerHostLikeCpp,
     register_social_group_handlers_like_cpp,
+};
+pub use group_out_of_range::{
+    DEFAULT_GROUP_OUT_OF_RANGE_SIGHT_DISTANCE_LIKE_CPP, GROUP_UPDATE_FLAG_AURAS_LIKE_CPP,
+    GROUP_UPDATE_FLAG_CUR_HP_LIKE_CPP, GROUP_UPDATE_FLAG_CUR_POWER_LIKE_CPP,
+    GROUP_UPDATE_FLAG_FULL_LIKE_CPP, GROUP_UPDATE_FLAG_LEVEL_LIKE_CPP,
+    GROUP_UPDATE_FLAG_MAX_HP_LIKE_CPP, GROUP_UPDATE_FLAG_MAX_POWER_LIKE_CPP,
+    GROUP_UPDATE_FLAG_NONE_LIKE_CPP, GROUP_UPDATE_FLAG_POSITION_LIKE_CPP,
+    GROUP_UPDATE_FLAG_POWER_TYPE_LIKE_CPP, GROUP_UPDATE_FLAG_STATUS_LIKE_CPP,
+    GROUP_UPDATE_FLAG_ZONE_LIKE_CPP, GROUP_UPDATE_INTERVAL_MS_LIKE_CPP,
+    is_group_member_out_of_range_like_cpp,
+    tick_out_of_range_group_member_updates_from_core_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use guild::mutate_player_guild_state_for_test_like_cpp;

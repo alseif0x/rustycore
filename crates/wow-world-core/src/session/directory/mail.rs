@@ -102,6 +102,29 @@ fn live_account_has_rbac_permission_like_cpp(
     fallback
 }
 
+/// Record one online mail's `deliver_time` against `now_secs`, matching C++
+/// `Player::AddNewMailDeliverTime` (`Player.cpp:2623-2635`).
+///
+/// Returns `true` when the mail is already due (`deliver_time <= now_secs`) and
+/// `SMSG_NOTIFY_RECEIVED_MAIL` should be sent immediately. When delayed
+/// (`deliver_time > now_secs`), updates `next_mail_deliver_time_secs` to the
+/// earliest pending future delivery timestamp and returns `false` so premature
+/// notification is suppressed until `Player::Update` reaches `deliver_time`.
+pub(crate) fn record_mail_deliver_time_like_cpp(
+    next_mail_deliver_time_secs: &mut i64,
+    deliver_time: i64,
+    now_secs: i64,
+) -> bool {
+    if deliver_time > now_secs {
+        if *next_mail_deliver_time_secs <= 0 || deliver_time < *next_mail_deliver_time_secs {
+            *next_mail_deliver_time_secs = deliver_time;
+        }
+        false
+    } else {
+        true
+    }
+}
+
 impl PlayerRegistry {
     /// Resolve one connected guild-invite target by case-insensitive character name.
     #[must_use]
@@ -344,8 +367,13 @@ impl PlayerRegistry {
     }
 
     /// Deliver one committed mail (and its attached item instances) onto an
-    /// online recipient's canonical `Player` and notify them via
-    /// `SMSG_NOTIFY_RECEIVED_MAIL` on the realm socket.
+    /// online recipient's canonical `Player` and, when immediately due
+    /// (`deliver_time <= now`), notify them via `SMSG_NOTIFY_RECEIVED_MAIL` on
+    /// the realm socket (`Mail.cpp:251-285`, `Player.cpp:2623-2635`).
+    ///
+    /// For delayed mails (`deliver_time > now`), updates
+    /// `next_mail_deliver_time_secs_like_cpp` and suppresses premature
+    /// `SMSG_NOTIFY_RECEIVED_MAIL` until `Player::Update` reaches `deliver_time`.
     ///
     /// Returns `true` when the recipient was online and their canonical
     /// `Player` received the mail.
@@ -371,6 +399,17 @@ impl PlayerRegistry {
             return false;
         };
 
+        let now_secs = crate::session::connection_identity::unix_now();
+        let deliver_time = i64::try_from(mail.deliver_time).unwrap_or(i64::MAX);
+        // Callers passing `notify_delay_secs <= 0.0` (e.g. immediate GM/AH-expiry mails,
+        // including tests running with a synthetic future clock) expect immediate delivery.
+        let effective_now = if notify_delay_secs > 0.0 {
+            now_secs
+        } else {
+            now_secs.max(deliver_time)
+        };
+        let mut notify_now = false;
+
         let delivered = self
             .canonical_at_mut(receiver_guid, map_id, instance_id, |player| {
                 for item in items {
@@ -378,10 +417,17 @@ impl PlayerRegistry {
                     player.add_mail_item_like_cpp(item_guid, item);
                 }
                 player.add_mail_like_cpp(mail);
+                notify_now = record_mail_deliver_time_like_cpp(
+                    &mut player
+                        .gameplay_state_mut()
+                        .next_mail_deliver_time_secs_like_cpp,
+                    deliver_time,
+                    effective_now,
+                );
             })
             .is_some();
 
-        if delivered {
+        if delivered && notify_now {
             let bytes = NotifyReceivedMail {
                 delay: notify_delay_secs,
             }
@@ -571,5 +617,32 @@ impl PlayerRegistry {
             }
         }
         delivered
+    }
+}
+
+#[cfg(test)]
+mod mail_deliver_time_tests {
+    use super::record_mail_deliver_time_like_cpp;
+
+    #[test]
+    fn record_mail_deliver_time_tracks_earliest_future_and_notifies_due_mails() {
+        let mut next = 0_i64;
+        assert!(record_mail_deliver_time_like_cpp(&mut next, 1_000, 1_000));
+        assert_eq!(next, 0);
+
+        assert!(!record_mail_deliver_time_like_cpp(&mut next, 4_600, 1_000));
+        assert_eq!(next, 4_600);
+
+        // Later future delivery does not overwrite an earlier scheduled timestamp.
+        assert!(!record_mail_deliver_time_like_cpp(&mut next, 5_000, 1_000));
+        assert_eq!(next, 4_600);
+
+        // Earlier future delivery tightens the scheduled timestamp.
+        assert!(!record_mail_deliver_time_like_cpp(&mut next, 2_200, 1_000));
+        assert_eq!(next, 2_200);
+
+        // Immediate delivery preserves pending future timestamp while notifying immediately.
+        assert!(record_mail_deliver_time_like_cpp(&mut next, 900, 1_000));
+        assert_eq!(next, 2_200);
     }
 }

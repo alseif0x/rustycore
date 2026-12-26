@@ -12,24 +12,27 @@
 use std::{sync::Arc, time::Duration};
 
 use tracing::warn;
+use wow_constants::PowerType;
 use wow_core::ObjectGuid;
 use wow_packet::ServerPacket;
 use wow_packet::packets::party::{
-    GroupNewLeader, PartyDifficultySettings, PartyLootSettings, PartyMemberFullState,
-    PartyPlayerInfo, PartyUpdate, RaidMarker, RaidMarkersChanged, ReadyCheckCompleted,
-    ReadyCheckResponse, ReadyCheckStarted, RoleChangedInform, RolePollInform,
-    SendRaidTargetUpdateAll, SendRaidTargetUpdateSingle,
+    GroupNewLeader, PartyDifficultySettings, PartyLootSettings, PartyMemberAuraState,
+    PartyMemberFullState, PartyMemberPetStats, PartyPlayerInfo, PartyUpdate, RaidMarker,
+    RaidMarkersChanged, ReadyCheckCompleted, ReadyCheckResponse, ReadyCheckStarted,
+    RoleChangedInform, RolePollInform, SendRaidTargetUpdateAll, SendRaidTargetUpdateSingle,
 };
 use wow_persistence::{SocialPartyInviteLookupOutcomeLikeCpp, SocialPersistencePortLikeCpp};
 use wow_social::group::{
     GroupInfo, GroupRegistry, MEMBER_FLAG_ASSISTANT_LIKE_CPP, ReadyCheckEventLikeCpp,
 };
+use wow_world_core::phasing::party_member_phase_states_like_cpp;
 use wow_world_core::session::directory::{
     PlayerDirectorySendError, PlayerRegistration, PlayerRegistry,
 };
 use wow_world_core::session::mailbox::{
     SendPartyUpdateLikeCppCommand, SendRealmPacketLikeCppCommand, SessionCommand,
 };
+use wow_world_core::session::{AFLAG_SCALABLE_LIKE_CPP, PLAYER_FLAGS_GHOST_LIKE_CPP};
 
 pub const PARTY_REALM_COMMAND_TIMEOUT_LIKE_CPP: Duration = Duration::from_millis(250);
 
@@ -153,6 +156,146 @@ pub fn party_member_full_state_like_cpp(
         phases: entry.party_member_phase_states.clone(),
         auras: entry.party_member_auras.clone(),
         pet_stats: entry.party_member_pet_stats.clone(),
+        dungeon_score: Default::default(),
+    }
+}
+
+fn party_member_visible_auras_from_unit_like_cpp(
+    unit: &wow_entities::Unit,
+) -> Vec<PartyMemberAuraState> {
+    let auras = &unit.subsystems().auras;
+    let mut visible: Vec<_> = auras.visible_auras.iter().collect();
+    visible.sort_by_key(|(slot, _)| **slot);
+    visible
+        .into_iter()
+        .map(|(slot, aura_ref)| {
+            let active_flags = auras
+                .applied_auras
+                .iter()
+                .filter(|applied| applied.aura_ref() == *aura_ref)
+                .fold(0u32, |mask, applied| mask | applied.effect_mask);
+            let application = auras.visible_aura_applications_like_cpp.get(slot);
+            let flags = application.map_or(0, |application| application.flags);
+            let points = application
+                .filter(|_| flags & AFLAG_SCALABLE_LIKE_CPP != 0)
+                .map(|application| {
+                    application
+                        .effect_amounts
+                        .iter()
+                        .filter(|effect| {
+                            effect.effect_index < u32::BITS as u8
+                                && active_flags & (1u32 << effect.effect_index) != 0
+                        })
+                        .map(|effect| effect.amount as f32)
+                        .collect()
+                })
+                .unwrap_or_default();
+            PartyMemberAuraState {
+                spell_id: i32::try_from(aura_ref.spell_id).unwrap_or(i32::MAX),
+                flags: flags.min(u32::from(u16::MAX)) as u16,
+                active_flags,
+                points,
+            }
+        })
+        .collect()
+}
+
+/// Build `SMSG_PARTY_MEMBER_FULL_STATE` (`0x2759`, `CONNECTION_TYPE_REALM`) directly from a
+/// canonical `Player` (`WorldPackets::Party::PartyMemberFullState::Initialize(Player const*)`,
+/// `PartyPackets.cpp:580-706`).
+#[must_use]
+pub fn party_member_full_state_from_player_like_cpp(
+    player: &wow_entities::Player,
+    party_type: [u8; 2],
+) -> PartyMemberFullState {
+    let unit = player.unit();
+    let gs = player.gameplay_state();
+
+    let mut status = 0x0001u16; // MEMBER_STATUS_ONLINE
+    if unit.is_pvp_like_cpp() {
+        status |= 0x0002; // MEMBER_STATUS_PVP
+    }
+    if !unit.is_alive() {
+        if player.has_player_flag(PLAYER_FLAGS_GHOST_LIKE_CPP) {
+            status |= 0x0008; // MEMBER_STATUS_GHOST
+        } else {
+            status |= 0x0004; // MEMBER_STATUS_DEAD
+        }
+    }
+    if unit.is_ffa_pvp_like_cpp() {
+        status |= 0x0010; // MEMBER_STATUS_PVP_FFA
+    }
+    if player.is_afk_like_cpp() {
+        status |= 0x0040; // MEMBER_STATUS_AFK
+    }
+    if player.is_dnd_like_cpp() {
+        status |= 0x0080; // MEMBER_STATUS_DND
+    }
+    if unit.subsystems().vehicle.vehicle_guid.is_some() || gs.vehicle_seat_flags.is_some() {
+        status |= 0x0200; // MEMBER_STATUS_VEHICLE
+    }
+
+    let power_type = unit.data().display_power;
+    let power =
+        wow_entities::represented_power_type_from_u8_like_cpp(power_type).unwrap_or(PowerType::Mana);
+    let current_power = u16::try_from(player.get_power(power).max(0)).unwrap_or(u16::MAX);
+    let max_power = u16::try_from(player.get_max_power(power).max(0)).unwrap_or(u16::MAX);
+
+    let local_zone = gs.world_local.zone_id_like_cpp();
+    let raw_zone_id = if local_zone != 0 {
+        local_zone
+    } else {
+        unit.world().zone_id()
+    };
+    let pos = unit.world().position();
+    let vehicle_seat = gs
+        .vehicle_seat_id
+        .and_then(|seat| i32::try_from(seat).ok())
+        .unwrap_or(0);
+    let phases = party_member_phase_states_like_cpp(unit.world().phase_shift()).unwrap_or_default();
+    let auras = party_member_visible_auras_from_unit_like_cpp(unit);
+    let pet_stats = gs.pet_guid.map(|pet_guid| {
+        let stable_info = gs
+            .pet_lifecycle
+            .stable
+            .current_pet_index
+            .and_then(|idx| gs.pet_lifecycle.stable.active_pets.get(idx as usize))
+            .and_then(Option::as_ref);
+        let health = stable_info
+            .map(|info| i32::try_from(info.health).unwrap_or(i32::MAX))
+            .unwrap_or(0);
+        PartyMemberPetStats {
+            guid: pet_guid,
+            model_id: stable_info
+                .map(|info| i32::try_from(info.display_id).unwrap_or(i32::MAX))
+                .unwrap_or(0),
+            current_health: health,
+            max_health: health,
+            auras: Vec::new(),
+            name: stable_info.map(|info| info.name.clone()).unwrap_or_default(),
+        }
+    });
+
+    PartyMemberFullState {
+        member_guid: player.guid(),
+        for_enemy: false,
+        status,
+        power_type,
+        current_health: i32::try_from(unit.data().health).unwrap_or(i32::MAX),
+        max_health: i32::try_from(unit.data().max_health).unwrap_or(i32::MAX),
+        current_power,
+        max_power,
+        level: u16::from(player.level_like_cpp()),
+        spec_id: player.primary_specialization_id_like_cpp().min(u32::from(u16::MAX)) as u16,
+        zone_id: raw_zone_id.min(u32::from(u16::MAX)) as u16,
+        position_x: pos.x as i16,
+        position_y: pos.y as i16,
+        position_z: pos.z as i16,
+        vehicle_seat,
+        party_type,
+        phases,
+        auras,
+        pet_stats,
         dungeon_score: Default::default(),
     }
 }

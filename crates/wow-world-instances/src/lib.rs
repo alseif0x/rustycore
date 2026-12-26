@@ -63,6 +63,7 @@ mod map_key;
 mod map_resolution;
 mod operations;
 mod outdoor_pvp;
+mod outdoor_pvp_capture_tick;
 mod outdoor_pvp_runtime;
 mod pending_raid_lock;
 mod pvp_handlers;
@@ -152,7 +153,7 @@ pub use bg_queue_live::{
     pack_battleground_queue_id_like_cpp, send_battleground_list_for_npc_like_cpp,
     set_global_bg_matchmaker_testing_mode_like_cpp, tick_global_bg_matchmaker_like_cpp,
 };
-pub use bg_teleport::bg_team_start_position_like_cpp;
+pub use bg_teleport::{bg_team_start_position_like_cpp, leave_battleground_for_afk_like_cpp};
 pub use bg_matchmaker::{
     ARENA_DEFAULT_MAX_RATING_DIFF_LIKE_CPP, ARENA_DEFAULT_RATING_DISCARD_MS_LIKE_CPP,
     BG_INVITATION_REMIND_TIME_MS_LIKE_CPP, BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP,
@@ -605,6 +606,13 @@ pub use bg_match_runtime::{
 };
 pub use bg_match_tracker::{
     BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
+};
+pub use outdoor_pvp_capture_tick::{
+    CapturePointBindingLikeCpp, CapturePointRuntimeStateLikeCpp, CapturePointStateLikeCpp,
+    CapturePointTargetLikeCpp, GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP,
+    capture_point_state_snapshot_like_cpp, register_capture_point_binding_like_cpp,
+    reset_capture_point_runtime_for_tests_like_cpp,
+    tick_outdoor_pvp_capture_points_on_maps_like_cpp,
 };
 pub use outdoor_pvp_runtime::{
     ALL_OUTDOOR_PVP_ZONE_BUFF_SPELLS_LIKE_CPP, GlobalOutdoorPvpRuntimeLikeCpp,
