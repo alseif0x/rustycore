@@ -160,12 +160,36 @@ mod tests;
 mod dk_tests;
 
 #[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/druid_tests.rs"]
+mod druid_tests;
+
+#[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/hunter_tests.rs"]
 mod hunter_tests;
 
 #[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/mage_tests.rs"]
+mod mage_tests;
+
+#[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/paladin_tests.rs"]
 mod paladin_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/priest_a_tests.rs"]
+mod priest_a_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/priest_b_tests.rs"]
+mod priest_b_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/rogue_tests.rs"]
+mod rogue_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/shaman_tests.rs"]
+mod shaman_tests;
 
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/warlock_tests.rs"]
