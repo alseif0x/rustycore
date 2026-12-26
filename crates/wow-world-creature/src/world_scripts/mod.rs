@@ -65,3 +65,7 @@ pub use types::{
 #[cfg(test)]
 #[path = "../../unit_tests/world_scripts_engine_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/l20_world_coverage_tests.rs"]
+mod l20_world_coverage_tests;

@@ -268,3 +268,7 @@ mod zones_c_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/zones_d_tests.rs"]
 mod zones_d_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/l20_spell_coverage_tests.rs"]
+mod l20_spell_coverage_tests;
