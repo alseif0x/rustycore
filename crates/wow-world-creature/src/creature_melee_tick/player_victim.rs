@@ -7,6 +7,7 @@
 
 use super::absorption::apply_melee_absorb_to_canonical_player_like_cpp;
 use super::*;
+use crate::{CLASS_ROGUE_LIKE_CPP, record_victim_melee_reactive_like_cpp};
 
 /// Runs C++ `Unit::CalculateMeleeDamage` for a player victim
 /// (`Unit.cpp:1326-1466`): the pre-outcome mitigation, the attack-table roll
@@ -377,6 +378,15 @@ pub(super) fn player_victim_damage_like_cpp(
                     );
                     let rolled =
                         wow_world_spell::melee_rules::rolled_melee_outcome_like_cpp(&inputs[0]);
+                    use wow_world_spell::melee_rules::RepresentedMeleeOutcomeLikeCpp as Out;
+                    if matches!(rolled, Out::Dodge | Out::Parry | Out::Block)
+                        && let Some(p) = canonical_manager
+                            .find_map_mut(u32::from(swing.map_id), swing.instance_id)
+                            .and_then(|m| m.map_mut().get_typed_player_mut(swing.victim_guid))
+                    {
+                        let is_rogue = p.class_like_cpp() == CLASS_ROGUE_LIKE_CPP;
+                        record_victim_melee_reactive_like_cpp(p.unit_mut(), rolled, is_rogue);
+                    }
                     let block_critical = victim_block_crit_pct > 0
                         && wow_core::urand_like_cpp(0, 99)
                             < (victim_block_crit_pct.clamp(0, 100) as u32);

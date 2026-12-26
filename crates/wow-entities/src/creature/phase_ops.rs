@@ -65,25 +65,7 @@ impl Creature {
     /// Shipping 0 here (the bit 0x100000 = AURA_STATE_WOUND_HEALTH_20_80 in
     /// particular) crashes the 3.4.3 client on a per-frame unit tick.
     pub fn health_aura_state_like_cpp(current_health: u64, max_health: u64, alive: bool) -> u32 {
-        if !alive || max_health == 0 {
-            return 0;
-        }
-        // C++ HealthBelowPct(p): health < max * p / 100; HealthAbovePct(p): health > max * p / 100.
-        let below = |p: u64| current_health.saturating_mul(100) < max_health.saturating_mul(p);
-        let above = |p: u64| current_health.saturating_mul(100) > max_health.saturating_mul(p);
-        let mut state: u32 = 0;
-        let mut set = |flag_index: u32, apply: bool| {
-            if apply {
-                state |= 1 << (flag_index - 1);
-            }
-        };
-        set(2, below(20)); // AURA_STATE_WOUNDED_20_PERCENT
-        set(6, below(25)); // AURA_STATE_WOUNDED_25_PERCENT
-        set(13, below(35)); // AURA_STATE_WOUNDED_35_PERCENT
-        set(21, below(20) || above(80)); // AURA_STATE_WOUND_HEALTH_20_80
-        set(23, above(75)); // AURA_STATE_HEALTHY_75_PERCENT
-        set(24, below(35) || above(80)); // AURA_STATE_WOUND_HEALTH_35_80
-        state
+        crate::health_threshold_aura_state_mask_like_cpp(current_health, max_health, alive)
     }
 
     /// C++ `Creature::EnterCombat` (`Creature.cpp`) plus `CombatAI`'s own

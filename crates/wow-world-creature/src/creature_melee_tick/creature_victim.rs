@@ -7,6 +7,7 @@
 
 use super::absorption::apply_melee_absorb_to_canonical_creature_like_cpp;
 use super::*;
+use crate::record_victim_melee_reactive_like_cpp;
 
 /// Runs C++ `Unit::CalculateMeleeDamage` for a creature victim
 /// (`Unit.cpp:1326-1466`): the pre-outcome mitigation, the attack-table roll
@@ -326,6 +327,16 @@ pub(super) fn creature_victim_damage_like_cpp(
                     );
                     let rolled =
                         wow_world_spell::melee_rules::rolled_melee_outcome_like_cpp(&inputs[0]);
+                    use wow_world_spell::melee_rules::RepresentedMeleeOutcomeLikeCpp as Out;
+                    if matches!(rolled, Out::Dodge | Out::Parry | Out::Block)
+                        && let Some(m) = canonical_manager
+                            .find_map_mut(u32::from(swing.map_id), swing.instance_id)
+                    {
+                        m.map_mut()
+                            .with_creature_mut_like_cpp(swing.victim_guid, |v| {
+                                record_victim_melee_reactive_like_cpp(v.unit_mut(), rolled, false);
+                            });
+                    }
                     let (mut info, state) =
                         wow_world_spell::melee_rules::melee_outcome_presentation_like_cpp(
                             rolled, false,

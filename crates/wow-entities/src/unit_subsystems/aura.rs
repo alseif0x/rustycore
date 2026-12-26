@@ -14,6 +14,7 @@ mod duration;
 mod healing_mods;
 mod periodic;
 mod proc_state;
+mod reactives_and_health;
 mod trigger_on_change;
 
 pub use area_aura::{
@@ -23,6 +24,7 @@ pub use area_aura::{
 pub use duration::legacy_aura_duration_pair;
 pub use periodic::PeriodicAuraTickStateLikeCpp;
 pub use proc_state::AuraProcRuntimeStateLikeCpp;
+pub use reactives_and_health::*;
 pub use trigger_on_change::PendingAuraTriggerSpellLikeCpp;
 
 mod queries_and_diminishing;
@@ -113,6 +115,8 @@ pub struct AuraSubsystem {
     /// Canonical `UnitAura` area-aura ownership records (`UnitAura::FillTargetMap` /
     /// `Aura::UpdateTargetMap`, Wave P2.191).
     owned_unit_area_auras_like_cpp: Vec<OwnedUnitAreaAuraLikeCpp>,
+    /// C++ `Unit::m_reactiveTimer` (`Unit.h:588-595`, ms).
+    reactive_timers_ms_like_cpp: [u32; 2],
 }
 
 /// Represented C++ aura effect families consumed by Player/Unit rules that

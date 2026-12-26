@@ -18,7 +18,10 @@ pub use aura_removal::{
 };
 mod encounter_end;
 pub use encounter_end::{
-    apply_at_end_of_encounter_to_player_like_cpp,
+    EncounterStartPlayerOutcomeLikeCpp, PROC_FLAG_ENCOUNTER_START_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAGS2_START_OF_DUNGEON_ENCOUNTER_LIKE_CPP,
+    SPELL_AURA_INTERRUPT_FLAGS2_START_OF_ENCOUNTER_LIKE_CPP,
+    apply_at_end_of_encounter_to_player_like_cpp, apply_at_start_of_encounter_to_player_like_cpp,
     apply_battleground_leave_encounter_cleanup_like_cpp,
 };
 mod equipment_sets;

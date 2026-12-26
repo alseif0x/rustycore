@@ -29,7 +29,8 @@ use wow_world_core::session::directory::PlayerCreatureTextRecipientLikeCpp;
 use wow_world_core::session::{
     AchievementCriteriaUpdateOutcomeLikeCpp, CriteriaProgressModeLikeCpp,
     CriteriaTreeCatalogLikeCpp, CriteriaTypeLikeCpp, SharedCanonicalMapManager,
-    apply_at_end_of_encounter_to_player_like_cpp, global_guild_achievement_registry_like_cpp,
+    apply_at_end_of_encounter_to_player_like_cpp, apply_at_start_of_encounter_to_player_like_cpp,
+    global_guild_achievement_registry_like_cpp,
 };
 use wow_world_creature::{
     CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
@@ -639,11 +640,11 @@ pub(super) fn push_boss_kill_deliveries_like_cpp(
 }
 
 /// C++ `InstanceScript::SetBossState` (`case IN_PROGRESS:`, `InstanceScript.cpp:405-416, 838-847,
-/// 908-950`): snapshots player counts under one short `MapManager` lock, initializes
-/// `CombatResurrectionTracker(1, interval)` under `INSTANCE_SCRIPT_REGISTRY` (never nested; skipped
-/// if the same instance also ended in the same tick), and queues `SMSG_INSTANCE_ENCOUNTER_START`
-/// (`0x27B6`, `CONNECTION_TYPE_INSTANCE`, `max = 9`).
+/// 908-950`): snapshots player counts and runs `Unit::AtStartOfEncounter(DungeonEncounter)` under
+/// one short `MapManager` lock, initializes `CombatResurrectionTracker(1, interval)` outside it,
+/// and queues `SMSG_INSTANCE_ENCOUNTER_START` (`0x27B6`) plus buffered `AuraUpdate`/`CancelScene`.
 pub(super) fn process_started_encounters_like_cpp(
+    catalogs: &CreatureTextCatalogsLikeCpp,
     manager: &SharedCanonicalMapManager,
     started: &[(u16, u32)],
     ended: &[(u16, u32)],
@@ -659,21 +660,34 @@ pub(super) fn process_started_encounters_like_cpp(
     if unique.is_empty() {
         return;
     }
-    let counts: Vec<(u16, u32, u32)> = if let Ok(map_guard) = manager.lock() {
+    let mut buffered: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
+    let counts: Vec<(u16, u32, u32)> = if let Ok(mut map_guard) = manager.lock() {
         unique
             .iter()
             .map(|&(map_id, instance_id)| {
-                let count = map_guard
-                    .find_map(u32::from(map_id), instance_id)
-                    .map_or(0, |entry| {
-                        entry
-                            .map()
-                            .typed_combat_unit_guids_like_cpp()
-                            .into_iter()
-                            .filter(ObjectGuid::is_player)
-                            .count() as u32
-                    });
-                (map_id, instance_id, count)
+                let Some(entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
+                    return (map_id, instance_id, 0);
+                };
+                let map_difficulty = entry.difficulty();
+                let players: Vec<ObjectGuid> = entry
+                    .map()
+                    .typed_combat_unit_guids_like_cpp()
+                    .into_iter()
+                    .filter(ObjectGuid::is_player)
+                    .collect();
+                for &pg in &players {
+                    if let Some(player) = entry.map_mut().get_typed_player_mut(pg) {
+                        let out = apply_at_start_of_encounter_to_player_like_cpp(
+                            player,
+                            true,
+                            map_difficulty,
+                            catalogs.spell_store.as_deref(),
+                            catalogs.difficulty_store.as_deref(),
+                        );
+                        buffered.extend(out.packets.into_iter().map(|b| (pg, b)));
+                    }
+                }
+                (map_id, instance_id, players.len() as u32)
             })
             .collect()
     } else {
@@ -706,6 +720,16 @@ pub(super) fn process_started_encounters_like_cpp(
                     realm: false,
                 });
             }
+        }
+    }
+    for (pg, packet_bytes) in buffered {
+        if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+            deliveries.push(CreatureTextDeliveryLikeCpp {
+                recipient_guid: pg,
+                registration: r.registration,
+                packet_bytes,
+                realm: false,
+            });
         }
     }
 }

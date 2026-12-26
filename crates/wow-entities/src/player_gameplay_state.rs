@@ -306,6 +306,8 @@ pub struct PlayerGameplayState {
     pub group_update_mask_like_cpp: u32,
     /// C++ `Player::m_nextMailDelivereTime` Unix secs (`Player.h:2902`, `Player.cpp:915-922, 2609-2633`).
     pub next_mail_deliver_time_secs_like_cpp: i64,
+    /// C++ `Player::m_hostileReferenceCheckTimer` (`Player.cpp:1140-1150`) in ms.
+    pub hostile_reference_check_timer_ms_like_cpp: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -753,6 +755,7 @@ mod tests {
         assert_eq!(state.group_update_timer_ms_like_cpp, 0);
         assert_eq!(state.group_update_mask_like_cpp, 0);
         assert_eq!(state.next_mail_deliver_time_secs_like_cpp, 0);
+        assert_eq!(state.hostile_reference_check_timer_ms_like_cpp, 0);
         assert!(state.is_empty());
 
         state.instance_invalid_like_cpp = true;
@@ -782,6 +785,10 @@ mod tests {
         state.next_mail_deliver_time_secs_like_cpp = 1_700_000_000;
         assert!(!state.is_empty());
         state.next_mail_deliver_time_secs_like_cpp = 0;
+
+        state.hostile_reference_check_timer_ms_like_cpp = 15_000;
+        assert!(!state.is_empty());
+        state.hostile_reference_check_timer_ms_like_cpp = 0;
 
         assert!(state.is_empty());
     }
