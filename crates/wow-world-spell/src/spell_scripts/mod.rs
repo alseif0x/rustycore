@@ -26,6 +26,7 @@ pub(crate) mod item;
 pub(crate) mod pet;
 pub(crate) mod quest;
 pub mod registry;
+pub(crate) mod zones;
 
 use wow_data::SpellScriptNamesStoreLikeCpp;
 
@@ -251,3 +252,19 @@ mod events_a_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/events_b_tests.rs"]
 mod events_b_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/zones_a_tests.rs"]
+mod zones_a_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/zones_b_tests.rs"]
+mod zones_b_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/zones_c_tests.rs"]
+mod zones_c_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/zones_d_tests.rs"]
+mod zones_d_tests;
