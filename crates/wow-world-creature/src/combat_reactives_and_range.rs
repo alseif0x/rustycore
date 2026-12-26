@@ -292,10 +292,13 @@ mod tests {
         let (s3, p3) = tick(m, 15_000);
         assert!(s3.combat_refs_dropped == 1 && s3.left_combat && p3.is_some());
         let pu = m.map_mut().get_typed_player_mut(pg).unwrap().unit_mut();
+        let mask_before_dead_tick = pu.subsystems().auras.aura_state_mask;
         pu.set_death_state(DeathState::Dead);
+        // C++ `Unit::Update` (`Unit.cpp:467-476`): skips health-threshold AuraState
+        // updates while `!IsAlive()` (ClearAllReactives runs only on JUST_DIED).
         let (s4, p4) = tick(m, 100);
-        assert!(s4.aura_state_updated && p4.is_some());
+        assert!(!s4.aura_state_updated && p4.is_none());
         let pu = m.map().get_typed_player(pg).unwrap().unit();
-        assert_eq!(pu.subsystems().auras.aura_state_mask, 0);
+        assert_eq!(pu.subsystems().auras.aura_state_mask, mask_before_dead_tick);
     }
 }
