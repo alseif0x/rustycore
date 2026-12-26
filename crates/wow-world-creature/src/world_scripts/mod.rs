@@ -23,6 +23,7 @@ pub mod snapshot;
 pub mod spell_areatriggers;
 pub mod tick;
 pub mod types;
+pub(crate) mod zones;
 
 pub use actions::WorldScriptActionLikeCpp;
 pub use executor::{
