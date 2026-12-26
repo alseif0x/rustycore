@@ -8,16 +8,17 @@ use wow_persistence::{
     PersistenceFutureLikeCpp, SpellAreaPersistenceRowLikeCpp, SpellGroupPersistenceRowLikeCpp,
     SpellGroupStackRulePersistenceRowLikeCpp, SpellLinkedPersistenceRowLikeCpp,
     SpellPetAuraPersistenceRowLikeCpp, SpellProcPersistenceRowLikeCpp,
-    SpellRequiredPersistenceRowLikeCpp, SpellTargetPositionPersistenceRowLikeCpp,
-    SpellThreatPersistenceRowLikeCpp, SpellTotemModelPersistenceRowLikeCpp,
-    SpellWorldCatalogLoadOutcomeLikeCpp, SpellWorldCatalogPersistencePortLikeCpp,
+    SpellRequiredPersistenceRowLikeCpp, SpellScriptNamePersistenceRowLikeCpp,
+    SpellTargetPositionPersistenceRowLikeCpp, SpellThreatPersistenceRowLikeCpp,
+    SpellTotemModelPersistenceRowLikeCpp, SpellWorldCatalogLoadOutcomeLikeCpp,
+    SpellWorldCatalogPersistencePortLikeCpp,
 };
 
 use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::result::collect_rows_like_cpp;
 use crate::{WorldDatabase, WorldStatements};
 
-const SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP: [WorldStatements; 10] = [
+const SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP: [WorldStatements; 11] = [
     WorldStatements::SEL_SPELL_AREA,
     WorldStatements::SEL_SPELL_TARGET_POSITION,
     WorldStatements::SEL_SPELL_PROC,
@@ -28,6 +29,7 @@ const SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP: [WorldStatements; 10] = [
     WorldStatements::SEL_SPELL_LINKED,
     WorldStatements::SEL_SPELL_TOTEM_MODEL,
     WorldStatements::SEL_SPELL_PET_AURAS,
+    WorldStatements::SEL_SPELL_SCRIPT_NAMES,
 ];
 
 async fn query_checked_rows_like_cpp<T>(
@@ -157,6 +159,15 @@ fn proc_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellProcPersisten
         chance: row.get_like_cpp(15, "spell_proc.Chance")?,
         cooldown_ms: row.get_like_cpp(16, "spell_proc.Cooldown")?,
         charges: row.get_like_cpp(17, "spell_proc.Charges")?,
+    })
+}
+
+fn script_name_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellScriptNamePersistenceRowLikeCpp> {
+    Ok(SpellScriptNamePersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_script_names.spell_id")?,
+        script_name: row.get_string_like_cpp(1, "spell_script_names.ScriptName")?,
     })
 }
 
@@ -369,6 +380,25 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
             )
         })
     }
+
+    fn load_spell_script_name_rows_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        SpellWorldCatalogLoadOutcomeLikeCpp<SpellScriptNamePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async move {
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
+                    &self.world_db,
+                    SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[10],
+                    "spell_script_names",
+                    script_name_row_like_cpp,
+                )
+                .await,
+            )
+        })
+    }
 }
 
 #[cfg(test)]
@@ -392,6 +422,7 @@ mod tests {
                 WorldStatements::SEL_SPELL_LINKED,
                 WorldStatements::SEL_SPELL_TOTEM_MODEL,
                 WorldStatements::SEL_SPELL_PET_AURAS,
+                WorldStatements::SEL_SPELL_SCRIPT_NAMES,
             ]
         );
         assert_eq!(
@@ -407,6 +438,7 @@ mod tests {
                 "SELECT spell_trigger, spell_effect, type FROM spell_linked_spell",
                 "SELECT SpellID, RaceID, DisplayID from spell_totem_model",
                 "SELECT spell, effectId, pet, aura FROM spell_pet_auras",
+                "SELECT spell_id, ScriptName FROM spell_script_names",
             ]
         );
     }
@@ -548,6 +580,32 @@ mod tests {
                 Native::Float(2.0),
                 Native::Float(3.0),
                 Native::Null,
+            ])
+            .is_err()
+        );
+        assert_eq!(
+            script_name_row_like_cpp(&[
+                Native::Int32(-116),
+                Native::Text("spell_mage_frostbolt".to_string()),
+            ])
+            .unwrap(),
+            SpellScriptNamePersistenceRowLikeCpp {
+                spell_id: -116,
+                script_name: "spell_mage_frostbolt".to_string(),
+            }
+        );
+        assert_eq!(
+            script_name_row_like_cpp(&[Native::Int32(42), Native::Null]).unwrap(),
+            SpellScriptNamePersistenceRowLikeCpp {
+                spell_id: 42,
+                script_name: String::new(),
+            }
+        );
+        assert!(script_name_row_like_cpp(&[Native::Int32(42), Native::UInt32(7)]).is_err());
+        assert!(
+            script_name_row_like_cpp(&[
+                Native::UInt64(u64::from(u32::MAX)),
+                Native::Text("spell_x".to_string()),
             ])
             .is_err()
         );

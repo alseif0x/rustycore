@@ -16,6 +16,44 @@ use wow_data::{
 use wow_entities::Unit;
 use wow_map::Map;
 
+/// Apply `ObjectAreaTargetSelect` and `ObjectTargetSelect` `SpellScript` hooks
+/// to a creature's resolved target list against `map` (zero nested locks).
+#[allow(dead_code, clippy::too_many_arguments)]
+pub(crate) fn filter_creature_cast_targets_with_scripts_like_cpp(
+    map: &Map,
+    map_id: u16,
+    script_store: Option<&wow_data::SpellScriptNamesStoreLikeCpp>,
+    spell_id: i32,
+    effect_index: u8,
+    caster_guid: ObjectGuid,
+    targets: &mut Vec<ObjectGuid>,
+) -> Vec<wow_world_spell::spell_scripts::ScriptActionLikeCpp> {
+    use wow_world_spell::spell_scripts::{
+        SpellHookKindLikeCpp as Hk, run_map_target_select_hook_like_cpp,
+    };
+    let mut actions = run_map_target_select_hook_like_cpp(
+        map,
+        map_id,
+        script_store,
+        Hk::ObjectAreaTargetSelect,
+        spell_id,
+        effect_index,
+        caster_guid,
+        targets,
+    );
+    actions.extend(run_map_target_select_hook_like_cpp(
+        map,
+        map_id,
+        script_store,
+        Hk::ObjectTargetSelect,
+        spell_id,
+        effect_index,
+        caster_guid,
+        targets,
+    ));
+    actions
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CreatureTargetKind {
     Area {

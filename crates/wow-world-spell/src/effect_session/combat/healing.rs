@@ -30,13 +30,27 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
     heal_amount: u32,
 ) -> Result<(), &'static str> {
     let player_guid = host.player_guid().ok_or("No player GUID")?;
-    let heal_amount = if spell_id.is_some() {
-        represented_spell_healing_bonus_taken_like_cpp(
+    let heal_amount = if let Some(sid) = spell_id {
+        let taken = represented_spell_healing_bonus_taken_like_cpp(
             host,
             spell_id,
             target_guid,
             Some(healer_guid),
             heal_amount,
+        );
+        crate::spell_scripts::run_session_calc_value_hook_like_cpp(
+            host.core(),
+            host.hub_ref()
+                .catalogs
+                .spell_catalogs
+                .spell_script_names_store_like_cpp()
+                .map(AsRef::as_ref),
+            crate::spell_scripts::SpellHookKindLikeCpp::CalcHealing,
+            sid,
+            0,
+            healer_guid,
+            target_guid,
+            taken,
         )
     } else {
         heal_amount
@@ -53,11 +67,24 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         let school_idx = crate::spell_crit_and_resist::first_school_index_in_mask_like_cpp(
             u32::from(school_mask),
         );
-        let crit_pct = host
+        let base_crit_pct = host
             .core()
             .canonical_player_effective_combat_stats_like_cpp()
             .and_then(|stats| stats.spell_crit_pct.get(school_idx).copied())
             .unwrap_or(0.0);
+        let crit_pct = crate::spell_scripts::run_session_crit_chance_hooks_like_cpp(
+            host.core(),
+            host.hub_ref()
+                .catalogs
+                .spell_catalogs
+                .spell_script_names_store_like_cpp()
+                .map(AsRef::as_ref),
+            sid,
+            0,
+            healer_guid,
+            target_guid,
+            base_crit_pct,
+        );
         if crit_pct > 0.0
             && crate::spell_crit_and_resist::roll_spell_crit_like_cpp(
                 crit_pct,

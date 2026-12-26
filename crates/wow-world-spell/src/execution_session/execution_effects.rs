@@ -24,6 +24,7 @@ pub(super) struct DirectSpellEffectsContextLikeCpp<'a> {
     pub(super) effect_target_data_like_cpp: &'a [(u32, SpellTargetData)],
     pub(super) resolved_multi_targets: &'a super::area_targets::ResolvedMultiTargetsLikeCpp,
     pub(super) spell_visual_id: u32,
+    pub(super) script_state: &'a mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
 }
 
 pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLikeCpp>(
@@ -52,6 +53,7 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             effect_target_data_like_cpp,
             resolved_multi_targets,
             spell_visual_id,
+            script_state,
         } = ctx;
         let direct_spell_effects_like_cpp: Vec<(u32, i32, u32, i32, i32, i32, f32, f32)> =
             if spell_info.effects().is_empty() {
@@ -125,11 +127,21 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     direct_effect_type, direct_effect_index, direct_effect_base_points,
                     direct_effect_misc_value_1, direct_effect_bonus_coefficient_from_ap,
                     direct_effect_amplitude, direct_effect_target_data, target_data, metadata,
-                    last_weapon_damage_effect_index, &targets,
+                    last_weapon_damage_effect_index, &targets, script_state,
                 ).await?;
                 proc_damage_dealt = proc_damage_dealt.saturating_add(d);
                 proc_heal_dealt = proc_heal_dealt.saturating_add(h);
                 proc_did_dispel |= disp;
+                continue;
+            }
+            let (prevent_default_effect, direct_effect_base_points) =
+                super::execution_effects_batches::run_direct_effect_spell_script_hooks_like_cpp(
+                    host, item_guid_generator, creature_spawn_catalogs, spell_id,
+                    direct_effect_index, caster_guid, target_guid, direct_effect_base_points,
+                    metadata.proc_chain_length_like_cpp, script_state,
+                )
+                .await;
+            if prevent_default_effect {
                 continue;
             }
             match direct_effect_type {
@@ -591,14 +603,15 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE => {
                 if let Ok(damage_amount) = u32::try_from(direct_effect_base_points) {
                     let damage_amount = represented_spell_damage_bonus_done_like_cpp(
-                        host,
-                        spell_id,
-                        direct_effect_index,
-                        caster_guid,
-                        target_guid,
+                        host, spell_id, direct_effect_index, caster_guid, target_guid,
                         spell_info.effect_bonus_coefficient,
-                        direct_effect_bonus_coefficient_from_ap,
-                        damage_amount,
+                        direct_effect_bonus_coefficient_from_ap, damage_amount,
+                    );
+                    let damage_amount = crate::spell_scripts::run_session_calc_value_hook_like_cpp(
+                        host.core(),
+                        host.hub_ref().catalogs.spell_catalogs.spell_script_names_store_like_cpp().map(AsRef::as_ref),
+                        crate::spell_scripts::SpellHookKindLikeCpp::CalcDamage,
+                        spell_id, direct_effect_index, caster_guid, target_guid, damage_amount,
                     );
                     host.apply_damage_from_caster_like_cpp(
                         item_guid_generator,
@@ -857,115 +870,28 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 )
                 .await?;
             }
-            x if super::profession_effects::is_profession_effect_like_cpp(x) => {
-                let direct_effect_item_type = host
-                    .hub_ref()
-                    .catalogs
-                    .spell_store()
-                    .map(|store| {
-                        store.effect_item_type_like_cpp(
-                            spell_id,
-                            spell_difficulty_id,
-                            direct_effect_index,
-                        )
-                    })
-                    .unwrap_or(0);
-                super::profession_effects::dispatch_profession_effect_like_cpp(
-                    host, item_guid_generator, spell_id, x, direct_effect_base_points,
-                    direct_effect_misc_value_1, direct_effect_item_type, metadata.cast_item_entry,
-                    caster_guid, target_guid, player_guid, direct_effect_target_data, target_data,
-                );
-            }
-            x if super::pet_and_skill_effects::is_pet_or_skill_effect_like_cpp(x) => {
-                super::pet_and_skill_effects::dispatch_pet_or_skill_effect_like_cpp(
+            _ => {
+                super::execution_effects_batches::dispatch_secondary_batch_direct_effect_like_cpp(
                     host,
+                    item_guid_generator,
+                    spell_info,
                     spell_id,
-                    x,
-                    direct_effect_base_points,
-                    direct_effect_misc_value_1,
-                    direct_effect_trigger_spell,
-                    caster_guid,
-                    target_guid,
-                    player_guid,
-                    direct_effect_target_data,
-                    target_data,
-                );
-            }
-            x if super::summon_and_world_effects::is_summon_or_world_effect_like_cpp(x) => {
-                super::summon_and_world_effects::dispatch_summon_or_world_effect_like_cpp(
-                    host,
-                    spell_id,
-                    x,
-                    direct_effect_base_points,
-                    direct_effect_misc_value_1,
-                    caster_guid,
-                    target_guid,
-                    player_guid,
-                    direct_effect_target_data,
-                    target_data,
-                );
-            }
-            x if super::wotlk_effects_batch3::is_batch3_effect_like_cpp(x) => {
-                super::wotlk_effects_batch3::dispatch_batch3_effect_like_cpp(
-                    host,
-                    spell_id,
-                    x,
-                    direct_effect_base_points,
-                    direct_effect_misc_value_1,
-                    direct_effect_trigger_spell,
-                    caster_guid,
-                    target_guid,
-                    player_guid,
-                    direct_effect_target_data,
-                    target_data,
-                );
-            }
-            x if super::wotlk_effects_batch4::is_batch4_effect_like_cpp(x) => {
-                let direct_effect_item_type = host
-                    .hub_ref()
-                    .catalogs
-                    .spell_store()
-                    .map(|store| {
-                        store.effect_item_type_like_cpp(
-                            spell_id,
-                            spell_difficulty_id,
-                            direct_effect_index,
-                        )
-                    })
-                    .unwrap_or(0);
-                super::wotlk_effects_batch4::dispatch_batch4_effect_like_cpp(
-                    host,
-                    spell_id,
-                    x,
+                    spell_difficulty_id,
+                    direct_effect_type,
+                    direct_effect_index,
                     direct_effect_base_points,
                     direct_effect_misc_value_1,
                     direct_effect_misc_value_2,
-                    direct_effect_item_type,
-                    metadata.misc[0],
                     direct_effect_trigger_spell,
+                    metadata,
                     caster_guid,
                     target_guid,
                     player_guid,
                     direct_effect_target_data,
                     target_data,
-                );
+                    effect_route_context,
+                )?;
             }
-            _ => match super::execution_support::classify_spell_effect_route_like_cpp(
-                &spell_info,
-                direct_effect_type,
-                Some(direct_effect_index),
-                effect_route_context,
-            ) {
-                super::execution_support::SpellEffectExecutionRouteLikeCpp::PostGo
-                | super::execution_support::SpellEffectExecutionRouteLikeCpp::ApplyAura
-                | super::execution_support::SpellEffectExecutionRouteLikeCpp::SourceInert => {}
-                super::execution_support::SpellEffectExecutionRouteLikeCpp::Direct => {
-                    return Err("spell effect direct-dispatch route drifted");
-                }
-                super::execution_support::SpellEffectExecutionRouteLikeCpp::Unavailable => {
-                    return Err("spell effect has no represented execution route");
-                }
-            },
         }
         }
 

@@ -601,6 +601,17 @@ async fn holiday_db2_timing_arena_season_startup_and_spawn_npc_flags_p2_231() {
         "spawn-time creature resolution must OR active game_event_npcflag mask"
     );
 
+    // Regression: grid loading invokes the global npcflag hook while already
+    // holding the shared `CanonicalSpawnMetadataLikeCpp` mutex; must not deadlock.
+    {
+        let _held_guard = shared_meta.lock().unwrap();
+        assert_eq!(
+            wow_game_events::global_game_event_active_npc_flags_like_cpp(spawn_id),
+            u64::from(NPCFlags1::VENDOR.bits()),
+            "re-entrant npcflag read while CanonicalSpawnMetadata mutex is held must use snapshot without deadlocking"
+        );
+    }
+
     shared_meta
         .lock()
         .unwrap()

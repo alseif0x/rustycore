@@ -125,6 +125,7 @@ mod creature_spell_actions;
 mod creature_spell_area_targets;
 mod creature_spell_dispel;
 mod creature_spell_effects;
+mod creature_spell_mitigation;
 mod creature_spell_noninstant;
 mod creature_spell_tick;
 mod creature_spell_validation;

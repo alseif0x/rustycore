@@ -478,6 +478,19 @@ pub(crate) fn validate_and_append_creature_spell_cast_on_manager_like_cpp(
                 return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
             }
 
+            if wow_world_spell::spell_scripts::run_map_check_cast_hook_like_cpp(
+                map,
+                command.map_id,
+                config.spell_script_names_store.as_deref(),
+                command.spell_id,
+                command.caster_guid,
+                command.target_guid,
+            )
+            .is_some()
+            {
+                return Err(CreatureSpellCastValidationResultLikeCpp::TargetRejected);
+            }
+
             let represented_cast = (|| {
                 let hit_profile = build_creature_spell_hit_profile_for_live_pair_like_cpp(
                     caster,

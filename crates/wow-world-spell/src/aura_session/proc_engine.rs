@@ -307,6 +307,7 @@ fn spell_attrs_for_difficulty(
 
 #[derive(Debug, Clone)]
 struct PlannedProcEffect {
+    effect_index: u8,
     aura_type: i32,
     trigger_spell_id: i32,
     base_amount: i32,
@@ -318,7 +319,15 @@ struct PlannedProcExecution {
     owner_guid: ObjectGuid,
     slot: u8,
     aura_spell_id: i32,
+    aura_caster_guid: ObjectGuid,
     proc_target_guid: ObjectGuid,
+    stack_amount: u8,
+    remain_charges: u8,
+    proc_spell_id: u32,
+    proc_damage: u32,
+    proc_heal: u32,
+    proc_hit_mask: u32,
+    proc_type_mask: u32,
     use_stacks_for_charges: bool,
     consume_charges_after_proc: bool,
     burn_charge_without_effects: bool,
@@ -355,18 +364,10 @@ fn collect_and_prepare_unit_procs_like_cpp(
     let difficulties = catalogs.difficulty_store().map(AsRef::as_ref);
     let taken_hit = (type_mask[0] & TAKEN_HIT_PROC_FLAG_MASK_LIKE_CPP) != 0;
 
-    let mut slots: Vec<(u8, i32, u8, u32, Instant)> = auras
+    let mut slots: Vec<(u8, i32, u8, u32, Instant, ObjectGuid, u8)> = auras
         .runtime_applications_like_cpp()
         .values()
-        .map(|app| {
-            (
-                app.slot,
-                app.spell_id,
-                app.difficulty_id,
-                app.effect_mask,
-                app.applied_at,
-            )
-        })
+        .map(|app| (app.slot, app.spell_id, app.difficulty_id, app.effect_mask, app.applied_at, app.caster_guid, app.stack_count.max(1)))
         .collect();
     slots.sort_unstable_by_key(|(slot, ..)| *slot);
 
@@ -387,7 +388,8 @@ fn collect_and_prepare_unit_procs_like_cpp(
     let do_not_consume_resources =
         (event_spell_attrs[6] & attributes::SPELL_ATTR6_DO_NOT_CONSUME_RESOURCES) != 0;
 
-    for (slot, aura_spell_id, aura_difficulty, aura_effect_mask, applied_at) in slots {
+    let script_store = catalogs.spell_catalogs.spell_script_names_store_like_cpp().map(AsRef::as_ref);
+    for (slot, aura_spell_id, aura_difficulty, aura_effect_mask, applied_at, aura_caster_guid, stack_amount) in slots {
         let Some(proc_entry) =
             resolve_spell_proc_entry_like_cpp(catalogs, aura_spell_id, aura_difficulty)
         else {
@@ -462,6 +464,13 @@ fn collect_and_prepare_unit_procs_like_cpp(
             continue;
         };
 
+        let has_proc_aura_script = u32::try_from(aura_spell_id).is_ok_and(|sid| {
+            use crate::spell_scripts::{AuraHookKindLikeCpp as Hk, has_aura_hook_like_cpp};
+            has_aura_hook_like_cpp(script_store, sid, Hk::OnProc)
+                || has_aura_hook_like_cpp(script_store, sid, Hk::OnEffectProc)
+                || has_aura_hook_like_cpp(script_store, sid, Hk::AfterEffectProc)
+                || has_aura_hook_like_cpp(script_store, sid, Hk::AfterProc)
+        });
         let mut matching_effects = Vec::new();
         for eff in effects_slice {
             if eff.effect_index >= 32 {
@@ -475,12 +484,13 @@ fn collect_and_prepare_unit_procs_like_cpp(
                 aura_types::SPELL_AURA_PROC_TRIGGER_SPELL
                 | aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE
                 | aura_types::SPELL_AURA_PROC_TRIGGER_DAMAGE => true,
-                aura_types::SPELL_AURA_DUMMY => eff.effect_trigger_spell > 0,
+                aura_types::SPELL_AURA_DUMMY => eff.effect_trigger_spell > 0 || has_proc_aura_script,
                 t if is_breakable_cc_aura_type(t) => taken_hit && event.damage_amount > 0,
-                _ => false,
+                _ => has_proc_aura_script,
             };
             if handles_proc {
                 matching_effects.push(PlannedProcEffect {
+                    effect_index: eff.effect_index as u8,
                     aura_type: eff.effect_aura,
                     trigger_spell_id: eff.effect_trigger_spell,
                     base_amount: eff.effect_base_points,
@@ -532,15 +542,13 @@ fn collect_and_prepare_unit_procs_like_cpp(
                     proc_target_guid
                 };
             planned.push(PlannedProcExecution {
-                owner_is_player,
-                owner_guid,
-                slot,
-                aura_spell_id,
-                proc_target_guid: effective_target,
-                use_stacks_for_charges: use_stacks,
-                consume_charges_after_proc,
-                burn_charge_without_effects: false,
-                effects: matching_effects,
+                owner_is_player, owner_guid, slot, aura_spell_id, aura_caster_guid,
+                proc_target_guid: effective_target, stack_amount, remain_charges: state.remain_charges,
+                proc_spell_id: event.triggering_spell_id.and_then(|id| u32::try_from(id).ok()).unwrap_or(0),
+                proc_damage: event.damage_amount, proc_heal: event.heal_amount,
+                proc_hit_mask: event.hit_mask, proc_type_mask: type_mask[0],
+                use_stacks_for_charges: use_stacks, consume_charges_after_proc,
+                burn_charge_without_effects: false, effects: matching_effects,
             });
         } else {
             // C++ `Unit::GetProcAurasTriggeredOnEvent` (`Unit.cpp:9771-9783`):
@@ -554,15 +562,13 @@ fn collect_and_prepare_unit_procs_like_cpp(
                     consume_charges_after_proc = state.remain_charges == 0;
                 }
                 planned.push(PlannedProcExecution {
-                    owner_is_player,
-                    owner_guid,
-                    slot,
-                    aura_spell_id,
-                    proc_target_guid,
-                    use_stacks_for_charges: use_stacks,
-                    consume_charges_after_proc,
-                    burn_charge_without_effects: true,
-                    effects: Vec::new(),
+                    owner_is_player, owner_guid, slot, aura_spell_id, aura_caster_guid,
+                    proc_target_guid, stack_amount, remain_charges: state.remain_charges,
+                    proc_spell_id: event.triggering_spell_id.and_then(|id| u32::try_from(id).ok()).unwrap_or(0),
+                    proc_damage: event.damage_amount, proc_heal: event.heal_amount,
+                    proc_hit_mask: event.hit_mask, proc_type_mask: type_mask[0],
+                    use_stacks_for_charges: use_stacks, consume_charges_after_proc,
+                    burn_charge_without_effects: true, effects: Vec::new(),
                 });
             }
         }
@@ -688,7 +694,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
     let mut old_player_chain_length: Option<i32> = None;
     let mut next_chain_length = event.triggering_spell_proc_chain_length + 1;
 
-    let blocked_proc_spells: std::collections::HashSet<i32> = {
+    let mut blocked_proc_spells: std::collections::HashSet<i32> = {
         let hub = host.hub_ref();
         let cond_store = hub
             .catalogs
@@ -761,6 +767,22 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
             std::collections::HashSet::new()
         }
     };
+    if let Some(script_store) = host.hub_ref().catalogs.spell_catalogs.spell_script_names_store_like_cpp().cloned() {
+        let proc_sid = event.triggering_spell_id.and_then(|id| u32::try_from(id).ok()).unwrap_or(0);
+        let owner_snap = crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(host.core(), player_guid);
+        let target_snap = (!event.action_target_guid.is_empty()).then(|| {
+            crate::spell_scripts::UnitScriptSnapshotLikeCpp::from_session_core_like_cpp(host.core(), event.action_target_guid)
+        });
+        for &sid in &owner_snap.active_aura_spell_ids {
+            if !crate::spell_scripts::run_snapshot_aura_proc_check_hooks_like_cpp(
+                Some(script_store.as_ref()), sid as i32, 0, ObjectGuid::EMPTY,
+                owner_snap.clone(), target_snap.clone(), proc_sid,
+                event.damage_amount, event.heal_amount, event.hit_mask, event.type_mask_actor[0],
+            ) {
+                blocked_proc_spells.insert(sid as i32);
+            }
+        }
+    }
 
     if actor_is_player || target_is_player {
         let current_chain = host

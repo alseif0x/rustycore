@@ -369,6 +369,141 @@ pub fn represented_melee_absorb_like_cpp(
     result
 }
 
+/// C++ `Unit::CalcAbsorbResist` + `AuraScript` hooks (`OnEffectAbsorb`,
+/// `OnEffectAbsorbOverkill`, `AfterEffectAbsorb`, `OnEffectSplit`) over
+/// pre-captured snapshots so no map lock is held while scripts execute.
+#[allow(clippy::too_many_arguments)]
+pub fn represented_melee_absorb_with_scripts_like_cpp(
+    shields: &[crate::aura_effects::RepresentedAbsorbShieldLikeCpp],
+    damage: u32,
+    ignore_absorb_pct: f32,
+    script_store: Option<&wow_data::SpellScriptNamesStoreLikeCpp>,
+    owner_snapshot: &crate::spell_scripts::UnitScriptSnapshotLikeCpp,
+    attacker_snapshot: Option<&crate::spell_scripts::UnitScriptSnapshotLikeCpp>,
+) -> (
+    RepresentedMeleeAbsorbLikeCpp,
+    Vec<crate::spell_scripts::ScriptActionLikeCpp>,
+) {
+    use crate::spell_scripts::{
+        AuraHookKindLikeCpp as Hk, run_snapshot_aura_absorb_hook_like_cpp,
+    };
+
+    if script_store.is_none() || damage == 0 || shields.is_empty() {
+        return (
+            represented_melee_absorb_like_cpp(shields, damage, ignore_absorb_pct),
+            Vec::new(),
+        );
+    }
+    let mut actions = Vec::new();
+    let mut result = RepresentedMeleeAbsorbLikeCpp {
+        absorbed: 0,
+        damage,
+        consumed: Vec::new(),
+    };
+    let ignore = represented_melee_ignored_absorb_amount_like_cpp(damage, ignore_absorb_pct);
+    let mut ordered: Vec<&crate::aura_effects::RepresentedAbsorbShieldLikeCpp> =
+        shields.iter().collect();
+    ordered.sort_by_key(|shield| represented_absorb_priority_like_cpp(shield));
+    let mut remaining_damage = damage;
+    for shield in ordered {
+        if remaining_damage == 0 {
+            break;
+        }
+        let absorbable = if shield.cannot_be_ignored {
+            remaining_damage
+        } else {
+            remaining_damage.saturating_sub(ignore)
+        };
+        let split_out = run_snapshot_aura_absorb_hook_like_cpp(
+            script_store,
+            Hk::OnEffectSplit,
+            shield.spell_id,
+            shield.effect_index,
+            wow_core::ObjectGuid::EMPTY,
+            owner_snapshot.clone(),
+            attacker_snapshot.cloned(),
+            absorbable,
+            shield.amount,
+        );
+        actions.extend(split_out.actions);
+        let after_split = absorbable.saturating_sub(split_out.split_damage);
+        if split_out.split_damage > 0 {
+            remaining_damage = remaining_damage.saturating_sub(split_out.split_damage);
+            result.absorbed = result.absorbed.saturating_add(split_out.split_damage);
+        }
+        let on_abs = run_snapshot_aura_absorb_hook_like_cpp(
+            script_store,
+            Hk::OnEffectAbsorb,
+            shield.spell_id,
+            shield.effect_index,
+            wow_core::ObjectGuid::EMPTY,
+            owner_snapshot.clone(),
+            attacker_snapshot.cloned(),
+            after_split,
+            shield.amount,
+        );
+        actions.extend(on_abs.actions);
+        let consumed = if on_abs.absorbed_amount > 0 {
+            on_abs.absorbed_amount.min(i32::MAX as u32) as i32
+        } else {
+            let available = shield.amount.max(0);
+            available.min(i32::try_from(after_split).unwrap_or(i32::MAX))
+        };
+        if consumed > 0 {
+            remaining_damage = remaining_damage.saturating_sub(consumed as u32);
+            result.absorbed = result.absorbed.saturating_add(consumed as u32);
+            let after_abs = run_snapshot_aura_absorb_hook_like_cpp(
+                script_store,
+                Hk::AfterEffectAbsorb,
+                shield.spell_id,
+                shield.effect_index,
+                wow_core::ObjectGuid::EMPTY,
+                owner_snapshot.clone(),
+                attacker_snapshot.cloned(),
+                consumed as u32,
+                shield.amount,
+            );
+            actions.extend(after_abs.actions);
+        }
+        if remaining_damage > 0
+            && owner_snapshot.health > 0
+            && u64::from(remaining_damage) >= owner_snapshot.health
+        {
+            let overkill = run_snapshot_aura_absorb_hook_like_cpp(
+                script_store,
+                Hk::OnEffectAbsorbOverkill,
+                shield.spell_id,
+                shield.effect_index,
+                wow_core::ObjectGuid::EMPTY,
+                owner_snapshot.clone(),
+                attacker_snapshot.cloned(),
+                remaining_damage,
+                shield.amount,
+            );
+            actions.extend(overkill.actions);
+            if overkill.absorbed_amount > 0 {
+                let extra = overkill.absorbed_amount.min(remaining_damage);
+                remaining_damage -= extra;
+                result.absorbed = result.absorbed.saturating_add(extra);
+            }
+        }
+        let remaining = if shield.amount >= 0 {
+            shield.amount.saturating_sub(consumed)
+        } else {
+            shield.amount
+        };
+        result.consumed.push(RepresentedAbsorbConsumptionLikeCpp {
+            slot: shield.slot,
+            effect_index: shield.effect_index,
+            consumed,
+            remaining,
+            removed: shield.amount >= 0 && remaining <= 0,
+        });
+    }
+    result.damage = remaining_damage;
+    (result, actions)
+}
+
 /// One mana shield's depletion, applied by the canonical aura owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RepresentedManaShieldConsumptionLikeCpp {

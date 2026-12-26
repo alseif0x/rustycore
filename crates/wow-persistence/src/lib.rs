@@ -349,9 +349,10 @@ pub use spell::{
     SpellAreaPersistenceRowLikeCpp, SpellGroupPersistenceRowLikeCpp,
     SpellGroupStackRulePersistenceRowLikeCpp, SpellLinkedPersistenceRowLikeCpp,
     SpellPetAuraPersistenceRowLikeCpp, SpellProcPersistenceRowLikeCpp,
-    SpellRequiredPersistenceRowLikeCpp, SpellTargetPositionPersistenceRowLikeCpp,
-    SpellThreatPersistenceRowLikeCpp, SpellTotemModelPersistenceRowLikeCpp,
-    SpellWorldCatalogLoadOutcomeLikeCpp, SpellWorldCatalogPersistencePortLikeCpp,
+    SpellRequiredPersistenceRowLikeCpp, SpellScriptNamePersistenceRowLikeCpp,
+    SpellTargetPositionPersistenceRowLikeCpp, SpellThreatPersistenceRowLikeCpp,
+    SpellTotemModelPersistenceRowLikeCpp, SpellWorldCatalogLoadOutcomeLikeCpp,
+    SpellWorldCatalogPersistencePortLikeCpp,
 };
 pub use spell::{
     SpellAuraOptionsHotfixRow, SpellAuraRestrictionsHotfixRowLikeCpp,

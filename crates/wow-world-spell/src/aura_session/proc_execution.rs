@@ -90,111 +90,233 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
     };
 
     // Execute every planned proc effect strictly outside any map/entity lock!
+    let script_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
     for item in planned {
         if !item.burn_charge_without_effects {
             summary.triggered_auras += 1;
-            for eff in &item.effects {
-                match eff.aura_type {
-                    aura_types::SPELL_AURA_PROC_TRIGGER_SPELL
-                    | aura_types::SPELL_AURA_DUMMY
-                    | aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE => {
-                        if eff.trigger_spell_id <= 0 {
-                            continue;
-                        }
-                        let spell_exists = host
-                            .hub_ref()
-                            .catalogs
-                            .spell_store()
-                            .is_some_and(|store| store.get(eff.trigger_spell_id).is_some());
-                        if !spell_exists {
-                            tracing::error!(
-                                aura_spell_id = item.aura_spell_id,
-                                trigger_spell_id = eff.trigger_spell_id,
-                                "AuraEffect::HandleProcTriggerSpellAuraProc: triggered spell missing from SpellStore"
-                            );
-                            continue;
-                        }
-                        let mut metadata = SpellCastMetadata::default();
-                        metadata.caster_guid_override = Some(item.owner_guid);
-                        metadata.trigger_cast_flags_like_cpp = TRIGGERED_FULL_MASK_LIKE_CPP;
-                        metadata.triggering_aura_spell_id_like_cpp = Some(item.aura_spell_id);
-                        metadata.proc_chain_length_like_cpp = next_chain_length;
-                        if eff.aura_type == aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE {
-                            metadata.triggered_effect_base_points_override_like_cpp =
-                                Some(eff.base_amount);
-                        }
-                        let (cast_id, visual) =
-                            proc_cast_id_and_visual_like_cpp(host, eff.trigger_spell_id);
-                        let cast_res = Box::pin(
-                            crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
-                                host,
-                                item_guid_generator,
-                                creature_spawn_catalogs,
-                                eff.trigger_spell_id,
-                                item.proc_target_guid,
-                                cast_id,
-                                visual,
-                                SpellTargetData::default(),
-                                metadata,
-                            ),
+            let on_proc = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                host.core(),
+                script_store.as_deref(),
+                crate::spell_scripts::AuraHookKindLikeCpp::OnProc,
+                item.aura_spell_id,
+                0,
+                item.aura_caster_guid,
+                item.owner_guid,
+                item.proc_target_guid,
+                item.proc_spell_id,
+                item.proc_damage,
+                item.proc_heal,
+                item.proc_hit_mask,
+                item.proc_type_mask,
+                item.remain_charges,
+                item.stack_amount,
+            );
+            if !on_proc.actions.is_empty() {
+                let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    on_proc.actions,
+                    next_chain_length,
+                )
+                .await;
+            }
+            if !on_proc.prevent_default_action {
+                for eff in &item.effects {
+                    let on_eff = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                        host.core(),
+                        script_store.as_deref(),
+                        crate::spell_scripts::AuraHookKindLikeCpp::OnEffectProc,
+                        item.aura_spell_id,
+                        eff.effect_index,
+                        item.aura_caster_guid,
+                        item.owner_guid,
+                        item.proc_target_guid,
+                        item.proc_spell_id,
+                        item.proc_damage,
+                        item.proc_heal,
+                        item.proc_hit_mask,
+                        item.proc_type_mask,
+                        item.remain_charges,
+                        item.stack_amount,
+                    );
+                    if !on_eff.actions.is_empty() {
+                        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                            host,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                            on_eff.actions,
+                            next_chain_length,
                         )
                         .await;
-                        if cast_res.is_ok() {
-                            summary.triggered_spells.push(eff.trigger_spell_id);
-                        }
                     }
-                    aura_types::SPELL_AURA_PROC_TRIGGER_DAMAGE => {
-                        if let Ok(damage) = u32::try_from(eff.base_amount)
-                            && damage > 0
-                            && !item.proc_target_guid.is_empty()
-                        {
-                            let (cast_id, visual) =
-                                proc_cast_id_and_visual_like_cpp(host, item.aura_spell_id);
-                            if host
-                                .apply_damage_from_caster_like_cpp(
-                                    item_guid_generator,
-                                    Some(item.aura_spell_id),
-                                    item.owner_guid,
-                                    item.proc_target_guid,
-                                    damage,
-                                    cast_id,
-                                    visual.spell_visual_id,
+                    if !on_eff.prevent_default_action {
+                        match eff.aura_type {
+                            aura_types::SPELL_AURA_PROC_TRIGGER_SPELL
+                            | aura_types::SPELL_AURA_DUMMY
+                            | aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE => {
+                                if eff.trigger_spell_id <= 0 {
+                                    continue;
+                                }
+                                let spell_exists = host
+                                    .hub_ref()
+                                    .catalogs
+                                    .spell_store()
+                                    .is_some_and(|store| store.get(eff.trigger_spell_id).is_some());
+                                if !spell_exists {
+                                    tracing::error!(
+                                        aura_spell_id = item.aura_spell_id,
+                                        trigger_spell_id = eff.trigger_spell_id,
+                                        "AuraEffect::HandleProcTriggerSpellAuraProc: triggered spell missing from SpellStore"
+                                    );
+                                    continue;
+                                }
+                                let mut metadata = SpellCastMetadata::default();
+                                metadata.caster_guid_override = Some(item.owner_guid);
+                                metadata.trigger_cast_flags_like_cpp = TRIGGERED_FULL_MASK_LIKE_CPP;
+                                metadata.triggering_aura_spell_id_like_cpp = Some(item.aura_spell_id);
+                                metadata.proc_chain_length_like_cpp = next_chain_length;
+                                if eff.aura_type
+                                    == aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE
+                                {
+                                    metadata.triggered_effect_base_points_override_like_cpp =
+                                        Some(eff.base_amount);
+                                }
+                                let (cast_id, visual) =
+                                    proc_cast_id_and_visual_like_cpp(host, eff.trigger_spell_id);
+                                let cast_res = Box::pin(
+                                    crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+                                        host,
+                                        item_guid_generator,
+                                        creature_spawn_catalogs,
+                                        eff.trigger_spell_id,
+                                        item.proc_target_guid,
+                                        cast_id,
+                                        visual,
+                                        SpellTargetData::default(),
+                                        metadata,
+                                    ),
                                 )
-                                .await
-                                .is_ok()
-                            {
-                                summary.triggered_damage_effects += 1;
+                                .await;
+                                if cast_res.is_ok() {
+                                    summary.triggered_spells.push(eff.trigger_spell_id);
+                                }
                             }
+                            aura_types::SPELL_AURA_PROC_TRIGGER_DAMAGE => {
+                                if let Ok(damage) = u32::try_from(eff.base_amount)
+                                    && damage > 0
+                                    && !item.proc_target_guid.is_empty()
+                                {
+                                    let (cast_id, visual) = proc_cast_id_and_visual_like_cpp(
+                                        host,
+                                        item.aura_spell_id,
+                                    );
+                                    if host
+                                        .apply_damage_from_caster_like_cpp(
+                                            item_guid_generator,
+                                            Some(item.aura_spell_id),
+                                            item.owner_guid,
+                                            item.proc_target_guid,
+                                            damage,
+                                            cast_id,
+                                            visual.spell_visual_id,
+                                        )
+                                        .await
+                                        .is_ok()
+                                    {
+                                        summary.triggered_damage_effects += 1;
+                                    }
+                                }
+                            }
+                            t if is_breakable_cc_aura_type(t) => {
+                                if item.owner_is_player {
+                                    if host.remove_aura(item.slot).is_ok() {
+                                        crate::sync_player_cc_unit_flags_like_cpp(host);
+                                        summary.broken_cc_slots.push(item.slot);
+                                    }
+                                } else {
+                                    let removed = host
+                                        .core_mut()
+                                        .mutate_canonical_creature_by_guid_like_cpp(
+                                            item.owner_guid,
+                                            |creature| {
+                                                creature
+                                                    .unit_mut()
+                                                    .subsystems_mut()
+                                                    .auras
+                                                    .remove_runtime_application_like_cpp(item.slot)
+                                                    .is_some()
+                                            },
+                                        )
+                                        .unwrap_or(false);
+                                    if removed {
+                                        summary.broken_cc_slots.push(item.slot);
+                                    }
+                                }
+                            }
+                            _ => {}
                         }
                     }
-                    t if is_breakable_cc_aura_type(t) => {
-                        if item.owner_is_player {
-                            if host.remove_aura(item.slot).is_ok() {
-                                crate::sync_player_cc_unit_flags_like_cpp(host);
-                                summary.broken_cc_slots.push(item.slot);
-                            }
-                        } else {
-                            let removed = host
-                                .core_mut()
-                                .mutate_canonical_creature_by_guid_like_cpp(
-                                    item.owner_guid,
-                                    |creature| {
-                                        creature
-                                            .unit_mut()
-                                            .subsystems_mut()
-                                            .auras
-                                            .remove_runtime_application_like_cpp(item.slot)
-                                            .is_some()
-                                    },
-                                )
-                                .unwrap_or(false);
-                            if removed {
-                                summary.broken_cc_slots.push(item.slot);
-                            }
-                        }
+                    let after_eff = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                        host.core(),
+                        script_store.as_deref(),
+                        crate::spell_scripts::AuraHookKindLikeCpp::AfterEffectProc,
+                        item.aura_spell_id,
+                        eff.effect_index,
+                        item.aura_caster_guid,
+                        item.owner_guid,
+                        item.proc_target_guid,
+                        item.proc_spell_id,
+                        item.proc_damage,
+                        item.proc_heal,
+                        item.proc_hit_mask,
+                        item.proc_type_mask,
+                        item.remain_charges,
+                        item.stack_amount,
+                    );
+                    if !after_eff.actions.is_empty() {
+                        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                            host,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                            after_eff.actions,
+                            next_chain_length,
+                        )
+                        .await;
                     }
-                    _ => {}
                 }
+            }
+            let after_proc = crate::spell_scripts::run_session_aura_proc_hook_like_cpp(
+                host.core(),
+                script_store.as_deref(),
+                crate::spell_scripts::AuraHookKindLikeCpp::AfterProc,
+                item.aura_spell_id,
+                0,
+                item.aura_caster_guid,
+                item.owner_guid,
+                item.proc_target_guid,
+                item.proc_spell_id,
+                item.proc_damage,
+                item.proc_heal,
+                item.proc_hit_mask,
+                item.proc_type_mask,
+                item.remain_charges,
+                item.stack_amount,
+            );
+            if !after_proc.actions.is_empty() {
+                let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    after_proc.actions,
+                    next_chain_length,
+                )
+                .await;
             }
         }
 

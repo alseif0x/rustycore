@@ -46,6 +46,46 @@ impl AuraRemovalCxLikeCpp<'_> {
         }
         let no_reagent_mask = self.no_reagent_mask_after_aura_remove_like_cpp(slot)?;
         let prepared_ghost_wisp = self.prepare_ghost_wisp_removal(slot)?;
+        if let (Some(script_store), Some(aura)) =
+            (self.spell_script_names_store, removal_target.as_ref())
+            && u32::try_from(aura.spell_id).is_ok_and(|sid| {
+                wow_world_spell::spell_scripts::has_aura_hook_like_cpp(
+                    Some(script_store),
+                    sid,
+                    wow_world_spell::spell_scripts::AuraHookKindLikeCpp::OnEffectRemove,
+                )
+            })
+        {
+            let core = self.mount.core_like_cpp();
+            let owner_guid = core.player_guid().unwrap_or(wow_core::ObjectGuid::EMPTY);
+            for eff_idx in 0u8..32 {
+                if (aura.effect_mask & (1u32 << eff_idx)) == 0 {
+                    continue;
+                }
+                let amt = aura
+                    .represented_effect_amounts
+                    .iter()
+                    .find(|r| r.effect_index == eff_idx)
+                    .map_or(aura.represented_amount, |r| r.amount);
+                let out = wow_world_spell::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+                    core,
+                    Some(script_store),
+                    wow_world_spell::spell_scripts::AuraHookKindLikeCpp::OnEffectRemove,
+                    aura.spell_id,
+                    eff_idx,
+                    aura.caster_guid,
+                    owner_guid,
+                    amt,
+                    aura.stack_count,
+                    0,
+                    None,
+                );
+                wow_world_spell::spell_scripts::queue_deferred_script_actions_like_cpp(
+                    owner_guid,
+                    out.actions,
+                );
+            }
+        }
         let removed = super::initial::remove_initial_phase_like_cpp(
             self.spell,
             &mut self.player,
@@ -156,6 +196,56 @@ impl AuraRemovalCxLikeCpp<'_> {
             false,
         );
         self.sync_vital_trigger_watches_phase_like_cpp();
+        {
+            let core = self.mount.core_like_cpp();
+            let owner_guid = core.player_guid().unwrap_or(wow_core::ObjectGuid::EMPTY);
+            if let Some(script_store) = self.spell_script_names_store
+                && u32::try_from(removed.aura.spell_id).is_ok_and(|sid| {
+                    wow_world_spell::spell_scripts::has_aura_hook_like_cpp(
+                        Some(script_store),
+                        sid,
+                        wow_world_spell::spell_scripts::AuraHookKindLikeCpp::AfterEffectRemove,
+                    )
+                })
+            {
+                for eff_idx in 0u8..32 {
+                    if (removed.aura.effect_mask & (1u32 << eff_idx)) == 0 {
+                        continue;
+                    }
+                    let amt = removed
+                        .aura
+                        .represented_effect_amounts
+                        .iter()
+                        .find(|r| r.effect_index == eff_idx)
+                        .map_or(removed.aura.represented_amount, |r| r.amount);
+                    let out =
+                        wow_world_spell::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+                            core,
+                            Some(script_store),
+                            wow_world_spell::spell_scripts::AuraHookKindLikeCpp::AfterEffectRemove,
+                            removed.aura.spell_id,
+                            eff_idx,
+                            removed.aura.caster_guid,
+                            owner_guid,
+                            amt,
+                            removed.aura.stack_count,
+                            0,
+                            None,
+                        );
+                    wow_world_spell::spell_scripts::queue_deferred_script_actions_like_cpp(
+                        owner_guid,
+                        out.actions,
+                    );
+                }
+            }
+            if let Ok(sid) = u32::try_from(removed.aura.spell_id) {
+                wow_world_spell::spell_scripts::cleanup_aura_state_like_cpp(
+                    owner_guid,
+                    sid,
+                    removed.aura.caster_guid,
+                );
+            }
+        }
         if removed.aura.spell_id == wow_world_core::session::SPELL_PVP_RULES_ENABLED_LIKE_CPP {
             let _ = self.item_scaling_phase_like_cpp();
         }

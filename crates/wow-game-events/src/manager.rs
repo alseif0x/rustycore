@@ -906,4 +906,15 @@ impl GameEventMgrLikeCpp {
         self.game_event_npc_flags
             .game_event_npc_flag_mask_like_cpp(spawn_id, &active_ids)
     }
+
+    /// Snapshot of all active `game_event_npcflag` masks keyed by `SpawnId`.
+    #[must_use]
+    pub fn active_npc_flags_map_like_cpp(&self) -> std::collections::HashMap<SpawnId, u64> {
+        let active_ids = self
+            .game_event_active_set
+            .active_event_ids_like_cpp()
+            .collect::<Vec<_>>();
+        self.game_event_npc_flags
+            .active_npc_flag_masks_map_like_cpp(&active_ids)
+    }
 }

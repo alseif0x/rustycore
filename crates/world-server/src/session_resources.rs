@@ -123,21 +123,17 @@ impl SessionInventoryCapabilitiesLikeCpp {
         session.set_item_store(Arc::clone(&self.item_store));
         session.set_item_child_equipment_store(Arc::clone(&self.item_child_equipment_store));
         session.set_item_appearance_store(Arc::clone(&self.item_appearance_store));
-        session
-            .set_item_modified_appearance_store(Arc::clone(&self.item_modified_appearance_store));
+        session.set_item_modified_appearance_store(Arc::clone(&self.item_modified_appearance_store));
         session.set_item_search_name_store(Arc::clone(&self.item_search_name_store));
         session.set_trinity_string_store(Arc::clone(&self.trinity_string_store));
         session.set_heirloom_store(Arc::clone(&self.heirloom_store));
         session.set_toy_store(Arc::clone(&self.toy_store));
         session.set_combat_ratings_game_table(Arc::clone(&self.combat_ratings_game_table));
         session.set_regen_game_tables(Arc::clone(&self.regen_game_tables));
-        session
-            .set_shield_block_regular_game_table(Arc::clone(&self.shield_block_regular_game_table));
+        session.set_shield_block_regular_game_table(Arc::clone(&self.shield_block_regular_game_table));
         session.set_transmog_set_item_store(Arc::clone(&self.transmog_set_item_store));
         session.set_item_limit_category_store(Arc::clone(&self.item_limit_category_store));
-        session.set_item_limit_category_condition_store(Arc::clone(
-            &self.item_limit_category_condition_store,
-        ));
+        session.set_item_limit_category_condition_store(Arc::clone(&self.item_limit_category_condition_store));
         session.set_player_stats(Arc::clone(&self.player_stats));
         session.set_item_bonus_db2_store(Arc::clone(&self.item_bonus_db2_store));
         session.set_pvp_item_store(Arc::clone(&self.pvp_item_store));
@@ -151,9 +147,7 @@ impl SessionInventoryCapabilitiesLikeCpp {
         session.set_item_random_properties_store(Arc::clone(&self.item_random_properties_store));
         session.set_item_spec_override_store(Arc::clone(&self.item_spec_override_store));
         session.set_rand_prop_points_store(Arc::clone(&self.rand_prop_points_store));
-        session.set_item_random_enchantment_template_store(Arc::clone(
-            &self.item_random_enchantment_template_store,
-        ));
+        session.set_item_random_enchantment_template_store(Arc::clone(&self.item_random_enchantment_template_store));
         session.set_loot_stores(Arc::clone(&self.loot_stores));
     }
 }
@@ -237,6 +231,7 @@ pub(super) struct SessionSpellCatalogCapabilitiesLikeCpp {
     pub(super) spell_linked_store: Arc<wow_data::SpellLinkedStoreLikeCpp>,
     pub(super) spell_pet_aura_store: Arc<wow_data::SpellPetAuraStoreLikeCpp>,
     pub(super) spell_area_store: Arc<wow_data::SpellAreaStoreLikeCpp>,
+    pub(super) spell_script_names_store: Arc<wow_data::SpellScriptNamesStoreLikeCpp>,
     pub(super) spell_custom_attribute_store: Arc<wow_data::SpellCustomAttributeStoreLikeCpp>,
     pub(super) spell_learn_skill_store: Arc<wow_data::SpellLearnSkillStoreLikeCpp>,
     pub(super) spell_learn_spell_store: Arc<wow_data::SpellLearnSpellStoreLikeCpp>,
@@ -425,9 +420,7 @@ pub(super) struct SessionRealmCapabilitiesLikeCpp {
 impl SessionCoreCapabilitiesLikeCpp {
     /// Installs the required process capabilities as one composition-root operation.
     pub(super) fn install_into_session_like_cpp(&self, session: &mut WorldSession) {
-        session.set_gameobject_template_lifecycle_store(Arc::clone(
-            &self.gameobject_template_lifecycle_store,
-        ));
+        session.set_gameobject_template_lifecycle_store(Arc::clone(&self.gameobject_template_lifecycle_store));
         session.set_required_persistence_capabilities_like_cpp(self.persistence.clone());
         session.set_instance_lock_mgr(Arc::clone(&self.instance_lock_mgr));
         session.set_trainer_store_like_cpp(Arc::clone(&self.trainer_store));
@@ -439,23 +432,17 @@ impl SessionPlayerCatalogCapabilitiesLikeCpp {
     pub(super) fn install_into_session_like_cpp(&self, session: &mut WorldSession) {
         session.set_condition_store(Arc::clone(&self.condition_store));
         session.set_player_condition_store(Arc::clone(&self.player_condition_store));
-        wow_world::session::install_condition_presence_catalog(
-            session,
-            Arc::clone(&self.condition_presence_catalog),
-        );
+        wow_world::session::install_condition_presence_catalog(session, Arc::clone(&self.condition_presence_catalog));
         session.set_content_tuning_store(Arc::clone(&self.content_tuning_store));
         session.set_curve_store(Arc::clone(&self.curve_store));
         session.set_curve_point_store(Arc::clone(&self.curve_point_store));
-        session
-            .set_scaling_stat_distribution_store(Arc::clone(&self.scaling_stat_distribution_store));
+        session.set_scaling_stat_distribution_store(Arc::clone(&self.scaling_stat_distribution_store));
         session.set_scaling_stat_values_store(Arc::clone(&self.scaling_stat_values_store));
         session.set_disable_mgr(Arc::clone(&self.disable_mgr));
         session.set_difficulty_store(Arc::clone(&self.difficulty_store));
         session.set_lock_store(Arc::clone(&self.lock_store));
         session.set_spell_item_enchantment_store(Arc::clone(&self.spell_item_enchantment_store));
-        session.set_spell_item_enchantment_condition_store(Arc::clone(
-            &self.spell_item_enchantment_condition_store,
-        ));
+        session.set_spell_item_enchantment_condition_store(Arc::clone(&self.spell_item_enchantment_condition_store));
         session.set_gem_properties_store(Arc::clone(&self.gem_properties_store));
         session.set_skill_store(Arc::clone(&self.skill_store));
         session.set_trait_definition_store(Arc::clone(&self.trait_definition_store));
@@ -468,9 +455,7 @@ impl SessionPlayerCatalogCapabilitiesLikeCpp {
         session.set_chr_classes_store(Arc::clone(&self.chr_classes_store));
         session.set_shapeshift_display_links_absent(self.shapeshift_display_links_absent);
         session.set_power_type_store(Arc::clone(&self.power_type_store));
-        session.set_character_creation_catalogs_like_cpp(Arc::clone(
-            &self.character_creation_catalogs,
-        ));
+        session.set_character_creation_catalogs_like_cpp(Arc::clone(&self.character_creation_catalogs));
     }
 }
 
@@ -478,10 +463,7 @@ impl SessionSpellCatalogCapabilitiesLikeCpp {
     /// Installs this complete capability group after bootstrap construction.
     pub(super) fn install_into_session_like_cpp(&self, session: &mut WorldSession) {
         session.set_spell_store(Arc::clone(&self.spell_store));
-        wow_world::session::install_serverside_spell_catalog(
-            session,
-            Arc::clone(&self.serverside_spell_store),
-        );
+        wow_world::session::install_serverside_spell_catalog(session, Arc::clone(&self.serverside_spell_store));
         session.set_spell_acquisition_catalog(Arc::clone(&self.spell_acquisition_catalog));
         session.set_spell_acquisition_static_authority_like_cpp(
             self.spell_acquisition_safe_cast_spell_ids.iter().copied(),
@@ -501,8 +483,7 @@ impl SessionSpellCatalogCapabilitiesLikeCpp {
         session.set_npc_spell_click_store(Arc::clone(&self.npc_spell_click_store));
         session.set_spell_aura_options_store(Arc::clone(&self.spell_aura_options_store));
         session.set_spell_aura_restrictions_store(Arc::clone(&self.spell_aura_restrictions_store));
-        session
-            .set_spell_target_restrictions_store(Arc::clone(&self.spell_target_restrictions_store));
+        session.set_spell_target_restrictions_store(Arc::clone(&self.spell_target_restrictions_store));
         session.set_spell_equipped_items_store(Arc::clone(&self.spell_equipped_items_store));
         session.set_spell_misc_store(Arc::clone(&self.spell_misc_store));
         session.set_spell_group_store(Arc::clone(&self.spell_group_store));
@@ -510,6 +491,7 @@ impl SessionSpellCatalogCapabilitiesLikeCpp {
         session.set_spell_linked_store(Arc::clone(&self.spell_linked_store));
         session.set_spell_pet_aura_store(Arc::clone(&self.spell_pet_aura_store));
         session.set_spell_area_store(Arc::clone(&self.spell_area_store));
+        wow_world::install_spell_script_names_store_like_cpp(session, Arc::clone(&self.spell_script_names_store));
         session.set_spell_custom_attribute_store(Arc::clone(&self.spell_custom_attribute_store));
         session.set_spell_learn_skill_store(Arc::clone(&self.spell_learn_skill_store));
         session.set_spell_learn_spell_store(Arc::clone(&self.spell_learn_spell_store));
@@ -537,19 +519,13 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_world_safe_loc_store_like_cpp(Arc::clone(&self.world_safe_loc_store));
         session.set_graveyard_store(Arc::clone(&self.graveyards));
         session.set_map_difficulty_store(Arc::clone(&self.map_difficulty_store));
-        session.set_map_difficulty_x_condition_store(Arc::clone(
-            &self.map_difficulty_x_condition_store,
-        ));
+        session.set_map_difficulty_x_condition_store(Arc::clone(&self.map_difficulty_x_condition_store));
         session.set_access_requirement_store(Arc::clone(&self.access_requirement_store));
         session.set_lfg_dungeons_store(Arc::clone(&self.lfg_dungeons_store));
-        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(
-            &self.creature_template_lifecycle_store,
-        ));
+        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(&self.creature_template_lifecycle_store));
         session.set_creature_template_mount_store(Arc::clone(&self.creature_template_mount_store));
         session.set_creature_display_info_store(Arc::clone(&self.creature_display_info_store));
-        session.set_creature_display_info_extra_store(Arc::clone(
-            &self.creature_display_info_extra_store,
-        ));
+        session.set_creature_display_info_extra_store(Arc::clone(&self.creature_display_info_extra_store));
         session.set_gameobject_display_info_store(Arc::clone(&self.gameobject_display_info_store));
         session.set_creature_model_info_store(Arc::clone(&self.creature_model_info_store));
         session.set_creature_model_data_store(Arc::clone(&self.creature_model_data_store));

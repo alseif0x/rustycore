@@ -541,7 +541,22 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                     base_period,
                     &attrs,
                 );
-                if period_ms > 0 {
+                let (is_periodic, period_ms) =
+                    crate::spell_scripts::run_session_aura_calc_periodic_hook_like_cpp(
+                        host.core(),
+                        host.hub_ref()
+                            .catalogs
+                            .spell_catalogs
+                            .spell_script_names_store_like_cpp()
+                            .map(AsRef::as_ref),
+                        a.spell_id,
+                        eff.effect_index.min(u32::from(u8::MAX)) as u8,
+                        a.caster_guid,
+                        player_guid,
+                        period_ms > 0,
+                        period_ms,
+                    );
+                if is_periodic && period_ms > 0 {
                     let bonus_coeff = spell_store.effect_bonus_coefficient_like_cpp(
                         a.spell_id,
                         a.difficulty_id,
@@ -670,12 +685,27 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
                     base_period,
                     &attrs,
                 );
+                let (is_periodic, period_ms) =
+                    crate::spell_scripts::run_session_aura_calc_periodic_hook_like_cpp(
+                        host.core(),
+                        host.hub_ref()
+                            .catalogs
+                            .spell_catalogs
+                            .spell_script_names_store_like_cpp()
+                            .map(AsRef::as_ref),
+                        tracked.spell_id,
+                        eff.effect_index.min(u32::from(u8::MAX)) as u8,
+                        tracked.caster_guid,
+                        tracked.target_guid,
+                        period_ms > 0,
+                        period_ms,
+                    );
                 let bonus_coeff = spell_store.effect_bonus_coefficient_like_cpp(
                     tracked.spell_id,
                     difficulty_id,
                     eff.effect_index,
                 );
-                (period_ms > 0).then_some((eff, period_ms, bonus_coeff))
+                (is_periodic && period_ms > 0).then_some((eff, period_ms, bonus_coeff))
             })
             .collect();
         if planned_effects.is_empty() {
@@ -764,6 +794,14 @@ pub async fn tick_periodic_auras_collecting_kills_like_cpp<H: SpellExecutionHost
     // recorded `SetHealth`/`SetPower` threshold crossings strictly outside any lock.
     let _ = super::drain_and_execute_aura_trigger_spells_like_cpp(
         host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
+    let _ = crate::spell_scripts::drain_and_execute_delayed_script_events_for_host_like_cpp(
+        host,
+        player_guid,
+        diff_ms,
         item_guid_generator,
         creature_spawn_catalogs,
     )

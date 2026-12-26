@@ -36,6 +36,7 @@ fn context(
         target_guid,
         selected_aura_constructor,
         spell_has_no_unrepresented_runtime_hooks: false,
+        has_registered_spell_script: false,
     }
 }
 

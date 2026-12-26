@@ -173,6 +173,69 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
     kills: &mut Vec<PeriodicCreatureKillLikeCpp>,
 ) {
     let difficulty = host.core().current_map_difficulty_id_like_cpp();
+    let script_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    let mut tick_owned = tick.clone();
+    if let Some(store) = script_store.as_deref() {
+        let eff_idx_u8 = tick.effect_index.min(u32::from(u8::MAX)) as u8;
+        let update_out = crate::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+            host.core(),
+            Some(store),
+            crate::spell_scripts::AuraHookKindLikeCpp::OnEffectUpdatePeriodic,
+            tick.spell_id,
+            eff_idx_u8,
+            tick.caster_guid,
+            tick.target_guid,
+            tick_owned.base_amount,
+            tick.stack_count,
+            0,
+            None,
+        );
+        tick_owned.base_amount = update_out.amount;
+        let periodic_out = crate::spell_scripts::run_session_aura_lifecycle_hook_like_cpp(
+            host.core(),
+            Some(store),
+            crate::spell_scripts::AuraHookKindLikeCpp::OnEffectPeriodic,
+            tick.spell_id,
+            eff_idx_u8,
+            tick.caster_guid,
+            tick.target_guid,
+            tick_owned.base_amount,
+            tick.stack_count,
+            0,
+            None,
+        );
+        tick_owned.base_amount =
+            crate::spell_scripts::run_session_aura_calc_damage_and_healing_hook_like_cpp(
+                host.core(),
+                Some(store),
+                tick.spell_id,
+                eff_idx_u8,
+                tick.caster_guid,
+                tick.target_guid,
+                periodic_out.amount,
+            );
+        let mut actions = update_out.actions;
+        actions.extend(periodic_out.actions);
+        if !actions.is_empty() {
+            let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                actions,
+                1,
+            )
+            .await;
+        }
+        if periodic_out.prevent_default_action {
+            return;
+        }
+    }
+    let tick = &tick_owned;
     let spell_store = host.hub_ref().catalogs.spell_store().cloned();
     let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
     let attrs = spell_store

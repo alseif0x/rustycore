@@ -373,6 +373,22 @@ impl GameEventNpcFlagsLikeCpp {
         }
         mask
     }
+
+    pub fn active_npc_flag_masks_map_like_cpp(
+        &self,
+        active_event_ids: &[u16],
+    ) -> std::collections::HashMap<SpawnId, u64> {
+        let mut masks = std::collections::HashMap::new();
+        for event_id in active_event_ids {
+            let Some(records) = self.records_like_cpp(*event_id) else {
+                continue;
+            };
+            for record in records {
+                *masks.entry(record.spawn_id).or_insert(0) |= record.npcflag;
+            }
+        }
+        masks
+    }
 }
 
 /// C++ `GameEventMgr.h` `QuestRelation(id, quest)` metadata for GameEvent quest givers.

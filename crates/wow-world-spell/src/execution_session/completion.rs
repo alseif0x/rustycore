@@ -90,6 +90,110 @@ pub(super) fn complete_spell_execution_like_cpp<H: SpellExecutionHostLikeCpp>(
     Ok(())
 }
 
+/// Execute a single `SpellScript` lifecycle hook and flush emitted actions outside map locks.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn run_spell_script_phase_hook_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &wow_world_entities::CreatureSpawnCatalogsLikeCpp,
+    hook: crate::spell_scripts::SpellHookKindLikeCpp,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    recursion_depth: i32,
+    script_state: &mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
+) {
+    let store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
+    let actions = crate::spell_scripts::run_session_spell_lifecycle_hook_like_cpp(
+        host.core(),
+        store.as_deref(),
+        hook,
+        spell_id,
+        caster_guid,
+        target_guid,
+        script_state,
+    );
+    if !actions.is_empty() {
+        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            actions,
+            recursion_depth,
+        )
+        .await;
+    }
+}
+
+/// Run C++ launch-phase hooks (`BeforeCast` -> `OnCast` -> `EffectLaunch`) in exact order.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn run_launch_phase_spell_scripts_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &wow_world_entities::CreatureSpawnCatalogsLikeCpp,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    recursion_depth: i32,
+    script_state: &mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
+) {
+    use crate::spell_scripts::SpellHookKindLikeCpp as Hk;
+    for hook in [Hk::BeforeCast, Hk::OnCast, Hk::EffectLaunch] {
+        run_spell_script_phase_hook_like_cpp(
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            hook,
+            spell_id,
+            caster_guid,
+            target_guid,
+            recursion_depth,
+            script_state,
+        )
+        .await;
+    }
+}
+
+/// Run `AfterCast` and drain any zero-delay deferred script events queued by sync hooks.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn run_after_cast_and_delayed_scripts_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &wow_world_entities::CreatureSpawnCatalogsLikeCpp,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    player_guid: ObjectGuid,
+    recursion_depth: i32,
+    script_state: &mut crate::spell_scripts::SpellCastScriptStateLikeCpp,
+) {
+    run_spell_script_phase_hook_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        crate::spell_scripts::SpellHookKindLikeCpp::AfterCast,
+        spell_id,
+        caster_guid,
+        target_guid,
+        recursion_depth,
+        script_state,
+    )
+    .await;
+    let _ = crate::spell_scripts::drain_and_execute_delayed_script_events_for_host_like_cpp(
+        host,
+        player_guid,
+        0,
+        item_guid_generator,
+        creature_spawn_catalogs,
+    )
+    .await;
+}
+
 pub(super) fn record_player_spell_cooldowns_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     spell_id: i32,
