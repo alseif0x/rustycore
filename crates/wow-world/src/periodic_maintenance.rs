@@ -8,6 +8,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::world_ops_maintenance as wo;
 use rand::Rng as _;
 use tracing::warn;
 use wow_core::GameTime;
@@ -643,6 +644,8 @@ pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
             .as_ref()
             .map_or(5, |cfg| cfg.save_interval_minutes),
     )));
+    let ops_init = wo::WorldOpsMaintenanceScheduleLikeCpp::new_at_like_cpp(now_init.max(0) as u64);
+    let ops_sched = Arc::new(Mutex::new(ops_init));
     Box::new(move |now_unix_secs, online_guids| {
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
@@ -655,6 +658,7 @@ pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
         let schedule = Arc::clone(&schedule);
         let corpse_schedule = Arc::clone(&corpse_schedule);
         let channel_save_schedule = Arc::clone(&channel_save_schedule);
+        let ops_sched = Arc::clone(&ops_sched);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
                 Ok(guard) => *guard,
@@ -808,6 +812,20 @@ pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
                         "Periodic guild achievement flush reported failed guilds; rows kept dirty for retry"
                     );
                 }
+            }
+            let local_ops = ops_sched.lock().ok().map(|g| *g);
+            if let Some(mut local_ops) = local_ops {
+                let ops = wo::run_world_ops_maintenance_step_like_cpp(
+                    wow_world_core::world_ops_runtime::global_world_ops_control_like_cpp(),
+                    &mut local_ops,
+                    wo::build_world_ops_schedule_config_from_env_like_cpp(),
+                    &online_guids,
+                    0,
+                    now_unix_secs.max(0) as u64,
+                )
+                .await;
+                let _ = ops_sched.lock().map(|mut g| *g = local_ops);
+                summary.packets_to_deliver.extend(ops.packets_to_deliver);
             }
             if let Ok(mut guard) = schedule.lock() {
                 *guard = local_schedule;

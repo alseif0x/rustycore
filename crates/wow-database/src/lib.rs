@@ -88,6 +88,7 @@ pub mod transaction;
 pub mod vendor_trade_adapter;
 pub mod void_storage_adapter;
 pub mod world;
+pub mod world_ops_adapter;
 
 // Re-export primary types at crate root for convenience.
 pub use account_moderation_adapter::{
@@ -203,6 +204,14 @@ pub use world::MariaDbWorldAuxiliaryCatalogPersistenceAdapterLikeCpp;
 pub use world::MariaDbWorldObjectCatalogPersistenceAdapterLikeCpp;
 pub use world::MariaDbWorldReferenceCatalogPersistenceAdapterLikeCpp;
 pub use world::MariaDbWorldStateStartupPersistenceAdapterLikeCpp;
+pub use world_ops_adapter::{
+    MariaDbWorldOpsPersistenceAdapterLikeCpp, WorldOpsCharSqlPlanLikeCpp,
+    WorldOpsLoginSqlPlanLikeCpp, WorldOpsSqlBindLikeCpp, format_active_ban_summary_like_cpp,
+    plan_delete_old_character_like_cpp, plan_delete_old_logs_like_cpp,
+    plan_load_autobroadcasts_like_cpp, plan_query_account_mute_history_like_cpp,
+    plan_query_account_pinfo_like_cpp, plan_select_old_characters_like_cpp,
+    plan_update_uptime_players_like_cpp,
+};
 
 /// Type aliases for each database connection.
 pub type LoginDatabase = Database<LoginStatements>;

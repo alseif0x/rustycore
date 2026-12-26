@@ -111,7 +111,20 @@ pub(super) fn handle_gm_fly<H: wow_world_core::session::SessionHubHostLikeCpp>(
 pub(super) fn handle_server_info<H: wow_world_core::session::SessionHubHostLikeCpp>(
     host: &H,
 ) -> String {
+    use wow_world_core::world_ops_runtime::{
+        SHUTDOWN_MASK_RESTART_LIKE_CPP, format_shutdown_time_like_cpp,
+        global_world_ops_control_like_cpp,
+    };
+
     let online_players = online_who_players_from_core_like_cpp(host.core()).len();
+    let ops = global_world_ops_control_like_cpp();
+    let peak_players = ops.record_online_player_count_like_cpp(online_players as u32);
+    let snap = ops.status_snapshot_like_cpp();
+    let now_secs = unix_now().max(0) as u64;
+    let uptime_secs = now_secs
+        .saturating_sub(snap.start_time_unix_secs)
+        .min(u64::from(u32::MAX)) as u32;
+    let uptime_str = format_shutdown_time_like_cpp(uptime_secs);
     let mut active_maps = 0_usize;
     if let Some(mgr) = host.core().canonical_map_manager.as_ref()
         && let Ok(guard) = mgr.lock()
@@ -120,9 +133,26 @@ pub(super) fn handle_server_info<H: wow_world_core::session::SessionHubHostLikeC
             active_maps += 1;
         });
     }
-    format!(
-        "RustyCore WotLK 3.4.3.54261\nConnected players: {online_players}\nActive maps: {active_maps}"
-    )
+    let mut out = format!(
+        "RustyCore WotLK 3.4.3.54261\nConnected players: {online_players} (Peak: {peak_players})\nActive maps: {active_maps}\nServer uptime: {uptime_str}"
+    );
+    if snap.shutdown_timer_secs > 0 {
+        let kind = if (snap.shutdown_mask & SHUTDOWN_MASK_RESTART_LIKE_CPP) != 0 {
+            "Restart"
+        } else {
+            "Shutdown"
+        };
+        let remaining = format_shutdown_time_like_cpp(snap.shutdown_timer_secs);
+        if snap.shutdown_reason.is_empty() {
+            out.push_str(&format!("\n{kind} in: {remaining}"));
+        } else {
+            out.push_str(&format!(
+                "\n{kind} in: {remaining} ({})",
+                snap.shutdown_reason
+            ));
+        }
+    }
+    out
 }
 
 pub(super) fn handle_gps<H: wow_world_core::session::SessionHubHostLikeCpp>(host: &H) -> String {
