@@ -60,6 +60,13 @@ pub async fn load_area_table_store_like_cpp(
             faction_group_mask,
         )
     }));
+    if let Ok(transport_anims) =
+        wow_data::TransportAnimationCatalogLikeCpp::load_from_data_dir(data_dir, locale)
+    {
+        wow_data::TransportAnimationCatalogLikeCpp::install_global_live_store_like_cpp(
+            std::sync::Arc::new(transport_anims),
+        );
+    }
     Ok(store)
 }
 

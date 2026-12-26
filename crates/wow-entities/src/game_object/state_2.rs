@@ -651,6 +651,8 @@ pub struct GameObject {
     pub(super) destructible_building_like_cpp: Option<GameObjectDestructibleBuildingStateLikeCpp>,
     /// Canonical C++ `m_goValue.FishingHole` and `GetCharges()` metadata (Wave P2.220).
     pub(super) extra_lifecycle_like_cpp: GameObjectExtraLifecycleLikeCpp,
+    /// Canonical C++ `GameObjectType::Transport` (`GAMEOBJECT_TYPE_TRANSPORT = 11`, Wave P2.230).
+    pub(super) static_transport_like_cpp: Option<StaticTransportStateLikeCpp>,
 }
 
 pub(super) fn pack_gameobject_local_rotation(rotation: [f32; 4]) -> i64 {

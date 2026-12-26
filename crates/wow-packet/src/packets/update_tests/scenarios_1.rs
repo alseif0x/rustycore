@@ -161,6 +161,8 @@ fn gameobject_create_values_serializes_created_by_guid_like_cpp() {
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
 
     let mut empty_owner_packet = WorldPacket::new_empty();
@@ -200,6 +202,8 @@ fn gameobject_create_values_serializes_level_period_for_transport_like_cpp() {
         level: 0x0011_2233, // distinctive period
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
     let mut pkt = WorldPacket::new_empty();
     data.write_values_create(&mut pkt);
@@ -248,6 +252,8 @@ fn gameobject_create_values_serializes_parent_rotation_like_cpp() {
         level: 0,
         parent_rotation: [0.25, 0.5, 0.75, 0.125],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
     let mut pkt = WorldPacket::new_empty();
     data.write_values_create(&mut pkt);
@@ -294,6 +300,8 @@ fn gameobject_create_values_serializes_flags_and_faction_template_like_cpp() {
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
 
     let mut packet = WorldPacket::new_empty();
@@ -348,6 +356,8 @@ fn gameobject_create_omits_gameobject_payload_without_world_effect_like_cpp() {
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
 
     let mut block = WorldPacket::new_empty();
