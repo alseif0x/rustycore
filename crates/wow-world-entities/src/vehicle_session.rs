@@ -184,6 +184,15 @@ pub fn represented_move_change_vehicle_seats_like_cpp<H: VehicleSessionHostLikeC
         dst_vehicle_exists_with_empty_seat,
     );
 
+    // C++ `VehicleHandler.cpp:92`: `vehicle_base->m_movementInfo = moveChangeVehicleSeats.Status`.
+    let _ = crate::vehicle_accessories::update_vehicle_base_movement_and_relocate_from_core_like_cpp(
+        host.core(),
+        vehicle_base_guid,
+        status.position,
+        status.flags,
+        status.time,
+    );
+
     #[cfg(any(test, feature = "test-fixtures"))]
     if let Some(fixtures) = host.test_fixtures_like_cpp() {
         fixtures

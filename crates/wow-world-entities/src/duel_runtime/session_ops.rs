@@ -137,6 +137,7 @@ pub fn complete_player_duel_from_core_like_cpp(
             let wrapper = crate::charm_possess_runtime::CharmTransitionOutcomeLikeCpp {
                 packets: outcome.packets.clone(),
                 threat_clear_creatures: Vec::new(),
+                ..Default::default()
             };
             deliver_charm_transition_packets_from_core_like_cpp(core, &wrapper);
         }
@@ -355,6 +356,7 @@ pub fn tick_player_duel_from_core_like_cpp(
         let wrapper = crate::charm_possess_runtime::CharmTransitionOutcomeLikeCpp {
             packets,
             threat_clear_creatures: Vec::new(),
+            ..Default::default()
         };
         deliver_charm_transition_packets_from_core_like_cpp(core, &wrapper);
     }

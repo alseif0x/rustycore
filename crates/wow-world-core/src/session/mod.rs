@@ -335,12 +335,16 @@ pub use quest_smart_ai_hook::{
 };
 mod smart_ai_interactive_hook;
 pub use smart_ai_interactive_hook::{
-    GossipHelloSmartAiDispatchHookLikeCpp, GossipSelectSmartAiDispatchHookLikeCpp,
+    BgFlagDropHookLikeCpp, GossipHelloSmartAiDispatchHookLikeCpp,
+    GossipSelectSmartAiDispatchHookLikeCpp, PassengerBoardedSmartAiDispatchHookLikeCpp,
     ReceiveEmoteSmartAiDispatchHookLikeCpp, SmartGossipHookOutcomeLikeCpp,
-    dispatch_gossip_hello_smart_ai_hook_like_cpp, dispatch_gossip_select_smart_ai_hook_like_cpp,
-    dispatch_receive_emote_smart_ai_hook_like_cpp,
+    dispatch_bg_flag_drop_hook_like_cpp, dispatch_gossip_hello_smart_ai_hook_like_cpp,
+    dispatch_gossip_select_smart_ai_hook_like_cpp,
+    dispatch_passenger_boarded_smart_ai_hook_like_cpp,
+    dispatch_receive_emote_smart_ai_hook_like_cpp, register_bg_flag_drop_hook_like_cpp,
     register_gossip_hello_smart_ai_dispatch_hook_like_cpp,
     register_gossip_select_smart_ai_dispatch_hook_like_cpp,
+    register_passenger_boarded_smart_ai_dispatch_hook_like_cpp,
     register_receive_emote_smart_ai_dispatch_hook_like_cpp,
 };
 mod smart_ai_combat_hook;

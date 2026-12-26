@@ -79,6 +79,7 @@ mod taxi_flight;
 mod teleport_session;
 pub mod threat_sync;
 mod travel_handlers;
+pub mod vehicle_accessories;
 mod vehicle_handlers;
 pub mod vehicle_runtime;
 #[cfg(test)]
@@ -389,6 +390,16 @@ pub use summon_cleanup::{
     cleanup_player_totems_and_controlled_from_core_like_cpp,
     cleanup_unit_totems_and_controlled_on_map_like_cpp, remove_all_controlled_on_map_like_cpp,
     unsummon_all_totems_on_map_like_cpp,
+};
+pub use vehicle_accessories::{
+    VehicleAccessoryInstallOutcomeLikeCpp, VehicleResetExecutionOutcomeLikeCpp,
+    apply_vehicle_immunities_on_map_like_cpp, apply_vehicle_parachute_on_exit_like_cpp,
+    despawn_vehicle_accessory_if_minion_on_map_like_cpp,
+    install_all_vehicle_accessories_on_map_like_cpp,
+    install_player_mount_accessories_from_core_like_cpp,
+    relocate_vehicle_passengers_from_core_like_cpp, relocate_vehicle_passengers_on_map_like_cpp,
+    reset_creature_vehicle_on_map_like_cpp, sync_vehicle_npc_flags_on_map_like_cpp,
+    update_vehicle_base_movement_and_relocate_from_core_like_cpp,
 };
 pub use vehicle_runtime::{
     change_vehicle_seat_from_core_like_cpp, change_vehicle_seat_on_map_like_cpp,

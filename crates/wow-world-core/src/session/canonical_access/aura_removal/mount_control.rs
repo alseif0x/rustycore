@@ -245,6 +245,10 @@ impl crate::session::HubMut<'_> {
 }
 
 impl AuraMountControlAccessLikeCpp<'_> {
+    pub fn core_like_cpp(&self) -> &SessionCore {
+        self.core
+    }
+
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn mount_kit_fixture_for_hydration_like_cpp(&self) -> &Option<Vehicle> {
         &*self.fixtures.kit

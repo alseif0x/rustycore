@@ -171,6 +171,9 @@ fn ensure_bg_match_mut(
     instance_id: u32,
     now_secs: i64,
 ) -> &mut BgMatchStateLikeCpp {
+    wow_world_core::session::register_bg_flag_drop_hook_like_cpp(
+        drop_bg_flags_for_player_from_core_like_cpp,
+    );
     matches
         .entry((map_id, instance_id))
         .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now_secs))

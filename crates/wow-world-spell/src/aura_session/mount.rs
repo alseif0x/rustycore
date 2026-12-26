@@ -81,6 +81,15 @@ pub fn apply_represented_mounted_aura_like_cpp<H: AuraHostLikeCpp>(
         .hub_mut()
         .create_player_mount_vehicle_kit_like_cpp(vehicle_id, creature_entry)
     {
+        {
+            let hub = host.hub_ref();
+            let _ = wow_world_entities::install_player_mount_accessories_from_core_like_cpp(
+                host.core(),
+                hub.catalogs.spell_store().map(AsRef::as_ref),
+                hub.catalogs.vehicle_accessory_store.as_deref(),
+                creature_entry,
+            );
+        }
         #[cfg(any(test, feature = "test-fixtures"))]
         if let Some(fixtures) = host.test_fixtures_like_cpp() {
             fixtures.vehicles.mount_vehicle_create_requests_like_cpp = fixtures

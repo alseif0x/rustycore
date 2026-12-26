@@ -472,9 +472,50 @@ pub struct VehicleSubsystem {
     pub seat_id: Option<i8>,
     pub kit: Option<VehicleKitState>,
     pub last_create_outcome: Option<VehicleKitCreateOutcomeLikeCpp>,
+    /// Live `Vehicle::ApplyAllImmunities` (`Vehicle.cpp:161-215`) spell-effect immunities.
+    pub applied_effect_immunities: std::collections::BTreeSet<i32>,
+    /// Live `Vehicle::ApplyAllImmunities` (`Vehicle.cpp:161-215`) aura-state immunities.
+    pub applied_state_immunities: std::collections::BTreeSet<i32>,
+    /// Live `Vehicle::ApplyAllImmunities` (`Vehicle.cpp:161-215`) mechanic immunities.
+    pub applied_mechanic_immunities: std::collections::BTreeSet<i32>,
 }
 
 impl VehicleSubsystem {
+    /// Apply a [`crate::vehicle::VehicleImmunityPlan`] (`Vehicle::ApplyAllImmunities`, `Vehicle.cpp:161-215`).
+    pub fn apply_vehicle_immunity_plan_like_cpp(
+        &mut self,
+        plan: &crate::vehicle::VehicleImmunityPlan,
+    ) {
+        use crate::vehicle::VehicleSpellImmunityKind;
+        for entry in &plan.immunities {
+            let set = match entry.kind {
+                VehicleSpellImmunityKind::Effect => &mut self.applied_effect_immunities,
+                VehicleSpellImmunityKind::State => &mut self.applied_state_immunities,
+                VehicleSpellImmunityKind::Mechanic => &mut self.applied_mechanic_immunities,
+            };
+            if entry.apply {
+                set.insert(entry.spell_or_mechanic);
+            } else {
+                set.remove(&entry.spell_or_mechanic);
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn is_vehicle_immune_to_effect_like_cpp(&self, effect: i32) -> bool {
+        self.applied_effect_immunities.contains(&effect)
+    }
+
+    #[must_use]
+    pub fn is_vehicle_immune_to_aura_state_like_cpp(&self, aura_type: i32) -> bool {
+        self.applied_state_immunities.contains(&aura_type)
+    }
+
+    #[must_use]
+    pub fn is_vehicle_immune_to_mechanic_like_cpp(&self, mechanic: i32) -> bool {
+        self.applied_mechanic_immunities.contains(&mechanic)
+    }
+
     pub fn enter_vehicle(&mut self, vehicle_guid: ObjectGuid, seat_id: Option<i8>) {
         self.vehicle_guid = Some(vehicle_guid);
         self.seat_id = seat_id;

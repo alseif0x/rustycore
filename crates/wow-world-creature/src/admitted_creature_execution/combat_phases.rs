@@ -213,6 +213,45 @@ pub fn run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
         admission.diff_ms,
         &mut outcome.movement,
     );
+    // C++ `Vehicle::Reset(false)` on newly spawned/respawned creature vehicles +
+    // `Vehicle::RelocatePassengers()` after creature movement (`Vehicle.cpp:138-150, 554-578`).
+    for obj in &selection {
+        let Ok(map_id_u16) = u16::try_from(obj.map_id) else {
+            continue;
+        };
+        let Some(managed) = manager.find_map_mut(obj.map_id, obj.instance_id) else {
+            continue;
+        };
+        let map = managed.map_mut();
+        let (needs_initial_reset, has_vehicle_kit, pos) = map
+            .get_typed_creature(obj.creature_guid)
+            .map_or((false, false, wow_core::Position::ZERO), |c| {
+                let veh = &c.unit().subsystems().vehicle;
+                let has_kit = veh.kit.as_ref().is_some_and(|k| k.vehicle.is_some());
+                let needs_reset = has_kit
+                    && c.is_alive()
+                    && veh.applied_effect_immunities.is_empty();
+                (needs_reset, has_kit, c.position())
+            });
+        if needs_initial_reset {
+            let _ = wow_world_entities::reset_creature_vehicle_on_map_like_cpp(
+                map,
+                obj.creature_guid,
+                false,
+                obj.creature_guid.realm_id(),
+                map_id_u16,
+                obj.instance_id,
+                None,
+            );
+        }
+        if has_vehicle_kit {
+            let _ = wow_world_entities::relocate_vehicle_passengers_on_map_like_cpp(
+                map,
+                obj.creature_guid,
+                pos,
+            );
+        }
+    }
     outcome.clock_advanced_ms =
         (outcome.movement.creatures_seen as u64).saturating_mul(u64::from(admission.diff_ms));
     let aggro = run_creature_aggro_phase_on_manager_like_cpp(
@@ -226,6 +265,39 @@ pub fn run_admitted_creature_combat_phases_on_locked_manager_like_cpp(
     outcome.aggro = aggro.outcome;
     outcome.aggro_committed_starts = aggro.committed_starts;
     outcome.aggro_committed_stops = aggro.committed_stops;
+    // C++ `CreatureAI::EnterEvadeMode` -> `Vehicle::Reset(true)` (`Vehicle.cpp:138-150`):
+    // reapply immunities and reinstall any missing minion accessories on evading vehicles.
+    if outcome.aggro.evades_started > 0 {
+        for obj in &selection {
+            let Ok(map_id_u16) = u16::try_from(obj.map_id) else {
+                continue;
+            };
+            let Some(managed) = manager.find_map_mut(obj.map_id, obj.instance_id) else {
+                continue;
+            };
+            let map = managed.map_mut();
+            let evading_vehicle = map.get_typed_creature(obj.creature_guid).is_some_and(|c| {
+                c.is_in_evade_mode_like_cpp()
+                    && c.unit()
+                        .subsystems()
+                        .vehicle
+                        .kit
+                        .as_ref()
+                        .is_some_and(|k| k.vehicle.is_some())
+            });
+            if evading_vehicle {
+                let _ = wow_world_entities::reset_creature_vehicle_on_map_like_cpp(
+                    map,
+                    obj.creature_guid,
+                    true,
+                    obj.creature_guid.realm_id(),
+                    map_id_u16,
+                    obj.instance_id,
+                    None,
+                );
+            }
+        }
+    }
     run_creature_spell_phase_on_manager_like_cpp(
         manager,
         maps,
