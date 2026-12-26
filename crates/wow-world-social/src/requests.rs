@@ -1,9 +1,7 @@
 use crate::SessionSocialLimits;
 #[cfg(test)]
 use crate::{RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp};
-use wow_world_core::session::HubMut;
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_world_core::session::HubRef;
+use wow_world_core::session::{HubMut, HubRef};
 
 impl SessionSocialLimits {
     #[cfg(test)]
@@ -47,10 +45,18 @@ impl SessionSocialLimits {
         canonical
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn represented_arena_team_id_invited_like_cpp(&self, hub: HubRef<'_>) -> u32 {
-        hub.player_battleground_state_snapshot_like_cpp()
-            .expect("test Player battleground owner must resolve")
-            .arena_team_id_invited_like_cpp()
+        if let Some(invited_id) = hub.core.with_owned_player_like_cpp(|player| {
+            player
+                .battleground_state_like_cpp()
+                .arena_team_id_invited_like_cpp()
+        }) {
+            return invited_id;
+        }
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if let Some(state) = hub.player_battleground_state_snapshot_like_cpp() {
+            return state.arena_team_id_invited_like_cpp();
+        }
+        0
     }
 }
