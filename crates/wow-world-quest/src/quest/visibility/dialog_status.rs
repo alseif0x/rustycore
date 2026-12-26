@@ -67,10 +67,14 @@ impl QuestEligibilityCx<'_> {
 
         let start_quests = match source {
             RepresentedQuestGiverStatusSourceLikeCpp::Creature { entry } => {
-                store.quests_for_starter(entry)
+                crate::event_quests::creature_starter_quests_with_active_events_like_cpp(
+                    store, entry,
+                )
             }
             RepresentedQuestGiverStatusSourceLikeCpp::GameObject { entry } => {
-                store.quests_for_gameobject_starter(entry)
+                crate::event_quests::gameobject_starter_quests_with_active_events_like_cpp(
+                    store, entry,
+                )
             }
         };
 

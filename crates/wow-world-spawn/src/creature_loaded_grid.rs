@@ -484,7 +484,8 @@ pub fn build_loaded_grid_creature_inputs_with_power_stores_from_db_like_cpp(
         template.movement_type,
         runtime_row.wander_distance,
     );
-    let npc_flags = runtime_row.npc_flags.unwrap_or(template.npc_flags);
+    let npc_flags = runtime_row.npc_flags.unwrap_or(template.npc_flags)
+        | wow_game_events::global_game_event_active_npc_flags_like_cpp(spawn.spawn_id);
     // C++ `ObjectMgr::LoadCreatureTemplates` / `LoadCreatureData` strips
     // disallowed SQL-backed creature unit flags before `ChooseCreatureFlags`
     // feeds `Creature::UpdateEntry`.

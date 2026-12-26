@@ -355,16 +355,18 @@ pub async fn handle_quest_giver_choose_reward_with_generator_like_cpp<
                     (quest.flags & QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP) != 0
                 } else if guid.is_creature() {
                     let entry = guid.entry();
-                    quest_store
-                        .quests_for_starter(entry)
-                        .iter()
-                        .any(|q| q.id == next_quest.id)
+                    crate::event_quests::creature_has_starter_relation_with_active_events_like_cpp(
+                        &quest_store,
+                        entry,
+                        next_quest.id,
+                    )
                 } else if guid.is_game_object() {
                     let entry = guid.entry();
-                    quest_store
-                        .quests_for_gameobject_starter(entry)
-                        .iter()
-                        .any(|q| q.id == next_quest.id)
+                    crate::event_quests::gameobject_has_starter_relation_with_active_events_like_cpp(
+                        &quest_store,
+                        entry,
+                        next_quest.id,
+                    )
                 } else {
                     false
                 };

@@ -605,6 +605,7 @@ async fn run_inner(
             Arc::clone(&items.canonical_spawn_metadata),
         ))),
     );
+    spawn_store_loader::install_global_game_event_npc_flag_hook_like_cpp(&items.canonical_spawn_metadata);
     let game_event_scheduler = {
         let event_now = Instant::now();
         let current_time_secs = current_unix_time_secs_like_cpp();
@@ -614,8 +615,7 @@ async fn run_inner(
                     "CanonicalSpawnMetadataLikeCpp mutex poisoned during GameEvent StartSystem"
                 )
             })?;
-            canonical_spawn_metadata.clear_active_game_events_like_cpp();
-            let outcome = canonical_spawn_metadata.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, false);
+            let outcome = canonical_spawn_metadata.start_system_and_arena_season_like_cpp(current_time_secs, u8::try_from(wow_config::get_value_default::<i32>("Arena.ArenaSeason.ID", 32)).unwrap_or(0));
             let db_bridge_summary = materialize_game_event_world_event_state_db_bridge_like_cpp(
                 &outcome,
                 &canonical_spawn_metadata,

@@ -37,6 +37,7 @@ pub struct GameEventMgrLikeCpp {
     game_event_active_gameobject_quest_relations_by_giver:
         BTreeMap<u32, Vec<GameEventQuestRelationRecordLikeCpp>>,
     game_event_vendor_cache_by_entry: BTreeMap<u32, Vec<GameEventNpcVendorRecordLikeCpp>>,
+    game_event_arena_seasons: BTreeMap<u8, u16>,
 }
 
 impl GameEventMgrLikeCpp {
@@ -95,6 +96,35 @@ impl GameEventMgrLikeCpp {
         game_event_npc_vendors: GameEventNpcVendorsLikeCpp,
     ) {
         self.game_event_npc_vendors = game_event_npc_vendors;
+    }
+
+    pub fn set_game_event_arena_seasons_like_cpp(&mut self, arena_seasons: BTreeMap<u8, u16>) {
+        self.game_event_arena_seasons = arena_seasons;
+    }
+
+    #[must_use]
+    pub fn game_event_arena_season_event_id_like_cpp(&self, season: u8) -> Option<u16> {
+        self.game_event_arena_seasons.get(&season).copied()
+    }
+
+    /// C++ `GameEventMgr::StartArenaSeason` (`GameEventMgr.cpp:969-992`): looks up
+    /// `eventEntry` for `season` in `game_event_arena_seasons` and calls
+    /// `StartEvent(eventId, true)`. Returns `Some(outcome)` when the event was newly
+    /// activated (so the caller applies live side effects without double-applying an
+    /// event already activated by `StartSystem`).
+    pub fn start_arena_season_like_cpp(
+        &mut self,
+        season: u8,
+        current_time_secs: u64,
+    ) -> Option<GameEventStartOutcomeLikeCpp> {
+        let event_id = self.game_event_arena_seasons.get(&season).copied()?;
+        self.game_events.event_like_cpp(event_id)?;
+        let was_active = self
+            .game_event_active_set
+            .is_active_event_like_cpp(event_id);
+        let met = self.are_world_event_conditions_met_like_cpp(event_id);
+        let outcome = self.start_game_event_like_cpp(event_id, true, current_time_secs, met);
+        (!was_active).then_some(outcome)
     }
 
     pub fn game_events_like_cpp(&self) -> &GameEventDataStoreLikeCpp {
@@ -863,5 +893,17 @@ impl GameEventMgrLikeCpp {
     ) -> u64 {
         self.game_event_npc_flags
             .game_event_npc_flag_mask_like_cpp(spawn_id, active_event_ids)
+    }
+
+    /// C++ `GameEventMgr::GetNPCFlag(Creature*)` (`GameEventMgr.cpp:920-935`):
+    /// bitwise OR of all active `game_event_npcflag.npcflag` masks for `spawn_id`.
+    #[must_use]
+    pub fn active_npc_flags_for_spawn_like_cpp(&self, spawn_id: SpawnId) -> u64 {
+        let active_ids = self
+            .game_event_active_set
+            .active_event_ids_like_cpp()
+            .collect::<Vec<_>>();
+        self.game_event_npc_flags
+            .game_event_npc_flag_mask_like_cpp(spawn_id, &active_ids)
     }
 }

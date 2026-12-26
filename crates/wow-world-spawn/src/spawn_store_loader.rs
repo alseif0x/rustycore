@@ -211,6 +211,7 @@ pub use creature_movement_loader::{
     CreatureFormationLoadReportLikeCpp, WaypointPathLoadReportLikeCpp, WaypointPathStoreLikeCpp,
     apply_creature_formation_rows_like_cpp,
 };
+pub use game_event_runtime::install_global_game_event_npc_flag_hook_like_cpp;
 use creature_movement_loader::{load_creature_formations_like_cpp, load_waypoint_paths_like_cpp};
 use game_event_loader::*;
 pub use pool_loader::spawn_group_templates_for_spawn_store;
@@ -727,6 +728,12 @@ pub async fn load_canonical_spawn_store_like_cpp(
         &mut report,
     );
 
+    let game_event_arena_seasons = game_event_suffix
+        .arena_seasons
+        .into_iter()
+        .map(|row| (row.season, row.event_id))
+        .collect::<BTreeMap<u8, u16>>();
+
     let mut templates = spawn_group_templates_for_spawn_store(spawn_group_store);
     let members = load_spawn_group_members_like_cpp(spawn_persistence).await?;
     report.spawn_group_rows = members.len();
@@ -744,6 +751,7 @@ pub async fn load_canonical_spawn_store_like_cpp(
             .with_game_event_quest_conditions_like_cpp(game_event_quest_conditions)
             .with_game_event_npc_flags_like_cpp(game_event_npc_flags)
             .with_game_event_npc_vendors_like_cpp(game_event_npc_vendors)
+            .with_game_event_arena_seasons_like_cpp(game_event_arena_seasons)
             .with_waypoint_paths_like_cpp(waypoint_paths)
             .with_creature_runtime_rows_like_cpp(creature_runtime_rows)
             .with_gameobject_runtime_rows_like_cpp(gameobject_runtime_rows)

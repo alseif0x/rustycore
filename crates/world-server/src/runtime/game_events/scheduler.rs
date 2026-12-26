@@ -169,4 +169,10 @@ impl wow_world_core::game_event_runtime_bridge::GameEventRuntimeControlPortLikeC
     fn world_state_updates_for_event_like_cpp(&self, event_id: u16) -> Vec<(i32, i32)> {
         self.0.lock().map(|m| m.game_event_world_state_updates_like_cpp(event_id)).unwrap_or_default()
     }
+    fn active_npc_vendor_items_like_cpp(&self, creature_entry: u32) -> Vec<wow_world_core::game_event_runtime_bridge::GameEventActiveVendorItemLikeCpp> {
+        self.0.lock().map(|m| m.game_event_active_npc_vendor_items_like_cpp(creature_entry).iter().map(|r| wow_world_core::game_event_runtime_bridge::GameEventActiveVendorItemLikeCpp { item: r.item, maxcount: r.maxcount, incrtime: r.incrtime, extended_cost: r.extended_cost, vendor_type: r.vendor_type, player_condition_id: r.player_condition_id, ignore_filtering: r.ignore_filtering }).collect()).unwrap_or_default()
+    }
+    fn active_quest_ids_for_giver_like_cpp(&self, is_gameobject: bool, giver_entry: u32) -> Vec<u32> {
+        self.0.lock().map(|m| m.active_game_event_quest_ids_for_giver_like_cpp(is_gameobject, giver_entry)).unwrap_or_default()
+    }
 }

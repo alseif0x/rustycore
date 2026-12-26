@@ -295,11 +295,24 @@ pub fn evaluate_condition_list_for_player_like_cpp(
     let in_water =
         gs.liquid_status & (LIQUID_MAP_IN_WATER_LIKE_CPP | LIQUID_MAP_UNDER_WATER_LIKE_CPP) != 0;
 
+    let live_active_event_ids: Vec<u32> = if ctx.active_event_ids.is_empty() {
+        crate::game_event_runtime_bridge::global_game_event_control_port_like_cpp()
+            .map(|port| port.active_event_ids_like_cpp())
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let effective_active_event_ids: &[u32] = if !ctx.active_event_ids.is_empty() {
+        ctx.active_event_ids
+    } else {
+        &live_active_event_ids
+    };
+
     let mut source_info =
         ConditionSourceInfo::from_targets(Some(unit.world()), other_world_obj, None);
-    if !ctx.active_event_ids.is_empty() {
+    if !effective_active_event_ids.is_empty() {
         source_info.map_state = Some(ConditionMapStateSnapshot {
-            active_event_ids: ctx.active_event_ids,
+            active_event_ids: effective_active_event_ids,
             world_states: &[],
             difficulty_id: 0,
             instance_data: &[],
@@ -691,10 +704,23 @@ fn evaluate_two_unit_conditions_on_map_like_cpp(
     let t0_creature_snap = t0_creature.map(build_condition_unit_snapshot_for_creature_like_cpp);
     let t0_world: Option<&WorldObject> = t0_creature.map(|c| c.unit().world());
 
+    let live_active_event_ids: Vec<u32> = if ctx.active_event_ids.is_empty() {
+        crate::game_event_runtime_bridge::global_game_event_control_port_like_cpp()
+            .map(|port| port.active_event_ids_like_cpp())
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let effective_active_event_ids: &[u32] = if !ctx.active_event_ids.is_empty() {
+        ctx.active_event_ids
+    } else {
+        &live_active_event_ids
+    };
+
     let mut source_info = ConditionSourceInfo::from_targets(t0_world, t1_world, None);
-    if !ctx.active_event_ids.is_empty() {
+    if !effective_active_event_ids.is_empty() {
         source_info.map_state = Some(ConditionMapStateSnapshot {
-            active_event_ids: ctx.active_event_ids,
+            active_event_ids: effective_active_event_ids,
             world_states: &[],
             difficulty_id: 0,
             instance_data: &[],

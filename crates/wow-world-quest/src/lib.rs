@@ -7,6 +7,7 @@
 //! valuation and trainer admission proof moved down to
 //! `wow-world-player-conditions` (#1363 slice Q).
 
+mod event_quests;
 mod module_hooks;
 pub mod player_choice_response;
 pub use player_choice_response::{

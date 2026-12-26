@@ -37,6 +37,7 @@ fn empty_game_event_suffix_like_cpp() -> GameEventWorldCatalogSuffixLikeCpp {
         gameobject_quest_relations: Vec::new(),
         npc_flags: Vec::new(),
         npc_vendors: Vec::new(),
+        arena_seasons: Vec::new(),
     }
 }
 

@@ -50,7 +50,7 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
         if !expanded.insert(vendor_entry) {
             continue;
         }
-        let rows = match port
+        let mut rows = match port
             .load_vendor_rows_like_cpp(root_entry, vendor_entry)
             .await
         {
@@ -61,6 +61,9 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
                 continue;
             }
         };
+        if vendor_entry == root_entry {
+            append_active_game_event_vendor_rows_like_cpp(root_entry, &mut rows);
+        }
         for row in rows {
             let item_id = row.item_id;
             if item_id > 0 {
@@ -127,6 +130,40 @@ pub(super) async fn resolve_vendor_buy_item_by_cpp_slot<H: VendorSessionHostLike
         }
     }
     None
+}
+
+/// Append active `game_event_npc_vendor` overlay items for `root_entry` to a
+/// vendor's static DB rows (`GameEventMgr::UpdateEventNPCVendor`, `GameEventMgr.cpp:1149`).
+pub(super) fn append_active_game_event_vendor_rows_like_cpp(
+    root_entry: u32,
+    rows: &mut Vec<wow_persistence::VendorCatalogRowLikeCpp>,
+) {
+    let Some(port) =
+        wow_world_core::game_event_runtime_bridge::global_game_event_control_port_like_cpp()
+    else {
+        return;
+    };
+    for item in port.active_npc_vendor_items_like_cpp(root_entry) {
+        let Ok(item_id) = i32::try_from(item.item) else {
+            continue;
+        };
+        if item_id <= 0 {
+            continue;
+        }
+        rows.push(wow_persistence::VendorCatalogRowLikeCpp {
+            item_id,
+            max_count: i32::try_from(item.maxcount).unwrap_or(i32::MAX),
+            extended_cost: item.extended_cost,
+            item_type: item.vendor_type,
+            buy_price: 0,
+            max_durability: 0,
+            buy_count: 1,
+            do_not_filter: item.ignore_filtering,
+            incr_time: item.incrtime,
+            player_condition_id: item.player_condition_id,
+            has_vendor_conditions: false,
+        });
+    }
 }
 
 /// C++ `Creature::GetVendorItemCurrentCount` (`Creature.cpp:3038-3070`):

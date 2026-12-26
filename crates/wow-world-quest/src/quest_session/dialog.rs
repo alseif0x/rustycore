@@ -211,8 +211,11 @@ pub fn use_represented_creature_questgiver_like_cpp<H: QuestSessionHostLikeCpp>(
             )
         })
         .collect::<Vec<_>>();
-    let starter_candidates = quest_store
-        .quests_for_starter(creature_entry)
+    let starter_candidates =
+        crate::event_quests::creature_starter_quests_with_active_events_like_cpp(
+            &quest_store,
+            creature_entry,
+        )
         .iter()
         .map(|quest| {
             (
@@ -312,7 +315,11 @@ pub(crate) fn represented_quest_giver_query_creature_menu_item_like_cpp<
         // skipping inactive involved quests on the same source.
     }
 
-    if quest_store.creature_has_starter_relation_like_cpp(creature_entry, quest.id) {
+    if crate::event_quests::creature_has_starter_relation_with_active_events_like_cpp(
+        quest_store,
+        creature_entry,
+        quest.id,
+    ) {
         return represented_starter_quest_menu_item_like_cpp(host, quest);
     }
 
@@ -341,7 +348,11 @@ pub(crate) fn represented_quest_giver_query_gameobject_menu_item_like_cpp<
         // skipping inactive involved quests on the same source.
     }
 
-    if quest_store.gameobject_has_starter_relation_like_cpp(gameobject_entry, quest.id) {
+    if crate::event_quests::gameobject_has_starter_relation_with_active_events_like_cpp(
+        quest_store,
+        gameobject_entry,
+        quest.id,
+    ) {
         return represented_starter_quest_menu_item_like_cpp(host, quest);
     }
 
@@ -370,7 +381,10 @@ pub fn represented_creature_quest_menu_items_like_cpp<H: QuestSessionHostLikeCpp
 
     // Starter relations second, preserving C++ quest-icon selection for later
     // `SendPreparedQuest` single-item auto-open.
-    for quest in quest_store.quests_for_starter(creature_entry) {
+    for quest in crate::event_quests::creature_starter_quests_with_active_events_like_cpp(
+        quest_store,
+        creature_entry,
+    ) {
         if let Some(menu_item) = represented_starter_quest_menu_item_like_cpp(host, quest) {
             menu_items.push(menu_item);
         }
@@ -399,7 +413,10 @@ pub(crate) fn represented_gameobject_quest_menu_items_like_cpp<H: QuestSessionHo
         }
     }
 
-    for quest in quest_store.quests_for_gameobject_starter(gameobject_entry) {
+    for quest in crate::event_quests::gameobject_starter_quests_with_active_events_like_cpp(
+        quest_store,
+        gameobject_entry,
+    ) {
         if let Some(menu_item) = represented_starter_quest_menu_item_like_cpp(host, quest) {
             menu_items.push(menu_item);
         }
@@ -470,8 +487,11 @@ pub fn represented_creature_gossip_text_like_cpp<H: QuestSessionHostLikeCpp>(
         return Vec::new();
     };
 
-    let starter_candidates = quest_store
-        .quests_for_starter(creature_entry)
+    let starter_candidates =
+        crate::event_quests::creature_starter_quests_with_active_events_like_cpp(
+            quest_store,
+            creature_entry,
+        )
         .iter()
         .map(|quest| {
             (

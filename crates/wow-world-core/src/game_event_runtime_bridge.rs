@@ -191,6 +191,19 @@ pub enum GameEventControlResultLikeCpp {
     Unavailable,
 }
 
+/// Live `game_event_npc_vendor` item overlay record exposed through
+/// [`GameEventRuntimeControlPortLikeCpp`] (`GameEventMgr::UpdateEventNPCVendor`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameEventActiveVendorItemLikeCpp {
+    pub item: u32,
+    pub maxcount: u32,
+    pub incrtime: u32,
+    pub extended_cost: u32,
+    pub vendor_type: u8,
+    pub player_condition_id: u32,
+    pub ignore_filtering: bool,
+}
+
 /// Runtime control & world-state inspection port installed by `world-server` (or tests).
 pub trait GameEventRuntimeControlPortLikeCpp: Send + Sync {
     fn active_events_like_cpp(&self) -> Vec<(u16, String)>;
@@ -211,6 +224,31 @@ pub trait GameEventRuntimeControlPortLikeCpp: Send + Sync {
     ) -> GameEventControlResultLikeCpp;
     fn active_world_state_updates_like_cpp(&self) -> Vec<(i32, i32)>;
     fn world_state_updates_for_event_like_cpp(&self, event_id: u16) -> Vec<(i32, i32)>;
+
+    /// Active game event IDs for `ConditionType::ActiveEvent` (`ConditionMgr.cpp:240`).
+    fn active_event_ids_like_cpp(&self) -> Vec<u32> {
+        self.active_events_like_cpp()
+            .into_iter()
+            .map(|(event_id, _)| u32::from(event_id))
+            .collect()
+    }
+
+    /// Active `game_event_npc_vendor` overlay items for a creature `entry`.
+    fn active_npc_vendor_items_like_cpp(
+        &self,
+        _creature_entry: u32,
+    ) -> Vec<GameEventActiveVendorItemLikeCpp> {
+        Vec::new()
+    }
+
+    /// Active `game_event_{creature,gameobject}_quest` starter quest IDs for a giver entry.
+    fn active_quest_ids_for_giver_like_cpp(
+        &self,
+        _is_gameobject: bool,
+        _giver_entry: u32,
+    ) -> Vec<u32> {
+        Vec::new()
+    }
 }
 
 static GLOBAL_GAME_EVENT_CONTROL_PORT_LIKE_CPP: OnceLock<
