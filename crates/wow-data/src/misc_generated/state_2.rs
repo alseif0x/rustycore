@@ -336,6 +336,10 @@ impl GuildPerkSpellsStore {
     }
 }
 
+static GLOBAL_HOLIDAYS_STORE: std::sync::OnceLock<
+    std::sync::RwLock<Option<std::sync::Arc<HolidaysStore>>>,
+> = std::sync::OnceLock::new();
+
 impl HolidaysStore {
     pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
         load_store(data_dir, locale, "Holidays.db2", |id, idx, r| {
@@ -357,6 +361,35 @@ impl HolidaysStore {
                 }),
             }
         })
+    }
+
+    /// Install the process-wide `sHolidaysStore` loaded from `Holidays.db2`.
+    pub fn install_global_live_store_like_cpp(store: std::sync::Arc<Self>) {
+        if let Ok(mut guard) = GLOBAL_HOLIDAYS_STORE
+            .get_or_init(|| std::sync::RwLock::new(None))
+            .write()
+        {
+            *guard = Some(store);
+        }
+    }
+
+    /// Clear the process-wide `sHolidaysStore` (tests / shutdown).
+    pub fn clear_global_live_store_like_cpp() {
+        if let Ok(mut guard) = GLOBAL_HOLIDAYS_STORE
+            .get_or_init(|| std::sync::RwLock::new(None))
+            .write()
+        {
+            *guard = None;
+        }
+    }
+
+    /// Read the currently installed process-wide `sHolidaysStore`, if any.
+    #[must_use]
+    pub fn global_live_store_like_cpp() -> Option<std::sync::Arc<Self>> {
+        GLOBAL_HOLIDAYS_STORE
+            .get()
+            .and_then(|slot| slot.read().ok())
+            .and_then(|guard| guard.as_ref().map(std::sync::Arc::clone))
     }
 }
 

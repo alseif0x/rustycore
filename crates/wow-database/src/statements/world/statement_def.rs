@@ -422,6 +422,9 @@ impl StatementDef for WorldStatements {
                 "BonusListIDs, PlayerConditionId, IgnoreFiltering FROM game_event_npc_vendor ",
                 "ORDER BY guid, slot ASC",
             ),
+            Self::SEL_GAME_EVENT_ARENA_SEASONS => {
+                "SELECT season, eventEntry FROM game_event_arena_seasons"
+            }
             Self::SEL_NPC_SPELLCLICK_SPELLS => {
                 "SELECT npc_entry, spell_id, cast_flags, user_type FROM npc_spellclick_spells"
             }

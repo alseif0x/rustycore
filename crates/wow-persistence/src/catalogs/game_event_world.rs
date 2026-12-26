@@ -102,6 +102,12 @@ pub struct GameEventNpcVendorPersistenceRowLikeCpp {
     pub ignore_filtering: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameEventArenaSeasonPersistenceRowLikeCpp {
+    pub season: u8,
+    pub event_id: u16,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameEventWorldCatalogSuffixLikeCpp {
     pub quest_conditions: Vec<GameEventQuestConditionPersistenceRowLikeCpp>,
@@ -114,6 +120,7 @@ pub struct GameEventWorldCatalogSuffixLikeCpp {
     pub gameobject_quest_relations: Vec<GameEventQuestRelationPersistenceRowLikeCpp>,
     pub npc_flags: Vec<GameEventNpcFlagPersistenceRowLikeCpp>,
     pub npc_vendors: Vec<GameEventNpcVendorPersistenceRowLikeCpp>,
+    pub arena_seasons: Vec<GameEventArenaSeasonPersistenceRowLikeCpp>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

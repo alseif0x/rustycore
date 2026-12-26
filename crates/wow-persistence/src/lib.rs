@@ -129,7 +129,8 @@ pub use catalogs::{
     ConditionPersistenceRowLikeCpp, DisablePersistenceRowLikeCpp,
 };
 pub use catalogs::{
-    CreatureEquipmentIdPersistenceRowLikeCpp, GameEventConditionPersistenceRowLikeCpp,
+    CreatureEquipmentIdPersistenceRowLikeCpp, GameEventArenaSeasonPersistenceRowLikeCpp,
+    GameEventConditionPersistenceRowLikeCpp,
     GameEventDataPersistenceRowLikeCpp, GameEventModelEquipPersistenceRowLikeCpp,
     GameEventNpcFlagPersistenceRowLikeCpp, GameEventNpcVendorPersistenceRowLikeCpp,
     GameEventObjectGuidPersistenceRowLikeCpp, GameEventPoolPersistenceRowLikeCpp,

@@ -67,6 +67,9 @@ pub async fn load_area_table_store_like_cpp(
             std::sync::Arc::new(transport_anims),
         );
     }
+    if let Ok(holidays) = wow_data::HolidaysStore::load(data_dir, locale) {
+        wow_data::HolidaysStore::install_global_live_store_like_cpp(std::sync::Arc::new(holidays));
+    }
     Ok(store)
 }
 

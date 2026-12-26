@@ -528,8 +528,11 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             return false;
         };
 
-        return quest_store.creature_has_starter_relation_like_cpp(access.entry, quest_id)
-            && host
+        return crate::event_quests::creature_has_starter_relation_with_active_events_like_cpp(
+            quest_store,
+            access.entry,
+            quest_id,
+        ) && host
                 .hub_ref()
                 .catalogs
                 .quests
@@ -551,8 +554,11 @@ pub fn represented_quest_giver_accept_source_allows_quest_like_cpp<H: QuestSessi
             return false;
         };
 
-        return quest_store.gameobject_has_starter_relation_like_cpp(access.entry, quest_id)
-            && host
+        return crate::event_quests::gameobject_has_starter_relation_with_active_events_like_cpp(
+            quest_store,
+            access.entry,
+            quest_id,
+        ) && host
                 .hub_ref()
                 .catalogs
                 .quests

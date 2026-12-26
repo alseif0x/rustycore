@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use anyhow::{Result, bail};
 use wow_persistence::{
-    CreatureEquipmentIdPersistenceRowLikeCpp, GameEventConditionPersistenceRowLikeCpp,
+    CreatureEquipmentIdPersistenceRowLikeCpp, GameEventArenaSeasonPersistenceRowLikeCpp,
+    GameEventConditionPersistenceRowLikeCpp,
     GameEventDataPersistenceRowLikeCpp, GameEventModelEquipPersistenceRowLikeCpp,
     GameEventNpcFlagPersistenceRowLikeCpp, GameEventNpcVendorPersistenceRowLikeCpp,
     GameEventObjectGuidPersistenceRowLikeCpp, GameEventPoolPersistenceRowLikeCpp,
@@ -386,6 +387,21 @@ async fn load_suffix_rows_like_cpp(
         },
     )
     .await?;
+    let arena_seasons = query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_GAME_EVENT_ARENA_SEASONS,
+        |result| {
+            Ok(GameEventArenaSeasonPersistenceRowLikeCpp {
+                season: read_u8_like_cpp(result, 0, "game_event_arena_seasons.season")?,
+                event_id: u16::from(read_u8_like_cpp(
+                    result,
+                    1,
+                    "game_event_arena_seasons.eventEntry",
+                )?),
+            })
+        },
+    )
+    .await?;
 
     Ok(GameEventWorldCatalogSuffixLikeCpp {
         quest_conditions,
@@ -398,6 +414,7 @@ async fn load_suffix_rows_like_cpp(
         gameobject_quest_relations,
         npc_flags,
         npc_vendors,
+        arena_seasons,
     })
 }
 

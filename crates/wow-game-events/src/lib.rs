@@ -12,6 +12,7 @@
 
 mod announcement;
 mod catalog;
+mod holidays;
 mod manager;
 mod registries;
 #[cfg(test)]
@@ -24,5 +25,6 @@ pub const MAX_GAME_EVENT_CHECK_DELAY_SECS_LIKE_CPP: u64 = 24 * 60 * 60;
 
 pub use announcement::*;
 pub use catalog::*;
+pub use holidays::*;
 pub use manager::GameEventMgrLikeCpp;
 pub use registries::*;

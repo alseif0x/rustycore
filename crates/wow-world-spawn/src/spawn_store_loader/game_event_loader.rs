@@ -253,7 +253,38 @@ pub(super) fn apply_game_event_data_row_like_cpp(
         report.invalid_normal_zero_length += 1;
     }
     if event.holiday_id != 0 {
-        report.holiday_validation_deferred += 1;
+        if let Some(holidays) = wow_data::HolidaysStore::global_live_store_like_cpp() {
+            let Some(holiday) = holidays.get(event.holiday_id) else {
+                tracing::warn!(
+                    event_id = event.event_id,
+                    holiday_id = event.holiday_id,
+                    "`game_event`: contains nonexisting holiday id in Holidays.db2; resetting to 0"
+                );
+                event.holiday_id = 0;
+                return;
+            };
+            if usize::from(event.holiday_stage) > wow_game_events::MAX_HOLIDAY_DURATIONS_LIKE_CPP {
+                tracing::warn!(
+                    event_id = event.event_id,
+                    holiday_stage = event.holiday_stage,
+                    "`game_event`: out-of-range holidayStage; resetting to 0"
+                );
+                event.holiday_stage = 0;
+                return;
+            }
+            let now_unix = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let spec = wow_game_events::HolidayScheduleSpecLikeCpp {
+                looping: holiday.looping,
+                calendar_filter_type: holiday.calendar_filter_type,
+                duration: holiday.duration,
+                date: holiday.date,
+            };
+            let _ = wow_game_events::set_holiday_event_time_like_cpp(event, &spec, now_unix);
+        } else {
+            report.holiday_validation_deferred += 1;
+        }
     }
 }
 

@@ -8,6 +8,68 @@ impl CanonicalSpawnMetadataLikeCpp {
         self.game_event_mgr.clear_active_game_events_like_cpp();
     }
 
+    pub fn with_game_event_arena_seasons_like_cpp(
+        mut self,
+        arena_seasons: BTreeMap<u8, u16>,
+    ) -> Self {
+        self.game_event_mgr
+            .set_game_event_arena_seasons_like_cpp(arena_seasons);
+        self
+    }
+
+    pub fn start_arena_season_like_cpp(
+        &mut self,
+        season: u8,
+        current_time_secs: u64,
+    ) -> Option<GameEventStartOutcomeLikeCpp> {
+        self.game_event_mgr
+            .start_arena_season_like_cpp(season, current_time_secs)
+    }
+
+    /// C++ `World::SetInitialWorldSettings` (`World.cpp:2440-2458`):
+    /// runs `GameEventMgr::StartSystem()` followed immediately by
+    /// `GameEventMgr::StartArenaSeason()`, merging any newly-activated arena
+    /// season event into `outcome.start_outcomes` so callers apply its live side
+    /// effects in one pass.
+    pub fn start_system_and_arena_season_like_cpp(
+        &mut self,
+        current_time_secs: u64,
+        arena_season: u8,
+    ) -> GameEventUpdateOutcomeLikeCpp {
+        self.clear_active_game_events_like_cpp();
+        let mut outcome =
+            self.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, false);
+        if let Some(arena_outcome) = self.start_arena_season_like_cpp(arena_season, current_time_secs)
+        {
+            outcome.start_outcomes.push(arena_outcome);
+        }
+        outcome
+    }
+
+    /// C++ `GameEventMgr::GetNPCFlag(Creature*)` (`GameEventMgr.cpp:920-935`).
+    #[must_use]
+    pub fn active_game_event_npc_flags_for_spawn_like_cpp(&self, spawn_id: SpawnId) -> u64 {
+        self.game_event_mgr
+            .active_npc_flags_for_spawn_like_cpp(spawn_id)
+    }
+
+    /// Active `game_event_{creature,gameobject}_quest` starter quest IDs for a giver entry.
+    #[must_use]
+    pub fn active_game_event_quest_ids_for_giver_like_cpp(
+        &self,
+        is_gameobject: bool,
+        giver_entry: u32,
+    ) -> Vec<u32> {
+        let records = if is_gameobject {
+            self.game_event_mgr
+                .game_event_active_gameobject_quest_relations_like_cpp(giver_entry)
+        } else {
+            self.game_event_mgr
+                .game_event_active_creature_quest_relations_like_cpp(giver_entry)
+        };
+        records.iter().map(|r| r.quest_id).collect()
+    }
+
     pub fn represented_handle_game_event_quest_complete_like_cpp(
         &mut self,
         quest_id: u32,
@@ -375,4 +437,21 @@ impl CanonicalSpawnMetadataLikeCpp {
 
         summary
     }
+}
+
+/// Install the process-wide `GameEventMgr::GetNPCFlag` hook backed by the shared
+/// `CanonicalSpawnMetadataLikeCpp` authority so newly spawned creatures include
+/// active `game_event_npcflag` bits (`GameEventMgr.cpp:920-935`).
+pub fn install_global_game_event_npc_flag_hook_like_cpp(
+    shared: &std::sync::Arc<std::sync::Mutex<CanonicalSpawnMetadataLikeCpp>>,
+) {
+    let shared = std::sync::Arc::clone(shared);
+    wow_game_events::install_global_game_event_npc_flag_hook_like_cpp(Some(std::sync::Arc::new(
+        move |spawn_id| {
+            shared
+                .lock()
+                .map(|meta| meta.active_game_event_npc_flags_for_spawn_like_cpp(spawn_id))
+                .unwrap_or(0)
+        },
+    )));
 }

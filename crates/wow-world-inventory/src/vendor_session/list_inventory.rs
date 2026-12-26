@@ -106,7 +106,7 @@ pub async fn handle_list_inventory<H: VendorSessionHostLikeCpp>(host: &mut H, he
         if !expanded.insert(vendor_entry) {
             continue; // already expanded (avoid cycles)
         }
-        let rows = match tokio::time::timeout(
+        let mut rows = match tokio::time::timeout(
             std::time::Duration::from_secs(5),
             vendor_catalog.load_vendor_rows_like_cpp(entry, vendor_entry),
         )
@@ -123,6 +123,9 @@ pub async fn handle_list_inventory<H: VendorSessionHostLikeCpp>(host: &mut H, he
                 continue;
             }
         };
+        if vendor_entry == entry {
+            super::catalog::append_active_game_event_vendor_rows_like_cpp(entry, &mut rows);
+        }
 
         for row in rows {
             let item_id = row.item_id;

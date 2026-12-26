@@ -432,6 +432,14 @@ fn spell_custom_attr_statement_matches_cpp_sql_exactly() {
 }
 
 #[test]
+fn game_event_arena_seasons_statement_matches_cpp_sql_exactly() {
+    let sql = WorldStatements::SEL_GAME_EVENT_ARENA_SEASONS.sql();
+
+    assert_eq!(sql, "SELECT season, eventEntry FROM game_event_arena_seasons");
+    assert_eq!(sql.matches('?').count(), 0);
+}
+
+#[test]
 fn serverside_spell_effect_statement_matches_cpp_sql_exactly() {
     let sql = WorldStatements::SEL_SERVERSIDE_SPELL_EFFECT.sql();
 

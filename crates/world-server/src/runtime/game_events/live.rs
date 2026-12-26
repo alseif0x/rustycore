@@ -660,7 +660,6 @@ pub(crate) fn game_event_update_world_states_like_cpp(
         }
         wow_data::HolidayWorldStateLookupLikeCpp::HolidayNotWeekendBattleground { .. } => {
             summary.update_world_states_holiday_not_weekend_battleground = 1;
-            summary.update_world_states_holiday_lookup_unrepresented = 1;
         }
         wow_data::HolidayWorldStateLookupLikeCpp::BattlemasterListMissing { .. } => {
             summary.update_world_states_battlemaster_list_missing = 1;

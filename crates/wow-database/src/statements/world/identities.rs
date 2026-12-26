@@ -169,6 +169,8 @@ pub enum WorldStatements {
     SEL_GAME_EVENT_NPC_FLAGS,
     /// C++ GameEventMgr::LoadFromDB game_event_npc_vendor metadata query.
     SEL_GAME_EVENT_NPC_VENDOR,
+    /// C++ GameEventMgr::StartArenaSeason game_event_arena_seasons lookup table.
+    SEL_GAME_EVENT_ARENA_SEASONS,
     /// C++ ObjectMgr::LoadNPCSpellClickSpells startup query.
     SEL_NPC_SPELLCLICK_SPELLS,
     /// C++ `LFGMgr::LoadLFGDungeons` template overlay query.
