@@ -562,6 +562,22 @@ impl GuildRegistry {
         let recipients = guild.online_member_guids();
         Some((guild_id, name, recipients))
     }
+
+    /// Update a member's AFK/DND flags (`Guild.cpp:2311-2326`), preserving `ONLINE`/`MOBILE`.
+    pub fn set_member_away_flags_like_cpp(
+        &self,
+        member_guid: ObjectGuid,
+        is_afk: bool,
+        is_dnd: bool,
+    ) -> Option<u8> {
+        let guild_id = self.guild_id_for_player(&member_guid)?;
+        let mut guild = self.guilds.get_mut(&guild_id)?;
+        let member = guild.members.get_mut(&member_guid)?;
+        member.flags = (member.flags & !(member_flags::AFK | member_flags::DND))
+            | if is_afk { member_flags::AFK } else { 0 }
+            | if is_dnd { member_flags::DND } else { 0 };
+        Some(member.flags)
+    }
 }
 
 #[cfg(test)]
@@ -615,7 +631,10 @@ mod dethrone_tests {
         // Only 89 days offline -> rejected.
         assert!(reg.replace_guild_master(officer, t0 + 89 * 86_400).is_err());
         // Initiate (rank order != 1) after 91 days -> rejected.
-        assert!(reg.replace_guild_master(initiate, t0 + 91 * 86_400).is_err());
+        assert!(
+            reg.replace_guild_master(initiate, t0 + 91 * 86_400)
+                .is_err()
+        );
 
         // Officer (rank order == 1) after 90 days -> succeeds!
         let out = reg
@@ -624,5 +643,22 @@ mod dethrone_tests {
         assert_eq!(out.old_leader_guid, gm);
         assert_eq!(out.new_leader_guid, officer);
         assert_eq!(reg.get_by_id(guild_id).unwrap().leader_guid, officer);
+    }
+
+    #[test]
+    fn set_member_away_flags_preserves_online_and_mobile() {
+        let reg = GuildRegistry::new();
+        let seed = test_seed(10, "Bolvar", 1_700_000_000);
+        let gm = seed.guid;
+        let guild = reg.create_guild("Stormwind", seed, 1_700_000_000).unwrap();
+        let base = member_flags::ONLINE | member_flags::MOBILE;
+        if let Some(mut g) = reg.guilds.get_mut(&guild.id) {
+            g.members.get_mut(&gm).unwrap().flags = base;
+        }
+        let set = |g, afk, dnd| reg.set_member_away_flags_like_cpp(g, afk, dnd);
+        assert_eq!(set(ObjectGuid::create_player(0, 99), true, false), None);
+        assert_eq!(set(gm, true, false), Some(base | member_flags::AFK));
+        assert_eq!(set(gm, false, true), Some(base | member_flags::DND));
+        assert_eq!(set(gm, false, false), Some(base));
     }
 }

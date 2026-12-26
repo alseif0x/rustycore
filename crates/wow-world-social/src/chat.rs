@@ -14,9 +14,9 @@ impl SessionSocialLimits {
             return false;
         }
 
-        if hub.core.player_guid().is_none() {
+        let Some(player_guid) = hub.core.player_guid() else {
             return false;
-        }
+        };
 
         let default_text = match mode {
             PlayerAwayModeLikeCpp::Afk => "Away from Keyboard",
@@ -27,53 +27,58 @@ impl SessionSocialLimits {
         // and its DND twin (:640) compose two Player transitions in this exact
         // order: assign the auto-reply message, clear the opposite mode, then
         // toggle this one. The session adapts the packet; the Player owns both
-        // steps.
-        //
-        // Unimplemented participant: Classic then notifies the guild through
-        // `Guild::SendEventAwayChanged`.
-        hub.core
-            .mutate_canonical_player_like_cpp(move |player| {
-                let already_active = match mode {
-                    PlayerAwayModeLikeCpp::Afk => player.is_afk_like_cpp(),
-                    PlayerAwayModeLikeCpp::Dnd => player.is_dnd_like_cpp(),
-                };
-                if already_active {
-                    if text.is_empty() {
-                        match mode {
-                            PlayerAwayModeLikeCpp::Afk => player.toggle_afk_like_cpp(),
-                            PlayerAwayModeLikeCpp::Dnd => player.toggle_dnd_like_cpp(),
-                        }
-                        player.gameplay_state_mut().group_update_mask_like_cpp |=
-                            crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
-                    } else {
-                        player.set_auto_reply_message_like_cpp(text);
+        // steps, then updates `Guild::Member` AFK/DND flags (`Guild.cpp:2311-2326`;
+        // `SMSG_GUILD_EVENT_STATUS_CHANGE = 0xBADD` remains capture-gated).
+        let Some((is_afk, is_dnd)) = hub.core.mutate_canonical_player_like_cpp(move |player| {
+            let already_active = match mode {
+                PlayerAwayModeLikeCpp::Afk => player.is_afk_like_cpp(),
+                PlayerAwayModeLikeCpp::Dnd => player.is_dnd_like_cpp(),
+            };
+            if already_active {
+                if text.is_empty() {
+                    match mode {
+                        PlayerAwayModeLikeCpp::Afk => player.toggle_afk_like_cpp(),
+                        PlayerAwayModeLikeCpp::Dnd => player.toggle_dnd_like_cpp(),
                     }
-                    return;
-                }
-
-                player.set_auto_reply_message_like_cpp(if text.is_empty() {
-                    default_text.to_string()
+                    player.gameplay_state_mut().group_update_mask_like_cpp |=
+                        crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
                 } else {
-                    text
-                });
-                match mode {
-                    PlayerAwayModeLikeCpp::Afk => {
-                        if player.is_dnd_like_cpp() {
-                            player.toggle_dnd_like_cpp();
-                        }
-                        player.toggle_afk_like_cpp();
-                    }
-                    PlayerAwayModeLikeCpp::Dnd => {
-                        if player.is_afk_like_cpp() {
-                            player.toggle_afk_like_cpp();
-                        }
+                    player.set_auto_reply_message_like_cpp(text);
+                }
+                return (player.is_afk_like_cpp(), player.is_dnd_like_cpp());
+            }
+
+            player.set_auto_reply_message_like_cpp(if text.is_empty() {
+                default_text.to_string()
+            } else {
+                text
+            });
+            match mode {
+                PlayerAwayModeLikeCpp::Afk => {
+                    if player.is_dnd_like_cpp() {
                         player.toggle_dnd_like_cpp();
                     }
+                    player.toggle_afk_like_cpp();
                 }
-                player.gameplay_state_mut().group_update_mask_like_cpp |=
-                    crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
-            })
-            .is_some()
+                PlayerAwayModeLikeCpp::Dnd => {
+                    if player.is_afk_like_cpp() {
+                        player.toggle_afk_like_cpp();
+                    }
+                    player.toggle_dnd_like_cpp();
+                }
+            }
+            player.gameplay_state_mut().group_update_mask_like_cpp |=
+                crate::GROUP_UPDATE_FLAG_STATUS_LIKE_CPP;
+            (player.is_afk_like_cpp(), player.is_dnd_like_cpp())
+        }) else {
+            return false;
+        };
+
+        if let Some(guild_reg) = hub.core.directory.guild_registry.as_ref() {
+            let _ = guild_reg.set_member_away_flags_like_cpp(player_guid, is_afk, is_dnd);
+        }
+
+        true
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

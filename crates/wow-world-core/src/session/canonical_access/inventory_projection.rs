@@ -79,6 +79,10 @@ impl InventoryPlayerProjectionLikeCpp {
         self.player.can_equip_item(args)
     }
 
+    pub fn weapon_change_timer_active_like_cpp(&self) -> bool {
+        self.player.gameplay_state().weapon_change_timer_ms_like_cpp > 0
+    }
+
     pub fn can_equip_unique_item_like_cpp(
         &self,
         args: wow_entities::CanEquipUniqueItemArgs<'_>,

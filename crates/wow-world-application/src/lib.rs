@@ -21,6 +21,7 @@ mod player_handlers;
 mod player_spell_costs;
 mod player_stuck;
 mod player_timers_tick;
+mod player_world_ticks;
 pub use pet_reagents::{PetReagentReturnOutcome, return_pet_reagent_like_cpp};
 pub use player_stuck::apply_stuck_effect_like_cpp;
 pub use player_timers_tick::{
@@ -28,6 +29,12 @@ pub use player_timers_tick::{
     PlayerGameplayTimersTickOutcomeLikeCpp, RAID_GROUP_ERR_NONE_LIKE_CPP,
     advance_homebind_timer_like_cpp, collect_expired_timed_quest_ids_like_cpp,
     is_account_mute_expired_like_cpp, tick_player_gameplay_timers_like_cpp,
+};
+pub use player_world_ticks::{
+    BG_AFK_REPORT_WINDOW_SECS_LIKE_CPP, PlayerWorldTickOutcomeLikeCpp,
+    REST_INGAME_BUBBLE_BASE_LIKE_CPP, SPELL_PVP_RULES_ENABLED_LIKE_CPP,
+    WEAPON_CHANGE_TIMER_MS_LIKE_CPP, ZONE_UPDATE_INTERVAL_MS_LIKE_CPP,
+    tick_player_online_rest_zone_pvp_and_cinematic_like_cpp,
 };
 mod pet_removal;
 pub use pet_removal::remove_pet_not_in_slot_like_cpp;

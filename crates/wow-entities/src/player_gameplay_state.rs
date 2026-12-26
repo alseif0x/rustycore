@@ -308,6 +308,18 @@ pub struct PlayerGameplayState {
     pub next_mail_deliver_time_secs_like_cpp: i64,
     /// C++ `Player::m_hostileReferenceCheckTimer` (`Player.cpp:1140-1150`) in ms.
     pub hostile_reference_check_timer_ms_like_cpp: u32,
+    /// C++ `Player::m_zoneUpdateTimer` (`Player.cpp:1016-1045`) in ms.
+    pub zone_update_timer_ms_like_cpp: u32,
+    /// C++ `Player::m_weaponChangeTimer` (`Player.cpp:1008-1014, 10630`) in ms.
+    pub weapon_change_timer_ms_like_cpp: u32,
+    /// C++ `Player::m_bgData.bgAfkReportedCount` (`Player.cpp:20756-20763`).
+    pub bg_afk_reported_count_like_cpp: u8,
+    /// C++ `Player::m_bgData.bgAfkReportedTimer` (`Player.cpp:20756-20763`) Unix secs.
+    pub bg_afk_reported_timer_secs_like_cpp: i64,
+    /// Sub-second ms accumulator for C++ `Player::m_Played_time` (`Player.cpp:1072-1078`).
+    pub played_time_accum_ms_like_cpp: u32,
+    /// C++ `CinematicMgr` location cursor (`CinematicMgr.{h,cpp}`, `Player.cpp:925-930`).
+    pub cinematic_location_like_cpp: crate::PlayerCinematicLocationStateLikeCpp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -756,6 +768,15 @@ mod tests {
         assert_eq!(state.group_update_mask_like_cpp, 0);
         assert_eq!(state.next_mail_deliver_time_secs_like_cpp, 0);
         assert_eq!(state.hostile_reference_check_timer_ms_like_cpp, 0);
+        assert_eq!(state.zone_update_timer_ms_like_cpp, 0);
+        assert_eq!(state.weapon_change_timer_ms_like_cpp, 0);
+        assert_eq!(state.bg_afk_reported_count_like_cpp, 0);
+        assert_eq!(state.bg_afk_reported_timer_secs_like_cpp, 0);
+        assert_eq!(state.played_time_accum_ms_like_cpp, 0);
+        assert_eq!(
+            state.cinematic_location_like_cpp,
+            crate::PlayerCinematicLocationStateLikeCpp::default()
+        );
         assert!(state.is_empty());
 
         state.instance_invalid_like_cpp = true;
@@ -789,6 +810,30 @@ mod tests {
         state.hostile_reference_check_timer_ms_like_cpp = 15_000;
         assert!(!state.is_empty());
         state.hostile_reference_check_timer_ms_like_cpp = 0;
+
+        state.zone_update_timer_ms_like_cpp = 1_000;
+        assert!(!state.is_empty());
+        state.zone_update_timer_ms_like_cpp = 0;
+
+        state.weapon_change_timer_ms_like_cpp = 1_500;
+        assert!(!state.is_empty());
+        state.weapon_change_timer_ms_like_cpp = 0;
+
+        state.bg_afk_reported_count_like_cpp = 3;
+        assert!(!state.is_empty());
+        state.bg_afk_reported_count_like_cpp = 0;
+
+        state.bg_afk_reported_timer_secs_like_cpp = 300;
+        assert!(!state.is_empty());
+        state.bg_afk_reported_timer_secs_like_cpp = 0;
+
+        state.played_time_accum_ms_like_cpp = 750;
+        assert!(!state.is_empty());
+        state.played_time_accum_ms_like_cpp = 0;
+
+        state.cinematic_location_like_cpp.cinematic_diff_ms = 500;
+        assert!(!state.is_empty());
+        state.cinematic_location_like_cpp.reset_like_cpp();
 
         assert!(state.is_empty());
     }
