@@ -308,6 +308,12 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
+        delivered += crate::vehicle_condition_tick::tick_vehicle_template_conditions_on_maps_like_cpp(
+            catalogs,
+            manager,
+            registry,
+            phases.admitted_diff_ms,
+        );
         all_despawned.extend(
             crate::smart_script_summon::tick_temporary_summons_with_entry_on_maps_like_cpp(
                 manager,

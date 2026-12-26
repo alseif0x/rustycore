@@ -231,6 +231,7 @@ pub use hotfix::{
 };
 pub use hotfix::{
     ConditionPresenceLoadOutcome, ConditionPresencePersistencePort, ConditionPresenceRows,
+    UnitConditionHotfixRowLikeCpp,
 };
 pub use hotfix::{
     CreatureDisplayHotfixLoadOutcomeLikeCpp, CreatureDisplayHotfixPersistencePortLikeCpp,

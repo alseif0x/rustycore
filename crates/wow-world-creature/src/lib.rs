@@ -163,6 +163,7 @@ mod gameobject_world_tick;
 mod totem_ai_tick;
 mod trap_spell_effects;
 mod trap_world_tick;
+mod vehicle_condition_tick;
 pub mod transport_runtime;
 pub mod weather_broadcast;
 pub use fishing_bobber_world_tick::{
@@ -190,6 +191,10 @@ pub use totem_ai_tick::{
 };
 pub use trap_world_tick::{
     tick_live_traps_on_maps_like_cpp, tick_live_traps_on_maps_with_stores_like_cpp,
+};
+pub use vehicle_condition_tick::{
+    VEHICLE_CONDITION_CHECK_TIME_MS_LIKE_CPP, reset_vehicle_condition_timers_for_tests_like_cpp,
+    tick_vehicle_template_conditions_on_maps_like_cpp,
 };
 pub use creature_text_catalogs::{
     CompatGameObjectPoolUpdateHookLikeCpp, CreatureSummonTemplateCatalogsLikeCpp,

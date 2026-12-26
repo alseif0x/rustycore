@@ -154,15 +154,12 @@ impl Runtime for WorldSession {
                 {
                     continue;
                 }
-                if row.caster_unit_condition_id != 0 {
-                    // Rejected, not defaulted: visual zero is not a silent
-                    // substitute for an unevaluated `CasterUnitConditionID`.
-                    tracing::warn!(
-                        spell_id,
-                        condition = row.caster_unit_condition_id,
-                        "Player cast visual requires unrepresented UnitCondition evaluation"
-                    );
-                    return None;
+                let pres = self.catalogs.condition_presence.as_deref();
+                let sp = self.catalogs.spell_store().map(AsRef::as_ref);
+                if row.caster_unit_condition_id != 0
+                    && !wow_world_spell::eval_player_caster_unit_condition_like_cpp(&self.core, row.caster_unit_condition_id, pres, sp)?
+                {
+                    continue;
                 }
                 return Some(SpellCastVisualLikeCpp {
                     spell_visual_id: row.id,

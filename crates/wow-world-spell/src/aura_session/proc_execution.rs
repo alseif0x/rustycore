@@ -48,9 +48,16 @@ fn proc_cast_id_and_visual_like_cpp<H: SpellExecutionHostLikeCpp>(
             rows.into_iter()
                 .find(|row| {
                     row.caster_player_condition_id == 0
-                        && row.caster_unit_condition_id == 0
                         && row.viewer_player_condition_id == 0
                         && row.viewer_unit_condition_id == 0
+                        && (row.caster_unit_condition_id == 0
+                            || crate::eval_player_caster_unit_condition_like_cpp(
+                                host.core(),
+                                row.caster_unit_condition_id,
+                                hub.catalogs.condition_presence.as_deref(),
+                                hub.catalogs.spell_store().map(AsRef::as_ref),
+                            )
+                            .unwrap_or(false))
                 })
                 .map(|row| row.id)
         })

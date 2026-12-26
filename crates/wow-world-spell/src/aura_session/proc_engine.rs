@@ -342,6 +342,7 @@ fn collect_and_prepare_unit_procs_like_cpp(
     event: &ProcEventRuntimeInfoLikeCpp,
     event_spell_attrs: [u32; 15],
     event_spell_family: Option<SpellProcEventSpellInfoLikeCpp>,
+    blocked_proc_spells: &std::collections::HashSet<i32>,
     now: Instant,
     roll: &mut dyn FnMut(f32) -> bool,
 ) -> Vec<PlannedProcExecution> {
@@ -441,6 +442,11 @@ fn collect_and_prepare_unit_procs_like_cpp(
 
         // C++ `SpellMgr::CanSpellTriggerProcOnEvent` (`SpellAuras.cpp:1862`).
         if !can_spell_trigger_proc_on_event_like_cpp(&proc_entry, &event_data) {
+            continue;
+        }
+        // C++ `ConditionMgr::IsObjectMeetingNotGroupedConditions(CONDITION_SOURCE_TYPE_SPELL_PROC, ...)`
+        // (`SpellAuras.cpp:1866`).
+        if blocked_proc_spells.contains(&aura_spell_id) {
             continue;
         }
 
@@ -682,6 +688,80 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
     let mut old_player_chain_length: Option<i32> = None;
     let mut next_chain_length = event.triggering_spell_proc_chain_length + 1;
 
+    let blocked_proc_spells: std::collections::HashSet<i32> = {
+        let hub = host.hub_ref();
+        let cond_store = hub
+            .catalogs
+            .condition_store()
+            .cloned()
+            .or_else(wow_conditions::condition_mgr_store_like_cpp);
+        if let Some(store) = cond_store.as_deref()
+            && let Some(map_key) = host.core().current_canonical_player_map_key_like_cpp()
+            && let Some(manager) = host.core().canonical_map_manager.as_ref()
+            && let Ok(guard) = manager.lock()
+            && let Some(managed) = guard.find_map(map_key.map_id, map_key.instance_id)
+        {
+            let map = managed.map();
+            let mut candidate_spells: Vec<i32> = Vec::new();
+            if actor_is_player || target_is_player {
+                if let Some(p) = map.get_typed_player(player_guid) {
+                    candidate_spells.extend(
+                        p.unit()
+                            .subsystems()
+                            .auras
+                            .runtime_applications_like_cpp()
+                            .values()
+                            .map(|a| a.spell_id),
+                    );
+                }
+            }
+            if !target_is_player
+                && event.action_target_guid.is_creature_or_vehicle()
+                && let Some(c) = map.get_typed_creature(event.action_target_guid)
+            {
+                candidate_spells.extend(
+                    c.unit()
+                        .subsystems()
+                        .auras
+                        .runtime_applications_like_cpp()
+                        .values()
+                        .map(|a| a.spell_id),
+                );
+            }
+            let ctx = wow_world_core::session::FullPlayerConditionContextLikeCpp {
+                area_table_store: hub.catalogs.area_table_store().map(AsRef::as_ref),
+                quest_store: hub.catalogs.quests.store.as_deref(),
+                faction_store: hub.catalogs.faction_store().map(AsRef::as_ref),
+                player_condition_store: hub.catalogs.player_condition_store.as_deref(),
+                ..Default::default()
+            };
+            let mut blocked = std::collections::HashSet::new();
+            for spell_id in candidate_spells {
+                if let Ok(sid_u32) = u32::try_from(spell_id)
+                    && store
+                        .conditions_for_like_cpp(
+                            wow_constants::ConditionSourceType::SpellProc,
+                            wow_data::ConditionId::new(0, sid_u32 as i32, 0),
+                        )
+                        .is_some()
+                    && !wow_world_core::session::evaluate_spell_proc_conditions_on_map_like_cpp(
+                        Some(store),
+                        map,
+                        sid_u32,
+                        event.actor_guid,
+                        event.action_target_guid,
+                        &ctx,
+                    )
+                {
+                    blocked.insert(spell_id);
+                }
+            }
+            blocked
+        } else {
+            std::collections::HashSet::new()
+        }
+    };
+
     if actor_is_player || target_is_player {
         let current_chain = host
             .core()
@@ -717,6 +797,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
                     event,
                     event_spell_attrs,
                     event_spell_family,
+                    &blocked_proc_spells,
                     now,
                     roll,
                 ));
@@ -742,6 +823,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
                     event,
                     event_spell_attrs,
                     event_spell_family,
+                    &blocked_proc_spells,
                     now,
                     roll,
                 ));
@@ -752,7 +834,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     if !target_is_player
         && !event.action_target_guid.is_empty()
-        && event.action_target_guid.is_creature()
+        && event.action_target_guid.is_creature_or_vehicle()
         && (event.type_mask_action_target[0] != 0 || event.type_mask_action_target[1] != 0)
     {
         let hub = host.hub_mut();
@@ -780,6 +862,7 @@ fn plan_auras_proc_on_event_like_cpp<H: SpellExecutionHostLikeCpp>(
                     event,
                     event_spell_attrs,
                     event_spell_family,
+                    &blocked_proc_spells,
                     now,
                     roll,
                 ));

@@ -162,6 +162,7 @@ pub use selected_lifetime::*;
 pub(crate) use selected_metadata::{SelectedSpellMetadata, selected_spell_metadata};
 pub(crate) use selected_reaction::selected_caster_is_friendly;
 pub use selected_refresh::{SelectedAuraRefreshPolicy, selected_aura_refresh_policy};
+pub use selected_visual::eval_player_caster_unit_condition_like_cpp;
 pub(crate) use selected_visual::selected_aura_spell_visual_id;
 pub use sources::*;
 

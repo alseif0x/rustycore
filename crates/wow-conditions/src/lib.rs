@@ -10,6 +10,7 @@ mod loot;
 mod source_queries;
 mod spell_click;
 mod store;
+mod unit_condition;
 
 pub use context::*;
 pub use evaluate::*;
@@ -20,6 +21,7 @@ pub use store::{
     clear_condition_mgr_store_like_cpp, condition_mgr_store_like_cpp,
     set_condition_mgr_store_like_cpp,
 };
+pub use unit_condition::*;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

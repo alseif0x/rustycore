@@ -70,6 +70,28 @@ pub fn select_spell_visual_id(
     condition_presence: Option<&ConditionPresenceCatalog>,
     caster_kind: SpellVisualCasterKind,
 ) -> Result<u32, SpellVisualSelectionError> {
+    select_spell_visual_id_with_evaluators(
+        ordered_rows,
+        condition_presence,
+        caster_kind,
+        |condition_id| {
+            Err(SpellVisualSelectionError::PlayerConditionEvaluationUnavailable { condition_id })
+        },
+        |condition_id| {
+            Err(SpellVisualSelectionError::UnitConditionEvaluationUnavailable { condition_id })
+        },
+    )
+}
+
+/// C++ `SpellInfo::GetSpellXSpellVisualId` (`SpellInfo.cpp:4435-4460`): select the first
+/// visual row whose `CasterPlayerConditionID` and `CasterUnitConditionID` predicates pass.
+pub fn select_spell_visual_id_with_evaluators(
+    ordered_rows: &[&SpellXSpellVisualEntry],
+    condition_presence: Option<&ConditionPresenceCatalog>,
+    caster_kind: SpellVisualCasterKind,
+    mut eval_player_condition: impl FnMut(u32) -> Result<bool, SpellVisualSelectionError>,
+    mut eval_unit_condition: impl FnMut(u16) -> Result<bool, SpellVisualSelectionError>,
+) -> Result<u32, SpellVisualSelectionError> {
     if ordered_rows.is_empty() {
         return Ok(0);
     }
@@ -81,11 +103,9 @@ pub fn select_spell_visual_id(
         if condition_presence.contains_player_condition(row.caster_player_condition_id) {
             match caster_kind {
                 SpellVisualCasterKind::Player => {
-                    return Err(
-                        SpellVisualSelectionError::PlayerConditionEvaluationUnavailable {
-                            condition_id: row.caster_player_condition_id,
-                        },
-                    );
+                    if !eval_player_condition(row.caster_player_condition_id)? {
+                        continue;
+                    }
                 }
                 SpellVisualCasterKind::NoCaster | SpellVisualCasterKind::OtherUnit => continue,
             }
@@ -95,11 +115,9 @@ pub fn select_spell_visual_id(
             match caster_kind {
                 SpellVisualCasterKind::NoCaster => continue,
                 SpellVisualCasterKind::Player | SpellVisualCasterKind::OtherUnit => {
-                    return Err(
-                        SpellVisualSelectionError::UnitConditionEvaluationUnavailable {
-                            condition_id: row.caster_unit_condition_id,
-                        },
-                    );
+                    if !eval_unit_condition(row.caster_unit_condition_id)? {
+                        continue;
+                    }
                 }
             }
         }

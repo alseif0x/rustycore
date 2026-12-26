@@ -13,7 +13,7 @@
 //! exactly as the session did.
 
 use tracing::{debug, info, warn};
-use wow_constants::{ConditionSourceType, ConditionType};
+use wow_constants::ConditionSourceType;
 use wow_packet::packets::misc::{AreaTriggerNoCorpse, RAID_GROUP_ERR_ONLY_LIKE_CPP, RaidGroupOnly};
 use wow_world_entities::TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP;
 
@@ -297,19 +297,58 @@ fn area_trigger_client_conditions_meet_like_cpp<H: AreaTriggerHostLikeCpp>(
     host: &mut H,
     trigger_id: u32,
 ) -> bool {
-    let Some(condition_store) = host.hub_ref().catalogs.condition_store().cloned() else {
+    let Some(condition_store) = host
+        .hub_ref()
+        .catalogs
+        .condition_store()
+        .cloned()
+        .or_else(wow_conditions::condition_mgr_store_like_cpp)
+    else {
         return true;
     };
+
+    // Fast-path: full canonical Player condition evaluation (`MiscHandler.cpp:506`) covering
+    // quests, auras, items, skills, reputation (w/ Faction.db2 base fallback), achievements,
+    // active events, AreaId hierarchy, and PlayerCondition.db2.
+    let area_table_store = host.hub_ref().catalogs.area_table_store().cloned();
+    let quest_store = host.hub_ref().catalogs.quests.store.clone();
+    let faction_store = host.hub_ref().catalogs.faction_store().cloned();
+    let player_condition_store = host.hub_ref().catalogs.player_condition_store.clone();
+    let active_expansion = host.core().expansion;
+    let server_expansion = host.core().realm_policy.server_expansion_like_cpp;
+    let can_be_gm = host.core().security > 0;
+    if let Some(met) = host.core().with_owned_player_like_cpp(|player| {
+        let ctx = wow_world_core::session::FullPlayerConditionContextLikeCpp {
+            area_table_store: area_table_store.as_deref(),
+            quest_store: quest_store.as_deref(),
+            faction_store: faction_store.as_deref(),
+            player_condition_store: player_condition_store.as_deref(),
+            active_event_ids: &[],
+            can_be_game_master: can_be_gm,
+            pet_type: None,
+            active_expansion,
+            server_expansion,
+            battle_pet_counts: &[],
+        };
+        wow_world_core::session::is_area_trigger_client_conditions_met_for_player_like_cpp(
+            condition_store.as_ref(),
+            trigger_id,
+            player,
+            &ctx,
+        )
+    }) {
+        return met;
+    }
+
+    // Fallback for fixture-only session tests without a canonical Map player.
     let Some(player_object) = host.hub_ref().build_condition_player_object_like_cpp() else {
         return false;
     };
-
     let Some(player_unit_snapshot) = host.hub_ref().condition_player_unit_snapshot_like_cpp()
     else {
         return false;
     };
     let player_snapshot = host.hub_ref().condition_player_snapshot_like_cpp();
-    let area_table_store = host.hub_ref().catalogs.area_table_store().cloned();
 
     let mut source_info =
         wow_conditions::ConditionSourceInfo::from_targets(Some(&player_object), None, None);
@@ -322,48 +361,9 @@ fn area_trigger_client_conditions_meet_like_cpp<H: AreaTriggerHostLikeCpp>(
         trigger_id,
         &mut source_info,
         |condition, source_info| {
-            // C++ combines the base condition with
-            // `ScriptMgr::OnConditionCheck`. Rust does not yet have a
-            // ConditionScript dispatcher, so allowing a scripted row
-            // through would silently bypass its only custom predicate.
             if condition.script_id != 0 {
-                warn!(
-                    trigger_id,
-                    script_id = condition.script_id,
-                    "Area trigger ConditionScript dispatch is unrepresented; failing closed"
-                );
                 return false;
             }
-
-            let context_is_represented = match condition.condition_type {
-                ConditionType::None
-                | ConditionType::MapId
-                | ConditionType::ZoneId
-                | ConditionType::Class
-                | ConditionType::Team
-                | ConditionType::Race
-                | ConditionType::Gender
-                | ConditionType::Level
-                | ConditionType::Alive
-                | ConditionType::HpVal
-                | ConditionType::HpPct
-                | ConditionType::Taxi
-                | ConditionType::ObjectEntryGuid
-                | ConditionType::ObjectEntryGuidLegacy
-                | ConditionType::TypeMask
-                | ConditionType::TypeMaskLegacy => true,
-                ConditionType::AreaId => area_table_store.is_some(),
-                _ => false,
-            };
-            if !context_is_represented {
-                warn!(
-                    trigger_id,
-                    condition_type = ?condition.condition_type,
-                    "Area trigger condition context is unrepresented; failing closed"
-                );
-                return false;
-            }
-
             match wow_conditions::condition_meets_basic_like_cpp(
                 condition,
                 source_info,
@@ -374,14 +374,7 @@ fn area_trigger_client_conditions_meet_like_cpp<H: AreaTriggerHostLikeCpp>(
                 },
             ) {
                 wow_conditions::ConditionMeetResult::Evaluated(value) => value,
-                wow_conditions::ConditionMeetResult::Unsupported => {
-                    warn!(
-                        trigger_id,
-                        condition_type = ?condition.condition_type,
-                        "Area trigger condition evaluation is unrepresented; failing closed"
-                    );
-                    false
-                }
+                wow_conditions::ConditionMeetResult::Unsupported => false,
             }
         },
     )

@@ -5,9 +5,48 @@
 
 //! SmartAI action output types and event context (`SmartScript::ProcessAction`).
 
+use std::fmt;
+use std::sync::Arc;
+
 use wow_core::{ObjectGuid, Position};
 
 use super::types::{SmartReactState, SmartTargetType};
+
+/// Read-only `CONDITION_SOURCE_TYPE_SMART_EVENT` predicate callback supplied by the world host
+/// (`SmartScript.cpp:258, 2546`), keeping `wow-ai` free of a `wow-conditions` crate edge.
+pub trait SmartEventConditionEvaluatorLikeCpp: Send + Sync {
+    fn meets_smart_event_condition(
+        &self,
+        entry_or_guid: i64,
+        event_id: u32,
+        source_type: u32,
+        invoker: Option<ObjectGuid>,
+    ) -> bool;
+}
+
+/// Cloneable, `Debug`-friendly handle wrapping a [`SmartEventConditionEvaluatorLikeCpp`].
+#[derive(Clone)]
+pub struct SmartEventConditionFilterLikeCpp(pub Arc<dyn SmartEventConditionEvaluatorLikeCpp>);
+
+impl fmt::Debug for SmartEventConditionFilterLikeCpp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SmartEventConditionFilterLikeCpp(..)")
+    }
+}
+
+impl SmartEventConditionFilterLikeCpp {
+    #[must_use]
+    pub fn meets(
+        &self,
+        entry_or_guid: i64,
+        event_id: u32,
+        source_type: u32,
+        invoker: Option<ObjectGuid>,
+    ) -> bool {
+        self.0
+            .meets_smart_event_condition(entry_or_guid, event_id, source_type, invoker)
+    }
+}
 
 /// Target selector carried on every emitted [`SmartActionOutput`].
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +114,8 @@ pub struct SmartEventContext {
     pub nearby_creatures: Vec<SmartNearbyObjectSnapshot>,
     /// Lazily populated only when script rows contain `DistanceGameObject`.
     pub nearby_gameobjects: Vec<SmartNearbyObjectSnapshot>,
+    /// Optional `CONDITION_SOURCE_TYPE_SMART_EVENT` predicate (`SmartScript.cpp:258, 2546`).
+    pub condition_filter: Option<SmartEventConditionFilterLikeCpp>,
 }
 
 /// Typed world/entity effect emitted by [`SmartScriptRuntime`] for host execution.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use wow_persistence::{
     ConditionPresenceLoadOutcome, ConditionPresencePersistencePort, ConditionPresenceRows,
-    PersistenceFutureLikeCpp,
+    PersistenceFutureLikeCpp, UnitConditionHotfixRowLikeCpp,
 };
 
 use crate::field_like_cpp::{FieldNumberLikeCpp, NativeFieldLikeCpp};
@@ -15,6 +15,11 @@ const PLAYER_CONDITION_IDS_SQL: &str =
     "SELECT ID FROM player_condition WHERE (`VerifiedBuild` > 0) = ?";
 const UNIT_CONDITION_IDS_SQL: &str =
     "SELECT ID FROM unit_condition WHERE (`VerifiedBuild` > 0) = ?";
+const UNIT_CONDITION_ROWS_SQL: &str = "SELECT ID, Flags, \
+    Variable1, Variable2, Variable3, Variable4, Variable5, Variable6, Variable7, Variable8, \
+    Op1, Op2, Op3, Op4, Op5, Op6, Op7, Op8, \
+    Value1, Value2, Value3, Value4, Value5, Value6, Value7, Value8 \
+    FROM unit_condition WHERE (`VerifiedBuild` > 0) = ?";
 
 // DB2StorageBase::LoadFromDB calls Load(false) then Load(true), and
 // DB2DatabaseLoader::Load binds !custom: official VerifiedBuild=true first.
@@ -107,6 +112,43 @@ async fn load_rows(db: &HotfixDatabase) -> Result<ConditionPresenceRows> {
             }
             if !result.next_row() {
                 break;
+            }
+        }
+    }
+    for official in [true, false] {
+        let mut stmt = PreparedStatement::new(UNIT_CONDITION_ROWS_SQL);
+        stmt.set_bool(0, official);
+        if let Ok(mut result) = db.query(&stmt).await
+            && !result.is_empty()
+        {
+            loop {
+                if let Ok(cols) = result.native_row_like_cpp()
+                    && cols.len() >= 26
+                    && let Some(id) = <u32 as FieldNumberLikeCpp>::cast_like_cpp(&cols[0])
+                {
+                    let flags = <u8 as FieldNumberLikeCpp>::cast_like_cpp(&cols[1]).unwrap_or(0);
+                    let mut variable = [0u8; 8];
+                    let mut op = [0i8; 8];
+                    let mut value = [0i32; 8];
+                    for i in 0..8 {
+                        variable[i] =
+                            <u8 as FieldNumberLikeCpp>::cast_like_cpp(&cols[2 + i]).unwrap_or(0);
+                        op[i] =
+                            <i8 as FieldNumberLikeCpp>::cast_like_cpp(&cols[10 + i]).unwrap_or(0);
+                        value[i] =
+                            <i32 as FieldNumberLikeCpp>::cast_like_cpp(&cols[18 + i]).unwrap_or(0);
+                    }
+                    rows.unit_condition_rows.push(UnitConditionHotfixRowLikeCpp {
+                        id,
+                        flags,
+                        variable,
+                        op,
+                        value,
+                    });
+                }
+                if !result.next_row() {
+                    break;
+                }
             }
         }
     }

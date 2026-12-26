@@ -98,6 +98,7 @@ async fn composition_publishes_both_id_sets_from_the_typed_port() {
         ConditionPresenceRows {
             player_condition_ids: vec![0, 7],
             unit_condition_ids: vec![u32::MAX],
+            unit_condition_rows: Vec::new(),
         },
     ));
     let catalog = load_condition_presence_catalog(
