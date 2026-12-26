@@ -105,10 +105,12 @@ pub use player_melee_application::{
     RepresentedMeleeSwingLikeCpp, legacy_attack_power_multiplier_like_cpp,
 };
 mod admitted_creature_execution;
+pub mod area_trigger_world_tick;
 mod creature_aggro_tick;
 mod creature_area_aura_tick;
 mod creature_cc_movement;
 mod creature_combat_commit;
+pub mod creature_flee_and_evade;
 mod creature_formation_tick;
 mod creature_lifecycle_tick;
 mod creature_melee_share;
@@ -323,6 +325,22 @@ pub use admitted_creature_execution::{
 pub(crate) use admitted_creature_execution::run_creature_aggro_phase_on_manager_like_cpp;
 #[allow(unused_imports)]
 pub(crate) use creature_aggro_tick::*;
+pub use area_trigger_world_tick::{
+    AREATRIGGER_ACTION_ADDAURA_LIKE_CPP, AREATRIGGER_ACTION_CAST_LIKE_CPP,
+    AREATRIGGER_ACTION_REMOVEAURA_LIKE_CPP, AreaTriggerActionSpecLikeCpp,
+    AreaTriggerRuntimeMetadataLikeCpp, AreaTriggerTickSummaryLikeCpp,
+    CONDITION_SOURCE_TYPE_AREATRIGGER_LIKE_CPP, register_area_trigger_runtime_metadata_like_cpp,
+    reset_area_trigger_runtime_for_tests_like_cpp, spawn_area_trigger_on_map_like_cpp,
+    tick_area_triggers_on_maps_like_cpp,
+};
+pub use creature_flee_and_evade::{
+    CREATURE_NOPATH_EVADE_TIME_MS_LIKE_CPP, CreatureFleeAndEvadeTickSummaryLikeCpp,
+    CreatureFleeAssistOutcomeLikeCpp, CreatureFleeModeLikeCpp,
+    DEFAULT_CREATURE_FLEE_ASSISTANCE_RADIUS_LIKE_CPP, DEFAULT_CREATURE_FLEE_DELAY_MS_LIKE_CPP,
+    DEFAULT_OPEN_WORLD_LEASH_DISTANCE_LIKE_CPP, execute_do_flee_to_get_assistance_on_map_like_cpp,
+    request_creature_flee_for_assist_like_cpp, reset_flee_assist_runtime_for_tests_like_cpp,
+    tick_creature_flee_and_evade_on_maps_like_cpp,
+};
 pub use creature_combat_commit::*;
 #[allow(unused_imports)]
 pub(crate) use creature_lifecycle_tick::*;

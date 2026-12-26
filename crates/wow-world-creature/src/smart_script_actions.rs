@@ -463,6 +463,18 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             let unit = creature.unit_mut();
             let flags = unit.unit_flags_like_cpp() | UnitFlags::FLEEING;
             unit.set_unit_flags_like_cpp(flags);
+            let victim = creature
+                .unit()
+                .subsystems()
+                .combat
+                .current_victim_guid
+                .or_else(|| creature.unit().attacking())
+                .or(creature.ai_ownership().combat_target);
+            crate::creature_flee_and_evade::request_creature_flee_for_assist_like_cpp(
+                guid,
+                victim,
+                crate::creature_flee_and_evade::DEFAULT_CREATURE_FLEE_ASSISTANCE_RADIUS_LIKE_CPP,
+            );
             summary.state_mutations += 1;
             None
         }

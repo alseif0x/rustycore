@@ -101,6 +101,7 @@ fn waypoint_initial_start_adds_initialized_and_launches_current_node() {
             generate_path: false,
             disable_transport_transform: false,
             facing: None,
+            move_type: WaypointMoveType::Run,
             walk: Some(true),
             animation: None,
             velocity: Some(4.0),
@@ -155,6 +156,9 @@ fn waypoint_arrival_sets_delay_informs_and_updates_current_info() {
                 node_id: 20,
                 path_id: 77,
             },
+            facing_orientation: None,
+            wander_distance_at_path_ends: None,
+            update_home_position: None,
         })
     );
     assert!(waypoint.has_flag(MovementGeneratorFlags::INFORM_ENABLED));
@@ -302,4 +306,186 @@ fn waypoint_deactivate_finalize_and_duration_match_cpp() {
             set_walk_false: true,
         }
     );
+}
+
+#[test]
+fn waypoint_move_type_walk_vs_run_selection_like_cpp() {
+    assert_eq!(
+        WaypointMoveType::from_u8_like_cpp(0),
+        Some(WaypointMoveType::Walk)
+    );
+    assert_eq!(
+        WaypointMoveType::from_u8_like_cpp(1),
+        Some(WaypointMoveType::Run)
+    );
+    assert_eq!(
+        WaypointMoveType::from_u8_like_cpp(2),
+        Some(WaypointMoveType::Land)
+    );
+    assert_eq!(
+        WaypointMoveType::from_u8_like_cpp(3),
+        Some(WaypointMoveType::TakeOff)
+    );
+    assert_eq!(WaypointMoveType::from_u8_like_cpp(4), None);
+    assert!(WaypointMoveType::Walk.is_walk_like_cpp());
+    assert!(!WaypointMoveType::Run.is_walk_like_cpp());
+
+    let mixed_path = WaypointPath::new(
+        99,
+        vec![
+            WaypointNode::new(1, 1.0, 0.0, 0.0),
+            WaypointNode::new(2, 2.0, 0.0, 0.0).with_move_type(WaypointMoveType::Run),
+        ],
+    );
+    let mut wp = WaypointMovementGenerator::from_path(
+        mixed_path,
+        false,
+        None,
+        None,
+        MovementWalkRunSpeedSelectionMode::Default,
+        None,
+        None,
+        false,
+        true,
+    );
+    wp.initialize_like_cpp(true, 0, None);
+
+    let first = wp.update_like_cpp(true, 1_000, snapshot(), None);
+    match first {
+        WaypointMovementAction::Launch(plan) => {
+            assert_eq!(plan.move_type, WaypointMoveType::Walk);
+            assert_eq!(plan.walk, Some(true));
+            assert!(plan.is_walk_like_cpp());
+        }
+        other => panic!("expected walk launch, got {other:?}"),
+    }
+    assert!(matches!(
+        first.launch_flags_like_cpp(MovementFlag::NONE),
+        Some(flags) if flags.contains(MovementFlag::WALKING)
+    ));
+
+    assert!(matches!(
+        wp.update_like_cpp(true, 1, snapshot(), None),
+        WaypointMovementAction::Arrived(_)
+    ));
+    let second = wp.update_like_cpp(true, 1, snapshot(), None);
+    match second {
+        WaypointMovementAction::Launch(plan) => {
+            assert_eq!(plan.move_type, WaypointMoveType::Run);
+            assert_eq!(plan.walk, Some(false));
+            assert!(!plan.is_walk_like_cpp());
+        }
+        other => panic!("expected run launch, got {other:?}"),
+    }
+    assert!(matches!(
+        second.launch_flags_like_cpp(MovementFlag::WALKING),
+        Some(flags) if !flags.contains(MovementFlag::WALKING)
+    ));
+}
+
+#[test]
+fn waypoint_arrival_propagates_facing_orientation_like_cpp() {
+    let mut wp = WaypointMovementGenerator::from_path(
+        path(),
+        true,
+        None,
+        None,
+        MovementWalkRunSpeedSelectionMode::Default,
+        None,
+        None,
+        false,
+        true,
+    );
+    wp.initialize_like_cpp(true, 0, None);
+    wp.add_flag(MovementGeneratorFlags::INITIALIZED);
+    wp.next_move_time_ms = 0;
+    wp.current_node = 2;
+
+    let action = wp.update_like_cpp(true, 1, snapshot(), None);
+    match action {
+        WaypointMovementAction::Arrived(arrived) => {
+            assert_eq!(arrived.facing_orientation, Some(1.25));
+            let (updated, changed) = arrived
+                .facing_update_like_cpp(Position::new(3.0, 0.0, 0.0, 0.0))
+                .expect("facing update");
+            assert!(changed);
+            assert!((updated.orientation - 1.25).abs() < 1e-4);
+            let (_, same) = arrived
+                .facing_update_like_cpp(Position::new(3.0, 0.0, 0.0, 1.25))
+                .expect("facing update when already aligned");
+            assert!(!same);
+        }
+        other => panic!("expected arrival with facing orientation, got {other:?}"),
+    }
+}
+
+#[test]
+fn waypoint_non_repeating_path_end_triggers_wander_distance_and_home_update_like_cpp() {
+    let mut wp = WaypointMovementGenerator::from_path(
+        path(),
+        false,
+        None,
+        None,
+        MovementWalkRunSpeedSelectionMode::Default,
+        None,
+        Some(6.5),
+        false,
+        true,
+    );
+    wp.initialize_like_cpp(true, 0, None);
+    wp.add_flag(MovementGeneratorFlags::INITIALIZED);
+    wp.next_move_time_ms = 0;
+    wp.current_node = 2;
+
+    let arrived_action = wp.update_like_cpp(true, 1, snapshot(), None);
+    match arrived_action {
+        WaypointMovementAction::Arrived(arrived) => {
+            assert_eq!(arrived.facing_orientation, Some(1.25));
+            assert_eq!(arrived.wander_distance_at_path_ends, Some(6.5));
+            assert_eq!(
+                arrived.update_home_position,
+                Some(Position::new(3.0, 0.0, 0.0, 1.25))
+            );
+            assert_eq!(arrived.path_end_wander_like_cpp(false), None);
+            assert_eq!(arrived.path_end_wander_like_cpp(true), Some(6.5));
+        }
+        other => panic!("expected path-end arrival, got {other:?}"),
+    }
+
+    let ended = wp.update_like_cpp(true, 1, snapshot(), None);
+    assert!(ended.is_path_ended_like_cpp());
+    let preserved = ended
+        .arrival_like_cpp(Some(&wp))
+        .expect("PathEnded must preserve final arrival metadata");
+    assert_eq!(preserved.path_end_wander_like_cpp(true), Some(6.5));
+    assert_eq!(
+        preserved.update_home_position,
+        Some(Position::new(3.0, 0.0, 0.0, 1.25))
+    );
+
+    // Transport coordinates must NOT blindly overwrite world home position.
+    let mut on_trans = WaypointMovementGenerator::from_path(
+        path(),
+        false,
+        None,
+        None,
+        MovementWalkRunSpeedSelectionMode::Default,
+        None,
+        Some(0.0),
+        false,
+        true,
+    );
+    on_trans.initialize_like_cpp(true, 0, None);
+    on_trans.add_flag(MovementGeneratorFlags::INITIALIZED);
+    on_trans.next_move_time_ms = 0;
+    on_trans.current_node = 2;
+    let mut trans_snap = snapshot();
+    trans_snap.owner_is_on_transport = true;
+    match on_trans.update_like_cpp(true, 1, trans_snap, None) {
+        WaypointMovementAction::Arrived(arrived) => {
+            assert_eq!(arrived.update_home_position, None);
+            assert_eq!(arrived.wander_distance_at_path_ends, None);
+        }
+        other => panic!("expected transport arrival, got {other:?}"),
+    }
 }

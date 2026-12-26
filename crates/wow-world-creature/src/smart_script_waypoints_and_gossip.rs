@@ -14,7 +14,7 @@ use wow_ai::{
     SmartActionOutput, SmartEventContext, SmartEventType, SmartScriptRuntime, SmartScriptStore,
 };
 use wow_core::{ObjectGuid, Position};
-use wow_movement::{WaypointMoveType, WaypointPath};
+use wow_movement::{WaypointMoveType, WaypointMovementGenerator, WaypointNode, WaypointPath};
 use wow_persistence::{
     CanonicalSpawnCatalogLoadOutcomeLikeCpp, CanonicalSpawnCatalogPersistencePortLikeCpp,
     WaypointPathCatalogLikeCpp,
@@ -67,6 +67,7 @@ pub struct SmartWaypointNodeLikeCpp {
 pub struct SmartWaypointPathCatalogLikeCpp {
     paths: HashMap<u32, Vec<SmartWaypointNodeLikeCpp>>,
     meta: HashMap<u32, SmartWaypointPathMetaLikeCpp>,
+    node_orientations: HashMap<(u32, u32), f32>,
 }
 
 impl SmartWaypointPathCatalogLikeCpp {
@@ -103,7 +104,7 @@ impl SmartWaypointPathCatalogLikeCpp {
 
         for row in &catalog.paths {
             report.path_rows += 1;
-            let Some(move_type) = smart_waypoint_move_type_from_db_like_cpp(row.move_type) else {
+            let Some(move_type) = WaypointMoveType::from_u8_like_cpp(row.move_type) else {
                 report.skipped_invalid_move_type += 1;
                 continue;
             };
@@ -132,6 +133,9 @@ impl SmartWaypointPathCatalogLikeCpp {
                 position: Position::new(x, y, row.z, row.orientation.unwrap_or(0.0)),
                 delay_ms: row.delay,
             });
+            if let Some(o) = row.orientation {
+                out.node_orientations.insert((row.path_id, row.node_id), o);
+            }
             report.nodes_loaded += 1;
         }
 
@@ -153,29 +157,25 @@ impl SmartWaypointPathCatalogLikeCpp {
     ) -> Self {
         let mut out = Self::new();
         for path in paths {
+            let back = path.follow_path_backwards_from_end_to_start;
             let meta = SmartWaypointPathMetaLikeCpp {
                 move_type: path.move_type,
-                flags: if path.follow_path_backwards_from_end_to_start {
-                    SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP
-                } else {
-                    0
-                },
-                follow_backwards: path.follow_path_backwards_from_end_to_start,
+                flags: u8::from(back) * SMART_WAYPOINT_FLAG_FOLLOW_BACKWARDS_LIKE_CPP,
+                follow_backwards: back,
             };
-            let nodes: Vec<SmartWaypointNodeLikeCpp> = path
-                .nodes
-                .iter()
-                .map(|node| SmartWaypointNodeLikeCpp {
+            let mut nodes = Vec::with_capacity(path.nodes.len());
+            for node in &path.nodes {
+                let p = node.position;
+                let o = node.orientation.unwrap_or(p.orientation);
+                if let Some(explicit) = node.orientation {
+                    out.node_orientations.insert((path.id, node.id), explicit);
+                }
+                nodes.push(SmartWaypointNodeLikeCpp {
                     point_id: node.id,
-                    position: Position::new(
-                        node.position.x,
-                        node.position.y,
-                        node.position.z,
-                        node.orientation.unwrap_or(node.position.orientation),
-                    ),
+                    position: Position::new(p.x, p.y, p.z, o),
                     delay_ms: u32::try_from(node.delay_ms.max(0)).unwrap_or(0),
-                })
-                .collect();
+                });
+            }
             out.insert_path_with_meta_like_cpp(path.id, meta, nodes);
         }
         out
@@ -192,6 +192,26 @@ impl SmartWaypointPathCatalogLikeCpp {
     }
 
     #[must_use]
+    pub fn to_waypoint_generator_like_cpp(
+        &self,
+        path_id: u32,
+        run: bool,
+        repeat: bool,
+    ) -> Option<WaypointMovementGenerator> {
+        let raw = self.paths.get(&path_id).filter(|v| !v.is_empty())?;
+        let m = self.meta.get(&path_id).copied().unwrap_or_default();
+        let mut nodes = Vec::with_capacity(raw.len());
+        for n in raw {
+            let (id, p, d) = (n.point_id, n.position, n.delay_ms);
+            let o = self.node_orientations.get(&(path_id, id)).copied();
+            nodes.push(WaypointNode::from_parts_like_cpp(id, p, o, d, m.move_type));
+        }
+        let p = WaypointPath::with_meta_like_cpp(path_id, nodes, m.move_type, m.follow_backwards);
+        let wp = WaypointMovementGenerator::from_smart_path_like_cpp(p, run, repeat);
+        Some(wp)
+    }
+
+    #[must_use]
     pub fn len(&self) -> usize {
         self.paths.len()
     }
@@ -199,16 +219,6 @@ impl SmartWaypointPathCatalogLikeCpp {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.paths.is_empty()
-    }
-}
-
-fn smart_waypoint_move_type_from_db_like_cpp(move_type: u8) -> Option<WaypointMoveType> {
-    match move_type {
-        0 => Some(WaypointMoveType::Walk),
-        1 => Some(WaypointMoveType::Run),
-        2 => Some(WaypointMoveType::Land),
-        3 => Some(WaypointMoveType::TakeOff),
-        _ => None,
     }
 }
 
@@ -246,7 +256,23 @@ pub struct SmartWaypointTickOutcomeLikeCpp {
     pub new_position: Option<Position>,
     pub reached_points: Vec<u32>,
     pub path_ended: bool,
+    pub updated_home_position: Option<Position>,
     pub emitted_actions: Vec<SmartActionOutput>,
+}
+
+impl SmartWaypointTickOutcomeLikeCpp {
+    pub fn sync_home_position_on_creature_like_cpp(
+        &self,
+        creature: &mut wow_entities::Creature,
+        on_transport: bool,
+    ) {
+        if self.path_ended
+            && !on_transport
+            && let Some(pos) = self.updated_home_position
+        {
+            creature.set_ai_home_position(pos);
+        }
+    }
 }
 
 impl SmartWaypointRunnerLikeCpp {
@@ -450,11 +476,7 @@ impl SmartWaypointRunnerLikeCpp {
                     self.reversing = false;
                     self.next_index = 1;
                 } else {
-                    self.active = false;
                     out.path_ended = true;
-                    let end_actions =
-                        runtime.process_events_for(SmartEventType::WaypointEnded, &ctx, store);
-                    out.emitted_actions.extend(end_actions);
                 }
             } else if self.next_index + 1 < nodes.len() {
                 self.next_index += 1;
@@ -464,11 +486,13 @@ impl SmartWaypointRunnerLikeCpp {
             } else if self.repeat && self.active {
                 self.next_index = 0;
             } else {
-                self.active = false;
                 out.path_ended = true;
-                let end_actions =
-                    runtime.process_events_for(SmartEventType::WaypointEnded, &ctx, store);
-                out.emitted_actions.extend(end_actions);
+            }
+            if out.path_ended {
+                self.active = false;
+                out.updated_home_position = Some(target.position);
+                let end = runtime.process_events_for(SmartEventType::WaypointEnded, &ctx, store);
+                out.emitted_actions.extend(end);
             }
         } else {
             let ratio = max_step / dist;
@@ -690,7 +714,6 @@ mod tests {
         use std::future::Future;
         use std::pin::Pin;
         use std::task::{Context, Poll, Waker};
-        use wow_movement::WaypointNode;
         use wow_persistence::{
             AreaTriggerSpawnPersistenceRowLikeCpp, CreatureFormationPersistenceRowLikeCpp,
             CreatureSpawnPersistenceRowLikeCpp, GameObjectSpawnPersistenceRowLikeCpp,
@@ -889,6 +912,17 @@ mod tests {
         assert_eq!(step2.reached_points, vec![1]);
         assert!(step2.path_ended);
         assert!(!runner.active);
+        let g = catalog.to_waypoint_generator_like_cpp(700, false, false);
+        let wp = g.as_ref().unwrap().path_like_cpp().unwrap();
+        let n = &wp.nodes;
+        assert_eq!(wp.move_type, WaypointMoveType::Run);
+        assert_eq!(n[1].move_type, WaypointMoveType::Run);
+        assert_eq!((n[0].orientation, n[1].orientation), (None, Some(1.5)));
+        let mut c = wow_entities::Creature::new(false);
+        step2.sync_home_position_on_creature_like_cpp(&mut c, true);
+        assert_eq!(c.home_position(), Position::ZERO);
+        step2.sync_home_position_on_creature_like_cpp(&mut c, false);
+        assert_eq!(c.home_position(), Position::new(10.0, 0.0, 0.0, 0.0));
 
         // 2. DB error propagates cleanly.
         let err_port = FakeSpawnPort(Err("db offline".to_string()));

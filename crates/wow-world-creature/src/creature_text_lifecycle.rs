@@ -350,6 +350,25 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             &group_for_player,
             phases.admitted_diff_ms,
         );
+        delivered += crate::creature_flee_and_evade::tick_creature_flee_and_evade_on_maps_like_cpp(
+            manager,
+            registry,
+            phases.admitted_diff_ms,
+        )
+        .packets_delivered;
+        let mut at_dirty = std::collections::HashSet::new();
+        delivered += crate::area_trigger_world_tick::tick_area_triggers_on_maps_like_cpp(
+            manager,
+            registry,
+            phases.admitted_diff_ms,
+            &mut at_dirty,
+        )
+        .packets_delivered;
+        for key in at_dirty {
+            if !dirty_maps.contains(&key) {
+                dirty_maps.push(key);
+            }
+        }
     }
     delivered += crate::creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp(
         manager,
