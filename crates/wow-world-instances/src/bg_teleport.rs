@@ -26,7 +26,9 @@ use wow_world_core::session::connection_identity::{unix_now, unix_now_ms_like_cp
 use wow_world_core::session::directory::{
     online_who_players_from_core_like_cpp, send_online_packet_from_core_like_cpp,
 };
-use wow_world_entities::{TELE_TO_NONE_LIKE_CPP, teleport_to_with_options_checked};
+use wow_world_entities::{
+    PlayerTeleportHostLikeCpp, TELE_TO_NONE_LIKE_CPP, teleport_to_with_options_checked,
+};
 
 use crate::battleground_handlers::BattlegroundHandlerHostLikeCpp;
 use crate::bg_match_tracker::{
@@ -416,6 +418,200 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
     }
 }
 
+/// C++ `BattlegroundTypeId` arena types (`SharedDefines.h:6301-6320`):
+/// Nagrand (`4`), Blade's Edge (`5`), All Arenas (`6`), Ruins of Lordaeron (`8`),
+/// Dalaran Sewers (`10`), Ring of Valor (`11`), Tol'Viron (`719`).
+#[inline]
+const fn is_arena_bg_type_id_like_cpp(bg_type_id: u32) -> bool {
+    matches!(bg_type_id, 4 | 5 | 6 | 8 | 10 | 11 | 719)
+}
+
+async fn execute_battleground_leave_on_host_like_cpp<H>(
+    host: &mut H,
+    fallback_bg_map_id: u16,
+    fallback_bg_instance_id: u32,
+) where
+    H: PlayerTeleportHostLikeCpp + Send,
+{
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+    let _ = crate::bg_match_runtime::drop_bg_flags_for_player_from_core_like_cpp(
+        host.core(),
+        player_guid,
+    );
+    let (cur_map, cur_inst) = host.core().current_runtime_map_key_like_cpp();
+    crate::area_spirit_healer::unqueue_player_from_area_spirit_healer_like_cpp(
+        cur_map,
+        cur_inst,
+        player_guid,
+    );
+    crate::pvp_handlers::clear_bg_afk_debuffs_on_leave_from_core_like_cpp(
+        host.core(),
+        cur_map,
+        cur_inst,
+        player_guid,
+    );
+    wow_world_core::session::apply_battleground_leave_encounter_cleanup_like_cpp(host.hub_ref());
+
+    let (removed_slot, tick_deliveries) = {
+        let mut state = GLOBAL_BG_MATCHMAKER
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        let removed = state.player_slots.get_mut(&player_guid).and_then(|slots| {
+            let pos = slots.iter().position(|s| s.active_instance_id.is_some())?;
+            Some(slots.remove(pos))
+        });
+        if let Some(ref slot) = removed
+            && let Some(inst_id) = slot.active_instance_id
+        {
+            let _ = state
+                .matchmaker
+                .mark_player_left_instance_like_cpp(player_guid, inst_id);
+        }
+        let deliveries = state.tick_all_queues_like_cpp(unix_now_ms_like_cpp());
+        (removed, deliveries)
+    };
+
+    if let Some(ref slot) = removed_slot {
+        if let Some(inst_id) = slot.active_instance_id {
+            if let Some(early_leave) = crate::bg_match_mark_player_left_like_cpp(
+                slot.map_id as u16,
+                inst_id,
+                player_guid,
+            ) {
+                let persist_rows = crate::global_arena_team_registry_like_cpp()
+                    .lock()
+                    .ok()
+                    .and_then(|mut reg| {
+                        reg.apply_early_leave_loss_like_cpp(
+                            early_leave.loser_team_id,
+                            early_leave.opponent_team_id,
+                            early_leave.leaver_guid,
+                            &early_leave.opponent_participants,
+                        )
+                    });
+                let arena_port = host.core().directory.arena_persistence.clone();
+                if let (Some((team_row, member_rows)), Some(port)) = (persist_rows, arena_port) {
+                    let _ = port
+                        .save_arena_match_stats_like_cpp(team_row, member_rows)
+                        .await;
+                }
+            }
+            broadcast_bg_roster_packet_like_cpp(
+                host.core(),
+                player_guid,
+                slot.map_id as u16,
+                inst_id,
+                &BattlegroundPlayerLeft { guid: player_guid },
+            );
+        }
+        host.core().send_packet_realm(&BattlefieldStatusNone {
+            ticket: make_ticket_like_cpp(player_guid, slot.slot, slot.join_time_secs),
+        });
+    } else if fallback_bg_instance_id != 0 || cur_inst != 0 {
+        let eff_map = if fallback_bg_map_id == 0 {
+            cur_map
+        } else {
+            fallback_bg_map_id
+        };
+        let eff_inst = if fallback_bg_instance_id == 0 {
+            cur_inst
+        } else {
+            fallback_bg_instance_id
+        };
+        let _ = crate::bg_match_mark_player_left_like_cpp(eff_map, eff_inst, player_guid);
+        broadcast_bg_roster_packet_like_cpp(
+            host.core(),
+            player_guid,
+            eff_map,
+            eff_inst,
+            &BattlegroundPlayerLeft { guid: player_guid },
+        );
+    }
+    deliver_bg_realm_packets_like_cpp(host.core(), player_guid, tick_deliveries);
+
+    // Clear canonical BG state, schedule delayed mount/taxi restore, and capture return point.
+    let return_loc = host
+        .core()
+        .with_owned_player_mut_like_cpp(|player| {
+            if let Some(ref slot) = removed_slot {
+                remove_player_bg_queue_slot_like_cpp(player, slot.slot);
+            }
+            player.set_battleground_context_like_cpp(0, 0);
+            player.set_battleground_instance_id_like_cpp(0);
+            player.set_battleground_status_like_cpp(None);
+            let ret = resolve_battleground_entry_point_for_return_like_cpp(player);
+            if ret.is_some() {
+                player.gameplay_state_mut().delayed_operations |=
+                    DELAYED_BG_MOUNT_RESTORE_LIKE_CPP | DELAYED_BG_TAXI_RESTORE_LIKE_CPP;
+            }
+            ret
+        })
+        .flatten();
+
+    if let Some(ret) = return_loc {
+        let ok = teleport_to_with_options_checked(
+            host,
+            ret.map_id,
+            ret.position,
+            TELE_TO_NONE_LIKE_CPP,
+        )
+        .await;
+        if ok {
+            bg_temp_pet_like_cpp(host.core(), player_guid, false);
+        } else {
+            host.core()
+                .player_group_owner_access_like_cpp()
+                .clear_delayed_bg_restore_operations_like_cpp();
+        }
+    }
+
+    // Clear durable `character_battleground_data` row strictly outside locks
+    // (`Battleground::RemovePlayerAtLeave`, `Battleground.cpp:932-934`).
+    if let Some(port) = host.core().directory.bg_data_persistence.clone() {
+        let _ = port
+            .delete_player_bg_data_like_cpp(player_guid.counter() as u64)
+            .await;
+    }
+}
+
+/// C++ `Player::ToggleAFK` (`Player.cpp:1209-1210`): remove a non-GM AFK player from
+/// a non-arena battleground (`!IsGameMaster() && isAFK() && InBattleground() && !InArena()`).
+pub async fn leave_battleground_for_afk_like_cpp<H>(host: &mut H) -> bool
+where
+    H: PlayerTeleportHostLikeCpp + Send,
+{
+    let Some((bg_map_id, bg_inst_id)) = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            if player.is_game_master_like_cpp() || !player.is_afk_like_cpp() {
+                return None;
+            }
+            let bg = player.battleground_state_like_cpp();
+            let inst_id = bg.battleground_instance_id_like_cpp().unwrap_or(0);
+            let type_id = bg.battleground_type_id_like_cpp().unwrap_or(0);
+            let bg_map_id = bg.battleground_map_id_like_cpp().unwrap_or(0) as u16;
+            let cur_map_id = player.unit().world().map_id() as u16;
+            let in_bg = inst_id != 0 || type_id != 0;
+            let in_arena = is_arena_bg_type_id_like_cpp(type_id)
+                || crate::is_arena_map_like_cpp(cur_map_id)
+                || crate::is_arena_map_like_cpp(bg_map_id);
+            if !in_bg || in_arena {
+                return None;
+            }
+            let effective_map = if bg_map_id == 0 { cur_map_id } else { bg_map_id };
+            Some((effective_map, inst_id))
+        })
+        .flatten()
+    else {
+        return false;
+    };
+
+    execute_battleground_leave_on_host_like_cpp(host, bg_map_id, bg_inst_id).await;
+    true
+}
+
 /// Live `CMSG_BATTLEFIELD_LEAVE` handler (`BattleGroundHandler.cpp:430-450`,
 /// `Battleground.cpp:864-935`, `Player::TeleportToBGEntryPoint`).
 pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
@@ -457,130 +653,20 @@ pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
         return;
     }
 
-    let Some(player_guid) = session.player_guid() else {
-        return;
-    };
-    let _ = crate::bg_match_runtime::drop_bg_flags_for_player_from_core_like_cpp(
-        session.core(),
-        player_guid,
-    );
-    let (cur_map, cur_inst) = session.core().current_runtime_map_key_like_cpp();
-    crate::area_spirit_healer::unqueue_player_from_area_spirit_healer_like_cpp(
-        cur_map,
-        cur_inst,
-        player_guid,
-    );
-    crate::pvp_handlers::clear_bg_afk_debuffs_on_leave_from_core_like_cpp(
-        session.core(),
-        cur_map,
-        cur_inst,
-        player_guid,
-    );
-    wow_world_core::session::apply_battleground_leave_encounter_cleanup_like_cpp(
-        session.hub_ref(),
-    );
+    execute_battleground_leave_on_host_like_cpp(session, 0, 0).await;
+}
 
-    let (removed_slot, tick_deliveries) = {
-        let mut state = GLOBAL_BG_MATCHMAKER
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        let removed = state.player_slots.get_mut(&player_guid).and_then(|slots| {
-            let pos = slots.iter().position(|s| s.active_instance_id.is_some())?;
-            Some(slots.remove(pos))
-        });
-        if let Some(ref slot) = removed
-            && let Some(inst_id) = slot.active_instance_id
-        {
-            let _ = state
-                .matchmaker
-                .mark_player_left_instance_like_cpp(player_guid, inst_id);
+#[cfg(test)]
+mod tests {
+    use super::is_arena_bg_type_id_like_cpp;
+
+    #[test]
+    fn arena_bg_type_id_classification_matches_cpp_shared_defines() {
+        for arena_id in [4, 5, 6, 8, 10, 11, 719] {
+            assert!(is_arena_bg_type_id_like_cpp(arena_id));
         }
-        let deliveries = state.tick_all_queues_like_cpp(unix_now_ms_like_cpp());
-        (removed, deliveries)
-    };
-
-    if let Some(ref slot) = removed_slot {
-        if let Some(inst_id) = slot.active_instance_id {
-            if let Some(early_leave) = crate::bg_match_mark_player_left_like_cpp(
-                slot.map_id as u16,
-                inst_id,
-                player_guid,
-            ) {
-                let persist_rows = crate::global_arena_team_registry_like_cpp()
-                    .lock()
-                    .ok()
-                    .and_then(|mut reg| {
-                        reg.apply_early_leave_loss_like_cpp(
-                            early_leave.loser_team_id,
-                            early_leave.opponent_team_id,
-                            early_leave.leaver_guid,
-                            &early_leave.opponent_participants,
-                        )
-                    });
-                if let Some((team_row, member_rows)) = persist_rows
-                    && let Some(port) = session.core().directory.arena_persistence.as_ref()
-                {
-                    let _ = port
-                        .save_arena_match_stats_like_cpp(team_row, member_rows)
-                        .await;
-                }
-            }
-            broadcast_bg_roster_packet_like_cpp(
-                session.core(),
-                player_guid,
-                slot.map_id as u16,
-                inst_id,
-                &BattlegroundPlayerLeft { guid: player_guid },
-            );
+        for bg_id in [0, 1, 2, 3, 7, 9, 30, 32] {
+            assert!(!is_arena_bg_type_id_like_cpp(bg_id));
         }
-        session.core().send_packet_realm(&BattlefieldStatusNone {
-            ticket: make_ticket_like_cpp(player_guid, slot.slot, slot.join_time_secs),
-        });
-    }
-    deliver_bg_realm_packets_like_cpp(session.core(), player_guid, tick_deliveries);
-
-    // Clear canonical BG state, schedule delayed mount/taxi restore, and capture return point.
-    let return_loc = session
-        .core()
-        .with_owned_player_mut_like_cpp(|player| {
-            if let Some(ref slot) = removed_slot {
-                remove_player_bg_queue_slot_like_cpp(player, slot.slot);
-            }
-            player.set_battleground_context_like_cpp(0, 0);
-            player.set_battleground_instance_id_like_cpp(0);
-            player.set_battleground_status_like_cpp(None);
-            let ret = resolve_battleground_entry_point_for_return_like_cpp(player);
-            if ret.is_some() {
-                player.gameplay_state_mut().delayed_operations |=
-                    DELAYED_BG_MOUNT_RESTORE_LIKE_CPP | DELAYED_BG_TAXI_RESTORE_LIKE_CPP;
-            }
-            ret
-        })
-        .flatten();
-
-    if let Some(ret) = return_loc {
-        let ok = teleport_to_with_options_checked(
-            session,
-            ret.map_id,
-            ret.position,
-            TELE_TO_NONE_LIKE_CPP,
-        )
-        .await;
-        if ok {
-            bg_temp_pet_like_cpp(session.core(), player_guid, false);
-        } else {
-            session
-                .core()
-                .player_group_owner_access_like_cpp()
-                .clear_delayed_bg_restore_operations_like_cpp();
-        }
-    }
-
-    // Clear durable `character_battleground_data` row strictly outside locks
-    // (`Battleground::RemovePlayerAtLeave`, `Battleground.cpp:932-934`).
-    if let Some(port) = session.core().directory.bg_data_persistence.clone() {
-        let _ = port
-            .delete_player_bg_data_like_cpp(player_guid.counter() as u64)
-            .await;
     }
 }

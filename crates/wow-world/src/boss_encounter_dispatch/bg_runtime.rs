@@ -47,6 +47,7 @@ use wow_world_instances::{
     sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
     tick_area_spirit_healers_on_manager_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
     tick_global_bg_matches_like_cpp, tick_global_outdoor_pvp_like_cpp,
+    tick_outdoor_pvp_capture_points_on_maps_like_cpp,
 };
 
 use super::achievements::{
@@ -99,6 +100,11 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
         recipients,
         &mut aux_deliveries,
     );
+    aux_deliveries.extend(tick_outdoor_pvp_capture_points_on_maps_like_cpp(
+        manager,
+        recipients,
+        admitted_diff_ms,
+    ));
     let _ = sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp(
         manager,
         recipients,

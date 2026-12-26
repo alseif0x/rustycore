@@ -3,18 +3,22 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Live `Player::Update` gameplay timers (Wave P2.233 / `#48`):
-//! expired mute DB cleanup (`Player.cpp:969-978`), `m_timedquests` (`:980-999`,
-//! `FailQuest` `:14928-14974`), `HandleSobering` (`:854-861, 1080-1085`), and
-//! `UpdateHomebindTime` (`:1114, 22581-22611`). All `MapManager` locks are brief
-//! and dropped before any async DB, quest callback, teleport, or packet send.
+//! Live `Player::Update` gameplay timers (Waves P2.233 / P2.236 / `#48`):
+//! delayed mail arrival (`Player.cpp:915-922, 2609-2633`), expired mute DB
+//! cleanup (`Player.cpp:969-978`), `m_timedquests` (`:980-999`, `FailQuest`
+//! `:14928-14974`), `HandleSobering` (`:854-861, 1080-1085`),
+//! `UpdateHomebindTime` (`:1114, 22581-22611`), AFK non-GM battleground leave
+//! (`:1209-1210`), and out-of-range group member updates (`:1128-1133,
+//! 23663-23673`, `Group.cpp:929-945`). All `MapManager` locks are brief and
+//! dropped before any async DB, quest callback, teleport, or packet send.
 
 use wow_constants::ItemBondingType;
 use wow_constants::quest::{
     QUEST_OBJECTIVE_ITEM_LIKE_CPP, QUEST_STATUS_COMPLETE_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP,
 };
-use wow_entities::PlayerQuestGameplayState;
+use wow_entities::{PlayerMailRecord, PlayerQuestGameplayState};
 use wow_map::PlayerHandle;
+use wow_packet::packets::mail::NotifyReceivedMail;
 use wow_packet::packets::misc::{RAID_GROUP_ERR_REQUIREMENTS_UNMATCH_LIKE_CPP, RaidGroupOnly};
 use wow_world_core::account_mute_registry::{
     clear_live_account_mute_entry_like_cpp, effective_mute_time_from_core_like_cpp,
@@ -22,7 +26,8 @@ use wow_world_core::account_mute_registry::{
 };
 use wow_world_core::session::SessionHubHostLikeCpp;
 use wow_world_entities::{
-    CorpseHostLikeCpp, CorpseLifecycleCatalogsLikeCpp, repop_at_graveyard_like_cpp,
+    CorpseHostLikeCpp, CorpseLifecycleCatalogsLikeCpp, PlayerTeleportHostLikeCpp,
+    repop_at_graveyard_like_cpp,
 };
 use wow_world_inventory::{ItemSessionHostLikeCpp, destroy_quest_item_count_like_cpp};
 use wow_world_quest::{
@@ -51,6 +56,9 @@ pub struct PlayerGameplayTimersTickOutcomeLikeCpp {
     pub homebind_cancellations_sent: usize,
     pub homebind_teleports: usize,
     pub expired_mutes_cleared: usize,
+    pub delayed_mails_notified: usize,
+    pub afk_bg_leaves: usize,
+    pub group_oor_updates_sent: usize,
 }
 
 /// Pure transition produced by one `Player::UpdateHomebindTime` step (`Player.cpp:22581-22611`).
@@ -128,9 +136,42 @@ pub fn advance_homebind_timer_like_cpp(
     }
 }
 
-/// Execute the four C++ `Player::Update` gameplay timers for an in-world session:
-/// expired mute cleanup, `m_timedquests`, `HandleSobering`, and `UpdateHomebindTime`
-/// (`Player.cpp:854-861, 969-999, 1080-1085, 1114, 14928-14975, 22581-22611`).
+/// Recalculate C++ `Player::m_nextMailDelivereTime` and delivered unread count
+/// (`Player.cpp:2604-2621`) from `mails` at `now_secs`.
+///
+/// Returns `(next_future_deliver_time_secs, delivered_unread_count)`:
+/// - `next_future_deliver_time_secs`: earliest `deliver_time > now_secs` among
+///   non-deleted mails, or `0` if no future mail remains.
+/// - `delivered_unread_count`: count of non-deleted unread mails with
+///   `deliver_time <= now_secs`.
+pub fn recalculate_next_mail_deliver_time_like_cpp(
+    mails: &[PlayerMailRecord],
+    now_secs: u64,
+) -> (i64, usize) {
+    let now_i64 = i64::try_from(now_secs).unwrap_or(i64::MAX);
+    let mut next_future = 0_i64;
+    let mut delivered_unread = 0_usize;
+    for mail in mails {
+        if mail.is_deleted() {
+            continue;
+        }
+        let deliver_time = i64::try_from(mail.deliver_time).unwrap_or(i64::MAX);
+        if deliver_time > now_i64 {
+            if next_future == 0 || deliver_time < next_future {
+                next_future = deliver_time;
+            }
+        } else if !mail.is_read() {
+            delivered_unread += 1;
+        }
+    }
+    (next_future, delivered_unread)
+}
+
+/// Execute the C++ `Player::Update` gameplay timers for an in-world session:
+/// delayed mail arrival, expired mute cleanup, `m_timedquests`, `HandleSobering`,
+/// `UpdateHomebindTime`, AFK non-GM battleground leave, and out-of-range group
+/// member updates (`Player.cpp:854-861, 915-922, 969-999, 1080-1085, 1114,
+/// 1128-1133, 1209-1210, 2609-2633, 14928-14975, 22581-22611, 23663-23673`).
 pub async fn tick_player_gameplay_timers_like_cpp<H>(
     host: &mut H,
     diff_ms: u32,
@@ -138,13 +179,19 @@ pub async fn tick_player_gameplay_timers_like_cpp<H>(
     catalogs: CorpseLifecycleCatalogsLikeCpp<'_>,
 ) -> PlayerGameplayTimersTickOutcomeLikeCpp
 where
-    H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + ItemSessionHostLikeCpp + PlayerCastHostLikeCpp,
+    H: QuestSessionHostLikeCpp
+        + CorpseHostLikeCpp
+        + PlayerTeleportHostLikeCpp
+        + ItemSessionHostLikeCpp
+        + PlayerCastHostLikeCpp
+        + Send,
 {
     let mut outcome = PlayerGameplayTimersTickOutcomeLikeCpp::default();
     if !host.core().player_is_strictly_in_world_like_cpp() {
         return outcome;
     }
 
+    outcome.delayed_mails_notified = tick_delayed_mail_arrival_like_cpp(host, now_secs);
     outcome.expired_mutes_cleared = clear_expired_account_mute_like_cpp(host, now_secs).await;
     outcome.failed_timed_quests =
         fail_expired_timed_quests_like_cpp(host, now_secs, catalogs).await;
@@ -154,7 +201,59 @@ where
 
     outcome.sobering_steps = tick_player_sobering_like_cpp(host, diff_ms);
     tick_player_homebind_timer_like_cpp(host, diff_ms, catalogs, &mut outcome).await;
+    if !host.core().player_is_strictly_in_world_like_cpp() {
+        return outcome;
+    }
+
+    outcome.afk_bg_leaves = tick_afk_battleground_leave_like_cpp(host).await;
+    if !host.core().player_is_strictly_in_world_like_cpp() {
+        return outcome;
+    }
+
+    outcome.group_oor_updates_sent =
+        wow_world_social::tick_out_of_range_group_member_updates_from_core_like_cpp(
+            host.core(),
+            diff_ms,
+        );
     outcome
+}
+
+fn tick_delayed_mail_arrival_like_cpp<H: SessionHubHostLikeCpp>(host: &H, now_secs: u64) -> usize {
+    let now_i64 = i64::try_from(now_secs).unwrap_or(i64::MAX);
+    let should_notify = host
+        .core()
+        .with_owned_player_mut_like_cpp(|player| {
+            let next_due = player.gameplay_state().next_mail_deliver_time_secs_like_cpp;
+            if next_due <= 0 || next_due > now_i64 {
+                return false;
+            }
+            let (next_future, delivered_unread) =
+                recalculate_next_mail_deliver_time_like_cpp(player.mails_like_cpp(), now_secs);
+            player
+                .gameplay_state_mut()
+                .next_mail_deliver_time_secs_like_cpp = next_future;
+            delivered_unread > 0
+        })
+        .unwrap_or(false);
+    if !should_notify {
+        return 0;
+    }
+    host.core()
+        .send_packet_realm(&NotifyReceivedMail { delay: 0.0 });
+    1
+}
+
+async fn tick_afk_battleground_leave_like_cpp<H: PlayerTeleportHostLikeCpp + Send>(
+    host: &mut H,
+) -> usize {
+    let should_leave = host
+        .core()
+        .with_owned_player_like_cpp(|p| !p.is_game_master_like_cpp() && p.is_afk_like_cpp())
+        .unwrap_or(false);
+    if !should_leave {
+        return 0;
+    }
+    usize::from(wow_world_instances::leave_battleground_for_afk_like_cpp(host).await)
 }
 
 fn player_incarnation_matches_like_cpp<H: SessionHubHostLikeCpp>(
@@ -432,5 +531,63 @@ mod tests {
         assert!(!is_account_mute_expired_like_cpp(NOW_I64 + 1, NOW_U64));
         assert!(is_account_mute_expired_like_cpp(NOW_I64, NOW_U64));
         assert!(is_account_mute_expired_like_cpp(NOW_I64 - 1, NOW_U64));
+    }
+
+    #[test]
+    fn recalculate_next_mail_deliver_time_tracks_future_and_delivered_unreads() {
+        use wow_constants::mail::{mail_check_mask, mail_state};
+
+        let mails = vec![
+            PlayerMailRecord {
+                mail_id: 1,
+                deliver_time: 900,
+                checked_flags: mail_check_mask::MAIL_CHECK_MASK_READ,
+                ..Default::default()
+            },
+            PlayerMailRecord {
+                mail_id: 2,
+                deliver_time: 1_000,
+                ..Default::default()
+            },
+            PlayerMailRecord {
+                mail_id: 3,
+                deliver_time: 950,
+                state: mail_state::MAIL_STATE_DELETED,
+                ..Default::default()
+            },
+            PlayerMailRecord {
+                mail_id: 4,
+                deliver_time: 1_050,
+                state: mail_state::MAIL_STATE_DELETED,
+                ..Default::default()
+            },
+            PlayerMailRecord {
+                mail_id: 5,
+                deliver_time: 4_600,
+                ..Default::default()
+            },
+            PlayerMailRecord {
+                mail_id: 6,
+                deliver_time: 1_600,
+                ..Default::default()
+            },
+        ];
+
+        assert_eq!(
+            recalculate_next_mail_deliver_time_like_cpp(&[], 1_000),
+            (0, 0)
+        );
+        assert_eq!(
+            recalculate_next_mail_deliver_time_like_cpp(&mails, 1_000),
+            (1_600, 1)
+        );
+        assert_eq!(
+            recalculate_next_mail_deliver_time_like_cpp(&mails, 1_600),
+            (4_600, 2)
+        );
+        assert_eq!(
+            recalculate_next_mail_deliver_time_like_cpp(&mails, 4_600),
+            (0, 3)
+        );
     }
 }

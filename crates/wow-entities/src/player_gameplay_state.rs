@@ -300,6 +300,12 @@ pub struct PlayerGameplayState {
     pub soulbound_trade_accum_ms_like_cpp: u32,
     /// Login-hydrated `characters.logout_time` (Unix secs) used by offline `ITEM_FLAG_REAL_DURATION` expiry (`Player.cpp:17754`).
     pub login_logout_time_secs_like_cpp: u64,
+    /// C++ `Player::m_groupUpdateTimer` elapsed ms (`Player.h:2696`, `Player.cpp:1128-1133`).
+    pub group_update_timer_ms_like_cpp: u32,
+    /// C++ `Player::m_groupUpdateMask` dirty bitmask (`Player.h:2695`, `Player.cpp:23663-23673`).
+    pub group_update_mask_like_cpp: u32,
+    /// C++ `Player::m_nextMailDelivereTime` Unix secs (`Player.h:2902`, `Player.cpp:915-922, 2609-2633`).
+    pub next_mail_deliver_time_secs_like_cpp: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -744,6 +750,9 @@ mod tests {
         assert_eq!(state.homebind_timer_ms_like_cpp, 0);
         assert_eq!(state.item_duration_accum_ms_like_cpp, 0);
         assert_eq!(state.soulbound_trade_accum_ms_like_cpp, 0);
+        assert_eq!(state.group_update_timer_ms_like_cpp, 0);
+        assert_eq!(state.group_update_mask_like_cpp, 0);
+        assert_eq!(state.next_mail_deliver_time_secs_like_cpp, 0);
         assert!(state.is_empty());
 
         state.instance_invalid_like_cpp = true;
@@ -761,6 +770,18 @@ mod tests {
         state.soulbound_trade_accum_ms_like_cpp = 500;
         assert!(!state.is_empty());
         state.soulbound_trade_accum_ms_like_cpp = 0;
+
+        state.group_update_timer_ms_like_cpp = 1_000;
+        assert!(!state.is_empty());
+        state.group_update_timer_ms_like_cpp = 0;
+
+        state.group_update_mask_like_cpp = 0x0000_0001;
+        assert!(!state.is_empty());
+        state.group_update_mask_like_cpp = 0;
+
+        state.next_mail_deliver_time_secs_like_cpp = 1_700_000_000;
+        assert!(!state.is_empty());
+        state.next_mail_deliver_time_secs_like_cpp = 0;
 
         assert!(state.is_empty());
     }
