@@ -15,6 +15,7 @@
 
 pub mod actions;
 pub mod bridge;
+pub(crate) mod events;
 pub mod executor;
 pub mod helpers;
 pub mod registry;

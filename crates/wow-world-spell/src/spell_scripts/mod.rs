@@ -15,6 +15,7 @@ pub(crate) mod classes;
 pub mod context;
 pub mod delayed_events;
 pub mod dispatch;
+pub(crate) mod events;
 pub mod executor;
 mod executor_map;
 mod executor_sync;
@@ -242,3 +243,11 @@ mod item_d_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/b1_coverage_tests.rs"]
 mod b1_coverage_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/events_a_tests.rs"]
+mod events_a_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/events_b_tests.rs"]
+mod events_b_tests;
