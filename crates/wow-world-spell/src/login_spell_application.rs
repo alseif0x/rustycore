@@ -68,18 +68,53 @@ pub fn apply_loaded_known_spell_dependencies_like_cpp<H: SpellbookHostLikeCpp>(
     let roots = known_spells.clone();
     apply_loaded_spell_dependencies_from_roots_like_cpp(host, &roots, known_spells)
 }
+/// Initialize canonical 6-slot Death Knight runes (`Player::InitRunes`,
+/// `Player.cpp:13765-13787`) on login and emit `SMSG_RESYNC_RUNES` (`0x2C5C`,
+/// `CONNECTION_TYPE_REALM`).
+///
+/// Returns `false` for non-Death Knight classes or when no canonical player is owned.
+pub fn init_death_knight_runes_on_login_like_cpp<H: SpellEffectHostLikeCpp>(host: &mut H) -> bool {
+    if host.player_guid().is_none() {
+        return false;
+    }
+    let resync_snapshot = host
+        .core()
+        .mutate_canonical_player_like_cpp(|player| {
+            if !player.init_dk_runes_like_cpp() {
+                return None;
+            }
+            player.dk_runes_resync_snapshot_like_cpp()
+        })
+        .flatten();
+    let Some(snapshot) = resync_snapshot else {
+        return false;
+    };
+    let pkt = crate::player_cast::resync_runes_packet_from_snapshot_like_cpp(snapshot);
+    host.core().send_packet_realm(&pkt);
+    true
+}
+
 /// Apply the non-aura combat-capability effects cast by C++ `Player::AddSpell`
 /// while `_LoadSpells` reconstructs known passive spells.
 ///
 /// `SPELL_EFFECT_PARRY` and `SPELL_EFFECT_BLOCK` set `m_canParry` /
 /// `m_canBlock` before `Player::UpdateAllStats`, so the first login
-/// projection must observe those flags as well.
+/// projection must observe those flags as well. For Death Knights, also ensures
+/// canonical 6-slot runes (`InitRunes` + `SMSG_RESYNC_RUNES`) are initialized
+/// once on login.
 pub fn apply_login_known_spell_combat_capabilities_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &mut H,
     known_spells: &[i32],
 ) -> usize {
     if host.player_guid().is_none() {
         return 0;
+    }
+    let already_initialized_dk_runes = host
+        .core()
+        .with_owned_player_like_cpp(|player| player.dk_runes().is_some())
+        .unwrap_or(false);
+    if !already_initialized_dk_runes {
+        let _ = init_death_knight_runes_on_login_like_cpp(host);
     }
     let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
         return 0;

@@ -5,6 +5,7 @@
 //! Social ownership for the world-session application boundary.
 
 mod arena_team_handlers;
+mod arena_team_types;
 mod battlemaster_skirmish;
 mod calendar_handlers;
 mod calendar_ops;
@@ -82,6 +83,7 @@ mod social_contacts_tests;
 #[path = "../unit_tests/trade_session_tests.rs"]
 mod trade_session_tests;
 mod text_emote;
+mod track_a_handlers;
 mod trade;
 mod trade_commit;
 mod trade_content_handlers;
@@ -92,6 +94,15 @@ mod trade_spells;
 
 pub use arena_team_handlers::{
     ArenaTeamHandlerCxLikeCpp, ArenaTeamHandlerHostLikeCpp, register_arena_team_handlers_like_cpp,
+};
+pub use arena_team_handlers::{
+    ArenaTeamBackendLikeCpp, ArenaTeamMemberSnapshotLikeCpp, ArenaTeamSnapshotLikeCpp,
+    ERR_ARENA_TEAM_DECLINED_INVITE_LIKE_CPP, ERR_ARENA_TEAM_LEADER_LEAVE_S_LIKE_CPP,
+    install_arena_team_backend_like_cpp, send_arena_team_invite_like_cpp,
+};
+pub use track_a_handlers::{
+    SPELL_ESCAPE_ARTIST_LIKE_CPP, SPELL_EVERY_MAN_FOR_HIMSELF_LIKE_CPP, SPELL_PVP_TRINKET_LIKE_CPP,
+    SPELL_WILL_OF_THE_FORSAKEN_LIKE_CPP, resolve_crowd_control_spell_for_player_like_cpp,
 };
 pub use battlemaster_skirmish::{
     handle_accept_wargame_invite, handle_battlemaster_join_skirmish_with_catalog_like_cpp,

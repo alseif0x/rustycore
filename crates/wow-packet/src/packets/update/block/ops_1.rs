@@ -722,6 +722,7 @@ impl UpdateObject {
             trait_configs: Vec::new(),
             quest_log,
             update_field_flags: None,
+            rune_state: None,
         };
 
         let movement = MovementBlock {

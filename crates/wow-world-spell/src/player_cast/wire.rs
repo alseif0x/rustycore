@@ -73,9 +73,13 @@ const SPELL_REQUIRES_NO_AMMO_LIKE_CPP: i32 = 46_699;
 const NORMAL_ARROW_DISPLAY_ID_LIKE_CPP: i32 = 5_996;
 
 /// Derive the Death Knight ready-rune bitmask (`Player::GetRunesState`, 6 bits)
-/// from canonical `PowerType::Runes` (`0..=6` -> `0x00..=0x3F`).
+/// from canonical `Player::dk_runes()` when initialized, falling back to scalar
+/// `PowerType::Runes` (`0..=6` -> `0x00..=0x3F`) for uninitialized fixtures.
 #[must_use]
 pub(crate) fn player_runes_state_mask_like_cpp(player: &wow_entities::Player) -> u8 {
+    if let Some(dk_runes) = player.dk_runes() {
+        return dk_runes.available_mask();
+    }
     let max_runes = player.get_max_power(PowerType::Runes);
     if max_runes <= 0 {
         return 0;
@@ -558,15 +562,22 @@ impl SessionSpellState {
                         // branch only, not for SPELL_EFFECT_ACTIVATE_RUNE.
                         cast_flags |= cast_flags_like_cpp::NO_GCD;
                     }
-                    let after = hub
+                    let (after, cooldowns) = hub
                         .core
-                        .with_owned_player_like_cpp(player_runes_state_mask_like_cpp)
-                        .unwrap_or(0);
+                        .with_owned_player_like_cpp(|player| {
+                            if let Some(dk_runes) = player.dk_runes() {
+                                let snap = dk_runes.to_rune_data_snapshot();
+                                (snap.count, snap.cooldowns)
+                            } else {
+                                (player_runes_state_mask_like_cpp(player), Vec::new())
+                            }
+                        })
+                        .unwrap_or((0, Vec::new()));
                     let start = metadata.start_runes_state_like_cpp.unwrap_or(after);
                     cast_data.remaining_runes = Some(wow_packet::packets::spell::RuneData {
                         start,
                         count: after,
-                        cooldowns: Vec::new(),
+                        cooldowns,
                     });
                 }
                 if metadata.request_has_trajectory_like_cpp {

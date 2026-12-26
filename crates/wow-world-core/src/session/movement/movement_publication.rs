@@ -40,6 +40,17 @@ impl crate::session::HubMut<'_> {
     }
 
     pub fn send_represented_capture_point_removed_like_cpp(&mut self, gameobject_guid: ObjectGuid) {
+        // Guard against emitting unmapped 3.4.3.54261 sentinel opcode `0xBADD`
+        // (`ServerOpcodes::UpdateCapturePoint`) on the live wire (Track A Hold 6).
+        const UNMAPPED_OPCODE_SENTINEL_LIKE_CPP: u16 = 0xBADD;
+        if ServerOpcodes::UpdateCapturePoint as u16 == UNMAPPED_OPCODE_SENTINEL_LIKE_CPP {
+            tracing::debug!(
+                account = self.core.account_id,
+                capture_point_guid = %gameobject_guid,
+                "suppressed SMSG_CAPTURE_POINT_REMOVED because ServerOpcodes::UpdateCapturePoint is 0xBADD in 3.4.3.54261"
+            );
+            return;
+        }
         self.core
             .send_packet(&wow_packet::packets::misc::CapturePointRemoved {
                 capture_point_guid: gameobject_guid,

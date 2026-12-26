@@ -16,6 +16,7 @@ impl ArenaTeamHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession
         &'a mut self,
         _catalogs: &'a SessionHandlerCatalogsLikeCpp,
     ) -> ArenaTeamHandlerCxLikeCpp<'a> {
+        crate::arena_team_backend::ensure_registered_like_cpp();
         let (social, hub) = crate::session::split_social_mut(self);
         ArenaTeamHandlerCxLikeCpp::new(hub, social)
     }

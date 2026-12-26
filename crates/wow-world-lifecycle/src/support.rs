@@ -26,7 +26,8 @@ use wow_packet::packets::chat::{ChatMsg, ChatPkt};
 use wow_packet::packets::misc::{
     BugReport, Complaint, ComplaintResult, GmTicketAcknowledgeSurvey, GmTicketCaseStatus,
     GmTicketSystemStatus, ObjectUpdateFailed, ObjectUpdateRescued, SubmitUserFeedback,
-    SupportTicketSubmitBug, SupportTicketSubmitComplaint, SupportTicketSubmitSuggestion,
+    SupportTicketHeader, SupportTicketSubmitBug, SupportTicketSubmitComplaint,
+    SupportTicketSubmitSuggestion,
 };
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
 use wow_persistence::{
@@ -127,10 +128,9 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
         let mgr = global_support_mgr_like_cpp();
         mgr.set_tickets_config_enabled_like_cpp(self.policy.tickets_enabled);
         let enabled = mgr.effective_support_system_status_like_cpp(self.policy.support_enabled);
-        self.publication_like_cpp()
-            .send_packet(&GmTicketSystemStatus::from_support_enabled_like_cpp(
-                enabled,
-            ));
+        self.publication_like_cpp().send_packet(
+            &GmTicketSystemStatus::from_support_enabled_like_cpp(enabled),
+        );
     }
 
     pub async fn handle_gm_ticket_acknowledge_survey(&mut self, mut pkt: WorldPacket) {
@@ -161,21 +161,16 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
         });
     }
 
-    pub async fn handle_submit_user_feedback(&mut self, mut pkt: WorldPacket) {
-        let feedback = match SubmitUserFeedback::read(&mut pkt) {
-            Ok(feedback) => feedback,
-            Err(error) => {
-                warn!(
-                    account = self.account_id_like_cpp(),
-                    "SubmitUserFeedback parse failed: {error}"
-                );
-                return;
-            }
-        };
-
+    async fn submit_text_ticket_like_cpp(
+        &mut self,
+        is_suggestion: bool,
+        header: SupportTicketHeader,
+        note: String,
+        opcode_label: &str,
+    ) {
         let mgr = global_support_mgr_like_cpp();
         let support_on = mgr.effective_support_system_status_like_cpp(self.policy.support_enabled);
-        if feedback.is_suggestion {
+        if is_suggestion {
             if !support_on || !self.policy.suggestions_enabled {
                 return;
             }
@@ -188,7 +183,7 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
         };
         let player_name = self.player_name_like_cpp();
         let now = unix_now();
-        let kind = if feedback.is_suggestion {
+        let kind = if is_suggestion {
             SupportTicketKindLikeCpp::Suggestion
         } else {
             SupportTicketKindLikeCpp::Bug
@@ -198,14 +193,14 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
             id,
             player_guid,
             player_name: player_name.clone(),
-            note: feedback.note,
+            note,
             create_time: now,
-            map_id: u16::try_from(feedback.header.map_id).unwrap_or(0),
+            map_id: u16::try_from(header.map_id).unwrap_or(0),
             position: Position::new(
-                feedback.header.position.x,
-                feedback.header.position.y,
-                feedback.header.position.z,
-                feedback.header.facing,
+                header.position.x,
+                header.position.y,
+                header.position.z,
+                header.facing,
             ),
             closed_by: 0,
             assigned_to: ObjectGuid::EMPTY,
@@ -219,7 +214,7 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
             .lifecycle
             .support_bug_report_persistence_port_like_cpp()
         {
-            let outcome = if feedback.is_suggestion {
+            let outcome = if is_suggestion {
                 port.save_suggestion_ticket_like_cpp(row).await
             } else {
                 port.save_bug_ticket_like_cpp(row).await
@@ -232,25 +227,21 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
                         account = self.account_id_like_cpp(),
                         ticket_id = id,
                         error = %reason,
-                        "failed to persist CMSG_SUBMIT_USER_FEEDBACK ticket"
+                        "failed to persist {opcode_label} ticket"
                     );
                     return;
                 }
             }
         }
 
-        let prepared = if feedback.is_suggestion {
+        let prepared = if is_suggestion {
             PreparedSupportTicketSaveLikeCpp::Suggestion(ticket)
         } else {
             PreparedSupportTicketSaveLikeCpp::Bug(ticket)
         };
         mgr.commit_saved_ticket_like_cpp(prepared, now);
 
-        let label = if feedback.is_suggestion {
-            "suggestion"
-        } else {
-            "bug"
-        };
+        let label = if is_suggestion { "suggestion" } else { "bug" };
         let creator = if player_name.is_empty() {
             format!("Player#{}", player_guid.counter())
         } else {
@@ -259,6 +250,27 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
         self.notify_online_gms_like_cpp(&format!(
             "New {label} ticket #{id} submitted by {creator}."
         ));
+    }
+
+    pub async fn handle_submit_user_feedback(&mut self, mut pkt: WorldPacket) {
+        let feedback = match SubmitUserFeedback::read(&mut pkt) {
+            Ok(feedback) => feedback,
+            Err(error) => {
+                warn!(
+                    account = self.account_id_like_cpp(),
+                    "SubmitUserFeedback parse failed: {error}"
+                );
+                return;
+            }
+        };
+
+        self.submit_text_ticket_like_cpp(
+            feedback.is_suggestion,
+            feedback.header,
+            feedback.note,
+            "CMSG_SUBMIT_USER_FEEDBACK",
+        )
+        .await;
     }
 
     pub async fn handle_support_ticket_submit_bug(&mut self, mut pkt: WorldPacket) {
@@ -273,15 +285,13 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
             }
         };
 
-        if !self.policy.bug_system_enabled_like_cpp() {
-            return;
-        }
-
-        let _header = bug.header;
-        let _message = bug.message;
-        // C++ creates a BugTicket from the packet header/message, then adds it
-        // to SupportMgr. Rust has no live SupportMgr ticket runtime yet; the
-        // packet has no direct response.
+        self.submit_text_ticket_like_cpp(
+            false,
+            bug.header,
+            bug.message,
+            "CMSG_SUPPORT_TICKET_SUBMIT_BUG",
+        )
+        .await;
     }
 
     pub async fn handle_support_ticket_submit_complaint(&mut self, mut pkt: WorldPacket) {
@@ -389,14 +399,13 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
             }
         };
 
-        if !self.policy.suggestion_system_enabled_like_cpp() {
-            return;
-        }
-
-        let _message = suggestion.message;
-        // C++ creates a SuggestionTicket with the player's current map and
-        // position, then adds it to SupportMgr. Rust has no live SupportMgr
-        // ticket runtime yet; the packet has no direct response.
+        self.submit_text_ticket_like_cpp(
+            true,
+            suggestion.header,
+            suggestion.message,
+            "CMSG_SUPPORT_TICKET_SUBMIT_SUGGESTION",
+        )
+        .await;
     }
 
     pub async fn handle_bug_report(&mut self, mut pkt: WorldPacket) {

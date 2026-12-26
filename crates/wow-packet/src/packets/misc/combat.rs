@@ -250,47 +250,70 @@ impl ClientPacket for ArenaTeamRoster {
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamAccept`.
+/// `CMSG_ARENA_TEAM_ACCEPT` (`0x36B9`, verified `3.4.3.54261` `0x140764370`:
+/// `inviter_guid: PackedGuid`, `team_guid: PackedGuid`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct ArenaTeamAccept;
+pub struct ArenaTeamAccept {
+    pub inviter_guid: ObjectGuid,
+    pub team_guid: ObjectGuid,
+}
 
 impl ClientPacket for ArenaTeamAccept {
     const OPCODE: ClientOpcodes = ClientOpcodes::ArenaTeamAccept;
 
-    fn read(_pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        Ok(Self)
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let inviter_guid = pkt.read_packed_guid()?;
+        let team_guid = pkt.read_packed_guid()?;
+        Ok(Self {
+            inviter_guid,
+            team_guid,
+        })
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamDecline`.
+/// `CMSG_ARENA_TEAM_DECLINE` (`0x36BA`, verified `3.4.3.54261` `0x1407643c0`:
+/// `inviter_guid: PackedGuid`, `team_guid: PackedGuid`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct ArenaTeamDecline;
+pub struct ArenaTeamDecline {
+    pub inviter_guid: ObjectGuid,
+    pub team_guid: ObjectGuid,
+}
 
 impl ClientPacket for ArenaTeamDecline {
     const OPCODE: ClientOpcodes = ClientOpcodes::ArenaTeamDecline;
 
-    fn read(_pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        Ok(Self)
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let inviter_guid = pkt.read_packed_guid()?;
+        let team_guid = pkt.read_packed_guid()?;
+        Ok(Self {
+            inviter_guid,
+            team_guid,
+        })
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamLeave`.
+/// `CMSG_ARENA_TEAM_LEAVE` (`0x36BB`, verified `3.4.3.54261` `0x140764450`: `team_id: u32`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct ArenaTeamLeave;
+pub struct ArenaTeamLeave {
+    pub team_id: u32,
+}
 
 impl ClientPacket for ArenaTeamLeave {
     const OPCODE: ClientOpcodes = ClientOpcodes::ArenaTeamLeave;
 
-    fn read(_pkt: &mut WorldPacket) -> Result<Self, PacketError> {
-        Ok(Self)
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        Ok(Self {
+            team_id: pkt.read_uint32()?,
+        })
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamRemove`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `CMSG_ARENA_TEAM_REMOVE` (`0x36BC`, verified `3.4.3.54261` `0x1407644d0`:
+/// `team_id: u32`, `target_guid: PackedGuid`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ArenaTeamRemove {
     pub team_id: u32,
-    pub target_name: String,
+    pub target_guid: ObjectGuid,
 }
 
 impl ClientPacket for ArenaTeamRemove {
@@ -298,17 +321,15 @@ impl ClientPacket for ArenaTeamRemove {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let team_id = pkt.read_uint32()?;
-        let target_name_len = pkt.read_bits(9)? as usize;
-        let target_name = pkt.read_string(target_name_len)?;
-
+        let target_guid = pkt.read_packed_guid()?;
         Ok(Self {
             team_id,
-            target_name,
+            target_guid,
         })
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamDisband`.
+/// C++ `WorldPackets::ArenaTeam::ArenaTeamDisband` (`0x36BD`, verified `3.4.3.54261` `0x140764410`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArenaTeamDisband {
     pub team_id: u32,
@@ -324,11 +345,12 @@ impl ClientPacket for ArenaTeamDisband {
     }
 }
 
-/// C++ `WorldPackets::ArenaTeam::ArenaTeamLeader`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `CMSG_ARENA_TEAM_LEADER` (`0x36BE`, verified `3.4.3.54261` `0x140764560`:
+/// `team_id: u32`, `target_guid: PackedGuid`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ArenaTeamLeader {
     pub team_id: u32,
-    pub target_name: String,
+    pub target_guid: ObjectGuid,
 }
 
 impl ClientPacket for ArenaTeamLeader {
@@ -336,12 +358,10 @@ impl ClientPacket for ArenaTeamLeader {
 
     fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         let team_id = pkt.read_uint32()?;
-        let target_name_len = pkt.read_bits(9)? as usize;
-        let target_name = pkt.read_string(target_name_len)?;
-
+        let target_guid = pkt.read_packed_guid()?;
         Ok(Self {
             team_id,
-            target_name,
+            target_guid,
         })
     }
 }

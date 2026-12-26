@@ -49,22 +49,57 @@ pub(in crate::packets::update) fn debug_player_create_values_len_like_cpp(
 /// HasActionButtons=true, all 180 action ids = 0.
 pub(in crate::packets::update) const MAX_ACTION_BUTTONS: usize = 180;
 
-pub(in crate::packets::update) fn write_active_player_movement_block(
+/// Write the `ActivePlayer` movement sub-block (`Object::BuildMovementUpdate`,
+/// `54261` `0x14070df6f`): 3 flags (`HasSceneInstanceIDs`, `HasRuneState`,
+/// `HasActionButtons`), optional `RuneData` (`0x140718f40`), and 180 action buttons.
+pub fn write_active_player_movement_block_with_runes_like_cpp(
     buf: &mut WorldPacket,
     action_buttons: &[u32; MAX_ACTION_BUTTONS],
+    rune_state: Option<&crate::packets::spell::RuneData>,
 ) {
     // 3 bits: HasSceneInstanceIDs, HasRuneState, HasActionButtons
     buf.write_bit(false); // HasSceneInstanceIDs
-    buf.write_bit(false); // HasRuneState
+    buf.write_bit(rune_state.is_some()); // HasRuneState
     buf.write_bit(true); // HasActionButtons
     buf.flush_bits();
 
     // HasSceneInstanceIDs: if true, would write i32 count + i32[] IDs (skipped)
-    // HasRuneState: if true, would write rune data (skipped)
+    // HasRuneState (`0x14070df6f` -> `0x140718f40`): RuneData
+    if let Some(runes) = rune_state {
+        crate::packets::spell::write_rune_data_wire_like_cpp(buf, runes);
+    }
 
     // HasActionButtons: 180 action buttons, each i32 (4 bytes)
     for action_button in action_buttons {
         buf.write_uint32(*action_button);
+    }
+}
+
+pub(in crate::packets::update) fn write_active_player_movement_block(
+    buf: &mut WorldPacket,
+    create_data: &PlayerCreateData,
+) {
+    write_active_player_movement_block_with_runes_like_cpp(
+        buf,
+        &create_data.action_buttons,
+        create_data.rune_state.as_ref(),
+    );
+}
+
+impl UpdateObject {
+    /// Set optional Death Knight `HasRuneState` (`RuneData`, `54261` `0x14070df6f`)
+    /// on every `CreateObject` player block in this `UpdateObject` packet.
+    ///
+    /// Default is `None`, preserving all existing non-DK create packets bit-for-bit.
+    pub fn set_player_rune_state_like_cpp(
+        &mut self,
+        rune_state: Option<crate::packets::spell::RuneData>,
+    ) {
+        for block in &mut self.blocks {
+            if let UpdateBlock::CreateObject { create_data, .. } = block {
+                create_data.rune_state = rune_state.clone();
+            }
+        }
     }
 }
 

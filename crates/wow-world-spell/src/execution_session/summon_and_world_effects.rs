@@ -81,41 +81,108 @@ pub fn take_triggered_spell_events_like_cpp() -> Vec<TriggeredSpellEventLikeCpp>
         .unwrap_or_default()
 }
 
-/// C++ `Spell::EffectActivateRune` (`SpellEffects.cpp:4827-4865`): executes in
-/// `SPELL_EFFECT_HANDLE_LAUNCH` before `Spell::SendSpellGo` so `RemainingRunes.Count`
-/// reports the activated rune mask.
+/// C++ `Spell::EffectActivateRune` (`SpellEffects.cpp:4827-4865` & `5793-5864`):
+/// executes in `SPELL_EFFECT_HANDLE_LAUNCH` before `Spell::SendSpellGo` so
+/// `RemainingRunes.Count` reports the activated rune mask, and emits
+/// `SMSG_ADD_RUNE_POWER` (`0x26B8`) + `SMSG_RESYNC_RUNES` (`0x2C5C`) when
+/// canonical 6-slot DK runes are active.
 pub(super) fn apply_activate_rune_launch_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     spell_info: &wow_data::SpellInfo,
     caster_guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) {
+    const SPELL_BLOOD_TAP_LIKE_CPP: i32 = 45_529;
+    const SPELL_EMPOWER_RUNE_WEAPON_LIKE_CPP: i32 = 47_568;
+
     if caster_guid != player_guid {
         return;
     }
+    let mut activate_requests: Vec<(i32, u8)> = Vec::new();
     let mut total_count = 0_i32;
     for effect in spell_info.effects() {
         if effect.effect == effect_types::SPELL_EFFECT_ACTIVATE_RUNE {
-            total_count = total_count.saturating_add(effect.effect_base_points.max(1));
+            let count_i32 = effect.effect_base_points.max(1);
+            total_count = total_count.saturating_add(count_i32);
+            activate_requests.push((
+                effect.effect_misc_value_1,
+                count_i32.min(i32::from(u8::MAX)) as u8,
+            ));
         }
     }
     if total_count == 0 && spell_info.effect_type == effect_types::SPELL_EFFECT_ACTIVATE_RUNE {
-        total_count = spell_info.effect_base_points.max(1);
+        let count_i32 = spell_info.effect_base_points.max(1);
+        total_count = count_i32;
+        activate_requests.push((0, count_i32.min(i32::from(u8::MAX)) as u8));
     }
     if total_count == 0 {
         return;
     }
-    let _ = host.core().mutate_canonical_player_like_cpp(|player| {
-        if player.unit().data().class_id != CLASS_DEATH_KNIGHT_LIKE_CPP {
-            return;
+
+    let publication = host
+        .core()
+        .mutate_canonical_player_like_cpp(|player| {
+            if player.unit().data().class_id != CLASS_DEATH_KNIGHT_LIKE_CPP {
+                return None;
+            }
+            if player.dk_runes().is_some() {
+                let mut added_runes_mask = 0_u32;
+                if spell_info.spell_id == SPELL_EMPOWER_RUNE_WEAPON_LIKE_CPP {
+                    if let Some(res) = player
+                        .activate_dk_rune_like_cpp(None, wow_entities::MAX_RUNES_LIKE_CPP as u8)
+                    {
+                        added_runes_mask |= res.added_runes_mask;
+                    }
+                } else {
+                    for &(misc_value_1, count) in &activate_requests {
+                        let preferred =
+                            crate::player_cast::dk_rune_costs::rune_type_from_effect_misc_like_cpp(
+                                misc_value_1,
+                            );
+                        let mut activated = 0_usize;
+                        if let Some(res) = player.activate_dk_rune_like_cpp(preferred, count) {
+                            added_runes_mask |= res.added_runes_mask;
+                            activated = res.activated_slots.len();
+                        }
+                        if activated < usize::from(count)
+                            && misc_value_1 == 0
+                            && spell_info.spell_id != SPELL_BLOOD_TAP_LIKE_CPP
+                        {
+                            let remaining = count.saturating_sub(activated as u8);
+                            if let Some(res) = player.activate_dk_rune_like_cpp(None, remaining) {
+                                added_runes_mask |= res.added_runes_mask;
+                            }
+                        }
+                    }
+                }
+                let resync_snapshot = player.dk_runes_resync_snapshot_like_cpp();
+                let values_update = player.values_update(true);
+                return Some((added_runes_mask, resync_snapshot, values_update));
+            }
+            let max_runes = player.get_max_power(PowerType::Runes);
+            let cur_runes = player.get_power(PowerType::Runes);
+            if max_runes > 0 {
+                let next = cur_runes.saturating_add(total_count).min(max_runes);
+                player.unit_mut().set_power(PowerType::Runes, next);
+            }
+            None
+        })
+        .flatten();
+
+    if let Some((added_runes_mask, resync_snapshot, values_update)) = publication {
+        host.core()
+            .send_player_values_update_like_cpp(&values_update);
+        if added_runes_mask != 0 {
+            let add_pkt =
+                crate::player_cast::add_rune_power_packet_from_mask_like_cpp(added_runes_mask);
+            host.core().send_packet(&add_pkt);
         }
-        let max_runes = player.get_max_power(PowerType::Runes);
-        let cur_runes = player.get_power(PowerType::Runes);
-        if max_runes > 0 {
-            let next = cur_runes.saturating_add(total_count).min(max_runes);
-            player.unit_mut().set_power(PowerType::Runes, next);
+        if let Some(snapshot) = resync_snapshot {
+            let resync_pkt =
+                crate::player_cast::resync_runes_packet_from_snapshot_like_cpp(snapshot);
+            host.core().send_packet_realm(&resync_pkt);
         }
-    });
+    }
 }
 
 /// Returns whether `effect` is handled by the Wave P2.28 summon/object/world dispatcher.

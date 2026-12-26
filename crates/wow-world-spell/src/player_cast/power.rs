@@ -9,10 +9,32 @@ use wow_core::ObjectGuid;
 use wow_packet::packets::spell::{CastFailed, SpellCastVisual};
 use wow_world_core::session::{HubMut, game_time_ms_like_cpp};
 
+use super::dk_rune_costs::{
+    CLASS_DEATH_KNIGHT_LIKE_CPP, check_dk_rune_costs_like_cpp,
+    convert_rune_packet_from_result_like_cpp, is_rune_power_type_like_cpp,
+    take_dk_rune_power_like_cpp,
+};
 use super::power_cost::{
     PlayerPowerCostCatalogsLikeCpp, calc_player_spell_power_costs_like_cpp,
     check_player_spell_power_costs_like_cpp,
 };
+
+fn check_player_spell_power_and_dk_runes_like_cpp(
+    player: &wow_entities::Player,
+    power_costs: &[wow_data::SpellPowerCostLikeCpp],
+) -> Result<(), SpellCastResult> {
+    if player.unit().data().class_id == CLASS_DEATH_KNIGHT_LIKE_CPP && player.dk_runes().is_some() {
+        let non_rune_costs: Vec<_> = power_costs
+            .iter()
+            .copied()
+            .filter(|cost| !is_rune_power_type_like_cpp(cost.power_type))
+            .collect();
+        check_player_spell_power_costs_like_cpp(player, &non_rune_costs)?;
+        check_dk_rune_costs_like_cpp(player, power_costs)?;
+        return Ok(());
+    }
+    check_player_spell_power_costs_like_cpp(player, power_costs)
+}
 
 const SPELL_POWER_TRACE_ENV_LIKE_CPP: &str = "RUSTYCORE_SPELL_POWER_TRACE";
 
@@ -110,7 +132,8 @@ impl SessionSpellState {
                         catalogs,
                     )
                 };
-                let check_result = check_player_spell_power_costs_like_cpp(player, &power_costs);
+                let check_result =
+                    check_player_spell_power_and_dk_runes_like_cpp(player, &power_costs);
                 let before_power = snapshot_player_power_rows_like_cpp(player, &power_costs);
                 (caster_create_mana, power_costs, before_power, check_result)
             })
@@ -272,15 +295,22 @@ impl SessionSpellState {
                 school_mask,
                 catalogs,
             );
-            if let Err(reason) = check_player_spell_power_costs_like_cpp(player, &power_costs) {
+            if let Err(reason) =
+                check_player_spell_power_and_dk_runes_like_cpp(player, &power_costs)
+            {
                 return Err(reason);
             }
+            let use_dk_rune_slots = player.unit().data().class_id == CLASS_DEATH_KNIGHT_LIKE_CPP
+                && player.dk_runes().is_some();
             let mut consumed_snapshot = wow_entities::SpellConsumedPowerCostsLikeCpp::default();
             for cost in &power_costs {
                 if cost.amount == 0 {
                     continue;
                 }
                 consumed_snapshot.push(cost.power_type, cost.amount);
+                if use_dk_rune_slots && is_rune_power_type_like_cpp(cost.power_type) {
+                    continue;
+                }
                 if cost.power_type == PowerType::Health as i8 {
                     let new_hp = (player.unit().data().health as i64)
                         .saturating_sub(i64::from(cost.amount))
@@ -297,6 +327,18 @@ impl SessionSpellState {
                 player
                     .unit_mut()
                     .set_power(power_type, current.saturating_sub(cost.amount).max(0));
+            }
+            let mut convert_packets = Vec::new();
+            if use_dk_rune_slots
+                && let Some(spend) = take_dk_rune_power_like_cpp(player, &power_costs, true, 0)?
+                && let Some(snapshot) = player.dk_runes_data_snapshot_like_cpp()
+            {
+                for converted in spend.converted_runes {
+                    convert_packets.push(convert_rune_packet_from_result_like_cpp(
+                        snapshot.clone(),
+                        converted,
+                    ));
+                }
             }
             // C++ `Spell::TakePower`: after paying a mana cost, mark the
             // MP5 regeneration interrupt start (`Spell.cpp:5444-5445`),
@@ -329,10 +371,15 @@ impl SessionSpellState {
                     ))
                 })
                 .collect::<Vec<_>>();
-            Ok((player.values_update(true), after_power, consumed_snapshot))
+            Ok((
+                player.values_update(true),
+                after_power,
+                consumed_snapshot,
+                convert_packets,
+            ))
         });
         match outcome {
-            Some(Ok((update, after_power, consumed_snapshot))) => {
+            Some(Ok((update, after_power, consumed_snapshot, convert_packets))) => {
                 self.last_taken_power_costs_like_cpp = consumed_snapshot;
                 #[cfg(any(test, feature = "test-fixtures"))]
                 for (_, slot, current, max) in &after_power {
@@ -351,6 +398,9 @@ impl SessionSpellState {
                     );
                 }
                 hub.core.send_player_values_update_like_cpp(&update);
+                for convert_pkt in &convert_packets {
+                    hub.core.send_packet_realm(convert_pkt);
+                }
             }
             Some(Err(reason)) => {
                 if trace_spell_power {

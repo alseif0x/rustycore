@@ -323,10 +323,7 @@ async fn capture_point_delete_sends_removed_before_despawn_like_cpp() {
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
-        vec![
-            ServerOpcodes::UpdateCapturePoint,
-            ServerOpcodes::GameObjectDespawn
-        ]
+        vec![ServerOpcodes::GameObjectDespawn]
     );
     assert!(
         session

@@ -12,15 +12,27 @@
 //! (#1263 F5).
 
 use tracing::{debug, info, warn};
+use wow_constants::auction::AuctionMailTypeLikeCpp;
+use wow_constants::mail::{
+    MAIL_DAY_SECS_LIKE_CPP, MAIL_LIST_MAX_DISPLAY_LIKE_CPP, mail_message_type, mail_state,
+};
 use wow_constants::unit::NPCFlags1;
-use wow_entities::MAX_MONEY_AMOUNT;
+use wow_core::{GameTime, ObjectGuid};
+use wow_entities::{MAX_MONEY_AMOUNT, Player, PlayerMailRecord};
 use wow_handler::HandlerFuture;
 use wow_packet::ClientPacket;
 use wow_packet::WorldPacket;
+use wow_packet::packets::auction::{
+    AuctionListBiddedItemsResult, AuctionListItemsResult, AuctionListOwnedItemsResult,
+    AuctionListPendingSalesResult,
+};
+use wow_packet::packets::item::ItemInstance;
+use wow_packet::packets::mail::{MailAttachedItem, MailListEntry};
 use wow_packet::packets::misc::{
-    AuctionListItems, AuctionPlaceBid, AuctionRemoveItem, AuctionReplicateItems, AuctionSellItem,
-    AuctionableTokenSell, AuctionableTokenSellAtMarketPrice, CommerceTokenGetLog,
-    CommerceTokenGetLogResponse,
+    AuctionListBidderItemsRequest, AuctionListItems, AuctionListItemsRequest,
+    AuctionListOwnerItemsRequest, AuctionListPendingSalesRequest, AuctionPlaceBid,
+    AuctionRemoveItem, AuctionReplicateItems, AuctionSellItem, AuctionableTokenSell,
+    AuctionableTokenSellAtMarketPrice, CommerceTokenGetLog, CommerceTokenGetLogResponse,
 };
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
@@ -82,23 +94,81 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_auction_list_bidder_items(&mut self, mut pkt: wow_packet::WorldPacket) {
+        let req = match AuctionListBidderItemsRequest::read(&mut pkt) {
+            Ok(req) => req,
+            Err(error) => {
+                warn!(
+                    account = self.hub.shared().core.account_id,
+                    "AuctionListBidderItems parse failed: {error}"
+                );
+                return;
+            }
+        };
+        let Some(auctioneer) = self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                req.auctioneer,
+                NPCFlags1::AUCTIONEER.bits(),
+                0,
+            )
+        else {
+            debug!(
+                account = self.hub.shared().core.account_id,
+                auctioneer = ?req.auctioneer,
+                "AuctionListBidderItems rejected: auctioneer missing, invalid, hostile/dead, out of range, or lacks AUCTIONEER flag"
+            );
+            return;
+        };
+        let house_id = self
+            .hub
+            .shared()
+            .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
         if let Some(mgr) = self.auction_house_mgr_like_cpp() {
-            let house_id = self.resolve_house_id_from_packet_like_cpp(&mut pkt);
-            self.send_live_bidder_items_like_cpp(&mgr, house_id);
+            self.send_live_bidder_items_like_cpp(&mgr, house_id, &req);
             return;
         }
-        use wow_packet::packets::misc::AuctionListBidderItemsResult;
         self.publication_like_cpp()
-            .send_packet(&AuctionListBidderItemsResult);
+            .send_packet_realm(&AuctionListBiddedItemsResult::default());
     }
 
-    pub async fn handle_auction_list_items(
-        &mut self,
-        _packet: wow_packet::packets::misc::AuctionListItems,
-    ) {
+    /// Legacy unit-struct entrypoint kept for existing silent-stub tests.
+    ///
+    /// Live `3.4.3.54261` `CMSG_AUCTION_LIST_ITEMS` (`0x34CD`) packets dispatch
+    /// through [`Self::handle_auction_list_items_request`].
+    pub async fn handle_auction_list_items(&mut self, _packet: AuctionListItems) {}
+
+    /// Exact `3.4.3.54261` `CMSG_AUCTION_LIST_ITEMS` (`0x34CD`) handler.
+    pub async fn handle_auction_list_items_request(&mut self, packet: AuctionListItemsRequest) {
+        let Some(auctioneer) = self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                packet.auctioneer,
+                NPCFlags1::AUCTIONEER.bits(),
+                0,
+            )
+        else {
+            debug!(
+                account = self.hub.shared().core.account_id,
+                auctioneer = ?packet.auctioneer,
+                "AuctionListItems rejected: auctioneer missing, invalid, hostile/dead, out of range, or lacks AUCTIONEER flag"
+            );
+            return;
+        };
+        let house_id = self
+            .hub
+            .shared()
+            .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
         if let Some(mgr) = self.auction_house_mgr_like_cpp() {
-            self.send_live_list_items_like_cpp(&mgr);
+            self.send_live_list_items_like_cpp(&mgr, house_id, &packet);
+            return;
         }
+        self.publication_like_cpp()
+            .send_packet_realm(&AuctionListItemsResult {
+                only_usable: packet.only_usable,
+                ..Default::default()
+            });
     }
 
     pub async fn handle_auction_place_bid(&mut self, packet: AuctionPlaceBid) {
@@ -297,20 +367,72 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
     }
 
     pub async fn handle_auction_list_owner_items(&mut self, mut pkt: wow_packet::WorldPacket) {
+        let req = match AuctionListOwnerItemsRequest::read(&mut pkt) {
+            Ok(req) => req,
+            Err(error) => {
+                // Preserve compatibility with legacy single-GUID test payloads that write only
+                // the packed auctioneer GUID with zero trailing bytes.
+                pkt.reset_read();
+                match pkt.read_packed_guid() {
+                    Ok(auctioneer) if pkt.remaining() == 0 => AuctionListOwnerItemsRequest {
+                        auctioneer,
+                        offset: 0,
+                        tainted_by: None,
+                    },
+                    _ => {
+                        warn!(
+                            account = self.hub.shared().core.account_id,
+                            "AuctionListOwnerItems parse failed: {error}"
+                        );
+                        return;
+                    }
+                }
+            }
+        };
+        let Some(auctioneer) = self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                req.auctioneer,
+                NPCFlags1::AUCTIONEER.bits(),
+                0,
+            )
+        else {
+            debug!(
+                account = self.hub.shared().core.account_id,
+                auctioneer = ?req.auctioneer,
+                "AuctionListOwnerItems rejected: auctioneer missing, invalid, hostile/dead, out of range, or lacks AUCTIONEER flag"
+            );
+            return;
+        };
+        let house_id = self
+            .hub
+            .shared()
+            .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
         if let Some(mgr) = self.auction_house_mgr_like_cpp() {
-            let house_id = self.resolve_house_id_from_packet_like_cpp(&mut pkt);
-            self.send_live_owner_items_like_cpp(&mgr, house_id);
+            self.send_live_owner_items_like_cpp(&mgr, house_id, req.offset);
             return;
         }
-        use wow_packet::packets::misc::AuctionListOwnerItemsResult;
         self.publication_like_cpp()
-            .send_packet(&AuctionListOwnerItemsResult);
+            .send_packet_realm(&AuctionListOwnedItemsResult::default());
     }
 
-    pub async fn handle_auction_list_pending_sales(&mut self, _pkt: wow_packet::WorldPacket) {
-        use wow_packet::packets::misc::AuctionListPendingSalesResult;
-        self.publication_like_cpp()
-            .send_packet(&AuctionListPendingSalesResult);
+    pub async fn handle_auction_list_pending_sales(&mut self, mut pkt: wow_packet::WorldPacket) {
+        if let Err(error) = AuctionListPendingSalesRequest::read(&mut pkt) {
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "AuctionListPendingSales parse failed: {error}"
+            );
+            return;
+        }
+        let now = GameTime::now().as_secs() as i64;
+        let resp = self
+            .hub
+            .shared()
+            .core
+            .with_owned_player_like_cpp(|player| build_pending_sales_result_like_cpp(player, now))
+            .unwrap_or_default();
+        self.publication_like_cpp().send_packet_realm(&resp);
     }
 
     pub async fn handle_auctionable_token_sell(&mut self, mut pkt: wow_packet::WorldPacket) {
@@ -397,11 +519,11 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        match AuctionListItems::read(&mut pkt) {
+        match AuctionListItemsRequest::read(&mut pkt) {
             Ok(value) => {
                 session
                     .auction_handler_cx_like_cpp(catalogs)
-                    .handle_auction_list_items(value)
+                    .handle_auction_list_items_request(value)
                     .await;
             }
             Err(e) => warn!("Failed to read AuctionListItems: {e}"),
@@ -580,4 +702,109 @@ where
             .handle_commerce_token_get_log(pkt)
             .await;
     })
+}
+
+fn is_pending_auction_sale_mail_like_cpp(mail: &PlayerMailRecord, now: i64) -> bool {
+    if mail.state == mail_state::MAIL_STATE_DELETED
+        || mail.message_type != mail_message_type::MAIL_AUCTION
+        || (mail.deliver_time as i64) <= now
+    {
+        return false;
+    }
+    let sold_tag = mail
+        .subject
+        .split(':')
+        .nth(2)
+        .and_then(|s| s.parse::<i32>().ok());
+    matches!(
+        sold_tag,
+        Some(tag)
+            if tag == AuctionMailTypeLikeCpp::Sold as i32
+                || tag == AuctionMailTypeLikeCpp::Invoice as i32
+    ) || (mail.money > 0 && mail.items.is_empty())
+}
+
+fn clamp_utf8_bytes(s: &str, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        return s.to_string();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
+}
+
+pub(crate) fn build_pending_sales_result_like_cpp(
+    player: &Player,
+    now: i64,
+) -> AuctionListPendingSalesResult {
+    let mut total_num_records: u32 = 0;
+    let mut mails = Vec::new();
+    for mail in player.mails_like_cpp() {
+        if !is_pending_auction_sale_mail_like_cpp(mail, now) {
+            continue;
+        }
+        total_num_records = total_num_records.saturating_add(1);
+        if mails.len() >= MAIL_LIST_MAX_DISPLAY_LIKE_CPP {
+            continue;
+        }
+        let attachments = mail
+            .items
+            .iter()
+            .enumerate()
+            .map(|(pos, rec)| {
+                if let Some(item) = player.mail_item_like_cpp(rec.item_guid) {
+                    let (inst, enchants, gems) =
+                        super::auction_ops::item_wire_parts_like_cpp(item, rec.item_entry);
+                    let data = item.data();
+                    MailAttachedItem {
+                        position: pos as u8,
+                        attach_id: item.object().guid().counter() as u64,
+                        item: inst,
+                        count: item.count() as i32,
+                        charges: data.spell_charges[0],
+                        max_durability: data.max_durability,
+                        durability: data.durability as i32,
+                        unlocked: !item.is_locked(),
+                        enchants,
+                        gems,
+                    }
+                } else {
+                    MailAttachedItem {
+                        position: pos as u8,
+                        attach_id: rec.item_guid,
+                        item: ItemInstance {
+                            item_id: rec.item_entry as i32,
+                            ..Default::default()
+                        },
+                        count: 1,
+                        unlocked: true,
+                        ..Default::default()
+                    }
+                }
+            })
+            .collect();
+        let days_left =
+            (mail.deliver_time as i64 - now).max(0) as f32 / (MAIL_DAY_SECS_LIKE_CPP as f32);
+        mails.push(MailListEntry {
+            mail_id: mail.mail_id,
+            sender_type: mail.message_type,
+            sender_character: ObjectGuid::EMPTY,
+            alt_sender_id: mail.sender as u32,
+            cod: mail.cod,
+            stationery_id: mail.stationery_id,
+            sent_money: mail.money,
+            flags: mail.checked_flags as i32,
+            days_left,
+            mail_template_id: mail.template_id.unwrap_or(0) as i32,
+            subject: clamp_utf8_bytes(&mail.subject, 255),
+            body: clamp_utf8_bytes(&mail.body, 8191),
+            attachments,
+        });
+    }
+    AuctionListPendingSalesResult {
+        mails,
+        total_num_records,
+    }
 }
