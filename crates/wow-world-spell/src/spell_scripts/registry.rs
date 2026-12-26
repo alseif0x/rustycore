@@ -332,4 +332,7 @@ pub fn global_spell_script_registry_like_cpp() -> &'static SpellScriptRegistryLi
 /// (one `family::register(reg);` call per spell-script family).
 pub(crate) fn register_all_builtin_spell_scripts_like_cpp(reg: &mut SpellScriptRegistryLikeCpp) {
     super::classes::register(reg);
+    super::quest::register(reg);
+    super::pet::register(reg);
+    super::generic::register(reg);
 }
