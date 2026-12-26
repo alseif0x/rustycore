@@ -144,22 +144,29 @@ pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
     diff_ms: u32,
     catalogs: &crate::session::SessionHandlerCatalogsLikeCpp,
 ) {
-    wow_world_entities::tick_player_death_and_hazards_like_cpp(
-        session,
-        diff_ms,
-        wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
-            item_guid_generator: catalogs.id_generators.item.as_ref(),
-            creature_spawns: catalogs.creature_spawns.as_ref(),
-            graveyards: catalogs.graveyards.as_ref(),
-        },
-    )
-    .await;
+    let corpse_catalogs = wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
+        item_guid_generator: catalogs.id_generators.item.as_ref(),
+        creature_spawns: catalogs.creature_spawns.as_ref(),
+        graveyards: catalogs.graveyards.as_ref(),
+    };
+    wow_world_entities::tick_player_death_and_hazards_like_cpp(session, diff_ms, corpse_catalogs)
+        .await;
     if session.core.player_is_strictly_in_world_like_cpp() {
         let _ = wow_world_inventory::tick_player_enchant_time_like_cpp(session, diff_ms);
+        let _ = wow_world_inventory::tick_player_item_durations_and_soulbound_trade_like_cpp(
+            session, diff_ms,
+        );
         let now_secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let _ = wow_world_entities::tick_player_duel_from_core_like_cpp(&session.core, now_secs);
+        let _ = wow_world_application::tick_player_gameplay_timers_like_cpp(
+            session,
+            diff_ms,
+            now_secs,
+            corpse_catalogs,
+        )
+        .await;
     }
 }
 

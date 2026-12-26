@@ -831,11 +831,52 @@ pub async fn load_inventory_for_login_like_cpp<H: CharacterLoginHostLikeCpp>(
         };
     }
 
-    let (loaded_item_time_updates, loaded_non_equipped_enchantment_updates) = host
+    let (mut loaded_item_time_updates, mut loaded_non_equipped_enchantment_updates) = host
         .register_loaded_inventory_item_duration_refs_like_cpp(
             &loaded_inventory_item_guids,
             &loaded_equipped_item_guids,
         );
+    // C++ `Player::LoadFromDB` (`Player.cpp:17754`): `UpdateItemDuration(time_diff, true)`.
+    let offline_secs = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            let from_login = player.gameplay_state().login_logout_time_secs_like_cpp;
+            if from_login > 0 {
+                Some(from_login)
+            } else {
+                player.rest_state_like_cpp().logout_time_like_cpp()
+            }
+        })
+        .flatten()
+        .filter(|&t| t > 0)
+        .map_or(0, |t| {
+            u32::try_from(wow_core::GameTime::now().as_secs().saturating_sub(t)).unwrap_or(u32::MAX)
+        });
+    if offline_secs > 0
+        && let Some(delete_req) = wow_world_inventory::apply_offline_real_duration_on_login_like_cpp(
+            host,
+            guid,
+            offline_secs,
+            &mut visible_items,
+            &mut inv_slots,
+            &mut item_creates,
+            &mut loaded_equipped_item_guids,
+            &mut loaded_item_time_updates,
+            &mut loaded_non_equipped_enchantment_updates,
+        )
+        && let Some(port) = host
+            .lifecycle()
+            .player_inventory_persistence_port_like_cpp()
+    {
+        let outcome = port.persist_inventory_mutation_like_cpp(delete_req).await;
+        item_repair_outcomes_applied &= outcome.is_applied();
+        if !outcome.is_applied() {
+            warn!(
+                ?outcome,
+                "Failed to delete offline-expired REAL_DURATION items for {:?}", guid
+            );
+        }
+    }
 
     if equipment_loaded && bags_loaded && carried_rows_coherent && loading_owner.is_some() {
         let (_, hub) = host.split_inventory_mut();

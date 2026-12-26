@@ -39,6 +39,15 @@ pub trait AccountModerationPersistencePortLikeCpp: Send + Sync {
         account_id: u32,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp>;
 
+    /// Clear an expired account mute (`LOGIN_UPD_MUTE_TIME(0, "", "", account_id)`) without
+    /// deleting `account_muted` rows so `.mutehistory` preserves history (`Player.cpp:969-978`).
+    fn clear_expired_mute_time_like_cpp(
+        &self,
+        _account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+
     /// Insert an active account ban (`LOGIN_INS_ACCOUNT_BANNED`).
     fn ban_account_like_cpp<'a>(
         &'a self,
@@ -53,4 +62,73 @@ pub trait AccountModerationPersistencePortLikeCpp: Send + Sync {
         &'a self,
         account_id: u32,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp>;
+}
+
+#[cfg(test)]
+mod tests {
+    use std::task::{Context, Poll, Waker};
+
+    use super::*;
+
+    struct MinimalModerationPort;
+
+    impl AccountModerationPersistencePortLikeCpp for MinimalModerationPort {
+        fn resolve_account_id_by_username_like_cpp<'a>(
+            &'a self,
+            _username: String,
+        ) -> PersistenceFutureLikeCpp<'a, Option<u32>> {
+            Box::pin(async { None })
+        }
+
+        fn resolve_character_account_id_by_name_like_cpp<'a>(
+            &'a self,
+            _character_name: String,
+        ) -> PersistenceFutureLikeCpp<'a, Option<u32>> {
+            Box::pin(async { None })
+        }
+
+        fn mute_account_like_cpp<'a>(
+            &'a self,
+            _account_id: u32,
+            _mute_time: i64,
+            _duration_minutes: u32,
+            _muted_by: String,
+            _reason: String,
+        ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+            Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 0 } })
+        }
+
+        fn unmute_account_like_cpp<'a>(
+            &'a self,
+            _account_id: u32,
+        ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+            Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 0 } })
+        }
+
+        fn ban_account_like_cpp<'a>(
+            &'a self,
+            _account_id: u32,
+            _duration_secs: i64,
+            _banned_by: String,
+            _reason: String,
+        ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+            Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 0 } })
+        }
+
+        fn unban_account_like_cpp<'a>(
+            &'a self,
+            _account_id: u32,
+        ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+            Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 0 } })
+        }
+    }
+
+    #[test]
+    fn default_clear_expired_mute_time_is_ok_noop_and_object_safe() {
+        let port = MinimalModerationPort;
+        let dyn_port: &dyn AccountModerationPersistencePortLikeCpp = &port;
+        let mut fut = dyn_port.clear_expired_mute_time_like_cpp(42);
+        let mut cx = Context::from_waker(Waker::noop());
+        assert_eq!(fut.as_mut().poll(&mut cx), Poll::Ready(Ok(())));
+    }
 }

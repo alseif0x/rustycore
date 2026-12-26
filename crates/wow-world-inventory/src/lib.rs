@@ -28,6 +28,7 @@ mod handlers;
 mod inventory_move_contracts;
 mod inventory_request_contracts;
 mod inventory_scaling;
+mod item_duration_tick;
 mod item_misc_ops;
 mod item_modifiers;
 mod item_session;
@@ -178,6 +179,10 @@ pub use inventory_request_contracts::{
     RepresentedAutoUnequipOffhandLikeCpp, RepresentedAutoUnequipOffhandReasonLikeCpp,
 };
 pub use inventory_scaling::InventoryScalingApplicationCxLikeCpp;
+pub use item_duration_tick::{
+    ItemDurationTickOutcomeLikeCpp, apply_offline_real_duration_on_login_like_cpp,
+    tick_player_item_durations_and_soulbound_trade_like_cpp,
+};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use item_modifiers::{
     RepresentedCombatStatRecalculationLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
