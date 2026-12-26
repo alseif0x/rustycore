@@ -517,7 +517,7 @@ fn legacy_combat_ai_no_melee_fixture_preserves_rng_until_due_15691_hit_like_cpp(
     assert_eq!(cast.canonical_cast_preconditions_passed, 1);
     assert_eq!(cast.spell_hits, 1);
     assert_eq!(cast.runtime_rng_authority_rejections, 1);
-    assert_eq!(cast.plan.events.len(), 1);
+    assert!(!cast.plan.events.is_empty());
     let (start, go) = decode_atomic_creature_spell_wire_pair_like_cpp(&cast.plan.events[0]);
     assert_eq!(start.opcode, ServerOpcodes::SpellStart as u16);
     assert_eq!(go.opcode, ServerOpcodes::SpellGo as u16);

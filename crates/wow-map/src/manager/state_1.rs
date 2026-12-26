@@ -241,6 +241,7 @@ pub struct ManagedMap {
     pub(super) last_conversations_update_summary: ConversationsUpdateSummaryLikeCpp,
     pub(super) last_scene_objects_update_summary: SceneObjectsUpdateSummaryLikeCpp,
     pub(super) last_send_object_updates_summary_like_cpp: SendObjectUpdatesSummaryLikeCpp,
+    pub(super) last_send_object_updates_generation_like_cpp: u64,
     pub(super) last_script_schedule_process_summary_like_cpp: ScriptScheduleProcessSummaryLikeCpp,
     pub(super) last_weather_update_summary_like_cpp: WeatherUpdateSummaryLikeCpp,
     pub(super) last_personal_phase_tracker_update_summary: PersonalPhaseTrackerUpdateSummaryLikeCpp,
@@ -302,6 +303,7 @@ impl ManagedMap {
             last_conversations_update_summary: ConversationsUpdateSummaryLikeCpp::default(),
             last_scene_objects_update_summary: SceneObjectsUpdateSummaryLikeCpp::default(),
             last_send_object_updates_summary_like_cpp: SendObjectUpdatesSummaryLikeCpp::default(),
+            last_send_object_updates_generation_like_cpp: 0,
             last_script_schedule_process_summary_like_cpp:
                 ScriptScheduleProcessSummaryLikeCpp::default(),
             last_weather_update_summary_like_cpp: WeatherUpdateSummaryLikeCpp::default(),
@@ -523,6 +525,10 @@ impl ManagedMap {
 
     pub fn last_send_object_updates_summary_like_cpp(&self) -> SendObjectUpdatesSummaryLikeCpp {
         self.last_send_object_updates_summary_like_cpp.clone()
+    }
+
+    pub const fn last_send_object_updates_generation_like_cpp(&self) -> u64 {
+        self.last_send_object_updates_generation_like_cpp
     }
 
     pub fn last_script_schedule_process_summary_like_cpp(

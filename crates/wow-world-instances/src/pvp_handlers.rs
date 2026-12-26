@@ -202,6 +202,16 @@ pub fn tick_bg_afk_debuffs_on_manager_like_cpp(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
 ) -> usize {
+    tick_bg_afk_debuffs_on_manager_lazy_like_cpp(diff_ms, manager, &mut || recipients, deliveries)
+}
+
+/// Lazy-recipient variant of [`tick_bg_afk_debuffs_on_manager_like_cpp`].
+pub fn tick_bg_afk_debuffs_on_manager_lazy_like_cpp<'a>(
+    diff_ms: u32,
+    manager: &SharedCanonicalMapManager,
+    get_recipients: &mut dyn FnMut() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
+) -> usize {
     if diff_ms == 0 {
         return 0;
     }
@@ -262,13 +272,16 @@ pub fn tick_bg_afk_debuffs_on_manager_like_cpp(
             promoted += 1;
         }
     }
-    for (target_guid, packet_bytes) in pending_packets {
-        if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
-            deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
-                recipient_guid: r.guid,
-                registration: r.registration.clone(),
-                packet_bytes,
-            });
+    if !pending_packets.is_empty() {
+        let recipients = get_recipients();
+        for (target_guid, packet_bytes) in pending_packets {
+            if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
+                deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration.clone(),
+                    packet_bytes,
+                });
+            }
         }
     }
     promoted

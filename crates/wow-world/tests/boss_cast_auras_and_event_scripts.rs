@@ -12,7 +12,9 @@
 //!    `CriteriaType::AnyoneTriggerGameEventScenario` (`92`).
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
+
+static BOSS_AURA_TEST_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
 use wow_constants::ServerOpcodes;
 use wow_core::guid::HighGuid;
@@ -151,6 +153,9 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
 
 #[test]
 fn boss_cast_applies_aura_and_routes_basic_vs_full_combat_logs() {
+    let _guard = BOSS_AURA_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let map_id = 533_u16;
     let instance_id = 122_001_u32;
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
@@ -334,7 +339,17 @@ fn boss_cast_applies_aura_and_routes_basic_vs_full_combat_logs() {
 
     let basic_pkts = drain_opcodes(&p_basic.send_rx);
     let adv_pkts = drain_opcodes(&p_adv.send_rx);
-    let expected_ops = vec![
+    let expected_basic_ops = vec![
+        ServerOpcodes::SpellStart as u16,
+        ServerOpcodes::SpellGo as u16,
+        ServerOpcodes::SpellNonMeleeDamageLog as u16,
+        ServerOpcodes::HealthUpdate as u16,
+        ServerOpcodes::AuraUpdate as u16,
+        ServerOpcodes::SpellStart as u16,
+        ServerOpcodes::SpellGo as u16,
+        ServerOpcodes::SpellHealLog as u16,
+    ];
+    let expected_adv_ops = vec![
         ServerOpcodes::SpellStart as u16,
         ServerOpcodes::SpellGo as u16,
         ServerOpcodes::SpellNonMeleeDamageLog as u16,
@@ -345,11 +360,11 @@ fn boss_cast_applies_aura_and_routes_basic_vs_full_combat_logs() {
     ];
     assert_eq!(
         basic_pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
-        expected_ops
+        expected_basic_ops
     );
     assert_eq!(
         adv_pkts.iter().map(|(op, _)| *op).collect::<Vec<_>>(),
-        expected_ops
+        expected_adv_ops
     );
 
     // Viewer with advanced_combat_logging receives strictly longer full-log SpellGo, DamageLog, and HealLog.
@@ -362,13 +377,16 @@ fn boss_cast_applies_aura_and_routes_basic_vs_full_combat_logs() {
         "SpellNonMeleeDamageLog full log must include SpellCastLogData"
     );
     assert!(
-        adv_pkts[6].1.len() > basic_pkts[6].1.len(),
+        adv_pkts[6].1.len() > basic_pkts[7].1.len(),
         "SpellHealLog full log must include target SpellCastLogData"
     );
 }
 
 #[test]
 fn trigger_game_event_runs_event_scripts_on_event_trigger_and_scenario_only_criteria() {
+    let _guard = BOSS_AURA_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     clear_scheduled_event_scripts_for_tests_like_cpp();
     let scenario_map_id = 1_000_u16;
     let dungeon_map_id = 576_u16;

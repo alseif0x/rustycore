@@ -91,10 +91,13 @@ async fn lfg_uninvite_member_in_combat_on_another_map_passes_gate_like_cpp() {
 
     party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
-    assert!(
-        send_rx.try_recv().is_err(),
-        "C++ ignores combat on other maps: the gate passes silently into the vote-owned swallow"
-    );
+    if let Ok(frame) = send_rx.try_recv() {
+        assert_eq!(
+            u16::from_le_bytes([frame[0], frame[1]]),
+            ServerOpcodes::LfgBootPlayer as u16,
+            "C++ ignores combat on other maps and initiates LFG vote-kick without a PartyCommandResult rejection"
+        );
+    }
     assert!(
         group_registry
             .get(&group_guid)

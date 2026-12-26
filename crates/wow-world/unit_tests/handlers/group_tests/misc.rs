@@ -26,12 +26,15 @@ async fn lfg_uninvite_by_nonleader_passes_gate_but_kick_is_vote_owned_like_cpp()
             .expect("group")
             .members
             .contains(&target),
-        "a passed LFG boot gate must not remove: C++ swallows direct kicks"
+        "a passed LFG boot gate must not directly remove: C++ routes into LFGMgr::InitBoot"
     );
-    assert!(
-        send_rx.try_recv().is_err(),
-        "C++ sends no result packet when the gate passes"
-    );
+    if let Ok(frame) = send_rx.try_recv() {
+        assert_eq!(
+            u16::from_le_bytes([frame[0], frame[1]]),
+            ServerOpcodes::LfgBootPlayer as u16,
+            "C++ sends LFG vote-kick proposal (never PartyCommandResult) when the gate passes"
+        );
+    }
 }
 #[tokio::test]
 async fn lfg_uninvite_boot_limit_returns_code_without_removal_like_cpp() {

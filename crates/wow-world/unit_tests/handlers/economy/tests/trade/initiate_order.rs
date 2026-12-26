@@ -242,13 +242,16 @@ async fn refusals_keep_the_cpp_check_order_like_cpp() {
 
 #[tokio::test]
 async fn game_master_overrides_the_faction_check_like_cpp() {
-    // `HasPermission(RBAC_PERM_ALLOW_TWO_SIDE_TRADE)`, represented by GM mode.
+    // `HasPermission(RBAC_PERM_ALLOW_TWO_SIDE_TRADE)` (granted at Moderator+ security).
     let (_, opened, partner) = run(
         NEAR(),
         2,
         10,
         TradePolicyLikeCpp::default(),
-        |p| own(p, |o| o.set_game_master_like_cpp(true)),
+        |p| {
+            p.source.core.security = 1;
+            own(p, |o| o.set_game_master_like_cpp(true));
+        },
         false,
     )
     .await;

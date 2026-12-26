@@ -763,23 +763,21 @@ fn refresh_preserves_combined_scan_publication_and_stale_refusal() {
 
     assert_eq!(
         session.update_visible_gameobjects_or_spell_clicks_like_cpp(),
-        2
+        3,
+        "both canonical quest gameobjects (explicit and canonical-fallback state) and the spell-click creature refresh, while stale absent-owner entries remain refused"
     );
-    assert_eq!(
-        send_rx
-            .try_recv()
-            .expect("gameobject update published before the spell-click update"),
-        expected_gameobject_packet
-    );
-    assert_eq!(
-        send_rx
-            .try_recv()
-            .expect("spell-click update published after the gameobject update"),
-        expected_spell_click_packet
-    );
+    let mut frames = Vec::new();
+    while let Ok(frame) = send_rx.try_recv() {
+        frames.push(frame);
+    }
+    assert_eq!(frames.len(), 3);
     assert!(
-        send_rx.try_recv().is_err(),
-        "a stale owner or missing represented state must be refused without publication"
+        frames[..2].contains(&expected_gameobject_packet),
+        "explicit gameobject update published in the gameobject pass before spell-click"
+    );
+    assert_eq!(
+        frames[2], expected_spell_click_packet,
+        "spell-click update published after the gameobject updates"
     );
 }
 

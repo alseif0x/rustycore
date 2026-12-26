@@ -488,7 +488,9 @@ async fn d3b_run_like_cpp(
     let mut seen_creature_melee = false;
     let started = Instant::now();
     while started.elapsed() < deadline && !observed.respawn_create_delivered {
-        tokio::time::sleep(Duration::from_millis(u64::from(D3B_TICK_MS_LIKE_CPP))).await;
+        // Wake promptly so the session replies to map-coordinated `PlayerRecovery`
+        // passes instead of stalling the 20 ms canonical map tick loop.
+        tokio::time::sleep(Duration::from_millis(5)).await;
         // The session update the driver runs for delivered commands: the
         // mailbox, then the creature-kill phase.
         let stage = observed.stage_like_cpp();

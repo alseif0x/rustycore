@@ -317,8 +317,22 @@ pub fn tick_outdoor_pvp_capture_points_on_maps_like_cpp(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     diff_ms: u32,
 ) -> Vec<AreaSpiritHealerDeliveryLikeCpp> {
+    tick_outdoor_pvp_capture_points_on_maps_lazy_like_cpp(manager, &mut || recipients, diff_ms)
+}
+
+/// Lazy-recipient variant of [`tick_outdoor_pvp_capture_points_on_maps_like_cpp`].
+pub fn tick_outdoor_pvp_capture_points_on_maps_lazy_like_cpp<'a>(
+    manager: &SharedCanonicalMapManager,
+    get_recipients: &mut dyn FnMut() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    diff_ms: u32,
+) -> Vec<AreaSpiritHealerDeliveryLikeCpp> {
+    let updates = tick_updates(manager, diff_ms);
+    if updates.is_empty() {
+        return Vec::new();
+    }
+    let recipients = get_recipients();
     let mut out = Vec::new();
-    for (mid, iid, z, var_id, val) in tick_updates(manager, diff_ms) {
+    for (mid, iid, z, var_id, val) in updates {
         let bytes = UpdateWorldState::new(var_id, val).to_bytes();
         for r in recipients {
             let ok = r.is_in_world && r.map_id == mid && r.instance_id == iid;

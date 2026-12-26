@@ -24,6 +24,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+static ARENA_PVP_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 use wow_constants::ServerOpcodes;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{GameObject, GoState, MapObjectRecord, Player};
@@ -343,6 +345,7 @@ fn build_arena_criteria_catalog() -> Arc<CriteriaTreeCatalogLikeCpp> {
 
 #[tokio::test]
 async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
+    let _guard = ARENA_PVP_TEST_LOCK.lock().await;
     let inst_win = 146_100;
     let inst_draw = 146_200;
     let ally_p = ObjectGuid::create_player(1, 146_01);
@@ -564,8 +567,9 @@ async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
     bg_match_clear_instance_like_cpp(ARENA_MAP_NAGRAND, inst_leave);
 }
 
-#[test]
-fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick() {
+#[tokio::test]
+async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick() {
+    let _guard = ARENA_PVP_TEST_LOCK.lock().await;
     reset_global_outdoor_pvp_for_tests_like_cpp();
     reset_global_pvp_spawn_runtime_for_tests_like_cpp();
 

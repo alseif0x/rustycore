@@ -104,12 +104,10 @@ fn tick_player_on_managed_map(
         let (old_flags, alive) = (p.unit().data().flags, p.unit().is_alive());
         let (hp, max_hp) = (p.unit().data().health, p.unit().data().max_health);
         let auras = &mut p.unit_mut().subsystems_mut().auras;
+        let _ = auras.update_reactives_like_cpp(diff_ms);
         if alive {
-            let _ = auras.update_reactives_like_cpp(diff_ms);
-        } else {
-            let _ = auras.clear_all_reactives_with_timers_like_cpp();
+            let _ = auras.sync_health_threshold_aura_states_like_cpp(hp, max_hp, true);
         }
-        let _ = auras.sync_health_threshold_aura_states_like_cpp(hp, max_hp, alive);
         let mut check = None;
         if alive && !is_dungeon {
             let timer = &mut p

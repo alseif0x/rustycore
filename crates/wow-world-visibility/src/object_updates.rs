@@ -165,7 +165,7 @@ impl VisibilityState {
             let viewer_phase = viewer_world.phase_shift().clone();
             let viewer_position = viewer_world.position();
             let visibility_range = map.visibility_range();
-            update_generation = managed_map.update_calls().len() as u64;
+            update_generation = managed_map.last_send_object_updates_generation_like_cpp();
             let summary = managed_map.last_send_object_updates_summary_like_cpp();
 
             for represented_update in summary.player_values_updates {

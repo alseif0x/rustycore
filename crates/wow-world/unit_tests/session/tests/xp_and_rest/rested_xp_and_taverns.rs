@@ -890,9 +890,9 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
             source_group: 0,
             source_entry: 42,
             source_id: 0,
-            condition_type: ConditionType::WorldState,
+            condition_type: ConditionType::PlayerCondition,
             condition_value1: 123,
-            condition_value2: 1,
+            condition_value2: 0,
             negative_condition: true,
             ..Condition::default()
         }]),

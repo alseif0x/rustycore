@@ -13,7 +13,9 @@
 //!    `SMSG_GUILD_ACHIEVEMENT_EARNED` (`0x29C5`, `CONNECTION_TYPE_REALM`).
 
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
+
+static BOSS_DISPATCH_TEST_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
 use wow_constants::ServerOpcodes;
 use wow_core::guid::HighGuid;
@@ -163,6 +165,9 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
 
 #[test]
 fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_and_phase() {
+    let _guard = BOSS_DISPATCH_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let map_id = 602_u16;
     let instance_id = 117_001_u32;
     let boss_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 28_923, 117_001);
@@ -237,6 +242,7 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
         boss.unit_mut()
             .world_mut()
             .relocate(Position::new(0.0, 0.0, 0.0, 0.0));
+        boss.unit_mut().set_level(83);
         boss.unit_mut().set_max_health(50_000);
         boss.unit_mut().set_health(50_000);
         boss.unit_mut().set_attacking(Some(p_near_guid));
@@ -333,11 +339,13 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
             ServerOpcodes::SpellStart as u16,
             ServerOpcodes::SpellGo as u16,
             ServerOpcodes::SpellNonMeleeDamageLog as u16,
+            ServerOpcodes::HealthUpdate as u16,
             ServerOpcodes::SpellStart as u16,
             ServerOpcodes::SpellGo as u16,
             ServerOpcodes::SpellNonMeleeDamageLog as u16,
+            ServerOpcodes::HealthUpdate as u16,
         ],
-        "expected SpellStart + SpellGo + SpellNonMeleeDamageLog for both boss and SmartAI damage casts"
+        "expected SpellStart + SpellGo + SpellNonMeleeDamageLog + HealthUpdate for both boss and SmartAI damage casts"
     );
     assert!(drain_opcodes(&p_near.realm_rx).is_empty());
 
@@ -350,6 +358,9 @@ fn boss_and_smart_ai_casts_broadcast_spell_start_and_spell_go_respecting_range_a
 #[test]
 fn guild_criteria_evaluates_once_per_guild_streams_tracked_updates_and_earns_realm_first_guild_achievement()
  {
+    let _guard = BOSS_DISPATCH_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let map_id = 533_u16;
     let instance_id = 117_002_u32;
     let enc_id = 1_118_u32;

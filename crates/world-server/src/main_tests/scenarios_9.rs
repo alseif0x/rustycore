@@ -343,7 +343,8 @@ fn respawn_db_save_tick_queues_linked_future_reschedule_like_cpp() {
         .expect("test clock after unix epoch")
         .as_secs() as i64;
     let linked_respawn_time = now + 3_600;
-    let expected_respawn_time = linked_respawn_time + 5;
+    let min_expected_respawn_time = linked_respawn_time + 5;
+    let max_expected_respawn_time = linked_respawn_time + 15;
     let mut linked_respawns = LinkedRespawnStoreLikeCpp::new();
     linked_respawns.insert_like_cpp(
         linked_respawn_guid_like_cpp(wow_core::guid::HighGuid::Creature, 42, 1),
@@ -392,15 +393,21 @@ fn respawn_db_save_tick_queues_linked_future_reschedule_like_cpp() {
     let save = &summary.respawn_db_saves[0];
     assert_eq!(save.object_type, SpawnObjectType::Creature);
     assert_eq!(save.spawn_id, 1);
-    assert_eq!(save.respawn_time, expected_respawn_time);
+    assert!(
+        (min_expected_respawn_time..=max_expected_respawn_time).contains(&save.respawn_time),
+        "linked respawn jitter must match C++ urand(5, 15): got {}, expected {}..={}",
+        save.respawn_time,
+        min_expected_respawn_time,
+        max_expected_respawn_time
+    );
     assert_eq!(save.map_id, 571);
     assert_eq!(save.instance_id, 0);
-    assert_rep_respawn_params_like_cpp(&save.mutation, 0, 1, expected_respawn_time, 571, 0);
+    assert_rep_respawn_params_like_cpp(&save.mutation, 0, 1, save.respawn_time, 571, 0);
     let map = manager.find_map(571, 0).expect("world map");
     assert_eq!(
         map.map()
             .get_respawn_time_like_cpp(SpawnObjectType::Creature, 1),
-        expected_respawn_time
+        save.respawn_time
     );
     assert!(
         map.map()

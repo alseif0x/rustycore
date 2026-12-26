@@ -209,6 +209,7 @@ pub use area_spirit_healer::{
     SPELL_WAITING_FOR_RESURRECT_LIKE_CPP, query_area_spirit_healer_time_from_core_like_cpp,
     queue_player_for_area_spirit_healer_from_core_like_cpp,
     register_area_spirit_healer_wave_like_cpp, reset_area_spirit_healers_for_tests_like_cpp,
+    tick_area_spirit_healers_on_manager_lazy_like_cpp,
     tick_area_spirit_healers_on_manager_like_cpp, unqueue_player_from_area_spirit_healer_like_cpp,
 };
 pub use bg_world_states::{
@@ -239,7 +240,8 @@ pub use pvp_handlers::{
     SPELL_BG_INACTIVE_LIKE_CPP, clear_bg_afk_debuffs_on_leave_from_core_like_cpp,
     clear_bg_afk_idle_from_core_like_cpp, is_arena_map_like_cpp,
     is_battleground_or_arena_map_like_cpp, is_non_arena_battleground_map_like_cpp,
-    reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
+    reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_lazy_like_cpp,
+    tick_bg_afk_debuffs_on_manager_like_cpp,
 };
 pub use bg_prep_and_triggers::{
     ARENA_COUNTDOWN_MAX_SECS_LIKE_CPP, BG_COUNTDOWN_MAX_SECS_LIKE_CPP,
@@ -626,12 +628,14 @@ pub use outdoor_pvp_capture_tick::{
     CapturePointTargetLikeCpp, GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP,
     capture_point_state_snapshot_like_cpp, register_capture_point_binding_like_cpp,
     reset_capture_point_runtime_for_tests_like_cpp,
+    tick_outdoor_pvp_capture_points_on_maps_lazy_like_cpp,
     tick_outdoor_pvp_capture_points_on_maps_like_cpp,
 };
 pub use outdoor_pvp_runtime::{
     ALL_OUTDOOR_PVP_ZONE_BUFF_SPELLS_LIKE_CPP, GlobalOutdoorPvpRuntimeLikeCpp,
     OutdoorPvpTickOutcomeLikeCpp, global_outdoor_pvp_snapshot_like_cpp,
     global_outdoor_pvp_zone_buff_like_cpp, reset_global_outdoor_pvp_for_tests_like_cpp,
+    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp,
     sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
     sync_player_outdoor_pvp_zone_buff_from_core_like_cpp, tick_global_outdoor_pvp_like_cpp,
     wg_runtime_breach_vault_like_cpp, with_global_outdoor_pvp_mut_like_cpp,

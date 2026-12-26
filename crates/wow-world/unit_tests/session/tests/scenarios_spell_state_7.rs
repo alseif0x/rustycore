@@ -645,8 +645,7 @@ async fn generic_apply_aura_multi_row_waits_for_effect_mask_grouping_like_cpp() 
                 },
                 wow_data::SpellEffectInfo {
                     effect_index: 2,
-                    effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                    effect_aura: wow_data::spell::aura_types::SPELL_AURA_DUMMY,
+                    effect: 999_999,
                     ..Default::default()
                 },
             ],
