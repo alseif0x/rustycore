@@ -3,6 +3,7 @@
 pub(crate) const PLAYER_LOCAL_FLAG_RELEASE_TIMER: u32 = 0x0000_0008;
 
 mod aggro;
+pub mod bind_sight_runtime;
 mod catalogs;
 pub mod charm_possess_runtime;
 mod combat_handlers;
@@ -101,6 +102,15 @@ mod world_entities_host;
 
 pub use aggro::{
     creature_threat_value_on_map_like_cpp, mirror_creature_threat_from_attacker_on_map_like_cpp,
+};
+pub use bind_sight_runtime::{
+    BgUnderMapRescueHookLikeCpp, apply_bind_sight_viewpoint_from_core_like_cpp,
+    apply_bind_sight_viewpoint_on_map_like_cpp, initiate_bg_under_map_near_teleport_like_cpp,
+    install_bg_under_map_rescue_hook_like_cpp, remove_bind_sight_viewpoint_from_core_like_cpp,
+    remove_bind_sight_viewpoint_on_map_like_cpp,
+    send_farsight_object_values_update_from_core_like_cpp,
+    stop_casting_bind_sight_from_core_like_cpp, stop_casting_bind_sight_on_map_like_cpp,
+    try_bg_under_map_rescue_like_cpp,
 };
 pub use catalogs::CreatureSpawnCatalogsLikeCpp;
 pub use combat_handlers::{

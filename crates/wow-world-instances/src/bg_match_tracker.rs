@@ -197,6 +197,7 @@ pub struct BgMatchStateLikeCpp {
     pub arena: Option<ArenaMatchMetaLikeCpp>,
     pub end_broadcast_dispatched: bool,
     pub autoclose_remaining_ms: u32,
+    pub prep: crate::bg_prep_and_triggers::BgPrepStateLikeCpp,
 }
 
 impl BgMatchStateLikeCpp {
@@ -235,6 +236,7 @@ impl BgMatchStateLikeCpp {
             arena,
             end_broadcast_dispatched: false,
             autoclose_remaining_ms: BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
+            prep: crate::bg_prep_and_triggers::BgPrepStateLikeCpp::started_like_cpp(),
         }
     }
 
@@ -488,6 +490,7 @@ pub fn bg_match_register_arena_player_like_cpp(
     arena_team_id: u32,
 ) {
     ensure_bg_in_progress_probe_registered_like_cpp();
+    crate::bg_prep_and_triggers::install_global_bg_under_map_rescue_hook_like_cpp();
     if !crate::is_arena_map_like_cpp(map_id) {
         return;
     }

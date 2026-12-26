@@ -528,6 +528,15 @@ pub(super) fn apply_vehicle_and_charm_aura_side_effects_like_cpp<H: SpellExecuti
             continue;
         }
         match effect.effect_aura {
+            aura_types::SPELL_AURA_BIND_SIGHT => {
+                if aura_caster_guid.is_player() {
+                    let _ = wow_world_entities::apply_bind_sight_viewpoint_from_core_like_cpp(
+                        host.core(),
+                        aura_caster_guid,
+                        target_guid,
+                    );
+                }
+            }
             aura_types::SPELL_AURA_CONTROL_VEHICLE => {
                 // C++ `HandleAuraControlVehicle` (`SpellAuraEffects.cpp:3129`):
                 // `caster->_EnterVehicle(target->GetVehicleKit(), GetAmount() - 1, aurApp)`.
