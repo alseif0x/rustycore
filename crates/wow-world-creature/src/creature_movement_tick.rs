@@ -4,6 +4,7 @@
 //! executor over the canonical map (#1263 F6-8D3a-2, F6-8E).
 
 use super::*;
+use wow_entities::MovementGeneratorType as EntityMoveGen;
 use wow_world_core::creature_movement::CreatureMovementQueriesLikeCpp as _;
 
 /// The creature movement step — `Unit::Update(p_time)`'s clock,
@@ -247,7 +248,7 @@ pub fn step_creature_movement_on_view_like_cpp(
             let _owner_capabilities = creature.detour_owner_capabilities_like_cpp();
             let should_try_pathfinding = mmap_config
                 .should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
-            let (_action, launched_spline) = creature
+            let (action, mut launched_spline) = creature
                 .update_default_waypoint_movement_after_spline_like_cpp(
                     diff_ms,
                     should_try_pathfinding,
@@ -265,6 +266,26 @@ pub fn step_creature_movement_on_view_like_cpp(
                         )
                     },
                 );
+            let arrived = action.arrival_like_cpp(creature.active_waypoint_generator_like_cpp());
+            if let Some(f) = action.launch_flags_like_cpp(creature.movement_flags_like_cpp()) {
+                creature.set_movement_flags_runtime_like_cpp(f);
+            } else if let Some(a) = arrived {
+                if let Some(h) = a.update_home_position {
+                    creature.set_ai_home_position(h);
+                }
+                if let Some((pos, turn)) = a.facing_update_like_cpp(creature.position()) {
+                    creature.set_ai_position(pos);
+                    if launched_spline.is_none() && turn {
+                        launched_spline = creature.begin_facing_spline_like_cpp(pos.orientation);
+                    }
+                }
+                if let Some(d) = a.path_end_wander_like_cpp(action.is_path_ended_like_cpp()) {
+                    creature.ai_ownership_mut().wander_radius = d;
+                    creature.set_default_movement_type_runtime_like_cpp(EntityMoveGen::Random);
+                    creature.sync_runtime_motion_master_like_cpp();
+                    creature.initialize_default_random_movement_like_cpp();
+                }
+            }
             if let Some((from, move_spline)) = launched_spline {
                 let packet_spline = MovementMonsterSpline::from_move_spline(&move_spline);
                 let pkt = MonsterMove {

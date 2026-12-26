@@ -734,6 +734,52 @@ impl AreaTrigger {
         self.inside_units = units.into_iter().collect();
     }
 
+    /// C++ `AreaTrigger::SearchUnitIn*` / `CheckIsInPolygon2D` containment
+    /// (`AreaTrigger.cpp:647-770, 866-974`, `AreaTriggerTemplate.h:140-198`, `Position.cpp:65-91`).
+    pub fn contains_point_like_cpp(&self, pos: &Position) -> bool {
+        let (c, d) = (self.world.position(), self.shape.data);
+        let (dz, p0, p1, p2) = (
+            (pos.z - c.z).abs(),
+            d[0].max(0.0),
+            d[1].max(0.0),
+            d[2].max(0.0),
+        );
+        let in_box = position_is_within_area_trigger_box_like_cpp;
+        match self.shape_type {
+            AreaTriggerShapeType::Sphere => c.distance_sq(pos) <= p0 * p0,
+            AreaTriggerShapeType::Box => in_box(pos, &c, p0, p1, p2 * 0.5),
+            AreaTriggerShapeType::Cylinder => c.distance_2d_sq(pos) <= p0 * p0 && dz <= p2,
+            AreaTriggerShapeType::Polygon => {
+                let vs = &self.shape.polygon_vertices;
+                let h = if d[0] > 0.0 { d[0] } else { d[1].max(1.0) };
+                if vs.len() < 3 || dz > h {
+                    return false;
+                }
+                let (dx, dy, (sn, cs)) = (pos.x - c.x, pos.y - c.y, c.orientation.sin_cos());
+                let (lx, ly) = (dx * cs + dy * sn, -dx * sn + dy * cs);
+                let mut inside = false;
+                for i in 0..vs.len() {
+                    let (a, b) = (vs[i], vs[(i + 1) % vs.len()]);
+                    if (a.y > ly) != (b.y > ly) && lx < (b.x - a.x) / (b.y - a.y) * (ly - a.y) + a.x
+                    {
+                        inside = !inside;
+                    }
+                }
+                inside
+            }
+            AreaTriggerShapeType::Disk => {
+                let d2 = c.distance_2d_sq(pos);
+                d2 >= p0 * p0 && d2 <= p2 * p2 && dz <= d[4].max(0.0)
+            }
+            AreaTriggerShapeType::BoundedPlane => {
+                in_box(pos, &c, p0, p1, Position::MAP_SIZE_LIKE_CPP)
+            }
+            AreaTriggerShapeType::Unknown => {
+                c.distance_2d_sq(pos) <= self.data.bounds_radius_2d.max(0.0).powi(2)
+            }
+        }
+    }
+
     pub fn changed_object_type_mask(&self) -> u32 {
         self.world.object().changed_object_type_mask()
             | if self.area_trigger_data_changes.is_any_set() {
@@ -854,3 +900,45 @@ impl Default for AreaTrigger {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod containment_tests {
+    use super::{
+        AreaTrigger, AreaTriggerPosition2, AreaTriggerShapeInfo, AreaTriggerShapeType as S,
+    };
+    use std::f32::consts::FRAC_PI_2;
+    use wow_core::Position;
+
+    fn mk(pos: Position, ty: S, d: [f32; 3], vs: &[(f32, f32)]) -> AreaTrigger {
+        let mut at = AreaTrigger::new();
+        at.world_mut().relocate(pos);
+        let verts = vs
+            .iter()
+            .map(|&(x, y)| AreaTriggerPosition2 { x, y })
+            .collect();
+        at.set_shape_info(AreaTriggerShapeInfo {
+            shape_type: ty,
+            data: [d[0], d[1], d[2], 0., 0., 0., 0., 0.],
+            polygon_vertices: verts,
+            polygon_vertices_target: Vec::new(),
+        });
+        at
+    }
+
+    #[test]
+    fn contains_point_sphere_box_cylinder_and_concave_polygon_like_cpp() {
+        let (p, r) = (Position::xyz, Position::new);
+        let has = |a: &AreaTrigger, x, y, z| a.contains_point_like_cpp(&p(x, y, z));
+        let sp = mk(p(10., 20., 5.), S::Sphere, [4., 0., 0.], &[]);
+        assert!(has(&sp, 13., 20., 7.) && !has(&sp, 14.1, 20., 5.));
+        let bx = mk(r(10., 20., 5., FRAC_PI_2), S::Box, [4., 1., 6.], &[]);
+        assert!(has(&bx, 10.5, 23.5, 8.) && !has(&bx, 12., 20., 5.) && !has(&bx, 10., 20., 8.5));
+        let cy = mk(p(0., 0., 10.), S::Cylinder, [5., 0., 3.], &[]);
+        assert!(has(&cy, 3., 4., 13.) && !has(&cy, 4., 4., 10.) && !has(&cy, 0., 0., 13.5));
+        let vs = [(0., 0.), (6., 0.), (6., 2.), (2., 2.), (2., 6.), (0., 6.)];
+        let pg = mk(r(10., 10., 2., FRAC_PI_2), S::Polygon, [2., 0., 0.], &vs);
+        assert!(has(&pg, 9., 14., 3.5) && !has(&pg, 6., 14., 2.) && !has(&pg, 9., 14., 5.));
+        let bad = mk(Position::ZERO, S::Polygon, [0.; 3], &[(0., 0.), (2., 0.)]);
+        assert!(!has(&bad, 0., 0., 0.));
+    }
+}

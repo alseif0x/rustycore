@@ -1,3 +1,4 @@
+use wow_constants::movement::MovementFlag;
 use wow_core::Position;
 
 use crate::{
@@ -22,6 +23,24 @@ pub enum WaypointMoveType {
     Run = 1,
     Land = 2,
     TakeOff = 3,
+}
+
+impl WaypointMoveType {
+    #[must_use]
+    pub const fn from_u8_like_cpp(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Walk),
+            1 => Some(Self::Run),
+            2 => Some(Self::Land),
+            3 => Some(Self::TakeOff),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn is_walk_like_cpp(self) -> bool {
+        matches!(self, Self::Walk)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +86,30 @@ impl WaypointNode {
         self.orientation = Some(orientation);
         self
     }
+
+    #[must_use]
+    pub const fn with_move_type(mut self, move_type: WaypointMoveType) -> Self {
+        self.move_type = move_type;
+        self
+    }
+
+    #[must_use]
+    pub fn from_parts_like_cpp(
+        id: u32,
+        position: Position,
+        orientation: Option<f32>,
+        delay_ms: u32,
+        move_type: WaypointMoveType,
+    ) -> Self {
+        Self {
+            id,
+            position,
+            orientation: orientation
+                .or_else(|| (position.orientation.abs() > 1e-6).then_some(position.orientation)),
+            delay_ms: i32::try_from(delay_ms).unwrap_or(i32::MAX),
+            move_type,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +128,21 @@ impl WaypointPath {
             nodes,
             move_type: WaypointMoveType::Walk,
             follow_path_backwards_from_end_to_start: false,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_meta_like_cpp(
+        id: u32,
+        nodes: Vec<WaypointNode>,
+        move_type: WaypointMoveType,
+        follow_backwards: bool,
+    ) -> Self {
+        Self {
+            id,
+            nodes,
+            move_type,
+            follow_path_backwards_from_end_to_start: follow_backwards,
         }
     }
 }
@@ -111,11 +169,22 @@ pub struct WaypointLaunchPlan {
     pub generate_path: bool,
     pub disable_transport_transform: bool,
     pub facing: Option<f32>,
+    pub move_type: WaypointMoveType,
     pub walk: Option<bool>,
     pub animation: Option<WaypointAnimation>,
     pub velocity: Option<f32>,
     pub add_unit_state: u32,
     pub signal_formation: bool,
+}
+
+impl WaypointLaunchPlan {
+    #[must_use]
+    pub const fn is_walk_like_cpp(&self) -> bool {
+        match self.walk {
+            Some(walk) => walk,
+            None => self.move_type.is_walk_like_cpp(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,6 +220,32 @@ pub struct WaypointArrivalAction {
     pub duration_after_wait_ms: Option<i32>,
     pub inform: WaypointInform,
     pub current_info: WaypointCurrentInfo,
+    pub facing_orientation: Option<f32>,
+    pub wander_distance_at_path_ends: Option<f32>,
+    pub update_home_position: Option<Position>,
+}
+
+impl WaypointArrivalAction {
+    #[must_use]
+    pub fn facing_update_like_cpp(&self, current: Position) -> Option<(Position, bool)> {
+        let orientation = self.facing_orientation?;
+        let changed = (current.orientation - orientation).abs() > 1e-4;
+        Some((
+            Position {
+                orientation,
+                ..current
+            },
+            changed,
+        ))
+    }
+
+    #[must_use]
+    pub fn path_end_wander_like_cpp(&self, path_ended: bool) -> Option<f32> {
+        (path_ended && self.move_random_at_path_end.is_none())
+            .then_some(self.wander_distance_at_path_ends)
+            .flatten()
+            .filter(|&dist| dist > 0.0)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -170,6 +265,37 @@ pub enum WaypointMovementAction {
     PathEnded(WaypointPathEnded),
     Launch(WaypointLaunchPlan),
     DurationFinished,
+}
+
+impl WaypointMovementAction {
+    #[must_use]
+    pub const fn is_path_ended_like_cpp(self) -> bool {
+        matches!(self, Self::PathEnded(_))
+    }
+
+    #[must_use]
+    pub fn launch_flags_like_cpp(self, mut flags: MovementFlag) -> Option<MovementFlag> {
+        let Self::Launch(launch) = self else {
+            return None;
+        };
+        flags.set(MovementFlag::WALKING, launch.is_walk_like_cpp());
+        Some(flags)
+    }
+
+    #[must_use]
+    pub const fn arrival_like_cpp(
+        self,
+        generator: Option<&WaypointMovementGenerator>,
+    ) -> Option<WaypointArrivalAction> {
+        match self {
+            Self::Arrived(arrived) => Some(arrived),
+            Self::PathEnded(_) => match generator {
+                Some(wp_gen) => wp_gen.last_arrival_action_like_cpp(),
+                None => None,
+            },
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +322,7 @@ pub struct WaypointMovementGenerator {
     follow_path_backwards_from_end_to_start: bool,
     is_returning_to_start: bool,
     generate_path: bool,
+    last_arrival_action: Option<WaypointArrivalAction>,
     pub stop_moving_calls: u32,
     pub signal_formation_calls: u32,
     pub waypoint_started: Vec<WaypointStarted>,
@@ -240,6 +367,7 @@ impl WaypointMovementGenerator {
             follow_path_backwards_from_end_to_start,
             is_returning_to_start: false,
             generate_path,
+            last_arrival_action: None,
             stop_moving_calls: 0,
             signal_formation_calls: 0,
             waypoint_started: Vec::new(),
@@ -271,8 +399,29 @@ impl WaypointMovementGenerator {
     }
 
     #[must_use]
+    pub fn from_smart_path_like_cpp(path: WaypointPath, run: bool, repeat: bool) -> Self {
+        let back = path.follow_path_backwards_from_end_to_start;
+        let mode = if run {
+            MovementWalkRunSpeedSelectionMode::ForceRun
+        } else {
+            MovementWalkRunSpeedSelectionMode::Default
+        };
+        Self::from_path(path, repeat, None, None, mode, None, None, back, true)
+    }
+
+    #[must_use]
     pub const fn current_node(&self) -> usize {
         self.current_node
+    }
+
+    #[must_use]
+    pub const fn last_arrival_action_like_cpp(&self) -> Option<WaypointArrivalAction> {
+        self.last_arrival_action
+    }
+
+    #[must_use]
+    pub const fn path_like_cpp(&self) -> Option<&WaypointPath> {
+        self.path.as_ref()
     }
 
     #[must_use]
@@ -442,7 +591,7 @@ impl WaypointMovementGenerator {
         if self.has_flag(MovementGeneratorFlags::INITIALIZED)
             && !self.has_flag(MovementGeneratorFlags::INFORM_ENABLED)
         {
-            let arrived = self.on_arrived_like_cpp(wait_time_roll_ms);
+            let arrived = self.on_arrived_for_snapshot_like_cpp(wait_time_roll_ms, Some(snapshot));
             self.add_flag(MovementGeneratorFlags::INFORM_ENABLED);
             return WaypointMovementAction::Arrived(arrived);
         }
@@ -455,6 +604,14 @@ impl WaypointMovementGenerator {
     }
 
     pub fn on_arrived_like_cpp(&mut self, wait_time_roll_ms: Option<i32>) -> WaypointArrivalAction {
+        self.on_arrived_for_snapshot_like_cpp(wait_time_roll_ms, None)
+    }
+
+    pub fn on_arrived_for_snapshot_like_cpp(
+        &mut self,
+        wait_time_roll_ms: Option<i32>,
+        snapshot: Option<WaypointUnitSnapshot>,
+    ) -> WaypointArrivalAction {
         let path = self.path.as_ref().expect("path required");
         let waypoint = path.nodes[self.current_node];
         let mut clear_roaming_move = false;
@@ -467,12 +624,14 @@ impl WaypointMovementGenerator {
             timer_ms = Some(waypoint.delay_ms);
         }
 
-        let at_path_end = self.wait_time_range_at_path_end_ms.is_some()
+        let at_backwards_path_end = self.wait_time_range_at_path_end_ms.is_some()
             && self.follow_path_backwards_from_end_to_start
             && ((self.is_returning_to_start && self.current_node == 0)
                 || (!self.is_returning_to_start && self.current_node == path.nodes.len() - 1));
+        let at_non_repeating_path_end =
+            !self.repeating && self.current_node == path.nodes.len() - 1;
 
-        if at_path_end {
+        if at_backwards_path_end {
             clear_roaming_move = true;
             let wait_ms = wait_time_roll_ms
                 .or_else(|| self.wait_time_range_at_path_end_ms.map(|range| range.0))
@@ -491,6 +650,24 @@ impl WaypointMovementGenerator {
             }
         }
 
+        let facing_orientation = waypoint.orientation;
+        let at_any_path_end = at_non_repeating_path_end || at_backwards_path_end;
+        let wander_distance_at_path_ends = at_any_path_end
+            .then_some(self.wander_distance_at_path_ends)
+            .flatten()
+            .filter(|&dist| dist > 0.0);
+        let on_transport = snapshot.is_some_and(|snap| snap.owner_is_on_transport);
+        let owner_orientation =
+            snapshot.map_or(waypoint.position.orientation, |snap| snap.owner_orientation);
+        let update_home_position = (!on_transport && at_any_path_end).then(|| {
+            Position::new(
+                waypoint.position.x,
+                waypoint.position.y,
+                waypoint.position.z,
+                facing_orientation.unwrap_or(owner_orientation),
+            )
+        });
+
         let inform = WaypointInform {
             movement_type: MovementGeneratorType::Waypoint,
             node_id: waypoint.id,
@@ -503,14 +680,19 @@ impl WaypointMovementGenerator {
         };
         self.current_info_updates.push(current_info);
 
-        WaypointArrivalAction {
+        let action = WaypointArrivalAction {
             clear_roaming_move,
             timer_ms,
             move_random_at_path_end,
             duration_after_wait_ms: self.duration_ms,
             inform,
             current_info,
-        }
+            facing_orientation,
+            wander_distance_at_path_ends,
+            update_home_position,
+        };
+        self.last_arrival_action = Some(action);
+        action
     }
 
     pub fn start_move_like_cpp(
@@ -560,6 +742,7 @@ impl WaypointMovementGenerator {
         }
 
         let launch = self.launch_plan_for_current_node(snapshot);
+        self.last_arrival_action = None;
         self.remove_flag(
             MovementGeneratorFlags::TRANSITORY
                 | MovementGeneratorFlags::INFORM_ENABLED
@@ -631,7 +814,12 @@ impl WaypointMovementGenerator {
         let facing = waypoint
             .orientation
             .filter(|_| waypoint.delay_ms > 0 || last_node);
-        let mut walk = match path.move_type {
+        let effective_move_type = if waypoint.move_type == WaypointMoveType::Walk {
+            path.move_type
+        } else {
+            waypoint.move_type
+        };
+        let mut walk = match effective_move_type {
             WaypointMoveType::Run => Some(false),
             WaypointMoveType::Walk => Some(true),
             WaypointMoveType::Land | WaypointMoveType::TakeOff => None,
@@ -649,8 +837,9 @@ impl WaypointMovementGenerator {
             generate_path: self.generate_path,
             disable_transport_transform: snapshot.owner_is_on_transport,
             facing,
+            move_type: effective_move_type,
             walk,
-            animation: match path.move_type {
+            animation: match effective_move_type {
                 WaypointMoveType::Land => Some(WaypointAnimation::Ground),
                 WaypointMoveType::TakeOff => Some(WaypointAnimation::Hover),
                 WaypointMoveType::Walk | WaypointMoveType::Run => None,
