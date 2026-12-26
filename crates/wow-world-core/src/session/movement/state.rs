@@ -280,7 +280,16 @@ impl crate::session::HubRef<'_> {
         let map = managed.map_mut();
         let current_transport_guid = map
             .get_typed_transport_for_passenger_like_cpp(player_guid)
-            .map(|transport| transport.world().guid());
+            .map(|transport| transport.world().guid())
+            .or_else(|| {
+                map.typed_game_object_guids_like_cpp()
+                    .into_iter()
+                    .find(|&go_guid| {
+                        map.get_typed_game_object(go_guid)
+                            .and_then(|go| go.static_transport_passengers_like_cpp())
+                            .is_some_and(|passengers| passengers.contains(&player_guid))
+                    })
+            });
         let requested_transport_guid = requested_transport_guid.filter(|guid| !guid.is_empty());
 
         if current_transport_guid == requested_transport_guid {
@@ -293,6 +302,8 @@ impl crate::session::HubRef<'_> {
         if let Some(current_transport_guid) = current_transport_guid {
             if let Some(transport) = map.get_typed_transport_mut_like_cpp(current_transport_guid) {
                 transport.remove_passenger(player_guid);
+            } else if let Some(go) = map.get_typed_game_object_mut(current_transport_guid) {
+                go.remove_static_transport_passenger_like_cpp(player_guid);
             }
         }
 
@@ -300,17 +311,28 @@ impl crate::session::HubRef<'_> {
             return MovementTransportMembershipLikeCpp::Detached;
         };
 
-        let Some(transport) = map.get_typed_transport_mut_like_cpp(requested_transport_guid) else {
+        if let Some(transport) = map.get_typed_transport_mut_like_cpp(requested_transport_guid) {
+            if transport.add_passenger(player_guid)
+                || transport.passengers().contains(&player_guid)
+                || transport.static_passengers().contains(&player_guid)
+            {
+                return MovementTransportMembershipLikeCpp::Attached(requested_transport_guid);
+            }
             return MovementTransportMembershipLikeCpp::Detached;
-        };
-        if transport.add_passenger(player_guid)
-            || transport.passengers().contains(&player_guid)
-            || transport.static_passengers().contains(&player_guid)
-        {
-            MovementTransportMembershipLikeCpp::Attached(requested_transport_guid)
-        } else {
-            MovementTransportMembershipLikeCpp::Detached
         }
+
+        if let Some(go) = map.get_typed_game_object_mut(requested_transport_guid)
+            && go.static_transport_like_cpp().is_some()
+        {
+            if go.add_static_transport_passenger_like_cpp(player_guid)
+                || go
+                    .static_transport_passengers_like_cpp()
+                    .is_some_and(|p| p.contains(&player_guid))
+            {
+                return MovementTransportMembershipLikeCpp::Attached(requested_transport_guid);
+            }
+        }
+        MovementTransportMembershipLikeCpp::Detached
     }
 
     /// C++ `Map::SendZoneWeather` (`Map.cpp:3851-3876`): sends `SMSG_WEATHER` (`0x26A6`)

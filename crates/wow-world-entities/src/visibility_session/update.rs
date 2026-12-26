@@ -693,6 +693,9 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                     level: 0, // non-transport GameObject: Level unused (period via AnimationData)
                     parent_rotation: [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
                     smooth_phasing: None,
+                    server_time_ms: (go_type == wow_entities::GAMEOBJECT_TYPE_TRANSPORT as u8)
+                        .then(wow_world_core::session::game_time_ms_like_cpp),
+                    pause_times: Vec::new(),
                 };
                 candidate_blocks.push((guid, UpdateObject::create_gameobject_block(create_data)));
                 {

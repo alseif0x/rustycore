@@ -178,6 +178,9 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
                     object,
                     viewer_guid,
                 ),
+                server_time_ms: (go_type == wow_entities::GAMEOBJECT_TYPE_TRANSPORT as u8)
+                    .then(wow_world_core::session::game_time_ms_like_cpp),
+                pause_times: gameobject.static_transport_pause_times_like_cpp().to_vec(),
             }
         } else {
             let Some(create_data) =
@@ -216,6 +219,7 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
         _ => None,
     };
 
+    let is_static_transport = u32::from(go_type) == wow_entities::GAMEOBJECT_TYPE_TRANSPORT;
     Some(wow_packet::packets::update::GameObjectCreateData {
         guid,
         entry: object.object().entry(),
@@ -230,7 +234,11 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
         ),
         display_id,
         go_type,
-        position: object.position(),
+        position: if is_static_transport {
+            gameobject.stationary_position()
+        } else {
+            object.position()
+        },
         rotation: gameobject.local_rotation_like_cpp(),
         anim_progress: gameobject.go_anim_progress_like_cpp(),
         state: data.state,
@@ -240,12 +248,18 @@ fn gameobject_create_data_from_canonical_like_cpp<H: VisibilitySessionHostLikeCp
         gameobject_flags: data.flags,
         world_effect_id: 0,
         scale: object.object().scale(),
-        level: 0, // non-transport GameObject: Level unused (period via AnimationData)
+        level: if is_static_transport {
+            data.level as u32
+        } else {
+            0
+        },
         parent_rotation: gameobject.parent_rotation(),
         smooth_phasing: super::canonical_objects::smooth_phasing_info_for_viewer_like_cpp(
             object,
             viewer_guid,
         ),
+        server_time_ms: is_static_transport.then(wow_world_core::session::game_time_ms_like_cpp),
+        pause_times: gameobject.static_transport_pause_times_like_cpp().to_vec(),
     })
 }
 

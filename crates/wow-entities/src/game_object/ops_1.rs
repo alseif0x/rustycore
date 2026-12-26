@@ -68,6 +68,7 @@ impl GameObject {
             grid_unload_respawn_relocation_requested: false,
             destructible_building_like_cpp: None,
             extra_lifecycle_like_cpp: GameObjectExtraLifecycleLikeCpp::default(),
+            static_transport_like_cpp: None,
         }
     }
     pub fn try_create_from_lifecycle(
@@ -137,8 +138,11 @@ impl GameObject {
         self.invisibility_flags_like_cpp = 0;
         self.invisibility_trap_value_like_cpp = 0;
         match template.go_type {
-            GAMEOBJECT_TYPE_FISHING_HOLE | GAMEOBJECT_TYPE_TRANSPORT => {
+            GAMEOBJECT_TYPE_FISHING_HOLE => {
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
+            }
+            GAMEOBJECT_TYPE_TRANSPORT => {
+                self.init_static_transport_like_cpp(template, record.anim_progress);
             }
             GAMEOBJECT_TYPE_FISHING_NODE => {
                 self.set_level(0);

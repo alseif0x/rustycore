@@ -638,6 +638,8 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
         level: 0,
         parent_rotation: [0.0, 0.0, 0.0, 1.0],
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     };
     let mut go_sp = go_base.clone();
     go_sp.smooth_phasing = Some(sp_with_guid);
@@ -858,4 +860,53 @@ fn non_creature_create_blocks_serialize_smooth_phasing_bit13_in_cpp_order() {
     assert_eq!(c1.data()[27], 0b1010_0000);
     assert_eq!(&c1.data()[28..28 + packed_guid_len], packed_guid_bytes.as_slice());
     assert_eq!(&c1.data()[28 + packed_guid_len..], &c0.data()[27..]);
+}
+
+#[test]
+fn static_transport_create_block_serializes_server_time_bit7_and_pause_times_like_cpp() {
+    let guid = ObjectGuid::create_transport(wow_core::guid::HighGuid::Transport, 99);
+    let mut create = GameObjectCreateData {
+        guid,
+        entry: 176080,
+        dynamic_flags: 0x0100,
+        display_id: 3015,
+        go_type: 11,
+        position: Position::new(10.0, 20.0, 30.0, 1.5),
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        anim_progress: 255,
+        state: 25,
+        art_kit: 0,
+        created_by: ObjectGuid::EMPTY,
+        faction_template: 0,
+        gameobject_flags: 0,
+        world_effect_id: 0,
+        scale: 1.0,
+        level: 50_000,
+        parent_rotation: [0.0, 0.0, 0.0, 1.0],
+        smooth_phasing: None,
+        server_time_ms: Some(0x1122_3344),
+        pause_times: vec![5_000, 12_000],
+    };
+
+    let mut block = WorldPacket::new_empty();
+    write_gameobject_create_block(&mut block, UpdateType::CreateObject, &guid, &create);
+    let raw = block.data().to_vec();
+    let header_len =
+        debug_create_header_len_like_cpp(UpdateType::CreateObject, &guid, TypeId::GameObject);
+    let values_len = debug_gameobject_create_values_len_like_cpp(&create);
+    let movement_bytes = raw.len() - header_len - values_len;
+    assert_eq!(movement_bytes, 43);
+
+    let mov = &raw[header_len..header_len + movement_bytes];
+    assert_ne!(mov[0] & 0x01, 0, "CreateObjectBits bit 7 (ServerTime) must be set");
+    assert_eq!(&mov[3..7], &2u32.to_le_bytes());
+    assert_eq!(&mov[23..27], &0x1122_3344u32.to_le_bytes());
+    assert_eq!(&mov[35..39], &5_000u32.to_le_bytes());
+    assert_eq!(&mov[39..43], &12_000u32.to_le_bytes());
+
+    create.server_time_ms = None;
+    create.pause_times.clear();
+    let mut plain = WorldPacket::new_empty();
+    write_gameobject_create_block(&mut plain, UpdateType::CreateObject, &guid, &create);
+    assert_eq!(plain.data().len() - header_len - values_len, 31);
 }

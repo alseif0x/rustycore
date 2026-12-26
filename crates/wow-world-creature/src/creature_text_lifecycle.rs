@@ -355,6 +355,12 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         catalogs.spell_store.as_deref(),
     );
     delivered += crate::transport_runtime::tick_live_transports_on_maps_like_cpp(manager, registry);
+    delivered += crate::static_transport_tick::tick_static_transports_on_maps_like_cpp(
+        manager,
+        registry,
+        phases.admitted_diff_ms,
+        None,
+    );
     delivered += crate::creature_formation_tick::tick_creature_formations_on_maps_like_cpp(
         phases,
         manager,

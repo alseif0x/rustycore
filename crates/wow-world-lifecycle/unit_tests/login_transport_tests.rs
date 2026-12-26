@@ -68,6 +68,8 @@ fn init_self_orders_transport_attached_player_and_fellow_passenger_like_cpp() {
             level: 1_000,
             parent_rotation: [0.0, 0.0, 0.0, 1.0],
             smooth_phasing: None,
+            server_time_ms: None,
+            pause_times: Vec::new(),
         },
         0,
     );

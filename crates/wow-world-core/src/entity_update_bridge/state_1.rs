@@ -39,6 +39,8 @@ pub fn transport_create_data_from_entity_like_cpp(transport: &Transport) -> Game
         level: u32::try_from(data.level).unwrap_or_default(),
         parent_rotation: data.parent_rotation,
         smooth_phasing: None,
+        server_time_ms: None,
+        pause_times: Vec::new(),
     }
 }
 

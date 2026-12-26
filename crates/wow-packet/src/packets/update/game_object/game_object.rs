@@ -67,6 +67,11 @@ pub struct GameObjectCreateData {
     pub parent_rotation: [f32; 4],
     /// C++ `Object::BuildMovementUpdate` bit-13 `SmoothPhasing` info for this viewer (`Object.cpp:154-155, 599-610`).
     pub smooth_phasing: Option<wow_entities::SmoothPhasingInfoLikeCpp>,
+    /// C++ `Object::BuildMovementUpdate` bit-7 `ServerTime` (`Object.cpp:410-411`, `GameObject.cpp:997`).
+    /// `Some(game_time_ms)` for `GAMEOBJECT_TYPE_TRANSPORT`; `None` for regular GameObjects.
+    pub server_time_ms: Option<u32>,
+    /// C++ `GameObject::GetPauseTimes()` (`Object.cpp:396, 431-432`, `GameObject.cpp:3984-3990`).
+    pub pause_times: Vec<u32>,
 }
 
 impl GameObjectCreateData {
@@ -203,7 +208,7 @@ pub(in crate::packets::update) fn write_gameobject_create_block(
     buf.write_bit(false); // 4: MovementTransport
     buf.write_bit(true); // 5: Stationary (true for GOs)
     buf.write_bit(false); // 6: CombatVictim
-    buf.write_bit(false); // 7: ServerTime
+    buf.write_bit(create_data.server_time_ms.is_some()); // 7: ServerTime
     buf.write_bit(false); // 8: Vehicle
     buf.write_bit(false); // 9: AnimKit
     buf.write_bit(true); // 10: Rotation (true for GOs)
@@ -218,8 +223,8 @@ pub(in crate::packets::update) fn write_gameobject_create_block(
 
     // No MovementUpdate (bit 3 = false)
 
-    // PauseTimes count (i32) — always 0
-    buf.write_int32(0);
+    // PauseTimes count (u32, `Object.cpp:396`)
+    buf.write_uint32(create_data.pause_times.len() as u32);
 
     // ── Stationary block (bit 5 = true) ─────────────────────
     buf.write_float(create_data.position.x);
@@ -227,8 +232,18 @@ pub(in crate::packets::update) fn write_gameobject_create_block(
     buf.write_float(create_data.position.z);
     buf.write_float(create_data.position.orientation);
 
+    // ── ServerTime (bit 7 = true, `Object.cpp:410-411`) ─────
+    if let Some(server_time_ms) = create_data.server_time_ms {
+        buf.write_uint32(server_time_ms);
+    }
+
     // ── Rotation block (bit 10 = true) ──────────────────────
     buf.write_int64(create_data.packed_rotation());
+
+    // ── PauseTimes elements (`Object.cpp:431-432`) ──────────
+    for &pause_time in &create_data.pause_times {
+        buf.write_uint32(pause_time);
+    }
 
     // ── GameObject block (bit 12 = true) ─────────────────────
     if has_gameobject_payload {

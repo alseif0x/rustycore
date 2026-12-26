@@ -291,9 +291,22 @@ impl MapObjectRecord {
     }
 
     pub fn new_game_object(game_object: GameObject) -> Result<Self, ObjectAccessorError> {
-        let record = Self::new(AccessorObjectKind::GameObject, game_object.world().clone())?;
+        let world = game_object.world();
+        if !world.has_current_map() {
+            return Err(ObjectAccessorError::ObjectHasNoMap {
+                guid: world.guid(),
+            });
+        }
+        // C++ `GameObject::Create` (`GameObject.cpp:994-998`): `GAMEOBJECT_TYPE_TRANSPORT`
+        // (`11`, `StaticTransport`) is a canonical `GameObject` whose GUID carries
+        // `HighGuid::Transport` rather than `HighGuid::GameObject`.
+        let is_static_transport_guid = world.guid().high_type() == HighGuid::Transport
+            && game_object.data().type_id == crate::GAMEOBJECT_TYPE_TRANSPORT as i8;
+        if !is_static_transport_guid {
+            let _ = Self::new(AccessorObjectKind::GameObject, world.clone())?;
+        }
         Ok(Self {
-            kind: record.kind,
+            kind: AccessorObjectKind::GameObject,
             body: MapObjectBody::GameObject(game_object),
         })
     }
