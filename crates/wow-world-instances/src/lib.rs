@@ -102,6 +102,7 @@ mod dungeon_finding_tests;
 mod instance_lock_and_difficulty_tests;
 mod state;
 mod wintergrasp;
+pub mod wintergrasp_scripts;
 #[cfg(test)]
 #[path = "../unit_tests/support.rs"]
 mod test_host_support;
@@ -644,4 +645,55 @@ pub use wintergrasp::{
     WG_TENACITY_MAX_STACKS_LIKE_CPP, WG_VEHICLES_PER_WORKSHOP_LIKE_CPP, WG_WORKSHOP_COUNT_LIKE_CPP,
     WG_ZONE_ID_LIKE_CPP, WgBattleOutcomeLikeCpp, WgPlayerRankLikeCpp, WgTowerLikeCpp,
     WgWorkshopLikeCpp, WintergraspStateLikeCpp, compute_wintergrasp_tenacity_like_cpp,
+};
+pub use wintergrasp_scripts::{
+    GO_WG_VEHICLE_TELEPORTER_LIKE_CPP, NPC_WG_CONTROL_ARMS_LIKE_CPP,
+    NPC_WG_GNOMISH_ENGINEER_LIKE_CPP, NPC_WG_GOBLIN_MECHANIC_LIKE_CPP,
+    NPC_WG_TOWER_CANNON_LIKE_CPP, WG_CONTROL_ARMS_SEARCH_RANGE_LIKE_CPP,
+    WG_DEFAULT_MAX_PLAYERS_PER_TEAM_LIKE_CPP, WG_DEFAULT_MIN_LEVEL_LIKE_CPP,
+    WG_DEFAULT_MIN_PLAYERS_PER_TEAM_LIKE_CPP, WG_FACTION_ALLIANCE_GENERIC_LIKE_CPP,
+    WG_FACTION_HORDE_GENERIC_LIKE_CPP, WG_GOSSIP_ACTION_BUILD_CATAPULT_LIKE_CPP,
+    WG_GOSSIP_ACTION_BUILD_DEMOLISHER_LIKE_CPP, WG_GOSSIP_ACTION_BUILD_SIEGE_ENGINE_LIKE_CPP,
+    WG_GOSSIP_ACTION_CANNOT_BUILD_MORE_LIKE_CPP, WG_GOSSIP_ACTION_INFO_DEF_LIKE_CPP,
+    WG_GOSSIP_HELLO_DEMO1_LIKE_CPP, WG_GOSSIP_HELLO_DEMO2_LIKE_CPP, WG_GOSSIP_HELLO_DEMO3_LIKE_CPP,
+    WG_GOSSIP_HELLO_DEMO4_LIKE_CPP, WG_GOSSIP_OPTION_NPC_NONE_LIKE_CPP,
+    WG_GOSSIP_SENDER_MAIN_LIKE_CPP, WG_GOSSIPTEXT_GY_ALLIANCE_LIKE_CPP,
+    WG_GOSSIPTEXT_GY_HORDE_LIKE_CPP, WG_GOSSIPTEXT_GY_KEEP_LIKE_CPP, WG_GOSSIPTEXT_GY_NE_LIKE_CPP,
+    WG_GOSSIPTEXT_GY_NW_LIKE_CPP, WG_GOSSIPTEXT_GY_SE_LIKE_CPP, WG_GOSSIPTEXT_GY_SW_LIKE_CPP,
+    WG_GRAVEYARD_COUNT_LIKE_CPP, WG_GRAVEYARDS_LIKE_CPP, WG_NPCQUEUE_TEXT_A_NOWAR_LIKE_CPP,
+    WG_NPCQUEUE_TEXT_A_QUEUE_LIKE_CPP, WG_NPCQUEUE_TEXT_A_WAR_LIKE_CPP,
+    WG_NPCQUEUE_TEXT_H_NOWAR_LIKE_CPP, WG_NPCQUEUE_TEXT_H_QUEUE_LIKE_CPP,
+    WG_NPCQUEUE_TEXT_H_WAR_LIKE_CPP, WG_NPCQUEUE_TEXTOPTION_JOIN_LIKE_CPP,
+    WG_QUEUE_FROST_ARMOR_INTERVAL_MS_LIKE_CPP, WG_SPELL_ACTIVATE_CONTROL_ARMS_LIKE_CPP,
+    WG_SPELL_BUILD_CATAPULT_FORCE_LIKE_CPP, WG_SPELL_BUILD_DEMOLISHER_FORCE_LIKE_CPP,
+    WG_SPELL_BUILD_SIEGE_ALLIANCE_LIKE_CPP, WG_SPELL_BUILD_SIEGE_HORDE_LIKE_CPP,
+    WG_SPELL_FROST_ARMOR_LIKE_CPP, WG_SPELL_RECRUIT_LIKE_CPP, WG_SPELL_TOWER_CONTROL_LIKE_CPP,
+    WG_SPELL_VEHICLE_TELEPORT_LIKE_CPP, WG_START_GROUPING_SECS_LIKE_CPP,
+    WG_TEAM_FACTION_ALLIANCE_LIKE_CPP, WG_TEAM_FACTION_HORDE_LIKE_CPP,
+    WG_TELEPORTER_CHECK_INTERVAL_MS_LIKE_CPP, WG_TELEPORTER_DEST_X_OFFSET_LIKE_CPP,
+    WG_TELEPORTER_DEST_Z_OFFSET_LIKE_CPP, WG_TELEPORTER_SEARCH_RANGE_LIKE_CPP,
+    WG_TELEPORTER_TRIGGER_DESPAWN_MS_LIKE_CPP, WG_VEHICLE_ID_TOWER_CANNON_LIKE_CPP,
+    WG_VEHICLES_LIST_LIKE_CPP, WG_WS_TIME_NEXT_BATTLE_LIKE_CPP, WINTERGRASP_NON_SPELL_SCRIPT_NAMES,
+    WgConditionCtxLikeCpp, WgControlArmsCandidateLikeCpp, WgDidntStandCtxLikeCpp,
+    WgDidntStandVictimLikeCpp, WgEngineerHelloCtxLikeCpp, WgEngineerSelectCtxLikeCpp,
+    WgEngineerSelectOutcomeLikeCpp, WgGossipHelloOutcomeLikeCpp, WgGossipOptionLikeCpp,
+    WgGraveyardIdLikeCpp, WgGraveyardSpecLikeCpp, WgNonSpellScriptKindLikeCpp,
+    WgPlayerQueueStatusLikeCpp, WgQueueActionLikeCpp, WgQueueAiStateLikeCpp,
+    WgQueueHelloCtxLikeCpp, WgQueueRejectLikeCpp, WgQueueSelectCtxLikeCpp,
+    WgQueueSelectOutcomeLikeCpp, WgSpiritGuideHelloCtxLikeCpp, WgSpiritGuideSelectOutcomeLikeCpp,
+    WgTeleporterPassengerLikeCpp, WgTeleporterStateLikeCpp, WgTeleporterVehicleLikeCpp,
+    WgVehicleTeleportActionLikeCpp, WgWorldLocationLikeCpp,
+    achievement_wg_didnt_stand_a_chance_on_check_like_cpp,
+    condition_is_wintergrasp_alliance_on_check_like_cpp,
+    condition_is_wintergrasp_horde_on_check_like_cpp,
+    go_wg_vehicle_teleporter_get_valid_vehicle_like_cpp,
+    go_wg_vehicle_teleporter_is_friendly_like_cpp,
+    go_wg_vehicle_teleporter_on_gossip_hello_like_cpp,
+    npc_wg_demolisher_engineer_gossip_hello_like_cpp,
+    npc_wg_demolisher_engineer_gossip_select_like_cpp, npc_wg_queue_gossip_hello_like_cpp,
+    npc_wg_queue_gossip_select_like_cpp, npc_wg_spirit_guide_gossip_hello_like_cpp,
+    npc_wg_spirit_guide_gossip_select_like_cpp, wg_demolisher_engineer_can_build_like_cpp,
+    wg_demolisher_engineer_team_like_cpp, wg_graveyard_control_team_like_cpp,
+    wg_non_spell_script_kind_like_cpp, wg_rank_from_auras_like_cpp,
+    wg_war_join_teleport_dest_like_cpp,
 };
