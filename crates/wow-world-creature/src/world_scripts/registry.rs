@@ -407,4 +407,5 @@ pub fn global_world_script_registry_like_cpp() -> &'static WorldScriptRegistryLi
 /// Built-in world-script registration entry point populated across Track B2/B3.
 pub fn register_all_builtin_world_scripts_like_cpp(reg: &mut WorldScriptRegistryLikeCpp) {
     super::spell_areatriggers::register(reg);
+    super::events::register(reg);
 }
