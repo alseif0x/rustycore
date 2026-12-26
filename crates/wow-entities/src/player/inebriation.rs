@@ -56,6 +56,19 @@ impl Player {
 
         old_state != new_state
     }
+
+    /// Current C++ `Player::m_drunkTimer` (`Player.h:3007`) in milliseconds.
+    pub const fn drunk_timer_ms_like_cpp(&self) -> u32 {
+        self.drunk_timer
+    }
+
+    /// C++ `Player::HandleSobering` / `m_drunkTimer` (`Player.cpp:854-861, 1080-1085`).
+    pub fn advance_drunk_timer_like_cpp(&mut self, diff_ms: u32) -> Option<u8> {
+        let cur = self.inebriation_like_cpp();
+        let next = self.drunk_timer.saturating_add(diff_ms);
+        self.drunk_timer = if cur == 0 || next > 9_000 { 0 } else { next };
+        (cur != 0 && next > 9_000).then_some(cur.saturating_sub(1))
+    }
 }
 
 #[cfg(test)]

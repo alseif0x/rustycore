@@ -457,6 +457,7 @@ impl super::Player {
         at_max: bool,
         raf: bool,
     ) -> f32 {
+        self.gameplay_state_mut().login_logout_time_secs_like_cpp = logout;
         if logout == 0 {
             return 0.0;
         }

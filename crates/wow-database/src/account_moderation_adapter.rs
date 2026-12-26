@@ -73,19 +73,26 @@ pub fn plan_apply_account_mute_like_cpp(
     ]
 }
 
+/// Plan `LOGIN_UPD_MUTE_TIME(0, "", "", account_id)` for expired mute cleanup in
+/// `Player::Update` (`Player.cpp:969-978`), preserving `account_muted` history.
+#[must_use]
+pub fn plan_clear_expired_mute_time_like_cpp(account_id: u32) -> AccountModerationSqlPlanLikeCpp {
+    AccountModerationSqlPlanLikeCpp {
+        statement: LoginStatements::UPD_MUTE_TIME,
+        binds: vec![
+            AccountModerationSqlBindLikeCpp::I64(0),
+            AccountModerationSqlBindLikeCpp::Text(String::new()),
+            AccountModerationSqlBindLikeCpp::Text(String::new()),
+            AccountModerationSqlBindLikeCpp::U32(account_id),
+        ],
+    }
+}
+
 /// Plan `LOGIN_UPD_MUTE_TIME` (reset to 0) + `LOGIN_DEL_ACCOUNT_MUTED` for `.unmute`.
 #[must_use]
 pub fn plan_clear_account_mute_like_cpp(account_id: u32) -> [AccountModerationSqlPlanLikeCpp; 2] {
     [
-        AccountModerationSqlPlanLikeCpp {
-            statement: LoginStatements::UPD_MUTE_TIME,
-            binds: vec![
-                AccountModerationSqlBindLikeCpp::I64(0),
-                AccountModerationSqlBindLikeCpp::Text(String::new()),
-                AccountModerationSqlBindLikeCpp::Text(String::new()),
-                AccountModerationSqlBindLikeCpp::U32(account_id),
-            ],
-        },
+        plan_clear_expired_mute_time_like_cpp(account_id),
         AccountModerationSqlPlanLikeCpp {
             statement: LoginStatements::DEL_ACCOUNT_MUTED,
             binds: vec![AccountModerationSqlBindLikeCpp::U32(account_id)],
@@ -203,6 +210,15 @@ pub async fn clear_account_mute_like_cpp(
     Ok(rows)
 }
 
+/// Clear an expired account mute (`LOGIN_UPD_MUTE_TIME(0, "", "", account_id)`) without
+/// deleting `account_muted` rows so `.mutehistory` preserves history (`Player.cpp:969-978`).
+pub async fn clear_expired_mute_time_like_cpp(
+    login_db: &LoginDatabase,
+    account_id: u32,
+) -> Result<u64, String> {
+    execute_login_plan_like_cpp(login_db, plan_clear_expired_mute_time_like_cpp(account_id)).await
+}
+
 /// Persist an account ban (`LOGIN_INS_ACCOUNT_BANNED`).
 pub async fn insert_account_ban_like_cpp(
     login_db: &LoginDatabase,
@@ -312,6 +328,16 @@ impl AccountModerationPersistencePortLikeCpp for MariaDbAccountModerationPersist
         })
     }
 
+    fn clear_expired_mute_time_like_cpp(
+        &self,
+        account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, Result<(), String>> {
+        Box::pin(async move {
+            clear_expired_mute_time_like_cpp(&self.login_db, account_id).await?;
+            Ok(())
+        })
+    }
+
     fn ban_account_like_cpp<'a>(
         &'a self,
         account_id: u32,
@@ -394,5 +420,20 @@ mod tests {
         let unban = plan_clear_account_ban_like_cpp(7);
         assert_eq!(unban.statement, LoginStatements::UPD_ACCOUNT_NOT_BANNED);
         assert_eq!(unban.binds, vec![AccountModerationSqlBindLikeCpp::U32(7)]);
+    }
+
+    #[test]
+    fn expired_mute_clear_plan_updates_account_only_and_preserves_history() {
+        let plan = plan_clear_expired_mute_time_like_cpp(9);
+        assert_eq!(plan.statement, LoginStatements::UPD_MUTE_TIME);
+        assert_eq!(
+            plan.binds,
+            vec![
+                AccountModerationSqlBindLikeCpp::I64(0),
+                AccountModerationSqlBindLikeCpp::Text(String::new()),
+                AccountModerationSqlBindLikeCpp::Text(String::new()),
+                AccountModerationSqlBindLikeCpp::U32(9),
+            ]
+        );
     }
 }

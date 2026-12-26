@@ -289,6 +289,17 @@ pub struct PlayerGameplayState {
     pub social_ignored_accounts_like_cpp: BTreeSet<ObjectGuid>,
     /// C++ `Player::m_IsbgRandomWinner` (`World::ResetRandomBG`, `World.cpp:3761-3774`).
     pub is_random_bg_winner_like_cpp: bool,
+    /// Inverted C++ `Player::m_InstanceValid` (`Player.h:2510`, `Player.cpp:271, 17623, 22584`):
+    /// `false` (default) means valid; `true` arms the 60s `UpdateHomebindTime` countdown.
+    pub instance_invalid_like_cpp: bool,
+    /// C++ `Player::m_HomebindTimer` (`Player.h:2509`, `Player.cpp:270, 22581-22611`) in ms.
+    pub homebind_timer_ms_like_cpp: u32,
+    /// Sub-second millisecond accumulator for C++ `Player::UpdateItemDuration` (`Player.cpp:961-962`).
+    pub item_duration_accum_ms_like_cpp: u32,
+    /// Sub-second millisecond accumulator for C++ `Player::UpdateSoulboundTradeItems` (`Player.cpp:965-966`).
+    pub soulbound_trade_accum_ms_like_cpp: u32,
+    /// Login-hydrated `characters.logout_time` (Unix secs) used by offline `ITEM_FLAG_REAL_DURATION` expiry (`Player.cpp:17754`).
+    pub login_logout_time_secs_like_cpp: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -718,5 +729,72 @@ impl PlayerGameplayState {
         let mut normalized = self.clone();
         normalized.void_storage_items.clear();
         normalized == Self::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlayerGameplayState;
+    use crate::Player;
+
+    #[test]
+    fn gameplay_timer_fields_default_empty_and_affect_is_empty() {
+        let mut state = PlayerGameplayState::default();
+        assert!(!state.instance_invalid_like_cpp);
+        assert_eq!(state.homebind_timer_ms_like_cpp, 0);
+        assert_eq!(state.item_duration_accum_ms_like_cpp, 0);
+        assert_eq!(state.soulbound_trade_accum_ms_like_cpp, 0);
+        assert!(state.is_empty());
+
+        state.instance_invalid_like_cpp = true;
+        assert!(!state.is_empty());
+        state.instance_invalid_like_cpp = false;
+
+        state.homebind_timer_ms_like_cpp = 60_000;
+        assert!(!state.is_empty());
+        state.homebind_timer_ms_like_cpp = 0;
+
+        state.item_duration_accum_ms_like_cpp = 250;
+        assert!(!state.is_empty());
+        state.item_duration_accum_ms_like_cpp = 0;
+
+        state.soulbound_trade_accum_ms_like_cpp = 500;
+        assert!(!state.is_empty());
+        state.soulbound_trade_accum_ms_like_cpp = 0;
+
+        assert!(state.is_empty());
+    }
+
+    #[test]
+    fn advance_drunk_timer_matches_cpp_9000ms_strict_gt_and_resets_when_sober() {
+        let mut player = Player::new(None, false);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
+        assert_eq!(player.advance_drunk_timer_like_cpp(10_000), None);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
+
+        player.set_inebriation_like_cpp(50);
+        assert_eq!(player.advance_drunk_timer_like_cpp(5_000), None);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 5_000);
+        // C++ `if (m_drunkTimer > 9 * IN_MILLISECONDS)` is strict `>`: 9000 ms is not due yet.
+        assert_eq!(player.advance_drunk_timer_like_cpp(4_000), None);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 9_000);
+        assert_eq!(player.advance_drunk_timer_like_cpp(1), Some(49));
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
+
+        // Saturation safety on large tick delta.
+        assert_eq!(player.advance_drunk_timer_like_cpp(u32::MAX), Some(49));
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
+
+        // Sobering resets any stale accumulated timer to 0 and returns None.
+        assert_eq!(player.advance_drunk_timer_like_cpp(3_500), None);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 3_500);
+        player.set_inebriation_like_cpp(0);
+        assert_eq!(player.advance_drunk_timer_like_cpp(500), None);
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
+
+        // Value 1 sobers down to Some(0).
+        player.set_inebriation_like_cpp(1);
+        assert_eq!(player.advance_drunk_timer_like_cpp(9_001), Some(0));
+        assert_eq!(player.drunk_timer_ms_like_cpp(), 0);
     }
 }
