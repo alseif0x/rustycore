@@ -742,6 +742,7 @@ impl CriteriaTreeCatalogLikeCpp {
                     | CriteriaTypeLikeCpp::ReputationGained
                     | CriteriaTypeLikeCpp::DeliverKillingBlowToClass
                     | CriteriaTypeLikeCpp::DeliverKillingBlowToRace
+                    | CriteriaTypeLikeCpp::DoEmote
                     | CriteriaTypeLikeCpp::PlayerTriggerGameEvent
                     | CriteriaTypeLikeCpp::AnyoneTriggerGameEventScenario
                     | CriteriaTypeLikeCpp::DefeatDungeonEncounter

@@ -357,3 +357,56 @@ pub(super) async fn handle_unban<H: SessionHubHostLikeCpp>(
     }
     format!("Unbanned account {account_id} (target '{name}').")
 }
+
+/// `.channel set ownership <channel> <on|off>` (`cs_message.cpp:64-124`,
+/// `RBAC_PERM_COMMAND_CHANNEL_SET_OWNERSHIP = 465`, Wave P2.227).
+pub(super) async fn handle_channel_set_ownership<H: SessionHubHostLikeCpp>(
+    host: &H,
+    args: &str,
+) -> String {
+    let tokens = tokenize_gm_args_like_cpp(args);
+    if tokens.len() < 2 {
+        return "Syntax: .channel set ownership <channel> <on|off>".to_string();
+    }
+    let channel_name = tokens[0].trim();
+    if channel_name.is_empty() {
+        return "Syntax: .channel set ownership <channel> <on|off>".to_string();
+    }
+    let grant_ownership = match tokens[1].to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" | "yes" => true,
+        "off" | "0" | "false" | "no" => false,
+        _ => return "Syntax: .channel set ownership <channel> <on|off>".to_string(),
+    };
+
+    if let Some(port) = wow_world_core::channel_persistence::global_channel_persistence_port_like_cpp()
+    {
+        match port
+            .update_channel_ownership_like_cpp(channel_name.to_owned(), grant_ownership)
+            .await
+        {
+            wow_persistence::ChannelPersistenceOutcomeLikeCpp::Committed => {}
+            wow_persistence::ChannelPersistenceOutcomeLikeCpp::PreCommitFailure(err)
+            | wow_persistence::ChannelPersistenceOutcomeLikeCpp::UnknownCommit(err) => {
+                return format!(
+                    "Failed to persist ownership change for channel '{channel_name}': {err}"
+                );
+            }
+        }
+    }
+
+    if let Some(reg) = host.core().directory.channel_registry.as_ref() {
+        let team_mask = match wow_world_core::session::state::hub_support::player_team_for_race_cpp(
+            host.hub_ref().player_race_like_cpp(),
+        ) {
+            wow_constants::Team::Horde => 2,
+            _ => 1,
+        };
+        let _ = reg.set_ownership_by_name_like_cpp(team_mask, channel_name, grant_ownership);
+    }
+
+    if grant_ownership {
+        format!("Channel {channel_name} Parental Control (ownership) enabled.")
+    } else {
+        format!("Channel {channel_name} Parental Control (ownership) disabled.")
+    }
+}

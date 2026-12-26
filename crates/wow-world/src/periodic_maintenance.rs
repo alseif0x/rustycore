@@ -8,11 +8,14 @@
 
 use std::sync::{Arc, Mutex};
 
+use rand::Rng as _;
 use tracing::warn;
 use wow_core::GameTime;
 use wow_persistence::{
     ArenaTeamPersistencePortLikeCpp, CalendarPersistenceOutcomeLikeCpp,
-    CalendarPersistencePortLikeCpp, CorpsePersistenceMutationOutcomeLikeCpp,
+    CalendarPersistencePortLikeCpp, ChannelPersistenceOutcomeLikeCpp,
+    ChannelPersistencePortLikeCpp, ChannelUsagePersistKeyLikeCpp,
+    CorpsePersistenceMutationOutcomeLikeCpp, CustomChannelPersistRowLikeCpp,
     GuildAchievementPersistencePortLikeCpp, GuildPersistencePortLikeCpp,
     MapCorpsePersistencePortLikeCpp, PeriodicQuestResetPersistencePortLikeCpp,
     SupportBugReportPersistencePortLikeCpp,
@@ -285,6 +288,185 @@ pub struct PeriodicCorpseDecaySummaryLikeCpp {
     pub dirty_maps: Vec<(u16, u32)>,
 }
 
+/// C++ `WUPDATE_CHANNEL_SAVE` (`World.cpp:2420, 2592-2603`) cadence state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChannelSaveScheduleLikeCpp {
+    pub interval_secs: i64,
+    pub next_save_unix_secs: i64,
+}
+
+impl ChannelSaveScheduleLikeCpp {
+    #[must_use]
+    pub fn init_for_now_like_cpp(now_unix_secs: i64, save_interval_minutes: u32) -> Self {
+        let interval_secs = i64::from(save_interval_minutes.max(1)).saturating_mul(60);
+        Self {
+            interval_secs,
+            next_save_unix_secs: now_unix_secs.saturating_add(interval_secs),
+        }
+    }
+
+    pub fn is_due_and_advance_like_cpp(&mut self, now_unix_secs: i64) -> bool {
+        if now_unix_secs >= self.next_save_unix_secs {
+            self.next_save_unix_secs = now_unix_secs.saturating_add(self.interval_secs);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Optional configuration for periodic `ChannelMgr::SaveToDB` (`WUPDATE_CHANNEL_SAVE`)
+/// inside the world-server maintenance hook (Wave P2.227).
+#[derive(Clone)]
+pub struct PeriodicChannelSaveConfigLikeCpp {
+    pub channel_registry: Arc<wow_social::channel::ChannelRegistry>,
+    pub channel_port: Arc<dyn ChannelPersistencePortLikeCpp>,
+    pub save_interval_minutes: u32,
+}
+
+/// Summary of one `ChannelMgr::SaveToDB` periodic flush.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChannelSaveFlushSummaryLikeCpp {
+    pub upserted_channels: usize,
+    pub usage_updated_channels: usize,
+    pub committed: bool,
+}
+
+/// Hydrate persisted custom chat channels at startup strictly outside any registry lock
+/// (`ChannelMgr::LoadFromDB`, `ChannelMgr.cpp:40-112`, Wave P2.227).
+pub async fn hydrate_startup_custom_channels_like_cpp(
+    channel_registry: &wow_social::channel::ChannelRegistry,
+    channel_port: &dyn ChannelPersistencePortLikeCpp,
+    realm_id: u16,
+    preserve_custom_channels: bool,
+    preserve_duration_days: u32,
+    cross_faction_channels: bool,
+) -> usize {
+    channel_registry.set_preserve_custom_channels_like_cpp(preserve_custom_channels);
+    if !preserve_custom_channels {
+        return 0;
+    }
+    if preserve_duration_days > 0 {
+        let max_age_secs = preserve_duration_days.saturating_mul(86_400);
+        match channel_port.purge_old_channels_like_cpp(max_age_secs).await {
+            ChannelPersistenceOutcomeLikeCpp::Committed => {}
+            ChannelPersistenceOutcomeLikeCpp::PreCommitFailure(err)
+            | ChannelPersistenceOutcomeLikeCpp::UnknownCommit(err) => {
+                warn!(error = %err, "Startup CHAR_DEL_OLD_CHANNELS failed");
+            }
+        }
+    }
+    let rows = match channel_port.load_custom_channels_like_cpp().await {
+        Ok(rows) => rows,
+        Err(err) => {
+            warn!(error = %err, "Startup custom channel load skipped");
+            return 0;
+        }
+    };
+    let inputs: Vec<wow_social::channel::HydratedCustomChannelInputLikeCpp> = rows
+        .into_iter()
+        .map(|row| wow_social::channel::HydratedCustomChannelInputLikeCpp {
+            name: row.name,
+            team: row.team,
+            announce: row.announce,
+            ownership: row.ownership,
+            password: row.password,
+            banned_list: row.banned_list,
+        })
+        .collect();
+    let outcome = channel_registry.hydrate_custom_channel_rows_like_cpp(
+        realm_id,
+        cross_faction_channels,
+        &inputs,
+    );
+    if !outcome.invalid_rows_to_delete.is_empty() {
+        let invalid_keys = outcome
+            .invalid_rows_to_delete
+            .into_iter()
+            .map(|(name, team)| ChannelUsagePersistKeyLikeCpp { name, team })
+            .collect();
+        match channel_port.delete_channels_like_cpp(invalid_keys).await {
+            ChannelPersistenceOutcomeLikeCpp::Committed => {}
+            ChannelPersistenceOutcomeLikeCpp::PreCommitFailure(err)
+            | ChannelPersistenceOutcomeLikeCpp::UnknownCommit(err) => {
+                warn!(error = %err, "Startup CHAR_DEL_CHANNEL cleanup for invalid rows failed");
+            }
+        }
+    }
+    outcome.loaded_count
+}
+
+/// COMMIT-fenced C++ `ChannelMgr::SaveToDB` (`ChannelMgr.cpp:154-158`, `Channel.cpp:122-155`,
+/// Wave P2.227). Reads dirty/due custom channels under brief `DashMap` iteration, executes
+/// `CHAR_UPD_CHANNEL` / `CHAR_UPD_CHANNEL_USAGE` strictly outside locks, and clears dirty flags
+/// + advances `_nextActivityUpdateTime` ONLY when the transaction returns `Committed`.
+pub async fn flush_due_custom_channels_like_cpp(
+    channel_registry: &wow_social::channel::ChannelRegistry,
+    channel_port: &dyn ChannelPersistencePortLikeCpp,
+    now_unix_secs: i64,
+    save_interval_minutes: u32,
+) -> ChannelSaveFlushSummaryLikeCpp {
+    if !channel_registry.preserve_custom_channels_like_cpp() {
+        return ChannelSaveFlushSummaryLikeCpp::default();
+    }
+    let plan = channel_registry.plan_due_db_updates_like_cpp(now_unix_secs);
+    if plan.is_empty() {
+        return ChannelSaveFlushSummaryLikeCpp::default();
+    }
+    let upsert_count = plan.upserts.len();
+    let usage_count = plan.usage_updates.len();
+    let upserts: Vec<CustomChannelPersistRowLikeCpp> = plan
+        .upserts
+        .into_iter()
+        .map(|u| CustomChannelPersistRowLikeCpp {
+            name: u.name,
+            team: u.team,
+            announce: u.announce,
+            ownership: u.ownership,
+            password: u.password,
+            banned_list: u.banned_list,
+        })
+        .collect();
+    let usage_updates: Vec<ChannelUsagePersistKeyLikeCpp> = plan
+        .usage_updates
+        .into_iter()
+        .map(|u| ChannelUsagePersistKeyLikeCpp {
+            name: u.name,
+            team: u.team,
+        })
+        .collect();
+    match channel_port
+        .save_channel_batch_like_cpp(upserts, usage_updates)
+        .await
+    {
+        ChannelPersistenceOutcomeLikeCpp::Committed => {
+            // C++ `Channel.cpp:154`: `now + urand(1 * MINUTE, 6 * MINUTE) * max(1u, interval)`.
+            let jitter_secs = rand::thread_rng()
+                .gen_range(60i64..=360i64)
+                .saturating_mul(i64::from(save_interval_minutes.max(1)));
+            channel_registry.commit_db_updates_like_cpp(
+                &plan.commit_tokens,
+                now_unix_secs.saturating_add(jitter_secs),
+            );
+            ChannelSaveFlushSummaryLikeCpp {
+                upserted_channels: upsert_count,
+                usage_updated_channels: usage_count,
+                committed: true,
+            }
+        }
+        ChannelPersistenceOutcomeLikeCpp::PreCommitFailure(err)
+        | ChannelPersistenceOutcomeLikeCpp::UnknownCommit(err) => {
+            warn!(
+                error = %err,
+                upserts = upsert_count,
+                usage_updates = usage_count,
+                "Periodic ChannelMgr::SaveToDB did not commit; keeping channels dirty for retry"
+            );
+            ChannelSaveFlushSummaryLikeCpp::default()
+        }
+    }
+}
+
 /// Optional configuration for periodic `Map::RemoveOldCorpses` sweeps inside the
 /// world-server maintenance hook (Wave P2.220).
 #[derive(Clone)]
@@ -411,6 +593,39 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
     )>,
     corpse_decay: Option<PeriodicCorpseDecayConfigLikeCpp>,
 ) -> PeriodicWorldTickHookLikeCpp {
+    build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
+        map_manager,
+        quest_reset_port,
+        daily_reset_hour_utc,
+        weekly_reset_wday,
+        guild_registry,
+        guild_persistence,
+        guild_achievement_port,
+        calendar,
+        corpse_decay,
+        None,
+    )
+}
+
+/// Full world-server periodic maintenance hook adding `WUPDATE_CHANNEL_SAVE`
+/// (`ChannelMgr::SaveToDB`, Wave P2.227) alongside `WUPDATE_CORPSES`, quest/quest-pool,
+/// LFG, guild, calendar, and guild-achievement periodic tasks.
+#[allow(clippy::too_many_arguments)]
+pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
+    map_manager: SharedCanonicalMapManager,
+    quest_reset_port: Arc<dyn PeriodicQuestResetPersistencePortLikeCpp>,
+    daily_reset_hour_utc: u8,
+    weekly_reset_wday: u8,
+    guild_registry: Option<Arc<wow_social::guild::GuildRegistry>>,
+    guild_persistence: Option<Arc<dyn GuildPersistencePortLikeCpp>>,
+    guild_achievement_port: Option<Arc<dyn GuildAchievementPersistencePortLikeCpp>>,
+    calendar: Option<(
+        Arc<wow_social::calendar::CalendarRegistryLikeCpp>,
+        Arc<dyn CalendarPersistencePortLikeCpp>,
+    )>,
+    corpse_decay: Option<PeriodicCorpseDecayConfigLikeCpp>,
+    channel_save: Option<PeriodicChannelSaveConfigLikeCpp>,
+) -> PeriodicWorldTickHookLikeCpp {
     let now_init = GameTime::now().as_secs() as i64;
     let schedule = Arc::new(Mutex::new(
         PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(
@@ -422,6 +637,12 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
     let corpse_schedule = Arc::new(Mutex::new(CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(
         now_init,
     )));
+    let channel_save_schedule = Arc::new(Mutex::new(ChannelSaveScheduleLikeCpp::init_for_now_like_cpp(
+        now_init,
+        channel_save
+            .as_ref()
+            .map_or(5, |cfg| cfg.save_interval_minutes),
+    )));
     Box::new(move |now_unix_secs, online_guids| {
         let map_manager = Arc::clone(&map_manager);
         let quest_reset_port = Arc::clone(&quest_reset_port);
@@ -430,8 +651,10 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
         let guild_achievement_port = guild_achievement_port.clone();
         let calendar = calendar.clone();
         let corpse_decay = corpse_decay.clone();
+        let channel_save = channel_save.clone();
         let schedule = Arc::clone(&schedule);
         let corpse_schedule = Arc::clone(&corpse_schedule);
+        let channel_save_schedule = Arc::clone(&channel_save_schedule);
         Box::pin(async move {
             let mut local_schedule = match schedule.lock() {
                 Ok(guard) => *guard,
@@ -555,6 +778,21 @@ pub fn build_periodic_quest_reset_hook_with_maintenance_like_cpp(
                         now_unix_secs,
                         cfg.bones_world_enabled,
                         cfg.bones_bg_enabled,
+                    )
+                    .await;
+                }
+            }
+            if let Some(cfg) = channel_save.as_ref() {
+                let due = channel_save_schedule
+                    .lock()
+                    .ok()
+                    .is_some_and(|mut sched| sched.is_due_and_advance_like_cpp(now_unix_secs));
+                if due {
+                    let _ = flush_due_custom_channels_like_cpp(
+                        &cfg.channel_registry,
+                        cfg.channel_port.as_ref(),
+                        now_unix_secs,
+                        cfg.save_interval_minutes,
                     )
                     .await;
                 }

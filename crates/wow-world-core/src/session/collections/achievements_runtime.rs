@@ -96,6 +96,8 @@ pub enum CriteriaTypeLikeCpp {
     DeliverKillingBlowToClass = 52,
     /// C++ `CriteriaType::DeliverKillingBlowToRace` (`DBCEnums.h:518`, `Player.cpp:6612`).
     DeliverKillingBlowToRace = 53,
+    /// C++ `CriteriaType::DoEmote` (`DBCEnums.h:519`, `ChatHandler.cpp:718`).
+    DoEmote = 54,
     HealingDone = 55,
     DeliveredKillingBlow = 56,
     /// C++ `CriteriaType::MoneyEarnedFromQuesting` (`DBCEnums.h:527`, `Player.cpp:14773`).

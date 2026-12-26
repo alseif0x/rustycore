@@ -146,6 +146,14 @@ pub async fn handle_text_emote_with_catalogs_like_cpp<H: SocialSessionHostLikeCp
     host.send_packet(&text_emote);
     host.hub_ref()
         .broadcast_to_movement_set_in_range_like_cpp(text_emote.to_bytes(), text_emote_range);
+    // C++ `ChatHandler.cpp:718`: `GetPlayer()->UpdateCriteria(CriteriaType::DoEmote, textEmote, 0, 0, unit)`.
+    let _ = host
+        .hub_ref()
+        .update_achievement_criteria_with_asset_like_cpp(
+            wow_world_core::session::CriteriaTypeLikeCpp::DoEmote,
+            text_emote_id,
+            1,
+        );
     // C++ `ChatHandler.cpp:721-728`: resolve `packet.Target` on the player's map
     // and invoke `CreatureAI::ReceiveEmote(_player, packet.EmoteID)`.
     if msg.target.is_any_type_creature() {

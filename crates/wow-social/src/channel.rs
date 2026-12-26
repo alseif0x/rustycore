@@ -10,10 +10,18 @@
 //! or packet delivery.
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
 use dashmap::DashMap;
 use wow_core::ObjectGuid;
+
+pub use crate::channel_persistence::{
+    CPP_TEAM_ALLIANCE_LIKE_CPP, CPP_TEAM_HORDE_LIKE_CPP, ChannelDbCommitTokenLikeCpp,
+    ChannelDbUpdatePlanLikeCpp, ChannelHydrationOutcomeLikeCpp, HydratedCustomChannelInputLikeCpp,
+    PlannedChannelUpsertLikeCpp, PlannedChannelUsageLikeCpp, cpp_team_to_team_mask_like_cpp,
+    decode_channel_banned_list_like_cpp, encode_channel_banned_list_like_cpp,
+    team_mask_to_cpp_team_like_cpp,
+};
 
 /// C++ WotLK 3.4.3 `ChatChannels.dbc` built-in channel IDs.
 pub mod builtin_channel_ids {
@@ -111,9 +119,9 @@ impl ChannelMemberLikeCpp {
 
 /// Key identifying a channel within a faction team (`team_mask`: `1 = Alliance`, `2 = Horde`, `0 = Shared`).
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-struct ChannelKey {
-    team_mask: u8,
-    normalized_name: String,
+pub(crate) struct ChannelKey {
+    pub(crate) team_mask: u8,
+    pub(crate) normalized_name: String,
 }
 
 /// Canonical state of one chat channel (`Channel`).
@@ -126,6 +134,14 @@ pub struct ChannelStateLikeCpp {
     pub team_mask: u8,
     pub password: String,
     pub announce: bool,
+    /// Whether automatic ownership assignment/transfer is enabled (`Channel::_ownershipEnabled`).
+    pub ownership: bool,
+    /// Pending DB flush flag (`Channel::_isDirty`, custom channels only).
+    pub dirty: bool,
+    /// Monotonic mutation generation so concurrent mutations during async DB flush stay dirty.
+    pub dirty_generation: u64,
+    /// Next Unix timestamp when `CHAR_UPD_CHANNEL_USAGE` is due (`Channel::_nextActivityUpdateTime`).
+    pub next_activity_update_secs: i64,
     pub owner_guid: Option<ObjectGuid>,
     pub members: BTreeMap<ObjectGuid, ChannelMemberLikeCpp>,
     pub banned: HashSet<ObjectGuid>,
@@ -140,6 +156,13 @@ impl ChannelStateLikeCpp {
     #[must_use]
     pub fn member_guids(&self) -> Vec<ObjectGuid> {
         self.members.keys().copied().collect()
+    }
+
+    pub(crate) fn mark_dirty_if_custom(&mut self) {
+        if self.is_custom() {
+            self.dirty = true;
+            self.dirty_generation = self.dirty_generation.wrapping_add(1);
+        }
     }
 }
 
@@ -188,12 +211,23 @@ pub struct ChannelModOutcomeLikeCpp {
     pub target_removed: bool,
 }
 
+/// Result of [`ChannelRegistry::addon_say_for_player_like_cpp`] (`Channel::AddonSay`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChannelAddonSayOutcomeLikeCpp {
+    pub channel_guid: ObjectGuid,
+    pub channel_name: String,
+    pub chat_channel_id: i32,
+    pub sender_is_moderator: bool,
+    pub recipients: Vec<ObjectGuid>,
+}
+
 /// Process-wide atomic chat channel manager (`ChannelMgr`).
 #[derive(Debug, Default)]
 pub struct ChannelRegistry {
-    next_counter: AtomicI64,
-    channels: DashMap<ChannelKey, ChannelStateLikeCpp>,
-    by_guid: DashMap<ObjectGuid, ChannelKey>,
+    pub(crate) next_counter: AtomicI64,
+    preserve_custom_channels: AtomicBool,
+    pub(crate) channels: DashMap<ChannelKey, ChannelStateLikeCpp>,
+    pub(crate) by_guid: DashMap<ObjectGuid, ChannelKey>,
 }
 
 impl ChannelRegistry {
@@ -201,12 +235,25 @@ impl ChannelRegistry {
     pub fn new() -> Self {
         Self {
             next_counter: AtomicI64::new(1),
+            preserve_custom_channels: AtomicBool::new(false),
             channels: DashMap::new(),
             by_guid: DashMap::new(),
         }
     }
 
-    fn normalize_key(team_mask: u8, name: &str) -> ChannelKey {
+    /// Configure `CONFIG_PRESERVE_CUSTOM_CHANNELS` (`World.cpp:794`).
+    pub fn set_preserve_custom_channels_like_cpp(&self, enabled: bool) {
+        self.preserve_custom_channels
+            .store(enabled, Ordering::Relaxed);
+    }
+
+    /// Return whether `CONFIG_PRESERVE_CUSTOM_CHANNELS` is enabled.
+    #[must_use]
+    pub fn preserve_custom_channels_like_cpp(&self) -> bool {
+        self.preserve_custom_channels.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn normalize_key(team_mask: u8, name: &str) -> ChannelKey {
         ChannelKey {
             team_mask,
             normalized_name: name.trim().to_lowercase(),
@@ -267,6 +314,10 @@ impl ChannelRegistry {
                     password.to_owned()
                 },
                 announce: !built_in,
+                ownership: !built_in,
+                dirty: !built_in,
+                dirty_generation: u64::from(!built_in),
+                next_activity_update_secs: 0,
                 owner_guid: None,
                 members: BTreeMap::new(),
                 banned: HashSet::new(),
@@ -284,9 +335,14 @@ impl ChannelRegistry {
             return Err(chat_notify::WRONG_PASSWORD);
         }
 
+        let was_empty = ch.members.is_empty();
+        if was_empty {
+            // C++ `Channel.cpp:209-210`: force activity timestamp update on next tick.
+            ch.next_activity_update_secs = 0;
+        }
         let existing_members = ch.member_guids();
         let mut member_flags = channel_member_flags::NONE;
-        if ch.is_custom() && ch.owner_guid.is_none() {
+        if ch.is_custom() && ch.ownership && ch.owner_guid.is_none() {
             ch.owner_guid = Some(player_guid);
             member_flags |= channel_member_flags::OWNER | channel_member_flags::MODERATOR;
         }
@@ -331,15 +387,19 @@ impl ChannelRegistry {
             }
             let mut new_owner = None;
             if ch.owner_guid == Some(player_guid) {
-                ch.owner_guid = ch.members.keys().next().copied();
-                if let Some(next_owner) = ch.owner_guid
-                    && let Some(m) = ch.members.get_mut(&next_owner)
-                {
-                    m.flags |= channel_member_flags::OWNER | channel_member_flags::MODERATOR;
-                    new_owner = Some(next_owner);
+                ch.owner_guid = None;
+                if ch.ownership {
+                    ch.owner_guid = ch.members.keys().next().copied();
+                    if let Some(next_owner) = ch.owner_guid
+                        && let Some(m) = ch.members.get_mut(&next_owner)
+                    {
+                        m.flags |= channel_member_flags::OWNER | channel_member_flags::MODERATOR;
+                        new_owner = Some(next_owner);
+                    }
                 }
             }
-            if ch.is_custom() && ch.members.is_empty() {
+            if ch.is_custom() && ch.members.is_empty() && !self.preserve_custom_channels_like_cpp()
+            {
                 should_remove_empty = true;
                 removed_guid = Some(ch.guid);
             }
@@ -431,6 +491,7 @@ impl ChannelRegistry {
             return Err(chat_notify::NOT_MODERATOR);
         }
         ch.announce = !ch.announce;
+        ch.mark_dirty_if_custom();
         Ok((ch.name.clone(), ch.announce, ch.member_guids()))
     }
 
@@ -473,6 +534,7 @@ impl ChannelRegistry {
             return Err(chat_notify::NOT_MODERATOR);
         }
         ch.password = new_password;
+        ch.mark_dirty_if_custom();
         Ok((ch.name.clone(), ch.member_guids()))
     }
 
@@ -517,6 +579,7 @@ impl ChannelRegistry {
                 if !ch.banned.remove(&t.guid) {
                     return Err(chat_notify::PLAYER_NOT_BANNED);
                 }
+                ch.mark_dirty_if_custom();
                 return Ok(ChannelModOutcomeLikeCpp {
                     channel_name: ch.name.clone(),
                     chat_channel_id: ch.chat_channel_id,
@@ -630,6 +693,7 @@ impl ChannelRegistry {
             ChannelPlayerActionLikeCpp::Ban => {
                 ch.members.remove(&target.guid);
                 ch.banned.insert(target.guid);
+                ch.mark_dirty_if_custom();
                 Ok(ChannelModOutcomeLikeCpp {
                     channel_name: ch.name.clone(),
                     chat_channel_id: ch.chat_channel_id,

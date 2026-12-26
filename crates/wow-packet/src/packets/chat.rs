@@ -673,7 +673,23 @@ impl ChatPkt {
         sender_account_guid: ObjectGuid,
     ) -> Vec<u8> {
         let mut pkt = WorldPacket::new_server(ServerOpcodes::Chat);
-        self.write_inner(&mut pkt, achievement_id as i32, sender_guild_guid, sender_account_guid);
+        self.write_inner(
+            &mut pkt,
+            achievement_id as i32,
+            sender_guild_guid,
+            sender_account_guid,
+            None,
+        );
+        pkt.into_data()
+    }
+
+    /// Serialize `SMSG_CHAT` with optional `ChannelGUID` (`ChatPackets.cpp:196, 208-209`),
+    /// used by `Channel::Say` / `Channel::AddonSay` (`Channel.cpp:760`).
+    #[must_use]
+    pub fn to_bytes_with_channel_guid_like_cpp(&self, channel_guid: ObjectGuid) -> Vec<u8> {
+        let mut pkt = WorldPacket::new_server(ServerOpcodes::Chat);
+        let guid_opt = (!channel_guid.is_empty()).then_some(channel_guid);
+        self.write_inner(&mut pkt, 0, ObjectGuid::EMPTY, ObjectGuid::EMPTY, guid_opt);
         pkt.into_data()
     }
 
@@ -683,6 +699,7 @@ impl ChatPkt {
         achievement_id: i32,
         sender_guild_guid: ObjectGuid,
         sender_account_guid: ObjectGuid,
+        channel_guid: Option<ObjectGuid>,
     ) {
         pkt.write_uint8(self.msg_type as u8);
         pkt.write_uint32(self.language);
@@ -713,7 +730,7 @@ impl ChatPkt {
         pkt.write_bit(false); // hide_chat_log
         pkt.write_bit(false); // fake_sender_name
         pkt.write_bit(false); // has_unused_801
-        pkt.write_bit(false); // has_channel_guid
+        pkt.write_bit(channel_guid.is_some()); // has_channel_guid
         pkt.flush_bits();
 
         pkt.write_string(&self.sender_name);
@@ -721,6 +738,10 @@ impl ChatPkt {
         pkt.write_string(&self.prefix);
         pkt.write_string(&self.channel);
         pkt.write_string(&self.text);
+
+        if let Some(ch_guid) = channel_guid {
+            pkt.write_packed_guid(&ch_guid);
+        }
     }
 }
 
@@ -728,7 +749,7 @@ impl ServerPacket for ChatPkt {
     const OPCODE: ServerOpcodes = ServerOpcodes::Chat;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        self.write_inner(pkt, 0, ObjectGuid::EMPTY, ObjectGuid::EMPTY);
+        self.write_inner(pkt, 0, ObjectGuid::EMPTY, ObjectGuid::EMPTY, None);
     }
 }
 
