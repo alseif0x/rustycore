@@ -11,6 +11,7 @@
 //! `spell_id`, guaranteeing zero overhead and zero regressions for unscripted
 //! spells.
 
+pub(crate) mod classes;
 pub mod context;
 pub mod delayed_events;
 pub mod dispatch;
@@ -153,3 +154,23 @@ pub fn dispatch_aura_hook_like_cpp(
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/engine_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/dk_tests.rs"]
+mod dk_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/hunter_tests.rs"]
+mod hunter_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/paladin_tests.rs"]
+mod paladin_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/warlock_tests.rs"]
+mod warlock_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/warrior_tests.rs"]
+mod warrior_tests;
