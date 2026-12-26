@@ -559,6 +559,8 @@ fn launch_flight_spline_from_segments_with_start_like_cpp(
             .core
             .send_player_values_update_like_cpp(&update);
     }
+    // C++ `Player::UnsummonPetTemporaryIfAny` on taxi takeoff (`Player.cpp:26250`).
+    let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(hub.shared().core, true);
 
     let spline_flags =
         (MoveSplineFlag::FLYING | MoveSplineFlag::CATMULLROM | MoveSplineFlag::UNCOMPRESSED_PATH)
@@ -979,4 +981,10 @@ pub fn continue_taxi_flight_like_cpp(
         1.0,
         start_node,
     )
+}
+
+/// C++ `Player::CleanupAfterTaxiFlight` -> `Dismount` -> `ResummonPetTemporaryUnSummonedIfAny`
+/// (`Player.cpp:22022`, `Unit.cpp:7887`): resummon stashed pet on taxi arrival outside `MapManager`.
+pub fn on_taxi_arrival_resummon_pet_like_cpp(core: &wow_world_core::session::SessionCore) -> bool {
+    crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(core, false)
 }

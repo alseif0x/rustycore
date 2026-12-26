@@ -18,11 +18,21 @@ use wow_instances::BossAiRef;
 // ── CreatureAISelector ────────────────────────────────────────────
 
 mod ai;
+pub mod escort_and_follower;
 pub mod smart_script;
 #[cfg(test)]
 #[path = "ai/tests/mod.rs"]
 mod tests;
 pub use ai::*;
+pub use escort_and_follower::{
+    DEFAULT_MAX_PLAYER_DISTANCE_LIKE_CPP, ESCORT_WAYPOINT_ARRIVAL_DIST_LIKE_CPP,
+    EscortAiOutputLikeCpp, EscortAiStateLikeCpp, EscortWaypointLikeCpp,
+    FOLLOWER_FOLLOW_HYSTERESIS_DIST_LIKE_CPP, FOLLOWER_UPDATE_INTERVAL_MS_LIKE_CPP,
+    FollowerAiOutputLikeCpp, FollowerAiStateLikeCpp, STATE_ESCORT_ESCORTING_LIKE_CPP,
+    STATE_ESCORT_NONE_LIKE_CPP, STATE_ESCORT_PAUSED_LIKE_CPP, STATE_ESCORT_RETURNING_LIKE_CPP,
+    STATE_FOLLOW_COMPLETE_LIKE_CPP, STATE_FOLLOW_INPROGRESS_LIKE_CPP, STATE_FOLLOW_NONE_LIKE_CPP,
+    STATE_FOLLOW_PAUSED_LIKE_CPP, STATE_FOLLOW_POSTEVENT_LIKE_CPP, STATE_FOLLOW_PREEVENT_LIKE_CPP,
+};
 pub use smart_script::{
     FlagMutationOp, SmartActionOutput, SmartActionType, SmartEventConditionEvaluatorLikeCpp,
     SmartEventConditionFilterLikeCpp, SmartEventContext, SmartEventType,

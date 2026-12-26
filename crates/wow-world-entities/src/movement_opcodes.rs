@@ -258,6 +258,11 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
         }
     }
 
+    let was_flying = mover_is_player
+        && host
+            .hub_ref()
+            .resolved_player_movement_flags_like_cpp()
+            .is_some_and(|flags| flags.contains(MovementFlag::FLYING));
     if mover_is_player {
         let requested_transport_guid = info.transport.as_ref().map(|transport| transport.guid);
         let transport_membership = host
@@ -306,7 +311,7 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
     ) {
         // C++ removes the temporary pet from the active player, not from the
         // moved unit, even when a controlled unit is the mover.
-        host.hub_mut().request_temporary_pet_unsummon_like_cpp();
+        unsummon_temporary_pet_on_movement_like_cpp(host);
     }
     info.guid = mover_guid;
     info.time = host
@@ -350,6 +355,16 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: CorpseHostLikeCpp>(
 
         // Update server-side player position.
         host.hub_mut().set_player_position_like_cpp(info.position);
+        let is_fly_takeoff = matches!(
+            opcode,
+            Some(ClientOpcodes::MoveSetFly) | Some(ClientOpcodes::MoveSetAdvFly)
+        ) && (!was_flying || info.flags.contains(MovementFlag::FLYING));
+        if !info.flags.contains(MovementFlag::FLYING) && !is_fly_takeoff {
+            let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(
+                host.core(),
+                false,
+            );
+        }
         // C++ `Unit.cpp:7841-7847` / `Vehicle::RelocatePassengers`: keep multi-passenger
         // mount passengers & accessories synced with player vehicle movement.
         relocated_passengers = crate::vehicle_accessories::relocate_vehicle_passengers_from_core_like_cpp(
@@ -661,7 +676,14 @@ pub async fn apply_movement_side_effects_like_cpp<H: PlayerMovementHostLikeCpp>(
         opcode,
         Some(ClientOpcodes::MoveSetFly) | Some(ClientOpcodes::MoveSetAdvFly)
     ) {
-        host.hub_mut().request_temporary_pet_unsummon_like_cpp();
+        unsummon_temporary_pet_on_movement_like_cpp(host);
+    } else if matches!(opcode, Some(ClientOpcodes::MoveFallLand))
+        && !info.flags.contains(MovementFlag::FLYING)
+    {
+        let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(
+            host.core(),
+            false,
+        );
     }
 
     if host.hub_ref().player_is_sit_state_like_cpp()
@@ -725,8 +747,16 @@ pub(crate) async fn apply_movement_pre_position_side_effects_like_cpp<
         opcode,
         Some(ClientOpcodes::MoveSetFly) | Some(ClientOpcodes::MoveSetAdvFly)
     ) {
-        host.hub_mut().request_temporary_pet_unsummon_like_cpp();
+        unsummon_temporary_pet_on_movement_like_cpp(host);
     }
+}
+
+fn unsummon_temporary_pet_on_movement_like_cpp<H: PlayerMovementHostLikeCpp>(host: &mut H) {
+    host.hub_mut().request_temporary_pet_unsummon_like_cpp();
+    let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(
+        host.core(),
+        true,
+    );
 }
 
 /// Handle C++ `HandleMovementAckMessage` opcodes.
@@ -753,5 +783,10 @@ pub async fn handle_move_spline_done<H: PlayerMovementHostLikeCpp>(
         spline_id = pkt.spline_id,
         "MoveSplineDone"
     );
-    handle_move_spline_done_taxi_like_cpp(host, &mut pkt.status, pkt.spline_id);
+    let action = handle_move_spline_done_taxi_like_cpp(host, &mut pkt.status, pkt.spline_id);
+    if action
+        == wow_world_core::session::movement_protocol::MoveSplineDoneTaxiActionLikeCpp::FinalCleanup
+    {
+        let _ = crate::taxi_flight::on_taxi_arrival_resummon_pet_like_cpp(host.core());
+    }
 }

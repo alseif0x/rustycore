@@ -71,6 +71,21 @@ struct PetOwnerPacketLikeCpp {
     realm: bool,
 }
 
+fn pet_vis_state(map: &wow_map::ManagedMapInnerLikeCpp, pg: ObjectGuid, og: ObjectGuid) -> u8 {
+    let (Some(p), Some(o)) = (map.get_typed_pet(pg), map.get_typed_player(og)) else {
+        return 0;
+    };
+    let (c, oc) = (p.creature(), &o.unit().subsystems().control);
+    if !c.is_alive() || oc.pet_guid() != pg {
+        return 0;
+    }
+    let pc = &c.unit().subsystems().control;
+    if pc.is_possessed() || pc.charmer_guid_like_cpp() == Some(og) || oc.charmed_guid == Some(pg) {
+        return 3;
+    }
+    1 + u8::from(c.position().distance(&o.unit().world().position()) <= map.visibility_range())
+}
+
 /// Advance all live canonical `Pet` entities across all maps for `diff_ms` and deliver
 /// resulting movement, combat, autocast spell, and expiry packets strictly outside locks.
 pub fn tick_live_pets_on_maps_like_cpp(
@@ -115,6 +130,7 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
             return 0;
         };
         let mut expired_pets: Vec<(u16, u32, ObjectGuid, ObjectGuid)> = Vec::new();
+        let mut out_of_vis_owners: Vec<(u16, u32, ObjectGuid)> = Vec::new();
 
         map_guard.do_for_all_maps_mut(|managed| {
             let Ok(map_id) = u16::try_from(managed.map_id()) else {
@@ -129,8 +145,14 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
 
             let now_unix = (now_ms / 1000) as i64;
             for (pet_guid, owner_guid) in pets {
+                let vis = pet_vis_state(managed.map(), pet_guid, owner_guid);
+                if vis == 1 {
+                    out_of_vis_owners.push((map_id, instance_id, owner_guid));
+                    continue;
+                }
                 // 0. C++ `Pet::Update` corpse & alive owner-link removal checks (`Pet.cpp:630-659`).
-                if crate::pet_progression_tick::should_remove_pet_for_corpse_or_owner_link_like_cpp(
+                if vis == 0
+                    && crate::pet_progression_tick::should_remove_pet_for_corpse_or_owner_link_like_cpp(
                     managed.map(),
                     pet_guid,
                     owner_guid,
@@ -184,7 +206,7 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
                     expired_pets.push((map_id, instance_id, pet_guid, owner_guid));
                     continue;
                 }
-                if !pet_alive {
+                if !pet_alive || vis == 3 {
                     continue;
                 }
 
@@ -393,6 +415,19 @@ pub fn tick_live_pets_on_maps_at_ms_like_cpp(
             });
             if !dirty_maps.contains(&(map_id, instance_id)) {
                 dirty_maps.push((map_id, instance_id));
+            }
+        }
+        for (m, i, owner_guid) in out_of_vis_owners {
+            let f = wow_world_entities::unsummon_pet_temporary_if_any_on_map_like_cpp;
+            if let Some(out) = f(&mut map_guard, u32::from(m), i, owner_guid) {
+                for bytes in out.owner_packets {
+                    owner_packets.push(PetOwnerPacketLikeCpp {
+                        owner_guid,
+                        bytes,
+                        realm: false,
+                    });
+                }
+                dirty_maps.extend(out.visibility_refresh_map.filter(|v| !dirty_maps.contains(v)));
             }
         }
     }

@@ -12,9 +12,10 @@ use wow_constants::{TypeId, UnitFlags, UnitState};
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::aura_types;
 use wow_data::vehicle::{
-    VEHICLE_SEAT_FLAG_CAN_CONTROL, VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT,
-    VEHICLE_SEAT_FLAG_CAN_SWITCH, VEHICLE_SEAT_FLAG_DISABLE_GRAVITY,
-    VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE, VehicleSeatStore, VehicleStore,
+    VEHICLE_SEAT_FLAG_B_KEEP_PET, VEHICLE_SEAT_FLAG_CAN_CONTROL,
+    VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT, VEHICLE_SEAT_FLAG_CAN_SWITCH,
+    VEHICLE_SEAT_FLAG_DISABLE_GRAVITY, VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE,
+    VehicleSeatStore, VehicleStore,
 };
 use wow_entities::{
     CharmType, PlayerTransportState, UNIT_MASK_ACCESSORY, Vehicle, VehicleExitParameter,
@@ -56,6 +57,9 @@ pub fn pack_vehicle_seat_flags_like_cpp(info: &VehicleSeatInfo) -> i32 {
     }
     if info.passenger_not_selectable {
         flags |= VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE;
+    }
+    if info.keep_pet {
+        flags |= VEHICLE_SEAT_FLAG_B_KEEP_PET;
     }
     flags
 }
@@ -406,6 +410,13 @@ pub fn enter_vehicle_on_map_like_cpp(
         }
     }
 
+    // C++ `Vehicle.cpp:856-857`: temporarily unsummon pet unless seat has `KEEP_PET`.
+    if passenger_guid.is_player() && !seat_info.keep_pet {
+        crate::pet_temporary_lifecycle::apply_vehicle_temporary_pet_transition_on_locked_map_like_cpp(
+            map, passenger_guid, true, &mut outcome.packets,
+        );
+    }
+
     // Controllable creature vehicle -> set `CharmType::Vehicle` (`Vehicle.cpp:542`, `Unit.cpp:11117`).
     if base_type_id == TypeId::Unit
         && passenger_guid.is_player()
@@ -562,6 +573,10 @@ pub fn exit_vehicle_on_map_like_cpp(
                 });
             }
         }
+        // C++ `Unit.cpp:12153-12154`: resummon temporarily unsummoned pet after vehicle exit.
+        crate::pet_temporary_lifecycle::apply_vehicle_temporary_pet_transition_on_locked_map_like_cpp(
+            map, passenger_guid, false, &mut outcome.packets,
+        );
     } else if passenger_guid.is_creature_or_vehicle() {
         if let Some(creature) = map.get_typed_creature_mut(passenger_guid) {
             let unit = creature.unit_mut();

@@ -56,6 +56,7 @@ mod module_hooks;
 mod pet_ops;
 mod pet_spell_cast;
 mod pet_stable_ops;
+pub mod pet_temporary_lifecycle;
 mod world_combat_ops;
 mod movement_acks;
 mod movement_handlers;
@@ -293,8 +294,8 @@ pub use taxi_flight::{
     TAXI_STATUS_LEARNED_LIKE_CPP, TAXI_STATUS_NONE_LIKE_CPP, TAXI_STATUS_NOT_ELIGIBLE_LIKE_CPP,
     TAXI_STATUS_UNLEARNED_LIKE_CPP, UNIT_NPC_FLAG_FLIGHTMASTER_LIKE_CPP,
     activate_taxi_path_on_player_like_cpp, activate_taxi_with_network_like_cpp,
-    continue_taxi_flight_like_cpp, request_taxi_early_landing_like_cpp,
-    send_learn_new_taxi_node_like_cpp,
+    continue_taxi_flight_like_cpp, on_taxi_arrival_resummon_pet_like_cpp,
+    request_taxi_early_landing_like_cpp, send_learn_new_taxi_node_like_cpp,
     send_taxi_menu_like_cpp, send_taxi_node_status_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -366,6 +367,12 @@ pub use pet_stable_ops::{
     pet_max_talent_points_for_level_like_cpp, pet_talent_reset_cost_copper_like_cpp,
     reset_pet_talents_and_persist_like_cpp, set_pet_slot_durable_like_cpp,
     set_pet_slot_with_port_like_cpp,
+};
+pub use pet_temporary_lifecycle::{
+    TemporaryPetTransitionOutcomeLikeCpp, clear_stashed_temporary_pet_for_owner_like_cpp,
+    is_pet_need_be_temporary_unsummoned_like_cpp,
+    resummon_pet_temporary_unsummoned_if_any_on_map_like_cpp,
+    unsummon_pet_temporary_if_any_on_map_like_cpp,
 };
 pub use threat_sync::{
     PendingCreatureThreatPacketLikeCpp, SPELL_HUNTER_MISDIRECTION_LIKE_CPP,
