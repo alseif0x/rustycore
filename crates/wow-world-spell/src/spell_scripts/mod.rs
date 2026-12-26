@@ -19,7 +19,10 @@ pub mod executor;
 mod executor_map;
 mod executor_sync;
 mod executor_sync_auras;
+pub(crate) mod generic;
 pub mod hooks;
+pub(crate) mod pet;
+pub(crate) mod quest;
 pub mod registry;
 
 use wow_data::SpellScriptNamesStoreLikeCpp;
@@ -198,3 +201,23 @@ mod warlock_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/warrior_tests.rs"]
 mod warrior_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/quest_tests.rs"]
+mod quest_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/pet_tests.rs"]
+mod pet_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/generic_a_tests.rs"]
+mod generic_a_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/generic_b_tests.rs"]
+mod generic_b_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/generic_c_tests.rs"]
+mod generic_c_tests;
