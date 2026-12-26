@@ -162,13 +162,11 @@ fn query_game_object_response_writes_data34_and_content_tuning() {
 }
 
 #[test]
-fn query_page_text_reads_cpp_page_id_then_raw_item_guid() {
+fn query_page_text_reads_cpp_page_id_then_packed_item_guid() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Item, 0, 1, 0, 0, 7, 9);
-    let mut data = (ClientOpcodes::QueryPageText as u16).to_le_bytes().to_vec();
-    data.extend_from_slice(&123_u32.to_le_bytes());
-    data.extend_from_slice(&guid.to_raw_bytes());
-    let mut pkt = WorldPacket::from_bytes(&data);
-    pkt.skip_opcode();
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_uint32(123);
+    pkt.write_packed_guid(&guid);
 
     let query = QueryPageText::read(&mut pkt).unwrap();
     assert_eq!(query.page_text_id, 123);
@@ -271,15 +269,21 @@ fn query_item_text_response_writes_cpp_valid_text_then_id() {
 }
 
 #[test]
-fn query_pet_name_reads_cpp_unit_guid() {
+fn query_pet_name_reads_cpp_packed_unit_guid() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Pet, 0, 1, 571, 0, 7, 9);
-    let mut data = (ClientOpcodes::QueryPetName as u16).to_le_bytes().to_vec();
-    data.extend_from_slice(&guid.to_raw_bytes());
-    let mut pkt = WorldPacket::from_bytes(&data);
-    pkt.skip_opcode();
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&guid);
 
     let query = QueryPetName::read(&mut pkt).unwrap();
     assert_eq!(query.unit_guid, guid);
+
+    // Exact live 3.4.3.54261 capture frame (2B opcode 0x3275 + 7B PackedGuid).
+    let live = [0x75_u8, 0x32, 0x08, 0xa3, 0x55, 0xc0, 0x4a, 0x04, 0x28];
+    let mut live_pkt = WorldPacket::from_bytes(&live);
+    live_pkt.skip_opcode();
+    let parsed_live = QueryPetName::read(&mut live_pkt).expect("live 54261 QueryPetName");
+    assert!(!parsed_live.unit_guid.is_empty());
+    assert_eq!(live_pkt.remaining(), 0);
 }
 
 #[test]
@@ -287,13 +291,14 @@ fn query_pet_name_response_writes_cpp_allow_false_shape() {
     let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Pet, 0, 1, 571, 0, 7, 9);
     let bytes = QueryPetNameResponse::not_allowed(guid).to_bytes();
 
+    let mut pkt = WorldPacket::from_bytes(&bytes);
     assert_eq!(
-        bytes[0..2],
-        (ServerOpcodes::QueryPetNameResponse as u16).to_le_bytes()
+        pkt.read_uint16().unwrap(),
+        ServerOpcodes::QueryPetNameResponse as u16
     );
-    assert_eq!(&bytes[2..18], &guid.to_raw_bytes());
-    assert_eq!(bytes[18], 0x00);
-    assert_eq!(bytes.len(), 19);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+    assert!(!pkt.read_bit().unwrap());
+    assert_eq!(pkt.remaining(), 0);
 }
 
 #[test]
@@ -317,12 +322,13 @@ fn query_pet_name_response_writes_name_timestamp_and_declined_like_cpp() {
     };
 
     let bytes = response.to_bytes();
+    let mut pkt = WorldPacket::from_bytes(&bytes);
     assert_eq!(
-        bytes[0..2],
-        (ServerOpcodes::QueryPetNameResponse as u16).to_le_bytes()
+        pkt.read_uint16().unwrap(),
+        ServerOpcodes::QueryPetNameResponse as u16
     );
-    assert_eq!(&bytes[2..18], &guid.to_raw_bytes());
-    assert_eq!(bytes[18] & 0x80, 0x80);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+    assert!(pkt.read_bit().unwrap());
     assert!(bytes.windows(4).any(|w| w == 123_456_u32.to_le_bytes()));
     assert!(bytes.windows(5).any(|w| w == b"Misha"));
     assert!(bytes.windows(5).any(|w| w == b"Alpha"));

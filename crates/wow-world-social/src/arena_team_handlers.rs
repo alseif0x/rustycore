@@ -225,14 +225,32 @@ impl<'a> ArenaTeamHandlerCxLikeCpp<'a> {
         let Some(request) = self.parse_pkt::<ArenaTeamRoster>(&mut pkt, "ArenaTeamRoster") else {
             return;
         };
-        let Some(team) = self
-            .backend_like_cpp()
-            .and_then(|backend| backend.get_team(request.team_id))
-        else {
+        // Verified in 3.4.3.54261 (`0x141bb0a20..0x141bb0b1a` + live capture):
+        // the client sends bracket slot index `0` (2v2), `1` (3v3), or `2` (5v5)
+        // in `CMSG_ARENA_TEAM_ROSTER` (`0x36B8`). Resolve by the logged-in
+        // player's bracket slot for `0..=2`, and by direct `team_id` for `> 2`.
+        let wanted_bracket_type = match request.team_id {
+            0 => Some(2u8),
+            1 => Some(3u8),
+            2 => Some(5u8),
+            _ => None,
+        };
+        let team = self.backend_like_cpp().and_then(|backend| {
+            if let Some(team_type) = wanted_bracket_type
+                && let Some(player_guid) = self.hub.shared().core.player_guid()
+            {
+                return backend
+                    .find_player_teams(player_guid)
+                    .into_iter()
+                    .find(|t| t.team_type == team_type);
+            }
+            backend.get_team(request.team_id)
+        });
+        let Some(team) = team else {
             debug!(
                 account = self.hub.shared().core.account_id,
-                team_id = request.team_id,
-                "ArenaTeamRoster ignored for unknown team"
+                team_index_or_id = request.team_id,
+                "ArenaTeamRoster ignored for unknown team or empty bracket slot"
             );
             return;
         };

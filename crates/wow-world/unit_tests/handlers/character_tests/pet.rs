@@ -15,13 +15,14 @@ async fn query_pet_name_missing_unit_sends_cpp_deny_shape() {
         .await;
 
     let bytes = send_rx.try_recv().expect("query pet name response");
+    let mut pkt = WorldPacket::from_bytes(&bytes);
     assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
+        pkt.read_uint16().unwrap(),
         wow_constants::ServerOpcodes::QueryPetNameResponse as u16
     );
-    assert_eq!(&bytes[2..18], &guid.to_raw_bytes());
-    assert_eq!(bytes[18], 0x00);
-    assert_eq!(bytes.len(), 19);
+    assert_eq!(pkt.read_packed_guid().unwrap(), guid);
+    assert!(!pkt.read_bit().unwrap());
+    assert_eq!(pkt.remaining(), 0);
 }
 #[tokio::test]
 async fn query_pet_name_uses_canonical_owned_pet_name_like_cpp() {
@@ -70,12 +71,13 @@ async fn query_pet_name_uses_canonical_owned_pet_name_like_cpp() {
         .await;
 
     let bytes = send_rx.try_recv().expect("query pet name response");
+    let mut pkt = WorldPacket::from_bytes(&bytes);
     assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
+        pkt.read_uint16().unwrap(),
         wow_constants::ServerOpcodes::QueryPetNameResponse as u16
     );
-    assert_eq!(&bytes[2..18], &pet_guid.to_raw_bytes());
-    assert_eq!(bytes[18] & 0x80, 0x80);
+    assert_eq!(pkt.read_packed_guid().unwrap(), pet_guid);
+    assert!(pkt.read_bit().unwrap());
     assert!(bytes.windows(5).any(|window| window == b"Misha"));
     assert!(bytes.windows(4).any(|window| window == 0_u32.to_le_bytes()));
 }

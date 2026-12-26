@@ -392,3 +392,37 @@ async fn live_arena_team_query_roster_invite_and_lifecycle_emit_54261_wire_packe
     assert_eq!(leave_ops[1].0, ServerOpcodes::ArenaTeamCommandResult as u16);
     assert!(backend.get_team(team_id).is_none());
 }
+
+#[tokio::test]
+async fn arena_team_roster_resolves_54261_bracket_slot_indices_0_1_2() {
+    let (mut host, send_rx) = SocialTestHost::new();
+    let captain = ObjectGuid::create_player(1, 701);
+    let team = sample_team(1, captain); // team_id=1, 2v2 (team_type=2)
+    let backend = InMemoryArenaBackend::with_team(team);
+    host.core.player_guid = Some(captain);
+
+    // Slot 0 (2v2) resolves team_id=1 even though request payload is 0.
+    let mut slot0 = WorldPacket::new_empty();
+    slot0.write_uint32(0);
+    host.arena_team_cx()
+        .with_backend_like_cpp(Arc::clone(&backend) as Arc<dyn ArenaTeamBackendLikeCpp>)
+        .handle_arena_team_roster(slot0)
+        .await;
+    let raw = send_rx.try_recv().expect("2v2 roster for slot 0");
+    let mut r = WorldPacket::from_bytes(&raw);
+    assert_eq!(
+        r.read_uint16().unwrap(),
+        ServerOpcodes::ArenaTeamRoster as u16
+    );
+    assert_eq!(r.read_uint32().unwrap(), 1); // team_id
+    assert_eq!(r.read_uint32().unwrap(), 2); // team_size (2v2)
+
+    // Slot 1 (3v3) is empty for this player and must NOT mis-match team_id=1!
+    let mut slot1 = WorldPacket::new_empty();
+    slot1.write_uint32(1);
+    host.arena_team_cx()
+        .with_backend_like_cpp(Arc::clone(&backend) as Arc<dyn ArenaTeamBackendLikeCpp>)
+        .handle_arena_team_roster(slot1)
+        .await;
+    assert!(send_rx.try_recv().is_err());
+}

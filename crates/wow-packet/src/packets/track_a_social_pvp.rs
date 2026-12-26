@@ -295,13 +295,18 @@ impl ServerPacket for ArenaTeamRosterPkt {
     const OPCODE: ServerOpcodes = ServerOpcodes::ArenaTeamRoster;
 
     fn write(&self, w: &mut WorldPacket) {
+        // Exact 3.4.3.54261 field order verified in 0x141bb0710 vs 0x141bb09a0:
+        // [rsi+0x20]=team_id, +0x24=team_size, +0x28=week_games -> [rbx+0x38],
+        // +0x2c=week_wins -> [rbx+0x3c], +0x30=season_games -> [rbx+0x40],
+        // +0x34=season_wins -> [rbx+0x44], +0x38=rating -> [rbx+0x34],
+        // +0x3c=rank -> [rbx+0x48].
         w.write_uint32(self.team_id);
         w.write_uint32(self.team_size);
-        w.write_uint32(self.rating);
         w.write_uint32(self.week_games);
         w.write_uint32(self.week_wins);
         w.write_uint32(self.season_games);
         w.write_uint32(self.season_wins);
+        w.write_uint32(self.rating);
         w.write_uint32(self.rank);
         w.write_uint32(self.members.len() as u32);
         w.write_bit(self.flag_40);
@@ -649,11 +654,11 @@ mod tests {
         );
         assert_eq!(r.read_uint32().unwrap(), 7);
         assert_eq!(r.read_uint32().unwrap(), 2);
-        assert_eq!(r.read_uint32().unwrap(), 1850);
         assert_eq!(r.read_uint32().unwrap(), 12);
         assert_eq!(r.read_uint32().unwrap(), 9);
         assert_eq!(r.read_uint32().unwrap(), 40);
         assert_eq!(r.read_uint32().unwrap(), 28);
+        assert_eq!(r.read_uint32().unwrap(), 1850);
         assert_eq!(r.read_uint32().unwrap(), 3);
         assert_eq!(r.read_uint32().unwrap(), 1);
         assert_eq!(r.read_uint8().unwrap(), 0x80);
