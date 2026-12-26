@@ -373,6 +373,12 @@ pub use smart_ai_combat_hook::{
     dispatch_combat_smart_ai_hook_like_cpp, has_combat_smart_ai_dispatch_hook_like_cpp,
     register_combat_smart_ai_dispatch_hook_like_cpp,
 };
+mod world_script_hooks;
+pub use world_script_hooks::{
+    WorldScriptDispatchHookLikeCpp, WorldScriptEventLikeCpp, WorldScriptHookOutcomeLikeCpp,
+    dispatch_world_script_hook_like_cpp, dispatch_world_script_with_hook_like_cpp,
+    has_world_script_dispatch_hook_like_cpp, register_world_script_dispatch_hook_like_cpp,
+};
 mod cinematic_adapter;
 
 mod creature_spawn_contracts;

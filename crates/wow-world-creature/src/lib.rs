@@ -173,6 +173,7 @@ mod trap_world_tick;
 mod vehicle_condition_tick;
 pub mod transport_runtime;
 pub mod weather_broadcast;
+pub mod world_scripts;
 pub use fishing_bobber_world_tick::{
     FISHING_BOBBER_READY_TIME_SECS_LIKE_CPP, tick_live_fishing_bobbers_on_maps_at_unix_like_cpp,
     tick_live_fishing_bobbers_on_maps_like_cpp,
