@@ -17,12 +17,10 @@ impl ClientPacket for QueryPageText {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let page_text_id = packet.read_uint32()?;
-        let guid_bytes = packet.read_bytes(16)?;
-        let mut raw = [0_u8; 16];
-        raw.copy_from_slice(&guid_bytes);
+        let item_guid = packet.read_packed_guid()?;
         Ok(Self {
             page_text_id,
-            item_guid: ObjectGuid::from_raw_bytes(&raw),
+            item_guid,
         })
     }
 }

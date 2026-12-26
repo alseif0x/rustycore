@@ -18,11 +18,8 @@ impl ClientPacket for QueryPetName {
     const OPCODE: ClientOpcodes = ClientOpcodes::QueryPetName;
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
-        let guid_bytes = packet.read_bytes(16)?;
-        let mut raw = [0_u8; 16];
-        raw.copy_from_slice(&guid_bytes);
         Ok(Self {
-            unit_guid: ObjectGuid::from_raw_bytes(&raw),
+            unit_guid: packet.read_packed_guid()?,
         })
     }
 }
@@ -60,7 +57,7 @@ impl ServerPacket for QueryPetNameResponse {
     const OPCODE: ServerOpcodes = ServerOpcodes::QueryPetNameResponse;
 
     fn write(&self, pkt: &mut WorldPacket) {
-        pkt.write_bytes(&self.unit_guid.to_raw_bytes());
+        pkt.write_packed_guid(&self.unit_guid);
         pkt.write_bit(self.allow);
 
         if self.allow {
