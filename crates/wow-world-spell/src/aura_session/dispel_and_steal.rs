@@ -164,7 +164,19 @@ pub async fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     let meta = frame_metadata_with_current_revision(host);
     publish_player_cast_frame_like_cpp(host, meta, log_pkt.to_bytes());
 
+    let script_names_store = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_script_names_store_like_cpp()
+        .cloned();
     for event in backlash_events {
+        if !should_run_legacy_dispel_backlash_like_cpp(
+            script_names_store.as_deref(),
+            event.aura_spell_id,
+        ) {
+            continue;
+        }
         execute_dispel_backlash_on_host_like_cpp(
             host, item_guid_generator, creature_spawn_catalogs, &manager, map_id, instance_id,
             event, &spell_store, difficulties.as_deref(), class_options.as_deref(),
@@ -182,6 +194,27 @@ pub async fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     )
     .await;
     count
+}
+
+/// Returns `true` when the legacy hardcoded `AfterDispel` backlash fallback
+/// (`31117` Unstable Affliction / `64085` Vampiric Touch) should run because
+/// `spell_script_names` has NOT bound a registered `AfterDispel` `AuraScript`
+/// for `aura_spell_id` (prevents double-backlash in production when
+/// `spell_warl_unstable_affliction` / `spell_pri_vampiric_touch` are loaded,
+/// while preserving synthetic unit tests that omit `spell_script_names`).
+#[must_use]
+pub(crate) fn should_run_legacy_dispel_backlash_like_cpp(
+    store: Option<&wow_data::SpellScriptNamesStoreLikeCpp>,
+    aura_spell_id: i32,
+) -> bool {
+    let Ok(spell_id) = u32::try_from(aura_spell_id) else {
+        return true;
+    };
+    !crate::spell_scripts::has_aura_hook_like_cpp(
+        store,
+        spell_id,
+        crate::spell_scripts::AuraHookKindLikeCpp::AfterDispel,
+    )
 }
 
 /// C++ `Spell::EffectStealBeneficialBuff` (`SpellEffects.cpp:4652-4764`) +

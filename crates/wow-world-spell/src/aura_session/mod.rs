@@ -116,6 +116,8 @@ pub use dispel_and_steal::{
     apply_dispel_effect_like_cpp, apply_dispel_mechanic_effect_like_cpp,
     apply_steal_beneficial_buff_effect_like_cpp,
 };
+#[cfg(test)]
+pub(crate) use dispel_and_steal::should_run_legacy_dispel_backlash_like_cpp;
 pub use dispel_backlash::apply_silence_aura_directly_on_unit_like_cpp;
 pub use dispel_core::{
     DispelBacklashEventLikeCpp, DispelBacklashKindLikeCpp, DispelModeLikeCpp,

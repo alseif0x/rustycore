@@ -238,3 +238,7 @@ mod item_c_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/item_d_tests.rs"]
 mod item_d_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/b1_coverage_tests.rs"]
+mod b1_coverage_tests;
