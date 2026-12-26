@@ -570,6 +570,7 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             if !started_encounters.is_empty() {
                 let recipients = cached_recipients.get_or_init(snapshot_recipients);
                 process_started_encounters_like_cpp(
+                    catalogs,
                     manager,
                     &started_encounters,
                     &ended_encounters,

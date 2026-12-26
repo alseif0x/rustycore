@@ -106,6 +106,7 @@ pub use player_melee_application::{
 };
 mod admitted_creature_execution;
 pub mod area_trigger_world_tick;
+pub mod combat_reactives_and_range;
 mod creature_aggro_tick;
 mod creature_area_aura_tick;
 mod creature_cc_movement;
@@ -332,6 +333,12 @@ pub use area_trigger_world_tick::{
     CONDITION_SOURCE_TYPE_AREATRIGGER_LIKE_CPP, register_area_trigger_runtime_metadata_like_cpp,
     reset_area_trigger_runtime_for_tests_like_cpp, spawn_area_trigger_on_map_like_cpp,
     tick_area_triggers_on_maps_like_cpp,
+};
+pub use combat_reactives_and_range::{
+    CLASS_ROGUE_LIKE_CPP, DEFAULT_OPEN_WORLD_COMBAT_DROP_RANGE_LIKE_CPP,
+    HOSTILE_REFERENCE_CHECK_INTERVAL_MS_LIKE_CPP, PlayerReactivesAndCombatRangeTickSummaryLikeCpp,
+    record_victim_melee_reactive_like_cpp,
+    tick_player_reactives_health_states_and_combat_range_from_core_like_cpp,
 };
 pub use creature_flee_and_evade::{
     CREATURE_NOPATH_EVADE_TIME_MS_LIKE_CPP, CreatureFleeAndEvadeTickSummaryLikeCpp,

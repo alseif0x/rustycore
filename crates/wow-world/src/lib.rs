@@ -165,6 +165,10 @@ pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let _ = wow_world_entities::tick_player_duel_from_core_like_cpp(&session.core, now_secs);
+        let _ = wow_world_creature::tick_player_reactives_health_states_and_combat_range_from_core_like_cpp(
+            &session.core,
+            diff_ms,
+        );
         let _ = wow_world_application::tick_player_gameplay_timers_like_cpp(
             session,
             diff_ms,

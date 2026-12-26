@@ -683,6 +683,34 @@ impl CombatSubsystem {
         self.end_all_pvp_combat();
     }
 
+    /// C++ `CombatManager::EndCombatBeyondRange` (`CombatManager.cpp:266-296`).
+    pub fn end_combat_beyond_range_like_cpp<F>(
+        &mut self,
+        range: f32,
+        include_pvp: bool,
+        mut distance_to: F,
+    ) -> Vec<(ObjectGuid, bool)>
+    where
+        F: FnMut(ObjectGuid) -> Option<f32>,
+    {
+        let mut dropped = Vec::new();
+        for (refs, is_pvp) in [(&mut self.pve_refs, false), (&mut self.pvp_refs, true)] {
+            if !is_pvp || include_pvp {
+                dropped.extend(
+                    refs.extract_if(|&g, _| distance_to(g).is_none_or(|d| d > range))
+                        .map(|(g, _)| (g, is_pvp)),
+                );
+            }
+        }
+        dropped.sort_unstable();
+        for &(g, _) in &dropped {
+            self.remove_threat(g);
+            self.attackers.remove(&g);
+            let _ = self.attacking_guid.take_if(|a| *a == g);
+        }
+        dropped
+    }
+
     pub fn add_attacker(&mut self, attacker: ObjectGuid) -> bool {
         self.attackers.insert(attacker)
     }
@@ -914,4 +942,33 @@ impl CombatSubsystem {
 pub struct ControlledOwnerAttackedNotification {
     pub controlled: ObjectGuid,
     pub victim: ObjectGuid,
+}
+
+#[cfg(test)]
+mod combat_range_tests {
+    use super::*;
+    #[test]
+    fn end_combat_beyond_range_drops_far_and_missing_targets() {
+        let [near, missing, pvp, far] = [1, 2, 3, 4].map(|l| ObjectGuid::new(1, l));
+        let mut c = CombatSubsystem::default();
+        c.initialize_threat_list_capability(true);
+        for (g, is_pvp) in [(far, false), (near, false), (missing, false), (pvp, true)] {
+            c.set_in_combat_with(g, is_pvp, false);
+            c.add_threat(g, 10.0);
+            c.put_threatened_by_me_ref(g, ThreatReferenceState::default());
+            c.add_attacker(g);
+        }
+        (c.attacking_guid, c.fixate_guid) = (Some(far), Some(far));
+        let ds = [None, Some(100.0), None, Some(150.0), Some(100.1)];
+        let dist = |g: ObjectGuid| ds[g.low_value() as usize];
+        let pve_only = c.end_combat_beyond_range_like_cpp(100.0, false, dist);
+        assert_eq!(pve_only, [(missing, false), (far, false)]);
+        assert!(c.pve_refs.len() == 1 && c.is_in_combat_with(near) && c.is_in_combat_with(pvp));
+        assert!([c.current_victim_guid, c.attacking_guid, c.fixate_guid] == [None; 3]);
+        assert!(!c.threat_refs.contains_key(&far) && !c.threat.contains_key(&far));
+        assert!(!c.threatened_by_me.contains_key(&far) && !c.attackers.contains(&far));
+        let with_pvp = c.end_combat_beyond_range_like_cpp(100.0, true, dist);
+        assert_eq!(with_pvp, [(pvp, true)]);
+        assert!(c.is_in_combat_with(near) && !c.is_in_combat_with(pvp));
+    }
 }
