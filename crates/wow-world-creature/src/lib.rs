@@ -132,6 +132,7 @@ mod creature_threat;
 mod creature_threat_sync;
 mod creature_tick;
 pub mod dynamic_go_collision_sync;
+pub mod escort_follower_tick;
 mod guardian_ai_tick;
 pub mod melee_damage_shield;
 pub mod melee_parry_haste;
@@ -191,6 +192,13 @@ pub use creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_c
 pub use creature_threat_sync::tick_creature_threat_network_sync_on_maps_like_cpp;
 pub use transport_runtime::tick_live_transports_on_maps_like_cpp;
 pub use weather_broadcast::drain_and_broadcast_zone_weather_updates_like_cpp;
+pub use escort_follower_tick::{
+    EscortFollowerRegistryLikeCpp, notify_escort_or_follower_just_died_like_cpp,
+    notify_follower_owner_attacked_by_like_cpp, register_escort_ai_like_cpp,
+    register_follower_ai_like_cpp, set_escort_paused_like_cpp, set_follower_paused_like_cpp,
+    tick_escort_and_follower_creatures_on_map_like_cpp,
+    tick_escort_and_follower_creatures_on_maps_like_cpp, unregister_escort_or_follower_like_cpp,
+};
 pub use guardian_ai_tick::{
     tick_live_guardians_on_maps_like_cpp, tick_live_guardians_on_maps_with_stores_like_cpp,
 };
@@ -201,7 +209,8 @@ pub use trap_world_tick::{
     tick_live_traps_on_maps_like_cpp, tick_live_traps_on_maps_with_stores_like_cpp,
 };
 pub use vehicle_condition_tick::{
-    VEHICLE_CONDITION_CHECK_TIME_MS_LIKE_CPP, reset_vehicle_condition_timers_for_tests_like_cpp,
+    VEHICLE_CONDITION_CHECK_TIME_MS_LIKE_CPP, VEHICLE_DISMISS_TIME_MS_LIKE_CPP,
+    VehicleIdleDismissStateLikeCpp, reset_vehicle_condition_timers_for_tests_like_cpp,
     tick_vehicle_template_conditions_on_maps_like_cpp,
 };
 pub use creature_text_catalogs::{

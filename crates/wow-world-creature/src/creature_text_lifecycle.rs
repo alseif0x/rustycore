@@ -329,6 +329,13 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
+        delivered +=
+            crate::escort_follower_tick::tick_escort_and_follower_creatures_on_maps_like_cpp(
+                manager,
+                registry,
+                phases.admitted_diff_ms,
+                &mut dirty_maps,
+            );
         delivered += crate::creature_area_aura_tick::tick_creature_owned_unit_area_auras_on_maps_like_cpp(
             catalogs,
             manager,

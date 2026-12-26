@@ -136,6 +136,12 @@ fn broadcast_bg_roster_packet_like_cpp<P: ServerPacket>(
     }
 }
 
+fn bg_temp_pet_like_cpp(core: &wow_world_core::session::SessionCore, owner: ObjectGuid, u: bool) {
+    let _ = wow_world_entities::pet_temporary_lifecycle::run_temporary_pet_transition_for_owner_from_core_like_cpp(
+        core, owner, u,
+    );
+}
+
 /// Live `CMSG_BATTLEFIELD_PORT` handler (`BattleGroundHandler.cpp:283-420`).
 pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
     session: &mut S,
@@ -373,6 +379,7 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
         );
 
         let dest = bg_team_start_position_like_cpp(bg_map_id, assigned_team);
+        bg_temp_pet_like_cpp(session.core(), player_guid, true);
         let _ = teleport_to_with_options_checked(session, bg_map_id, dest, TELE_TO_NONE_LIKE_CPP)
             .await;
         if let Some(init_ws) = crate::bg_world_states::build_bg_init_world_states_packet_like_cpp(
@@ -559,7 +566,9 @@ pub(crate) async fn handle_battlefield_leave_on_host_like_cpp<S, C>(
             TELE_TO_NONE_LIKE_CPP,
         )
         .await;
-        if !ok {
+        if ok {
+            bg_temp_pet_like_cpp(session.core(), player_guid, false);
+        } else {
             session
                 .core()
                 .player_group_owner_access_like_cpp()
