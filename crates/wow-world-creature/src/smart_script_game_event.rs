@@ -50,6 +50,9 @@ pub fn register_live_creature_text_catalogs_like_cpp(catalogs: Arc<CreatureTextC
     wow_world_core::session::register_combat_smart_ai_dispatch_hook_like_cpp(
         crate::smart_script_combat::dispatch_combat_smart_ai_from_session_core_hook_like_cpp,
     );
+    crate::world_scripts::install_world_script_dispatch_hook_like_cpp();
+    let _ = crate::world_scripts::global_world_script_registry_like_cpp();
+    let _ = wow_world_spell::spell_scripts::global_spell_script_registry_like_cpp();
 }
 
 /// Read the startup-registered `CreatureTextCatalogsLikeCpp`, if installed.

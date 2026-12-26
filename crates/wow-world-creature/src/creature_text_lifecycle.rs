@@ -364,6 +364,10 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             &mut at_dirty,
         )
         .packets_delivered;
+        let _ = crate::world_scripts::tick_world_scripts_on_maps_like_cpp(
+            manager,
+            phases.admitted_diff_ms,
+        );
         for key in at_dirty {
             if !dirty_maps.contains(&key) {
                 dirty_maps.push(key);
