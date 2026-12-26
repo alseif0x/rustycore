@@ -1218,17 +1218,14 @@ pub(crate) fn load_loaded_grid_area_triggers_like_cpp(
     summary
 }
 
-/// C++ `Group::UpdateReadyCheck` tick: decrements every active group's
-/// ready-check timer each `tick_interval_ms` and broadcasts
-/// `ReadyCheckCompleted` to connected members when the timer expires.
+/// C++ `Group::Update` periodic tick (`Group.cpp:70-83`): advances every active
+/// group's ready-check timer and 2-minute offline-leader handover timer each
+/// `tick_interval_ms` and fans out ready-check / leader-handover packets outside locks.
 pub(crate) fn spawn_group_ready_check_tick_loop(
     group_registry: Arc<GroupRegistry>,
     player_registry: Arc<PlayerRegistry>,
     tick_interval_ms: u32,
 ) -> tokio::task::JoinHandle<()> {
-    use wow_packet::ServerPacket;
-    use wow_packet::packets::party::{ReadyCheckCompleted, ReadyCheckResponse, ReadyCheckStarted};
-
     tokio::spawn(async move {
         let mut interval =
             tokio::time::interval(Duration::from_millis(u64::from(tick_interval_ms)));
@@ -1237,54 +1234,46 @@ pub(crate) fn spawn_group_ready_check_tick_loop(
         loop {
             interval.tick().await;
 
-            let expired = tick_all_group_ready_checks_like_cpp(&group_registry, tick_interval_ms);
-
-            for (group_guid, events) in expired {
-                // Snapshot member txs outside the group lock.
-                let recipients = if let Some(group) = group_registry.get(&group_guid) {
-                    player_registry.group_presences_in_order(&group.members)
-                } else {
-                    continue;
-                };
-
-                // Drop the DashMap ref before sending.
+            for (group_guid, events) in
+                tick_all_group_ready_checks_like_cpp(&group_registry, tick_interval_ms)
+            {
+                let Some(group) = group_registry.get(&group_guid) else { continue };
+                let recipients = player_registry.group_presences_in_order(&group.members);
                 for event in &events {
-                    let bytes = match *event {
-                        ReadyCheckEventLikeCpp::Started {
-                            party_index,
-                            party_guid,
-                            initiator_guid,
-                            duration_ms,
-                        } => ReadyCheckStarted {
-                            party_index,
-                            party_guid,
-                            initiator_guid,
-                            duration_ms,
-                        }
-                        .to_bytes(),
-                        ReadyCheckEventLikeCpp::Response {
-                            party_guid,
-                            player,
-                            is_ready,
-                        } => ReadyCheckResponse {
-                            party_guid,
-                            player,
-                            is_ready,
-                        }
-                        .to_bytes(),
-                        ReadyCheckEventLikeCpp::Completed {
-                            party_index,
-                            party_guid,
-                        } => ReadyCheckCompleted {
-                            party_index,
-                            party_guid,
-                        }
-                        .to_bytes(),
-                    };
-
-                    for recipient in &recipients {
-                        let _ = player_registry
-                            .send_current_packet(recipient.registration, bytes.clone());
+                    let event: &ReadyCheckEventLikeCpp = event;
+                    let bytes = wow_world_social::encode_ready_check_event_bytes_like_cpp(event);
+                    for r in &recipients {
+                        let _ = player_registry.send_current_packet(r.registration, bytes.clone());
+                    }
+                }
+            }
+            let snaps = group_registry.snapshots();
+            let tr = wow_social::group_offline_leader::global_group_leader_offline_tracker_like_cpp();
+            let plans = tr.tick_offline_group_leader_plans_like_cpp(&snaps, tick_interval_ms, |g| {
+                player_registry.current_registration_like_cpp(g).is_some()
+            });
+            for p in plans {
+                let Ok(out) = group_registry.change_leader_transition_like_cpp(
+                    p.group_guid, p.previous_leader, p.new_leader,
+                ) else { continue };
+                let ms: Vec<_> = out.group.members.iter().map(|&m| {
+                    let s = player_registry.player_name_query_snapshot_like_cpp(m);
+                    wow_world_social::OfflineLeaderMemberSnapshotLikeCpp {
+                        guid: m,
+                        name: s.as_ref().map_or_else(String::new, |n| n.name.clone()),
+                        class: s.as_ref().map_or(0, |n| n.class),
+                        faction_group: 1,
+                        online: player_registry.current_registration_like_cpp(m).is_some(),
+                    }
+                }).collect();
+                let nm = ms.iter().find(|m| m.guid == p.new_leader).map_or("", |m| m.name.as_str());
+                let (nl, ups) = wow_world_social::build_offline_leader_handover_realm_packets_like_cpp(
+                    &out.group, nm, &ms,
+                );
+                for (g, pu) in ups {
+                    if let Some(reg) = player_registry.current_registration_like_cpp(g) {
+                        let _ = player_registry.try_send_current_realm_packet(reg, nl.clone());
+                        let _ = player_registry.try_send_current_realm_packet(reg, pu);
                     }
                 }
             }

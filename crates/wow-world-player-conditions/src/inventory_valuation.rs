@@ -893,7 +893,7 @@ impl<'a> InventoryValuationApplicationCxLikeCpp<'a> {
             is_charmed,
             is_in_combat,
             is_in_progress_arena,
-            weapon_change_timer_active: false,
+            weapon_change_timer_active: player.weapon_change_timer_active_like_cpp(),
             current_generic_spell_allows_equip: None,
             current_channeled_spell_allows_equip: None,
             heirloom_required_level_failed: false,

@@ -20,6 +20,7 @@ mod gm_weather_command;
 mod group;
 pub mod group_fanout;
 mod group_handlers;
+pub mod group_offline_leader_tick;
 pub mod group_out_of_range;
 mod group_owner;
 mod guild;
@@ -139,6 +140,10 @@ pub use group_fanout::party_member_full_state_from_player_like_cpp;
 pub use group_handlers::{
     SocialGroupHandlerCxLikeCpp, SocialGroupHandlerHostLikeCpp,
     register_social_group_handlers_like_cpp,
+};
+pub use group_offline_leader_tick::{
+    OfflineLeaderMemberSnapshotLikeCpp, build_offline_leader_handover_realm_packets_like_cpp,
+    encode_ready_check_event_bytes_like_cpp,
 };
 pub use group_out_of_range::{
     DEFAULT_GROUP_OUT_OF_RANGE_SIGHT_DISTANCE_LIKE_CPP, GROUP_UPDATE_FLAG_AURAS_LIKE_CPP,

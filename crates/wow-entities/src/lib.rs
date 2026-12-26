@@ -20,9 +20,10 @@ mod object;
 mod object_accessor;
 mod pet;
 mod player;
+mod player_bg_entry_point;
+mod player_cinematic_location;
 mod player_duel;
 mod player_gameplay_state;
-mod player_bg_entry_point;
 mod player_scene;
 #[cfg(test)]
 #[path = "../unit_tests/player_interaction_data_tests.rs"]
@@ -374,6 +375,11 @@ pub use player_bg_entry_point::{
     DELAYED_BG_GROUP_RESTORE_LIKE_CPP, DELAYED_BG_MOUNT_RESTORE_LIKE_CPP,
     DELAYED_BG_TAXI_RESTORE_LIKE_CPP, PlayerBattlegroundEntryPointLikeCpp,
     capture_battleground_entry_point_like_cpp, resolve_battleground_entry_point_for_return_like_cpp,
+};
+pub use player_cinematic_location::{
+    CINEMATIC_END_GRACE_MS_LIKE_CPP, CINEMATIC_LOOKAHEAD_MS_LIKE_CPP,
+    CINEMATIC_UPDATE_DIFF_MS_LIKE_CPP, CinematicFlyByFrameLikeCpp,
+    CinematicLocationStepOutcomeLikeCpp, PlayerCinematicLocationStateLikeCpp,
 };
 pub use player_scene::{
     ActivePlayerSceneLikeCpp, DelayedPlaySceneLikeCpp, PlayerSceneEndOutcomeLikeCpp,

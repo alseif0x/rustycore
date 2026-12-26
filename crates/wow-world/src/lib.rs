@@ -169,6 +169,19 @@ pub(crate) async fn tick_player_death_hazards_and_enchants_like_cpp(
             &session.core,
             diff_ms,
         );
+        let tick = wow_world_application::tick_player_online_rest_zone_pvp_and_cinematic_like_cpp(
+            session,
+            diff_ms,
+            now_secs,
+            catalogs.player_rest_rates.ingame,
+            Some(catalogs.area_triggers.db2.as_ref()),
+            &[],
+            false,
+        );
+        if tick.played_time_advanced_secs > 0 {
+            let secs = tick.played_time_advanced_secs;
+            session.lifecycle.advance_online_played_time_secs_like_cpp(secs);
+        }
         let _ = wow_world_application::tick_player_gameplay_timers_like_cpp(
             session,
             diff_ms,
