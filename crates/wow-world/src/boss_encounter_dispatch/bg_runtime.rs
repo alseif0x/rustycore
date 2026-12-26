@@ -50,10 +50,10 @@ use wow_world_instances::{
     SPELL_BG_PREPARATION_LIKE_CPP, apply_pending_pvp_map_spawn_actions_like_cpp,
     drain_bg_prep_tick_events_like_cpp, drain_bg_tick_world_state_deltas_like_cpp,
     global_arena_team_registry_like_cpp, remove_simple_player_aura_like_cpp,
-    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
-    tick_area_spirit_healers_on_manager_like_cpp, tick_bg_afk_debuffs_on_manager_like_cpp,
-    tick_global_bg_matches_like_cpp, tick_global_outdoor_pvp_like_cpp,
-    tick_outdoor_pvp_capture_points_on_maps_like_cpp,
+    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp,
+    tick_area_spirit_healers_on_manager_lazy_like_cpp,
+    tick_bg_afk_debuffs_on_manager_lazy_like_cpp, tick_global_bg_matches_like_cpp,
+    tick_global_outdoor_pvp_like_cpp, tick_outdoor_pvp_capture_points_on_maps_lazy_like_cpp,
 };
 
 use super::achievements::{
@@ -91,30 +91,36 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     dirty_maps.extend(spawn_dirty);
 
     // 4. Advance Area Spirit Healer 30s resurrection waves, BG AFK Idle->Inactive timers,
-    //    and OutdoorPvP zone-control aura sync strictly outside nested locks.
-    let recipients = get_recipients();
+    //    and OutdoorPvP zone-control aura sync strictly outside nested locks, resolving
+    //    recipients lazily only when packets actually need delivery.
+    let mut cached_recipients: Option<&'a [PlayerCreatureTextRecipientLikeCpp]> = None;
+    let mut get_recipients = Some(get_recipients);
+    let mut resolve_recipients = || -> &'a [PlayerCreatureTextRecipientLikeCpp] {
+        *cached_recipients
+            .get_or_insert_with(|| get_recipients.take().map(|f| f()).unwrap_or(&[]))
+    };
     let mut aux_deliveries = Vec::new();
-    let _ = tick_area_spirit_healers_on_manager_like_cpp(
+    let _ = tick_area_spirit_healers_on_manager_lazy_like_cpp(
         admitted_diff_ms,
         manager,
-        recipients,
+        &mut resolve_recipients,
         dirty_maps,
         &mut aux_deliveries,
     );
-    let _ = tick_bg_afk_debuffs_on_manager_like_cpp(
+    let _ = tick_bg_afk_debuffs_on_manager_lazy_like_cpp(
         admitted_diff_ms,
         manager,
-        recipients,
+        &mut resolve_recipients,
         &mut aux_deliveries,
     );
-    aux_deliveries.extend(tick_outdoor_pvp_capture_points_on_maps_like_cpp(
+    aux_deliveries.extend(tick_outdoor_pvp_capture_points_on_maps_lazy_like_cpp(
         manager,
-        recipients,
+        &mut resolve_recipients,
         admitted_diff_ms,
     ));
-    let _ = sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp(
+    let _ = sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp(
         manager,
-        recipients,
+        &mut resolve_recipients,
         &mut aux_deliveries,
     );
     for item in aux_deliveries {
@@ -128,34 +134,44 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
 
     // 5. Broadcast periodic Battleground WorldState deltas (2s AB/EotS ticks, 60s node flips,
     //    WSG flag respawn/return, AV/IoC ticks) to matching online occupants.
-    for (ws_map_id, ws_instance_id, changes) in tick_ws_deltas {
-        for (variable_id, value) in changes {
-            let bytes = UpdateWorldState::new(variable_id, value).to_bytes();
-            for r in recipients {
-                if r.is_in_world && r.map_id == ws_map_id && r.instance_id == ws_instance_id {
-                    deliveries.push(CreatureTextDeliveryLikeCpp {
-                        recipient_guid: r.guid,
-                        registration: r.registration,
-                        packet_bytes: bytes.clone(),
-                        realm: false,
-                    });
+    if tick_ws_deltas
+        .iter()
+        .any(|(_, _, changes)| !changes.is_empty())
+    {
+        let recipients = resolve_recipients();
+        for (ws_map_id, ws_instance_id, changes) in tick_ws_deltas {
+            for (variable_id, value) in changes {
+                let bytes = UpdateWorldState::new(variable_id, value).to_bytes();
+                for r in recipients {
+                    if r.is_in_world && r.map_id == ws_map_id && r.instance_id == ws_instance_id {
+                        deliveries.push(CreatureTextDeliveryLikeCpp {
+                            recipient_guid: r.guid,
+                            registration: r.registration,
+                            packet_bytes: bytes.clone(),
+                            realm: false,
+                        });
+                    }
                 }
             }
         }
     }
 
     // 6. Broadcast prep `SMSG_START_TIMER` (`0x25A5`, realm) and run match-start cleanup.
-    for st in &prep_events.start_timers {
-        let bytes = StartTimer::new(st.total_time_secs, st.time_left_secs, TIMER_TYPE_PVP_LIKE_CPP)
-            .to_bytes();
-        for r in recipients {
-            if r.is_in_world && r.map_id == st.map_id && r.instance_id == st.instance_id {
-                deliveries.push(CreatureTextDeliveryLikeCpp {
-                    recipient_guid: r.guid,
-                    registration: r.registration,
-                    packet_bytes: bytes.clone(),
-                    realm: true,
-                });
+    if !prep_events.start_timers.is_empty() {
+        let recipients = resolve_recipients();
+        for st in &prep_events.start_timers {
+            let bytes =
+                StartTimer::new(st.total_time_secs, st.time_left_secs, TIMER_TYPE_PVP_LIKE_CPP)
+                    .to_bytes();
+            for r in recipients {
+                if r.is_in_world && r.map_id == st.map_id && r.instance_id == st.instance_id {
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: r.guid,
+                        registration: r.registration,
+                        packet_bytes: bytes.clone(),
+                        realm: true,
+                    });
+                }
             }
         }
     }
@@ -180,9 +196,12 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
                 }
             }
         }
-        for (pg, packet_bytes) in buf {
-            if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
-                deliveries.push(CreatureTextDeliveryLikeCpp { recipient_guid: pg, registration: r.registration, packet_bytes, realm: false });
+        if !buf.is_empty() {
+            let recipients = resolve_recipients();
+            for (pg, packet_bytes) in buf {
+                if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
+                    deliveries.push(CreatureTextDeliveryLikeCpp { recipient_guid: pg, registration: r.registration, packet_bytes, realm: false });
+                }
             }
         }
     }
@@ -191,6 +210,7 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
         return;
     }
 
+    let recipients = resolve_recipients();
     let now_secs = unix_now().max(0) as u64;
     for ended in ended_matches {
         dispatch_bg_match_end_like_cpp(

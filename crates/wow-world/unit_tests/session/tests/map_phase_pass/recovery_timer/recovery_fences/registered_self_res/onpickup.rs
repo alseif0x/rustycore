@@ -13,7 +13,8 @@ use wow_data::spell_db2::{
 const ON_PICKUP_TEST_SPELL: i32 = 61_090;
 const ON_PICKUP_ITEM: u32 = 846_721;
 const CREATE_ITEM_OUTPUT: u32 = 846_722;
-const CREATE_ITEM_EFFECT_TYPE: u32 = 24;
+// Synthetic unimplemented effect ID (C++ SPELL_EFFECT_CREATE_ITEM = 24 is now implemented).
+const CREATE_ITEM_EFFECT_TYPE: u32 = 999_999;
 
 fn spell_effect_row(
     id: u32,

@@ -308,6 +308,24 @@ pub fn tick_area_spirit_healers_on_manager_like_cpp(
     dirty_maps: &mut Vec<(u16, u32)>,
     deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
 ) -> usize {
+    tick_area_spirit_healers_on_manager_lazy_like_cpp(
+        diff_ms,
+        manager,
+        &mut || recipients,
+        dirty_maps,
+        deliveries,
+    )
+}
+
+/// Lazy-recipient variant of [`tick_area_spirit_healers_on_manager_like_cpp`] that only
+/// resolves recipients when at least one resurrection packet must be delivered.
+pub fn tick_area_spirit_healers_on_manager_lazy_like_cpp<'a>(
+    diff_ms: u32,
+    manager: &SharedCanonicalMapManager,
+    get_recipients: &mut dyn FnMut() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    dirty_maps: &mut Vec<(u16, u32)>,
+    deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
+) -> usize {
     if diff_ms == 0 {
         return 0;
     }
@@ -436,13 +454,16 @@ pub fn tick_area_spirit_healers_on_manager_like_cpp(
     }
 
     // 3. Map recipient packets strictly outside locks.
-    for (target_guid, packet_bytes) in pending_packets {
-        if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
-            deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
-                recipient_guid: r.guid,
-                registration: r.registration.clone(),
-                packet_bytes,
-            });
+    if !pending_packets.is_empty() {
+        let recipients = get_recipients();
+        for (target_guid, packet_bytes) in pending_packets {
+            if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
+                deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration.clone(),
+                    packet_bytes,
+                });
+            }
         }
     }
     resurrected_count

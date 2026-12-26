@@ -182,6 +182,7 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
     let attacker_level = player.level_like_cpp();
     let attacker_position = player.unit().world().position();
     let attacker_combat_reach = attacker_unit_data.combat_reach;
+    let attacker_phase = player.unit().world().phase_shift().clone();
 
     // Resolve the victim from live state, canonical player first, then the
     // creature. Geometry comes from whichever side owns it.
@@ -207,6 +208,9 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
         attacker.instance_id,
         swing.victim_guid,
         |creature| {
+            if !attacker_phase.can_see(creature.unit().world().phase_shift()) {
+                return None;
+            }
             player_melee_creature_victim_facts_like_cpp(
                 creature,
                 config,
@@ -239,6 +243,10 @@ pub(crate) fn execute_player_melee_swing_before_native_death(
                 outcome.victim_missing += 1;
                 return;
             };
+            if !attacker_phase.can_see(victim.unit().world().phase_shift()) {
+                outcome.victim_not_alive += 1;
+                return;
+            }
             let Some(facts) = player_melee_player_victim_facts_like_cpp(
                 victim,
                 config,

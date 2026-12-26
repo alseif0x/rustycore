@@ -879,14 +879,14 @@ where
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::RequestCrowdControlSpell,
         status: SessionStatus::LoggedIn,
-        processing: PacketProcessing::Inplace,
+        processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_request_crowd_control_spell",
         handler: handle_request_crowd_control_spell_thunk::<S, C>,
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::InspectPvp,
         status: SessionStatus::LoggedIn,
-        processing: PacketProcessing::Inplace,
+        processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_inspect_pvp",
         handler: handle_inspect_pvp_thunk::<S, C>,
     })?;

@@ -901,7 +901,24 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         }
     }
     if let Some(target_entry) = newly_engaged_entry {
-        host.publish_spell_pull_attack_start_like_cpp(target_guid, caster_guid);
+        let pull_victim = host
+            .core_mut()
+            .mutate_world_creature(target_guid, |creature| {
+                let victim = creature
+                    .unit()
+                    .subsystems()
+                    .combat
+                    .sorted_threat_guids()
+                    .first()
+                    .copied()
+                    .unwrap_or(caster_guid);
+                if creature.ai_ownership().combat_target.is_none() {
+                    creature.enter_combat(victim);
+                }
+                victim
+            })
+            .unwrap_or(caster_guid);
+        host.publish_spell_pull_attack_start_like_cpp(target_guid, pull_victim);
         // C++ `CreatureGroup::MemberEngagingTarget` (`CreatureGroups.cpp:226-260`, Wave P2.213):
         // propagate initial aggro across formation companions (`FLAG_MEMBERS_ASSIST_LEADER` /
         // `FLAG_LEADER_ASSISTS_MEMBER`) and notify attack start outside `MapManager`.

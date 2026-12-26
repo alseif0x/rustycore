@@ -147,11 +147,10 @@ pub(super) fn collect_creature_melee_swings_on_store_like_cpp(
                     | UnitState::CONFUSED
                     | UnitState::FLEEING)
                     .bits(),
-            ) || unit.unit_flags_like_cpp().contains(UnitFlags::PACIFIED)
-                || (unit.has_unit_state(UnitState::CASTING.bits())
-                    && !unit
-                        .current_spell(CurrentSpellSlot::Channeled)
-                        .is_some_and(|spell| spell.allow_actions_during_channel))
+            ) || (unit.has_unit_state(UnitState::CASTING.bits())
+                && !unit
+                    .current_spell(CurrentSpellSlot::Channeled)
+                    .is_some_and(|spell| spell.allow_actions_during_channel))
             {
                 outcome.melee_precondition_rejections += 1;
                 continue;

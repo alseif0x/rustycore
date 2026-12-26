@@ -369,8 +369,8 @@ pub fn add_threat_with_redirects_on_map_like_cpp(
         let Some(owner) = map.get_typed_creature_mut(owner_guid) else {
             return 0.0;
         };
-        if owner.ai_ownership().combat_target.is_none() {
-            owner.enter_combat(target_guid);
+        if !owner.is_in_combat() {
+            owner.engage_with_target_like_cpp(target_guid);
         }
         let combat = &mut owner.unit_mut().subsystems_mut().combat;
         let val = combat.add_threat(target_guid, amount);
@@ -611,13 +611,19 @@ pub fn apply_creature_threat_delta_with_redirects_from_core_like_cpp(
     detaunted_by_target: bool,
     total_threat_mod: i32,
 ) -> Option<f32> {
-    let map_key = core.current_canonical_player_map_key_like_cpp()?;
+    let (map_id, instance_id) = core
+        .current_canonical_player_map_key_like_cpp()
+        .map(|k| (k.map_id, k.instance_id))
+        .unwrap_or_else(|| {
+            let (m, i) = core.current_runtime_map_key_like_cpp();
+            (u32::from(m), i)
+        });
     let manager = core.canonical_map_manager.as_ref().cloned()?;
     let value = {
         let Ok(mut guard) = manager.lock() else {
             return None;
         };
-        let managed = guard.find_map_mut(map_key.map_id, map_key.instance_id)?;
+        let managed = guard.find_map_mut(map_id, instance_id)?;
         let map = managed.map_mut();
         let val = add_threat_with_redirects_on_map_like_cpp(
             map,

@@ -528,8 +528,8 @@ where
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::Warden3Data,
-        status: SessionStatus::Authed,
-        processing: PacketProcessing::ThreadSafe,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_warden3_data",
         handler: handle_warden3_data_thunk::<S, C>,
     })?;

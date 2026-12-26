@@ -226,6 +226,19 @@ pub fn sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp(
     recipients: &[PlayerCreatureTextRecipientLikeCpp],
     deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
 ) -> usize {
+    sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp(
+        manager,
+        &mut || recipients,
+        deliveries,
+    )
+}
+
+/// Lazy-recipient variant of [`sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp`].
+pub fn sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp<'a>(
+    manager: &SharedCanonicalMapManager,
+    get_recipients: &mut dyn FnMut() -> &'a [PlayerCreatureTextRecipientLikeCpp],
+    deliveries: &mut Vec<AreaSpiritHealerDeliveryLikeCpp>,
+) -> usize {
     let current_gen = OUTDOOR_PVP_ZONE_BUFF_GEN.load(Ordering::Acquire);
     let synced_gen = OUTDOOR_PVP_ZONE_BUFF_SYNCED_GEN.load(Ordering::Acquire);
     if current_gen == synced_gen {
@@ -255,13 +268,16 @@ pub fn sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp(
         });
     }
     let count = pending.len();
-    for (target_guid, packet_bytes) in pending {
-        if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
-            deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
-                recipient_guid: r.guid,
-                registration: r.registration.clone(),
-                packet_bytes,
-            });
+    if !pending.is_empty() {
+        let recipients = get_recipients();
+        for (target_guid, packet_bytes) in pending {
+            if let Some(r) = recipients.iter().find(|r| r.guid == target_guid) {
+                deliveries.push(AreaSpiritHealerDeliveryLikeCpp {
+                    recipient_guid: r.guid,
+                    registration: r.registration.clone(),
+                    packet_bytes,
+                });
+            }
         }
     }
     count

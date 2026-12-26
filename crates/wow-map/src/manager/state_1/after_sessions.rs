@@ -347,6 +347,8 @@ impl ManagedMap {
         // session packets, visible-player iteration, or direct fanout is built.
         self.last_send_object_updates_summary_like_cpp =
             self.runtime.map.send_object_updates_like_cpp();
+        self.last_send_object_updates_generation_like_cpp =
+            self.last_send_object_updates_generation_like_cpp.wrapping_add(1);
         // C++ then drains `m_scriptSchedule` under `i_scriptLock` before weather
         // and personal phase (`Map.cpp:777-798`, `MapScripts.cpp:311-321`).
         // Rust records due represented actions only; no script commands,

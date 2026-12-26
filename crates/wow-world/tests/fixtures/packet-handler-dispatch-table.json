@@ -1634,7 +1634,7 @@
   "opcode": "InspectPvp",
   "value": 13987,
   "status": "LoggedIn",
-  "processing": "Inplace",
+  "processing": "ThreadUnsafe",
   "handler": "handle_inspect_pvp"
  },
  {
@@ -3125,7 +3125,7 @@
   "opcode": "RequestCrowdControlSpell",
   "value": 13610,
   "status": "LoggedIn",
-  "processing": "Inplace",
+  "processing": "ThreadUnsafe",
   "handler": "handle_request_crowd_control_spell"
  },
  {
@@ -4055,8 +4055,8 @@
  {
   "opcode": "Warden3Data",
   "value": 13805,
-  "status": "Authed",
-  "processing": "ThreadSafe",
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
   "handler": "handle_warden3_data"
  },
  {

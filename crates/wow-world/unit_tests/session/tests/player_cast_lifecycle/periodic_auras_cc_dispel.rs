@@ -777,7 +777,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     );
     store.insert_spell_dispel_type_like_cpp(STUN_AURA_1_ID, 0, dispel_types::DISPEL_MAGIC as i8);
 
-    // Poison & Curse auras
+    // Poison & Curse auras (negative debuffs so friendly self-dispel removes them per C++).
     store.insert(
         POISON_AURA_ID,
         make_spell(
@@ -785,7 +785,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
             vec![wow_data::SpellEffectInfo {
                 effect_index: 0,
                 effect: spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                effect_aura: aura_types::SPELL_AURA_DUMMY,
+                effect_aura: aura_types::SPELL_AURA_PERIODIC_DAMAGE,
                 ..Default::default()
             }],
         ),
@@ -798,7 +798,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
             vec![wow_data::SpellEffectInfo {
                 effect_index: 0,
                 effect: spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                effect_aura: aura_types::SPELL_AURA_DUMMY,
+                effect_aura: aura_types::SPELL_AURA_PERIODIC_DAMAGE,
                 ..Default::default()
             }],
         ),
@@ -928,6 +928,21 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
             .unit_flags_like_cpp()
             .contains(UnitFlags::STUNNED)
     );
+
+    // Make the creature friendly to the caster so friendly Dispel Magic removes its negative stun
+    // (C++ `Unit::GetDispellableAuraList` strips negative auras on friendly targets, positive buffs on hostiles).
+    {
+        let mut manager = canonical.lock().unwrap();
+        let map = manager.find_map_mut(571, 0).unwrap().map_mut();
+        map.get_typed_player_mut(player_guid)
+            .unwrap()
+            .unit_mut()
+            .set_faction(35);
+        map.get_typed_creature_mut(creature_guid)
+            .unwrap()
+            .unit_mut()
+            .set_faction(35);
+    }
 
     let mut dispel_c = request(player_guid, 23);
     dispel_c.spell_id = DISPEL_MAGIC_SPELL_ID;
