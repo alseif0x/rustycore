@@ -330,4 +330,6 @@ pub fn global_spell_script_registry_like_cpp() -> &'static SpellScriptRegistryLi
 
 /// Built-in registration entry point populated by Waves `P2.246`–`P2.256`
 /// (one `family::register(reg);` call per spell-script family).
-pub(crate) fn register_all_builtin_spell_scripts_like_cpp(_reg: &mut SpellScriptRegistryLikeCpp) {}
+pub(crate) fn register_all_builtin_spell_scripts_like_cpp(reg: &mut SpellScriptRegistryLikeCpp) {
+    super::classes::register(reg);
+}
