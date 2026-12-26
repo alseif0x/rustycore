@@ -38,6 +38,7 @@ pub(crate) mod canonical_creature_fixtures;
 mod handler_contract_tests;
 mod player;
 mod periodic_maintenance;
+pub mod world_ops_maintenance;
 mod player_cast;
 pub mod weekly_currency_and_bg_reset;
 pub mod player_choice;
@@ -104,6 +105,10 @@ pub use periodic_maintenance::{
     hydrate_startup_social_state_with_support_like_cpp, hydrate_startup_support_tickets_like_cpp,
     rotate_quest_pools_for_kind_like_cpp, rotate_quest_pools_for_kind_with_rng_like_cpp,
     run_periodic_corpse_decay_across_maps_like_cpp,
+};
+pub use world_ops_maintenance::{
+    WorldOpsMaintenanceOutcomeLikeCpp, WorldOpsMaintenanceScheduleLikeCpp,
+    build_world_ops_schedule_config_from_env_like_cpp, run_world_ops_maintenance_step_like_cpp,
 };
 
 /// Install immutable scene catalogs (`scene_template` and `SceneScriptPackage.db2`)

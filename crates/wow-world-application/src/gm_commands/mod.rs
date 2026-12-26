@@ -4,12 +4,14 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 //! Live RBAC-gated GM `.command` / `!command` framework
-//! (`Chat.cpp:162-198`, `cs_*.cpp`, Waves P2.212 / P2.216 / P2.224).
+//! (`Chat.cpp:162-198`, `cs_*.cpp`, Waves P2.212 / P2.216 / P2.224 / P2.235).
 
+mod list_reset_and_sight;
 mod lookup_and_admin;
 mod moderation;
 mod player_and_combat;
 mod registry;
+mod server_and_announce;
 mod tickets;
 mod world_and_tele;
 mod world_spawn;
@@ -273,6 +275,39 @@ where
         Cmd::TicketResetComplaint => tickets::handle_ticket_reset(host, Some(TKind::Complaint)).await,
         Cmd::TicketResetSuggestion => tickets::handle_ticket_reset(host, Some(TKind::Suggestion)).await,
         Cmd::TicketToggleSystem => tickets::handle_ticket_togglesystem(),
+        Cmd::ServerShutdown => server_and_announce::handle_server_shutdown(host, args),
+        Cmd::ServerShutdownCancel
+        | Cmd::ServerRestartCancel
+        | Cmd::ServerIdleShutdownCancel
+        | Cmd::ServerIdleRestartCancel => {
+            server_and_announce::handle_server_shutdown_cancel(host)
+        }
+        Cmd::ServerShutdownForce => server_and_announce::handle_server_shutdown_force(host, args),
+        Cmd::ServerRestart => server_and_announce::handle_server_restart(host, args),
+        Cmd::ServerRestartForce => server_and_announce::handle_server_restart_force(host, args),
+        Cmd::ServerIdleShutdown => server_and_announce::handle_server_idleshutdown(host, args),
+        Cmd::ServerIdleRestart => server_and_announce::handle_server_idlerestart(host, args),
+        Cmd::ServerMotd => server_and_announce::handle_server_motd(),
+        Cmd::ServerSetMotd => server_and_announce::handle_server_set_motd(host, args),
+        Cmd::Announce => server_and_announce::handle_announce(host, args),
+        Cmd::GmAnnounce => server_and_announce::handle_gmannounce(host, args),
+        Cmd::Notify => server_and_announce::handle_notify(host, args),
+        Cmd::GmNotify => server_and_announce::handle_gmnotify(host, args),
+        Cmd::ListCreature => list_reset_and_sight::handle_list_world_spawns(host, true, args),
+        Cmd::ListItem => list_reset_and_sight::handle_list_item(host, args),
+        Cmd::ListObject => list_reset_and_sight::handle_list_world_spawns(host, false, args),
+        Cmd::ListAuras => list_reset_and_sight::handle_list_auras(host, args),
+        Cmd::ResetLevel => list_reset_and_sight::handle_reset_level(host, args),
+        Cmd::ResetSpells => list_reset_and_sight::handle_reset_spells(host, args),
+        Cmd::ResetStats => list_reset_and_sight::handle_reset_stats(host, args),
+        Cmd::ResetTalents => list_reset_and_sight::handle_reset_talents(host, args),
+        Cmd::ResetAll => list_reset_and_sight::handle_reset_all(host, args),
+        Cmd::Pinfo => list_reset_and_sight::handle_pinfo(host, args).await,
+        Cmd::MuteHistory => list_reset_and_sight::handle_mutehistory(host, args).await,
+        Cmd::Possess => list_reset_and_sight::handle_possess(host, true),
+        Cmd::Unpossess => list_reset_and_sight::handle_possess(host, false),
+        Cmd::BindSight => list_reset_and_sight::handle_sight(host, true),
+        Cmd::UnbindSight => list_reset_and_sight::handle_sight(host, false),
     }
 }
 

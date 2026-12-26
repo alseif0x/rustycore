@@ -95,15 +95,23 @@ pub const RBAC_PERM_COMMAND_INSTANCE_UNBIND: u32 = 414;
 pub const RBAC_PERM_COMMAND_INSTANCE_STATS: u32 = 415;
 pub const RBAC_PERM_COMMAND_LEARN: u32 = 417;
 pub const RBAC_PERM_COMMAND_UNLEARN: u32 = 429;
+pub const RBAC_PERM_COMMAND_LIST_CREATURE: u32 = 437;
+pub const RBAC_PERM_COMMAND_LIST_ITEM: u32 = 438;
+pub const RBAC_PERM_COMMAND_LIST_OBJECT: u32 = 439;
+pub const RBAC_PERM_COMMAND_LIST_AURAS: u32 = 440;
 pub const RBAC_PERM_COMMAND_LOOKUP_CREATURE: u32 = 444;
 pub const RBAC_PERM_COMMAND_LOOKUP_ITEM: u32 = 447;
 pub const RBAC_PERM_COMMAND_LOOKUP_OBJECT: u32 = 449;
 pub const RBAC_PERM_COMMAND_LOOKUP_QUEST: u32 = 450;
 pub const RBAC_PERM_COMMAND_LOOKUP_SPELL: u32 = 456;
 pub const RBAC_PERM_COMMAND_LOOKUP_TELE: u32 = 459;
+pub const RBAC_PERM_COMMAND_ANNOUNCE: u32 = 462;
 pub const RBAC_PERM_COMMAND_CHANNEL: u32 = 463;
 pub const RBAC_PERM_COMMAND_CHANNEL_SET: u32 = 464;
 pub const RBAC_PERM_COMMAND_CHANNEL_SET_OWNERSHIP: u32 = 465;
+pub const RBAC_PERM_COMMAND_GMANNOUNCE: u32 = 466;
+pub const RBAC_PERM_COMMAND_GMNOTIFY: u32 = 468;
+pub const RBAC_PERM_COMMAND_NOTIFY: u32 = 470;
 pub const RBAC_PERM_COMMAND_SEND_ITEMS: u32 = 484;
 pub const RBAC_PERM_COMMAND_SEND_MAIL: u32 = 485;
 pub const RBAC_PERM_COMMAND_SEND_MESSAGE: u32 = 486;
@@ -111,6 +119,7 @@ pub const RBAC_PERM_COMMAND_SEND_MONEY: u32 = 487;
 pub const RBAC_PERM_COMMAND_ADDITEM: u32 = 488;
 pub const RBAC_PERM_COMMAND_APPEAR: u32 = 490;
 pub const RBAC_PERM_COMMAND_AURA: u32 = 491;
+pub const RBAC_PERM_COMMAND_BINDSIGHT: u32 = 493;
 pub const RBAC_PERM_COMMAND_COMMANDS: u32 = 496;
 pub const RBAC_PERM_COMMAND_COOLDOWN: u32 = 497;
 pub const RBAC_PERM_COMMAND_DAMAGE: u32 = 498;
@@ -120,11 +129,15 @@ pub const RBAC_PERM_COMMAND_GPS: u32 = 505;
 pub const RBAC_PERM_COMMAND_HELP: u32 = 507;
 pub const RBAC_PERM_COMMAND_KICK: u32 = 510;
 pub const RBAC_PERM_COMMAND_MUTE: u32 = 515;
+pub const RBAC_PERM_COMMAND_PINFO: u32 = 517;
+pub const RBAC_PERM_COMMAND_POSSESS: u32 = 519;
 pub const RBAC_PERM_COMMAND_REVIVE: u32 = 523;
 pub const RBAC_PERM_COMMAND_SAVE: u32 = 525;
 pub const RBAC_PERM_COMMAND_SUMMON: u32 = 528;
 pub const RBAC_PERM_COMMAND_UNAURA: u32 = 529;
+pub const RBAC_PERM_COMMAND_UNBINDSIGHT: u32 = 530;
 pub const RBAC_PERM_COMMAND_UNMUTE: u32 = 532;
+pub const RBAC_PERM_COMMAND_UNPOSSESS: u32 = 533;
 pub const RBAC_PERM_COMMAND_UNSTUCK: u32 = 534;
 pub const RBAC_PERM_COMMAND_WCHANGE: u32 = 535;
 pub const RBAC_PERM_COMMAND_MODIFY: u32 = 544;
@@ -151,8 +164,26 @@ pub const RBAC_PERM_COMMAND_QUEST_ADD: u32 = 603;
 pub const RBAC_PERM_COMMAND_QUEST_COMPLETE: u32 = 604;
 pub const RBAC_PERM_COMMAND_QUEST_REMOVE: u32 = 605;
 pub const RBAC_PERM_COMMAND_QUEST_REWARD: u32 = 606;
+pub const RBAC_PERM_COMMAND_MUTEHISTORY: u32 = 632;
+pub const RBAC_PERM_COMMAND_RESET: u32 = 710;
+pub const RBAC_PERM_COMMAND_RESET_LEVEL: u32 = 713;
+pub const RBAC_PERM_COMMAND_RESET_SPELLS: u32 = 714;
+pub const RBAC_PERM_COMMAND_RESET_STATS: u32 = 715;
+pub const RBAC_PERM_COMMAND_RESET_TALENTS: u32 = 716;
+pub const RBAC_PERM_COMMAND_RESET_ALL: u32 = 717;
 pub const RBAC_PERM_COMMAND_SERVER: u32 = 718;
+pub const RBAC_PERM_COMMAND_SERVER_IDLERESTART: u32 = 721;
+pub const RBAC_PERM_COMMAND_SERVER_IDLERESTART_CANCEL: u32 = 722;
+pub const RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN: u32 = 723;
+pub const RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN_CANCEL: u32 = 724;
 pub const RBAC_PERM_COMMAND_SERVER_INFO: u32 = 725;
+pub const RBAC_PERM_COMMAND_SERVER_RESTART: u32 = 727;
+pub const RBAC_PERM_COMMAND_SERVER_RESTART_CANCEL: u32 = 728;
+pub const RBAC_PERM_COMMAND_SERVER_SET: u32 = 729;
+pub const RBAC_PERM_COMMAND_SERVER_SET_MOTD: u32 = 733;
+pub const RBAC_PERM_COMMAND_SERVER_SHUTDOWN: u32 = 734;
+pub const RBAC_PERM_COMMAND_SERVER_SHUTDOWN_CANCEL: u32 = 735;
+pub const RBAC_PERM_COMMAND_SERVER_MOTD: u32 = 736;
 pub const RBAC_PERM_COMMAND_TELE: u32 = 737;
 pub const RBAC_PERM_COMMAND_TICKET: u32 = 742;
 pub const RBAC_PERM_COMMAND_TICKET_RESET: u32 = 753;
@@ -188,6 +219,8 @@ pub const RBAC_PERM_COMMAND_TICKET_RESET_ALL: u32 = 829;
 pub const RBAC_PERM_COMMAND_TICKET_RESET_BUG: u32 = 831;
 pub const RBAC_PERM_COMMAND_TICKET_RESET_COMPLAINT: u32 = 832;
 pub const RBAC_PERM_COMMAND_TICKET_RESET_SUGGESTION: u32 = 833;
+pub const RBAC_PERM_COMMAND_SERVER_SHUTDOWN_FORCE: u32 = 839;
+pub const RBAC_PERM_COMMAND_SERVER_RESTART_FORCE: u32 = 840;
 
 /// Process-wide RBAC definitions loaded from `auth.{rbac_permissions,
 /// rbac_linked_permissions, rbac_default_permissions}` (`AccountMgr::LoadRBAC`).
@@ -341,6 +374,13 @@ impl RbacCatalogLikeCpp {
                     RBAC_PERM_COMMAND_LOOKUP_SPELL,
                     RBAC_PERM_COMMAND_LOOKUP_TELE,
                     RBAC_PERM_COMMAND_SEND_MESSAGE,
+                    RBAC_PERM_COMMAND_ANNOUNCE,
+                    RBAC_PERM_COMMAND_GMANNOUNCE,
+                    RBAC_PERM_COMMAND_GMNOTIFY,
+                    RBAC_PERM_COMMAND_NOTIFY,
+                    RBAC_PERM_COMMAND_PINFO,
+                    RBAC_PERM_COMMAND_MUTEHISTORY,
+                    RBAC_PERM_COMMAND_SERVER_MOTD,
                 ],
             ),
             (
@@ -355,6 +395,14 @@ impl RbacCatalogLikeCpp {
                 RBAC_ROLE_GAMEMASTER,
                 &[
                     RBAC_PERM_COMMANDS_BE_ASSIGNED_TICKET,
+                    RBAC_PERM_COMMAND_LIST_CREATURE,
+                    RBAC_PERM_COMMAND_LIST_ITEM,
+                    RBAC_PERM_COMMAND_LIST_OBJECT,
+                    RBAC_PERM_COMMAND_LIST_AURAS,
+                    RBAC_PERM_COMMAND_BINDSIGHT,
+                    RBAC_PERM_COMMAND_UNBINDSIGHT,
+                    RBAC_PERM_COMMAND_POSSESS,
+                    RBAC_PERM_COMMAND_UNPOSSESS,
                     RBAC_PERM_COMMAND_BAN_ACCOUNT,
                     RBAC_PERM_COMMAND_BAN_CHARACTER,
                     RBAC_PERM_COMMAND_BAN_PLAYERACCOUNT,
@@ -463,8 +511,26 @@ impl RbacCatalogLikeCpp {
                     RBAC_PERM_COMMAND_QUEST_COMPLETE,
                     RBAC_PERM_COMMAND_QUEST_REMOVE,
                     RBAC_PERM_COMMAND_QUEST_REWARD,
+                    RBAC_PERM_COMMAND_RESET,
+                    RBAC_PERM_COMMAND_RESET_LEVEL,
+                    RBAC_PERM_COMMAND_RESET_SPELLS,
+                    RBAC_PERM_COMMAND_RESET_STATS,
+                    RBAC_PERM_COMMAND_RESET_TALENTS,
+                    RBAC_PERM_COMMAND_RESET_ALL,
                     RBAC_PERM_COMMAND_SERVER,
+                    RBAC_PERM_COMMAND_SERVER_IDLERESTART,
+                    RBAC_PERM_COMMAND_SERVER_IDLERESTART_CANCEL,
+                    RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN,
+                    RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN_CANCEL,
                     RBAC_PERM_COMMAND_SERVER_INFO,
+                    RBAC_PERM_COMMAND_SERVER_RESTART,
+                    RBAC_PERM_COMMAND_SERVER_RESTART_CANCEL,
+                    RBAC_PERM_COMMAND_SERVER_RESTART_FORCE,
+                    RBAC_PERM_COMMAND_SERVER_SET,
+                    RBAC_PERM_COMMAND_SERVER_SET_MOTD,
+                    RBAC_PERM_COMMAND_SERVER_SHUTDOWN,
+                    RBAC_PERM_COMMAND_SERVER_SHUTDOWN_CANCEL,
+                    RBAC_PERM_COMMAND_SERVER_SHUTDOWN_FORCE,
                     RBAC_PERM_COMMAND_TICKET_RESET,
                     RBAC_PERM_COMMAND_TICKET_RESET_ALL,
                     RBAC_PERM_COMMAND_TICKET_RESET_BUG,
@@ -726,5 +792,71 @@ mod tests {
         assert!(eff.has_permission_like_cpp(1));
         assert!(eff.has_permission_like_cpp(2));
         assert!(eff.has_permission_like_cpp(3));
+    }
+
+    #[test]
+    fn rbac_pack3_role_assignments_and_isolation_like_cpp() {
+        let catalog = RbacCatalogLikeCpp::default_wotlk_like_cpp();
+        let player = RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(0, &[], &catalog);
+        let moderator = RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(1, &[], &catalog);
+        let gm = RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(2, &[], &catalog);
+        let admin = RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(3, &[], &catalog);
+
+        let mod_perms = [
+            RBAC_PERM_COMMAND_ANNOUNCE,
+            RBAC_PERM_COMMAND_GMANNOUNCE,
+            RBAC_PERM_COMMAND_GMNOTIFY,
+            RBAC_PERM_COMMAND_NOTIFY,
+            RBAC_PERM_COMMAND_PINFO,
+            RBAC_PERM_COMMAND_MUTEHISTORY,
+            RBAC_PERM_COMMAND_SERVER_MOTD,
+        ];
+        for perm in mod_perms {
+            assert!(!player.has_permission_like_cpp(perm));
+            assert!(moderator.has_permission_like_cpp(perm));
+            assert!(gm.has_permission_like_cpp(perm));
+            assert!(admin.has_permission_like_cpp(perm));
+        }
+
+        let gm_perms = [
+            RBAC_PERM_COMMAND_LIST_CREATURE,
+            RBAC_PERM_COMMAND_LIST_ITEM,
+            RBAC_PERM_COMMAND_LIST_OBJECT,
+            RBAC_PERM_COMMAND_LIST_AURAS,
+            RBAC_PERM_COMMAND_BINDSIGHT,
+            RBAC_PERM_COMMAND_UNBINDSIGHT,
+            RBAC_PERM_COMMAND_POSSESS,
+            RBAC_PERM_COMMAND_UNPOSSESS,
+        ];
+        for perm in gm_perms {
+            assert!(!moderator.has_permission_like_cpp(perm));
+            assert!(gm.has_permission_like_cpp(perm));
+            assert!(admin.has_permission_like_cpp(perm));
+        }
+
+        let admin_perms = [
+            RBAC_PERM_COMMAND_RESET,
+            RBAC_PERM_COMMAND_RESET_LEVEL,
+            RBAC_PERM_COMMAND_RESET_SPELLS,
+            RBAC_PERM_COMMAND_RESET_STATS,
+            RBAC_PERM_COMMAND_RESET_TALENTS,
+            RBAC_PERM_COMMAND_RESET_ALL,
+            RBAC_PERM_COMMAND_SERVER_IDLERESTART,
+            RBAC_PERM_COMMAND_SERVER_IDLERESTART_CANCEL,
+            RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN,
+            RBAC_PERM_COMMAND_SERVER_IDLESHUTDOWN_CANCEL,
+            RBAC_PERM_COMMAND_SERVER_RESTART,
+            RBAC_PERM_COMMAND_SERVER_RESTART_CANCEL,
+            RBAC_PERM_COMMAND_SERVER_SET,
+            RBAC_PERM_COMMAND_SERVER_SET_MOTD,
+            RBAC_PERM_COMMAND_SERVER_SHUTDOWN,
+            RBAC_PERM_COMMAND_SERVER_SHUTDOWN_CANCEL,
+            RBAC_PERM_COMMAND_SERVER_SHUTDOWN_FORCE,
+            RBAC_PERM_COMMAND_SERVER_RESTART_FORCE,
+        ];
+        for perm in admin_perms {
+            assert!(!gm.has_permission_like_cpp(perm));
+            assert!(admin.has_permission_like_cpp(perm));
+        }
     }
 }

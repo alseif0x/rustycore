@@ -44,6 +44,7 @@ mod static_data_overlay;
 mod stored_item;
 mod vendor_trade;
 mod world;
+mod world_ops;
 
 pub use account_moderation::AccountModerationPersistencePortLikeCpp;
 pub use achievement_criteria::{
@@ -378,6 +379,10 @@ pub use stored_item::{
 };
 pub use vendor_trade::*;
 pub use world::*;
+pub use world_ops::{
+    AccountMuteHistoryRowLikeCpp, AccountPinfoRowLikeCpp, AutobroadcastRowLikeCpp,
+    WorldOpsPersistencePortLikeCpp,
+};
 pub use world::{
     AccessRequirementPersistenceRowLikeCpp, GraveyardZonePersistenceRowLikeCpp,
     SceneTemplatePersistenceRowLikeCpp, SpawnGroupTemplatePersistenceRowLikeCpp,
