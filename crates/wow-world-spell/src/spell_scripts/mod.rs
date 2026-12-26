@@ -21,6 +21,7 @@ mod executor_sync;
 mod executor_sync_auras;
 pub(crate) mod generic;
 pub mod hooks;
+pub(crate) mod item;
 pub(crate) mod pet;
 pub(crate) mod quest;
 pub mod registry;
@@ -221,3 +222,19 @@ mod generic_b_tests;
 #[cfg(test)]
 #[path = "../../unit_tests/spell_scripts/generic_c_tests.rs"]
 mod generic_c_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/item_a_tests.rs"]
+mod item_a_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/item_b_tests.rs"]
+mod item_b_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/item_c_tests.rs"]
+mod item_c_tests;
+
+#[cfg(test)]
+#[path = "../../unit_tests/spell_scripts/item_d_tests.rs"]
+mod item_d_tests;
