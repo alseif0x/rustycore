@@ -120,15 +120,50 @@ mod tests {
         let caster_b = ObjectGuid::create_player(1, 502);
 
         // Mortal Strike (-50% on 118) + +20% on 118 => 0.5 * 1.2 = 0.60
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1001, caster_a, 0, 1), 118, -50, 0);
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1002, caster_a, 1, 1), 118, 20, 0);
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1001, caster_a, 0, 1),
+            118,
+            -50,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1002, caster_a, 1, 1),
+            118,
+            20,
+            0,
+        );
         // HoT modifiers (259): -25% and +40% (must only apply when is_dot == true)
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1003, caster_a, 2, 1), 259, -25, 0);
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1004, caster_a, 3, 1), 259, 40, 0);
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1005, caster_a, 4, 1), 259, 10, 0);
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1003, caster_a, 2, 1),
+            259,
+            -25,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1004, caster_a, 3, 1),
+            259,
+            40,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1005, caster_a, 4, 1),
+            259,
+            10,
+            0,
+        );
         // Caster-specific modifier (504): +50% only for caster_a, +100% only for caster_b
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1006, caster_a, 5, 1), 504, 50, 0);
-        auras.register_applied_aura_effect_like_cpp(AppliedAuraRef::new(1007, caster_b, 6, 1), 504, 100, 0);
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1006, caster_a, 5, 1),
+            504,
+            50,
+            0,
+        );
+        auras.register_applied_aura_effect_like_cpp(
+            AppliedAuraRef::new(1007, caster_b, 6, 1),
+            504,
+            100,
+            0,
+        );
 
         // Direct heal from caster_a: 0.60 * 1.50 = 0.90 (259 ignored, caster_b's 504 ignored)
         let direct_a = auras.healing_taken_multiplier_for_type_like_cpp(false, Some(caster_a));
@@ -183,10 +218,22 @@ mod tests {
             0,
         );
 
-        assert_eq!(auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_a), 20.0);
-        assert_eq!(auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_b), 55.0);
-        assert_eq!(auras.total_aura_modifier_for_caster_like_cpp(501, caster_a), 25);
-        assert_eq!(auras.total_aura_modifier_for_caster_like_cpp(501, caster_b), 80);
+        assert_eq!(
+            auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_a),
+            20.0
+        );
+        assert_eq!(
+            auras.spell_crit_chance_taken_aura_bonus_like_cpp(caster_b),
+            55.0
+        );
+        assert_eq!(
+            auras.total_aura_modifier_for_caster_like_cpp(501, caster_a),
+            25
+        );
+        assert_eq!(
+            auras.total_aura_modifier_for_caster_like_cpp(501, caster_b),
+            80
+        );
         assert_eq!(
             auras.total_aura_modifier_for_caster_like_cpp(501, ObjectGuid::EMPTY),
             0

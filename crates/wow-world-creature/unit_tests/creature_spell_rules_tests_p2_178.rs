@@ -98,7 +98,12 @@ fn p2_178_creature_npc_mana_cost_scaler_and_gates_like_cpp() {
 
     // 1. Missing SpellLevelsStore fails closed.
     {
-        let spell = config.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+        let spell = config
+            .spell_store
+            .as_ref()
+            .unwrap()
+            .get(SPELL_ID as i32)
+            .unwrap();
         assert!(creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).is_err());
     }
 
@@ -115,7 +120,12 @@ fn p2_178_creature_npc_mana_cost_scaler_and_gates_like_cpp() {
         },
     ])));
     {
-        let spell = config.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+        let spell = config
+            .spell_store
+            .as_ref()
+            .unwrap()
+            .get(SPELL_ID as i32)
+            .unwrap();
         assert!(creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).is_err());
     }
 
@@ -128,7 +138,12 @@ fn p2_178_creature_npc_mana_cost_scaler_and_gates_like_cpp() {
     }
 
     // Scaling up: 100 * (2.5 / 1.0) = 250.
-    let spell = config.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell = config
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let up = creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).unwrap();
     assert_eq!(up[0].amount, 250);
 
@@ -144,10 +159,18 @@ fn p2_178_creature_npc_mana_cost_scaler_and_gates_like_cpp() {
 
     // Player-controlled creature skips NPC scaler -> 100 even at level 80.
     caster.unit_mut().set_level(80);
-    caster.unit_mut().subsystems_mut().control.controlled_by_player = true;
+    caster
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .controlled_by_player = true;
     let controlled = creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).unwrap();
     assert_eq!(controlled[0].amount, 100);
-    caster.unit_mut().subsystems_mut().control.controlled_by_player = false;
+    caster
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .controlled_by_player = false;
 
     // PowerCostPct != 0.0 skips NPC scaler (`G3D::fuzzyEq(power->PowerCostPct, 0.0f)`).
     let mut pct_mana = power_cost_row(PowerType::Mana as i8);
@@ -178,7 +201,8 @@ fn p2_178_creature_npc_mana_cost_scaler_and_gates_like_cpp() {
         .unwrap()
         .get((SPELL_ID + 1) as i32)
         .unwrap();
-    let pct_costs = creature_calc_spell_power_costs_like_cpp(&caster, spell_pct, 0, &cfg_pct).unwrap();
+    let pct_costs =
+        creature_calc_spell_power_costs_like_cpp(&caster, spell_pct, 0, &cfg_pct).unwrap();
     // 100 + 10% of 500 = 150 (NOT multiplied by 2.5).
     assert_eq!(pct_costs[0].amount, 150);
 
@@ -334,7 +358,12 @@ fn p2_178_creature_additional_power_cost_aura_63_and_dedup_like_cpp() {
 
     // 1. Active aura 63 without SpellClassOptionsStore fails closed.
     {
-        let spell = config.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+        let spell = config
+            .spell_store
+            .as_ref()
+            .unwrap()
+            .get(SPELL_ID as i32)
+            .unwrap();
         assert!(creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).is_err());
     }
 
@@ -415,7 +444,12 @@ fn p2_178_creature_additional_power_cost_aura_63_and_dedup_like_cpp() {
     // Base: (100 + 10 flat) * 1.50 = 165.
     // Optional: (20 + 30 match + 10 family0) = 60 -> NO flat 73! -> * 1.50 = 90.
     // Total with 500 mana: 165 + 90 = 255.
-    let spell = config.spell_store.as_ref().unwrap().get(SPELL_ID as i32).unwrap();
+    let spell = config
+        .spell_store
+        .as_ref()
+        .unwrap()
+        .get(SPELL_ID as i32)
+        .unwrap();
     let full = creature_calc_spell_power_costs_like_cpp(&caster, spell, 0, &config).unwrap();
     assert_eq!(full[0].amount, 255);
 

@@ -167,18 +167,18 @@ fn p2_171_creature_spell_target_restrictions_creature_type_shapeshift_ignore_and
             .subsystems_mut()
             .auras
             .add_self_cast_addon_aura_application_with_effects_slot_like_cpp(
-                71_999,
-                p_ign_guid,
-                1,
-                0x100,
-                &[wow_entities::CreatureAddonAuraEffectLikeCpp {
-                    aura_type:
-                        wow_data::spell::aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS,
-                    amount: 0,
-                    misc_value: 0,
-                    effect_index: 0,
-                }],
-            );
+            71_999,
+            p_ign_guid,
+            1,
+            0x100,
+            &[wow_entities::CreatureAddonAuraEffectLikeCpp {
+                aura_type:
+                    wow_data::spell::aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS,
+                amount: 0,
+                misc_value: 0,
+                effect_index: 0,
+            }],
+        );
     }
     let out_ignore = run_p2_164_spell_tick(&mut mgr_ignore, &config);
     assert_eq!(out_ignore.spell_effects_unrepresented, 0);

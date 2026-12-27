@@ -495,8 +495,7 @@ impl CreatureAggroConfigLikeCpp {
                 // `IsValidAssistTarget` / party / raid / critter are false, and
                 // `UNIT_PASSENGER` holds iff the target is riding on this caster.
                 let matched = (targets & TARGET_FLAG_UNIT_ENEMY != 0)
-                    || (targets & TARGET_FLAG_UNIT_PASSENGER != 0
-                        && target_is_passenger_of_caster);
+                    || (targets & TARGET_FLAG_UNIT_PASSENGER != 0 && target_is_passenger_of_caster);
                 if !matched {
                     return CreatureSpellTargetRestrictionDecisionLikeCpp::Rejected;
                 }

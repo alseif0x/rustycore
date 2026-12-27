@@ -418,7 +418,10 @@ mod control_update_tests {
         for on in [true, false] {
             let bytes = ControlUpdate { guid, on }.to_bytes();
             let mut pkt = WorldPacket::from_bytes(&bytes);
-            assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::ControlUpdate as u16);
+            assert_eq!(
+                pkt.read_uint16().unwrap(),
+                ServerOpcodes::ControlUpdate as u16
+            );
             assert_eq!(pkt.read_packed_guid().unwrap(), guid);
             assert_eq!(pkt.read_bit().unwrap(), on);
             assert_eq!(pkt.remaining(), 0);

@@ -17,8 +17,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Instant;
 
 use wow_constants::{AiReaction, PowerType, SpellCastResult};
-use wow_core::guid::HighGuid;
 use wow_core::ObjectGuid;
+use wow_core::guid::HighGuid;
 use wow_data::spell::spell_effect_types;
 use wow_entities::{
     AppliedAuraRef, AuraApplicationLikeCpp, AuraSubsystem, RepresentedAuraEffectAmountLikeCpp,
@@ -157,7 +157,11 @@ fn apply_pet_aura_to_unit_like_cpp(
             applications: 1,
             duration_ms: (duration_ms >= 0).then_some(duration_ms),
             remaining_ms: (duration_ms >= 0).then_some(duration_ms),
-            points: if has_nonzero_points { points } else { Vec::new() },
+            points: if has_nonzero_points {
+                points
+            } else {
+                Vec::new()
+            },
         }),
     })
 }
@@ -420,7 +424,8 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         _ => {}
                     }
                 }
-                let is_beneficial = damage_amt == 0 && (heal_amt > 0 || requested_target == pet_guid);
+                let is_beneficial =
+                    damage_amt == 0 && (heal_amt > 0 || requested_target == pet_guid);
 
                 let target_guid = if !requested_target.is_empty() {
                     requested_target
@@ -488,21 +493,19 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                                 )
                             })
                     } else if target_guid.is_player() {
-                        managed
-                            .map()
-                            .get_typed_player(target_guid)
-                            .map_or(0, |p| {
-                                unit_dots_by_caster_like_cpp(
-                                    &p.unit().subsystems().auras,
-                                    owner_guid,
-                                    spell_store,
-                                )
-                            })
+                        managed.map().get_typed_player(target_guid).map_or(0, |p| {
+                            unit_dots_by_caster_like_cpp(
+                                &p.unit().subsystems().auras,
+                                owner_guid,
+                                spell_store,
+                            )
+                        })
                     } else {
                         0
                     };
                     if victim_dots > 0 {
-                        let pct = 100_u64.saturating_add(30_u64.saturating_mul(u64::from(victim_dots)));
+                        let pct =
+                            100_u64.saturating_add(30_u64.saturating_mul(u64::from(victim_dots)));
                         damage_amt = (u64::from(damage_amt).saturating_mul(pct) / 100)
                             .min(u64::from(u32::MAX)) as u32;
                     }
@@ -550,7 +553,9 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                                 pet.creature_mut().unit_mut().world_mut().relocate(faced);
                             }
                             if damage_amt > 0 {
-                                pet.creature_mut().unit_mut().set_attacking(Some(target_guid));
+                                pet.creature_mut()
+                                    .unit_mut()
+                                    .set_attacking(Some(target_guid));
                             }
                         }
                         if let Some(ci) = pet
@@ -620,44 +625,46 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         }
                     }
                 } else if target_guid.is_creature() {
-                    let _ = managed.map_mut().with_creature_mut_like_cpp(target_guid, |target| {
-                        if !target.is_alive() {
-                            return;
-                        }
-                        if damage_amt > 0 {
-                            let cur = target.current_health();
-                            let next = cur.saturating_sub(u64::from(damage_amt));
-                            damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
-                            target.unit_mut().set_health(next);
-                            if next == 0 {
-                                target.combat_stop();
-                            } else {
-                                let combat = &mut target.unit_mut().subsystems_mut().combat;
-                                let _ = combat.set_in_combat_with(pet_guid, false, false);
-                                combat.add_threat(pet_guid, damage_applied as f32);
+                    let _ = managed
+                        .map_mut()
+                        .with_creature_mut_like_cpp(target_guid, |target| {
+                            if !target.is_alive() {
+                                return;
                             }
-                        }
-                        if heal_amt > 0 && target.is_alive() {
-                            let cur = target.current_health();
-                            let max_hp = target.max_health();
-                            let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
-                            heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
-                            target.unit_mut().set_health(next);
-                        }
-                        if !aura_effects.is_empty() && target.is_alive() {
-                            applied_aura = apply_pet_aura_to_unit_like_cpp(
-                                &mut target.unit_mut().subsystems_mut().auras,
-                                pet_guid,
-                                target_guid,
-                                spell_id as i32,
-                                map_difficulty_id,
-                                pet_level,
-                                aura_duration_ms,
-                                aura_is_positive,
-                                &aura_effects,
-                            );
-                        }
-                    });
+                            if damage_amt > 0 {
+                                let cur = target.current_health();
+                                let next = cur.saturating_sub(u64::from(damage_amt));
+                                damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
+                                target.unit_mut().set_health(next);
+                                if next == 0 {
+                                    target.combat_stop();
+                                } else {
+                                    let combat = &mut target.unit_mut().subsystems_mut().combat;
+                                    let _ = combat.set_in_combat_with(pet_guid, false, false);
+                                    combat.add_threat(pet_guid, damage_applied as f32);
+                                }
+                            }
+                            if heal_amt > 0 && target.is_alive() {
+                                let cur = target.current_health();
+                                let max_hp = target.max_health();
+                                let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
+                                heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
+                                target.unit_mut().set_health(next);
+                            }
+                            if !aura_effects.is_empty() && target.is_alive() {
+                                applied_aura = apply_pet_aura_to_unit_like_cpp(
+                                    &mut target.unit_mut().subsystems_mut().auras,
+                                    pet_guid,
+                                    target_guid,
+                                    spell_id as i32,
+                                    map_difficulty_id,
+                                    pet_level,
+                                    aura_duration_ms,
+                                    aura_is_positive,
+                                    &aura_effects,
+                                );
+                            }
+                        });
                 } else if target_guid.is_player()
                     && let Some(target) = managed.map_mut().get_typed_player_mut(target_guid)
                 {

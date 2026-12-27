@@ -312,7 +312,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_STORE_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleStoreGuildBankItem`).
     pub async fn handle_store_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(StoreGuildBankItem(req)) = StoreGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "StoreGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "StoreGuildBankItem parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -331,7 +334,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_SWAP_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleSwapItemWithGuildBankItem`).
     pub async fn handle_swap_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(SwapItemWithGuildBankItem(req)) = SwapItemWithGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "SwapItemWithGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "SwapItemWithGuildBankItem parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -350,7 +356,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_SWAP_GUILD_BANK_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
     pub async fn handle_swap_guild_bank_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(req) = SwapGuildBankItemWithGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "SwapGuildBankItemWithGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "SwapGuildBankItemWithGuildBankItem parse failed"
+            );
             return;
         };
         self.handle_live_guild_bank_vault_transfer_like_cpp(
@@ -367,7 +376,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_MOVE_GUILD_BANK_ITEM` (`GuildHandler.cpp:HandleMoveGuildBankItem`).
     pub async fn handle_move_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(req) = MoveGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "MoveGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "MoveGuildBankItem parse failed"
+            );
             return;
         };
         self.handle_live_guild_bank_vault_transfer_like_cpp(
@@ -384,7 +396,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_MERGE_ITEM_WITH_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
     pub async fn handle_merge_item_with_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(MergeItemWithGuildBankItem(req)) = MergeItemWithGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "MergeItemWithGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "MergeItemWithGuildBankItem parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -403,7 +418,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_SPLIT_ITEM_TO_GUILD_BANK` (`GuildHandler.cpp`).
     pub async fn handle_split_item_to_guild_bank(&mut self, mut pkt: WorldPacket) {
         let Ok(SplitItemToGuildBank(req)) = SplitItemToGuildBank::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "SplitItemToGuildBank parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "SplitItemToGuildBank parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -422,7 +440,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_MERGE_GUILD_BANK_ITEM_WITH_ITEM` (`GuildHandler.cpp`).
     pub async fn handle_merge_guild_bank_item_with_item(&mut self, mut pkt: WorldPacket) {
         let Ok(MergeGuildBankItemWithItem(req)) = MergeGuildBankItemWithItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "MergeGuildBankItemWithItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "MergeGuildBankItemWithItem parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -440,10 +461,12 @@ impl GuildBankHandlerCxLikeCpp<'_> {
 
     /// `CMSG_SPLIT_GUILD_BANK_ITEM_TO_INVENTORY` (`GuildHandler.cpp`).
     pub async fn handle_split_guild_bank_item_to_inventory(&mut self, mut pkt: WorldPacket) {
-        let Ok(SplitGuildBankItemToInventory(req)) =
-            SplitGuildBankItemToInventory::read(&mut pkt)
+        let Ok(SplitGuildBankItemToInventory(req)) = SplitGuildBankItemToInventory::read(&mut pkt)
         else {
-            warn!(account = self.hub.shared().core.account_id, "SplitGuildBankItemToInventory parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "SplitGuildBankItemToInventory parse failed"
+            );
             return;
         };
         let bag = req.container_slot.unwrap_or(INVENTORY_SLOT_BAG_0);
@@ -467,7 +490,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Ok(MergeGuildBankItemWithGuildBankItem(req)) =
             MergeGuildBankItemWithGuildBankItem::read(&mut pkt)
         else {
-            warn!(account = self.hub.shared().core.account_id, "MergeGuildBankItemWithGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "MergeGuildBankItemWithGuildBankItem parse failed"
+            );
             return;
         };
         self.handle_live_guild_bank_vault_transfer_like_cpp(
@@ -484,7 +510,10 @@ impl GuildBankHandlerCxLikeCpp<'_> {
     /// `CMSG_SPLIT_GUILD_BANK_ITEM` (`GuildHandler.cpp`).
     pub async fn handle_split_guild_bank_item(&mut self, mut pkt: WorldPacket) {
         let Ok(SplitGuildBankItem(req)) = SplitGuildBankItem::read(&mut pkt) else {
-            warn!(account = self.hub.shared().core.account_id, "SplitGuildBankItem parse failed");
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "SplitGuildBankItem parse failed"
+            );
             return;
         };
         self.handle_live_guild_bank_vault_transfer_like_cpp(
@@ -598,7 +627,10 @@ pub fn apply_and_broadcast_unlocked_guild_vault_tab_like_cpp(
     let Some(reg) = hub.core.directory.guild_registry.as_ref() else {
         return false;
     };
-    if reg.buy_bank_tab_like_cpp(player_guid, tab_id, now_unix).is_err() {
+    if reg
+        .buy_bank_tab_like_cpp(player_guid, tab_id, now_unix)
+        .is_err()
+    {
         return false;
     }
     let Some(guild) = reg.get_by_player(&player_guid) else {

@@ -27,7 +27,7 @@ use wow_data::maps_world::{LiquidTypeEntry, LiquidTypeStore};
 use wow_data::spell::{aura_types, spell_effect_types};
 use wow_data::{
     EffectiveCoreSpellDb2StoresLikeCpp, GraveyardStore, ServersideSpellStoreLikeCpp,
-    SpellCastTimesStore, SpellCategoriesStore, SpellCastingRequirementsStore, SpellCooldownsStore,
+    SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesStore, SpellCooldownsStore,
     SpellDurationEntry, SpellDurationStore, SpellEffectDb2Entry, SpellEffectDb2Store,
     SpellInterruptsEntry, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
     SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
@@ -198,7 +198,11 @@ fn db2_misc(id: u32, spell_id: i32, dur_idx: u16) -> SpellMiscEntry {
     }
 }
 
-fn build_spell_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellDurationStore>) {
+fn build_spell_stores() -> (
+    Arc<SpellStore>,
+    Arc<SpellMiscStore>,
+    Arc<SpellDurationStore>,
+) {
     use aura_types as at;
     use spell_effect_types as et;
 
@@ -219,12 +223,54 @@ fn build_spell_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellDurat
         db2_misc(6, SPELL_FIRE_WARD_SHIELD, 1),
     ];
     let db2_effects = vec![
-        db2_eff(1, SPELL_WATER_BREATHING, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_WATER_BREATHING as i16, 0, 0),
-        db2_eff(2, SPELL_MOD_WATER_BREATHING, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_MOD_WATER_BREATHING as i16, 50, 0),
-        db2_eff(3, SPELL_FORCE_BREATH_BAR, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_FORCE_BREATH_BAR as i16, 0, 0),
-        db2_eff(4, SPELL_UNDERWATER_CANCELLED_BUFF, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_DUMMY as i16, 0, 0),
-        db2_eff(5, SPELL_LIQUID_AURA, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_DUMMY as i16, 0, 0),
-        db2_eff(6, SPELL_FIRE_WARD_SHIELD, et::SPELL_EFFECT_APPLY_AURA, at::SPELL_AURA_SCHOOL_ABSORB as i16, 5_000, 0x04),
+        db2_eff(
+            1,
+            SPELL_WATER_BREATHING,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_WATER_BREATHING as i16,
+            0,
+            0,
+        ),
+        db2_eff(
+            2,
+            SPELL_MOD_WATER_BREATHING,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_MOD_WATER_BREATHING as i16,
+            50,
+            0,
+        ),
+        db2_eff(
+            3,
+            SPELL_FORCE_BREATH_BAR,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_FORCE_BREATH_BAR as i16,
+            0,
+            0,
+        ),
+        db2_eff(
+            4,
+            SPELL_UNDERWATER_CANCELLED_BUFF,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_DUMMY as i16,
+            0,
+            0,
+        ),
+        db2_eff(
+            5,
+            SPELL_LIQUID_AURA,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_DUMMY as i16,
+            0,
+            0,
+        ),
+        db2_eff(
+            6,
+            SPELL_FIRE_WARD_SHIELD,
+            et::SPELL_EFFECT_APPLY_AURA,
+            at::SPELL_AURA_SCHOOL_ABSORB as i16,
+            5_000,
+            0x04,
+        ),
     ];
     let interrupts = vec![SpellInterruptsEntry {
         id: 1,
@@ -276,7 +322,11 @@ fn build_spell_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellDurat
         duration_per_level: 0,
         max_duration: 60_000,
     }]));
-    (spell, Arc::new(SpellMiscStore::from_entries(misc_entries)), duration)
+    (
+        spell,
+        Arc::new(SpellMiscStore::from_entries(misc_entries)),
+        duration,
+    )
 }
 
 struct TempDataDir(PathBuf);
@@ -335,7 +385,10 @@ impl EnvHarness {
         let player_guid = ObjectGuid::create_player(1, 19_901);
         let player_pos = Position::new(0.0, 0.0, 40.0, 0.0);
         let canonical = shared_map_manager();
-        canonical.lock().unwrap().create_world_map(u32::from(map_id), 0);
+        canonical
+            .lock()
+            .unwrap()
+            .create_world_map(u32::from(map_id), 0);
 
         let mut player = Player::new(Some(1), false);
         let u = player.unit_mut();
@@ -350,7 +403,9 @@ impl EnvHarness {
         u.world_mut().object_mut().add_to_world();
         let handle = {
             let mut guard = canonical.lock().unwrap();
-            let handle = guard.install_detached_player_like_cpp(Box::new(player)).unwrap();
+            let handle = guard
+                .install_detached_player_like_cpp(Box::new(player))
+                .unwrap();
             guard
                 .attach_player_like_cpp(handle, MapKey::new(u32::from(map_id), 0), player_pos)
                 .unwrap();
@@ -470,8 +525,14 @@ impl EnvHarness {
         let loot = wow_world_loot::LootState::new_like_cpp();
         let quests = wow_world_quest::SessionQuestState::new();
         let hub = SessionHubHostLikeCpp::hub_mut(&mut self.session);
-        let mut cx =
-            player_aura_application_cx_like_cpp(hub, &mut spell_state, &mut inv, &loot, &quests, false);
+        let mut cx = player_aura_application_cx_like_cpp(
+            hub,
+            &mut spell_state,
+            &mut inv,
+            &loot,
+            &quests,
+            false,
+        );
         cx.apply_aura_with_effect_mask_like_cpp(spell_id, caster_guid, 60_000, 0x01, 1)
             .expect("apply aura");
     }
@@ -482,8 +543,14 @@ impl EnvHarness {
         let loot = wow_world_loot::LootState::new_like_cpp();
         let quests = wow_world_quest::SessionQuestState::new();
         let hub = SessionHubHostLikeCpp::hub_mut(&mut self.session);
-        let mut cx =
-            player_aura_application_cx_like_cpp(hub, &mut spell_state, &mut inv, &loot, &quests, false);
+        let mut cx = player_aura_application_cx_like_cpp(
+            hub,
+            &mut spell_state,
+            &mut inv,
+            &loot,
+            &quests,
+            false,
+        );
         cx.remove_aura_like_cpp(slot).expect("remove aura");
     }
 
@@ -520,7 +587,10 @@ impl EnvHarness {
 
 fn decode_start_mirror(raw: &[u8]) -> (i32, i32, i32, i32, i32, bool) {
     let mut pkt = WorldPacket::from_bytes(raw);
-    assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::StartMirrorTimer as u16);
+    assert_eq!(
+        pkt.read_uint16().unwrap(),
+        ServerOpcodes::StartMirrorTimer as u16
+    );
     let timer = pkt.read_int32().unwrap();
     let value = pkt.read_int32().unwrap();
     let max_value = pkt.read_int32().unwrap();
@@ -532,13 +602,19 @@ fn decode_start_mirror(raw: &[u8]) -> (i32, i32, i32, i32, i32, bool) {
 
 fn decode_stop_mirror(raw: &[u8]) -> i32 {
     let mut pkt = WorldPacket::from_bytes(raw);
-    assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::StopMirrorTimer as u16);
+    assert_eq!(
+        pkt.read_uint16().unwrap(),
+        ServerOpcodes::StopMirrorTimer as u16
+    );
     pkt.read_int32().unwrap()
 }
 
 fn decode_env_log(raw: &[u8]) -> (ObjectGuid, u8, i32, i32, i32) {
     let mut pkt = WorldPacket::from_bytes(raw);
-    assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::EnvironmentalDamageLog as u16);
+    assert_eq!(
+        pkt.read_uint16().unwrap(),
+        ServerOpcodes::EnvironmentalDamageLog as u16
+    );
     let victim = pkt.read_packed_guid().unwrap();
     let dmg_type = pkt.read_uint8().unwrap();
     let amount = pkt.read_int32().unwrap();
@@ -627,8 +703,16 @@ fn liquid_status_resolves_area_overrides_parent_fallback_outland_remap_and_depth
         terrain.liquid_status_like_cpp(0, 0.0, 0.0, 25.0, req, 2.03, Some(&areas), Some(&liquids));
     assert_eq!(status_above, Z_LIQUID_STATUS_ABOVE_WATER_LIKE_CPP);
 
-    let (outland_status, outland_data) =
-        terrain.liquid_status_like_cpp(530, 0.0, 0.0, 10.0, req, 2.03, Some(&areas), Some(&liquids));
+    let (outland_status, outland_data) = terrain.liquid_status_like_cpp(
+        530,
+        0.0,
+        0.0,
+        10.0,
+        req,
+        2.03,
+        Some(&areas),
+        Some(&liquids),
+    );
     assert_eq!(outland_status, Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP);
     assert_eq!(outland_data.expect("outland data").entry, 15);
 }
@@ -637,7 +721,14 @@ fn liquid_status_resolves_area_overrides_parent_fallback_outland_remap_and_depth
 async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
     let map_bytes = build_synthetic_map(12, 0.0, LIQUID_HEADER_TYPE_WATER_LIKE_CPP, 1, 30.0);
     let liquids = Arc::new(LiquidTypeStore::from_entries([liquid_entry(1, 0, 0)]));
-    let mut h = EnvHarness::new("breath", 0, &map_bytes, AreaTableStore::default(), liquids, 1_000);
+    let mut h = EnvHarness::new(
+        "breath",
+        0,
+        &map_bytes,
+        AreaTableStore::default(),
+        liquids,
+        1_000,
+    );
     let player_guid = h.session.player_guid().expect("guid");
 
     h.apply_aura(SPELL_UNDERWATER_CANCELLED_BUFF, player_guid);
@@ -657,7 +748,10 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
                 .any(|a| a.spell_id == SPELL_UNDERWATER_CANCELLED_BUFF)
         })
         .unwrap();
-    assert!(!buff_still_present, "UnderWater interrupt flag must strip buff on submerge");
+    assert!(
+        !buff_still_present,
+        "UnderWater interrupt flag must strip buff on submerge"
+    );
 
     h.tick(1_000).await;
     let pkts = h.drain_realm();
@@ -685,7 +779,8 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
     assert!(
         h.drain_realm()
             .iter()
-            .any(|(op, raw)| *op == ServerOpcodes::StopMirrorTimer as u16 && decode_stop_mirror(raw) == 1),
+            .any(|(op, raw)| *op == ServerOpcodes::StopMirrorTimer as u16
+                && decode_stop_mirror(raw) == 1),
         "fully regenerated breath must emit StopMirrorTimer(BREATH)"
     );
 
@@ -695,7 +790,8 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
     assert!(
         h.drain_realm()
             .iter()
-            .any(|(op, raw)| *op == ServerOpcodes::StartMirrorTimer as u16 && decode_start_mirror(raw).0 == 1),
+            .any(|(op, raw)| *op == ServerOpcodes::StartMirrorTimer as u16
+                && decode_start_mirror(raw).0 == 1),
         "FORCE_BREATH_BAR (164) must activate breath timer on dry land"
     );
 
@@ -705,7 +801,8 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
     assert!(
         h.drain_realm()
             .iter()
-            .any(|(op, raw)| *op == ServerOpcodes::StopMirrorTimer as u16 && decode_stop_mirror(raw) == 1),
+            .any(|(op, raw)| *op == ServerOpcodes::StopMirrorTimer as u16
+                && decode_stop_mirror(raw) == 1),
         "WATER_BREATHING (82) must emit StopMirrorTimer(BREATH)"
     );
 
@@ -718,7 +815,12 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
                 .auras
                 .runtime_applications_like_cpp()
                 .values()
-                .filter(|a| matches!(a.spell_id, SPELL_WATER_BREATHING | SPELL_MOD_WATER_BREATHING))
+                .filter(|a| {
+                    matches!(
+                        a.spell_id,
+                        SPELL_WATER_BREATHING | SPELL_MOD_WATER_BREATHING
+                    )
+                })
                 .map(|a| a.slot)
                 .collect()
         })
@@ -743,7 +845,11 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
         .expect("EnvironmentalDamageLog on drowning");
     assert_eq!(env_log.0, player_guid);
     assert_eq!(env_log.1, DAMAGE_DROWNING_LIKE_CPP);
-    assert!((200..=210).contains(&env_log.2), "20% of 1000 + [0..=10] jitter, got {}", env_log.2);
+    assert!(
+        (200..=210).contains(&env_log.2),
+        "20% of 1000 + [0..=10] jitter, got {}",
+        env_log.2
+    );
     assert_eq!(
         h.session.hub_ref().resolved_player_is_alive_like_cpp(),
         Some(false),
@@ -765,7 +871,9 @@ async fn breath_mirror_timer_auras_surfacing_and_lethal_drowning_criteria() {
     let breath_after = h
         .session
         .core()
-        .with_owned_player_like_cpp(|p| p.gameplay_state().mirror_timers.timers[MIRROR_TIMER_BREATH_LIKE_CPP])
+        .with_owned_player_like_cpp(|p| {
+            p.gameplay_state().mirror_timers.timers[MIRROR_TIMER_BREATH_LIKE_CPP]
+        })
         .unwrap();
     assert_eq!(breath_after, -1);
 }
@@ -829,7 +937,17 @@ async fn fatigue_ghost_repop_lava_fire_absorb_and_liquid_spell_aura_work_like_cp
         .find(|(op, _)| *op == ServerOpcodes::StartMirrorTimer as u16)
         .map(|(_, raw)| decode_start_mirror(&raw))
         .expect("fatigue StartMirrorTimer");
-    assert_eq!(fatigue_start, (MIRROR_TIMER_FATIGUE_LIKE_CPP as i32, 60_000, 60_000, -1, 0, false));
+    assert_eq!(
+        fatigue_start,
+        (
+            MIRROR_TIMER_FATIGUE_LIKE_CPP as i32,
+            60_000,
+            60_000,
+            -1,
+            0,
+            false
+        )
+    );
 
     h.session.core().with_owned_player_mut_like_cpp(|p| {
         p.resurrection_state_mut_like_cpp().death_timer_remaining_ms = 360_000;
@@ -875,12 +993,26 @@ async fn fatigue_ghost_repop_lava_fire_absorb_and_liquid_spell_aura_work_like_cp
         .map(|(_, raw)| decode_env_log(raw))
         .expect("lava EnvironmentalDamageLog");
     assert_eq!(lava_log.1, DAMAGE_LAVA_LIKE_CPP);
-    assert_eq!(lava_log.2, 0, "5000 FIRE shield must fully absorb ~200 lava tick");
-    assert!((200..=210).contains(&lava_log.4), "absorbed must record full lava tick, got {}", lava_log.4);
+    assert_eq!(
+        lava_log.2, 0,
+        "5000 FIRE shield must fully absorb ~200 lava tick"
+    );
+    assert!(
+        (200..=210).contains(&lava_log.4),
+        "absorbed must record full lava tick, got {}",
+        lava_log.4
+    );
 
     // 3) LiquidTypeEntry::SpellID applies on enter, suppresses default lava tick, and removes on exit.
     let spell_lava_map = build_synthetic_map(12, 0.0, LIQUID_HEADER_TYPE_MAGMA_LIKE_CPP, 4, 20.0);
-    let mut sl = EnvHarness::new("liq_spell", 0, &spell_lava_map, AreaTableStore::default(), liquids, 2_000);
+    let mut sl = EnvHarness::new(
+        "liq_spell",
+        0,
+        &spell_lava_map,
+        AreaTableStore::default(),
+        liquids,
+        2_000,
+    );
     let _ = sl.drain_realm();
     sl.move_z(19.0).await;
     let has_liq_aura = sl
@@ -895,7 +1027,10 @@ async fn fatigue_ghost_repop_lava_fire_absorb_and_liquid_spell_aura_work_like_cp
                 .any(|a| a.spell_id == SPELL_LIQUID_AURA)
         })
         .unwrap();
-    assert!(has_liq_aura, "entering liquid with SpellID must apply triggered liquid aura");
+    assert!(
+        has_liq_aura,
+        "entering liquid with SpellID must apply triggered liquid aura"
+    );
     let _ = sl.drain_realm();
     sl.tick(1_500).await;
     sl.tick(1_500).await;
@@ -919,5 +1054,8 @@ async fn fatigue_ghost_repop_lava_fire_absorb_and_liquid_spell_aura_work_like_cp
                 .any(|a| a.spell_id == SPELL_LIQUID_AURA)
         })
         .unwrap();
-    assert!(!still_has_liq_aura, "leaving liquid must remove _lastLiquid->SpellID aura");
+    assert!(
+        !still_has_liq_aura,
+        "leaving liquid must remove _lastLiquid->SpellID aura"
+    );
 }

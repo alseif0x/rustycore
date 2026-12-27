@@ -100,8 +100,9 @@ pub struct TransportAnimationCatalogLikeCpp {
     by_entry: HashMap<u32, TransportAnimationInfoLikeCpp>,
 }
 
-static GLOBAL_TRANSPORT_ANIM_STORE: OnceLock<RwLock<Option<Arc<TransportAnimationCatalogLikeCpp>>>> =
-    OnceLock::new();
+static GLOBAL_TRANSPORT_ANIM_STORE: OnceLock<
+    RwLock<Option<Arc<TransportAnimationCatalogLikeCpp>>>,
+> = OnceLock::new();
 
 fn global_slot() -> &'static RwLock<Option<Arc<TransportAnimationCatalogLikeCpp>>> {
     GLOBAL_TRANSPORT_ANIM_STORE.get_or_init(|| RwLock::new(None))
@@ -185,21 +186,33 @@ mod tests {
             [
                 TransportAnimationEntry {
                     id: 1,
-                    pos: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                    pos: Db2Position3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                    },
                     sequence_id: 0,
                     time_index: 0,
                     transport_id: 176080,
                 },
                 TransportAnimationEntry {
                     id: 2,
-                    pos: Db2Position3 { x: 0.0, y: 0.0, z: 10.0 },
+                    pos: Db2Position3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 10.0,
+                    },
                     sequence_id: 0,
                     time_index: 5_000,
                     transport_id: 176080,
                 },
                 TransportAnimationEntry {
                     id: 3,
-                    pos: Db2Position3 { x: 0.0, y: 0.0, z: 20.0 },
+                    pos: Db2Position3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 20.0,
+                    },
                     sequence_id: 0,
                     time_index: 10_000,
                     transport_id: 176080,
@@ -234,6 +247,9 @@ mod tests {
         assert_eq!(info.get_next_anim_node(12_000).unwrap().time_index, 0);
         // Rotations
         assert_eq!(info.get_prev_anim_rotation(5_000).unwrap().time_index, 0);
-        assert_eq!(info.get_next_anim_rotation(5_000).unwrap().time_index, 10_000);
+        assert_eq!(
+            info.get_next_anim_rotation(5_000).unwrap().time_index,
+            10_000
+        );
     }
 }

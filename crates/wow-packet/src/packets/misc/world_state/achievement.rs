@@ -429,7 +429,11 @@ mod tests {
             ServerOpcodes::GuildAchievementEarned as u16
         );
         assert_eq!(
-            u32::from_le_bytes(earned[earned.len() - 8..earned.len() - 4].try_into().unwrap()),
+            u32::from_le_bytes(
+                earned[earned.len() - 8..earned.len() - 4]
+                    .try_into()
+                    .unwrap()
+            ),
             5000
         );
         assert_eq!(
@@ -493,10 +497,7 @@ mod tests {
             i64::from_le_bytes(crit_upd[26..34].try_into().unwrap()),
             0x0000_0000_8000_0001
         );
-        assert_eq!(
-            u64::from_le_bytes(crit_upd[34..42].try_into().unwrap()),
-            99
-        );
+        assert_eq!(u64::from_le_bytes(crit_upd[34..42].try_into().unwrap()), 99);
         assert_eq!(
             i32::from_le_bytes(crit_upd[crit_upd.len() - 4..].try_into().unwrap()),
             2
@@ -534,10 +535,16 @@ mod tests {
         let untimed = CriteriaUpdate(progress).to_bytes();
         let timed = CriteriaUpdate::to_timed_bytes_like_cpp(progress, 1, 15);
         assert_eq!(timed.len(), untimed.len());
-        assert_eq!(CriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0), untimed);
+        assert_eq!(
+            CriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0),
+            untimed
+        );
         // Layout: 2B opcode + 4B id + 8B qty + 2B empty guid + 4B unused = offset 20 -> 4B flags, 4B date, 8B elapsed.
         assert_eq!(u32::from_le_bytes(timed[20..24].try_into().unwrap()), 1);
-        assert_eq!(u32::from_le_bytes(timed[24..28].try_into().unwrap()), 0x0102_0304);
+        assert_eq!(
+            u32::from_le_bytes(timed[24..28].try_into().unwrap()),
+            0x0102_0304
+        );
         assert_eq!(i64::from_le_bytes(timed[28..36].try_into().unwrap()), 15);
 
         let acct_untimed = AccountCriteriaUpdate(progress).to_bytes();
@@ -547,10 +554,22 @@ mod tests {
             ServerOpcodes::AccountCriteriaUpdate as u16
         );
         assert_eq!(acct_timed.len(), acct_untimed.len());
-        assert_eq!(AccountCriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0), acct_untimed);
-        assert_eq!(u32::from_le_bytes(acct_timed[20..24].try_into().unwrap()), 1);
-        assert_eq!(u32::from_le_bytes(acct_timed[24..28].try_into().unwrap()), 0x0102_0304);
-        assert_eq!(i64::from_le_bytes(acct_timed[28..36].try_into().unwrap()), 15);
+        assert_eq!(
+            AccountCriteriaUpdate::to_timed_bytes_like_cpp(progress, 0, 0),
+            acct_untimed
+        );
+        assert_eq!(
+            u32::from_le_bytes(acct_timed[20..24].try_into().unwrap()),
+            1
+        );
+        assert_eq!(
+            u32::from_le_bytes(acct_timed[24..28].try_into().unwrap()),
+            0x0102_0304
+        );
+        assert_eq!(
+            i64::from_le_bytes(acct_timed[28..36].try_into().unwrap()),
+            15
+        );
     }
 
     #[test]

@@ -177,7 +177,10 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                     count,
                 },
             );
-            debug!(spell_id, start_button, count, "SPELL_EFFECT_CAST_BUTTON queued");
+            debug!(
+                spell_id,
+                start_button, count, "SPELL_EFFECT_CAST_BUTTON queued"
+            );
         }
         effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE => {
             if target_guid.is_empty() || target_guid == player_guid {
@@ -204,7 +207,10 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                     target_guid,
                 },
             );
-            debug!(spell_id, trigger_spell, "SPELL_EFFECT_SUMMON_RAF_FRIEND queued");
+            debug!(
+                spell_id,
+                trigger_spell, "SPELL_EFFECT_SUMMON_RAF_FRIEND queued"
+            );
         }
         effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB => {
             let Some(tab_index) = unlock_guild_vault_tab_index_like_cpp(base_points) else {
@@ -214,7 +220,10 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                 player_guid,
                 SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index },
             );
-            debug!(spell_id, tab_index, "SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB queued");
+            debug!(
+                spell_id,
+                tab_index, "SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB queued"
+            );
         }
         effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE => {
             let choice_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -228,7 +237,10 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                     sender_guid: player_guid,
                 },
             );
-            debug!(spell_id, choice_id, "SPELL_EFFECT_LAUNCH_QUEST_CHOICE queued");
+            debug!(
+                spell_id,
+                choice_id, "SPELL_EFFECT_LAUNCH_QUEST_CHOICE queued"
+            );
         }
         effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM => {
             // C++ `Spell::EffectCreateHeirloomItem` (`SpellEffects.cpp:5444`): `m_misc.Raw.Data[0]`.
@@ -244,7 +256,10 @@ pub(super) fn dispatch_batch6_effect_like_cpp(
                 player_guid,
                 SpellBatch6SignalLikeCpp::CreateHeirloomItem { item_entry },
             );
-            debug!(spell_id, item_entry, "SPELL_EFFECT_CREATE_HEIRLOOM_ITEM queued");
+            debug!(
+                spell_id,
+                item_entry, "SPELL_EFFECT_CREATE_HEIRLOOM_ITEM queued"
+            );
         }
         x if super::wotlk_effects_batch7::is_batch7_effect_like_cpp(x) => {
             super::wotlk_effects_batch7::dispatch_batch7_effect_like_cpp(
@@ -289,21 +304,153 @@ mod tests {
         let player = ObjectGuid::create_player(1, 59_001);
         let friend = ObjectGuid::create_player(1, 59_002);
         // Self-target or invalid inputs are silently rejected.
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 0, 0, 48_955, player, player);
-        dispatch_batch6_effect_like_cpp(20_000, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, 0, 0, ObjectGuid::EMPTY, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 9, 0, 0, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 2, 4, 0, 0, 0, 0, player, player);
+        dispatch_batch6_effect_like_cpp(
+            48_955,
+            effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND,
+            0,
+            0,
+            0,
+            0,
+            0,
+            48_955,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            20_000,
+            effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            ObjectGuid::EMPTY,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            83_966,
+            effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_001,
+            effect_types::SPELL_EFFECT_CAST_BUTTON,
+            2,
+            4,
+            0,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
         assert!(take_spell_batch6_signals_like_cpp(player).is_empty());
 
         // Valid dispatches queue expected signals, preferring C++ `cast_misc_0` (222) and `effect_item_type` (66).
-        dispatch_batch6_effect_like_cpp(48_955, effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 0, 0, 48_956, friend, player);
-        dispatch_batch6_effect_like_cpp(83_966, effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 7, 0, 0, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_001, effect_types::SPELL_EFFECT_CAST_BUTTON, 0, 4, 2, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_002, effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM, 0, 999, 0, 0, 42_943, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_003, effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE, 0, 101, 0, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_004, effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM, 0, 0, 0, 0, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_005, effect_types::SPELL_EFFECT_RECHARGE_ITEM, 0, 888, 0, 12_345, 0, 0, player, player);
-        dispatch_batch6_effect_like_cpp(55_006, effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE, 0, 0, 0, 0, 0, 0, friend, player);
+        dispatch_batch6_effect_like_cpp(
+            48_955,
+            effect_types::SPELL_EFFECT_SUMMON_RAF_FRIEND,
+            0,
+            0,
+            0,
+            0,
+            0,
+            48_956,
+            friend,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            83_966,
+            effect_types::SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_001,
+            effect_types::SPELL_EFFECT_CAST_BUTTON,
+            0,
+            4,
+            2,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_002,
+            effect_types::SPELL_EFFECT_CREATE_HEIRLOOM_ITEM,
+            0,
+            999,
+            0,
+            0,
+            42_943,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_003,
+            effect_types::SPELL_EFFECT_LAUNCH_QUEST_CHOICE,
+            0,
+            101,
+            0,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_004,
+            effect_types::SPELL_EFFECT_CREATE_RANDOM_ITEM,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_005,
+            effect_types::SPELL_EFFECT_RECHARGE_ITEM,
+            0,
+            888,
+            0,
+            12_345,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch6_effect_like_cpp(
+            55_006,
+            effect_types::SPELL_EFFECT_SKIN_PLAYER_CORPSE,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            friend,
+            player,
+        );
 
         let drained = take_spell_batch6_signals_like_cpp(player);
         assert_eq!(drained.len(), 8);

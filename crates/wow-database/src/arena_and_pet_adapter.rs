@@ -10,28 +10,26 @@ use std::sync::Arc;
 
 use sqlx::Row;
 use wow_persistence::{
-    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
-    ArenaTeamPersistencePortLikeCpp, BattlegroundDataPersistencePortLikeCpp,
-    CharacterBgDataPersistRowLikeCpp, CharacterGlyphPersistRowLikeCpp,
-    CharacterPetPersistRowLikeCpp, GlyphAndPetTalentPersistencePortLikeCpp,
-    LoadedArenaSnapshotLikeCpp, PersistenceFutureLikeCpp, PetAuraPersistRowLikeCpp,
-    PetSpellPersistRowLikeCpp, PetStablePersistencePortLikeCpp,
+    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
+    ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp,
+    BattlegroundDataPersistencePortLikeCpp, CharacterBgDataPersistRowLikeCpp,
+    CharacterGlyphPersistRowLikeCpp, CharacterPetPersistRowLikeCpp,
+    GlyphAndPetTalentPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp, PersistenceFutureLikeCpp,
+    PetAuraPersistRowLikeCpp, PetSpellPersistRowLikeCpp, PetStablePersistencePortLikeCpp,
 };
 
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const LOAD_ARENA_TEAMS_SQL: &str =
-    "SELECT CAST(arenaTeamId AS UNSIGNED), name, CAST(captainGuid AS UNSIGNED), \
+const LOAD_ARENA_TEAMS_SQL: &str = "SELECT CAST(arenaTeamId AS UNSIGNED), name, CAST(captainGuid AS UNSIGNED), \
      CAST(type AS UNSIGNED), CAST(rating AS UNSIGNED), CAST(seasonGames AS UNSIGNED), \
      CAST(seasonWins AS UNSIGNED), CAST(weekGames AS UNSIGNED), CAST(weekWins AS UNSIGNED), \
      CAST(`rank` AS UNSIGNED), CAST(backgroundColor AS UNSIGNED), CAST(emblemStyle AS UNSIGNED), \
      CAST(emblemColor AS UNSIGNED), CAST(borderStyle AS UNSIGNED), CAST(borderColor AS UNSIGNED) \
      FROM arena_team ORDER BY arenaTeamId ASC";
 
-const LOAD_ARENA_TEAM_MEMBERS_SQL: &str =
-    "SELECT CAST(atm.arenaTeamId AS UNSIGNED), CAST(atm.guid AS UNSIGNED), \
+const LOAD_ARENA_TEAM_MEMBERS_SQL: &str = "SELECT CAST(atm.arenaTeamId AS UNSIGNED), CAST(atm.guid AS UNSIGNED), \
      CAST(atm.personalRating AS UNSIGNED), CAST(atm.weekGames AS UNSIGNED), \
      CAST(atm.weekWins AS UNSIGNED), CAST(atm.seasonGames AS UNSIGNED), \
      CAST(atm.seasonWins AS UNSIGNED), \
@@ -43,33 +41,28 @@ const LOAD_ARENA_TEAM_MEMBERS_SQL: &str =
        AND cas.slot = (CASE at.type WHEN 2 THEN 0 WHEN 3 THEN 1 ELSE 2 END) \
      ORDER BY atm.arenaTeamId ASC, atm.guid ASC";
 
-const LOAD_OWNER_PETS_SQL: &str =
-    "SELECT CAST(id AS UNSIGNED), CAST(entry AS UNSIGNED), CAST(modelid AS UNSIGNED), \
+const LOAD_OWNER_PETS_SQL: &str = "SELECT CAST(id AS UNSIGNED), CAST(entry AS UNSIGNED), CAST(modelid AS UNSIGNED), \
      CAST(level AS UNSIGNED), CAST(exp AS UNSIGNED), CAST(Reactstate AS UNSIGNED), \
      CAST(slot AS UNSIGNED), name, CAST(renamed AS UNSIGNED), CAST(curhealth AS UNSIGNED), \
      CAST(curmana AS UNSIGNED), COALESCE(abdata, ''), CAST(savetime AS UNSIGNED), \
      CAST(CreatedBySpell AS UNSIGNED), CAST(PetType AS UNSIGNED), CAST(specialization AS UNSIGNED) \
      FROM character_pet WHERE owner = ? ORDER BY slot ASC, id ASC";
 
-const LOAD_PET_SPELLS_SQL: &str =
-    "SELECT CAST(spell AS UNSIGNED), CAST(active AS UNSIGNED) \
+const LOAD_PET_SPELLS_SQL: &str = "SELECT CAST(spell AS UNSIGNED), CAST(active AS UNSIGNED) \
      FROM pet_spell WHERE guid = ? ORDER BY spell ASC";
 
-const LOAD_PET_AURAS_SQL: &str =
-    "SELECT casterGuid, CAST(spell AS UNSIGNED), CAST(effectMask AS UNSIGNED), \
+const LOAD_PET_AURAS_SQL: &str = "SELECT casterGuid, CAST(spell AS UNSIGNED), CAST(effectMask AS UNSIGNED), \
      CAST(recalculateMask AS UNSIGNED), CAST(difficulty AS UNSIGNED), CAST(stackCount AS UNSIGNED), \
      CAST(maxDuration AS SIGNED), CAST(remainTime AS SIGNED), CAST(remainCharges AS UNSIGNED) \
      FROM pet_aura WHERE guid = ?";
 
-const LOAD_PLAYER_BGDATA_SQL: &str =
-    "SELECT CAST(instanceId AS UNSIGNED), CAST(team AS UNSIGNED), \
+const LOAD_PLAYER_BGDATA_SQL: &str = "SELECT CAST(instanceId AS UNSIGNED), CAST(team AS UNSIGNED), \
      CAST(joinX AS DOUBLE), CAST(joinY AS DOUBLE), CAST(joinZ AS DOUBLE), CAST(joinO AS DOUBLE), \
      CAST(joinMapId AS UNSIGNED), CAST(taxiStart AS UNSIGNED), CAST(taxiEnd AS UNSIGNED), \
      CAST(mountSpell AS UNSIGNED), CAST(COALESCE(queueId, 0) AS UNSIGNED) \
      FROM character_battleground_data WHERE guid = ?";
 
-const LOAD_CHARACTER_GLYPHS_SQL: &str =
-    "SELECT CAST(talentGroup AS UNSIGNED), CAST(glyphSlot AS UNSIGNED), CAST(glyphId AS UNSIGNED) \
+const LOAD_CHARACTER_GLYPHS_SQL: &str = "SELECT CAST(talentGroup AS UNSIGNED), CAST(glyphSlot AS UNSIGNED), CAST(glyphId AS UNSIGNED) \
      FROM character_glyphs WHERE guid = ? ORDER BY talentGroup ASC, glyphSlot ASC";
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
@@ -486,7 +479,9 @@ impl PetStablePersistencePortLikeCpp for MariaDbPetStablePersistenceAdapterLikeC
         Box::pin(async move {
             // Exact C++ `Pet::DeleteFromDB` cascade (7 tables in one transaction).
             let stmts = vec![
-                stmt(CharStatements::DEL_CHAR_PET_BY_ID, |s| s.set_u32(0, pet_number)),
+                stmt(CharStatements::DEL_CHAR_PET_BY_ID, |s| {
+                    s.set_u32(0, pet_number)
+                }),
                 stmt(CharStatements::DEL_CHAR_PET_DECLINEDNAME, |s| {
                     s.set_u32(0, pet_number);
                 }),

@@ -174,13 +174,15 @@ pub(crate) fn apply_siege_vehicle_destructible_effect_on_map_like_cpp(
         }));
     }
     if state_changed && new_state == GameObjectDestructibleStateLikeCpp::Destroyed {
-        push_pending_destructible_gate_destroyed_like_cpp(PendingDestructibleGateDestroyedLikeCpp {
-            map_id,
-            instance_id,
-            go_guid: target_go_guid,
-            go_entry,
-            attacker_player_guid: owner_player_guid,
-        });
+        push_pending_destructible_gate_destroyed_like_cpp(
+            PendingDestructibleGateDestroyedLikeCpp {
+                map_id,
+                instance_id,
+                go_guid: target_go_guid,
+                go_entry,
+                attacker_player_guid: owner_player_guid,
+            },
+        );
     }
     true
 }

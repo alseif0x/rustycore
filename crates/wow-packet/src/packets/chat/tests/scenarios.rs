@@ -543,7 +543,10 @@ fn chat_pkt_to_bytes_with_achievement_sets_guild_and_achievement_id() {
         virtual_realm: 42,
     };
     let bytes = pkt.to_bytes_with_achievement_like_cpp(578, guild, account);
-    assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), ServerOpcodes::Chat as u16);
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        ServerOpcodes::Chat as u16
+    );
     let mut r = WorldPacket::from_bytes(&bytes[2..]);
     assert_eq!(r.read_uint8().unwrap(), ChatMsg::GuildAchievement as u8);
     assert_eq!(r.read_uint32().unwrap(), 0);

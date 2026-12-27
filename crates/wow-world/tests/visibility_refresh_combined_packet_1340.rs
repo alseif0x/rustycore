@@ -360,3 +360,40 @@ fn combined_visibility_refresh_negative_control_emits_zero_packets_when_nothing_
         "negative control: zero qualifying objects must emit zero UpdateObject packets"
     );
 }
+
+#[test]
+fn represented_unit_values_update_filters_spellclick_npc_flags_delta_like_cpp() {
+    let (session, _inst_rx, _go_guid, tank_guid) = build_borean_fixture();
+    let mut mask = wow_entities::UpdateMask::new(wow_entities::UNIT_DATA_BITS);
+    mask.set(113);
+    mask.set(114);
+    mask.set(115);
+    let mut values = wow_entities::UnitDataValues::default();
+    values.npc_flags = [
+        (UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32) | wow_constants::unit::NPCFlags1::GOSSIP.bits(),
+        0xA5A5_0001,
+    ];
+    let update = wow_entities::UnitValuesUpdate {
+        changed_object_type_mask: 1 << wow_entities::TYPEID_UNIT,
+        object_data: None,
+        unit_data: Some(wow_entities::UnitDataUpdate {
+            mask,
+            values,
+            aura_state: 0,
+            aura_state_per_caster: Vec::new(),
+        }),
+    };
+    let packet = wow_world_quest::unit_update_publication::represented_unit_values_update_to_update_object_like_cpp(
+        &session, tank_guid, 571, &update,
+    )
+    .expect("delta packet");
+    let wow_packet::packets::update::UpdateBlock::UnitValuesUpdate { data, .. } = &packet.blocks[0]
+    else {
+        panic!("unit values update block expected");
+    };
+    assert_eq!(
+        data.npc_flags[0],
+        wow_constants::unit::NPCFlags1::GOSSIP.bits()
+    );
+    assert_eq!(data.npc_flags[1], 0xA5A5_0001);
+}

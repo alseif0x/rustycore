@@ -315,10 +315,7 @@ impl WotlkFrozenToc5BossLikeCpp {
             ],
             FrozenToc5BossKindLikeCpp::LichKingEscapeHor => {
                 out.push(trig(SPELL_HOR_LK_REMORSELESS_WINTER_LIKE_CPP, SelfUnit));
-                vec![
-                    tm(1, 5_000, Some(5_000), 0xFF),
-                    tm(2, 10_000, None, 0xFF),
-                ]
+                vec![tm(1, 5_000, Some(5_000), 0xFF), tm(2, 10_000, None, 0xFF)]
             }
             FrozenToc5BossKindLikeCpp::GrandChampions => vec![
                 tm(1, 4_000, Some(10_000), 0xFF),

@@ -13,7 +13,9 @@
 //! - Halls of Reflection (`668`): Falric & Marwyn (`boss_falric.cpp`, `boss_marwyn.cpp`)
 
 use crate::boss_encounters::{BossEncounterActionLikeCpp, BossSpellTargetLikeCpp};
-use crate::instance_blueprints::{INSTANCE_MAP_THE_NEXUS_LIKE_CPP, INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP};
+use crate::instance_blueprints::{
+    INSTANCE_MAP_THE_NEXUS_LIKE_CPP, INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP,
+};
 use crate::instance_blueprints_more::{
     INSTANCE_MAP_AZJOL_NERUB_LIKE_CPP, INSTANCE_MAP_CULLING_OF_STRATHOLME_LIKE_CPP,
     INSTANCE_MAP_HALLS_OF_REFLECTION_LIKE_CPP, INSTANCE_MAP_UTGARDE_PINNACLE_LIKE_CPP,
@@ -398,7 +400,9 @@ impl WotlkDungeonBossEncounterLikeCpp {
         if !self.in_combat || self.defeated {
             return Vec::new();
         }
-        let phase_bit = 1u8.checked_shl(u32::from(self.phase.saturating_sub(1))).unwrap_or(0);
+        let phase_bit = 1u8
+            .checked_shl(u32::from(self.phase.saturating_sub(1)))
+            .unwrap_or(0);
         let mut fired = Vec::new();
         let mut i = 0;
         while i < self.timers.len() {

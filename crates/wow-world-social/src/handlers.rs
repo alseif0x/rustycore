@@ -134,11 +134,13 @@ impl<'a> InspectHandlerCxLikeCpp<'a> {
         let guild_data = self
             .publication
             .inspect_guild_summary_like_cpp(target_guid)
-            .map(|(guild_guid, num_guild_members, achievement_points)| InspectGuildData {
-                guild_guid,
-                num_guild_members,
-                achievement_points,
-            });
+            .map(
+                |(guild_guid, num_guild_members, achievement_points)| InspectGuildData {
+                    guild_guid,
+                    num_guild_members,
+                    achievement_points,
+                },
+            );
 
         let pvp_brackets = inspect_pvp_brackets_like_cpp(target_guid);
         let (lifetime_hk, _, _, today_hk, yesterday_hk, lifetime_max_rank, honor_level) =

@@ -27,7 +27,9 @@ use wow_packet::packets::misc::{
 };
 use wow_packet::packets::movement::MovementInfo;
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
-use wow_world::session::{SessionHandlerCatalogsLikeCpp, WorldSession, install_taxi_network_catalog};
+use wow_world::session::{
+    SessionHandlerCatalogsLikeCpp, WorldSession, install_taxi_network_catalog,
+};
 use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
 use wow_world_entities::{
     TAXI_STATUS_LEARNED_LIKE_CPP, TAXI_STATUS_UNLEARNED_LIKE_CPP,
@@ -210,7 +212,11 @@ fn build_fixture(initial_money: u64) -> TaxiFixture {
         let map = mgr.create_world_map(0, 0);
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(start_pos);
         player.unit_mut().world_mut().set_active(true);
@@ -225,10 +231,15 @@ fn build_fixture(initial_money: u64) -> TaxiFixture {
             .unwrap();
 
         let mut npc = Creature::new(false);
-        npc.unit_mut().world_mut().object_mut().create(flightmaster_guid);
+        npc.unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(flightmaster_guid);
         npc.unit_mut().world_mut().object_mut().set_entry(352);
         npc.unit_mut().world_mut().set_map(0, 0).unwrap();
-        npc.unit_mut().world_mut().relocate(Position::new(0.0, 0.0, 10.0, 0.0));
+        npc.unit_mut()
+            .world_mut()
+            .relocate(Position::new(0.0, 0.0, 10.0, 0.0));
         npc.unit_mut().world_mut().object_mut().add_to_world();
         npc.unit_mut().set_max_health(500);
         npc.unit_mut().set_health(500);
@@ -340,7 +351,12 @@ async fn taxi_discovery_status_and_show_taxi_nodes_flow() {
 
     // 3. Teach node 6 (Ironforge), leave node 7 (Menethil) unlearned, and open the taxi menu.
     SessionHubHostLikeCpp::core(&fx.session).with_owned_player_mut_like_cpp(|player| {
-        assert!(player.gameplay_state_mut().taxi.set_taximask_node_like_cpp(6));
+        assert!(
+            player
+                .gameplay_state_mut()
+                .taxi
+                .set_taximask_node_like_cpp(6)
+        );
     });
 
     let mut menu_pkt = WorldPacket::new_empty();
@@ -427,7 +443,9 @@ async fn activate_taxi_rejects_unvisited_insufficient_money_busy_and_invalid_ven
     // Stunned player -> ERR_TAXIPLAYERBUSY.
     SessionHubHostLikeCpp::core(&fx.session).with_owned_player_mut_like_cpp(|player| {
         player.set_money(500);
-        player.unit_mut().set_unit_flags_like_cpp(UnitFlags::STUNNED);
+        player
+            .unit_mut()
+            .set_unit_flags_like_cpp(UnitFlags::STUNNED);
     });
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&fx.flightmaster_guid);
@@ -462,8 +480,9 @@ async fn activate_taxi_multi_hop_flight_early_landing_and_spline_done_cleanup() 
 
     let sent = drain_packets(&fx.send_rx);
     assert!(
-        sent.iter().any(|(op, body)| *op == ServerOpcodes::ActivateTaxiReply as u16
-            && read_activate_taxi_reply(body) == ERR_TAXIOK_LIKE_CPP),
+        sent.iter()
+            .any(|(op, body)| *op == ServerOpcodes::ActivateTaxiReply as u16
+                && read_activate_taxi_reply(body) == ERR_TAXIOK_LIKE_CPP),
         "expected ActivateTaxiReply(ERR_TAXIOK)"
     );
     assert!(
@@ -482,7 +501,11 @@ async fn activate_taxi_multi_hop_flight_early_landing_and_spline_done_cleanup() 
         .with_owned_player_like_cpp(|player| {
             (
                 player.money(),
-                player.gameplay_state().taxi.destinations_like_cpp().to_vec(),
+                player
+                    .gameplay_state()
+                    .taxi
+                    .destinations_like_cpp()
+                    .to_vec(),
                 player.gameplay_state().taxi.active_spline_id_like_cpp(),
                 player.unit().unit_flags_like_cpp(),
                 player.unit().data().mount_display_id,
@@ -516,7 +539,11 @@ async fn activate_taxi_multi_hop_flight_early_landing_and_spline_done_cleanup() 
     let (route_after_early, spline_id_2) = SessionHubHostLikeCpp::core(&fx.session)
         .with_owned_player_like_cpp(|player| {
             (
-                player.gameplay_state().taxi.destinations_like_cpp().to_vec(),
+                player
+                    .gameplay_state()
+                    .taxi
+                    .destinations_like_cpp()
+                    .to_vec(),
                 player.gameplay_state().taxi.active_spline_id_like_cpp(),
             )
         })
@@ -541,9 +568,7 @@ async fn activate_taxi_multi_hop_flight_early_landing_and_spline_done_cleanup() 
         wow_world_core::session::movement_protocol::MoveSplineDoneTaxiActionLikeCpp::InProgressNoTeleport
     );
     assert_eq!(
-        fx.session
-            .hub_ref()
-            .resolved_is_in_taxi_flight_like_cpp(),
+        fx.session.hub_ref().resolved_is_in_taxi_flight_like_cpp(),
         Some(true)
     );
 
@@ -569,7 +594,11 @@ async fn activate_taxi_multi_hop_flight_early_landing_and_spline_done_cleanup() 
             .with_owned_player_like_cpp(|player| {
                 (
                     player.gameplay_state().taxi.is_in_flight_like_cpp(),
-                    player.gameplay_state().taxi.destinations_like_cpp().to_vec(),
+                    player
+                        .gameplay_state()
+                        .taxi
+                        .destinations_like_cpp()
+                        .to_vec(),
                     player.unit().unit_flags_like_cpp(),
                     player.unit().data().mount_display_id,
                     player.unit().world().position(),

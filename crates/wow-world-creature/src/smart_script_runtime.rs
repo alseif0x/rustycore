@@ -37,7 +37,10 @@ use crate::creature_text_runtime::{
 #[derive(Debug, Default)]
 pub struct CreatureSmartScriptRuntimeStateLikeCpp {
     runtimes: HashMap<(u16, u32, ObjectGuid), SmartScriptRuntime>,
-    follows: HashMap<(u16, u32, ObjectGuid), crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp>,
+    follows: HashMap<
+        (u16, u32, ObjectGuid),
+        crate::smart_script_follow_and_scenes::SmartFollowStateLikeCpp,
+    >,
     personal_clones: HashMap<(u16, u32, ObjectGuid), (ObjectGuid, ObjectGuid)>,
 }
 
@@ -124,8 +127,10 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
         original_guid: ObjectGuid,
         owner_guid: ObjectGuid,
     ) {
-        self.personal_clones
-            .insert((map_id, instance_id, clone_guid), (original_guid, owner_guid));
+        self.personal_clones.insert(
+            (map_id, instance_id, clone_guid),
+            (original_guid, owner_guid),
+        );
     }
 
     pub(crate) fn remove_personal_clone(
@@ -145,10 +150,7 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
     pub(crate) fn personal_clone_entries(
         &self,
     ) -> Vec<((u16, u32, ObjectGuid), (ObjectGuid, ObjectGuid))> {
-        self.personal_clones
-            .iter()
-            .map(|(&k, &v)| (k, v))
-            .collect()
+        self.personal_clones.iter().map(|(&k, &v)| (k, v)).collect()
     }
 
     pub(crate) fn start_clone_timed_action_list_like_cpp(
@@ -187,8 +189,7 @@ impl CreatureSmartScriptRuntimeStateLikeCpp {
     }
 
     fn seed_for(guid: ObjectGuid, entry: u32, spawn_id: u64) -> u64 {
-        (guid.counter() as u64)
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        (guid.counter() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (u64::from(entry) << 17)
             ^ spawn_id
     }
@@ -503,7 +504,9 @@ pub(crate) fn apply_smart_action_to_creature(
                 &action,
             ) =>
         {
-            summary.deferred_actions.push((map_id, instance_id, guid, action));
+            summary
+                .deferred_actions
+                .push((map_id, instance_id, guid, action));
         }
         SmartActionOutput::Cast {
             spell_id,
@@ -527,7 +530,14 @@ pub(crate) fn apply_smart_action_to_creature(
         other => {
             if let Some(remaining) =
                 crate::smart_script_actions::apply_extended_creature_smart_action_like_cpp(
-                    creature, map_id, instance_id, guid, other, catalogs, recipients, deliveries,
+                    creature,
+                    map_id,
+                    instance_id,
+                    guid,
+                    other,
+                    catalogs,
+                    recipients,
+                    deliveries,
                     summary,
                 )
             {
@@ -579,15 +589,29 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             let _ = map.map_mut().with_creature_mut_like_cpp(guid, |creature| {
                 let entry = creature.entry();
                 let spawn_id = creature.spawn_id();
-                if let Some((rt, _)) = state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store) {
+                if let Some((rt, _)) =
+                    state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                {
                     let ctx = build_event_context(creature, None, 0, 0, diff_id);
                     let mut actions = rt.on_initialize(Some(store), &ctx);
-                    actions.extend(rt.process_events_for(SmartEventType::Respawn, &ctx, Some(store)));
+                    actions.extend(rt.process_events_for(
+                        SmartEventType::Respawn,
+                        &ctx,
+                        Some(store),
+                    ));
                     summary.events_processed += 1;
                     for action in actions {
                         apply_smart_action_to_creature(
-                            creature, map_id, instance_id, guid, action, catalogs, &recipients,
-                            creature_names, &mut deliveries, &mut summary,
+                            creature,
+                            map_id,
+                            instance_id,
+                            guid,
+                            action,
+                            catalogs,
+                            &recipients,
+                            creature_names,
+                            &mut deliveries,
+                            &mut summary,
                         );
                     }
                 }
@@ -611,25 +635,44 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                         spawn_id,
                         store,
                     ) {
-                        let ctx = build_event_context(creature, Some(cmd.victim_guid), 0, 0, diff_id);
+                        let ctx =
+                            build_event_context(creature, Some(cmd.victim_guid), 0, 0, diff_id);
                         let mut actions = if newly_created {
                             rt.on_initialize(Some(store), &ctx)
                         } else {
                             Vec::new()
                         };
                         rt.set_in_combat(true);
-                        actions.extend(rt.process_events_for(SmartEventType::Aggro, &ctx, Some(store)));
+                        actions.extend(rt.process_events_for(
+                            SmartEventType::Aggro,
+                            &ctx,
+                            Some(store),
+                        ));
                         summary.events_processed += 1;
                         for action in actions {
                             apply_smart_action_to_creature(
-                                creature, cmd.map_id, cmd.instance_id, cmd.attacker_guid, action,
-                                catalogs, &recipients, creature_names, &mut deliveries, &mut summary,
+                                creature,
+                                cmd.map_id,
+                                cmd.instance_id,
+                                cmd.attacker_guid,
+                                action,
+                                catalogs,
+                                &recipients,
+                                creature_names,
+                                &mut deliveries,
+                                &mut summary,
                             );
                         }
                     }
-                    if let Some(follow) = state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid) {
+                    if let Some(follow) =
+                        state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid)
+                    {
                         follow.reset_for_evade_like_cpp();
-                        creature.unit_mut().subsystems_mut().motion.move_follow(follow.target_guid, None);
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .motion
+                            .move_follow(follow.target_guid, None);
                     }
                 });
         }
@@ -659,14 +702,29 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                             ts.summoner_guid,
                         ));
                     }
-                    if let Some((rt, _)) = state.ensure_runtime((cmd.map_id, cmd.instance_id, guid), entry, spawn_id, store) {
-                        let ctx = build_event_context(creature, Some(cmd.attacker_guid), 0, 0, diff_id);
-                        let actions = rt.process_events_for(SmartEventType::Death, &ctx, Some(store));
+                    if let Some((rt, _)) = state.ensure_runtime(
+                        (cmd.map_id, cmd.instance_id, guid),
+                        entry,
+                        spawn_id,
+                        store,
+                    ) {
+                        let ctx =
+                            build_event_context(creature, Some(cmd.attacker_guid), 0, 0, diff_id);
+                        let actions =
+                            rt.process_events_for(SmartEventType::Death, &ctx, Some(store));
                         summary.events_processed += 1;
                         for action in actions {
                             apply_smart_action_to_creature(
-                                creature, cmd.map_id, cmd.instance_id, guid, action, catalogs,
-                                &recipients, creature_names, &mut deliveries, &mut summary,
+                                creature,
+                                cmd.map_id,
+                                cmd.instance_id,
+                                guid,
+                                action,
+                                catalogs,
+                                &recipients,
+                                creature_names,
+                                &mut deliveries,
+                                &mut summary,
                             );
                         }
                     }
@@ -681,41 +739,51 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     .map(|s| s.damage)
                     .fold(0u32, u32::saturating_add);
                 if total_damage > 0 {
-                    let _ = map.map_mut().with_creature_mut_like_cpp(victim_guid, |creature| {
-                        let entry = creature.entry();
-                        let spawn_id = creature.spawn_id();
-                        if let Some((rt, newly_created)) = state.ensure_runtime(
-                            (cmd.map_id, cmd.instance_id, victim_guid),
-                            entry,
-                            spawn_id,
-                            store,
-                        ) {
-                            let ctx = build_event_context(
-                                creature,
-                                Some(cmd.attacker_guid),
-                                total_damage,
-                                0,
-                                diff_id,
-                            );
-                            let mut actions = if newly_created {
-                                rt.on_initialize(Some(store), &ctx)
-                            } else {
-                                Vec::new()
-                            };
-                            actions.extend(rt.process_events_for(
-                                SmartEventType::Damaged,
-                                &ctx,
-                                Some(store),
-                            ));
-                            summary.events_processed += 1;
-                            for action in actions {
-                                apply_smart_action_to_creature(
-                                    creature, cmd.map_id, cmd.instance_id, victim_guid, action,
-                                    catalogs, &recipients, creature_names, &mut deliveries, &mut summary,
+                    let _ = map
+                        .map_mut()
+                        .with_creature_mut_like_cpp(victim_guid, |creature| {
+                            let entry = creature.entry();
+                            let spawn_id = creature.spawn_id();
+                            if let Some((rt, newly_created)) = state.ensure_runtime(
+                                (cmd.map_id, cmd.instance_id, victim_guid),
+                                entry,
+                                spawn_id,
+                                store,
+                            ) {
+                                let ctx = build_event_context(
+                                    creature,
+                                    Some(cmd.attacker_guid),
+                                    total_damage,
+                                    0,
+                                    diff_id,
                                 );
+                                let mut actions = if newly_created {
+                                    rt.on_initialize(Some(store), &ctx)
+                                } else {
+                                    Vec::new()
+                                };
+                                actions.extend(rt.process_events_for(
+                                    SmartEventType::Damaged,
+                                    &ctx,
+                                    Some(store),
+                                ));
+                                summary.events_processed += 1;
+                                for action in actions {
+                                    apply_smart_action_to_creature(
+                                        creature,
+                                        cmd.map_id,
+                                        cmd.instance_id,
+                                        victim_guid,
+                                        action,
+                                        catalogs,
+                                        &recipients,
+                                        creature_names,
+                                        &mut deliveries,
+                                        &mut summary,
+                                    );
+                                }
                             }
-                        }
-                    });
+                        });
                 }
             }
         }
@@ -727,10 +795,17 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             || !phases.spell.spell_lifecycle_events.is_empty()
         {
             crate::smart_script_combat::dispatch_tick_combat_smart_events_like_cpp(
-                &mut map_guard, &mut state, &phases.melee.damaged_targets,
-                &phases.melee.creature_kills, &phases.spell.spell_hit_targets,
-                &phases.spell.spell_lifecycle_events, catalogs, &recipients, creature_names,
-                &mut deliveries, &mut summary,
+                &mut map_guard,
+                &mut state,
+                &phases.melee.damaged_targets,
+                &phases.melee.creature_kills,
+                &phases.spell.spell_hit_targets,
+                &phases.spell.spell_lifecycle_events,
+                catalogs,
+                &recipients,
+                creature_names,
+                &mut deliveries,
+                &mut summary,
             );
         }
 
@@ -752,14 +827,24 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 {
                     dead_temp_summons.push((map_id, instance_id, guid, entry, ts.summoner_guid));
                 }
-                if let Some((rt, _)) = state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store) {
+                if let Some((rt, _)) =
+                    state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
+                {
                     let ctx = build_event_context(creature, None, 0, 0, diff_id);
                     let actions = rt.process_events_for(SmartEventType::Death, &ctx, Some(store));
                     summary.events_processed += 1;
                     for action in actions {
                         apply_smart_action_to_creature(
-                            creature, map_id, instance_id, guid, action, catalogs, &recipients,
-                            creature_names, &mut deliveries, &mut summary,
+                            creature,
+                            map_id,
+                            instance_id,
+                            guid,
+                            action,
+                            catalogs,
+                            &recipients,
+                            creature_names,
+                            &mut deliveries,
+                            &mut summary,
                         );
                     }
                 }
@@ -777,41 +862,64 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                 continue;
             };
             let diff_id = map.difficulty() as u32;
-            let _ = map.map_mut().with_creature_mut_like_cpp(summoner_guid, |summoner| {
-                if !summoner.is_alive() {
-                    return;
-                }
-                let entry = summoner.entry();
-                let spawn_id = summoner.spawn_id();
-                if let Some((rt, newly_created)) =
-                    state.ensure_runtime((map_id, instance_id, summoner_guid), entry, spawn_id, store)
-                {
-                    let ctx = build_event_context(summoner, Some(summon_guid), summon_entry, 0, diff_id);
-                    let mut actions = if newly_created {
-                        rt.on_initialize(Some(store), &ctx)
-                    } else {
-                        Vec::new()
-                    };
-                    actions.extend(rt.process_events_for(
-                        SmartEventType::SummonedUnitDies,
-                        &ctx,
-                        Some(store),
-                    ));
-                    summary.events_processed += 1;
-                    for action in actions {
-                        apply_smart_action_to_creature(
-                            summoner, map_id, instance_id, summoner_guid, action, catalogs,
-                            &recipients, creature_names, &mut deliveries, &mut summary,
-                        );
+            let _ = map
+                .map_mut()
+                .with_creature_mut_like_cpp(summoner_guid, |summoner| {
+                    if !summoner.is_alive() {
+                        return;
                     }
-                }
-            });
+                    let entry = summoner.entry();
+                    let spawn_id = summoner.spawn_id();
+                    if let Some((rt, newly_created)) = state.ensure_runtime(
+                        (map_id, instance_id, summoner_guid),
+                        entry,
+                        spawn_id,
+                        store,
+                    ) {
+                        let ctx = build_event_context(
+                            summoner,
+                            Some(summon_guid),
+                            summon_entry,
+                            0,
+                            diff_id,
+                        );
+                        let mut actions = if newly_created {
+                            rt.on_initialize(Some(store), &ctx)
+                        } else {
+                            Vec::new()
+                        };
+                        actions.extend(rt.process_events_for(
+                            SmartEventType::SummonedUnitDies,
+                            &ctx,
+                            Some(store),
+                        ));
+                        summary.events_processed += 1;
+                        for action in actions {
+                            apply_smart_action_to_creature(
+                                summoner,
+                                map_id,
+                                instance_id,
+                                summoner_guid,
+                                action,
+                                catalogs,
+                                &recipients,
+                                creature_names,
+                                &mut deliveries,
+                                &mut summary,
+                            );
+                        }
+                    }
+                });
         }
 
         // 4c. Decayed corpses (`SMART_EVENT_CORPSE_REMOVED = 36`, `SMART_EVENT_ON_DESPAWN = 86`).
         if !phases.lifecycle.corpses_removed_like_cpp.is_empty() {
             crate::smart_script_combat::dispatch_corpses_removed_smart_ai_like_cpp(
-                &map_guard, &mut state, &phases.lifecycle.corpses_removed_like_cpp, catalogs, &mut summary,
+                &map_guard,
+                &mut state,
+                &phases.lifecycle.corpses_removed_like_cpp,
+                catalogs,
+                &mut summary,
             );
         }
 
@@ -831,29 +939,52 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
                     let entry = creature.entry();
                     let spawn_id = creature.spawn_id();
                     if let Some((rt, _)) = state.ensure_runtime(key, entry, spawn_id, store) {
-                        let ctx = build_event_context(creature, Some(cmd.victim_guid), 0, 0, diff_id);
-                        let mut actions = rt.process_events_for(SmartEventType::Evade, &ctx, Some(store));
+                        let ctx =
+                            build_event_context(creature, Some(cmd.victim_guid), 0, 0, diff_id);
+                        let mut actions =
+                            rt.process_events_for(SmartEventType::Evade, &ctx, Some(store));
                         rt.set_in_combat(false);
                         actions.extend(rt.on_reset(Some(store), &ctx));
                         summary.events_processed += 1;
                         for action in actions {
                             apply_smart_action_to_creature(
-                                creature, cmd.map_id, cmd.instance_id, cmd.attacker_guid, action,
-                                catalogs, &recipients, creature_names, &mut deliveries, &mut summary,
+                                creature,
+                                cmd.map_id,
+                                cmd.instance_id,
+                                cmd.attacker_guid,
+                                action,
+                                catalogs,
+                                &recipients,
+                                creature_names,
+                                &mut deliveries,
+                                &mut summary,
                             );
                         }
                     }
-                    if let Some(follow) = state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid) {
+                    if let Some(follow) =
+                        state.follow_mut(cmd.map_id, cmd.instance_id, cmd.attacker_guid)
+                    {
                         follow.reset_for_evade_like_cpp();
-                        creature.unit_mut().subsystems_mut().motion.move_follow(follow.target_guid, None);
+                        creature
+                            .unit_mut()
+                            .subsystems_mut()
+                            .motion
+                            .move_follow(follow.target_guid, None);
                     }
                 });
         }
 
         // 5b. Home arrivals (`SMART_EVENT_REACHED_HOME = 21`).
         crate::smart_script_combat::dispatch_reached_home_smart_ai_like_cpp(
-            &mut map_guard, &mut state, &phases.admitted_creatures, &dead_keys, catalogs,
-            &recipients, creature_names, &mut deliveries, &mut summary,
+            &mut map_guard,
+            &mut state,
+            &phases.admitted_creatures,
+            &dead_keys,
+            catalogs,
+            &recipients,
+            creature_names,
+            &mut deliveries,
+            &mut summary,
         );
 
         // 6. Per-tick `OnUpdate(diff_ms)` for every admitted alive creature with scripts.
@@ -928,7 +1059,12 @@ pub fn run_admitted_creature_smart_scripts_like_cpp(
             for req in &summary.pending_spawn_group_actions.clone() {
                 if let Some(map_entry) =
                     map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
-                    && hook(map_entry.map_mut(), req.group_id, req.spawn, req.spawn_flags)
+                    && hook(
+                        map_entry.map_mut(),
+                        req.group_id,
+                        req.spawn,
+                        req.spawn_flags,
+                    )
                 {
                     summary.state_mutations += 1;
                     summary.mark_visibility_dirty_like_cpp(req.map_id, req.instance_id);

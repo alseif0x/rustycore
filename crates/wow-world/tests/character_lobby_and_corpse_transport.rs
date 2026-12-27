@@ -23,8 +23,8 @@ use wow_core::{ObjectGuid, Position};
 use wow_data::character_progression::ChrRacesStore;
 use wow_entities::{Corpse, CorpseType, Player, PlayerGroupState};
 use wow_map::{MapKey, MapManager};
-use wow_packet::packets::character_lobby::CharacterUndeleteResult;
 use wow_packet::WorldPacket;
+use wow_packet::packets::character_lobby::CharacterUndeleteResult;
 use wow_persistence::{
     CharacterAdministrationLoadOutcomeLikeCpp as AdminLoad,
     CharacterAdministrationMutationOutcomeLikeCpp as AdminMut,
@@ -202,10 +202,12 @@ impl CharacterAdministrationPersistencePortLikeCpp for LobbyAdminPortFixture {
         battlenet_account_id: u32,
         name: &str,
     ) -> PersistenceFutureLikeCpp<'_, AdminMut> {
-        self.restored
-            .lock()
-            .unwrap()
-            .push((guid, account_id, battlenet_account_id, name.to_owned()));
+        self.restored.lock().unwrap().push((
+            guid,
+            account_id,
+            battlenet_account_id,
+            name.to_owned(),
+        ));
         Box::pin(async { AdminMut::Applied })
     }
 }
@@ -337,7 +339,10 @@ async fn lobby_services_wire_namegen_reorder_deleted_enum_and_undelete_flow() {
     .await;
     let ops = drain_opcodes(&srx);
     assert_eq!(ops.len(), 1);
-    assert_eq!(ops[0].0, ServerOpcodes::GenerateRandomCharacterNameResult as u16);
+    assert_eq!(
+        ops[0].0,
+        ServerOpcodes::GenerateRandomCharacterNameResult as u16
+    );
     let mut r = WorldPacket::from_bytes(&ops[0].1[2..]);
     assert!(r.read_bit().unwrap());
     let len = r.read_bits(6).unwrap() as usize;
@@ -350,7 +355,10 @@ async fn lobby_services_wire_namegen_reorder_deleted_enum_and_undelete_flow() {
         make_rand(99, 0),
     )
     .await;
-    assert!(drain_opcodes(&srx).is_empty(), "invalid race must not reply");
+    assert!(
+        drain_opcodes(&srx).is_empty(),
+        "invalid race must not reply"
+    );
 
     // 2. ReorderCharacters persists slot changes via CharacterAdministrationPersistencePortLikeCpp.
     let mut reorder_pkt = WorldPacket::new_empty();
@@ -579,7 +587,9 @@ async fn query_corpse_transport_enforces_raid_and_returns_corpse_transport_offse
         let mut corpse = Corpse::new(CorpseType::ResurrectablePve);
         corpse.world_mut().object_mut().create(corpse_guid);
         corpse.world_mut().set_map(0, 0).unwrap();
-        corpse.world_mut().relocate(Position::new(10.0, 20.0, 5.0, 0.0));
+        corpse
+            .world_mut()
+            .relocate(Position::new(10.0, 20.0, 5.0, 0.0));
         corpse.set_owner_guid(owner_guid);
         corpse.set_transport_guid(transport_guid);
         corpse.set_transport_offset(expected_offset);

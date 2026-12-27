@@ -184,9 +184,12 @@ pub fn dispatch_quest_smart_ai_like_cpp(
                     actions.extend(quest_actions);
                     for action in actions {
                         summary.actions_executed += 1;
-                        summary
-                            .deferred_actions
-                            .push((map_id, instance_id, quest_giver_guid, action));
+                        summary.deferred_actions.push((
+                            map_id,
+                            instance_id,
+                            quest_giver_guid,
+                            action,
+                        ));
                     }
                 }
             }

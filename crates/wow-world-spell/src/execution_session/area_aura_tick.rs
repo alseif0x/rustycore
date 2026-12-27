@@ -105,17 +105,12 @@ pub(super) fn reconcile_area_spell_targets_and_auras_like_cpp<H: SpellExecutionH
         if mask == 0 {
             return;
         }
-        let attrs = store.misc_attributes_for_difficulty_like_cpp(
-            spell_id,
-            difficulty_id,
-            difficulties,
-        );
-        let ignore_los = attrs.is_some_and(|a| a[2] & attributes::SPELL_ATTR2_IGNORE_LINE_OF_SIGHT != 0);
-        let player_flags = crate::aura_session::single_effect_player_aura_flags_like_cpp(
-            spell_info,
-            attrs,
-            false,
-        );
+        let attrs =
+            store.misc_attributes_for_difficulty_like_cpp(spell_id, difficulty_id, difficulties);
+        let ignore_los =
+            attrs.is_some_and(|a| a[2] & attributes::SPELL_ATTR2_IGNORE_LINE_OF_SIGHT != 0);
+        let player_flags =
+            crate::aura_session::single_effect_player_aura_flags_like_cpp(spell_info, attrs, false);
         let group_members = host.resolved_group_guid_like_cpp().and_then(|gg| {
             hub.core
                 .xp_gain_access_like_cpp(hub.catalogs, hub.config)
@@ -339,7 +334,10 @@ fn collect_eligible_area_aura_targets_like_cpp<H: SpellExecutionHostLikeCpp>(
     else {
         return Vec::new();
     };
-    let Some(map) = manager.find_map(key.map_id, key.instance_id).map(|e| e.map()) else {
+    let Some(map) = manager
+        .find_map(key.map_id, key.instance_id)
+        .map(|e| e.map())
+    else {
         return Vec::new();
     };
     let Some(caster_player) = map.get_typed_player(caster_guid) else {
@@ -430,14 +428,29 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
             })
             .map(|list| {
                 list.iter()
-                    .filter(|e| e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0)
-                    .map(|e| (e.effect_index, e.effect_aura, e.effect_base_points, e.effect_misc_value_1))
+                    .filter(|e| {
+                        e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0
+                    })
+                    .map(|e| {
+                        (
+                            e.effect_index,
+                            e.effect_aura,
+                            e.effect_base_points,
+                            e.effect_misc_value_1,
+                        )
+                    })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
         let intr = store
             .as_deref()
-            .and_then(|s| s.aura_interrupt_flags_for_difficulty_like_cpp(spell_id, difficulty_id, diffs.as_deref()))
+            .and_then(|s| {
+                s.aura_interrupt_flags_for_difficulty_like_cpp(
+                    spell_id,
+                    difficulty_id,
+                    diffs.as_deref(),
+                )
+            })
             .unwrap_or([0, 0]);
         (effects, intr, store, diffs)
     };
@@ -445,7 +458,8 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
         let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        let wow_map::PlayerResidenceLikeCpp::Active(key) =
+            manager.player_residence_like_cpp(handle)?
         else {
             return None;
         };
@@ -493,8 +507,12 @@ pub(super) fn apply_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeCp
         };
         auras.insert_runtime_application_like_cpp(app.clone());
         for &(eff_idx, aura_type, bp, misc1) in &effects {
-            let applied =
-                wow_entities::AppliedAuraRef::new(spell_id as u32, caster_guid, slot, 1u32 << eff_idx);
+            let applied = wow_entities::AppliedAuraRef::new(
+                spell_id as u32,
+                caster_guid,
+                slot,
+                1u32 << eff_idx,
+            );
             auras.register_applied_aura_effect_like_cpp(applied, aura_type, bp, misc1);
         }
         crate::sync_unit_cc_flags_and_states_from_auras_like_cpp(
@@ -541,7 +559,8 @@ pub(super) fn remove_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeC
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
         let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        let wow_map::PlayerResidenceLikeCpp::Active(key) =
+            manager.player_residence_like_cpp(handle)?
         else {
             return None;
         };
@@ -558,8 +577,7 @@ pub(super) fn remove_remote_player_area_aura_like_cpp<H: SpellExecutionHostLikeC
         for eff_idx in 0..u32::BITS {
             let bit = 1u32 << eff_idx;
             if effect_mask & bit != 0 {
-                let applied =
-                    wow_entities::AppliedAuraRef::new(spell_u32, caster_guid, slot, bit);
+                let applied = wow_entities::AppliedAuraRef::new(spell_u32, caster_guid, slot, bit);
                 let _ = auras.unapply_aura(applied, 0);
             }
         }
@@ -611,8 +629,17 @@ pub(super) fn apply_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
             })
             .map(|list| {
                 list.iter()
-                    .filter(|e| e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0)
-                    .map(|e| (e.effect_index, e.effect_aura, e.calc_value_no_caster_like_cpp(), e.effect_misc_value_1))
+                    .filter(|e| {
+                        e.effect_index < 32 && (effect_mask & (1u32 << e.effect_index)) != 0
+                    })
+                    .map(|e| {
+                        (
+                            e.effect_index,
+                            e.effect_aura,
+                            e.calc_value_no_caster_like_cpp(),
+                            e.effect_misc_value_1,
+                        )
+                    })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -623,7 +650,8 @@ pub(super) fn apply_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
         let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        let wow_map::PlayerResidenceLikeCpp::Active(key) =
+            manager.player_residence_like_cpp(handle)?
         else {
             return None;
         };
@@ -669,7 +697,11 @@ pub(super) fn apply_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
         Some((slot, pos))
     })();
     if let Some((slot, pos)) = applied {
-        let dur_i32 = if duration_ms == 0 { -1 } else { duration_ms.min(i32::MAX as u32) as i32 };
+        let dur_i32 = if duration_ms == 0 {
+            -1
+        } else {
+            duration_ms.min(i32::MAX as u32) as i32
+        };
         let app = wow_entities::AuraApplicationLikeCpp {
             spell_id,
             difficulty_id,
@@ -725,7 +757,8 @@ pub(super) fn remove_pet_area_aura_like_cpp<H: SpellExecutionHostLikeCpp>(
         let core = host.core();
         let handle = core.player_handle_like_cpp?;
         let mut manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
+        let wow_map::PlayerResidenceLikeCpp::Active(key) =
+            manager.player_residence_like_cpp(handle)?
         else {
             return None;
         };

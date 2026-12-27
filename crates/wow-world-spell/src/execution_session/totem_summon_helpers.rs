@@ -134,7 +134,9 @@ pub(super) fn apply_initial_totem_area_aura_targets_like_cpp<H: SpellExecutionHo
                             };
                             list.is_some_and(|m| m.contains(&guid))
                         };
-                        for cand in map.collect_alive_units_in_radius_like_cpp(totem_pos, eff.radius) {
+                        for cand in
+                            map.collect_alive_units_in_radius_like_cpp(totem_pos, eff.radius)
+                        {
                             if cand.is_player()
                                 && member_ok(cand)
                                 && let Some(p) = map.get_typed_player(cand)
@@ -147,9 +149,15 @@ pub(super) fn apply_initial_totem_area_aura_targets_like_cpp<H: SpellExecutionHo
                             if let Some(pet) = map.get_typed_pet(pg)
                                 && member_ok(pet.owner_guid())
                                 && pet.creature().unit().is_alive()
-                                && pet.creature().unit().world().phase_shift().can_see(&totem_phase)
+                                && pet
+                                    .creature()
+                                    .unit()
+                                    .world()
+                                    .phase_shift()
+                                    .can_see(&totem_phase)
                                 && totem_pos.distance(&pet.creature().unit().world().position())
-                                    <= eff.radius + pet.creature().unit().data().bounding_radius.max(0.0)
+                                    <= eff.radius
+                                        + pet.creature().unit().data().bounding_radius.max(0.0)
                             {
                                 *desired.entry(pg).or_insert(0) |= bit;
                             }
@@ -268,7 +276,10 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
         let Some(handle) = core.player_handle_like_cpp else {
             return Vec::new();
         };
-        let Some(mut manager) = core.canonical_map_manager.as_ref().and_then(|m| m.lock().ok())
+        let Some(mut manager) = core
+            .canonical_map_manager
+            .as_ref()
+            .and_then(|m| m.lock().ok())
         else {
             return Vec::new();
         };
@@ -368,8 +379,8 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
             let spawn_pos = if count == 1 {
                 base_pos
             } else {
-                let angle = base_pos.orientation
-                    + (idx as f32) * (std::f32::consts::TAU / count as f32);
+                let angle =
+                    base_pos.orientation + (idx as f32) * (std::f32::consts::TAU / count as f32);
                 Position::new(
                     base_pos.x + angle.cos() * 2.0,
                     base_pos.y + angle.sin() * 2.0,
@@ -394,7 +405,10 @@ pub(super) async fn spawn_non_totem_summons_like_cpp<H: SpellExecutionHostLikeCp
                 .world_mut()
                 .object_mut()
                 .set_entry(creature_entry);
-            let _ = creature.unit_mut().world_mut().set_map(key.map_id, key.instance_id);
+            let _ = creature
+                .unit_mut()
+                .world_mut()
+                .set_map(key.map_id, key.instance_id);
             creature.unit_mut().world_mut().relocate(spawn_pos);
             *creature.unit_mut().world_mut().phase_shift_mut() = caster_phase.clone();
             creature.unit_mut().set_level(caster_level);

@@ -23,9 +23,7 @@ use wow_map::{
 use wow_packet::ServerPacket;
 use wow_packet::packets::misc::DestructibleBuildingDamage;
 use wow_world_core::entity_update_bridge::game_object_values_update_to_update_object;
-use wow_world_spell::{
-    SpellEffectHostLikeCpp, take_pending_destructible_building_events_like_cpp,
-};
+use wow_world_spell::{SpellEffectHostLikeCpp, take_pending_destructible_building_events_like_cpp};
 
 /// Drain all queued destructible building spell-effect updates for `player_guid`
 /// (plus any siege-vehicle gate destructions) strictly outside `MapManager`.
@@ -55,13 +53,15 @@ pub fn drain_pending_destructible_building_events_like_cpp<H: SpellEffectHostLik
                 .as_ref()
                 .and_then(|lock| lock.lock().ok())
                 .and_then(|guard| {
-                    guard.find_map(u32::from(ev.map_id), ev.instance_id).map(|m| {
-                        m.map()
-                            .typed_combat_unit_guids_like_cpp()
-                            .into_iter()
-                            .filter(|g| g.is_player() && *g != player_guid)
-                            .collect()
-                    })
+                    guard
+                        .find_map(u32::from(ev.map_id), ev.instance_id)
+                        .map(|m| {
+                            m.map()
+                                .typed_combat_unit_guids_like_cpp()
+                                .into_iter()
+                                .filter(|g| g.is_player() && *g != player_guid)
+                                .collect()
+                        })
                 })
                 .unwrap_or_default();
             for recipient_guid in other_players {

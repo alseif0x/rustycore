@@ -68,8 +68,7 @@ impl CharmTransitionOutcomeLikeCpp {
             .extend(other.threat_clear_creatures);
         self.passenger_boarded_events
             .extend(other.passenger_boarded_events);
-        self.bg_flag_drop_players
-            .extend(other.bg_flag_drop_players);
+        self.bg_flag_drop_players.extend(other.bg_flag_drop_players);
     }
 }
 
@@ -188,7 +187,8 @@ fn unit_mut_on_map<'a>(
     if guid.is_player() {
         map.get_typed_player_mut(guid).map(|p| p.unit_mut())
     } else if guid.is_pet() {
-        map.get_typed_pet_mut(guid).map(|p| p.creature_mut().unit_mut())
+        map.get_typed_pet_mut(guid)
+            .map(|p| p.creature_mut().unit_mut())
     } else if guid.is_creature_or_vehicle() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {
@@ -229,15 +229,22 @@ pub fn set_charmed_by_on_map_like_cpp(
         return None;
     }
 
-    let (target_old_faction, target_already_charmed, target_is_player, creature_spells, react_state) = {
+    let (
+        target_old_faction,
+        target_already_charmed,
+        target_is_player,
+        creature_spells,
+        react_state,
+    ) = {
         let target = unit_ref_on_map(map, target_guid)?;
         if !target.is_alive() {
             return None;
         }
         let (spells, react) = if target_guid.is_pet() {
-            map.get_typed_pet(target_guid).map_or(([0u32; 8], 1u8), |p| {
-                (p.creature().spells(), p.creature().react_state() as u8)
-            })
+            map.get_typed_pet(target_guid)
+                .map_or(([0u32; 8], 1u8), |p| {
+                    (p.creature().spells(), p.creature().react_state() as u8)
+                })
         } else if target_guid.is_creature_or_vehicle() {
             map.get_typed_creature(target_guid)
                 .map_or(([0u32; 8], 1u8), |c| (c.spells(), c.react_state() as u8))
@@ -261,10 +268,13 @@ pub fn set_charmed_by_on_map_like_cpp(
     // Release any previous charm held by `charmer` (`Unit.cpp:11039-11043`).
     if let Some(prev_charmed) = existing_charmed
         && prev_charmed != target_guid
-        && let Some(prev_out) = remove_charmed_by_on_map_like_cpp(map, prev_charmed, Some(charmer_guid))
+        && let Some(prev_out) =
+            remove_charmed_by_on_map_like_cpp(map, prev_charmed, Some(charmer_guid))
     {
         outcome.packets.extend(prev_out.packets);
-        outcome.threat_clear_creatures.extend(prev_out.threat_clear_creatures);
+        outcome
+            .threat_clear_creatures
+            .extend(prev_out.threat_clear_creatures);
     }
 
     // Mutate target (`Unit.cpp:11064-11155`).
@@ -303,10 +313,13 @@ pub fn set_charmed_by_on_map_like_cpp(
                 ci.init_charm_create_spells_like_cpp(&creature_spells);
             }
         }
-        let (btns, actions, cmd_state) = ctrl
-            .charm_info
-            .as_ref()
-            .map_or(([0u32; MAX_UNIT_ACTION_BAR_INDEX], Vec::new(), COMMAND_FOLLOW_LIKE_CPP as u8), |ci| {
+        let (btns, actions, cmd_state) = ctrl.charm_info.as_ref().map_or(
+            (
+                [0u32; MAX_UNIT_ACTION_BAR_INDEX],
+                Vec::new(),
+                COMMAND_FOLLOW_LIKE_CPP as u8,
+            ),
+            |ci| {
                 let actions: Vec<u32> = ci
                     .charm_spells
                     .iter()
@@ -315,7 +328,8 @@ pub fn set_charmed_by_on_map_like_cpp(
                     .filter(|&packed| unit_action_button_action_like_cpp(packed) != 0)
                     .collect();
                 (ci.action_bar, actions, ci.command_state)
-            });
+            },
+        );
 
         match charm_type {
             CharmType::Vehicle => {
@@ -476,8 +490,8 @@ pub fn remove_charmed_by_on_map_like_cpp(
         if ctrl.player_moving_me == Some(charmer_guid) {
             ctrl.player_moving_me = None;
         }
-        let flee_or_confuse = target
-            .has_unit_state(UnitState::FLEEING.bits() | UnitState::CONFUSED.bits());
+        let flee_or_confuse =
+            target.has_unit_state(UnitState::FLEEING.bits() | UnitState::CONFUSED.bits());
         (flee_or_confuse, pet_owner_same)
     };
 
@@ -522,9 +536,13 @@ pub fn remove_charmed_by_on_map_like_cpp(
                     .control
                     .charm_info
                     .as_ref()
-                    .map_or((COMMAND_FOLLOW_LIKE_CPP as u8, [0u32; MAX_UNIT_ACTION_BAR_INDEX]), |ci| {
-                        (ci.command_state, ci.action_bar)
-                    });
+                    .map_or(
+                        (
+                            COMMAND_FOLLOW_LIKE_CPP as u8,
+                            [0u32; MAX_UNIT_ACTION_BAR_INDEX],
+                        ),
+                        |ci| (ci.command_state, ci.action_bar),
+                    );
                 let pkt = PetSpellsMessage {
                     pet_guid: target_guid,
                     creature_family: 0,
@@ -576,11 +594,8 @@ pub fn deliver_charm_transition_packets_from_core_like_cpp(
                 &pkt.bytes,
             );
         } else {
-            let _ = send_online_packet_from_core_like_cpp(
-                core,
-                pkt.recipient_guid,
-                pkt.bytes.clone(),
-            );
+            let _ =
+                send_online_packet_from_core_like_cpp(core, pkt.recipient_guid, pkt.bytes.clone());
         }
     }
     if !outcome.threat_clear_creatures.is_empty() {
@@ -744,7 +759,8 @@ pub fn execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
     };
 
     let mut death_transitions = CharmTransitionOutcomeLikeCpp::default();
-    let mut destructible_pkts = crate::destructible_siege::SiegeDestructiblePacketsLikeCpp::default();
+    let mut destructible_pkts =
+        crate::destructible_siege::SiegeDestructiblePacketsLikeCpp::default();
     let packets: Vec<Vec<u8>> = {
         let Ok(mut guard) = manager.lock() else {
             return false;
@@ -923,8 +939,9 @@ pub fn execute_controlled_creature_spell_cast_with_factions_from_core_like_cpp(
             }
         }
         if let Some(dead_guid) = victim_died_creature {
-            let veh_out =
-                crate::vehicle_runtime::uninstall_vehicle_and_eject_all_on_map_like_cpp(map, dead_guid);
+            let veh_out = crate::vehicle_runtime::uninstall_vehicle_and_eject_all_on_map_like_cpp(
+                map, dead_guid,
+            );
             death_transitions.packets.extend(veh_out.packets);
             death_transitions
                 .threat_clear_creatures

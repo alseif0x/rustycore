@@ -11,7 +11,6 @@ use crate::effect_session::{
     represented_spell_damage_bonus_done_like_cpp, represented_spell_healing_bonus_done_like_cpp,
 };
 
-use super::*;
 use super::super::periodic_absorb::{
     apply_periodic_damage_absorb_like_cpp, apply_periodic_heal_absorb_like_cpp,
 };
@@ -28,6 +27,7 @@ use super::super::periodic_special_ticks::{
     execute_periodic_energize_or_obs_mod_power_tick_like_cpp,
     execute_periodic_health_funnel_tick_like_cpp, execute_periodic_mana_leech_tick_like_cpp,
 };
+use super::*;
 
 /// Shared C++ victim damage-taken resolution (`SpellDamageBonusTaken` /
 /// `MeleeDamageBonusTaken`) for periodic damage, leech, and power burn ticks.
@@ -240,7 +240,13 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
     let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
     let attrs = spell_store
         .as_deref()
-        .and_then(|s| s.misc_attributes_for_difficulty_like_cpp(tick.spell_id, difficulty, difficulties.as_deref()))
+        .and_then(|s| {
+            s.misc_attributes_for_difficulty_like_cpp(
+                tick.spell_id,
+                difficulty,
+                difficulties.as_deref(),
+            )
+        })
         .unwrap_or([0; 15]);
     let mechanic_mask = spell_store.as_deref().map_or(0, |store| {
         store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(
@@ -262,7 +268,12 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                 &attrs,
                 true,
             ) {
-                publish_tick_immune_like_cpp(host, tick.caster_guid, tick.target_guid, tick.spell_id);
+                publish_tick_immune_like_cpp(
+                    host,
+                    tick.caster_guid,
+                    tick.target_guid,
+                    tick.spell_id,
+                );
                 return;
             }
             let raw_opt: Option<u64> = if tick.target_is_player {
@@ -389,7 +400,11 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                             } else {
                                 0
                             };
-                            Some((post_absorb.min(i32::MAX as u64) as i32, overkill, res.killed))
+                            Some((
+                                post_absorb.min(i32::MAX as u64) as i32,
+                                overkill,
+                                res.killed,
+                            ))
                         }
                         Err(_) => None,
                     }
@@ -416,9 +431,8 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     if Some(tick.caster_guid) == host.player_guid()
                         && tick.caster_guid != tick.target_guid
                     {
-                        let effective = u64::from(
-                            (dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32),
-                        );
+                        let effective =
+                            u64::from((dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32));
                         if effective > 0 {
                             let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
                                 wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
@@ -531,9 +545,8 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     if Some(tick.caster_guid) == host.player_guid()
                         && tick.caster_guid != tick.target_guid
                     {
-                        let effective = u64::from(
-                            (dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32),
-                        );
+                        let effective =
+                            u64::from((dmg.max(0) as u32).saturating_sub(overkill.max(0) as u32));
                         if effective > 0 {
                             let _ = host.hub_ref().update_damage_or_heal_criteria_like_cpp(
                                 wow_world_core::session::CriteriaTypeLikeCpp::DamageDealt,
@@ -572,7 +585,12 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                 &attrs,
                 false,
             ) {
-                publish_tick_immune_like_cpp(host, tick.caster_guid, tick.target_guid, tick.spell_id);
+                publish_tick_immune_like_cpp(
+                    host,
+                    tick.caster_guid,
+                    tick.target_guid,
+                    tick.spell_id,
+                );
                 return;
             }
             let target_hp_info = if tick.target_is_player {
@@ -647,7 +665,8 @@ pub(super) async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostL
                     })
                     .unwrap_or(1.0)
             };
-            let after_taken_heal = ((done_heal as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32;
+            let after_taken_heal =
+                ((done_heal as f32) * taken_mult).clamp(0.0, u32::MAX as f32) as u32;
             let (modified_heal, is_crit) = resolve_periodic_crit_heal_like_cpp(
                 host,
                 tick.spell_id,

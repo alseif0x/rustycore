@@ -70,7 +70,9 @@ fn apply_creature_template_like_cpp(
         return false;
     };
     let mut rng = DeterministicSummonRandomLikeCpp(seed);
-    let difficulty = catalogs.difficulty_store.get_like_cpp(template.entry, difficulty_id);
+    let difficulty = catalogs
+        .difficulty_store
+        .get_like_cpp(template.entry, difficulty_id);
     let level = match mode {
         TemplateApplyModeLikeCpp::Summon { .. }
         | TemplateApplyModeLikeCpp::UpdateEntry { update_level: true } => {
@@ -81,18 +83,28 @@ fn apply_creature_template_like_cpp(
                 difficulty.min_level + (rng.next_u64() % span) as u8
             }
         }
-        TemplateApplyModeLikeCpp::UpdateEntry { update_level: false } => creature.level(),
+        TemplateApplyModeLikeCpp::UpdateEntry {
+            update_level: false,
+        } => creature.level(),
     };
     match mode {
         TemplateApplyModeLikeCpp::Summon { summoner_faction } => {
-            let faction = if template.faction != 0 { template.faction } else { summoner_faction };
+            let faction = if template.faction != 0 {
+                template.faction
+            } else {
+                summoner_faction
+            };
             if faction != 0 {
                 creature.set_faction(faction);
             }
             creature.unit_mut().set_level(level);
         }
         TemplateApplyModeLikeCpp::UpdateEntry { update_level } => {
-            creature.unit_mut().world_mut().object_mut().set_entry(entry);
+            creature
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .set_entry(entry);
             creature.set_faction(template.faction);
             creature.set_npc_flags_runtime_like_cpp(template.npc_flags as u32);
             creature.set_npc_flags2_runtime_like_cpp((template.npc_flags >> 32) as u32);
@@ -103,11 +115,20 @@ fn apply_creature_template_like_cpp(
     }
     creature.unit_mut().set_class(template.unit_class);
     if template.scale > 0.0 {
-        creature.unit_mut().world_mut().object_mut().set_scale(template.scale);
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_scale(template.scale);
     }
-    let base_stats = catalogs.base_stats_store.get_like_cpp(level, template.unit_class);
-    let health_rate = catalogs.health_rates.modifier_for_classification_like_cpp(template.classification);
-    let scaled_hp = u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
+    let base_stats = catalogs
+        .base_stats_store
+        .get_like_cpp(level, template.unit_class);
+    let health_rate = catalogs
+        .health_rates
+        .modifier_for_classification_like_cpp(template.classification);
+    let scaled_hp =
+        u64::from((base_stats.generate_health_like_cpp(difficulty) as f32 * health_rate) as u32);
     match mode {
         TemplateApplyModeLikeCpp::Summon { .. } => {
             let final_hp = if scaled_hp > 0 { scaled_hp } else { 1000 };
@@ -116,7 +137,11 @@ fn apply_creature_template_like_cpp(
         }
         TemplateApplyModeLikeCpp::UpdateEntry { .. } => {
             // Keep existing max HP when test/runtime fixtures omit base-stats rows (`scaled_hp == 0`).
-            let final_hp = if scaled_hp > 0 { scaled_hp } else { creature.max_health() };
+            let final_hp = if scaled_hp > 0 {
+                scaled_hp
+            } else {
+                creature.max_health()
+            };
             let prev_hp = creature.current_health();
             creature.unit_mut().set_max_health(final_hp);
             if prev_hp > 0 {
@@ -124,13 +149,16 @@ fn apply_creature_template_like_cpp(
             }
         }
     }
-    if let Some(model) = template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng) {
-        let dims = catalogs.model_info_store.get(model.creature_display_id).map(|m| {
-            wow_entities::CreatureModelDimensions {
+    if let Some(model) =
+        template.choose_display_model_like_cpp(&catalogs.model_info_store, None, &mut rng)
+    {
+        let dims = catalogs
+            .model_info_store
+            .get(model.creature_display_id)
+            .map(|m| wow_entities::CreatureModelDimensions {
                 bounding_radius: m.bounding_radius,
                 combat_reach: m.combat_reach,
-            }
-        });
+            });
         creature.set_display_id(model.creature_display_id, true, dims);
     }
     use wow_constants::creature::CreatureFlagsExtra;
@@ -150,8 +178,16 @@ fn apply_creature_template_like_cpp(
         );
     }
     creature.unit_mut().set_unit_flags_like_cpp(f1);
-    creature.unit_mut().set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP));
-    creature.unit_mut().set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP));
+    creature
+        .unit_mut()
+        .set_unit_flags2_like_cpp(UnitFlags2::from_bits_truncate(
+            template.unit_flags2 & UNIT_FLAGS2_ALLOWED_LIKE_CPP,
+        ));
+    creature
+        .unit_mut()
+        .set_unit_flags3_like_cpp(UnitFlags3::from_bits_truncate(
+            template.unit_flags3 & UNIT_FLAGS3_ALLOWED_LIKE_CPP,
+        ));
     creature.set_regenerate_health(template.regen_health);
 
     // C++ `Creature::UpdateLevelDependantStats` / `Unit::CalculateDisplayPowerType`
@@ -195,7 +231,9 @@ fn apply_creature_template_like_cpp(
     creature
         .unit_mut()
         .set_max_power(power_type, initial_power.max_power);
-    creature.unit_mut().set_power(power_type, initial_power.power);
+    creature
+        .unit_mut()
+        .set_power(power_type, initial_power.power);
 
     // C++ `Creature::UpdateLevelDependantStats` + `CalculateMinMaxDamage`
     // (`Creature.cpp:1611-1629`, `StatSystem.cpp:976-1023`): seed melee min/max damage,
@@ -312,12 +350,12 @@ pub(crate) fn apply_smart_update_template_like_cpp(
         instance_id,
         target,
         recipients,
-    )
-    {
+    ) {
         if !target_guid.is_creature() {
             continue;
         }
-        let seed = (target_guid.counter() as u64) ^ (u64::from(entry) << 32) ^ (u64::from(map_id) << 48);
+        let seed =
+            (target_guid.counter() as u64) ^ (u64::from(entry) << 32) ^ (u64::from(map_id) << 48);
         if map_entry
             .map_mut()
             .with_creature_mut_like_cpp(target_guid, |c| {
@@ -415,7 +453,11 @@ pub fn summon_temporary_creature_with_type_like_cpp(
         ObjectGuid::create_creature_like_cpp(summoner_guid.realm_id(), map_id, entry, low_guid);
 
     let mut summon = Creature::new(false);
-    summon.unit_mut().world_mut().object_mut().create(summon_guid);
+    summon
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(summon_guid);
     summon.unit_mut().world_mut().object_mut().set_entry(entry);
     summon
         .unit_mut()
@@ -445,9 +487,7 @@ pub fn summon_temporary_creature_with_type_like_cpp(
     if duration_ms > 0 {
         let _ = summon.forced_despawn_runtime(duration_ms, 0, unix_now());
     }
-    if attack_invoker
-        && let Some(victim) = invoker.or(summoner_victim)
-    {
+    if attack_invoker && let Some(victim) = invoker.or(summoner_victim) {
         let combat = &mut summon.unit_mut().subsystems_mut().combat;
         let _ = combat.set_in_combat_with(victim, false, false);
         combat.add_threat(victim, 1.0);
@@ -473,9 +513,11 @@ pub fn tick_temporary_summons_on_maps_like_cpp(
 ) -> Vec<(u16, u32, ObjectGuid, ObjectGuid)> {
     tick_temporary_summons_with_entry_on_maps_like_cpp(manager, diff_ms, dirty_maps)
         .into_iter()
-        .map(|(map_id, instance_id, summon_guid, _entry, summoner_guid)| {
-            (map_id, instance_id, summon_guid, summoner_guid)
-        })
+        .map(
+            |(map_id, instance_id, summon_guid, _entry, summoner_guid)| {
+                (map_id, instance_id, summon_guid, summoner_guid)
+            },
+        )
         .collect()
 }
 
@@ -539,12 +581,13 @@ pub fn tick_temporary_summons_with_entry_on_maps_like_cpp(
                 entry,
             );
         }
-        let _ = wow_world_core::session::remove_canonical_creature_map_object_on_locked_map_like_cpp(
-            &mut map_guard,
-            u32::from(map_id),
-            instance_id,
-            summon_guid,
-        );
+        let _ =
+            wow_world_core::session::remove_canonical_creature_map_object_on_locked_map_like_cpp(
+                &mut map_guard,
+                u32::from(map_id),
+                instance_id,
+                summon_guid,
+            );
         if !dirty_maps.contains(&(map_id, instance_id)) {
             dirty_maps.push((map_id, instance_id));
         }
@@ -666,8 +709,10 @@ pub(crate) fn dispatch_temp_summon_despawned_smart_scripts_like_cpp(
                     summary,
                 );
             }
-            new_spawn_group_actions = summary.pending_spawn_group_actions[spawn_group_start..].to_vec();
-            new_game_event_controls = summary.pending_game_event_controls[game_event_start..].to_vec();
+            new_spawn_group_actions =
+                summary.pending_spawn_group_actions[spawn_group_start..].to_vec();
+            new_game_event_controls =
+                summary.pending_game_event_controls[game_event_start..].to_vec();
             for &(m, i) in &summary.visibility_dirty_maps {
                 if !dirty_maps.contains(&(m, i)) {
                     dirty_maps.push((m, i));
@@ -680,7 +725,12 @@ pub(crate) fn dispatch_temp_summon_despawned_smart_scripts_like_cpp(
             for req in new_spawn_group_actions {
                 if let Some(map_entry) =
                     map_guard.find_map_mut(u32::from(req.map_id), req.instance_id)
-                    && hook(map_entry.map_mut(), req.group_id, req.spawn, req.spawn_flags)
+                    && hook(
+                        map_entry.map_mut(),
+                        req.group_id,
+                        req.spawn,
+                        req.spawn_flags,
+                    )
                 {
                     summary.state_mutations += 1;
                     if !dirty_maps.contains(&(req.map_id, req.instance_id)) {

@@ -30,7 +30,8 @@ impl LfgSocialIgnoreSnapshotLikeCpp {
         other_account_guid: ObjectGuid,
     ) -> bool {
         (!other_guid.is_empty() && self.ignored_guids.contains(&other_guid))
-            || (!other_account_guid.is_empty() && self.ignored_accounts.contains(&other_account_guid))
+            || (!other_account_guid.is_empty()
+                && self.ignored_accounts.contains(&other_account_guid))
     }
 }
 
@@ -157,9 +158,10 @@ pub(crate) fn collect_online_lfg_social_ignore_snapshots_like_cpp(
         out.insert(
             p.guid,
             LfgSocialIgnoreSnapshotLikeCpp {
-                account_guid: wow_world_core::account_mute_registry::wow_account_guid_from_id_like_cpp(
-                    p.account_id,
-                ),
+                account_guid:
+                    wow_world_core::account_mute_registry::wow_account_guid_from_id_like_cpp(
+                        p.account_id,
+                    ),
                 ignored_guids: snap.map(|s| s.ignored_guids.clone()).unwrap_or_default(),
                 ignored_accounts: snap.map(|s| s.ignored_accounts.clone()).unwrap_or_default(),
             },

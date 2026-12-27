@@ -75,8 +75,9 @@ pub struct UnitConditionStoreLikeCpp {
     by_id: HashMap<u32, UnitConditionEntryLikeCpp>,
 }
 
-static GLOBAL_UNIT_CONDITION_STORE_LIKE_CPP: OnceLock<RwLock<Option<Arc<UnitConditionStoreLikeCpp>>>> =
-    OnceLock::new();
+static GLOBAL_UNIT_CONDITION_STORE_LIKE_CPP: OnceLock<
+    RwLock<Option<Arc<UnitConditionStoreLikeCpp>>>,
+> = OnceLock::new();
 
 fn global_slot() -> &'static RwLock<Option<Arc<UnitConditionStoreLikeCpp>>> {
     GLOBAL_UNIT_CONDITION_STORE_LIKE_CPP.get_or_init(|| RwLock::new(None))
@@ -149,7 +150,9 @@ impl UnitConditionStoreLikeCpp {
         for row in rows {
             self.by_id.insert(row.id, row);
         }
-        let table_hash = self.table_hash.unwrap_or(UNIT_CONDITION_TABLE_HASH_LIKE_CPP);
+        let table_hash = self
+            .table_hash
+            .unwrap_or(UNIT_CONDITION_TABLE_HASH_LIKE_CPP);
         self.by_id.retain(|&id, _| {
             i32::try_from(id)
                 .map(|record_id| !removals.contains_like_cpp(table_hash, record_id))

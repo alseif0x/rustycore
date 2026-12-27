@@ -67,7 +67,11 @@ impl GuildRegistry {
             )
         })?;
         if !guild.member_has_tab_rights_like_cpp(&actor_guid, src_tab, bank_rights::DEPOSIT_ITEM)
-            || !guild.member_has_tab_rights_like_cpp(&actor_guid, dst_tab, bank_rights::DEPOSIT_ITEM)
+            || !guild.member_has_tab_rights_like_cpp(
+                &actor_guid,
+                dst_tab,
+                bank_rights::DEPOSIT_ITEM,
+            )
         {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -255,7 +259,8 @@ impl GuildRegistry {
         slot: u8,
         incoming: Option<(GuildBankSlotItemLikeCpp, GuildBankItemMetadataLikeCpp)>,
         now_unix: u64,
-    ) -> Result<Option<(GuildBankSlotItemLikeCpp, GuildBankItemMetadataLikeCpp)>, GuildOpError> {
+    ) -> Result<Option<(GuildBankSlotItemLikeCpp, GuildBankItemMetadataLikeCpp)>, GuildOpError>
+    {
         if slot >= GUILD_BANK_MAX_SLOTS_LIKE_CPP {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -294,7 +299,9 @@ impl GuildRegistry {
                 "",
             ));
         }
-        let has_existing = guild.bank_tabs[usize::from(tab_id)].slots.contains_key(&slot);
+        let has_existing = guild.bank_tabs[usize::from(tab_id)]
+            .slots
+            .contains_key(&slot);
         if has_existing && guild.member_remaining_tab_slots_like_cpp(&actor_guid, tab_id) == 0 {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -392,7 +399,11 @@ impl GuildRegistry {
             )
         })?;
         if !guild.member_has_tab_rights_like_cpp(&actor_guid, src_tab, bank_rights::DEPOSIT_ITEM)
-            || !guild.member_has_tab_rights_like_cpp(&actor_guid, dst_tab, bank_rights::DEPOSIT_ITEM)
+            || !guild.member_has_tab_rights_like_cpp(
+                &actor_guid,
+                dst_tab,
+                bank_rights::DEPOSIT_ITEM,
+            )
         {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -411,7 +422,10 @@ impl GuildRegistry {
             ));
         }
 
-        let Some(src_snapshot) = guild.bank_tabs[usize::from(src_tab)].slots.get(&src_slot).cloned()
+        let Some(src_snapshot) = guild.bank_tabs[usize::from(src_tab)]
+            .slots
+            .get(&src_slot)
+            .cloned()
         else {
             return Err(GuildOpError::new(
                 GuildCommandType::MoveItem,
@@ -424,7 +438,10 @@ impl GuildRegistry {
             .get(&src_slot)
             .cloned()
             .unwrap_or_default();
-        let dst_snapshot = guild.bank_tabs[usize::from(dst_tab)].slots.get(&dst_slot).cloned();
+        let dst_snapshot = guild.bank_tabs[usize::from(dst_tab)]
+            .slots
+            .get(&dst_slot)
+            .cloned();
         let dst_meta = guild.bank_tabs[usize::from(dst_tab)]
             .slot_metadata
             .get(&dst_slot)
@@ -437,7 +454,10 @@ impl GuildRegistry {
         if split_count > 0 {
             let move_amt = split_count.min(src_snapshot.count);
             if move_amt == 0 {
-                return Ok((Some(src_snapshot.item_guid), dst_snapshot.map(|d| d.item_guid)));
+                return Ok((
+                    Some(src_snapshot.item_guid),
+                    dst_snapshot.map(|d| d.item_guid),
+                ));
             }
             if let Some(mut dst_item) = dst_snapshot {
                 if dst_item.item_entry != src_snapshot.item_entry {
@@ -458,12 +478,21 @@ impl GuildRegistry {
                 }
                 dst_item.count += actual;
                 moved_count = actual;
-                guild.bank_tabs[usize::from(dst_tab)].slots.insert(dst_slot, dst_item);
+                guild.bank_tabs[usize::from(dst_tab)]
+                    .slots
+                    .insert(dst_slot, dst_item);
                 let remaining = src_snapshot.count - actual;
                 if remaining == 0 {
-                    guild.bank_tabs[usize::from(src_tab)].slots.remove(&src_slot);
-                    guild.bank_tabs[usize::from(src_tab)].slot_metadata.remove(&src_slot);
-                } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)].slots.get_mut(&src_slot) {
+                    guild.bank_tabs[usize::from(src_tab)]
+                        .slots
+                        .remove(&src_slot);
+                    guild.bank_tabs[usize::from(src_tab)]
+                        .slot_metadata
+                        .remove(&src_slot);
+                } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)]
+                    .slots
+                    .get_mut(&src_slot)
+                {
                     s.count = remaining;
                 }
             } else {
@@ -487,9 +516,16 @@ impl GuildRegistry {
                     .slot_metadata
                     .insert(dst_slot, src_meta);
                 if remaining == 0 {
-                    guild.bank_tabs[usize::from(src_tab)].slots.remove(&src_slot);
-                    guild.bank_tabs[usize::from(src_tab)].slot_metadata.remove(&src_slot);
-                } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)].slots.get_mut(&src_slot) {
+                    guild.bank_tabs[usize::from(src_tab)]
+                        .slots
+                        .remove(&src_slot);
+                    guild.bank_tabs[usize::from(src_tab)]
+                        .slot_metadata
+                        .remove(&src_slot);
+                } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)]
+                    .slots
+                    .get_mut(&src_slot)
+                {
                     s.count = remaining;
                 }
             }
@@ -507,22 +543,45 @@ impl GuildRegistry {
                 .insert(dst_slot, merged_dst);
             let remaining = src_snapshot.count - actual;
             if remaining == 0 {
-                guild.bank_tabs[usize::from(src_tab)].slots.remove(&src_slot);
-                guild.bank_tabs[usize::from(src_tab)].slot_metadata.remove(&src_slot);
-            } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)].slots.get_mut(&src_slot) {
+                guild.bank_tabs[usize::from(src_tab)]
+                    .slots
+                    .remove(&src_slot);
+                guild.bank_tabs[usize::from(src_tab)]
+                    .slot_metadata
+                    .remove(&src_slot);
+            } else if let Some(s) = guild.bank_tabs[usize::from(src_tab)]
+                .slots
+                .get_mut(&src_slot)
+            {
                 s.count = remaining;
             }
         } else {
             moved_count = src_snapshot.count;
-            guild.bank_tabs[usize::from(src_tab)].slots.remove(&src_slot);
-            guild.bank_tabs[usize::from(src_tab)].slot_metadata.remove(&src_slot);
-            guild.bank_tabs[usize::from(dst_tab)].slots.remove(&dst_slot);
-            guild.bank_tabs[usize::from(dst_tab)].slot_metadata.remove(&dst_slot);
-            guild.bank_tabs[usize::from(dst_tab)].slots.insert(dst_slot, src_snapshot);
-            guild.bank_tabs[usize::from(dst_tab)].slot_metadata.insert(dst_slot, src_meta);
+            guild.bank_tabs[usize::from(src_tab)]
+                .slots
+                .remove(&src_slot);
+            guild.bank_tabs[usize::from(src_tab)]
+                .slot_metadata
+                .remove(&src_slot);
+            guild.bank_tabs[usize::from(dst_tab)]
+                .slots
+                .remove(&dst_slot);
+            guild.bank_tabs[usize::from(dst_tab)]
+                .slot_metadata
+                .remove(&dst_slot);
+            guild.bank_tabs[usize::from(dst_tab)]
+                .slots
+                .insert(dst_slot, src_snapshot);
+            guild.bank_tabs[usize::from(dst_tab)]
+                .slot_metadata
+                .insert(dst_slot, src_meta);
             if let Some(d_item) = dst_snapshot {
-                guild.bank_tabs[usize::from(src_tab)].slots.insert(src_slot, d_item);
-                guild.bank_tabs[usize::from(src_tab)].slot_metadata.insert(src_slot, dst_meta);
+                guild.bank_tabs[usize::from(src_tab)]
+                    .slots
+                    .insert(src_slot, d_item);
+                guild.bank_tabs[usize::from(src_tab)]
+                    .slot_metadata
+                    .insert(src_slot, dst_meta);
             }
         }
 

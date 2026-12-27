@@ -728,9 +728,11 @@ impl<'a> PlayerStatAuraView<'a> {
     /// `Player::UpdateArmor` (`StatSystem.cpp:251-276`) and
     /// `Unit::UpdateResistances` (`Unit.cpp:9148-9163`).
     pub fn resistance_aura_multiplier(&self, aura_type: i32, school_mask: i32) -> f32 {
-        self.dedup_same_effect_amounts_like_cpp(aura_type, |e| e.effect_misc_value_1 & school_mask != 0)
-            .into_iter()
-            .fold(1.0, |acc, amount| acc * (1.0 + amount as f32 / 100.0))
+        self.dedup_same_effect_amounts_like_cpp(aura_type, |e| {
+            e.effect_misc_value_1 & school_mask != 0
+        })
+        .into_iter()
+        .fold(1.0, |acc, amount| acc * (1.0 + amount as f32 / 100.0))
     }
 
     /// C++ `GetTotalAuraMultiplier(aura_type)` without a school mask.
@@ -981,10 +983,19 @@ impl<'a> PlayerStatAuraView<'a> {
             SPELL_AURA_FORCE_BREATH_BAR, SPELL_AURA_MOD_WATER_BREATHING, SPELL_AURA_WATER_BREATHING,
         };
         let state = &player.unit().subsystems().auras;
-        let has_wb = state.applied_aura_types.get(&SPELL_AURA_WATER_BREATHING).is_some_and(|v| !v.is_empty());
-        let force_bar = state.applied_aura_types.get(&SPELL_AURA_FORCE_BREATH_BAR).is_some_and(|v| !v.is_empty());
+        let has_wb = state
+            .applied_aura_types
+            .get(&SPELL_AURA_WATER_BREATHING)
+            .is_some_and(|v| !v.is_empty());
+        let force_bar = state
+            .applied_aura_types
+            .get(&SPELL_AURA_FORCE_BREATH_BAR)
+            .is_some_and(|v| !v.is_empty());
         let mut mult = 1.0_f32;
-        if let Some(entries) = state.applied_aura_types.get(&SPELL_AURA_MOD_WATER_BREATHING) {
+        if let Some(entries) = state
+            .applied_aura_types
+            .get(&SPELL_AURA_MOD_WATER_BREATHING)
+        {
             for applied in entries {
                 if let Some(&amt) = state.applied_aura_amounts.get(applied) {
                     mult += mult * (amt as f32 / 100.0_f32);

@@ -42,7 +42,10 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
     else {
         return targets;
     };
-    let Some(map) = manager.find_map(key.map_id, key.instance_id).map(|e| e.map()) else {
+    let Some(map) = manager
+        .find_map(key.map_id, key.instance_id)
+        .map(|e| e.map())
+    else {
         return targets;
     };
     let Some(owner_player) = map.get_typed_player(owner_guid) else {
@@ -116,10 +119,14 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                 }
                 for cand_guid in map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius) {
                     let (cand_unit, cand_player) = if cand_guid.is_player() {
-                        let Some(p) = map.get_typed_player(cand_guid) else { continue };
+                        let Some(p) = map.get_typed_player(cand_guid) else {
+                            continue;
+                        };
                         (p.unit(), Some(p))
                     } else if cand_guid.is_creature() {
-                        let Some(c) = map.get_typed_creature(cand_guid) else { continue };
+                        let Some(c) = map.get_typed_creature(cand_guid) else {
+                            continue;
+                        };
                         (c.unit(), None)
                     } else {
                         continue;
@@ -146,7 +153,9 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                     }
                 }
                 for &pet_guid in &pet_guids {
-                    let Some(pet) = map.get_typed_pet(pet_guid) else { continue };
+                    let Some(pet) = map.get_typed_pet(pet_guid) else {
+                        continue;
+                    };
                     let pet_unit = pet.creature().unit();
                     if !pet_unit.is_alive()
                         || !pet_unit.world().object().is_in_world()
@@ -232,7 +241,9 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                     if !cand_guid.is_creature() {
                         continue;
                     }
-                    let Some(c) = map.get_typed_creature(cand_guid) else { continue };
+                    let Some(c) = map.get_typed_creature(cand_guid) else {
+                        continue;
+                    };
                     let summoner = c.temp_summon_state_like_cpp().map(|s| s.summoner_guid);
                     let ctrl_owner = c.unit().subsystems().control.owner_guid;
                     if (summoner == Some(owner_guid) || ctrl_owner == Some(owner_guid))
@@ -243,7 +254,9 @@ pub(super) fn fill_player_unit_area_aura_target_map_like_cpp<H: SpellExecutionHo
                     }
                 }
                 for &pet_guid in &pet_guids {
-                    let Some(pet) = map.get_typed_pet(pet_guid) else { continue };
+                    let Some(pet) = map.get_typed_pet(pet_guid) else {
+                        continue;
+                    };
                     let pet_unit = pet.creature().unit();
                     if pet.owner_guid() == owner_guid
                         && pet_unit.is_alive()
@@ -301,7 +314,9 @@ fn collect_group_area_targets_like_cpp<
         }
     }
     for &pet_guid in pet_guids {
-        let Some(pet) = map.get_typed_pet(pet_guid) else { continue };
+        let Some(pet) = map.get_typed_pet(pet_guid) else {
+            continue;
+        };
         let pet_owner = pet.owner_guid();
         if pet_owner != owner_guid && !members.contains(&pet_owner) {
             continue;

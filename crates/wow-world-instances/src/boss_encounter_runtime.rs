@@ -34,8 +34,9 @@ pub type PendingBossEncounterActionLikeCpp = (u16, u32, ObjectGuid, BossEncounte
 
 const MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP: usize = 1024;
 
-static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<Mutex<VecDeque<PendingBossEncounterActionLikeCpp>>> =
-    LazyLock::new(|| Mutex::new(VecDeque::new()));
+static PENDING_BOSS_ENCOUNTER_ACTIONS: LazyLock<
+    Mutex<VecDeque<PendingBossEncounterActionLikeCpp>>,
+> = LazyLock::new(|| Mutex::new(VecDeque::new()));
 
 static PENDING_COMPLETED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32, [u32; 4])>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
@@ -51,7 +52,8 @@ static PENDING_STARTED_DUNGEON_ENCOUNTERS: LazyLock<Mutex<VecDeque<(u16, u32)>>>
 pub const fn raid_difficulty_from_map_like_cpp(difficulty: u8) -> RaidDifficultyLikeCpp {
     if difficulty == Difficulty::Heroic as u8 || difficulty == Difficulty::Raid10HC as u8 {
         RaidDifficultyLikeCpp::Heroic10
-    } else if difficulty == Difficulty::Raid25N as u8 || difficulty == Difficulty::NormalRaid as u8 {
+    } else if difficulty == Difficulty::Raid25N as u8 || difficulty == Difficulty::NormalRaid as u8
+    {
         RaidDifficultyLikeCpp::Normal25
     } else if difficulty == Difficulty::Raid25HC as u8 || difficulty == Difficulty::HeroicRaid as u8
     {
@@ -74,7 +76,10 @@ pub fn push_pending_boss_encounter_actions_like_cpp(
     }
     if let Ok(mut guard) = PENDING_BOSS_ENCOUNTER_ACTIONS.lock() {
         for action in actions {
-            if matches!(action, BossEncounterActionLikeCpp::SetInstanceBossState { .. }) {
+            if matches!(
+                action,
+                BossEncounterActionLikeCpp::SetInstanceBossState { .. }
+            ) {
                 continue;
             }
             if guard.len() >= MAX_PENDING_BOSS_ENCOUNTER_ACTIONS_LIKE_CPP {
@@ -237,7 +242,8 @@ impl ActiveBossEncounterRegistryLikeCpp {
     /// Remove every active boss encounter belonging to `(map_id, instance_id)` (e.g. on reset/unload).
     pub fn clear_instance_like_cpp(&mut self, map_id: u16, instance_id: u32) -> usize {
         let before = self.active.len();
-        self.active.retain(|&(m, i, _), _| m != map_id || i != instance_id);
+        self.active
+            .retain(|&(m, i, _), _| m != map_id || i != instance_id);
         before.saturating_sub(self.active.len())
     }
 }
@@ -272,7 +278,10 @@ pub fn engage_active_boss_encounter_like_cpp(
         );
         actions
     };
-    Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
+    Some(apply_boss_encounter_state_actions_like_cpp(
+        instance_id,
+        actions,
+    ))
 }
 
 /// Register a spawned temporary creature GUID on an actively engaged boss's `SummonListLikeCpp`
@@ -328,10 +337,15 @@ pub fn tick_active_boss_encounter_like_cpp(
 ) -> Option<BossStateTransitionSummaryLikeCpp> {
     let actions = {
         let mut guard = registry.lock().ok()?;
-        let entry = guard.active.get_mut(&(map_id, instance_id, creature_guid))?;
+        let entry = guard
+            .active
+            .get_mut(&(map_id, instance_id, creature_guid))?;
         entry.encounter.tick_like_cpp(diff_ms, hp_pct)
     };
-    Some(apply_boss_encounter_state_actions_like_cpp(instance_id, actions))
+    Some(apply_boss_encounter_state_actions_like_cpp(
+        instance_id,
+        actions,
+    ))
 }
 
 /// Evade/reset and remove an active boss encounter, release the registry lock, and apply its
@@ -421,12 +435,20 @@ mod tests {
         let instance_id = 61_972;
         let guid = ObjectGuid::create_creature_like_cpp(1, map_id, NPC_HERALD_VOLAZJ_LIKE_CPP, 1);
         instance_script_clear_like_cpp(map_id, instance_id);
-        assert!(instance_script_register_for_map_like_cpp(map_id, instance_id));
+        assert!(instance_script_register_for_map_like_cpp(
+            map_id,
+            instance_id
+        ));
 
         // Unknown NPC returns None without registering.
         assert!(
             engage_active_boss_encounter_like_cpp(
-                &reg, map_id, instance_id, guid, 1, RaidDifficultyLikeCpp::Normal10
+                &reg,
+                map_id,
+                instance_id,
+                guid,
+                1,
+                RaidDifficultyLikeCpp::Normal10
             )
             .is_none()
         );
@@ -434,7 +456,12 @@ mod tests {
 
         // Engage -> tick -> evade removes encounter without marking Done.
         let s_eng = engage_active_boss_encounter_like_cpp(
-            &reg, map_id, instance_id, guid, NPC_HERALD_VOLAZJ_LIKE_CPP, RaidDifficultyLikeCpp::Heroic10,
+            &reg,
+            map_id,
+            instance_id,
+            guid,
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
+            RaidDifficultyLikeCpp::Heroic10,
         )
         .unwrap();
         assert!(s_eng.maps_to_persist.is_empty());
@@ -442,35 +469,68 @@ mod tests {
         // Duplicate engage while already active is a no-op (preserves timers across spell-pull + aggro tick).
         assert!(
             engage_active_boss_encounter_like_cpp(
-                &reg, map_id, instance_id, guid, NPC_HERALD_VOLAZJ_LIKE_CPP, RaidDifficultyLikeCpp::Heroic10,
+                &reg,
+                map_id,
+                instance_id,
+                guid,
+                NPC_HERALD_VOLAZJ_LIKE_CPP,
+                RaidDifficultyLikeCpp::Heroic10,
             )
             .is_none()
         );
-        let s_tick = tick_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid, 1_000, 65).unwrap();
+        let s_tick =
+            tick_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid, 1_000, 65)
+                .unwrap();
         assert!(!s_tick.remaining_actions.is_empty());
         assert!(evade_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid).is_some());
         assert!(reg.lock().unwrap().is_empty());
-        assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 0);
+        assert_eq!(
+            instance_script_completed_encounters_mask_like_cpp(map_id, instance_id),
+            0
+        );
 
         // Re-engage -> die removes encounter and marks boss 4 Done (bit 1 << 4).
         let _ = engage_active_boss_encounter_like_cpp(
-            &reg, map_id, instance_id, guid, NPC_HERALD_VOLAZJ_LIKE_CPP, RaidDifficultyLikeCpp::Heroic10,
+            &reg,
+            map_id,
+            instance_id,
+            guid,
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
+            RaidDifficultyLikeCpp::Heroic10,
         )
         .unwrap();
         let s_die = die_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid).unwrap();
         assert_eq!(s_die.maps_to_persist, vec![map_id]);
         assert!(reg.lock().unwrap().is_empty());
-        assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 1 << 4);
+        assert_eq!(
+            instance_script_completed_encounters_mask_like_cpp(map_id, instance_id),
+            1 << 4
+        );
 
         // Duplicate death returns None.
         assert!(die_active_boss_encounter_like_cpp(&reg, map_id, instance_id, guid).is_none());
 
         // clear_instance removes all active entries for that instance only.
         let _ = engage_active_boss_encounter_like_cpp(
-            &reg, map_id, instance_id, guid, NPC_HERALD_VOLAZJ_LIKE_CPP, RaidDifficultyLikeCpp::Normal10,
+            &reg,
+            map_id,
+            instance_id,
+            guid,
+            NPC_HERALD_VOLAZJ_LIKE_CPP,
+            RaidDifficultyLikeCpp::Normal10,
         );
-        assert_eq!(reg.lock().unwrap().clear_instance_like_cpp(map_id, instance_id + 1), 0);
-        assert_eq!(reg.lock().unwrap().clear_instance_like_cpp(map_id, instance_id), 1);
+        assert_eq!(
+            reg.lock()
+                .unwrap()
+                .clear_instance_like_cpp(map_id, instance_id + 1),
+            0
+        );
+        assert_eq!(
+            reg.lock()
+                .unwrap()
+                .clear_instance_like_cpp(map_id, instance_id),
+            1
+        );
         assert!(reg.lock().unwrap().is_empty());
         instance_script_clear_like_cpp(map_id, instance_id);
 
@@ -492,7 +552,10 @@ mod tests {
         let _ = drain_pending_ended_dungeon_encounters_like_cpp();
         push_pending_ended_dungeon_encounter_like_cpp(map_id, 0);
         push_pending_ended_dungeon_encounter_like_cpp(map_id, instance_id);
-        assert_eq!(drain_pending_ended_dungeon_encounters_like_cpp(), vec![(map_id, instance_id)]);
+        assert_eq!(
+            drain_pending_ended_dungeon_encounters_like_cpp(),
+            vec![(map_id, instance_id)]
+        );
         assert!(drain_pending_ended_dungeon_encounters_like_cpp().is_empty());
     }
 }

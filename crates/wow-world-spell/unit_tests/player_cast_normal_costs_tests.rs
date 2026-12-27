@@ -536,6 +536,5 @@ fn cast_item_effect_order_uses_last_charge_bearing_effect_for_consumption() {
     ));
 }
 
-
 #[path = "player_cast_normal_cooldown_tests.rs"]
 mod cooldown_tests;

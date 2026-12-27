@@ -149,7 +149,10 @@ mod tests {
             respec_master: master,
         }
         .to_bytes();
-        assert_eq!(&bytes[..2], &(ServerOpcodes::RespecWipeConfirm as u16).to_le_bytes());
+        assert_eq!(
+            &bytes[..2],
+            &(ServerOpcodes::RespecWipeConfirm as u16).to_le_bytes()
+        );
         let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
         assert_eq!(pkt.read_int8().unwrap(), 0);
         assert_eq!(pkt.read_uint32().unwrap(), 50_000);

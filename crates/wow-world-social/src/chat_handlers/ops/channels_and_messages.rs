@@ -137,8 +137,11 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 }
             }
             Some(ClientOpcodes::ChatChannelAnnouncements) => {
-                match reg.toggle_announcements_like_cpp(team_mask, &request.channel_name, actor_guid)
-                {
+                match reg.toggle_announcements_like_cpp(
+                    team_mask,
+                    &request.channel_name,
+                    actor_guid,
+                ) {
                     Ok((channel, enabled, recipients)) => {
                         let notify = channel_notify_packet_like_cpp(
                             if enabled {
@@ -165,17 +168,18 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                         }
                     }
                     Err(code) => {
-                        self.publication_like_cpp().send_packet(&channel_notify_packet_like_cpp(
-                            code,
-                            request.channel_name,
-                            String::new(),
-                            ObjectGuid::EMPTY,
-                            0,
-                            ObjectGuid::EMPTY,
-                            0,
-                            0,
-                            0,
-                        ));
+                        self.publication_like_cpp()
+                            .send_packet(&channel_notify_packet_like_cpp(
+                                code,
+                                request.channel_name,
+                                String::new(),
+                                ObjectGuid::EMPTY,
+                                0,
+                                ObjectGuid::EMPTY,
+                                0,
+                                0,
+                                0,
+                            ));
                     }
                 }
             }
@@ -185,17 +189,18 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 {
                     let (owner_guid, owner_name) =
                         owner.unwrap_or((ObjectGuid::EMPTY, String::new()));
-                    self.publication_like_cpp().send_packet(&channel_notify_packet_like_cpp(
-                        chat_notify::CHANNEL_OWNER,
-                        channel,
-                        owner_name,
-                        owner_guid,
-                        virtual_realm,
-                        ObjectGuid::EMPTY,
-                        0,
-                        0,
-                        0,
-                    ));
+                    self.publication_like_cpp()
+                        .send_packet(&channel_notify_packet_like_cpp(
+                            chat_notify::CHANNEL_OWNER,
+                            channel,
+                            owner_name,
+                            owner_guid,
+                            virtual_realm,
+                            ObjectGuid::EMPTY,
+                            0,
+                            0,
+                            0,
+                        ));
                 }
             }
             _ => {}
@@ -356,8 +361,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         let team_mask = team_mask_for_chat_channel_like_cpp(&self.hub.shared());
         let virtual_realm = self.hub.shared().core.virtual_realm_address();
         let core = self.hub.shared().core;
-        match reg.set_password_like_cpp(team_mask, &request.channel_name, actor_guid, request.password)
-        {
+        match reg.set_password_like_cpp(
+            team_mask,
+            &request.channel_name,
+            actor_guid,
+            request.password,
+        ) {
             Ok((channel, recipients)) => {
                 let bytes = channel_notify_packet_like_cpp(
                     chat_notify::PASSWORD_CHANGED,
@@ -372,11 +381,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 )
                 .to_bytes();
                 for guid in recipients {
-                    let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
-                        core,
-                        guid,
-                        bytes.clone(),
-                    );
+                    let _ =
+                        wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                            core,
+                            guid,
+                            bytes.clone(),
+                        );
                 }
             }
             Err(code) => {
@@ -458,11 +468,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                 )
                 .to_bytes();
                 for guid in &outcome.recipients {
-                    let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
-                        core,
-                        *guid,
-                        notify_bytes.clone(),
-                    );
+                    let _ =
+                        wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                            core,
+                            *guid,
+                            notify_bytes.clone(),
+                        );
                 }
                 if outcome.target_removed {
                     let left_bytes = ChannelNotifyLeft {
@@ -471,11 +482,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                         suspended: false,
                     }
                     .to_bytes();
-                    let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
-                        core,
-                        outcome.target_guid,
-                        left_bytes,
-                    );
+                    let _ =
+                        wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                            core,
+                            outcome.target_guid,
+                            left_bytes,
+                        );
                 }
             }
             Err(code) => {
@@ -663,14 +675,15 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
             virtual_realm,
         ) {
             Ok(joined) => {
-                self.publication_like_cpp().send_packet(&ChannelNotifyJoined {
-                    channel: joined.channel_name.clone(),
-                    channel_welcome_msg: String::new(),
-                    channel_flags: joined.channel_flags,
-                    chat_channel_id: joined.chat_channel_id,
-                    instance_id: 0,
-                    channel_guid: joined.channel_guid,
-                });
+                self.publication_like_cpp()
+                    .send_packet(&ChannelNotifyJoined {
+                        channel: joined.channel_name.clone(),
+                        channel_welcome_msg: String::new(),
+                        channel_flags: joined.channel_flags,
+                        chat_channel_id: joined.chat_channel_id,
+                        instance_id: 0,
+                        channel_guid: joined.channel_guid,
+                    });
                 let add_bytes = UserlistAdd {
                     added_user_guid: player_guid,
                     user_flags: joined.member_flags,
@@ -694,11 +707,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                     .to_bytes()
                 });
                 for member_guid in joined.existing_members {
-                    let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
-                        core,
-                        member_guid,
-                        add_bytes.clone(),
-                    );
+                    let _ =
+                        wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                            core,
+                            member_guid,
+                            add_bytes.clone(),
+                        );
                     if let Some(ref bytes) = notify_bytes {
                         let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
                             core,
@@ -783,11 +797,12 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
                     remove_bytes.clone(),
                 );
                 if let Some(ref bytes) = notify_bytes {
-                    let _ = wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
-                        core,
-                        member_guid,
-                        bytes.clone(),
-                    );
+                    let _ =
+                        wow_world_core::session::directory::send_online_packet_from_core_like_cpp(
+                            core,
+                            member_guid,
+                            bytes.clone(),
+                        );
                 }
             }
         }

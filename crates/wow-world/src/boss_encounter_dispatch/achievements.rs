@@ -122,7 +122,9 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
     };
 
     for (player_guid, outcome) in awarded {
-        let Some(earner) = recipients.iter().find(|r| r.guid == *player_guid && r.is_in_world)
+        let Some(earner) = recipients
+            .iter()
+            .find(|r| r.guid == *player_guid && r.is_in_world)
         else {
             continue;
         };
@@ -185,12 +187,17 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
         });
         // Read `GuildRegistry` strictly outside `MapManager` lock.
         let guild_info: Option<(ObjectGuid, HashSet<ObjectGuid>)> = if has_public_achievement {
-            guild_registry.and_then(|reg| reg.get_by_player(player_guid)).map(|guild| {
-                let gguid =
-                    ObjectGuid::create_guild(HighGuid::Guild, earner.guid.realm_id(), guild.id as i64);
-                let members = guild.online_member_guids().into_iter().collect();
-                (gguid, members)
-            })
+            guild_registry
+                .and_then(|reg| reg.get_by_player(player_guid))
+                .map(|guild| {
+                    let gguid = ObjectGuid::create_guild(
+                        HighGuid::Guild,
+                        earner.guid.realm_id(),
+                        guild.id as i64,
+                    );
+                    let members = guild.online_member_guids().into_iter().collect();
+                    (gguid, members)
+                })
         } else {
             None
         };
@@ -284,7 +291,11 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                 }
             } else {
                 let mut local_chat_by_locale: HashMap<&str, Vec<u8>> = HashMap::new();
-                let earner_reach = combat_reaches.get(player_guid).copied().unwrap_or(0.0).max(0.0);
+                let earner_reach = combat_reaches
+                    .get(player_guid)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .max(0.0);
                 for r in recipients {
                     if !r.is_in_world
                         || r.map_id != earner.map_id
@@ -346,7 +357,9 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
             }
 
             for r in recipients {
-                if !r.is_in_world || r.map_id != earner.map_id || r.instance_id != earner.instance_id
+                if !r.is_in_world
+                    || r.map_id != earner.map_id
+                    || r.instance_id != earner.instance_id
                 {
                     continue;
                 }
@@ -357,9 +370,9 @@ pub(super) fn push_encounter_achievement_deliveries_like_cpp(
                     let dx = r.position.x - earner.position.x;
                     let dy = r.position.y - earner.position.y;
                     (dx * dx + dy * dy) <= max_dist_sq
-                        && earner_phase.zip(phase_shifts.get(&r.guid)).is_some_and(
-                            |(ep, rp)| rp.can_see(ep),
-                        )
+                        && earner_phase
+                            .zip(phase_shifts.get(&r.guid))
+                            .is_some_and(|(ep, rp)| rp.can_see(ep))
                 };
                 if in_range_and_phase {
                     deliveries.push(CreatureTextDeliveryLikeCpp {
@@ -396,7 +409,10 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
     deliveries: &mut Vec<CreatureTextDeliveryLikeCpp>,
 ) {
     for &(player_guid, criteria_id) in timed_failed {
-        if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
+        if let Some(r) = recipients
+            .iter()
+            .find(|r| r.guid == player_guid && r.is_in_world)
+        {
             deliveries.push(CreatureTextDeliveryLikeCpp {
                 recipient_guid: player_guid,
                 registration: r.registration,
@@ -410,7 +426,10 @@ pub(super) fn push_timed_criteria_deliveries_like_cpp(
     }
     let now_unix = unix_now().max(0);
     for &(player_guid, criteria_id) in timed_started {
-        if let Some(r) = recipients.iter().find(|r| r.guid == player_guid && r.is_in_world) {
+        if let Some(r) = recipients
+            .iter()
+            .find(|r| r.guid == player_guid && r.is_in_world)
+        {
             let packed_date =
                 wow_core::time::pack_session_wow_time(now_unix, r.timezone_offset_minutes);
             let flags_cu = catalog.map_or(CRITERIA_FLAG_CU_PLAYER_LIKE_CPP, |c| {

@@ -72,7 +72,9 @@ fn spawn_player(
         if g.find_map(0, 0).is_none() {
             g.create_world_map(0, 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -228,14 +230,22 @@ fn continuous_static_transport_interpolates_with_parent_rotation_slerp_and_reloc
         [
             TransportAnimationEntry {
                 id: 1,
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 sequence_id: 0,
                 time_index: 0,
                 transport_id: entry,
             },
             TransportAnimationEntry {
                 id: 2,
-                pos: Db2Position3 { x: 100.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 100.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 sequence_id: 0,
                 time_index: 10_000,
                 transport_id: entry,
@@ -273,8 +283,18 @@ fn continuous_static_transport_interpolates_with_parent_rotation_slerp_and_reloc
     // Verify CreateObjectFlags::SERVER_TIME and initial GO_STATE_TRANSPORT_ACTIVE (24).
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(tr_guid).unwrap();
-        assert!(go.world().object().create_flags().contains(CreateObjectFlags::SERVER_TIME));
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(tr_guid)
+            .unwrap();
+        assert!(
+            go.world()
+                .object()
+                .create_flags()
+                .contains(CreateObjectFlags::SERVER_TIME)
+        );
         assert_eq!(go.data().state, GO_STATE_TRANSPORT_ACTIVE_RAW_LIKE_CPP);
     }
 
@@ -314,7 +334,12 @@ fn continuous_static_transport_interpolates_with_parent_rotation_slerp_and_reloc
     );
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(tr_guid).unwrap();
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(tr_guid)
+            .unwrap();
         assert!((go.world().position().y - 200.0).abs() < 1e-3);
     }
 
@@ -327,7 +352,10 @@ fn continuous_static_transport_interpolates_with_parent_rotation_slerp_and_reloc
         tick_static_transports_on_maps_like_cpp(&canonical, &registry, 25, Some(5_000)),
         0
     );
-    assert!(rider.inst_rx.try_recv().is_err(), "SetPathProgressForClient must not spam VALUES updates");
+    assert!(
+        rider.inst_rx.try_recv().is_err(),
+        "SetPathProgressForClient must not spam VALUES updates"
+    );
 
     {
         let g = canonical.lock().unwrap();
@@ -350,7 +378,12 @@ fn continuous_static_transport_interpolates_with_parent_rotation_slerp_and_reloc
         assert!((snap.position.y - 150.0).abs() < 1e-3);
         assert!((snap.rotation[2] - expected_z).abs() < 1e-3);
         // Passenger relocated on canonical map
-        let p_pos = map.get_typed_player(rider.guid).unwrap().unit().world().position();
+        let p_pos = map
+            .get_typed_player(rider.guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position();
         assert!((p_pos.x - 102.0).abs() < 1e-3);
         assert!((p_pos.y - 153.0).abs() < 1e-3);
         assert!((p_pos.z - 11.5).abs() < 1e-3);
@@ -388,28 +421,44 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
         [
             TransportAnimationEntry {
                 id: 10,
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 sequence_id: 0,
                 time_index: 0,
                 transport_id: entry,
             },
             TransportAnimationEntry {
                 id: 11,
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 20.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 20.0,
+                },
                 sequence_id: 0,
                 time_index: 4_000,
                 transport_id: entry,
             },
             TransportAnimationEntry {
                 id: 12,
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 40.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 40.0,
+                },
                 sequence_id: 0,
                 time_index: 8_000,
                 transport_id: entry,
             },
             TransportAnimationEntry {
                 id: 13,
-                pos: Db2Position3 { x: 0.0, y: 0.0, z: 0.0 },
+                pos: Db2Position3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
                 sequence_id: 0,
                 time_index: 10_000,
                 transport_id: entry,
@@ -425,14 +474,8 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
     data[3] = 9101; // Reached1stfloor
     data[4] = 9102; // Reached2ndfloor
     data[7] = 9103; // Reached3rdfloor
-    let elev_guid = spawn_static_transport(
-        &canonical,
-        20,
-        entry,
-        anchor,
-        [0.0, 0.0, 0.0, 1.0],
-        data,
-    );
+    let elev_guid =
+        spawn_static_transport(&canonical, 20, entry, anchor, [0.0, 0.0, 0.0, 1.0], data);
 
     // Send elevator to floor 2 (state 25, stop_frame[0] = 4_000ms) at now_ms = 1_000 with auto-cycle ON.
     {
@@ -451,7 +494,11 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
             10_000,
         );
         assert_eq!(go.data().level, 5_000); // 1_000 + |0 - 4_000|
-        assert!(!go.world().object().has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP));
+        assert!(
+            !go.world()
+                .object()
+                .has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP)
+        );
     }
 
     // Halfway to floor 2 (now_ms = 3_000): Z ≈ 10.0, no floor event yet.
@@ -459,8 +506,17 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
     assert!(take_pending_transport_game_events_like_cpp().is_empty());
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(elev_guid).unwrap();
-        assert!((go.world().position().z - 10.0).abs() < 0.2, "z={}", go.world().position().z);
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(elev_guid)
+            .unwrap();
+        assert!(
+            (go.world().position().z - 10.0).abs() < 0.2,
+            "z={}",
+            go.world().position().z
+        );
     }
     while viewer.inst_rx.try_recv().is_ok() {}
 
@@ -469,7 +525,10 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
     // - Fires Reached2ndfloor (9102)
     // - Auto-cycles to floor 3 (state 26, Level = 5_000 + |4_000 - 8_000| = 9_000) and broadcasts VALUES!
     let delivered = tick_static_transports_on_maps_like_cpp(&canonical, &registry, 50, Some(5_000));
-    assert!(delivered >= 1, "VALUES diff broadcast expected on auto-cycle state transition");
+    assert!(
+        delivered >= 1,
+        "VALUES diff broadcast expected on auto-cycle state transition"
+    );
     let mut got_update = false;
     while let Ok(raw) = viewer.inst_rx.try_recv() {
         if WorldPacket::from_bytes(&raw).server_opcode() == Some(ServerOpcodes::UpdateObject) {
@@ -484,11 +543,20 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
 
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(elev_guid).unwrap();
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(elev_guid)
+            .unwrap();
         assert!((go.world().position().z - 20.0).abs() < 1e-3);
         assert_eq!(go.data().state, 26); // GO_STATE_TRANSPORT_STOPPED + 1
         assert_eq!(go.data().level, 9_000);
-        assert!(!go.world().object().has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP));
+        assert!(
+            !go.world()
+                .object()
+                .has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP)
+        );
     }
 
     // Reach top floor (state 26) at now_ms = 9_000:
@@ -502,10 +570,19 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
 
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(elev_guid).unwrap();
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(elev_guid)
+            .unwrap();
         assert!((go.world().position().z - 40.0).abs() < 1e-3);
         assert_eq!(go.data().state, 25);
-        assert!(go.world().object().has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP));
+        assert!(
+            go.world()
+                .object()
+                .has_dynamic_flag(GO_DYNFLAG_LO_INVERTED_MOVEMENT_LIKE_CPP)
+        );
         assert_eq!(go.data().level, 13_000); // 9_000 + |8_000 - 4_000|
     }
 
@@ -513,8 +590,17 @@ fn stop_frame_elevator_fires_floor_events_inverts_direction_and_auto_cycles_like
     let _ = tick_static_transports_on_maps_like_cpp(&canonical, &registry, 50, Some(11_000));
     {
         let g = canonical.lock().unwrap();
-        let go = g.find_map(0, 0).unwrap().map().get_typed_game_object(elev_guid).unwrap();
-        assert!((go.world().position().z - 30.0).abs() < 0.2, "z={}", go.world().position().z);
+        let go = g
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(elev_guid)
+            .unwrap();
+        assert!(
+            (go.world().position().z - 30.0).abs() < 0.2,
+            "z={}",
+            go.world().position().z
+        );
     }
 
     TransportAnimationCatalogLikeCpp::clear_global_live_store_like_cpp();

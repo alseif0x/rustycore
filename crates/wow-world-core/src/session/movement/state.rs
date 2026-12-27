@@ -343,22 +343,29 @@ impl crate::session::HubRef<'_> {
             return false;
         }
         // C++ `Map.cpp:3853`: `if (player->HasAuraType(SPELL_AURA_FORCE_WEATHER)) return;`
-        let has_force_weather = self.resolved_player_visible_auras_like_cpp().is_some_and(|auras| {
-            let Some(spell_store) = self.catalogs.spell_store() else {
-                return false;
-            };
-            let difficulties = self.catalogs.difficulty_store().map(AsRef::as_ref);
-            auras.values().any(|aura| {
-                spell_store
-                    .effects_for_difficulty_like_cpp(aura.spell_id, aura.difficulty_id, difficulties)
-                    .or_else(|| spell_store.get(aura.spell_id).map(|info| info.effects()))
-                    .is_some_and(|effects| {
-                        effects.iter().any(|eff| {
-                            eff.effect_aura == wow_data::spell::aura_types::SPELL_AURA_FORCE_WEATHER
-                        })
+        let has_force_weather =
+            self.resolved_player_visible_auras_like_cpp()
+                .is_some_and(|auras| {
+                    let Some(spell_store) = self.catalogs.spell_store() else {
+                        return false;
+                    };
+                    let difficulties = self.catalogs.difficulty_store().map(AsRef::as_ref);
+                    auras.values().any(|aura| {
+                        spell_store
+                            .effects_for_difficulty_like_cpp(
+                                aura.spell_id,
+                                aura.difficulty_id,
+                                difficulties,
+                            )
+                            .or_else(|| spell_store.get(aura.spell_id).map(|info| info.effects()))
+                            .is_some_and(|effects| {
+                                effects.iter().any(|eff| {
+                                    eff.effect_aura
+                                        == wow_data::spell::aura_types::SPELL_AURA_FORCE_WEATHER
+                                })
+                            })
                     })
-            })
-        });
+                });
         if has_force_weather {
             return false;
         }
@@ -378,7 +385,9 @@ impl crate::session::HubRef<'_> {
             return false;
         };
         let pkt = wow_packet::packets::misc::Weather::new(weather_id, intensity, false);
-        self.core.packet_publication_access_like_cpp().send_packet(&pkt)
+        self.core
+            .packet_publication_access_like_cpp()
+            .send_packet(&pkt)
     }
 
     /// C++ `misc_commandscript::HandleChangeWeather` (`cs_misc.cpp:1535-1559`):
@@ -395,7 +404,9 @@ impl crate::session::HubRef<'_> {
             return Err("Weather can't be changed for this zone.");
         }
         let Some(weather_type) = wow_map::WeatherTypeLikeCpp::from_u32(weather_type_id) else {
-            return Err("Invalid weather type. Use 0 (Fine), 1 (Rain), 2 (Snow), 3 (Storm), 86 (Thunders), or 90 (BlackRain).");
+            return Err(
+                "Invalid weather type. Use 0 (Fine), 1 (Rain), 2 (Snow), 3 (Storm), 86 (Thunders), or 90 (BlackRain).",
+            );
         };
         let Some(player_guid) = self.core.player_guid() else {
             return Err("Weather can't be changed for this zone.");

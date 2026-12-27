@@ -236,8 +236,8 @@ pub fn party_member_full_state_from_player_like_cpp(
     }
 
     let power_type = unit.data().display_power;
-    let power =
-        wow_entities::represented_power_type_from_u8_like_cpp(power_type).unwrap_or(PowerType::Mana);
+    let power = wow_entities::represented_power_type_from_u8_like_cpp(power_type)
+        .unwrap_or(PowerType::Mana);
     let current_power = u16::try_from(player.get_power(power).max(0)).unwrap_or(u16::MAX);
     let max_power = u16::try_from(player.get_max_power(power).max(0)).unwrap_or(u16::MAX);
 
@@ -272,7 +272,9 @@ pub fn party_member_full_state_from_player_like_cpp(
             current_health: health,
             max_health: health,
             auras: Vec::new(),
-            name: stable_info.map(|info| info.name.clone()).unwrap_or_default(),
+            name: stable_info
+                .map(|info| info.name.clone())
+                .unwrap_or_default(),
         }
     });
 
@@ -286,7 +288,9 @@ pub fn party_member_full_state_from_player_like_cpp(
         current_power,
         max_power,
         level: u16::from(player.level_like_cpp()),
-        spec_id: player.primary_specialization_id_like_cpp().min(u32::from(u16::MAX)) as u16,
+        spec_id: player
+            .primary_specialization_id_like_cpp()
+            .min(u32::from(u16::MAX)) as u16,
         zone_id: raw_zone_id.min(u32::from(u16::MAX)) as u16,
         position_x: pos.x as i16,
         position_y: pos.y as i16,

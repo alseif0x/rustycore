@@ -28,7 +28,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!(s.unit_flags.contains(UnitFlags::DISARMED));
     assert!(s.unit_flags.contains(UnitFlags::NON_ATTACKABLE_2));
     assert!(s.unit_flags.contains(UnitFlags::PREPARATION));
-    assert!(s.unit_flags.contains(UnitFlags::PREVENT_EMOTES_FROM_CHAT_TEXT));
+    assert!(
+        s.unit_flags
+            .contains(UnitFlags::PREVENT_EMOTES_FROM_CHAT_TEXT)
+    );
     assert!(s.unit_flags2.contains(UnitFlags2::FEIGN_DEATH));
     assert!(s.unit_flags2.contains(UnitFlags2::MIRROR_IMAGE));
     assert!(s.unit_flags2.contains(UnitFlags2::DISARM_OFFHAND));
@@ -179,7 +182,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert_eq!(s.all_crit_pct_bonus, 5);
 
     // Batch 11
-    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE, -2);
+    s.observe_effect_like_cpp(
+        aura_types::SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE,
+        -2,
+    );
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_DETAUNT, 25);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ENEMY_DODGE, -5);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENT_REGENERATE_POWER, 0);
@@ -240,7 +246,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_CAN_TURN_WHILE_FALLING, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_MOVEMENT_FORCES, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_BONUS_ARMOR, 120);
-    s.observe_effect_like_cpp(aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT, 0);
+    s.observe_effect_like_cpp(
+        aura_types::SPELL_AURA_PREVENT_DURABILITY_LOSS_FROM_COMBAT,
+        0,
+    );
     assert!(s.untrackable);
     assert!(s.remove_barber_shop_cost);
     assert_eq!(s.max_health_flat_bonus, 400);
@@ -254,9 +263,15 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     assert!((s.shield_block_value_multiplier - 1.0_f32).abs() < 1e-6);
     assert!((s.fall_damage_multiplier - 1.0_f32).abs() < 1e-6);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_NO_ACTIONS, 0);
-    s.observe_effect_like_cpp(aura_types::SPELL_AURA_ALLOW_USING_GAMEOBJECTS_WHILE_MOUNTED, 0);
+    s.observe_effect_like_cpp(
+        aura_types::SPELL_AURA_ALLOW_USING_GAMEOBJECTS_WHILE_MOUNTED,
+        0,
+    );
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_DISABLE_INERTIA, 0);
-    s.observe_effect_like_cpp(aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS, 0);
+    s.observe_effect_like_cpp(
+        aura_types::SPELL_AURA_IGNORE_SPELL_CREATURE_TYPE_REQUIREMENTS,
+        0,
+    );
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_ALLOW_MOUNT_IN_COMBAT, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, -20);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 10);
@@ -362,8 +377,14 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
         (aura_types::SPELL_AURA_MOD_HEALING_PCT, 25),
         (aura_types::SPELL_AURA_MOD_HEALING_PCT, -15),
         (aura_types::SPELL_AURA_MOD_HEALING_PCT, -50),
-        (aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, 110),
-        (aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, -30),
+        (
+            aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS,
+            110,
+        ),
+        (
+            aura_types::SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS,
+            -30,
+        ),
         (aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 90),
         (aura_types::SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 40),
         (aura_types::SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED, -10),
@@ -381,11 +402,17 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     ] {
         s.observe_effect_like_cpp(aura, bp);
     }
-    assert_eq!((s.healing_taken_pct_pos_max, s.healing_taken_pct_neg_max), (25, -50));
+    assert_eq!(
+        (s.healing_taken_pct_pos_max, s.healing_taken_pct_neg_max),
+        (25, -50)
+    );
     assert_eq!(s.ranged_attack_power_attacker_bonus, 80);
     assert_eq!(s.melee_attack_power_attacker_bonus, 130);
     assert_eq!(s.normal_movement_speed_max_positive, 7);
-    assert_eq!((s.hot_taken_pct_pos_max, s.hot_taken_pct_neg_max), (20, -35));
+    assert_eq!(
+        (s.hot_taken_pct_pos_max, s.hot_taken_pct_neg_max),
+        (20, -35)
+    );
     assert_eq!(s.minimum_speed_pct_max_positive, 85);
     assert_eq!(s.melee_ranged_haste_pct_bonus, mrh_before + 12);
     assert_eq!(s.minimum_speed_rate_max_positive, 9);
@@ -433,8 +460,14 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
         (aura_types::SPELL_AURA_MOD_SPEED_NOT_STACK, 15),
         (aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK, 10),
         (aura_types::SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK, 20),
-        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED, 150),
-        (aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED, 280),
+        (
+            aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED,
+            150,
+        ),
+        (
+            aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED,
+            280,
+        ),
         (aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK, 20),
         (aura_types::SPELL_AURA_MOD_FLIGHT_SPEED_NOT_STACK, 10),
     ] {
@@ -451,9 +484,18 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
 
     // Batch 22 (P2.103): vehicle flight speed, fly/ghost, and CC state booleans.
     for (aura, bp) in [
-        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, 150),
-        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, 310),
-        (aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED, -10),
+        (
+            aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED,
+            150,
+        ),
+        (
+            aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED,
+            310,
+        ),
+        (
+            aura_types::SPELL_AURA_MOD_INCREASE_VEHICLE_FLIGHT_SPEED,
+            -10,
+        ),
         (aura_types::SPELL_AURA_FLY, 0),
         (aura_types::SPELL_AURA_GHOST, 0),
         (aura_types::SPELL_AURA_MOD_PACIFY_SILENCE, 0),
@@ -481,7 +523,9 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     ] {
         s.observe_effect_like_cpp(aura, 0);
     }
-    assert!(s.charmed && s.taunted && s.fixated && s.stunned && s.rooted && !s.disable_gravity_aura);
+    assert!(
+        s.charmed && s.taunted && s.fixated && s.stunned && s.rooted && !s.disable_gravity_aura
+    );
     let mut root2 = WotlkAuraEffectSummaryLikeCpp::default();
     root2.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_ROOT_2, 0);
     assert!(root2.rooted && !root2.disable_gravity_aura);
@@ -538,7 +582,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
             && !s.alternative_default_language
     );
     assert!(!s.unit_flags2.contains(UnitFlags2::COMPREHEND_LANG));
-    assert!(!s.unit_flags3.contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE));
+    assert!(
+        !s.unit_flags3
+            .contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE)
+    );
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_BIND_SIGHT, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_STORE_TELEPORT_RETURN_POINT, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_EMPATHY, 0);
@@ -558,7 +605,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
             && s.alternative_default_language
     );
     assert!(s.unit_flags2.contains(UnitFlags2::COMPREHEND_LANG));
-    assert!(s.unit_flags3.contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE));
+    assert!(
+        s.unit_flags3
+            .contains(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE)
+    );
 
     // Batch 26 (P2.115): active C++ invisibility-detect, effect/state immunity,
     // creature tracking, stealth-level, combat-rating, and faction-override auras.
@@ -618,7 +668,10 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOUNT_RESTRICTIONS, 0);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_MANA_COST_PCT, -15);
     s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_STAT_BONUS_PCT, 5);
-    s.observe_effect_like_cpp(aura_types::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS, 0);
+    s.observe_effect_like_cpp(
+        aura_types::SPELL_AURA_MOD_REQUIRED_MOUNT_CAPABILITY_FLAGS,
+        0,
+    );
     assert_eq!(
         (
             s.skill_flat_bonus,
@@ -759,9 +812,9 @@ fn wotlk_aura_summary_maps_movement_combat_and_scale_effects_like_cpp() {
 
 #[test]
 fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
+    use super::super::adjust_spell_power_costs_for_player_auras_like_cpp;
     use std::collections::HashMap;
     use std::time::Instant;
-    use super::super::adjust_spell_power_costs_for_player_auras_like_cpp;
     use wow_constants::PowerType;
     use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
     use wow_data::{SpellPowerCostLikeCpp, SpellStore};
@@ -786,8 +839,8 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         power_costs: Vec::new(),
         effects,
     };
-    let make_eff = |idx: u32, aura: i32, school: i32, power_mask: i32, bp: i32| {
-        wow_data::SpellEffectInfo {
+    let make_eff =
+        |idx: u32, aura: i32, school: i32, power_mask: i32, bp: i32| wow_data::SpellEffectInfo {
             effect_index: idx,
             effect: SPELL_EFFECT_APPLY_AURA,
             effect_aura: aura,
@@ -795,8 +848,7 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
             effect_misc_value_2: power_mask,
             effect_base_points: bp,
             ..Default::default()
-        }
-    };
+        };
     let make_aura = |slot: u8, spell_id: i32, effect_mask: u32, amounts: Vec<(u8, i32)>| {
         AuraApplicationLikeCpp {
             spell_id,
@@ -814,10 +866,12 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
             represented_amount: 0,
             represented_effect_amounts: amounts
                 .into_iter()
-                .map(|(effect_index, amount)| RepresentedAuraEffectAmountLikeCpp {
-                    effect_index,
-                    amount,
-                })
+                .map(
+                    |(effect_index, amount)| RepresentedAuraEffectAmountLikeCpp {
+                        effect_index,
+                        amount,
+                    },
+                )
                 .collect(),
             represented_misc_value: None,
             represented_multiplier: 1.0,
@@ -832,8 +886,20 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         make_spell(
             99_001,
             vec![
-                make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL, SCHOOL_FIRE, MANA_BIT, -10),
-                make_eff(1, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL, SCHOOL_FIRE, MANA_BIT, -500),
+                make_eff(
+                    0,
+                    aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL,
+                    SCHOOL_FIRE,
+                    MANA_BIT,
+                    -10,
+                ),
+                make_eff(
+                    1,
+                    aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL,
+                    SCHOOL_FIRE,
+                    MANA_BIT,
+                    -500,
+                ),
             ],
         ),
     );
@@ -842,14 +908,26 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         99_002,
         make_spell(
             99_002,
-            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, MANA_BIT, -10)],
+            vec![make_eff(
+                0,
+                aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
+                SCHOOL_FIRE,
+                MANA_BIT,
+                -10,
+            )],
         ),
     );
     store.insert(
         99_003,
         make_spell(
             99_003,
-            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, MANA_BIT, -10)],
+            vec![make_eff(
+                0,
+                aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
+                SCHOOL_FIRE,
+                MANA_BIT,
+                -10,
+            )],
         ),
     );
     // Spell 4: -50% Fire Rage (must NOT reduce Mana or Health).
@@ -857,7 +935,13 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         99_004,
         make_spell(
             99_004,
-            vec![make_eff(0, aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT, SCHOOL_FIRE, RAGE_BIT, -50)],
+            vec![make_eff(
+                0,
+                aura_types::SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT,
+                SCHOOL_FIRE,
+                RAGE_BIT,
+                -50,
+            )],
         ),
     );
 
@@ -870,23 +954,56 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
 
     // Fire spell: Mana 220 -> flat -20 = 200 -> -10% = 180 -> -10% = 162; Rage 40 -> 20; Health untouched.
     let mut fire_costs = vec![
-        SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 220 },
-        SpellPowerCostLikeCpp { power_type: PowerType::Rage as i8, amount: 40 },
-        SpellPowerCostLikeCpp { power_type: PowerType::Health as i8, amount: 100 },
+        SpellPowerCostLikeCpp {
+            power_type: PowerType::Mana as i8,
+            amount: 220,
+        },
+        SpellPowerCostLikeCpp {
+            power_type: PowerType::Rage as i8,
+            amount: 40,
+        },
+        SpellPowerCostLikeCpp {
+            power_type: PowerType::Health as i8,
+            amount: 100,
+        },
     ];
-    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FIRE, &mut fire_costs);
+    adjust_spell_power_costs_for_player_auras_like_cpp(
+        &auras,
+        &store,
+        None,
+        SCHOOL_FIRE,
+        &mut fire_costs,
+    );
     assert_eq!(fire_costs[0].amount, 162);
     assert_eq!(fire_costs[1].amount, 20);
     assert_eq!(fire_costs[2].amount, 100);
 
     // Frost spell: none of the Fire auras apply.
-    let mut frost_costs = vec![SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 220 }];
-    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FROST, &mut frost_costs);
+    let mut frost_costs = vec![SpellPowerCostLikeCpp {
+        power_type: PowerType::Mana as i8,
+        amount: 220,
+    }];
+    adjust_spell_power_costs_for_player_auras_like_cpp(
+        &auras,
+        &store,
+        None,
+        SCHOOL_FROST,
+        &mut frost_costs,
+    );
     assert_eq!(frost_costs[0].amount, 220);
 
     // Positive cost cannot flip negative (`SpellInfo.cpp:4166-4168`).
-    let mut tiny_fire = vec![SpellPowerCostLikeCpp { power_type: PowerType::Mana as i8, amount: 5 }];
-    adjust_spell_power_costs_for_player_auras_like_cpp(&auras, &store, None, SCHOOL_FIRE, &mut tiny_fire);
+    let mut tiny_fire = vec![SpellPowerCostLikeCpp {
+        power_type: PowerType::Mana as i8,
+        amount: 5,
+    }];
+    adjust_spell_power_costs_for_player_auras_like_cpp(
+        &auras,
+        &store,
+        None,
+        SCHOOL_FIRE,
+        &mut tiny_fire,
+    );
     assert_eq!(tiny_fire[0].amount, 0);
 
     // `player_flat_cooldown_mod_ms_like_cpp` honors `represented_effect_amounts` and `effect_mask`.
@@ -920,8 +1037,20 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         make_spell(
             99_007,
             vec![
-                make_eff(0, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 8, 0, -1_000),
-                make_eff(1, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 9, 0, -5_000),
+                make_eff(
+                    0,
+                    aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN,
+                    8,
+                    0,
+                    -1_000,
+                ),
+                make_eff(
+                    1,
+                    aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN,
+                    9,
+                    0,
+                    -5_000,
+                ),
             ],
         ),
     );
@@ -929,15 +1058,33 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         99_008,
         make_spell(
             99_008,
-            vec![make_eff(0, aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN, 8, 0, 250)],
+            vec![make_eff(
+                0,
+                aura_types::SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN,
+                8,
+                0,
+                250,
+            )],
         ),
     );
     auras.insert(6, make_aura(6, 99_007, 0b11, vec![(0, -1_500)]));
     auras.insert(7, make_aura(7, 99_008, 0b01, vec![]));
-    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 0), 0);
-    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 8), -1_250);
-    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 9), -5_000);
-    assert_eq!(super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 10), 0);
+    assert_eq!(
+        super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 0),
+        0
+    );
+    assert_eq!(
+        super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 8),
+        -1_250
+    );
+    assert_eq!(
+        super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 9),
+        -5_000
+    );
+    assert_eq!(
+        super::super::player_spell_category_cooldown_mod_ms_like_cpp(&auras, &store, None, 10),
+        0
+    );
 
     // `player_healing_taken_from_caster_multiplier_like_cpp` (`504`) filters by caster GUID
     // and respects `effect_mask` and `represented_effect_amounts`.
@@ -948,8 +1095,20 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
         make_spell(
             99_009,
             vec![
-                make_eff(0, aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER, 0, 0, 20),
-                make_eff(1, aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER, 0, 0, 50),
+                make_eff(
+                    0,
+                    aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER,
+                    0,
+                    0,
+                    20,
+                ),
+                make_eff(
+                    1,
+                    aura_types::SPELL_AURA_MOD_HEALING_TAKEN_FROM_CASTER,
+                    0,
+                    0,
+                    50,
+                ),
             ],
         ),
     );
@@ -959,11 +1118,13 @@ fn school_and_power_filtered_power_cost_auras_match_cpp_calc_power_cost() {
     from_b.caster_guid = caster_b;
     auras.insert(8, from_a);
     auras.insert(9, from_b);
-    let mult_a =
-        super::super::player_healing_taken_from_caster_multiplier_like_cpp(&auras, &store, None, caster_a);
+    let mult_a = super::super::player_healing_taken_from_caster_multiplier_like_cpp(
+        &auras, &store, None, caster_a,
+    );
     assert!((mult_a - 1.30_f32).abs() < 1e-5, "got {mult_a}");
-    let mult_b =
-        super::super::player_healing_taken_from_caster_multiplier_like_cpp(&auras, &store, None, caster_b);
+    let mult_b = super::super::player_healing_taken_from_caster_multiplier_like_cpp(
+        &auras, &store, None, caster_b,
+    );
     assert!((mult_b - 1.80_f32).abs() < 1e-5, "got {mult_b}");
     let mult_none = super::super::player_healing_taken_from_caster_multiplier_like_cpp(
         &auras,

@@ -125,11 +125,7 @@ impl Creature {
             return 0;
         }
         let current = self.vendor_item_current_count_at_like_cpp(
-            item_id,
-            max_count,
-            incr_time,
-            buy_count,
-            now_secs,
+            item_id, max_count, incr_time, buy_count, now_secs,
         );
         let next = current.saturating_sub(used_count);
         self.vendor_item_counts.insert(

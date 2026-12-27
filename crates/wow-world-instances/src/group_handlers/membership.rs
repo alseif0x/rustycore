@@ -517,7 +517,11 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                 run_dungeon_id.unwrap_or(0) & 0x00FF_FFFF
             };
             let dungeon_map_id = (raw_dungeon_id != 0)
-                .then(|| self.lfg_dungeons.and_then(|s| s.get(raw_dungeon_id)).map(|d| d.map))
+                .then(|| {
+                    self.lfg_dungeons
+                        .and_then(|s| s.get(raw_dungeon_id))
+                        .map(|d| d.map)
+                })
                 .flatten();
             let sole_stays = if pre_group.members.len() == 2
                 && let Some(map_id) = dungeon_map_id
@@ -610,10 +614,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                     outcome.dungeon_entry,
                 )
             } else if raw_dungeon_id != 0 {
-                crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(
-                    self.lfg_dungeons,
-                    raw_dungeon_id,
-                )
+                crate::lfg_fanout::wire_slot_for_dungeon_like_cpp(self.lfg_dungeons, raw_dungeon_id)
             } else {
                 0
             };

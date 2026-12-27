@@ -240,7 +240,10 @@ impl CreatureTextCatalogsLikeCpp {
     }
 
     #[must_use]
-    pub fn with_smart_scripts_like_cpp(mut self, smart_scripts: Arc<wow_ai::SmartScriptStore>) -> Self {
+    pub fn with_smart_scripts_like_cpp(
+        mut self,
+        smart_scripts: Arc<wow_ai::SmartScriptStore>,
+    ) -> Self {
         self.smart_scripts = smart_scripts;
         self
     }
@@ -336,7 +339,10 @@ impl CreatureTextCatalogsLikeCpp {
     }
 
     #[must_use]
-    pub fn with_post_lifecycle_hook_like_cpp(mut self, hook: PostLifecycleTalksHookLikeCpp) -> Self {
+    pub fn with_post_lifecycle_hook_like_cpp(
+        mut self,
+        hook: PostLifecycleTalksHookLikeCpp,
+    ) -> Self {
         self.post_lifecycle_hook = Some(hook);
         self
     }
@@ -406,7 +412,10 @@ impl CreatureTextCatalogsLikeCpp {
     }
 
     #[must_use]
-    pub fn with_quest_store_like_cpp(mut self, quest_store: Arc<wow_data::quest::QuestStore>) -> Self {
+    pub fn with_quest_store_like_cpp(
+        mut self,
+        quest_store: Arc<wow_data::quest::QuestStore>,
+    ) -> Self {
         self.quest_store = Some(quest_store);
         self
     }
@@ -509,10 +518,7 @@ impl CreatureTextCatalogsLikeCpp {
     }
 
     #[must_use]
-    pub fn with_event_trigger_hook_like_cpp(
-        mut self,
-        hook: EventTriggerScriptHookLikeCpp,
-    ) -> Self {
+    pub fn with_event_trigger_hook_like_cpp(mut self, hook: EventTriggerScriptHookLikeCpp) -> Self {
         self.event_trigger_hook = Some(hook);
         self
     }

@@ -315,13 +315,15 @@ impl SessionSpellState {
                     .ok()
             })
             .unwrap_or(0);
-        (ignore_immunity || (caster_mechanic_immunity_mask & (1_u64 << MECHANIC_INTERRUPT_LIKE_CPP)) == 0)
+        (ignore_immunity
+            || (caster_mechanic_immunity_mask & (1_u64 << MECHANIC_INTERRUPT_LIKE_CPP)) == 0)
             && !self.represented_has_aura_type_with_affect_mask_like_cpp(
                 hub,
                 SPELL_AURA_PREVENT_INTERRUPT_LIKE_CPP,
                 spell_id,
             )
-            && (prevention_type & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_SILENCE)
+            && (prevention_type
+                & wow_data::spell::cast_prerequisites::SPELL_PREVENTION_TYPE_SILENCE)
                 != 0
     }
 
@@ -448,12 +450,8 @@ impl SessionSpellState {
                             .map(|tpl| tpl.inventory_type as i8)
                     })?;
                 if inv_type == INVTYPE_THROWN_LIKE_CPP {
-                    let active_talent_group = usize::from(
-                        player
-                            .lifecycle_metadata()
-                            .active_talent_group
-                            .unwrap_or(0),
-                    );
+                    let active_talent_group =
+                        usize::from(player.lifecycle_metadata().active_talent_group.unwrap_or(0));
                     let display_id = ranged_item
                         .display_id_like_cpp(
                             active_talent_group,
@@ -474,7 +472,8 @@ impl SessionSpellState {
                     return Some(display_id as i32);
                 }
                 let auras = &player.unit().subsystems().auras;
-                let has_no_ammo_aura = auras.has_aura_spell_like_cpp(SPELL_REQUIRES_NO_AMMO_LIKE_CPP as u32)
+                let has_no_ammo_aura = auras
+                    .has_aura_spell_like_cpp(SPELL_REQUIRES_NO_AMMO_LIKE_CPP as u32)
                     || auras
                         .runtime_applications_like_cpp()
                         .values()

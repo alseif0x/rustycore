@@ -46,8 +46,13 @@ pub async fn drain_outer_post_cast_signals_with_catalogs_like_cpp<H>(
 ) where
     H: CreatureDamageHostLikeCpp + TalentHostLikeCpp + LoadedItemModsHostLikeCpp,
 {
-    drain_outer_post_cast_signals_with_glyphs_like_cpp(host, item_valuation, creature_difficulty, None)
-        .await;
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(
+        host,
+        item_valuation,
+        creature_difficulty,
+        None,
+    )
+    .await;
 }
 
 /// Full outer post-cast signal drain including `GlyphPropertiesStore` for live

@@ -163,7 +163,8 @@ impl<'a> SkillValuesPublicationCxLikeCpp<'a> {
                 skill.skill_temp_bonus[index] = entry.temp_bonus.saturating_add(aura_temp);
                 skill.skill_perm_bonus[index] = i32::from(entry.perm_bonus)
                     .saturating_add(i32::from(aura_perm))
-                    .clamp(0, i32::from(u16::MAX)) as u16;
+                    .clamp(0, i32::from(u16::MAX))
+                    as u16;
             }
         }
 

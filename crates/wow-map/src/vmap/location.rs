@@ -106,7 +106,8 @@ impl WmoLiquid {
         }
 
         // Disabled liquid tiles always have low nibble `0x0F` (`WorldModel.cpp:177`).
-        let flag_idx = (tx as usize).checked_add((ty as usize).checked_mul(self.tiles_x as usize)?)?;
+        let flag_idx =
+            (tx as usize).checked_add((ty as usize).checked_mul(self.tiles_x as usize)?)?;
         if (flags.get(flag_idx).copied()? & 0x0F) == 0x0F {
             return None;
         }
@@ -156,7 +157,9 @@ impl GroupModel {
     /// Exact port of `GroupModel::GetLiquidLevel` (`WorldModel.cpp:432-437`).
     #[must_use]
     pub fn get_liquid_level(&self, pos: Vec3) -> Option<f32> {
-        self.liquid.as_ref().and_then(|liq| liq.get_liquid_height(pos))
+        self.liquid
+            .as_ref()
+            .and_then(|liq| liq.get_liquid_height(pos))
     }
 
     /// Exact port of `GroupModel::GetLiquidType` (`WorldModel.cpp:439-444`).

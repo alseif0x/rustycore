@@ -194,8 +194,7 @@ impl PlayerGuildBankRepairAllowanceLikeCpp {
             return u64::MAX;
         }
         if (self.rank_rights
-            & (GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP
-                | GUILD_RANK_RIGHT_WITHDRAW_GOLD_LIKE_CPP))
+            & (GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP | GUILD_RANK_RIGHT_WITHDRAW_GOLD_LIKE_CPP))
             != 0
         {
             return (self.bank_money_per_day as u64).saturating_sub(self.withdrawn_money);
@@ -243,10 +242,18 @@ impl PlayerGuildBankRepairPersistenceRequestLikeCpp {
 /// Outcome of one atomic guild-bank durability repair transaction (#1412).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlayerGuildBankRepairPersistenceOutcomeLikeCpp {
-    Committed { new_bank_money: u64 },
+    Committed {
+        new_bank_money: u64,
+    },
     /// Re-checked guild bank balance, repair rank right, or daily limit failed
     /// under row lock; the transaction rolled back cleanly with no mutations.
-    Rejected { reason: String },
-    DefinitelyRolledBack { reason: String },
-    CommitOutcomeUnknown { reason: String },
+    Rejected {
+        reason: String,
+    },
+    DefinitelyRolledBack {
+        reason: String,
+    },
+    CommitOutcomeUnknown {
+        reason: String,
+    },
 }

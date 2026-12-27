@@ -19,8 +19,8 @@ use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::{attributes, aura_types, spell_effect_types};
 use wow_data::{
-    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellCooldownsStore, SpellDurationEntry, SpellDurationStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesStore, SpellCooldownsStore, SpellDurationEntry, SpellDurationStore,
     SpellEffectDb2Entry, SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore,
     SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore, SpellRadiusEntry,
     SpellRadiusStore, SpellShapeshiftStore, SpellStore,
@@ -154,7 +154,12 @@ fn setup_session(
     player_guid: ObjectGuid,
     pos: Position,
     groups: Arc<GroupRegistry>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, SharedCanonicalMapManager, wow_map::PlayerHandle) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    SharedCanonicalMapManager,
+    wow_map::PlayerHandle,
+) {
     let canonical = shared_map_manager();
     canonical
         .lock()
@@ -188,7 +193,14 @@ fn setup_session(
     (session, send_rx, canonical, handle)
 }
 
-fn spell_info(spell_id: i32, effect: u32, aura: i32, bp: i32, target1: u32, r_idx: u32) -> SpellInfo {
+fn spell_info(
+    spell_id: i32,
+    effect: u32,
+    aura: i32,
+    bp: i32,
+    target1: u32,
+    r_idx: u32,
+) -> SpellInfo {
     SpellInfo {
         spell_id,
         cast_time_ms: 0,
@@ -267,35 +279,151 @@ fn db2_effect(
     }
 }
 
-fn build_p2_191_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellRadiusStore>, Arc<SpellDurationStore>) {
+fn build_p2_191_stores() -> (
+    Arc<SpellStore>,
+    Arc<SpellMiscStore>,
+    Arc<SpellRadiusStore>,
+    Arc<SpellDurationStore>,
+) {
     let mut dead_disabled_attrs = [0_i32; 15];
     dead_disabled_attrs[7] = attributes::SPELL_ATTR7_DISABLE_AURA_WHILE_DEAD as i32;
     dead_disabled_attrs[3] = 0x0010_0000; // SPELL_ATTR3_ALLOW_AURA_WHILE_DEAD
 
     let misc_entries = [
-        SpellMiscEntry { id: 1, spell_id: SPELL_DEVOTION_AURA as u32, school_mask: 2, ..Default::default() },
-        SpellMiscEntry { id: 2, spell_id: SPELL_CRUSADER_AURA as u32, school_mask: 2, ..Default::default() },
-        SpellMiscEntry { id: 3, spell_id: SPELL_AURA_ON_PET as u32, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 4, spell_id: SPELL_SUMMONS_AURA as u32, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 5, spell_id: SPELL_DEAD_DISABLED_AURA as u32, attributes: dead_disabled_attrs, school_mask: 2, ..Default::default() },
-        SpellMiscEntry { id: 6, spell_id: SPELL_PET_AREA_AURA as u32, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 7, spell_id: SPELL_OWNER_AREA_AURA as u32, school_mask: 1, ..Default::default() },
-        SpellMiscEntry { id: 8, spell_id: SPELL_BOSS_ENEMY_AURA as u32, school_mask: 32, ..Default::default() },
-        SpellMiscEntry { id: 9, spell_id: SPELL_BOSS_FRIEND_AURA as u32, school_mask: 2, ..Default::default() },
+        SpellMiscEntry {
+            id: 1,
+            spell_id: SPELL_DEVOTION_AURA as u32,
+            school_mask: 2,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 2,
+            spell_id: SPELL_CRUSADER_AURA as u32,
+            school_mask: 2,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 3,
+            spell_id: SPELL_AURA_ON_PET as u32,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 4,
+            spell_id: SPELL_SUMMONS_AURA as u32,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 5,
+            spell_id: SPELL_DEAD_DISABLED_AURA as u32,
+            attributes: dead_disabled_attrs,
+            school_mask: 2,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 6,
+            spell_id: SPELL_PET_AREA_AURA as u32,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 7,
+            spell_id: SPELL_OWNER_AREA_AURA as u32,
+            school_mask: 1,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 8,
+            spell_id: SPELL_BOSS_ENEMY_AURA as u32,
+            school_mask: 32,
+            ..Default::default()
+        },
+        SpellMiscEntry {
+            id: 9,
+            spell_id: SPELL_BOSS_FRIEND_AURA as u32,
+            school_mask: 2,
+            ..Default::default()
+        },
     ];
     let spell_specs = [
-        (SPELL_DEVOTION_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PARTY, aura_types::SPELL_AURA_MOD_RESISTANCE, 1205, 1, 1),
-        (SPELL_CRUSADER_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_RAID, aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED, 20, 1, 1),
-        (SPELL_AURA_ON_PET, spell_effect_types::SPELL_EFFECT_APPLY_AURA_ON_PET, aura_types::SPELL_AURA_MOD_STAT, 50, 1, 0),
-        (SPELL_SUMMONS_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS, aura_types::SPELL_AURA_MOD_STAT, 40, 1, 2),
-        (SPELL_DEAD_DISABLED_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND, aura_types::SPELL_AURA_MOD_STAT, 25, 1, 2),
-        (SPELL_PET_AREA_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PET, aura_types::SPELL_AURA_MOD_STAT, 30, 1, 3),
-        (SPELL_OWNER_AREA_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_OWNER, aura_types::SPELL_AURA_MOD_STAT, 35, 1, 3),
-        (SPELL_BOSS_ENEMY_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY, aura_types::SPELL_AURA_MOD_DECREASE_SPEED, -50, 1, 3),
-        (SPELL_BOSS_FRIEND_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND, aura_types::SPELL_AURA_MOD_RESISTANCE, 100, 1, 3),
+        (
+            SPELL_DEVOTION_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PARTY,
+            aura_types::SPELL_AURA_MOD_RESISTANCE,
+            1205,
+            1,
+            1,
+        ),
+        (
+            SPELL_CRUSADER_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_RAID,
+            aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED,
+            20,
+            1,
+            1,
+        ),
+        (
+            SPELL_AURA_ON_PET,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA_ON_PET,
+            aura_types::SPELL_AURA_MOD_STAT,
+            50,
+            1,
+            0,
+        ),
+        (
+            SPELL_SUMMONS_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS,
+            aura_types::SPELL_AURA_MOD_STAT,
+            40,
+            1,
+            2,
+        ),
+        (
+            SPELL_DEAD_DISABLED_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND,
+            aura_types::SPELL_AURA_MOD_STAT,
+            25,
+            1,
+            2,
+        ),
+        (
+            SPELL_PET_AREA_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PET,
+            aura_types::SPELL_AURA_MOD_STAT,
+            30,
+            1,
+            3,
+        ),
+        (
+            SPELL_OWNER_AREA_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_OWNER,
+            aura_types::SPELL_AURA_MOD_STAT,
+            35,
+            1,
+            3,
+        ),
+        (
+            SPELL_BOSS_ENEMY_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY,
+            aura_types::SPELL_AURA_MOD_DECREASE_SPEED,
+            -50,
+            1,
+            3,
+        ),
+        (
+            SPELL_BOSS_FRIEND_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND,
+            aura_types::SPELL_AURA_MOD_RESISTANCE,
+            100,
+            1,
+            3,
+        ),
     ];
     let mut base = wow_world_test_support::spell_catalog::canonical_spell_store(
-        spell_specs.iter().map(|&(id, _, _, _, _, _)| (id as u32, 0u8)),
+        spell_specs
+            .iter()
+            .map(|&(id, _, _, _, _, _)| (id as u32, 0u8)),
     );
     for (id, eff, aura, bp, t1, r_idx) in spell_specs {
         base.insert(id, spell_info(id, eff, aura, bp, t1, r_idx));
@@ -306,15 +434,87 @@ fn build_p2_191_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellRadi
             SpellCategoriesStore::from_entries([]),
             SpellMiscStore::from_entries(misc_entries.clone()),
             SpellEffectDb2Store::from_entries([
-                db2_effect(1, SPELL_DEVOTION_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PARTY, aura_types::SPELL_AURA_MOD_RESISTANCE as i16, 1205, 1, 1),
-                db2_effect(2, SPELL_CRUSADER_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_RAID, aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED as i16, 20, 1, 1),
-                db2_effect(3, SPELL_AURA_ON_PET as u32, spell_effect_types::SPELL_EFFECT_APPLY_AURA_ON_PET, aura_types::SPELL_AURA_MOD_STAT as i16, 50, 1, 0),
-                db2_effect(4, SPELL_SUMMONS_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS, aura_types::SPELL_AURA_MOD_STAT as i16, 40, 1, 2),
-                db2_effect(5, SPELL_DEAD_DISABLED_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND, aura_types::SPELL_AURA_MOD_STAT as i16, 25, 1, 2),
-                db2_effect(6, SPELL_PET_AREA_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PET, aura_types::SPELL_AURA_MOD_STAT as i16, 30, 1, 3),
-                db2_effect(7, SPELL_OWNER_AREA_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_OWNER, aura_types::SPELL_AURA_MOD_STAT as i16, 35, 1, 3),
-                db2_effect(8, SPELL_BOSS_ENEMY_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY, aura_types::SPELL_AURA_MOD_DECREASE_SPEED as i16, -50, 1, 3),
-                db2_effect(9, SPELL_BOSS_FRIEND_AURA as u32, spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND, aura_types::SPELL_AURA_MOD_RESISTANCE as i16, 100, 1, 3),
+                db2_effect(
+                    1,
+                    SPELL_DEVOTION_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PARTY,
+                    aura_types::SPELL_AURA_MOD_RESISTANCE as i16,
+                    1205,
+                    1,
+                    1,
+                ),
+                db2_effect(
+                    2,
+                    SPELL_CRUSADER_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_RAID,
+                    aura_types::SPELL_AURA_MOD_INCREASE_MOUNTED_SPEED as i16,
+                    20,
+                    1,
+                    1,
+                ),
+                db2_effect(
+                    3,
+                    SPELL_AURA_ON_PET as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AURA_ON_PET,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    50,
+                    1,
+                    0,
+                ),
+                db2_effect(
+                    4,
+                    SPELL_SUMMONS_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    40,
+                    1,
+                    2,
+                ),
+                db2_effect(
+                    5,
+                    SPELL_DEAD_DISABLED_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    25,
+                    1,
+                    2,
+                ),
+                db2_effect(
+                    6,
+                    SPELL_PET_AREA_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_PET,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    30,
+                    1,
+                    3,
+                ),
+                db2_effect(
+                    7,
+                    SPELL_OWNER_AREA_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_OWNER,
+                    aura_types::SPELL_AURA_MOD_STAT as i16,
+                    35,
+                    1,
+                    3,
+                ),
+                db2_effect(
+                    8,
+                    SPELL_BOSS_ENEMY_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY,
+                    aura_types::SPELL_AURA_MOD_DECREASE_SPEED as i16,
+                    -50,
+                    1,
+                    3,
+                ),
+                db2_effect(
+                    9,
+                    SPELL_BOSS_FRIEND_AURA as u32,
+                    spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND,
+                    aura_types::SPELL_AURA_MOD_RESISTANCE as i16,
+                    100,
+                    1,
+                    3,
+                ),
             ]),
             SpellShapeshiftStore::from_entries([]),
             SpellInterruptsStore::from_entries([]),
@@ -326,14 +526,40 @@ fn build_p2_191_stores() -> (Arc<SpellStore>, Arc<SpellMiscStore>, Arc<SpellRadi
         ),
     ));
     let radius_store = Arc::new(SpellRadiusStore::from_entries([
-        SpellRadiusEntry { id: 1, radius: 40.0, radius_per_level: 0.0, radius_min: 40.0, radius_max: 40.0 },
-        SpellRadiusEntry { id: 2, radius: 30.0, radius_per_level: 0.0, radius_min: 30.0, radius_max: 30.0 },
-        SpellRadiusEntry { id: 3, radius: 20.0, radius_per_level: 0.0, radius_min: 20.0, radius_max: 20.0 },
+        SpellRadiusEntry {
+            id: 1,
+            radius: 40.0,
+            radius_per_level: 0.0,
+            radius_min: 40.0,
+            radius_max: 40.0,
+        },
+        SpellRadiusEntry {
+            id: 2,
+            radius: 30.0,
+            radius_per_level: 0.0,
+            radius_min: 30.0,
+            radius_max: 30.0,
+        },
+        SpellRadiusEntry {
+            id: 3,
+            radius: 20.0,
+            radius_per_level: 0.0,
+            radius_min: 20.0,
+            radius_max: 20.0,
+        },
     ]));
-    let duration_store = Arc::new(SpellDurationStore::from_entries([
-        SpellDurationEntry { id: 1, duration: -1, duration_per_level: 0, max_duration: -1 },
-    ]));
-    (spell_store, Arc::new(SpellMiscStore::from_entries(misc_entries)), radius_store, duration_store)
+    let duration_store = Arc::new(SpellDurationStore::from_entries([SpellDurationEntry {
+        id: 1,
+        duration: -1,
+        duration_per_level: 0,
+        max_duration: -1,
+    }]));
+    (
+        spell_store,
+        Arc::new(SpellMiscStore::from_entries(misc_entries)),
+        radius_store,
+        duration_store,
+    )
 }
 
 fn install_catalogs(session: &mut WorldSession) {
@@ -405,7 +631,11 @@ fn player_aura_caster(
         .map(|a| a.caster_guid)
 }
 
-fn creature_has_aura(canonical: &SharedCanonicalMapManager, guid: ObjectGuid, spell_id: i32) -> bool {
+fn creature_has_aura(
+    canonical: &SharedCanonicalMapManager,
+    guid: ObjectGuid,
+    spell_id: i32,
+) -> bool {
     let guard = canonical.lock().unwrap();
     guard
         .find_map(0, 0)
@@ -447,14 +677,37 @@ async fn paladin_auras_party_subgroup_raid_nonstack_and_cancel_teardown_like_cpp
     let ungrouped_guid = ObjectGuid::create_player(0, 91_105);
 
     let groups = Arc::new(GroupRegistry::new());
-    let (mut session, _rx, canonical, p1_h) =
-        setup_session(paladin1_guid, Position::new(0.0, 0.0, 0.0, 0.0), Arc::clone(&groups));
+    let (mut session, _rx, canonical, p1_h) = setup_session(
+        paladin1_guid,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        Arc::clone(&groups),
+    );
     install_catalogs(&mut session);
 
-    let sg0_h = spawn_player(&canonical, sg0_ally_guid, Position::new(10.0, 0.0, 0.0, 0.0), 1);
-    let sg1_h = spawn_player(&canonical, sg1_raid_guid, Position::new(12.0, 0.0, 0.0, 0.0), 1);
-    let p2_h = spawn_player(&canonical, paladin2_guid, Position::new(8.0, 0.0, 0.0, 0.0), 1);
-    let _ungrouped_h = spawn_player(&canonical, ungrouped_guid, Position::new(5.0, 0.0, 0.0, 0.0), 1);
+    let sg0_h = spawn_player(
+        &canonical,
+        sg0_ally_guid,
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    let sg1_h = spawn_player(
+        &canonical,
+        sg1_raid_guid,
+        Position::new(12.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    let p2_h = spawn_player(
+        &canonical,
+        paladin2_guid,
+        Position::new(8.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    let _ungrouped_h = spawn_player(
+        &canonical,
+        ungrouped_guid,
+        Position::new(5.0, 0.0, 0.0, 0.0),
+        1,
+    );
 
     // Build a 2-subgroup Raid: subgroup 0 = {paladin1, sg0_ally, paladin2}, subgroup 1 = {sg1_raid}.
     let mut group_info = GroupInfo::new(paladin1_guid);
@@ -479,7 +732,12 @@ async fn paladin_auras_party_subgroup_raid_nonstack_and_cancel_teardown_like_cpp
             });
         }
         // Pre-seed Paladin #2's Devotion Aura on Paladin #2 to test `target != owner` non-stack guard.
-        let p2 = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(paladin2_guid).unwrap();
+        let p2 = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(paladin2_guid)
+            .unwrap();
         p2.unit_mut()
             .subsystems_mut()
             .auras
@@ -510,11 +768,33 @@ async fn paladin_auras_party_subgroup_raid_nonstack_and_cancel_teardown_like_cpp
 
     // 1. Cast Devotion Aura (`APPLY_AREA_AURA_PARTY`, 40yd): hits self + subgroup 0 ally,
     //    NOT subgroup 1 raid member, NOT ungrouped player, and does NOT overwrite Paladin #2's own Devotion Aura!
-    cast_self(&mut session, &guid_gen, &catalogs, SPELL_DEVOTION_AURA, paladin1_guid, cast_id).await;
-    assert!(player_has_aura(&canonical, paladin1_guid, SPELL_DEVOTION_AURA));
-    assert!(player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA));
-    assert!(!player_has_aura(&canonical, sg1_raid_guid, SPELL_DEVOTION_AURA), "PARTY aura must not hit raid subgroup 1");
-    assert!(!player_has_aura(&canonical, ungrouped_guid, SPELL_DEVOTION_AURA), "PARTY aura must not hit ungrouped bystander");
+    cast_self(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_DEVOTION_AURA,
+        paladin1_guid,
+        cast_id,
+    )
+    .await;
+    assert!(player_has_aura(
+        &canonical,
+        paladin1_guid,
+        SPELL_DEVOTION_AURA
+    ));
+    assert!(player_has_aura(
+        &canonical,
+        sg0_ally_guid,
+        SPELL_DEVOTION_AURA
+    ));
+    assert!(
+        !player_has_aura(&canonical, sg1_raid_guid, SPELL_DEVOTION_AURA),
+        "PARTY aura must not hit raid subgroup 1"
+    );
+    assert!(
+        !player_has_aura(&canonical, ungrouped_guid, SPELL_DEVOTION_AURA),
+        "PARTY aura must not hit ungrouped bystander"
+    );
     assert_eq!(
         player_aura_caster(&canonical, paladin2_guid, SPELL_DEVOTION_AURA),
         Some(paladin2_guid),
@@ -535,9 +815,15 @@ async fn paladin_auras_party_subgroup_raid_nonstack_and_cancel_teardown_like_cpp
             .relocate(Position::new(60.0, 0.0, 0.0, 0.0));
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 200);
-    assert!(player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA), "UpdateTargetMap must wait 500ms");
+    assert!(
+        player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA),
+        "UpdateTargetMap must wait 500ms"
+    );
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 300);
-    assert!(!player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA), "Ally beyond 40yd must lose Devotion Aura after 500ms");
+    assert!(
+        !player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA),
+        "Ally beyond 40yd must lose Devotion Aura after 500ms"
+    );
     {
         let mut mgr = canonical.lock().unwrap();
         mgr.find_map_mut(0, 0)
@@ -550,23 +836,63 @@ async fn paladin_auras_party_subgroup_raid_nonstack_and_cancel_teardown_like_cpp
             .relocate(Position::new(15.0, 0.0, 0.0, 0.0));
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 500);
-    assert!(player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA), "Ally re-entering 40yd must regain Devotion Aura");
+    assert!(
+        player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA),
+        "Ally re-entering 40yd must regain Devotion Aura"
+    );
 
     // 3. Cast Crusader Aura (`APPLY_AREA_AURA_RAID`, 40yd):
     //    Paladin single-aura (`SPELL_SPECIFIC_AURA`) replaces Devotion Aura on Paladin + subgroup 0 ally,
     //    and applies Crusader Aura across BOTH subgroup 0 AND subgroup 1!
-    cast_self(&mut session, &guid_gen, &catalogs, SPELL_CRUSADER_AURA, paladin1_guid, cast_id).await;
-    assert!(!player_has_aura(&canonical, paladin1_guid, SPELL_DEVOTION_AURA), "Devotion Aura must be replaced on Paladin");
-    assert!(!player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA), "Devotion Aura must be stripped from party member");
-    assert!(player_has_aura(&canonical, paladin1_guid, SPELL_CRUSADER_AURA));
-    assert!(player_has_aura(&canonical, sg0_ally_guid, SPELL_CRUSADER_AURA));
-    assert!(player_has_aura(&canonical, sg1_raid_guid, SPELL_CRUSADER_AURA), "RAID aura must reach subgroup 1");
-    assert!(!player_has_aura(&canonical, ungrouped_guid, SPELL_CRUSADER_AURA));
+    cast_self(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_CRUSADER_AURA,
+        paladin1_guid,
+        cast_id,
+    )
+    .await;
+    assert!(
+        !player_has_aura(&canonical, paladin1_guid, SPELL_DEVOTION_AURA),
+        "Devotion Aura must be replaced on Paladin"
+    );
+    assert!(
+        !player_has_aura(&canonical, sg0_ally_guid, SPELL_DEVOTION_AURA),
+        "Devotion Aura must be stripped from party member"
+    );
+    assert!(player_has_aura(
+        &canonical,
+        paladin1_guid,
+        SPELL_CRUSADER_AURA
+    ));
+    assert!(player_has_aura(
+        &canonical,
+        sg0_ally_guid,
+        SPELL_CRUSADER_AURA
+    ));
+    assert!(
+        player_has_aura(&canonical, sg1_raid_guid, SPELL_CRUSADER_AURA),
+        "RAID aura must reach subgroup 1"
+    );
+    assert!(!player_has_aura(
+        &canonical,
+        ungrouped_guid,
+        SPELL_CRUSADER_AURA
+    ));
 
     // 4. Teardown on transfer/cancel strips Crusader Aura from all raid targets.
     teardown_player_owned_unit_area_auras_like_cpp(&mut session, false);
-    assert!(!player_has_aura(&canonical, sg0_ally_guid, SPELL_CRUSADER_AURA));
-    assert!(!player_has_aura(&canonical, sg1_raid_guid, SPELL_CRUSADER_AURA));
+    assert!(!player_has_aura(
+        &canonical,
+        sg0_ally_guid,
+        SPELL_CRUSADER_AURA
+    ));
+    assert!(!player_has_aura(
+        &canonical,
+        sg1_raid_guid,
+        SPELL_CRUSADER_AURA
+    ));
 }
 
 #[tokio::test]
@@ -583,12 +909,42 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         setup_session(caster_guid, Position::new(0.0, 0.0, 0.0, 0.0), groups);
     install_catalogs(&mut session);
 
-    let _same_h = spawn_player(&canonical, ally_same_phase, Position::new(10.0, 0.0, 0.0, 0.0), 1);
-    let other_h = spawn_player(&canonical, ally_other_phase, Position::new(10.0, 0.0, 0.0, 0.0), 1);
+    let _same_h = spawn_player(
+        &canonical,
+        ally_same_phase,
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    let other_h = spawn_player(
+        &canonical,
+        ally_other_phase,
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        1,
+    );
     // Spawn pet far away (120yd) to prove `APPLY_AURA_ON_PET` has no radius cap.
-    spawn_pet(&canonical, pet_guid, caster_guid, Position::new(120.0, 0.0, 0.0, 0.0), 1);
-    spawn_creature(&canonical, owned_summon_guid, 50_002, Position::new(8.0, 0.0, 0.0, 0.0), 1, Some(caster_guid));
-    spawn_creature(&canonical, wild_creature_guid, 50_003, Position::new(8.0, 0.0, 0.0, 0.0), 1, None);
+    spawn_pet(
+        &canonical,
+        pet_guid,
+        caster_guid,
+        Position::new(120.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    spawn_creature(
+        &canonical,
+        owned_summon_guid,
+        50_002,
+        Position::new(8.0, 0.0, 0.0, 0.0),
+        1,
+        Some(caster_guid),
+    );
+    spawn_creature(
+        &canonical,
+        wild_creature_guid,
+        50_003,
+        Position::new(8.0, 0.0, 0.0, 0.0),
+        1,
+        None,
+    );
 
     {
         let mut mgr = canonical.lock().unwrap();
@@ -609,19 +965,59 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
     let cast_id = ObjectGuid::new(0, 11);
 
     // 1. `SPELL_EFFECT_APPLY_AURA_ON_PET`: applies to pet at 120yd (same map, no radius cap).
-    cast_self(&mut session, &guid_gen, &catalogs, SPELL_AURA_ON_PET, caster_guid, cast_id).await;
-    assert!(pet_has_aura(&canonical, pet_guid, SPELL_AURA_ON_PET), "APPLY_AURA_ON_PET must hit same-map pet at 120yd");
+    cast_self(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_AURA_ON_PET,
+        caster_guid,
+        cast_id,
+    )
+    .await;
+    assert!(
+        pet_has_aura(&canonical, pet_guid, SPELL_AURA_ON_PET),
+        "APPLY_AURA_ON_PET must hit same-map pet at 120yd"
+    );
 
     // 2. `SPELL_EFFECT_APPLY_AREA_AURA_SUMMONS` (30yd): hits caster + owned summon, NOT wild creature.
-    cast_self(&mut session, &guid_gen, &catalogs, SPELL_SUMMONS_AURA, caster_guid, cast_id).await;
+    cast_self(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_SUMMONS_AURA,
+        caster_guid,
+        cast_id,
+    )
+    .await;
     assert!(player_has_aura(&canonical, caster_guid, SPELL_SUMMONS_AURA));
-    assert!(creature_has_aura(&canonical, owned_summon_guid, SPELL_SUMMONS_AURA), "SUMMONS aura must hit owned summon");
-    assert!(!creature_has_aura(&canonical, wild_creature_guid, SPELL_SUMMONS_AURA), "SUMMONS aura must not hit unowned creature");
+    assert!(
+        creature_has_aura(&canonical, owned_summon_guid, SPELL_SUMMONS_AURA),
+        "SUMMONS aura must hit owned summon"
+    );
+    assert!(
+        !creature_has_aura(&canonical, wild_creature_guid, SPELL_SUMMONS_AURA),
+        "SUMMONS aura must not hit unowned creature"
+    );
 
     // 3. `APPLY_AREA_AURA_FRIEND` + `SPELL_ATTR7_DISABLE_AURA_WHILE_DEAD` + `PhaseShift` + `ISOLATED`:
-    cast_self(&mut session, &guid_gen, &catalogs, SPELL_DEAD_DISABLED_AURA, caster_guid, cast_id).await;
-    assert!(player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA));
-    assert!(!player_has_aura(&canonical, ally_other_phase, SPELL_DEAD_DISABLED_AURA), "Different PhaseShift must not receive area aura");
+    cast_self(
+        &mut session,
+        &guid_gen,
+        &catalogs,
+        SPELL_DEAD_DISABLED_AURA,
+        caster_guid,
+        cast_id,
+    )
+    .await;
+    assert!(player_has_aura(
+        &canonical,
+        ally_same_phase,
+        SPELL_DEAD_DISABLED_AURA
+    ));
+    assert!(
+        !player_has_aura(&canonical, ally_other_phase, SPELL_DEAD_DISABLED_AURA),
+        "Different PhaseShift must not receive area aura"
+    );
 
     // `UNIT_STATE_ISOLATED` suppresses area aura targets on next 500ms tick.
     {
@@ -631,7 +1027,10 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         });
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 500);
-    assert!(!player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA), "ISOLATED owner must strip area aura targets");
+    assert!(
+        !player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA),
+        "ISOLATED owner must strip area aura targets"
+    );
     {
         let mut mgr = canonical.lock().unwrap();
         mgr.with_player_mut_like_cpp(caster_h, |p| {
@@ -639,7 +1038,11 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         });
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 500);
-    assert!(player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA));
+    assert!(player_has_aura(
+        &canonical,
+        ally_same_phase,
+        SPELL_DEAD_DISABLED_AURA
+    ));
 
     // Owner dies with `SPELL_ATTR7_DISABLE_AURA_WHILE_DEAD`: strips ally, re-applies on revive!
     {
@@ -649,7 +1052,10 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         });
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 500);
-    assert!(!player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA), "DISABLE_AURA_WHILE_DEAD must strip targets when dead");
+    assert!(
+        !player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA),
+        "DISABLE_AURA_WHILE_DEAD must strip targets when dead"
+    );
     {
         let mut mgr = canonical.lock().unwrap();
         mgr.with_player_mut_like_cpp(caster_h, |p| {
@@ -657,13 +1063,24 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         });
     }
     tick_player_owned_unit_area_auras_like_cpp(&mut session, 500);
-    assert!(player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA), "Revived owner must re-apply death-persistent area aura");
+    assert!(
+        player_has_aura(&canonical, ally_same_phase, SPELL_DEAD_DISABLED_AURA),
+        "Revived owner must re-apply death-persistent area aura"
+    );
 
     // 4. Pet-owned `APPLY_AREA_AURA_PET` (hits pet + owner) & `APPLY_AREA_AURA_OWNER` (hits owner ONLY):
     {
         let mut mgr = canonical.lock().unwrap();
-        let pet = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_pet_mut(pet_guid).unwrap();
-        pet.creature_mut().unit_mut().world_mut().relocate(Position::new(5.0, 0.0, 0.0, 0.0));
+        let pet = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_pet_mut(pet_guid)
+            .unwrap();
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(5.0, 0.0, 0.0, 0.0));
         let auras = &mut pet.creature_mut().unit_mut().subsystems_mut().auras;
         let _ = auras.register_owned_unit_area_aura_like_cpp(OwnedUnitAreaAuraLikeCpp {
             spell_id: SPELL_PET_AREA_AURA,
@@ -709,7 +1126,8 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         });
     }
     let (spell_store, _, _, _) = build_p2_191_stores();
-    let text_catalogs = CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(spell_store);
+    let text_catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(spell_store);
     let registry = PlayerRegistry::new();
     let _ = tick_creature_owned_unit_area_auras_on_maps_like_cpp(
         &text_catalogs,
@@ -718,10 +1136,22 @@ async fn pet_owner_apply_aura_on_pet_summons_and_negative_gates_like_cpp() {
         &|_| None,
         500,
     );
-    assert!(pet_has_aura(&canonical, pet_guid, SPELL_PET_AREA_AURA), "APPLY_AREA_AURA_PET must hit pet itself");
-    assert!(player_has_aura(&canonical, caster_guid, SPELL_PET_AREA_AURA), "APPLY_AREA_AURA_PET must hit owner in range");
-    assert!(!pet_has_aura(&canonical, pet_guid, SPELL_OWNER_AREA_AURA), "APPLY_AREA_AURA_OWNER must NOT hit pet itself");
-    assert!(player_has_aura(&canonical, caster_guid, SPELL_OWNER_AREA_AURA), "APPLY_AREA_AURA_OWNER must hit owner in range");
+    assert!(
+        pet_has_aura(&canonical, pet_guid, SPELL_PET_AREA_AURA),
+        "APPLY_AREA_AURA_PET must hit pet itself"
+    );
+    assert!(
+        player_has_aura(&canonical, caster_guid, SPELL_PET_AREA_AURA),
+        "APPLY_AREA_AURA_PET must hit owner in range"
+    );
+    assert!(
+        !pet_has_aura(&canonical, pet_guid, SPELL_OWNER_AREA_AURA),
+        "APPLY_AREA_AURA_OWNER must NOT hit pet itself"
+    );
+    assert!(
+        player_has_aura(&canonical, caster_guid, SPELL_OWNER_AREA_AURA),
+        "APPLY_AREA_AURA_OWNER must hit owner in range"
+    );
 }
 
 #[test]
@@ -736,15 +1166,44 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
     let near_player_guid = ObjectGuid::create_player(0, 91_301);
     let far_player_guid = ObjectGuid::create_player(0, 91_302);
 
-    spawn_creature(&canonical, boss_guid, 60_001, Position::new(0.0, 0.0, 0.0, 0.0), 14, None);
-    spawn_creature(&canonical, friendly_add_guid, 60_002, Position::new(10.0, 0.0, 0.0, 0.0), 14, None);
-    let _near_h = spawn_player(&canonical, near_player_guid, Position::new(12.0, 0.0, 0.0, 0.0), 1);
-    let _far_h = spawn_player(&canonical, far_player_guid, Position::new(40.0, 0.0, 0.0, 0.0), 1);
+    spawn_creature(
+        &canonical,
+        boss_guid,
+        60_001,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        14,
+        None,
+    );
+    spawn_creature(
+        &canonical,
+        friendly_add_guid,
+        60_002,
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        14,
+        None,
+    );
+    let _near_h = spawn_player(
+        &canonical,
+        near_player_guid,
+        Position::new(12.0, 0.0, 0.0, 0.0),
+        1,
+    );
+    let _far_h = spawn_player(
+        &canonical,
+        far_player_guid,
+        Position::new(40.0, 0.0, 0.0, 0.0),
+        1,
+    );
 
     let cast_id = ObjectGuid::new(0, 12);
     {
         let mut mgr = canonical.lock().unwrap();
-        let boss = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(boss_guid).unwrap();
+        let boss = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(boss_guid)
+            .unwrap();
         let auras = &mut boss.unit_mut().subsystems_mut().auras;
         let _ = auras.register_owned_unit_area_aura_like_cpp(OwnedUnitAreaAuraLikeCpp {
             spell_id: SPELL_BOSS_ENEMY_AURA,
@@ -791,7 +1250,8 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
     }
 
     let (spell_store, _, _, _) = build_p2_191_stores();
-    let text_catalogs = CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(spell_store);
+    let text_catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(spell_store);
     let registry = PlayerRegistry::new();
 
     // 1. Initial tick: near hostile player gets ENEMY debuff (not FRIEND), far player gets neither,
@@ -803,11 +1263,31 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
         &|_| None,
         500,
     );
-    assert!(player_has_aura(&canonical, near_player_guid, SPELL_BOSS_ENEMY_AURA));
-    assert!(!player_has_aura(&canonical, near_player_guid, SPELL_BOSS_FRIEND_AURA));
-    assert!(!player_has_aura(&canonical, far_player_guid, SPELL_BOSS_ENEMY_AURA));
-    assert!(creature_has_aura(&canonical, friendly_add_guid, SPELL_BOSS_FRIEND_AURA));
-    assert!(!creature_has_aura(&canonical, friendly_add_guid, SPELL_BOSS_ENEMY_AURA));
+    assert!(player_has_aura(
+        &canonical,
+        near_player_guid,
+        SPELL_BOSS_ENEMY_AURA
+    ));
+    assert!(!player_has_aura(
+        &canonical,
+        near_player_guid,
+        SPELL_BOSS_FRIEND_AURA
+    ));
+    assert!(!player_has_aura(
+        &canonical,
+        far_player_guid,
+        SPELL_BOSS_ENEMY_AURA
+    ));
+    assert!(creature_has_aura(
+        &canonical,
+        friendly_add_guid,
+        SPELL_BOSS_FRIEND_AURA
+    ));
+    assert!(!creature_has_aura(
+        &canonical,
+        friendly_add_guid,
+        SPELL_BOSS_ENEMY_AURA
+    ));
 
     // 2. Near player moves out of 20yd -> 500ms tick strips ENEMY debuff cleanly.
     {
@@ -828,7 +1308,11 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
         &|_| None,
         500,
     );
-    assert!(!player_has_aura(&canonical, near_player_guid, SPELL_BOSS_ENEMY_AURA));
+    assert!(!player_has_aura(
+        &canonical,
+        near_player_guid,
+        SPELL_BOSS_ENEMY_AURA
+    ));
 
     // Move back in, confirm re-apply, then kill boss -> strips both enemy debuff and add buff!
     {
@@ -849,7 +1333,11 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
         &|_| None,
         500,
     );
-    assert!(player_has_aura(&canonical, near_player_guid, SPELL_BOSS_ENEMY_AURA));
+    assert!(player_has_aura(
+        &canonical,
+        near_player_guid,
+        SPELL_BOSS_ENEMY_AURA
+    ));
 
     {
         let mut mgr = canonical.lock().unwrap();
@@ -868,6 +1356,12 @@ fn boss_creature_enemy_and_friend_area_auras_with_death_teardown_like_cpp() {
         &|_| None,
         500,
     );
-    assert!(!player_has_aura(&canonical, near_player_guid, SPELL_BOSS_ENEMY_AURA), "Boss death must strip ENEMY area aura");
-    assert!(!creature_has_aura(&canonical, friendly_add_guid, SPELL_BOSS_FRIEND_AURA), "Boss death must strip FRIEND area aura");
+    assert!(
+        !player_has_aura(&canonical, near_player_guid, SPELL_BOSS_ENEMY_AURA),
+        "Boss death must strip ENEMY area aura"
+    );
+    assert!(
+        !creature_has_aura(&canonical, friendly_add_guid, SPELL_BOSS_FRIEND_AURA),
+        "Boss death must strip FRIEND area aura"
+    );
 }

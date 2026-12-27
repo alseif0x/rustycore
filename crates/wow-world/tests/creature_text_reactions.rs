@@ -56,7 +56,9 @@ fn register_player(
     area_id: u32,
     is_gm: bool,
 ) -> TestPlayerEndpoint {
-    register_player_in_instance(manager, registry, guid, name, locale, race, map_id, 0, pos, zone_id, area_id, is_gm)
+    register_player_in_instance(
+        manager, registry, guid, name, locale, race, map_id, 0, pos, zone_id, area_id, is_gm,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -79,7 +81,11 @@ fn register_player_in_instance(
         let map = mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Player::new(Some(1), false);
         player.unit_mut().world_mut().object_mut().create(guid);
-        player.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+        player
+            .unit_mut()
+            .world_mut()
+            .set_map(u32::from(map_id), instance_id)
+            .unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().set_active(true);
         player.unit_mut().set_race(race);
@@ -133,7 +139,12 @@ fn register_player_in_instance(
         },
         Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default()),
     );
-    TestPlayerEndpoint { guid, handle, send_rx, realm_send_rx }
+    TestPlayerEndpoint {
+        guid,
+        handle,
+        send_rx,
+        realm_send_rx,
+    }
 }
 
 fn drain_packets(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
@@ -175,7 +186,14 @@ fn decode_chat_pkt_summary(payload: &[u8]) -> (u8, ObjectGuid, ObjectGuid, Strin
     let _prefix = pkt.read_string(prefix_len).unwrap();
     let _channel = pkt.read_string(channel_len).unwrap();
     let text = pkt.read_string(text_len).unwrap();
-    (msg_type, sender_guid, target_guid, sender_name, target_name, text)
+    (
+        msg_type,
+        sender_guid,
+        target_guid,
+        sender_name,
+        target_name,
+        text,
+    )
 }
 
 #[test]
@@ -338,7 +356,11 @@ fn creature_text_multi_recipient_localization_ranges_sound_emote_and_whisper() {
 
     let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 469, 1);
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
     creature.unit_mut().world_mut().object_mut().set_entry(469);
     let speaker = CreatureTextSpeakerLikeCpp {
         guid: creature_guid,
@@ -376,7 +398,9 @@ fn creature_text_multi_recipient_localization_ranges_sound_emote_and_whisper() {
 
     let p3_pkts = drain_packets(&p3.send_rx);
     assert!(
-        !p3_pkts.iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16),
+        !p3_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::Chat as u16),
         "p3 at 120yd must not receive 25yd MonsterSay"
     );
     assert!(drain_packets(&p4.send_rx).is_empty());
@@ -478,7 +502,10 @@ fn smart_ai_talk_hooks_fire_on_spawn_aggro_evade_death_without_duplicate_evade()
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut npc = Creature::new(false);
-        npc.unit_mut().world_mut().object_mut().create(creature_guid);
+        npc.unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(creature_guid);
         npc.unit_mut().world_mut().object_mut().set_entry(448);
         npc.unit_mut().world_mut().set_map(0, 0).unwrap();
         npc.unit_mut()
@@ -662,11 +689,11 @@ fn smart_ai_talk_hooks_fire_on_spawn_aggro_evade_death_without_duplicate_evade()
     assert_eq!(fire(SmartTalkTriggerKindLikeCpp::Spawn), 2);
 }
 
+#[path = "creature_text_reactions/combat_res_and_achievement_broadcast.rs"]
+mod combat_res_and_achievement_broadcast;
+#[path = "creature_text_reactions/delayed_scenes_and_multi_aura.rs"]
+mod delayed_scenes_and_multi_aura;
 #[path = "creature_text_reactions/encounter_and_phase_hooks.rs"]
 mod encounter_and_phase_hooks;
 #[path = "creature_text_reactions/scene_actions.rs"]
 mod scene_actions;
-#[path = "creature_text_reactions/delayed_scenes_and_multi_aura.rs"]
-mod delayed_scenes_and_multi_aura;
-#[path = "creature_text_reactions/combat_res_and_achievement_broadcast.rs"]
-mod combat_res_and_achievement_broadcast;

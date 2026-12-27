@@ -293,9 +293,7 @@ impl MapObjectRecord {
     pub fn new_game_object(game_object: GameObject) -> Result<Self, ObjectAccessorError> {
         let world = game_object.world();
         if !world.has_current_map() {
-            return Err(ObjectAccessorError::ObjectHasNoMap {
-                guid: world.guid(),
-            });
+            return Err(ObjectAccessorError::ObjectHasNoMap { guid: world.guid() });
         }
         // C++ `GameObject::Create` (`GameObject.cpp:994-998`): `GAMEOBJECT_TYPE_TRANSPORT`
         // (`11`, `StaticTransport`) is a canonical `GameObject` whose GUID carries

@@ -103,7 +103,10 @@ mod tests {
         };
         let bytes = msg.to_bytes();
         let mut pkt = WorldPacket::from_bytes(&bytes);
-        assert_eq!(pkt.read_uint16().unwrap(), ServerOpcodes::TotemCreated as u16);
+        assert_eq!(
+            pkt.read_uint16().unwrap(),
+            ServerOpcodes::TotemCreated as u16
+        );
         assert_eq!(pkt.read_uint8().unwrap(), 1);
         assert_eq!(pkt.read_packed_guid().unwrap(), totem_guid);
         assert_eq!(pkt.read_int32().unwrap(), 120_000);

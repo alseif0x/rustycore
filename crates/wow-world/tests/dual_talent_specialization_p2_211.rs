@@ -23,9 +23,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use wow_constants::ServerOpcodes;
 use wow_constants::spell::SpellCastResult;
 use wow_constants::unit::{DeathState, PowerType};
-use wow_constants::ServerOpcodes;
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::spell_effect_types;
@@ -84,55 +84,105 @@ struct RecordingSpecLifecyclePort {
 }
 
 impl PlayerLifecyclePortLikeCpp for RecordingSpecLifecyclePort {
-    fn mark_offline_like_cpp<'a>(&'a self, _: PlayerOfflineMarkLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn mark_offline_like_cpp<'a>(
+        &'a self,
+        _: PlayerOfflineMarkLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_homebind_like_cpp<'a>(&'a self, _: PlayerHomebindPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_homebind_like_cpp<'a>(
+        &'a self,
+        _: PlayerHomebindPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn clear_buyback_like_cpp<'a>(&'a self, _: PlayerBuybackClearRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn clear_buyback_like_cpp<'a>(
+        &'a self,
+        _: PlayerBuybackClearRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_money_transaction_like_cpp<'a>(&'a self, _: PlayerMoneyTransactionRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
+    fn persist_money_transaction_like_cpp<'a>(
+        &'a self,
+        _: PlayerMoneyTransactionRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_bank_slot_purchase_like_cpp<'a>(&'a self, _: PlayerBankSlotPurchaseRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
+    fn persist_bank_slot_purchase_like_cpp<'a>(
+        &'a self,
+        _: PlayerBankSlotPurchaseRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerMoneyTransactionOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_uncage_item_state_like_cpp<'a>(&'a self, _: PlayerUncageItemStateRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerUncageItemStateLoadOutcomeLikeCpp> {
+    fn load_uncage_item_state_like_cpp<'a>(
+        &'a self,
+        _: PlayerUncageItemStateRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerUncageItemStateLoadOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_durability_repair_like_cpp<'a>(&'a self, _: PlayerDurabilityRepairSaveLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_durability_repair_like_cpp<'a>(
+        &'a self,
+        _: PlayerDurabilityRepairSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_money_write_like_cpp<'a>(&'a self, _: PlayerMoneyWriteRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_money_write_like_cpp<'a>(
+        &'a self,
+        _: PlayerMoneyWriteRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_currency_save_like_cpp<'a>(&'a self, _: PlayerCurrencySaveRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_currency_save_like_cpp<'a>(
+        &'a self,
+        _: PlayerCurrencySaveRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_talent_reset_like_cpp<'a>(&'a self, _: PlayerTalentResetPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_talent_reset_like_cpp<'a>(
+        &'a self,
+        _: PlayerTalentResetPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn persist_xp_like_cpp<'a>(&'a self, _: PlayerXpPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_xp_like_cpp<'a>(
+        &'a self,
+        _: PlayerXpPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn refresh_realm_character_count_like_cpp<'a>(&'a self, _: PlayerRealmCharacterCountRefreshRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn refresh_realm_character_count_like_cpp<'a>(
+        &'a self,
+        _: PlayerRealmCharacterCountRefreshRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_initial_world_states_like_cpp<'a>(&'a self) -> PersistenceFutureLikeCpp<'a, PlayerInitialWorldStatesLoadOutcomeLikeCpp> {
+    fn load_initial_world_states_like_cpp<'a>(
+        &'a self,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerInitialWorldStatesLoadOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_login_transports_like_cpp<'a>(&'a self, _: PlayerLoginTransportLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerLoginTransportLoadOutcomeLikeCpp> {
+    fn load_login_transports_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginTransportLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginTransportLoadOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_character_base_like_cpp<'a>(&'a self, _: PlayerCharacterBaseLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerCharacterBaseLoadOutcomeLikeCpp> {
+    fn load_character_base_like_cpp<'a>(
+        &'a self,
+        _: PlayerCharacterBaseLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerCharacterBaseLoadOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_account_collection_like_cpp<'a>(&'a self, _: AccountCollectionLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, AccountCollectionLoadOutcomeLikeCpp> {
+    fn load_account_collection_like_cpp<'a>(
+        &'a self,
+        _: AccountCollectionLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, AccountCollectionLoadOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn load_login_admission_like_cpp<'a>(&'a self, _: PlayerLoginAdmissionLoadRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerLoginAdmissionLoadOutcomeLikeCpp> {
+    fn load_login_admission_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginAdmissionLoadRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginAdmissionLoadOutcomeLikeCpp> {
         unimplemented!()
     }
     fn load_login_auxiliary_like_cpp<'a>(
@@ -158,19 +208,34 @@ impl PlayerLifecyclePortLikeCpp for RecordingSpecLifecyclePort {
         };
         Box::pin(async move { out })
     }
-    fn persist_login_item_repairs_like_cpp<'a>(&'a self, _: PlayerLoginItemRepairRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn persist_login_item_repairs_like_cpp<'a>(
+        &'a self,
+        _: PlayerLoginItemRepairRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn reset_login_pet_talents_like_cpp<'a>(&'a self, _: u64) -> PersistenceFutureLikeCpp<'a, PlayerLoginPetTalentResetOutcomeLikeCpp> {
+    fn reset_login_pet_talents_like_cpp<'a>(
+        &'a self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerLoginPetTalentResetOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn mark_player_online_like_cpp<'a>(&'a self, _: PlayerOnlineMarkRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn mark_player_online_like_cpp<'a>(
+        &'a self,
+        _: PlayerOnlineMarkRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn save_account_collection_like_cpp<'a>(&'a self, _: AccountCollectionSaveLikeCpp) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
+    fn save_account_collection_like_cpp<'a>(
+        &'a self,
+        _: AccountCollectionSaveLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
         unimplemented!()
     }
-    fn save_character_like_cpp<'a>(&'a self, request: PlayerCharacterSaveRequestLikeCpp) -> PersistenceFutureLikeCpp<'a, PlayerCharacterSaveResultLikeCpp> {
+    fn save_character_like_cpp<'a>(
+        &'a self,
+        request: PlayerCharacterSaveRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerCharacterSaveResultLikeCpp> {
         let committed = request.committed_groups_like_cpp();
         Box::pin(async move {
             PlayerCharacterSaveResultLikeCpp {
@@ -193,7 +258,10 @@ impl PlayerLifecyclePortLikeCpp for RecordingSpecLifecyclePort {
                 button_type: (r.packed_action >> 24) as u8,
             })
             .collect();
-        self.actions_by_spec.lock().unwrap().insert(buttons.spec, rows);
+        self.actions_by_spec
+            .lock()
+            .unwrap()
+            .insert(buttons.spec, rows);
         let saved_rows = buttons.rows.len() as u64 + 1;
         self.saved_action_specs.lock().unwrap().push(buttons);
         Box::pin(async move { PersistenceOutcomeLikeCpp::Applied { rows: saved_rows } })
@@ -252,22 +320,61 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     let mut spell_store = SpellStore::new();
     spell_store.insert(
         SPELL_DUAL_SPEC_UNLOCK,
-        make_spell(SPELL_DUAL_SPEC_UNLOCK, spell_effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT, 1, 0),
+        make_spell(
+            SPELL_DUAL_SPEC_UNLOCK,
+            spell_effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT,
+            1,
+            0,
+        ),
     );
     spell_store.insert(
         SPELL_DUAL_SPEC_DOWNGRADE,
-        make_spell(SPELL_DUAL_SPEC_DOWNGRADE, spell_effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT, 0, 0),
+        make_spell(
+            SPELL_DUAL_SPEC_DOWNGRADE,
+            spell_effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT,
+            0,
+            0,
+        ),
     );
     // Intentionally set misc_value_1 = 99 and base_points = 1 to prove BasePoints is used (`SpellEffects.cpp:5078`).
     spell_store.insert(
         SPELL_ACTIVATE_SECONDARY,
-        make_spell(SPELL_ACTIVATE_SECONDARY, spell_effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT, 1, 99),
+        make_spell(
+            SPELL_ACTIVATE_SECONDARY,
+            spell_effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT,
+            1,
+            99,
+        ),
     );
     spell_store.insert(SPELL_SPEC0_TALENT, make_spell(SPELL_SPEC0_TALENT, 0, 0, 0));
     spell_store.insert(SPELL_SPEC1_TALENT, make_spell(SPELL_SPEC1_TALENT, 0, 0, 0));
-    spell_store.insert(SPELL_GLYPH_SPEC0, make_spell(SPELL_GLYPH_SPEC0, spell_effect_types::SPELL_EFFECT_APPLY_AURA, 0, 0));
-    spell_store.insert(SPELL_GLYPH_SPEC1, make_spell(SPELL_GLYPH_SPEC1, spell_effect_types::SPELL_EFFECT_APPLY_AURA, 0, 0));
-    spell_store.insert(SPELL_CHANGE_SPEC_AURA, make_spell(SPELL_CHANGE_SPEC_AURA, spell_effect_types::SPELL_EFFECT_APPLY_AURA, 0, 0));
+    spell_store.insert(
+        SPELL_GLYPH_SPEC0,
+        make_spell(
+            SPELL_GLYPH_SPEC0,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            0,
+            0,
+        ),
+    );
+    spell_store.insert(
+        SPELL_GLYPH_SPEC1,
+        make_spell(
+            SPELL_GLYPH_SPEC1,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            0,
+            0,
+        ),
+    );
+    spell_store.insert(
+        SPELL_CHANGE_SPEC_AURA,
+        make_spell(
+            SPELL_CHANGE_SPEC_AURA,
+            spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            0,
+            0,
+        ),
+    );
     let spell_store = Arc::new(spell_store);
 
     let talent_store = Arc::new(TalentStore::from_entries([
@@ -405,12 +512,26 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
             applied_at: Instant::now(),
         });
         let h = guard.install_detached_player_like_cpp(p).unwrap();
-        guard.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        guard
+            .attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
 
         let mut pet = Pet::new(player_guid, PetType::Summon);
-        pet.creature_mut().unit_mut().world_mut().object_mut().create(pet_guid);
-        pet.creature_mut().unit_mut().world_mut().object_mut().set_entry(416);
-        pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(pet_guid);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(416);
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .set_map(0, 0)
+            .unwrap();
         pet.creature_mut().unit_mut().world_mut().relocate(pos);
         guard
             .find_map_mut(0, 0)
@@ -441,7 +562,7 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     session.set_player_registry(Arc::clone(&player_reg));
     wow_world_character::CharacterLoginHostLikeCpp::lifecycle_mut(&mut session)
         .set_player_lifecycle_port_like_cpp(
-            Arc::clone(&lifecycle_port) as Arc<dyn PlayerLifecyclePortLikeCpp>,
+            Arc::clone(&lifecycle_port) as Arc<dyn PlayerLifecyclePortLikeCpp>
         );
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
@@ -516,7 +637,13 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     )
     .await
     .expect("Dual Spec unlock cast succeeds");
-    drain_outer_post_cast_signals_with_glyphs_like_cpp(&mut session, None, None, Some(&glyph_props)).await;
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(
+        &mut session,
+        None,
+        None,
+        Some(&glyph_props),
+    )
+    .await;
     {
         let rt = SessionHubHostLikeCpp::hub_ref(&session)
             .player_talent_runtime_snapshot_like_cpp()
@@ -533,31 +660,33 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
 
     // 2. Active InProgress Battleground blocks SPELL_EFFECT_TALENT_SPEC_SELECT (`Spell.cpp:6446-6457`).
     bg_match_register_player_like_cpp(489, 211_777, player_guid, BgTeamLikeCpp::Alliance);
-    let bg_cast_res = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
-        &mut session,
-        &item_gen,
-        &hc.creature_spawns,
-        SPELL_ACTIVATE_SECONDARY,
-        player_guid,
-        player_guid,
-        SpellCastVisual::default(),
-        SpellTargetData::default(),
-        SpellCastMetadata {
-            from_client: true,
-            ..Default::default()
-        },
-    )
-    .await;
-    assert!(bg_cast_res.is_err() || {
-        let pkts = drain(&srx);
-        pkts.iter().any(|(op, body)| {
-            *op == ServerOpcodes::CastFailed as u16
-                && body.contains(&(SpellCastResult::NotInBattleground as u8))
-        })
-    });
+    let bg_cast_res =
+        execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+            &mut session,
+            &item_gen,
+            &hc.creature_spawns,
+            SPELL_ACTIVATE_SECONDARY,
+            player_guid,
+            player_guid,
+            SpellCastVisual::default(),
+            SpellTargetData::default(),
+            SpellCastMetadata {
+                from_client: true,
+                ..Default::default()
+            },
+        )
+        .await;
+    assert!(
+        bg_cast_res.is_err() || {
+            let pkts = drain(&srx);
+            pkts.iter().any(|(op, body)| {
+                *op == ServerOpcodes::CastFailed as u16
+                    && body.contains(&(SpellCastResult::NotInBattleground as u8))
+            })
+        }
+    );
     assert_eq!(
-        SessionHubHostLikeCpp::hub_ref(&session)
-            .represented_active_talent_group_like_cpp(),
+        SessionHubHostLikeCpp::hub_ref(&session).represented_active_talent_group_like_cpp(),
         Some(0),
         "spec switch must not happen during an InProgress BG"
     );
@@ -581,7 +710,13 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     )
     .await
     .expect("Activate Secondary Spec cast succeeds outside BG");
-    drain_outer_post_cast_signals_with_glyphs_like_cpp(&mut session, None, None, Some(&glyph_props)).await;
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(
+        &mut session,
+        None,
+        None,
+        Some(&glyph_props),
+    )
+    .await;
 
     let pkts = drain(&srx);
     let action_btn_reasons: Vec<u8> = pkts
@@ -614,7 +749,10 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     let saved_specs = lifecycle_port.saved_action_specs.lock().unwrap();
     assert_eq!(saved_specs.len(), 1);
     assert_eq!(saved_specs[0].spec, 0);
-    assert_eq!(saved_specs[0].rows[0].packed_action, make_action_button_like_cpp(1_001, 0));
+    assert_eq!(
+        saved_specs[0].rows[0].packed_action,
+        make_action_button_like_cpp(1_001, 0)
+    );
     drop(saved_specs);
     assert_eq!(
         SessionHubHostLikeCpp::hub_ref(&session).represented_action_button_like_cpp(0),
@@ -624,19 +762,30 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
 
     // Verify talents, spells, glyphs, ChangeSpec aura, pet despawn, and Mana=0.
     let known = known_spells_like_cpp(&session);
-    assert!(!known.contains(&SPELL_SPEC0_TALENT), "spec-0 talent spell must be unlearned");
-    assert!(known.contains(&SPELL_SPEC1_TALENT), "spec-1 talent spell must be learned");
+    assert!(
+        !known.contains(&SPELL_SPEC0_TALENT),
+        "spec-0 talent spell must be unlearned"
+    );
+    assert!(
+        known.contains(&SPELL_SPEC1_TALENT),
+        "spec-1 talent spell must be learned"
+    );
     {
         let guard = canonical.lock().unwrap();
         let map = guard.find_map(0, 0).unwrap().map();
         assert!(
-            map.get_typed_pet(pet_guid).is_none_or(|pet| pet.is_removed()),
+            map.get_typed_pet(pet_guid)
+                .is_none_or(|pet| pet.is_removed()),
             "active pet must be marked removed / queued for despawn"
         );
         let p = map.get_typed_player(player_guid).unwrap();
         assert!(p.unit().subsystems().control.pet_guid().is_empty());
         assert_eq!(p.talent_runtime_like_cpp().active_group_like_cpp(), 1);
-        assert_eq!(p.unit().get_power(PowerType::Mana), 0, "Mana must be zeroed on spec swap");
+        assert_eq!(
+            p.unit().get_power(PowerType::Mana),
+            0,
+            "Mana must be zeroed on spec swap"
+        );
         let aura_ids: Vec<i32> = p
             .unit()
             .subsystems()
@@ -645,9 +794,18 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
             .values()
             .map(|a| a.spell_id)
             .collect();
-        assert!(!aura_ids.contains(&SPELL_CHANGE_SPEC_AURA), "ChangeSpec aura must be stripped");
-        assert!(!aura_ids.contains(&SPELL_GLYPH_SPEC0), "spec-0 glyph aura must be removed");
-        assert!(aura_ids.contains(&SPELL_GLYPH_SPEC1), "spec-1 glyph aura must be applied");
+        assert!(
+            !aura_ids.contains(&SPELL_CHANGE_SPEC_AURA),
+            "ChangeSpec aura must be stripped"
+        );
+        assert!(
+            !aura_ids.contains(&SPELL_GLYPH_SPEC0),
+            "spec-0 glyph aura must be removed"
+        );
+        assert!(
+            aura_ids.contains(&SPELL_GLYPH_SPEC1),
+            "spec-1 glyph aura must be applied"
+        );
     }
 
     // 4. Verify Player::SaveToDB projection captures `active_talent_group = 1` & `bonus_talent_groups = 1`.
@@ -665,10 +823,13 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
         None,
         Some(false),
     );
-    let (save_req, _, _) =
-        wow_world_lifecycle::capture_player_save_request_like_cpp(&owner, lifecycle_ref, 1_700_000_100)
-            .expect("save request builds")
-            .into_parts_like_cpp();
+    let (save_req, _, _) = wow_world_lifecycle::capture_player_save_request_like_cpp(
+        &owner,
+        lifecycle_ref,
+        1_700_000_100,
+    )
+    .expect("save request builds")
+    .into_parts_like_cpp();
     assert_eq!(save_req.character.active_talent_group, 1);
     assert_eq!(save_req.character.bonus_talent_groups, 1);
 
@@ -686,7 +847,13 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
     )
     .await
     .expect("Dual Spec downgrade cast succeeds");
-    drain_outer_post_cast_signals_with_glyphs_like_cpp(&mut session, None, None, Some(&glyph_props)).await;
+    drain_outer_post_cast_signals_with_glyphs_like_cpp(
+        &mut session,
+        None,
+        None,
+        Some(&glyph_props),
+    )
+    .await;
     {
         let rt = SessionHubHostLikeCpp::hub_ref(&session)
             .player_talent_runtime_snapshot_like_cpp()
@@ -695,6 +862,12 @@ async fn p2_211_dual_talent_specialization_unlock_bg_gate_swap_and_persistence_p
         assert_eq!(rt.active_group_like_cpp(), 0);
     }
     let known_after = known_spells_like_cpp(&session);
-    assert!(!known_after.contains(&SPELL_SPEC1_TALENT), "downgrade must unlearn spec-1 talent spell");
-    assert!(known_after.contains(&SPELL_SPEC0_TALENT), "downgrade must restore spec-0 talent spell");
+    assert!(
+        !known_after.contains(&SPELL_SPEC1_TALENT),
+        "downgrade must unlearn spec-1 talent spell"
+    );
+    assert!(
+        known_after.contains(&SPELL_SPEC0_TALENT),
+        "downgrade must restore spec-0 talent spell"
+    );
 }

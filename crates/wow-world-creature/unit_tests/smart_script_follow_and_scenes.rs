@@ -87,62 +87,231 @@ fn p2_95_follow_starts_steps_stops_on_empty_and_completes_on_arrival() {
         target_o: 0.0,
     };
     let store = Arc::new(SmartScriptStore::from_rows(vec![script]));
-    let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
+    let catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
     let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
 
     // Non-SmartAI creature is ignored (`IsSmart()`).
     let mut deliveries = Vec::new();
     let stored_leader = target_spec(SmartTargetType::Stored, vec![leader]);
-    apply_smart_follow_like_cpp(&mut mgr, &mut state, 0, 0, npc, 2, 90, 9502, 0, 0, &stored_leader, &[], &mut deliveries, &mut summary);
+    apply_smart_follow_like_cpp(
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        npc,
+        2,
+        90,
+        9502,
+        0,
+        0,
+        &stored_leader,
+        &[],
+        &mut deliveries,
+        &mut summary,
+    );
     assert!(state.follow(0, 0, npc).is_none());
 
     // Register SmartAI runtime; 90 > 6 converts degrees to radians (PI/2), dist = 2 + 0.1 = 2.1.
     assert!(state.ensure_runtime((0, 0, npc), 9501, 0, &store).is_some());
-    apply_smart_follow_like_cpp(&mut mgr, &mut state, 0, 0, npc, 2, 90, 9502, 0, 0, &stored_leader, &[], &mut deliveries, &mut summary);
+    apply_smart_follow_like_cpp(
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        npc,
+        2,
+        90,
+        9502,
+        0,
+        0,
+        &stored_leader,
+        &[],
+        &mut deliveries,
+        &mut summary,
+    );
     let f = *state.follow(0, 0, npc).unwrap();
     assert_eq!(f.target_guid, leader);
     assert!((f.generator.range() - 2.1).abs() < 1e-5);
     assert!((f.generator.angle().relative_angle - FRAC_PI_2).abs() < 1e-5);
     {
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap();
-        assert_eq!(c.unit().subsystems().motion.current_generator, MovementGeneratorKind::Follow);
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(npc)
+            .unwrap();
+        assert_eq!(
+            c.unit().subsystems().motion.current_generator,
+            MovementGeneratorKind::Follow
+        );
     }
 
     // Tick 1000ms steps closer toward leader (marker is far away).
     let dead = HashSet::new();
-    update_smart_follows_like_cpp(&mut mgr, &mut state, &dead, 1_000, &catalogs, &[], None, &mut deliveries, &mut summary);
-    let pos_after = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap().position();
-    assert!(pos_after.x > 5.0, "expected npc to step toward leader, got {:?}", pos_after);
+    update_smart_follows_like_cpp(
+        &mut mgr,
+        &mut state,
+        &dead,
+        1_000,
+        &catalogs,
+        &[],
+        None,
+        &mut deliveries,
+        &mut summary,
+    );
+    let pos_after = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(npc)
+        .unwrap()
+        .position();
+    assert!(
+        pos_after.x > 5.0,
+        "expected npc to step toward leader, got {:?}",
+        pos_after
+    );
 
     // Raw angle <= 6 stays in radians directly; empty `None` target stops follow (never follows self).
-    apply_smart_follow_like_cpp(&mut mgr, &mut state, 0, 0, npc, 1, 2, 9502, 0, 0, &stored_leader, &[], &mut deliveries, &mut summary);
-    assert!((state.follow(0, 0, npc).unwrap().generator.angle().relative_angle - 2.0).abs() < 1e-5);
+    apply_smart_follow_like_cpp(
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        npc,
+        1,
+        2,
+        9502,
+        0,
+        0,
+        &stored_leader,
+        &[],
+        &mut deliveries,
+        &mut summary,
+    );
+    assert!(
+        (state
+            .follow(0, 0, npc)
+            .unwrap()
+            .generator
+            .angle()
+            .relative_angle
+            - 2.0)
+            .abs()
+            < 1e-5
+    );
     let empty_target = target_spec(SmartTargetType::None, Vec::new());
-    apply_smart_follow_like_cpp(&mut mgr, &mut state, 0, 0, npc, 0, 0, 0, 0, 0, &empty_target, &[], &mut deliveries, &mut summary);
+    apply_smart_follow_like_cpp(
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        npc,
+        0,
+        0,
+        0,
+        0,
+        0,
+        &empty_target,
+        &[],
+        &mut deliveries,
+        &mut summary,
+    );
     assert!(state.follow(0, 0, npc).is_none());
     {
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap();
-        assert_eq!(c.unit().subsystems().motion.current_generator, MovementGeneratorKind::Idle);
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(npc)
+            .unwrap();
+        assert_eq!(
+            c.unit().subsystems().motion.current_generator,
+            MovementGeneratorKind::Idle
+        );
     }
 
     // Start follow again, move marker within INTERACTION_DISTANCE (5.0 yd).
-    apply_smart_follow_like_cpp(&mut mgr, &mut state, 0, 0, npc, 1, 0, 9502, 777, 0, &stored_leader, &[], &mut deliveries, &mut summary);
-    let npc_pos = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap().position();
-    mgr.find_map_mut(0, 0).unwrap().map_mut()
-        .relocate_map_object_like_cpp(marker, Position::new(npc_pos.x + 2.0, npc_pos.y, npc_pos.z, 0.0))
+    apply_smart_follow_like_cpp(
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        npc,
+        1,
+        0,
+        9502,
+        777,
+        0,
+        &stored_leader,
+        &[],
+        &mut deliveries,
+        &mut summary,
+    );
+    let npc_pos = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(npc)
+        .unwrap()
+        .position();
+    mgr.find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .relocate_map_object_like_cpp(
+            marker,
+            Position::new(npc_pos.x + 2.0, npc_pos.y, npc_pos.z, 0.0),
+        )
         .unwrap();
     // Strict `<`: 1000 < 1000 is false -> still following (timer drops to 0).
-    update_smart_follows_like_cpp(&mut mgr, &mut state, &dead, 1_000, &catalogs, &[], None, &mut deliveries, &mut summary);
+    update_smart_follows_like_cpp(
+        &mut mgr,
+        &mut state,
+        &dead,
+        1_000,
+        &catalogs,
+        &[],
+        None,
+        &mut deliveries,
+        &mut summary,
+    );
     assert!(state.follow(0, 0, npc).is_some());
     // Next 1ms (0 < 1) completes follow, queues despawn, and fires FollowCompleted (faction -> 35).
-    let npc_pos2 = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap().position();
-    mgr.find_map_mut(0, 0).unwrap().map_mut()
-        .relocate_map_object_like_cpp(marker, Position::new(npc_pos2.x + 1.0, npc_pos2.y, npc_pos2.z, 0.0))
+    let npc_pos2 = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(npc)
+        .unwrap()
+        .position();
+    mgr.find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .relocate_map_object_like_cpp(
+            marker,
+            Position::new(npc_pos2.x + 1.0, npc_pos2.y, npc_pos2.z, 0.0),
+        )
         .unwrap();
-    update_smart_follows_like_cpp(&mut mgr, &mut state, &dead, 1, &catalogs, &[], None, &mut deliveries, &mut summary);
+    update_smart_follows_like_cpp(
+        &mut mgr,
+        &mut state,
+        &dead,
+        1,
+        &catalogs,
+        &[],
+        None,
+        &mut deliveries,
+        &mut summary,
+    );
     assert!(state.follow(0, 0, npc).is_none());
-    let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap();
+    let c = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(npc)
+        .unwrap();
     assert!(c.runtime_state().forced_despawn_pending);
     assert_eq!(c.faction(), 35);
 }
@@ -181,7 +350,8 @@ fn p2_138_follow_launches_active_move_spline_propagates_walk_and_clears_on_inter
         target_o: 0.0,
     };
     let store = Arc::new(SmartScriptStore::from_rows(vec![dummy_script]));
-    let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
+    let catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store.clone());
     let mut state = CreatureSmartScriptRuntimeStateLikeCpp::default();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
     let mut deliveries = Vec::new();
@@ -218,9 +388,17 @@ fn p2_138_follow_launches_active_move_spline_propagates_walk_and_clears_on_inter
         &mut deliveries,
         &mut summary,
     );
-    assert!(state.follow(0, 0, npc).unwrap().walking, "walking leader propagates walk flag");
+    assert!(
+        state.follow(0, 0, npc).unwrap().walking,
+        "walking leader propagates walk flag"
+    );
     {
-        let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap();
+        let c = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(npc)
+            .unwrap();
         assert!(c.runtime_like_cpp().active_move_spline.is_some());
     }
 
@@ -242,7 +420,12 @@ fn p2_138_follow_launches_active_move_spline_propagates_walk_and_clears_on_inter
         &mut deliveries,
         &mut summary,
     );
-    let c = mgr.find_map(0, 0).unwrap().map().get_typed_creature(npc).unwrap();
+    let c = mgr
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(npc)
+        .unwrap();
     assert!(c.runtime_like_cpp().active_move_spline.is_none());
 }
 
@@ -251,22 +434,43 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
     let mut mgr = MapManager::new(300_000, 10);
     let boss = spawn_creature(&mut mgr, 9600, 1, Position::new(0.0, 0.0, 0.0, 0.0));
     let victim = ObjectGuid::create_player(0, 42);
-    mgr.find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(boss, |c| {
-        let _ = c.unit_mut().subsystems_mut().combat.set_in_combat_with(victim, false, false);
-        c.unit_mut().set_attacking(Some(victim));
-    });
+    mgr.find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(boss, |c| {
+            let _ = c
+                .unit_mut()
+                .subsystems_mut()
+                .combat
+                .set_in_combat_with(victim, false, false);
+            c.unit_mut().set_attacking(Some(victim));
+        });
 
     let groups = Arc::new(CreatureSummonGroupStoreLikeCpp::from_rows_like_cpp(
         [
             CreatureSummonGroupRowLikeCpp {
-                summoner_id: 9600, summoner_type: 0, group_id: 1, entry: 9601,
-                position_x: 3.0, position_y: 4.0, position_z: 0.0, orientation: 1.0,
-                summon_type: 8, summon_time_ms: 0,
+                summoner_id: 9600,
+                summoner_type: 0,
+                group_id: 1,
+                entry: 9601,
+                position_x: 3.0,
+                position_y: 4.0,
+                position_z: 0.0,
+                orientation: 1.0,
+                summon_type: 8,
+                summon_time_ms: 0,
             },
             CreatureSummonGroupRowLikeCpp {
-                summoner_id: 9600, summoner_type: 0, group_id: 1, entry: 9602,
-                position_x: -3.0, position_y: 4.0, position_z: 0.0, orientation: 2.0,
-                summon_type: 8, summon_time_ms: 5_000,
+                summoner_id: 9600,
+                summoner_type: 0,
+                group_id: 1,
+                entry: 9602,
+                position_x: -3.0,
+                position_y: 4.0,
+                position_z: 0.0,
+                orientation: 2.0,
+                summon_type: 8,
+                summon_time_ms: 5_000,
             },
         ],
         |_| true,
@@ -280,12 +484,29 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
     let mut deliveries = Vec::new();
     // `attack_invoker = true` with `invoker = None` must NOT inherit `summoner_victim`.
     apply_smart_summon_creature_group_like_cpp(
-        &mut mgr, &mut state, 0, 0, boss, 1, true, None, &catalogs, &[], None, &mut deliveries, &mut summary,
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        boss,
+        1,
+        true,
+        None,
+        &catalogs,
+        &[],
+        None,
+        &mut deliveries,
+        &mut summary,
     );
     assert_eq!(summary.visibility_dirty_maps, vec![(0, 0)]);
     let map = mgr.find_map(0, 0).unwrap().map();
     let nearby = map.nearby_cell_guids_like_cpp(0.0, 0.0, 20.0);
-    let spawned: Vec<_> = nearby.grid.creatures.into_iter().filter(|&g| g != boss).collect();
+    let spawned: Vec<_> = nearby
+        .grid
+        .creatures
+        .into_iter()
+        .filter(|&g| g != boss)
+        .collect();
     assert_eq!(spawned.len(), 2);
     for g in &spawned {
         let c = map.get_typed_creature(*g).unwrap();
@@ -298,11 +519,29 @@ fn p2_95_summon_creature_group_spawns_rows_and_gates_attack_on_invoker() {
     // With explicit invoker, newly spawned group engages invoker.
     let invoker = ObjectGuid::create_player(0, 77);
     apply_smart_summon_creature_group_like_cpp(
-        &mut mgr, &mut state, 0, 0, boss, 1, true, Some(invoker), &catalogs, &[], None, &mut deliveries, &mut summary,
+        &mut mgr,
+        &mut state,
+        0,
+        0,
+        boss,
+        1,
+        true,
+        Some(invoker),
+        &catalogs,
+        &[],
+        None,
+        &mut deliveries,
+        &mut summary,
     );
     let map = mgr.find_map(0, 0).unwrap().map();
-    let engaged = map.nearby_cell_guids_like_cpp(0.0, 0.0, 20.0).grid.creatures.into_iter()
-        .filter(|&g| g != boss && map.get_typed_creature(g).unwrap().unit().attacking() == Some(invoker))
+    let engaged = map
+        .nearby_cell_guids_like_cpp(0.0, 0.0, 20.0)
+        .grid
+        .creatures
+        .into_iter()
+        .filter(|&g| {
+            g != boss && map.get_typed_creature(g).unwrap().unit().attacking() == Some(invoker)
+        })
         .count();
     assert_eq!(engaged, 2);
 }
@@ -338,13 +577,23 @@ fn p2_95_scene_state_and_missing_catalog_guards() {
         )
         .store,
     );
-    let catalogs = CreatureTextCatalogsLikeCpp::default()
-        .with_scene_stores_like_cpp(tpl_store, Arc::new(Db2IdStore::from_ids("SceneScriptPackage", [901])));
+    let catalogs = CreatureTextCatalogsLikeCpp::default().with_scene_stores_like_cpp(
+        tpl_store,
+        Arc::new(Db2IdStore::from_ids("SceneScriptPackage", [901])),
+    );
     let mut deliveries = Vec::new();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
     apply_smart_scene_play_like_cpp(
-        &mut mgr, 0, 0, npc, 77, &target_spec(SmartTargetType::None, vec![]),
-        &catalogs, &[], &mut deliveries, &mut summary,
+        &mut mgr,
+        0,
+        0,
+        npc,
+        77,
+        &target_spec(SmartTargetType::None, vec![]),
+        &catalogs,
+        &[],
+        &mut deliveries,
+        &mut summary,
     );
     assert!(deliveries.is_empty());
     assert_eq!(summary.state_mutations, 0);

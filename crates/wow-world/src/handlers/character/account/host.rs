@@ -287,7 +287,9 @@ impl CharacterAccountHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for World
         &'a mut self,
         destroy: item::DestroyItemPkt,
     ) -> HandlerFuture<'a, ()> {
-        Box::pin(async move { wow_world_application::handle_destroy_item_and_sync_auras_like_cpp(self, destroy).await })
+        Box::pin(async move {
+            wow_world_application::handle_destroy_item_and_sync_auras_like_cpp(self, destroy).await
+        })
     }
 
     fn gossip_hello_like_cpp<'a>(&'a mut self, hello: gossip::Hello) -> HandlerFuture<'a, ()> {

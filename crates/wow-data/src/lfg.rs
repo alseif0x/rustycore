@@ -74,7 +74,10 @@ impl LfgDungeonDataLikeCpp {
         area_triggers: Option<&crate::AreaTriggerStore>,
     ) -> Option<(u32, wow_core::Position)> {
         if self.x != 0.0 || self.y != 0.0 || self.z != 0.0 {
-            return Some((self.map, wow_core::Position::new(self.x, self.y, self.z, self.o)));
+            return Some((
+                self.map,
+                wow_core::Position::new(self.x, self.y, self.z, self.o),
+            ));
         }
         area_triggers
             .and_then(|store| store.map_entrance_trigger_like_cpp(self.map))

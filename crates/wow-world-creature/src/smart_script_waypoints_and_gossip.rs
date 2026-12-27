@@ -226,11 +226,17 @@ impl SmartWaypointPathCatalogLikeCpp {
 /// `CanonicalSpawnCatalogPersistencePortLikeCpp` (`waypoint_path` + `waypoint_path_node`).
 pub async fn load_smart_waypoint_catalog_from_port_like_cpp(
     port: &dyn CanonicalSpawnCatalogPersistencePortLikeCpp,
-) -> Result<(SmartWaypointPathCatalogLikeCpp, SmartWaypointPathLoadReportLikeCpp), String> {
+) -> Result<
+    (
+        SmartWaypointPathCatalogLikeCpp,
+        SmartWaypointPathLoadReportLikeCpp,
+    ),
+    String,
+> {
     match port.load_waypoint_paths_like_cpp().await {
-        CanonicalSpawnCatalogLoadOutcomeLikeCpp::Loaded(catalog) => Ok(
-            SmartWaypointPathCatalogLikeCpp::from_persistence_catalog_like_cpp(&catalog),
-        ),
+        CanonicalSpawnCatalogLoadOutcomeLikeCpp::Loaded(catalog) => {
+            Ok(SmartWaypointPathCatalogLikeCpp::from_persistence_catalog_like_cpp(&catalog))
+        }
         CanonicalSpawnCatalogLoadOutcomeLikeCpp::Failed { reason } => Err(reason),
     }
 }
@@ -642,7 +648,8 @@ mod tests {
         let store = SmartScriptStore::from_rows(vec![gossip_ev, wp_link, wp_reach, wp_end]);
         let mut rt = SmartScriptRuntime::new(store.get_script_for_creature(12345, 0), 1);
         let player = ObjectGuid::create_player(1, 55);
-        let gossip_out = dispatch_smart_gossip_select_like_cpp(&mut rt, player, 500, 1, Some(&store));
+        let gossip_out =
+            dispatch_smart_gossip_select_like_cpp(&mut rt, player, 500, 1, Some(&store));
         assert!(gossip_out.close_gossip);
         assert_eq!(gossip_out.actions.len(), 1);
 
@@ -752,7 +759,9 @@ mod tests {
                 &self,
             ) -> PersistenceFutureLikeCpp<
                 '_,
-                CanonicalSpawnCatalogLoadOutcomeLikeCpp<Vec<CreatureFormationPersistenceRowLikeCpp>>,
+                CanonicalSpawnCatalogLoadOutcomeLikeCpp<
+                    Vec<CreatureFormationPersistenceRowLikeCpp>,
+                >,
             > {
                 unimplemented!()
             }
@@ -891,7 +900,10 @@ mod tests {
         let nodes = catalog.path(700).unwrap();
         assert_eq!(nodes[0].point_id, 1);
         assert_eq!(nodes[1].point_id, 2);
-        assert_eq!(catalog.path_meta(700).unwrap().move_type, WaypointMoveType::Run);
+        assert_eq!(
+            catalog.path_meta(700).unwrap().move_type,
+            WaypointMoveType::Run
+        );
         assert!(catalog.path_meta(700).unwrap().follow_backwards);
 
         // Missing or empty path returns false on start_path_from_node_like_cpp.
@@ -904,11 +916,25 @@ mod tests {
         assert!(runner.start_path_from_node_like_cpp(700, false, false, 0, 0, 2, &catalog));
         assert!(runner.run);
         let mut rt = SmartScriptRuntime::new(&[], 1);
-        let step1 = runner.tick_like_cpp(Position::new(15.0, 0.0, 0.0, 0.0), 10.0, 1000, &catalog, &mut rt, None);
+        let step1 = runner.tick_like_cpp(
+            Position::new(15.0, 0.0, 0.0, 0.0),
+            10.0,
+            1000,
+            &catalog,
+            &mut rt,
+            None,
+        );
         assert_eq!(step1.reached_points, vec![2]);
         assert!(!step1.path_ended);
         assert!(runner.reversing);
-        let step2 = runner.tick_like_cpp(step1.new_position.unwrap(), 10.0, 1500, &catalog, &mut rt, None);
+        let step2 = runner.tick_like_cpp(
+            step1.new_position.unwrap(),
+            10.0,
+            1500,
+            &catalog,
+            &mut rt,
+            None,
+        );
         assert_eq!(step2.reached_points, vec![1]);
         assert!(step2.path_ended);
         assert!(!runner.active);
@@ -926,14 +952,21 @@ mod tests {
 
         // 2. DB error propagates cleanly.
         let err_port = FakeSpawnPort(Err("db offline".to_string()));
-        let err = poll_ready(load_smart_waypoint_catalog_from_port_like_cpp(&err_port)).unwrap_err();
+        let err =
+            poll_ready(load_smart_waypoint_catalog_from_port_like_cpp(&err_port)).unwrap_err();
         assert_eq!(err, "db offline");
 
         // 3. Direct movement-path adapter preserves nodes & move type.
-        let mut mp = WaypointPath::new(888, vec![WaypointNode::new(1, 5.0, 6.0, 7.0).with_delay(500)]);
+        let mut mp = WaypointPath::new(
+            888,
+            vec![WaypointNode::new(1, 5.0, 6.0, 7.0).with_delay(500)],
+        );
         mp.move_type = WaypointMoveType::Run;
         let from_mp = SmartWaypointPathCatalogLikeCpp::from_movement_paths_like_cpp([&mp]);
         assert_eq!(from_mp.path(888).unwrap()[0].delay_ms, 500);
-        assert_eq!(from_mp.path_meta(888).unwrap().move_type, WaypointMoveType::Run);
+        assert_eq!(
+            from_mp.path_meta(888).unwrap().move_type,
+            WaypointMoveType::Run
+        );
     }
 }

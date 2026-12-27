@@ -40,8 +40,8 @@ use wow_data::spell::spell_effect_types::SPELL_EFFECT_HEAL;
 use wow_data::{CharTitlesEntry, CharTitlesStore, SpellEffectInfo, SpellInfo, SpellStore};
 use wow_entities::{Creature, GameObject, MapObjectRecord, Player, PlayerQuestStatusRecord};
 use wow_map::MapManager;
-use wow_packet::packets::player_choice::ChoiceResponse;
 use wow_packet::WorldPacket;
+use wow_packet::packets::player_choice::ChoiceResponse;
 use wow_persistence::{
     PersistenceFutureLikeCpp, PersistenceOutcomeLikeCpp, PlayerQuestActivePersistenceRowLikeCpp,
     PlayerQuestDailyPersistenceRowLikeCpp, PlayerQuestIdPersistenceRowLikeCpp,
@@ -57,7 +57,6 @@ use wow_world::{
     handle_player_choice_response_for_session_like_cpp, install_char_titles_store_like_cpp,
     install_player_choice_store_like_cpp, send_player_choice_for_session_like_cpp,
 };
-use wow_world_quest::PlayerChoiceResponseOutcomeLikeCpp;
 use wow_world_character::CharacterLoginHostLikeCpp;
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -70,6 +69,7 @@ use wow_world_core::session::mailbox::{
 use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
 use wow_world_creature::register_live_creature_text_catalogs_like_cpp;
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
+use wow_world_quest::PlayerChoiceResponseOutcomeLikeCpp;
 use wow_world_quest::QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
 
 const QUEST_STATUS_COMPLETE_LIKE_CPP: u8 = 1;
@@ -95,16 +95,88 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
 
 struct CommitPlayerQuestPort;
 impl PlayerQuestPersistencePortLikeCpp for CommitPlayerQuestPort {
-    fn load_active_statuses_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestActivePersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_objectives_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestObjectivePersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_rewarded_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_daily_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestDailyPersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_weekly_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_monthly_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn load_seasonal_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, PlayerQuestLoadOutcomeLikeCpp<PlayerQuestSeasonalPersistenceRowLikeCpp>> { Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) }) }
-    fn persist_status_like_cpp(&self, _: PlayerQuestStatusPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> { Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } }) }
-    fn persist_tracker_completion_like_cpp(&self, _: u64, _: u32) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> { Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } }) }
-    fn persist_lockout_like_cpp(&self, _: PlayerQuestLockoutPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> { Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } }) }
+    fn load_active_statuses_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestActivePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_objectives_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestObjectivePersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_rewarded_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_daily_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestDailyPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_weekly_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_monthly_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestIdPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn load_seasonal_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<
+        '_,
+        PlayerQuestLoadOutcomeLikeCpp<PlayerQuestSeasonalPersistenceRowLikeCpp>,
+    > {
+        Box::pin(async { PlayerQuestLoadOutcomeLikeCpp::Loaded(Vec::new()) })
+    }
+    fn persist_status_like_cpp(
+        &self,
+        _: PlayerQuestStatusPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> {
+        Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
+    }
+    fn persist_tracker_completion_like_cpp(
+        &self,
+        _: u64,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> {
+        Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
+    }
+    fn persist_lockout_like_cpp(
+        &self,
+        _: PlayerQuestLockoutPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> {
+        Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
+    }
 }
 
 fn bare_quest(id: u32) -> QuestTemplate {
@@ -385,7 +457,11 @@ fn setup_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -602,20 +678,18 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
             .get_typed_player_mut(player_guid)
             .unwrap();
         for (slot, qid) in [(0, 91_701), (1, 91_702), (2, 91_703), (3, 91_704)] {
-            p.gameplay_state_mut()
-                .quests
-                .insert_status_like_cpp(
-                    qid,
-                    PlayerQuestStatusRecord {
-                        quest_id: qid,
-                        status: QUEST_STATUS_COMPLETE_LIKE_CPP,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: Vec::new(),
-                        slot,
-                    },
-                );
+            p.gameplay_state_mut().quests.insert_status_like_cpp(
+                qid,
+                PlayerQuestStatusRecord {
+                    quest_id: qid,
+                    status: QUEST_STATUS_COMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: Vec::new(),
+                    slot,
+                },
+            );
         }
     }
 
@@ -640,7 +714,10 @@ async fn player_reward_quest_and_player_choice_use_char_titles_mask_id_like_cpp(
             .map()
             .get_typed_player(player_guid)
             .unwrap();
-        assert!(p.has_title_like_cpp(42), "canonical player must learn MaskID 42");
+        assert!(
+            p.has_title_like_cpp(42),
+            "canonical player must learn MaskID 42"
+        );
         assert!(
             !p.has_title_like_cpp(77),
             "canonical player must NOT store raw CharTitles ID 77 as a MaskID bit"
@@ -784,8 +861,7 @@ async fn live_smartai_on_quest_accept_and_on_quest_reward_for_creature_and_gameo
 
     let creature_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, CREATURE_QG_ENTRY, 1);
-    let go_guid =
-        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, GO_QG_ENTRY, 2);
+    let go_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, GO_QG_ENTRY, 2);
     let player_guid = ObjectGuid::create_player(1, 91_799);
     let (mut session, send_rx, manager, _registry) = setup_session(
         9179,
@@ -803,7 +879,10 @@ async fn live_smartai_on_quest_accept_and_on_quest_reward_for_creature_and_gameo
 
         let mut c = Creature::new(false);
         c.unit_mut().world_mut().object_mut().create(creature_guid);
-        c.unit_mut().world_mut().object_mut().set_entry(CREATURE_QG_ENTRY);
+        c.unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(CREATURE_QG_ENTRY);
         c.unit_mut().world_mut().set_map(0, 0).unwrap();
         c.unit_mut()
             .world_mut()
@@ -828,8 +907,7 @@ async fn live_smartai_on_quest_accept_and_on_quest_reward_for_creature_and_gameo
         go.world_mut().object_mut().create(go_guid);
         go.world_mut().object_mut().set_entry(GO_QG_ENTRY);
         go.world_mut().set_map(0, 0).unwrap();
-        go.world_mut()
-            .relocate(Position::new(11.0, 11.0, 0.0, 0.0));
+        go.world_mut().relocate(Position::new(11.0, 11.0, 0.0, 0.0));
         go.set_go_state(wow_entities::GoState::Ready); // Start Ready (1); AcceptedQuest transitions to Active (0).
         go.world_mut().object_mut().add_to_world();
         map.insert_map_object_record(MapObjectRecord::new_game_object(go).unwrap())
@@ -911,7 +989,14 @@ async fn live_smartai_on_quest_accept_and_on_quest_reward_for_creature_and_gameo
             .status = QUEST_STATUS_COMPLETE_LIKE_CPP;
     }
     let _ = drain_opcodes(&send_rx);
-    send_choose_reward(&mut session, &catalogs, creature_guid, QUEST_CREATURE_MATCH, 0).await;
+    send_choose_reward(
+        &mut session,
+        &catalogs,
+        creature_guid,
+        QUEST_CREATURE_MATCH,
+        0,
+    )
+    .await;
     assert_eq!(creature_faction(&manager), 222);
     assert_eq!(player_hp(&manager), 1_333);
     assert!(

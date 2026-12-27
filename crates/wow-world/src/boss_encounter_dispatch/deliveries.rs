@@ -33,9 +33,8 @@ use wow_world_core::session::{
     global_guild_achievement_registry_like_cpp,
 };
 use wow_world_creature::{
-    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
-    SmartScriptInstanceDataEventLikeCpp, SmartScriptPendingPlayerActionLikeCpp,
-    SmartScriptTriggeredGameEventLikeCpp,
+    CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp, SmartScriptInstanceDataEventLikeCpp,
+    SmartScriptPendingPlayerActionLikeCpp, SmartScriptTriggeredGameEventLikeCpp,
 };
 use wow_world_instances::lfg_manager::LfgQueueManagerLikeCpp;
 use wow_world_instances::{
@@ -44,9 +43,8 @@ use wow_world_instances::{
     instance_script_award_criteria_on_map_like_cpp,
     instance_script_grant_due_combat_resurrections_like_cpp,
     instance_script_initialize_combat_resurrections_like_cpp,
-    instance_script_register_for_map_like_cpp,
-    instance_script_set_guid_data_like_cpp, instance_script_trigger_game_event_like_cpp,
-    on_dungeon_encounter_done_on_map_like_cpp,
+    instance_script_register_for_map_like_cpp, instance_script_set_guid_data_like_cpp,
+    instance_script_trigger_game_event_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
     player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
     try_reward_global_lfg_on_encounter_done_like_cpp,
 };
@@ -101,34 +99,40 @@ pub(super) fn drain_smart_triggered_game_events_like_cpp(
         return;
     }
     let catalog = catalogs.criteria_tree_catalog.as_deref();
-    let prepared: Vec<(u16, u32, u32, Option<ObjectGuid>, Option<ObjectGuid>, Vec<ObjectGuid>)> =
-        events
-            .iter()
-            .filter(|ev| ev.event_id != 0)
-            .map(|ev| {
-                let players = manager
-                    .lock()
-                    .ok()
-                    .and_then(|g| {
-                        g.find_map(u32::from(ev.map_id), ev.instance_id).map(|m| {
-                            m.map()
-                                .typed_combat_unit_guids_like_cpp()
-                                .into_iter()
-                                .filter(ObjectGuid::is_player)
-                                .collect()
-                        })
+    let prepared: Vec<(
+        u16,
+        u32,
+        u32,
+        Option<ObjectGuid>,
+        Option<ObjectGuid>,
+        Vec<ObjectGuid>,
+    )> = events
+        .iter()
+        .filter(|ev| ev.event_id != 0)
+        .map(|ev| {
+            let players = manager
+                .lock()
+                .ok()
+                .and_then(|g| {
+                    g.find_map(u32::from(ev.map_id), ev.instance_id).map(|m| {
+                        m.map()
+                            .typed_combat_unit_guids_like_cpp()
+                            .into_iter()
+                            .filter(ObjectGuid::is_player)
+                            .collect()
                     })
-                    .unwrap_or_default();
-                (
-                    ev.map_id,
-                    ev.instance_id,
-                    ev.event_id,
-                    ev.source_guid,
-                    ev.target_guid,
-                    players,
-                )
-            })
-            .collect();
+                })
+                .unwrap_or_default();
+            (
+                ev.map_id,
+                ev.instance_id,
+                ev.event_id,
+                ev.source_guid,
+                ev.target_guid,
+                players,
+            )
+        })
+        .collect();
     for (map_id, instance_id, event_id, source_guid, target_guid, players) in prepared {
         if instance_id != 0 {
             let _ = instance_script_register_for_map_like_cpp(map_id, instance_id);
@@ -238,9 +242,9 @@ fn select_primary_dungeon_encounter_id_like_cpp(
     if let Some(store) = store
         && let Some(matched) = enc_ids.iter().copied().find(|&id| {
             id != 0
-                && store
-                    .get(id)
-                    .is_some_and(|e| e.difficulty_id == 0 || e.difficulty_id == difficulty_id as i32)
+                && store.get(id).is_some_and(|e| {
+                    e.difficulty_id == 0 || e.difficulty_id == difficulty_id as i32
+                })
         })
     {
         return matched;
@@ -290,8 +294,11 @@ pub(super) fn process_completed_encounters_like_cpp(
             );
             continue;
         };
-        let enc_id =
-            select_primary_dungeon_encounter_id_like_cpp(enc_ids, u32::from(difficulty_id), enc_store);
+        let enc_id = select_primary_dungeon_encounter_id_like_cpp(
+            enc_ids,
+            u32::from(difficulty_id),
+            enc_store,
+        );
         let lfg_enc_ids: Vec<u32> = enc_ids.into_iter().filter(|&id| id != 0).collect();
 
         if let Some(catalog) = catalog
@@ -379,7 +386,11 @@ pub(super) fn process_completed_encounters_like_cpp(
             );
         }
 
-        push_boss_kill_deliveries_like_cpp(recipients, &[(map_id, instance_id, enc_id)], deliveries);
+        push_boss_kill_deliveries_like_cpp(
+            recipients,
+            &[(map_id, instance_id, enc_id)],
+            deliveries,
+        );
 
         if let Some(lfg_ctx) = config.lfg.as_ref()
             && !players.is_empty()
@@ -439,7 +450,10 @@ pub(super) fn process_completed_encounters_like_cpp(
                                     update_all: false,
                                     auras: slots
                                         .into_iter()
-                                        .map(|slot| AuraInfoLikeCpp { slot, aura_data: None })
+                                        .map(|slot| AuraInfoLikeCpp {
+                                            slot,
+                                            aura_data: None,
+                                        })
                                         .collect(),
                                 }
                                 .to_bytes(),
@@ -845,7 +859,10 @@ pub(super) fn drain_smart_pending_player_actions_like_cpp(
                     quest_id,
                     giver_guid,
                 } => {
-                    let Some(quest) = catalogs.quest_store.as_deref().and_then(|s| s.get(quest_id))
+                    let Some(quest) = catalogs
+                        .quest_store
+                        .as_deref()
+                        .and_then(|s| s.get(quest_id))
                     else {
                         continue;
                     };

@@ -23,11 +23,11 @@ use wow_data::spell::aura_types::{
     SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER, SPELL_AURA_MOD_CRITICAL_DAMAGE_TAKEN_FROM_CASTER,
 };
 use wow_data::{
-    DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, MapEntry, MapStore,
-    SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry,
-    SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
-    SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
-    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore, SpellStore,
+    DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, MapEntry, MapStore, SpellCastTimesStore,
+    SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore, SpellCooldownsStore,
+    SpellEffectDb2Entry, SpellEffectDb2Store, SpellEffectInfo, SpellInfo, SpellInterruptsStore,
+    SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore, SpellPowerStore,
+    SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{AppliedAuraRef, Creature, MapObjectRecord, Player};
 use wow_map::{MapKey, MapManager};
@@ -206,7 +206,9 @@ fn handle_force_reaction_aura_updates_reputation_and_emits_set_forced_reactions(
     let forced_rank = |mgr: &Arc<Mutex<MapManager>>, faction: u32| {
         mgr.lock()
             .unwrap()
-            .with_player_like_cpp(handle, |p| p.reputation_like_cpp().forced_reaction_like_cpp(faction))
+            .with_player_like_cpp(handle, |p| {
+                p.reputation_like_cpp().forced_reaction_like_cpp(faction)
+            })
             .flatten()
     };
 
@@ -232,7 +234,10 @@ fn handle_force_reaction_aura_updates_reputation_and_emits_set_forced_reactions(
 
     // 1. Apply updates canonical ReputationMgr::_forcedReactions and sends SMSG_SET_FORCED_REACTIONS.
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(124_001, guid, 30_000, 1, 1).unwrap());
-    assert_eq!(forced_rank(&manager, 72), Some(ReputationRankLikeCpp::Exalted));
+    assert_eq!(
+        forced_rank(&manager, 72),
+        Some(ReputationRankLikeCpp::Exalted)
+    );
     let pkts = drain_packets(&send_rx);
     let forced_pkt = pkts
         .iter()
@@ -241,7 +246,10 @@ fn handle_force_reaction_aura_updates_reputation_and_emits_set_forced_reactions(
     let mut r = WorldPacket::from_bytes(&forced_pkt.1);
     assert_eq!(r.read_uint32().unwrap(), 1);
     assert_eq!(r.read_int32().unwrap(), 72);
-    assert_eq!(r.read_int32().unwrap(), i32::from(ReputationRankLikeCpp::Exalted.as_u8()));
+    assert_eq!(
+        r.read_int32().unwrap(),
+        i32::from(ReputationRankLikeCpp::Exalted.as_u8())
+    );
 
     // 2. Refresh from same caster does NOT send a duplicate SMSG_SET_FORCED_REACTIONS.
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(124_001, guid, 30_000, 1, 1).unwrap());
@@ -251,7 +259,10 @@ fn handle_force_reaction_aura_updates_reputation_and_emits_set_forced_reactions(
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::SetForcedReactions as u16)
     );
-    assert_eq!(forced_rank(&manager, 72), Some(ReputationRankLikeCpp::Exalted));
+    assert_eq!(
+        forced_rank(&manager, 72),
+        Some(ReputationRankLikeCpp::Exalted)
+    );
 
     // 3. Remove clears canonical forced reaction and emits empty SMSG_SET_FORCED_REACTIONS.
     let slot = manager
@@ -309,9 +320,16 @@ async fn victim_spell_crit_chance_and_crit_damage_taken_from_caster_apply_in_cre
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
-        player.unit_mut().world_mut().relocate(Position::new(10.0, 10.0, 0.0, 0.0));
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
         player.unit_mut().world_mut().object_mut().add_to_world();
         player.unit_mut().set_death_state(DeathState::Alive);
         player.unit_mut().set_max_health(5_000);
@@ -328,7 +346,9 @@ async fn victim_spell_crit_chance_and_crit_damage_taken_from_caster_apply_in_cre
             let mut c = Creature::new(false);
             c.unit_mut().world_mut().object_mut().create(guid);
             c.unit_mut().world_mut().set_map(0, 0).unwrap();
-            c.unit_mut().world_mut().relocate(Position::new(12.0, 10.0, 0.0, 0.0));
+            c.unit_mut()
+                .world_mut()
+                .relocate(Position::new(12.0, 10.0, 0.0, 0.0));
             c.unit_mut().world_mut().object_mut().add_to_world();
             c.unit_mut().set_death_state(DeathState::Alive);
             c.unit_mut().set_level(80);
@@ -442,9 +462,17 @@ async fn victim_spell_crit_chance_and_crit_damage_taken_from_caster_apply_in_cre
         let map = mgr.find_map(0, 0).unwrap().map();
         (
             map.get_typed_creature(target_crit).unwrap().current_hp(),
-            map.get_typed_creature(target_other_only).unwrap().current_hp(),
+            map.get_typed_creature(target_other_only)
+                .unwrap()
+                .current_hp(),
         )
     };
-    assert_eq!(hp_a, 9_750, "expected 100 * 2.0 * 1.25 = 250 crit damage on Target A");
-    assert_eq!(hp_b, 9_900, "expected exact 100 non-crit damage on Target B");
+    assert_eq!(
+        hp_a, 9_750,
+        "expected 100 * 2.0 * 1.25 = 250 crit damage on Target A"
+    );
+    assert_eq!(
+        hp_b, 9_900,
+        "expected exact 100 non-crit damage on Target B"
+    );
 }

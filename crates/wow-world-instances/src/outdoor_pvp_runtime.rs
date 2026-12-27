@@ -20,7 +20,9 @@ use wow_world_core::session::{SessionCore, SharedCanonicalMapManager, player_tea
 
 use crate::area_spirit_healer::AreaSpiritHealerDeliveryLikeCpp;
 use crate::bg_match_tracker::BgTeamLikeCpp;
-use crate::bg_world_states::{apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp};
+use crate::bg_world_states::{
+    apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp,
+};
 use crate::outdoor_pvp::{
     OPVP_HP_SPELL_ALLIANCE_BUFF_LIKE_CPP, OPVP_HP_SPELL_HORDE_BUFF_LIKE_CPP,
     OPVP_NA_SPELL_CAPTURE_BUFF_LIKE_CPP, OPVP_SI_SPELL_CENARION_FAVOR_LIKE_CPP,
@@ -135,7 +137,9 @@ pub fn with_global_outdoor_pvp_mut_like_cpp<R>(
 #[must_use]
 pub fn global_outdoor_pvp_zone_buff_like_cpp(zone_id: u32, team: BgTeamLikeCpp) -> Option<u32> {
     let state = GLOBAL_OUTDOOR_PVP_RUNTIME.lock().ok()?;
-    state.classic_tbc.zone_buff_for_player_like_cpp(zone_id, team)
+    state
+        .classic_tbc
+        .zone_buff_for_player_like_cpp(zone_id, team)
 }
 
 /// Snapshot Wintergrasp + Classic/TBC OutdoorPvP state.
@@ -259,7 +263,8 @@ pub fn sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_lazy_like_cpp<'a>(
             let guids: Vec<ObjectGuid> = managed.map().map_reference_order_like_cpp().to_vec();
             for pg in guids {
                 if let Some(player) = managed.map_mut().get_typed_player_mut(pg) {
-                    for bytes in sync_player_outdoor_pvp_buff_on_player_like_cpp(player, &classic_tbc)
+                    for bytes in
+                        sync_player_outdoor_pvp_buff_on_player_like_cpp(player, &classic_tbc)
                     {
                         pending.push((pg, bytes));
                     }

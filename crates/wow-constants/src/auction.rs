@@ -124,7 +124,8 @@ pub fn calculate_item_auction_deposit_like_cpp(
     let raw = ((sell_price_copper as f64) * rate)
         .max(AUCTION_MINIMUM_DEPOSIT_LIKE_CPP as f64)
         .floor();
-    let per_interval = (raw / (AUCTION_SILVER_LIKE_CPP as f64)).ceil() as u64 * AUCTION_SILVER_LIKE_CPP;
+    let per_interval =
+        (raw / (AUCTION_SILVER_LIKE_CPP as f64)).ceil() as u64 * AUCTION_SILVER_LIKE_CPP;
     per_interval.saturating_mul(intervals)
 }
 
@@ -136,14 +137,26 @@ mod tests {
     fn auction_pricing_formulas_match_cpp() {
         assert_eq!(calculate_auction_min_increment_like_cpp(10_000), 500);
         assert_eq!(calculate_auction_min_increment_like_cpp(100), 0);
-        assert_eq!(calculate_auction_house_cut_like_cpp(AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP, 10_000), 500);
-        assert_eq!(calculate_auction_house_cut_like_cpp(AUCTION_HOUSE_GOBLIN_ID_LIKE_CPP, 10_000), 1_500);
+        assert_eq!(
+            calculate_auction_house_cut_like_cpp(AUCTION_HOUSE_ALLIANCE_ID_LIKE_CPP, 10_000),
+            500
+        );
+        assert_eq!(
+            calculate_auction_house_cut_like_cpp(AUCTION_HOUSE_GOBLIN_ID_LIKE_CPP, 10_000),
+            1_500
+        );
         // Minimum deposit is 1s per 12h interval.
         assert_eq!(calculate_item_auction_deposit_like_cpp(2, 0, 720), 100);
         assert_eq!(calculate_item_auction_deposit_like_cpp(2, 0, 1440), 200);
         assert_eq!(calculate_item_auction_deposit_like_cpp(2, 0, 2880), 400);
         // 10g vendor price * 15% = 1g 50s -> 15000 copper per 12h.
-        assert_eq!(calculate_item_auction_deposit_like_cpp(2, 100_000, 720), 15_000);
-        assert_eq!(calculate_item_auction_deposit_like_cpp(7, 100_000, 720), 75_000);
+        assert_eq!(
+            calculate_item_auction_deposit_like_cpp(2, 100_000, 720),
+            15_000
+        );
+        assert_eq!(
+            calculate_item_auction_deposit_like_cpp(7, 100_000, 720),
+            75_000
+        );
     }
 }

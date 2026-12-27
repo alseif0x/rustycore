@@ -102,10 +102,16 @@ impl PlayerTaxiState {
 
     /// Whether the taxi mount is up (C++ `Player::Dismount` clears it).
     #[must_use]
-    pub fn mounted_like_cpp(&self) -> bool { self.mounted }
+    pub fn mounted_like_cpp(&self) -> bool {
+        self.mounted
+    }
     #[must_use]
-    pub fn active_spline_id_like_cpp(&self) -> Option<u32> { self.active_spline_id }
-    pub fn set_active_spline_id_like_cpp(&mut self, spline_id: Option<u32>) { self.active_spline_id = spline_id; }
+    pub fn active_spline_id_like_cpp(&self) -> Option<u32> {
+        self.active_spline_id
+    }
+    pub fn set_active_spline_id_like_cpp(&mut self, spline_id: Option<u32>) {
+        self.active_spline_id = spline_id;
+    }
 
     // ---- transitions -------------------------------------------------------
 
@@ -225,8 +231,8 @@ impl Player {
         self.gameplay_state_mut()
             .taxi
             .cleanup_after_taxi_flight_like_cpp(taxi_unit_flags);
-        let cleared_flags =
-            self.unit().unit_flags_like_cpp() & !wow_constants::UnitFlags::from_bits_retain(taxi_unit_flags);
+        let cleared_flags = self.unit().unit_flags_like_cpp()
+            & !wow_constants::UnitFlags::from_bits_retain(taxi_unit_flags);
         self.unit_mut().set_unit_flags_like_cpp(cleared_flags);
         if was_mounted {
             self.unit_mut().set_mount_display_id(0);

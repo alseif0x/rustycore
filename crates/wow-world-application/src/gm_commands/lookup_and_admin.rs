@@ -241,7 +241,8 @@ pub(super) async fn handle_send_gm_mail<H: PlayerSaveHostLikeCpp + SessionHubHos
         .lifecycle
         .player_mail_persistence_port_like_cpp();
 
-    let online_receiver = online_mail_recipient_by_name_from_core_like_cpp(host.core(), receiver_name);
+    let online_receiver =
+        online_mail_recipient_by_name_from_core_like_cpp(host.core(), receiver_name);
     let receiver_guid = if let Some(ref online) = online_receiver {
         online.guid
     } else if let Some(ref port) = mail_port {
@@ -385,7 +386,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
             if tokens.len() < 2 {
                 return "Syntax: .guild create <leader> \"<name>\"".to_string();
             }
-            let Some(leader) = online.iter().find(|p| p.name.eq_ignore_ascii_case(&tokens[0])) else {
+            let Some(leader) = online
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(&tokens[0]))
+            else {
                 return format!("Leader '{}' not found online.", tokens[0]);
             };
             let seed = GuildMemberSeed {
@@ -401,7 +405,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
                 now_unix: now,
             };
             match reg.create_guild(&tokens[1], seed, now) {
-                Ok(guild) => format!("Guild '{}' (ID {}) created for {}.", guild.name, guild.id, leader.name),
+                Ok(guild) => format!(
+                    "Guild '{}' (ID {}) created for {}.",
+                    guild.name, guild.id, leader.name
+                ),
                 Err(err) => format!("Guild create failed: {:?}.", err.error),
             }
         }
@@ -424,7 +431,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
             if tokens.len() < 2 {
                 return "Syntax: .guild invite <player> \"<guild>\"".to_string();
             }
-            let Some(target) = online.iter().find(|p| p.name.eq_ignore_ascii_case(&tokens[0])) else {
+            let Some(target) = online
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(&tokens[0]))
+            else {
                 return format!("Player '{}' not found online.", tokens[0]);
             };
             let Some(guild_id) = reg.guild_id_by_name_like_cpp(&tokens[1]) else {
@@ -457,7 +467,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
             let Some(target_name) = tokens.first() else {
                 return "Syntax: .guild uninvite <player>".to_string();
             };
-            let Some(target) = online.iter().find(|p| p.name.eq_ignore_ascii_case(target_name)) else {
+            let Some(target) = online
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(target_name))
+            else {
                 return format!("Player '{target_name}' not found online.");
             };
             let Some(guild_id) = reg.guild_id_for_player(&target.guid) else {
@@ -478,7 +491,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
             let Ok(rank_order) = tokens[1].parse::<u8>() else {
                 return "Invalid rank order.".to_string();
             };
-            let Some(target) = online.iter().find(|p| p.name.eq_ignore_ascii_case(&tokens[0])) else {
+            let Some(target) = online
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(&tokens[0]))
+            else {
                 return format!("Player '{}' not found online.", tokens[0]);
             };
             let Some(guild_id) = reg.guild_id_for_player(&target.guid) else {
@@ -497,7 +513,10 @@ pub(super) fn handle_guild_admin<H: SessionHubHostLikeCpp>(
                 return "Syntax: .guild rename \"<old_name>\" \"<new_name>\"".to_string();
             }
             match reg.rename_guild_by_name_like_cpp(&tokens[0], &tokens[1]) {
-                Ok(id) => format!("Renamed guild #{id} from '{}' to '{}'.", tokens[0], tokens[1]),
+                Ok(id) => format!(
+                    "Renamed guild #{id} from '{}' to '{}'.",
+                    tokens[0], tokens[1]
+                ),
                 Err(err) => format!("Guild rename failed: {:?}.", err.error),
             }
         }
@@ -557,11 +576,8 @@ pub(super) fn handle_instance_admin<H: SessionHubHostLikeCpp>(
             let Ok(mut guard) = lock_mgr.write() else {
                 return "Instance lock manager busy.".to_string();
             };
-            let removed = guard.gm_unbind_player_locks_like_cpp(
-                player_guid,
-                map_filter,
-                diff_filter,
-            );
+            let removed =
+                guard.gm_unbind_player_locks_like_cpp(player_guid, map_filter, diff_filter);
             format!("Unbound {removed} instance lockout(s).")
         }
         "stats" => {
@@ -575,7 +591,8 @@ pub(super) fn handle_instance_admin<H: SessionHubHostLikeCpp>(
                     total_maps += 1;
                     if managed.instance_id() != 0 {
                         instance_maps += 1;
-                        players_in_instances += managed.map().typed_player_counts_like_cpp().0 as usize;
+                        players_in_instances +=
+                            managed.map().typed_player_counts_like_cpp().0 as usize;
                     }
                 });
             }

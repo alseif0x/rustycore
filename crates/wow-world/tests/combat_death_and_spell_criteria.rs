@@ -209,7 +209,11 @@ fn build_session(
     spell_store: Arc<wow_data::SpellStore>,
     spell_misc_store: Arc<SpellMiscStore>,
     catalog: Arc<CriteriaTreeCatalogLikeCpp>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let handle = {
         let mut mgr = canonical.lock().unwrap();
         let mut player = Box::new(Player::new(Some(guid.counter() as u64), false));
@@ -433,11 +437,56 @@ fn add_criterion(
 #[tokio::test]
 async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_filters() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
-    add_criterion(&mut cat, 5401, CriteriaTypeLikeCpp::KillCreature, 3001, 0, 54_001, 2, Some(8401));
-    add_criterion(&mut cat, 5402, CriteriaTypeLikeCpp::KillCreature, 0, 0, 54_002, 1, Some(8402));
-    add_criterion(&mut cat, 5403, CriteriaTypeLikeCpp::KillAnyCreature, 1, 0, 54_003, 1, Some(8403));
-    add_criterion(&mut cat, 5404, CriteriaTypeLikeCpp::KillAnyCreature, 0, 0, 54_004, 2, Some(8404));
-    add_criterion(&mut cat, 5405, CriteriaTypeLikeCpp::DamageDealt, 0, 0, 54_005, 100, Some(8405));
+    add_criterion(
+        &mut cat,
+        5401,
+        CriteriaTypeLikeCpp::KillCreature,
+        3001,
+        0,
+        54_001,
+        2,
+        Some(8401),
+    );
+    add_criterion(
+        &mut cat,
+        5402,
+        CriteriaTypeLikeCpp::KillCreature,
+        0,
+        0,
+        54_002,
+        1,
+        Some(8402),
+    );
+    add_criterion(
+        &mut cat,
+        5403,
+        CriteriaTypeLikeCpp::KillAnyCreature,
+        1,
+        0,
+        54_003,
+        1,
+        Some(8403),
+    );
+    add_criterion(
+        &mut cat,
+        5404,
+        CriteriaTypeLikeCpp::KillAnyCreature,
+        0,
+        0,
+        54_004,
+        2,
+        Some(8404),
+    );
+    add_criterion(
+        &mut cat,
+        5405,
+        CriteriaTypeLikeCpp::DamageDealt,
+        0,
+        0,
+        54_005,
+        100,
+        Some(8405),
+    );
     add_criterion(
         &mut cat,
         5406,
@@ -448,7 +497,16 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
         50,
         Some(8406),
     );
-    add_criterion(&mut cat, 5407, CriteriaTypeLikeCpp::HealingDone, 0, 0, 54_007, 40, Some(8407));
+    add_criterion(
+        &mut cat,
+        5407,
+        CriteriaTypeLikeCpp::HealingDone,
+        0,
+        0,
+        54_007,
+        40,
+        Some(8407),
+    );
     add_criterion(
         &mut cat,
         5408,
@@ -463,8 +521,16 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
     let catalog = Arc::new(cat);
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (54_101, 1, vec![db2_effect(1, 54_101, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0)]),
-        (54_102, 2, vec![db2_effect(2, 54_102, SPELL_EFFECT_HEAL, 0, 100, 0)]),
+        (
+            54_101,
+            1,
+            vec![db2_effect(1, 54_101, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 200, 0)],
+        ),
+        (
+            54_102,
+            2,
+            vec![db2_effect(2, 54_102, SPELL_EFFECT_HEAL, 0, 100, 0)],
+        ),
     ]);
 
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 50)));
@@ -475,8 +541,16 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
     let p2_guid = ObjectGuid::create_player(0, 54_002);
 
     let (mut p1, srx1, _rrx1) = build_session(
-        Arc::clone(&canonical), p1_guid, "Killer", 0, pos, 1, Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        p1_guid,
+        "Killer",
+        0,
+        pos,
+        1,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
     p1.set_creature_template_lifecycle_store_like_cpp(Arc::new(
         wow_data::CreatureTemplateLifecycleStoreLikeCpp::from_templates([
@@ -488,8 +562,16 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
         ]),
     ));
     let (_p2, _srx2, _rrx2) = build_session(
-        Arc::clone(&canonical), p2_guid, "Victim", 0, pos, 2, Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        p2_guid,
+        "Victim",
+        0,
+        pos,
+        2,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
 
     let mob1_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 0, 0, 0, 3001, 1001);
@@ -515,11 +597,23 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
     .await
     .unwrap();
     assert_eq!(criteria_counter(&p1, 5401), 1);
-    assert_eq!(criteria_counter(&p1, 5402), 0, "KillCreature must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&p1, 5402),
+        0,
+        "KillCreature must NOT wildcard asset=0"
+    );
     assert_eq!(criteria_counter(&p1, 5403), 1);
     assert_eq!(criteria_counter(&p1, 5404), 1);
-    assert_eq!(criteria_counter(&p1, 5405), 60, "DamageDealt must cap at pre_hit_health");
-    assert_eq!(criteria_counter(&p1, 5406), 0, "BG-only DamageDealt must ignore PvE outside BG");
+    assert_eq!(
+        criteria_counter(&p1, 5405),
+        60,
+        "DamageDealt must cap at pre_hit_health"
+    );
+    assert_eq!(
+        criteria_counter(&p1, 5406),
+        0,
+        "BG-only DamageDealt must ignore PvE outside BG"
+    );
 
     // 2. Melee swing + kill on mob2: 120 raw with 40 overkill -> 80 effective damage (60+80=140 -> earns 8405!),
     //    pending creature kill fires second KillCreature(3001) (2/2 -> earns 8401!) + KillAnyCreature(0) (2/2 -> earns 8404!).
@@ -562,15 +656,27 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
     assert_eq!(criteria_counter(&p1, 5406), 0);
 
     // 3. Direct heal: full HP adds 0; at 960/1000, 100 heal adds 40 (no overheal!) -> earns 8407.
-    apply_heal(&mut p1, Some(54_102), p1_guid, 100).await.unwrap();
-    assert_eq!(criteria_counter(&p1, 5407), 0, "Full-HP overheal must not increment HealingDone");
+    apply_heal(&mut p1, Some(54_102), p1_guid, 100)
+        .await
+        .unwrap();
+    assert_eq!(
+        criteria_counter(&p1, 5407),
+        0,
+        "Full-HP overheal must not increment HealingDone"
+    );
     let _ = SessionHubHostLikeCpp::core(&p1).with_owned_player_mut_like_cpp(|p| {
         p.unit_mut().set_health(960);
     });
-    apply_heal(&mut p1, Some(54_102), p1_guid, 100).await.unwrap();
+    apply_heal(&mut p1, Some(54_102), p1_guid, 100)
+        .await
+        .unwrap();
     assert_eq!(criteria_counter(&p1, 5407), 40);
     assert!(has_achievement(&p1, 8407));
-    assert_eq!(criteria_counter(&p1, 5408), 0, "BG-only HealingDone must ignore heal outside BG");
+    assert_eq!(
+        criteria_counter(&p1, 5408),
+        0,
+        "BG-only HealingDone must ignore heal outside BG"
+    );
 
     // 4. Inside a battleground: self-heal (player target) satisfies BG-only HealingDone (5408),
     //    PvP damage against p2 satisfies BG-only DamageDealt (5406).
@@ -578,7 +684,9 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
         p.set_battleground_instance_id_like_cpp(77);
         p.unit_mut().set_health(950);
     });
-    apply_heal(&mut p1, Some(54_102), p1_guid, 100).await.unwrap();
+    apply_heal(&mut p1, Some(54_102), p1_guid, 100)
+        .await
+        .unwrap();
     assert_eq!(criteria_counter(&p1, 5408), 50);
     assert!(has_achievement(&p1, 8408));
 
@@ -631,9 +739,36 @@ async fn kill_creature_damage_and_healing_criteria_enforce_cpp_bounds_and_bg_fil
 #[tokio::test]
 async fn die_on_map_and_die_anywhere_respect_map_zero_and_fire_once_per_death() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
-    add_criterion(&mut cat, 5411, CriteriaTypeLikeCpp::DieOnMap, 0, 0, 54_011, 1, Some(8411));
-    add_criterion(&mut cat, 5412, CriteriaTypeLikeCpp::DieOnMap, 571, 0, 54_012, 1, Some(8412));
-    add_criterion(&mut cat, 5413, CriteriaTypeLikeCpp::DieAnywhere, 0, 0, 54_013, 1, Some(8413));
+    add_criterion(
+        &mut cat,
+        5411,
+        CriteriaTypeLikeCpp::DieOnMap,
+        0,
+        0,
+        54_011,
+        1,
+        Some(8411),
+    );
+    add_criterion(
+        &mut cat,
+        5412,
+        CriteriaTypeLikeCpp::DieOnMap,
+        571,
+        0,
+        54_012,
+        1,
+        Some(8412),
+    );
+    add_criterion(
+        &mut cat,
+        5413,
+        CriteriaTypeLikeCpp::DieAnywhere,
+        0,
+        0,
+        54_013,
+        1,
+        Some(8413),
+    );
     cat.recompute_criteria_flags_cu_like_cpp();
     let catalog = Arc::new(cat);
 
@@ -650,8 +785,16 @@ async fn die_on_map_and_die_anywhere_respect_map_zero_and_fire_once_per_death() 
 
     // Player 1 dies on Map 0 (Eastern Kingdoms): DieOnMap(0) = 1, DieOnMap(571) = 0, DieAnywhere = 1.
     let (mut p_ek, _srx_ek, _rrx_ek) = build_session(
-        Arc::clone(&canonical), ObjectGuid::create_player(0, 54_011), "EkVictim", 0, pos, 1,
-        Arc::clone(&registry), Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        ObjectGuid::create_player(0, 54_011),
+        "EkVictim",
+        0,
+        pos,
+        1,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
     let _ = SessionHubHostLikeCpp::core(&p_ek).with_owned_player_mut_like_cpp(|p| {
         p.unit_mut().set_death_state(DeathState::JustDied);
@@ -670,14 +813,26 @@ async fn die_on_map_and_die_anywhere_respect_map_zero_and_fire_once_per_death() 
 
     // Player 2 dies on Map 571 (Northrend): DieOnMap(571) = 1, DieOnMap(0) = 0 (map 0 is NOT wildcard!).
     let (mut p_nr, _srx_nr, _rrx_nr) = build_session(
-        Arc::clone(&canonical), ObjectGuid::create_player(0, 54_012), "NrVictim", 571, pos, 1,
-        Arc::clone(&registry), Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        ObjectGuid::create_player(0, 54_012),
+        "NrVictim",
+        571,
+        pos,
+        1,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
     let _ = SessionHubHostLikeCpp::core(&p_nr).with_owned_player_mut_like_cpp(|p| {
         p.unit_mut().set_death_state(DeathState::JustDied);
     });
     assert!(wow_world_entities::kill_player_like_cpp(&mut p_nr, &Default::default()).await);
-    assert_eq!(criteria_counter(&p_nr, 5411), 0, "DieOnMap(0) must NOT fire as wildcard on Map 571");
+    assert_eq!(
+        criteria_counter(&p_nr, 5411),
+        0,
+        "DieOnMap(0) must NOT fire as wildcard on Map 571"
+    );
     assert_eq!(criteria_counter(&p_nr, 5412), 1);
     assert!(has_achievement(&p_nr, 8412));
     assert_eq!(criteria_counter(&p_nr, 5413), 1);
@@ -686,21 +841,81 @@ async fn die_on_map_and_die_anywhere_respect_map_zero_and_fire_once_per_death() 
 #[tokio::test]
 async fn cast_spell_and_be_spell_target_enforce_exact_spell_id_and_skip_pvp_immunity() {
     let mut cat = CriteriaTreeCatalogLikeCpp::new();
-    add_criterion(&mut cat, 5421, CriteriaTypeLikeCpp::CastSpell, 54_201, 0, 54_021, 1, Some(8421));
-    add_criterion(&mut cat, 5422, CriteriaTypeLikeCpp::CastSpell, 0, 0, 54_022, 1, Some(8422));
-    add_criterion(&mut cat, 5423, CriteriaTypeLikeCpp::BeSpellTarget, 54_201, 0, 54_023, 1, Some(8423));
-    add_criterion(&mut cat, 5424, CriteriaTypeLikeCpp::BeSpellTarget, 54_202, 0, 54_024, 1, Some(8424));
-    add_criterion(&mut cat, 5425, CriteriaTypeLikeCpp::BeSpellTarget, 0, 0, 54_025, 1, Some(8425));
+    add_criterion(
+        &mut cat,
+        5421,
+        CriteriaTypeLikeCpp::CastSpell,
+        54_201,
+        0,
+        54_021,
+        1,
+        Some(8421),
+    );
+    add_criterion(
+        &mut cat,
+        5422,
+        CriteriaTypeLikeCpp::CastSpell,
+        0,
+        0,
+        54_022,
+        1,
+        Some(8422),
+    );
+    add_criterion(
+        &mut cat,
+        5423,
+        CriteriaTypeLikeCpp::BeSpellTarget,
+        54_201,
+        0,
+        54_023,
+        1,
+        Some(8423),
+    );
+    add_criterion(
+        &mut cat,
+        5424,
+        CriteriaTypeLikeCpp::BeSpellTarget,
+        54_202,
+        0,
+        54_024,
+        1,
+        Some(8424),
+    );
+    add_criterion(
+        &mut cat,
+        5425,
+        CriteriaTypeLikeCpp::BeSpellTarget,
+        0,
+        0,
+        54_025,
+        1,
+        Some(8425),
+    );
     cat.recompute_criteria_flags_cu_like_cpp();
     let catalog = Arc::new(cat);
 
     let (spell_store, spell_misc_store) = build_spell_store(vec![
-        (54_201, 2, vec![db2_effect(1, 54_201, SPELL_EFFECT_HEAL, 0, 50, 0)]),
-        (54_202, 4, vec![db2_effect(2, 54_202, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 80, 0)]),
+        (
+            54_201,
+            2,
+            vec![db2_effect(1, 54_201, SPELL_EFFECT_HEAL, 0, 50, 0)],
+        ),
+        (
+            54_202,
+            4,
+            vec![db2_effect(2, 54_202, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 80, 0)],
+        ),
         (
             54_203,
             1,
-            vec![db2_effect(3, 54_203, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_SCHOOL_IMMUNITY, 0, 0x04)],
+            vec![db2_effect(
+                3,
+                54_203,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_SCHOOL_IMMUNITY,
+                0,
+                0x04,
+            )],
         ),
     ]);
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 50)));
@@ -711,12 +926,28 @@ async fn cast_spell_and_be_spell_target_enforce_exact_spell_id_and_skip_pvp_immu
     let p2_guid = ObjectGuid::create_player(0, 54_022);
 
     let (mut p1, _srx1, _rrx1) = build_session(
-        Arc::clone(&canonical), p1_guid, "Caster", 0, pos, 1, Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        p1_guid,
+        "Caster",
+        0,
+        pos,
+        1,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
     let (mut p2, srx2, _rrx2) = build_session(
-        Arc::clone(&canonical), p2_guid, "Target", 0, pos, 2, Arc::clone(&registry),
-        Arc::clone(&spell_store), Arc::clone(&spell_misc_store), Arc::clone(&catalog),
+        Arc::clone(&canonical),
+        p2_guid,
+        "Target",
+        0,
+        pos,
+        2,
+        Arc::clone(&registry),
+        Arc::clone(&spell_store),
+        Arc::clone(&spell_misc_store),
+        Arc::clone(&catalog),
     );
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
@@ -738,10 +969,18 @@ async fn cast_spell_and_be_spell_target_enforce_exact_spell_id_and_skip_pvp_immu
     .unwrap();
     assert_eq!(criteria_counter(&p1, 5421), 1);
     assert!(has_achievement(&p1, 8421));
-    assert_eq!(criteria_counter(&p1, 5422), 0, "CastSpell must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&p1, 5422),
+        0,
+        "CastSpell must NOT wildcard asset=0"
+    );
     assert_eq!(criteria_counter(&p1, 5423), 1);
     assert!(has_achievement(&p1, 8423));
-    assert_eq!(criteria_counter(&p1, 5425), 0, "BeSpellTarget must NOT wildcard asset=0");
+    assert_eq!(
+        criteria_counter(&p1, 5425),
+        0,
+        "BeSpellTarget must NOT wildcard asset=0"
+    );
 
     // 2. Hostile PvP spell 54_202 (Fire school 0x04) against Fire-immune p2: must NOT fire BeSpellTarget!
     p2.apply_aura_with_effect_mask_and_provenance_like_cpp(
@@ -766,7 +1005,11 @@ async fn cast_spell_and_be_spell_target_enforce_exact_spell_id_and_skip_pvp_immu
     )
     .await
     .unwrap();
-    assert_eq!(criteria_counter(&p2, 5424), 0, "Immune PvP spell must NOT award BeSpellTarget");
+    assert_eq!(
+        criteria_counter(&p2, 5424),
+        0,
+        "Immune PvP spell must NOT award BeSpellTarget"
+    );
 
     // 3. Remove school immunity on p2 and cast 54_202 again -> p2 gets BeSpellTarget(54_202) + wire packets!
     let _ = p2.remove_aura(0);

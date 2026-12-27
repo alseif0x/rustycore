@@ -67,6 +67,8 @@ pub use manager::{
     PlayerResidenceLikeCpp, PlayerVisibilityRefreshIntentLikeCpp,
 };
 mod player_corpse_types;
+mod visibility_plans;
+pub use grid_map::RawGridLiquidSampleLikeCpp;
 pub use map::{
     AIRelocationPlan, ActiveObjectKind, AddToMapError, AddToMapOutcome,
     CheckRespawnCompositeOutcomeLikeCpp, CheckRespawnLinkedRespawnGuardOutcomeLikeCpp,
@@ -114,7 +116,6 @@ pub use spawn::{
     SpawnGridLoadStateLikeCpp, SpawnGroupActiveChange, SpawnGroupFlags, SpawnGroupRuntimeState,
     SpawnGroupTemplateData, SpawnId, SpawnMapKey, SpawnObjectType, SpawnPosition, SpawnStore,
 };
-pub use grid_map::RawGridLiquidSampleLikeCpp;
 pub use terrain::{GridMapTerrain, VMAP_INVALID_HEIGHT_VALUE};
 pub use transport::{
     LiveTransportLegTransitionLikeCpp, LiveTransportSnapshotLikeCpp,
@@ -125,8 +126,8 @@ pub use transport::{
     global_transport_spawn_by_guid_low_like_cpp, global_transport_spawns_for_map_like_cpp,
     install_global_transport_catalog_like_cpp, push_pending_transport_game_events_like_cpp,
     queue_pending_transport_teleport_like_cpp, remove_global_transport_spawn_like_cpp,
-    take_pending_transport_game_events_like_cpp, take_pending_transport_teleport_for_player_like_cpp,
-    upsert_global_transport_spawn_like_cpp,
+    take_pending_transport_game_events_like_cpp,
+    take_pending_transport_teleport_for_player_like_cpp, upsert_global_transport_spawn_like_cpp,
 };
 pub use vmap::{
     Bih, CHECK_TREE_PERIOD_MS_LIKE_CPP, DynamicGameObjectSnapshotLikeCpp, DynamicMapTree,

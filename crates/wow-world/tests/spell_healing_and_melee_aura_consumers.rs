@@ -274,7 +274,7 @@ fn creature_hp(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid) -> u64 {
 
 #[tokio::test]
 async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295_attr4_and_bypass_123()
-{
+ {
     const MECH_BLEED: i32 = 15;
     const SPELL_BLEED_DIRECT: u32 = 133_001;
     const SPELL_BLEED_DIRECT_IGNORE: u32 = 133_002;
@@ -298,27 +298,90 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
     for &(id, aura, bp, misc, amp) in &[
         (SPELL_DOT_NORMAL, SPELL_AURA_PERIODIC_DAMAGE, 100, 0, 1000.0),
         (SPELL_DOT_IGNORE, SPELL_AURA_PERIODIC_DAMAGE, 100, 0, 1000.0),
-        (AURA_255_BLEED, SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT, 30, MECH_BLEED, 0.0),
-        (AURA_295_PERIODIC, SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN, 50, 0x20, 0.0),
-        (AURA_87_REDUCE, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -50, 0x20, 0.0),
-        (AURA_123_BYPASS, SPELL_AURA_MOD_IGNORE_TARGET_RESIST, 50, 0x20, 0.0),
+        (
+            AURA_255_BLEED,
+            SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT,
+            30,
+            MECH_BLEED,
+            0.0,
+        ),
+        (
+            AURA_295_PERIODIC,
+            SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN,
+            50,
+            0x20,
+            0.0,
+        ),
+        (
+            AURA_87_REDUCE,
+            SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+            -50,
+            0x20,
+            0.0,
+        ),
+        (
+            AURA_123_BYPASS,
+            SPELL_AURA_MOD_IGNORE_TARGET_RESIST,
+            50,
+            0x20,
+            0.0,
+        ),
     ] {
         store.insert(id as i32, spell_info(id as i32, 6, aura, bp, misc, amp));
     }
 
     let attr4_ignore = [
-        0, 0, 0, 0, SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS as i32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0,
+        0,
+        0,
+        0,
+        SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS as i32,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
     ];
     let (spell_store, misc_store) = hydrate_store(
         store,
         vec![
-            category_entry(1, SPELL_BLEED_DIRECT, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, MECH_BLEED as i8),
-            category_entry(2, SPELL_BLEED_DIRECT_IGNORE, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, MECH_BLEED as i8),
-            category_entry(3, SPELL_DOT_NORMAL, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, MECH_BLEED as i8),
-            category_entry(4, SPELL_DOT_IGNORE, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, MECH_BLEED as i8),
+            category_entry(
+                1,
+                SPELL_BLEED_DIRECT,
+                SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
+                MECH_BLEED as i8,
+            ),
+            category_entry(
+                2,
+                SPELL_BLEED_DIRECT_IGNORE,
+                SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
+                MECH_BLEED as i8,
+            ),
+            category_entry(
+                3,
+                SPELL_DOT_NORMAL,
+                SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
+                MECH_BLEED as i8,
+            ),
+            category_entry(
+                4,
+                SPELL_DOT_IGNORE,
+                SPELL_DAMAGE_CLASS_NONE_LIKE_CPP,
+                MECH_BLEED as i8,
+            ),
         ],
         vec![
-            SpellMiscEntry { id: 1, spell_id: SPELL_BLEED_DIRECT, school_mask: 0x20, ..Default::default() },
+            SpellMiscEntry {
+                id: 1,
+                spell_id: SPELL_BLEED_DIRECT,
+                school_mask: 0x20,
+                ..Default::default()
+            },
             SpellMiscEntry {
                 id: 2,
                 spell_id: SPELL_BLEED_DIRECT_IGNORE,
@@ -326,7 +389,12 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
                 attributes: attr4_ignore,
                 ..Default::default()
             },
-            SpellMiscEntry { id: 3, spell_id: SPELL_DOT_NORMAL, school_mask: 0x20, ..Default::default() },
+            SpellMiscEntry {
+                id: 3,
+                spell_id: SPELL_DOT_NORMAL,
+                school_mask: 0x20,
+                ..Default::default()
+            },
             SpellMiscEntry {
                 id: 4,
                 spell_id: SPELL_DOT_IGNORE,
@@ -336,12 +404,66 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
             },
         ],
         vec![
-            db2_eff(1, SPELL_DOT_NORMAL, 6, SPELL_AURA_PERIODIC_DAMAGE, 100, [0, 0], 0, 1_000),
-            db2_eff(2, SPELL_DOT_IGNORE, 6, SPELL_AURA_PERIODIC_DAMAGE, 100, [0, 0], 0, 1_000),
-            db2_eff(3, AURA_255_BLEED, 6, SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT, 30, [MECH_BLEED, 0], 0, 0),
-            db2_eff(4, AURA_295_PERIODIC, 6, SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN, 50, [0x20, 0], 0, 0),
-            db2_eff(5, AURA_87_REDUCE, 6, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -50, [0x20, 0], 0, 0),
-            db2_eff(6, AURA_123_BYPASS, 6, SPELL_AURA_MOD_IGNORE_TARGET_RESIST, 50, [0x20, 0], 0, 0),
+            db2_eff(
+                1,
+                SPELL_DOT_NORMAL,
+                6,
+                SPELL_AURA_PERIODIC_DAMAGE,
+                100,
+                [0, 0],
+                0,
+                1_000,
+            ),
+            db2_eff(
+                2,
+                SPELL_DOT_IGNORE,
+                6,
+                SPELL_AURA_PERIODIC_DAMAGE,
+                100,
+                [0, 0],
+                0,
+                1_000,
+            ),
+            db2_eff(
+                3,
+                AURA_255_BLEED,
+                6,
+                SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT,
+                30,
+                [MECH_BLEED, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                4,
+                AURA_295_PERIODIC,
+                6,
+                SPELL_AURA_MOD_PERIODIC_DAMAGE_TAKEN,
+                50,
+                [0x20, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                5,
+                AURA_87_REDUCE,
+                6,
+                SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+                -50,
+                [0x20, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                6,
+                AURA_123_BYPASS,
+                6,
+                SPELL_AURA_MOD_IGNORE_TARGET_RESIST,
+                50,
+                [0x20, 0],
+                0,
+                0,
+            ),
         ],
     );
 
@@ -355,9 +477,16 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
-        player.unit_mut().world_mut().relocate(Position::new(10.0, 10.0, 0.0, 0.0));
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
         player.unit_mut().world_mut().object_mut().add_to_world();
         player.unit_mut().set_death_state(DeathState::Alive);
         player.unit_mut().set_max_health(5_000);
@@ -369,9 +498,21 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
 
         let mut c = spawn_dummy(creature_guid, 10_000, 10_000);
         let auras = &mut c.unit_mut().subsystems_mut().auras;
-        auras.insert_runtime_application_like_cpp(runtime_aura(0, AURA_255_BLEED as i32, creature_guid));
-        auras.insert_runtime_application_like_cpp(runtime_aura(1, AURA_87_REDUCE as i32, creature_guid));
-        auras.insert_runtime_application_like_cpp(runtime_aura(2, AURA_295_PERIODIC as i32, creature_guid));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            0,
+            AURA_255_BLEED as i32,
+            creature_guid,
+        ));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            1,
+            AURA_87_REDUCE as i32,
+            creature_guid,
+        ));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            2,
+            AURA_295_PERIODIC as i32,
+            creature_guid,
+        ));
         map.map_mut()
             .insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
             .unwrap();
@@ -390,13 +531,23 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
     session.set_spell_misc_store(misc_store);
     session.set_difficulty_store(Arc::new(DifficultyStore::from_ids([])));
     session.set_spell_class_options_store(Arc::new(SpellClassOptionsStore::from_entries([])));
-    session.set_creature_spawn_catalogs_like_cpp(Arc::new(CreatureSpawnCatalogsLikeCpp::empty_like_cpp()));
+    session.set_creature_spawn_catalogs_like_cpp(Arc::new(
+        CreatureSpawnCatalogsLikeCpp::empty_like_cpp(),
+    ));
     let guid_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let spawns = CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
 
     // 1. Direct Bleed spell: `255` (1.3) * `87` (0.5) = 0.65 -> 65 (`295` NOT applied).
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_BLEED_DIRECT as i32), player_guid, creature_guid, 100, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_BLEED_DIRECT as i32),
+            player_guid,
+            creature_guid,
+            100,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     let hp1 = creature_hp(&manager, creature_guid);
@@ -404,7 +555,15 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
 
     // 2. `SPELL_ATTR4_IGNORE_DAMAGE_TAKEN_MODIFIERS` ignores `87` (-50%) but STILL applies `255` (+30%) -> 130.
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_BLEED_DIRECT_IGNORE as i32), player_guid, creature_guid, 100, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_BLEED_DIRECT_IGNORE as i32),
+            player_guid,
+            creature_guid,
+            100,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     let hp2 = creature_hp(&manager, creature_guid);
@@ -437,10 +596,20 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
         p.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(runtime_aura(0, AURA_123_BYPASS as i32, player_guid));
+            .insert_runtime_application_like_cpp(runtime_aura(
+                0,
+                AURA_123_BYPASS as i32,
+                player_guid,
+            ));
         let c = map.get_typed_creature_mut(creature_guid).unwrap();
-        c.unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(0);
-        c.unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(2);
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
+        c.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(2);
     }
     tick_periodic_auras_like_cpp(&mut session, 1_000, &guid_gen, &spawns).await;
     let hp4 = creature_hp(&manager, creature_guid);
@@ -450,12 +619,33 @@ async fn direct_and_periodic_spell_damage_taken_honors_mechanic_255_periodic_295
     //    while keeping `255` (+30%) -> `100 * 1.3 = 130`.
     {
         let mut mgr = manager.lock().unwrap();
-        let p = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(player_guid).unwrap();
+        let p = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player_guid)
+            .unwrap();
         let pa = &mut p.unit_mut().subsystems_mut().auras;
-        pa.insert_runtime_application_like_cpp(runtime_aura(1, AURA_255_BLEED as i32, creature_guid));
-        pa.insert_runtime_application_like_cpp(runtime_aura(2, AURA_87_REDUCE as i32, creature_guid));
-        pa.insert_runtime_application_like_cpp(runtime_aura(3, AURA_295_PERIODIC as i32, creature_guid));
-        pa.insert_runtime_application_like_cpp(runtime_aura(4, SPELL_DOT_IGNORE as i32, creature_guid));
+        pa.insert_runtime_application_like_cpp(runtime_aura(
+            1,
+            AURA_255_BLEED as i32,
+            creature_guid,
+        ));
+        pa.insert_runtime_application_like_cpp(runtime_aura(
+            2,
+            AURA_87_REDUCE as i32,
+            creature_guid,
+        ));
+        pa.insert_runtime_application_like_cpp(runtime_aura(
+            3,
+            AURA_295_PERIODIC as i32,
+            creature_guid,
+        ));
+        pa.insert_runtime_application_like_cpp(runtime_aura(
+            4,
+            SPELL_DOT_IGNORE as i32,
+            creature_guid,
+        ));
     }
     tick_periodic_auras_like_cpp(&mut session, 1_000, &guid_gen, &spawns).await;
     let player_hp = manager
@@ -495,12 +685,42 @@ async fn spell_damage_and_healing_bonus_done_honor_victim_14_115_165_127_and_lee
         (AURA_127_RANGED_AP, 0),
         (AURA_115_MOD_HEAL, 0),
     ]);
-    store.insert(SPELL_HEALTH_LEECH as i32, spell_info(SPELL_HEALTH_LEECH as i32, SPELL_EFFECT_HEALTH_LEECH, 0, 50, 0, 0.0));
-    store.insert(SPELL_PERIODIC_LEECH as i32, spell_info(SPELL_PERIODIC_LEECH as i32, 6, SPELL_AURA_PERIODIC_LEECH, 50, 0, 1000.0));
+    store.insert(
+        SPELL_HEALTH_LEECH as i32,
+        spell_info(
+            SPELL_HEALTH_LEECH as i32,
+            SPELL_EFFECT_HEALTH_LEECH,
+            0,
+            50,
+            0,
+            0.0,
+        ),
+    );
+    store.insert(
+        SPELL_PERIODIC_LEECH as i32,
+        spell_info(
+            SPELL_PERIODIC_LEECH as i32,
+            6,
+            SPELL_AURA_PERIODIC_LEECH,
+            50,
+            0,
+            1000.0,
+        ),
+    );
     for &(id, aura, bp, misc) in &[
         (AURA_14_DMG_TAKEN, SPELL_AURA_MOD_DAMAGE_TAKEN, 200, 0x04),
-        (AURA_165_MELEE_AP, SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 400, 0),
-        (AURA_127_RANGED_AP, SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, 600, 0),
+        (
+            AURA_165_MELEE_AP,
+            SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS,
+            400,
+            0,
+        ),
+        (
+            AURA_127_RANGED_AP,
+            SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS,
+            600,
+            0,
+        ),
         (AURA_115_MOD_HEAL, SPELL_AURA_MOD_HEALING, 120, 0x02),
     ] {
         store.insert(id as i32, spell_info(id as i32, 6, aura, bp, misc, 0.0));
@@ -513,19 +733,98 @@ async fn spell_damage_and_healing_bonus_done_honor_victim_14_115_165_127_and_lee
             category_entry(2, SPELL_RANGED_SHOT, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, 0),
         ],
         vec![
-            SpellMiscEntry { id: 1, spell_id: SPELL_FIRE_DMG, school_mask: 0x04, ..Default::default() },
-            SpellMiscEntry { id: 2, spell_id: SPELL_RANGED_SHOT, school_mask: 0x01, ..Default::default() },
-            SpellMiscEntry { id: 3, spell_id: SPELL_HEAL_NORMAL, school_mask: 0x02, ..Default::default() },
-            SpellMiscEntry { id: 4, spell_id: SPELL_HEALTH_LEECH, school_mask: 0x20, ..Default::default() },
-            SpellMiscEntry { id: 5, spell_id: SPELL_PERIODIC_LEECH, school_mask: 0x20, ..Default::default() },
+            SpellMiscEntry {
+                id: 1,
+                spell_id: SPELL_FIRE_DMG,
+                school_mask: 0x04,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 2,
+                spell_id: SPELL_RANGED_SHOT,
+                school_mask: 0x01,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 3,
+                spell_id: SPELL_HEAL_NORMAL,
+                school_mask: 0x02,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 4,
+                spell_id: SPELL_HEALTH_LEECH,
+                school_mask: 0x20,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 5,
+                spell_id: SPELL_PERIODIC_LEECH,
+                school_mask: 0x20,
+                ..Default::default()
+            },
         ],
         vec![
-            db2_eff(1, SPELL_HEALTH_LEECH, SPELL_EFFECT_HEALTH_LEECH, 0, 50, [0, 0], 0, 0),
-            db2_eff(2, SPELL_PERIODIC_LEECH, 6, SPELL_AURA_PERIODIC_LEECH, 50, [0, 0], 0, 1000),
-            db2_eff(3, AURA_14_DMG_TAKEN, 6, SPELL_AURA_MOD_DAMAGE_TAKEN, 200, [0x04, 0], 0, 0),
-            db2_eff(4, AURA_165_MELEE_AP, 6, SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS, 400, [0, 0], 0, 0),
-            db2_eff(5, AURA_127_RANGED_AP, 6, SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS, 600, [0, 0], 0, 0),
-            db2_eff(6, AURA_115_MOD_HEAL, 6, SPELL_AURA_MOD_HEALING, 120, [0x02, 0], 0, 0),
+            db2_eff(
+                1,
+                SPELL_HEALTH_LEECH,
+                SPELL_EFFECT_HEALTH_LEECH,
+                0,
+                50,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                2,
+                SPELL_PERIODIC_LEECH,
+                6,
+                SPELL_AURA_PERIODIC_LEECH,
+                50,
+                [0, 0],
+                0,
+                1000,
+            ),
+            db2_eff(
+                3,
+                AURA_14_DMG_TAKEN,
+                6,
+                SPELL_AURA_MOD_DAMAGE_TAKEN,
+                200,
+                [0x04, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                4,
+                AURA_165_MELEE_AP,
+                6,
+                SPELL_AURA_MELEE_ATTACK_POWER_ATTACKER_BONUS,
+                400,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                5,
+                AURA_127_RANGED_AP,
+                6,
+                SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS,
+                600,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                6,
+                AURA_115_MOD_HEAL,
+                6,
+                SPELL_AURA_MOD_HEALING,
+                120,
+                [0x02, 0],
+                0,
+                0,
+            ),
         ],
     );
 
@@ -539,7 +838,11 @@ async fn spell_damage_and_healing_bonus_done_honor_victim_14_115_165_127_and_lee
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().object_mut().add_to_world();
         player.unit_mut().set_death_state(DeathState::Alive);
@@ -557,10 +860,26 @@ async fn spell_damage_and_healing_bonus_done_honor_victim_14_115_165_127_and_lee
 
         let mut c = spawn_dummy(creature_guid, 10_000, 10_000);
         let auras = &mut c.unit_mut().subsystems_mut().auras;
-        auras.insert_runtime_application_like_cpp(runtime_aura(0, AURA_14_DMG_TAKEN as i32, creature_guid));
-        auras.insert_runtime_application_like_cpp(runtime_aura(1, AURA_165_MELEE_AP as i32, creature_guid));
-        auras.insert_runtime_application_like_cpp(runtime_aura(2, AURA_127_RANGED_AP as i32, creature_guid));
-        auras.insert_runtime_application_like_cpp(runtime_aura(3, AURA_115_MOD_HEAL as i32, creature_guid));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            0,
+            AURA_14_DMG_TAKEN as i32,
+            creature_guid,
+        ));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            1,
+            AURA_165_MELEE_AP as i32,
+            creature_guid,
+        ));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            2,
+            AURA_127_RANGED_AP as i32,
+            creature_guid,
+        ));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            3,
+            AURA_115_MOD_HEAL as i32,
+            creature_guid,
+        ));
         map.map_mut()
             .insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
             .unwrap();
@@ -581,33 +900,75 @@ async fn spell_damage_and_healing_bonus_done_honor_victim_14_115_165_127_and_lee
 
     // 1. Fire spell: `(100 + 200)*0.5 = 150` SP + `(200 + 400)*0.25 = 150` AP -> `100 + 300 = 400`.
     assert_eq!(
-        represented_spell_damage_bonus_done_like_cpp(&session, SPELL_FIRE_DMG as i32, 0, player_guid, creature_guid, 0.5, 0.25, 100),
+        represented_spell_damage_bonus_done_like_cpp(
+            &session,
+            SPELL_FIRE_DMG as i32,
+            0,
+            player_guid,
+            creature_guid,
+            0.5,
+            0.25,
+            100
+        ),
         400
     );
     // 2. Ranged spell: `(300 + 600)*0.5 = 450` ranged AP -> `100 + 450 = 550`.
     assert_eq!(
-        represented_spell_damage_bonus_done_like_cpp(&session, SPELL_RANGED_SHOT as i32, 0, player_guid, creature_guid, 0.0, 0.5, 100),
+        represented_spell_damage_bonus_done_like_cpp(
+            &session,
+            SPELL_RANGED_SHOT as i32,
+            0,
+            player_guid,
+            creature_guid,
+            0.0,
+            0.5,
+            100
+        ),
         550
     );
     // 3. Direct heal on creature target with victim `115` (+120 Holy): `(100 + 120)*0.5 = 110` -> `210`.
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_HEAL_NORMAL as i32, player_guid, creature_guid, 0.5, 0.0, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_HEAL_NORMAL as i32,
+            player_guid,
+            creature_guid,
+            0.5,
+            0.0,
+            100
+        ),
         210
     );
     // 4. Health-leech (`9`) & periodic-leech (`53`) zero `DoneTotal` (`Unit.cpp:7155-7169`).
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_HEALTH_LEECH as i32, player_guid, creature_guid, 1.0, 0.5, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_HEALTH_LEECH as i32,
+            player_guid,
+            creature_guid,
+            1.0,
+            0.5,
+            100
+        ),
         100
     );
     assert_eq!(
-        represented_spell_healing_bonus_done_like_cpp(&session, SPELL_PERIODIC_LEECH as i32, player_guid, creature_guid, 1.0, 0.5, 100),
+        represented_spell_healing_bonus_done_like_cpp(
+            &session,
+            SPELL_PERIODIC_LEECH as i32,
+            player_guid,
+            creature_guid,
+            1.0,
+            0.5,
+            100
+        ),
         100
     );
 }
 
 #[tokio::test]
 async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_287_and_no_active_defense()
-{
+ {
     const MECH_SNARE: i32 = 11;
     const SPELL_MELEE: u32 = 133_201;
     const SPELL_MELEE_SNARE: u32 = 133_202;
@@ -633,39 +994,161 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
         (AURA_287_DEFLECT, 0),
     ]);
     for &(id, aura, bp, misc) in &[
-        (AURA_184_MELEE_HIT, SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE, -120, 0),
-        (AURA_185_RANGED_HIT, SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE, -120, 0),
+        (
+            AURA_184_MELEE_HIT,
+            SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE,
+            -120,
+            0,
+        ),
+        (
+            AURA_185_RANGED_HIT,
+            SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE,
+            -120,
+            0,
+        ),
         (AURA_54_HIT, SPELL_AURA_MOD_HIT_CHANCE, 120, 0),
-        (AURA_117_SNARE_RESIST, SPELL_AURA_MOD_MECHANIC_RESISTANCE, 100, MECH_SNARE),
+        (
+            AURA_117_SNARE_RESIST,
+            SPELL_AURA_MOD_MECHANIC_RESISTANCE,
+            100,
+            MECH_SNARE,
+        ),
         (AURA_287_DEFLECT, SPELL_AURA_DEFLECT_SPELLS, 100, 0),
     ] {
         store.insert(id as i32, spell_info(id as i32, 6, aura, bp, misc, 0.0));
     }
 
-    let attr0_no_def = [SPELL_ATTR0_NO_ACTIVE_DEFENSE as i32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let attr0_no_def = [
+        SPELL_ATTR0_NO_ACTIVE_DEFENSE as i32,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
     let (spell_store, misc_store) = hydrate_store(
         store,
         vec![
             category_entry(1, SPELL_MELEE, SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP, 0),
-            category_entry(2, SPELL_MELEE_SNARE, SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP, MECH_SNARE as i8),
+            category_entry(
+                2,
+                SPELL_MELEE_SNARE,
+                SPELL_DAMAGE_CLASS_MELEE_LIKE_CPP,
+                MECH_SNARE as i8,
+            ),
             category_entry(3, SPELL_RANGED, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, 0),
-            category_entry(4, SPELL_RANGED_NO_DEFENSE, SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP, 0),
+            category_entry(
+                4,
+                SPELL_RANGED_NO_DEFENSE,
+                SPELL_DAMAGE_CLASS_RANGED_LIKE_CPP,
+                0,
+            ),
             category_entry(5, SPELL_NONE_CLASS, SPELL_DAMAGE_CLASS_NONE_LIKE_CPP, 0),
         ],
         vec![
-            SpellMiscEntry { id: 1, spell_id: SPELL_MELEE, school_mask: 0x01, ..Default::default() },
-            SpellMiscEntry { id: 2, spell_id: SPELL_MELEE_SNARE, school_mask: 0x01, attributes: attr0_no_def, ..Default::default() },
-            SpellMiscEntry { id: 3, spell_id: SPELL_RANGED, school_mask: 0x01, ..Default::default() },
-            SpellMiscEntry { id: 4, spell_id: SPELL_RANGED_NO_DEFENSE, school_mask: 0x01, attributes: attr0_no_def, ..Default::default() },
-            SpellMiscEntry { id: 5, spell_id: SPELL_NONE_CLASS, school_mask: 0x01, ..Default::default() },
+            SpellMiscEntry {
+                id: 1,
+                spell_id: SPELL_MELEE,
+                school_mask: 0x01,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 2,
+                spell_id: SPELL_MELEE_SNARE,
+                school_mask: 0x01,
+                attributes: attr0_no_def,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 3,
+                spell_id: SPELL_RANGED,
+                school_mask: 0x01,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 4,
+                spell_id: SPELL_RANGED_NO_DEFENSE,
+                school_mask: 0x01,
+                attributes: attr0_no_def,
+                ..Default::default()
+            },
+            SpellMiscEntry {
+                id: 5,
+                spell_id: SPELL_NONE_CLASS,
+                school_mask: 0x01,
+                ..Default::default()
+            },
         ],
         vec![
-            db2_eff(1, SPELL_MELEE, SPELL_EFFECT_SCHOOL_DAMAGE, 0, 100, [0, 0], 0, 0),
-            db2_eff(2, AURA_184_MELEE_HIT, 6, SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE, -120, [0, 0], 0, 0),
-            db2_eff(3, AURA_185_RANGED_HIT, 6, SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE, -120, [0, 0], 0, 0),
-            db2_eff(4, AURA_54_HIT, 6, SPELL_AURA_MOD_HIT_CHANCE, 120, [0, 0], 0, 0),
-            db2_eff(5, AURA_117_SNARE_RESIST, 6, SPELL_AURA_MOD_MECHANIC_RESISTANCE, 100, [MECH_SNARE, 0], 0, 0),
-            db2_eff(6, AURA_287_DEFLECT, 6, SPELL_AURA_DEFLECT_SPELLS, 100, [0, 0], 0, 0),
+            db2_eff(
+                1,
+                SPELL_MELEE,
+                SPELL_EFFECT_SCHOOL_DAMAGE,
+                0,
+                100,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                2,
+                AURA_184_MELEE_HIT,
+                6,
+                SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE,
+                -120,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                3,
+                AURA_185_RANGED_HIT,
+                6,
+                SPELL_AURA_MOD_ATTACKER_RANGED_HIT_CHANCE,
+                -120,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                4,
+                AURA_54_HIT,
+                6,
+                SPELL_AURA_MOD_HIT_CHANCE,
+                120,
+                [0, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                5,
+                AURA_117_SNARE_RESIST,
+                6,
+                SPELL_AURA_MOD_MECHANIC_RESISTANCE,
+                100,
+                [MECH_SNARE, 0],
+                0,
+                0,
+            ),
+            db2_eff(
+                6,
+                AURA_287_DEFLECT,
+                6,
+                SPELL_AURA_DEFLECT_SPELLS,
+                100,
+                [0, 0],
+                0,
+                0,
+            ),
         ],
     );
 
@@ -679,7 +1162,11 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().object_mut().add_to_world();
         player.unit_mut().set_death_state(DeathState::Alive);
@@ -692,7 +1179,11 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
         c.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(runtime_aura(0, AURA_184_MELEE_HIT as i32, target_guid));
+            .insert_runtime_application_like_cpp(runtime_aura(
+                0,
+                AURA_184_MELEE_HIT as i32,
+                target_guid,
+            ));
         map.map_mut()
             .insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
             .unwrap();
@@ -714,15 +1205,34 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
 
     // 1. Melee spell against victim `184` (-120) misses (`SPELL_MISS_MISS = 1`), HP untouched.
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_MELEE as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_MELEE as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
-    assert_eq!(collect_spell_miss_codes(&send_rx, SPELL_MELEE as i32), vec![SPELL_MISS_MISS_LIKE_CPP]);
+    assert_eq!(
+        collect_spell_miss_codes(&send_rx, SPELL_MELEE as i32),
+        vec![SPELL_MISS_MISS_LIKE_CPP]
+    );
     assert_eq!(creature_hp(&manager, target_guid), 10_000);
 
     // 2. `SPELL_DAMAGE_CLASS_NONE` (`0`) always hits even with `184` (-120) active.
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_NONE_CLASS as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_NONE_CLASS as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(creature_hp(&manager, target_guid), 9_800);
@@ -730,14 +1240,27 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
     // 3. Caster `54` (+120) cancels victim `184` (-120) -> melee spell hits (`9_800 -> 9_600`).
     {
         let mut mgr = manager.lock().unwrap();
-        let p = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(player_guid).unwrap();
+        let p = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(player_guid)
+            .unwrap();
         p.unit_mut()
             .subsystems_mut()
             .auras
             .insert_runtime_application_like_cpp(runtime_aura(0, AURA_54_HIT as i32, player_guid));
     }
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_MELEE as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_MELEE as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(creature_hp(&manager, target_guid), 9_600);
@@ -745,60 +1268,136 @@ async fn melee_ranged_and_none_dmg_class_spell_hit_result_honor_54_184_185_117_2
     // 4. Victim `117` (100% snare resist) forces `SPELL_MISS_RESIST` (`2`) even with `NO_ACTIVE_DEFENSE`.
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(target_guid).unwrap();
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(target_guid)
+            .unwrap();
         c.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(runtime_aura(1, AURA_117_SNARE_RESIST as i32, target_guid));
+            .insert_runtime_application_like_cpp(runtime_aura(
+                1,
+                AURA_117_SNARE_RESIST as i32,
+                target_guid,
+            ));
     }
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_MELEE_SNARE as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_MELEE_SNARE as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
-    assert_eq!(collect_spell_miss_codes(&send_rx, SPELL_MELEE_SNARE as i32), vec![SPELL_MISS_RESIST_LIKE_CPP]);
+    assert_eq!(
+        collect_spell_miss_codes(&send_rx, SPELL_MELEE_SNARE as i32),
+        vec![SPELL_MISS_RESIST_LIKE_CPP]
+    );
 
     // 5. Victim `287` deflects `SPELL_RANGED`, NOT `SPELL_MELEE`, NOT `NO_ACTIVE_DEFENSE`,
     //    and `185` (-120) causes `SPELL_RANGED` to miss even when `CONTROLLED`.
     {
         let mut mgr = manager.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
-        map.get_typed_player_mut(player_guid).unwrap().unit_mut().subsystems_mut().auras.remove_runtime_application_like_cpp(0);
+        map.get_typed_player_mut(player_guid)
+            .unwrap()
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
         let c = map.get_typed_creature_mut(target_guid).unwrap();
         let auras = &mut c.unit_mut().subsystems_mut().auras;
         auras.remove_runtime_application_like_cpp(0);
         auras.remove_runtime_application_like_cpp(1);
-        auras.insert_runtime_application_like_cpp(runtime_aura(2, AURA_287_DEFLECT as i32, target_guid));
+        auras.insert_runtime_application_like_cpp(runtime_aura(
+            2,
+            AURA_287_DEFLECT as i32,
+            target_guid,
+        ));
     }
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_RANGED as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_RANGED as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
-    assert_eq!(collect_spell_miss_codes(&send_rx, SPELL_RANGED as i32), vec![SPELL_MISS_DEFLECT_LIKE_CPP]);
+    assert_eq!(
+        collect_spell_miss_codes(&send_rx, SPELL_RANGED as i32),
+        vec![SPELL_MISS_DEFLECT_LIKE_CPP]
+    );
 
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_MELEE as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_MELEE as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(creature_hp(&manager, target_guid), 9_400);
 
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_RANGED_NO_DEFENSE as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_RANGED_NO_DEFENSE as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(creature_hp(&manager, target_guid), 9_200);
 
     {
         let mut mgr = manager.lock().unwrap();
-        let c = mgr.find_map_mut(0, 0).unwrap().map_mut().get_typed_creature_mut(target_guid).unwrap();
+        let c = mgr
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_creature_mut(target_guid)
+            .unwrap();
         c.unit_mut().add_unit_state(UnitState::CONTROLLED.bits());
         c.unit_mut()
             .subsystems_mut()
             .auras
-            .insert_runtime_application_like_cpp(runtime_aura(3, AURA_185_RANGED_HIT as i32, target_guid));
+            .insert_runtime_application_like_cpp(runtime_aura(
+                3,
+                AURA_185_RANGED_HIT as i32,
+                target_guid,
+            ));
     }
     session
-        .apply_damage_from_caster_like_cpp(&guid_gen, Some(SPELL_RANGED as i32), player_guid, target_guid, 200, ObjectGuid::EMPTY, 0)
+        .apply_damage_from_caster_like_cpp(
+            &guid_gen,
+            Some(SPELL_RANGED as i32),
+            player_guid,
+            target_guid,
+            200,
+            ObjectGuid::EMPTY,
+            0,
+        )
         .await
         .unwrap();
-    assert_eq!(collect_spell_miss_codes(&send_rx, SPELL_RANGED as i32), vec![SPELL_MISS_MISS_LIKE_CPP]);
+    assert_eq!(
+        collect_spell_miss_codes(&send_rx, SPELL_RANGED as i32),
+        vec![SPELL_MISS_MISS_LIKE_CPP]
+    );
 }

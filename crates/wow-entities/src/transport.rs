@@ -272,7 +272,9 @@ impl Transport {
         std::mem::take(&mut self.pending_triggered_events)
     }
 
-    pub fn take_pending_leg_transition_like_cpp(&mut self) -> Option<TransportLegTransitionLikeCpp> {
+    pub fn take_pending_leg_transition_like_cpp(
+        &mut self,
+    ) -> Option<TransportLegTransitionLikeCpp> {
         self.pending_leg_transition.take()
     }
 

@@ -47,7 +47,13 @@ use wow_world::session::registry::{build_dispatch_table, registered_handler_entr
 use wow_world::session::{SessionHandlerCatalogsLikeCpp, WorldSession};
 use wow_world_core::session::{SessionHubHostLikeCpp, SessionState};
 
-fn make_sparse(flags0: u32, stackable: i32, max_count: i32, container_slots: u8, inv_type: i8) -> ItemSparseTemplateEntry {
+fn make_sparse(
+    flags0: u32,
+    stackable: i32,
+    max_count: i32,
+    container_slots: u8,
+    inv_type: i8,
+) -> ItemSparseTemplateEntry {
     ItemSparseTemplateEntry {
         flags: [flags0, 0, 0, 0],
         bag_family: 0,
@@ -141,26 +147,37 @@ fn build_session(
     ench_store: Option<Arc<SpellItemEnchantmentStore>>,
     item_effect_store: Option<Arc<ItemEffectStore>>,
     species_store: Option<Arc<BattlePetSpeciesStore>>,
-) -> (WorldSession, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let canonical = Arc::new(Mutex::new(MapManager::new(300_000, 50)));
     canonical.lock().unwrap().create_world_map(0, 0);
     let pos = Position::new(0.0, 0.0, 0.0, 0.0);
     let handle = {
         let mut mgr = canonical.lock().unwrap();
         let mut player = Box::new(Player::new(Some(player_guid.counter() as u64), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.set_race_class_gender(1, 1, Gender::Male);
         player.unit_mut().set_level(80);
         player.unit_mut().set_max_health(5_000);
         player.unit_mut().set_health(5_000);
         player.unit_mut().set_power_index(PowerType::Rage, Some(0));
         player.set_inventory_slot_count(16);
-        player.inventory_runtime_mut_like_cpp().set_carried_inventory_loaded_like_cpp(true);
+        player
+            .inventory_runtime_mut_like_cpp()
+            .set_carried_inventory_loaded_like_cpp(true);
         player
             .inventory_runtime_mut_like_cpp()
             .set_equipment_inventory_authority_complete_like_cpp(true);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
     let (_ptx, prx) = flume::bounded(8);
@@ -241,7 +258,13 @@ fn add_top_level_item(
     });
 }
 
-fn write_split_packet(from_bag: u8, from_slot: u8, to_bag: u8, to_slot: u8, qty: i32) -> WorldPacket {
+fn write_split_packet(
+    from_bag: u8,
+    from_slot: u8,
+    to_bag: u8,
+    to_slot: u8,
+    qty: i32,
+) -> WorldPacket {
     let mut w = WorldPacket::new_empty();
     // InvUpdate: 2 bits = 0 items
     w.write_bits(0, 2);
@@ -269,10 +292,24 @@ async fn split_item_creates_new_stack_merges_existing_and_enforces_guards() {
     let src_slot = INVENTORY_SLOT_ITEM_START;
     let dst_slot = INVENTORY_SLOT_ITEM_START + 1;
     let src_guid = ObjectGuid::create_item(0, 57_100);
-    add_top_level_item(&mut session, player_guid, src_slot, src_guid, 2589, 10, ItemFieldFlags::empty());
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        src_slot,
+        src_guid,
+        2589,
+        10,
+        ItemFieldFlags::empty(),
+    );
 
     // 1. Split 4 out of 10 into empty slot dst_slot -> src=6, dst=4 with new GUID.
-    let pkt = write_split_packet(INVENTORY_SLOT_BAG_0, src_slot, INVENTORY_SLOT_BAG_0, dst_slot, 4);
+    let pkt = write_split_packet(
+        INVENTORY_SLOT_BAG_0,
+        src_slot,
+        INVENTORY_SLOT_BAG_0,
+        dst_slot,
+        4,
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SplitItem, pkt).await;
 
     let (src_cnt, dst_cnt, dst_guid) = SessionHubHostLikeCpp::core(&session)
@@ -290,7 +327,13 @@ async fn split_item_creates_new_stack_merges_existing_and_enforces_guards() {
     assert!(drain_opcodes(&srx).contains(&ServerOpcodes::UpdateObject));
 
     // 2. Split 2 out of 6 into occupied dst_slot (4) -> src=4, dst=6 (stack merge).
-    let pkt = write_split_packet(INVENTORY_SLOT_BAG_0, src_slot, INVENTORY_SLOT_BAG_0, dst_slot, 2);
+    let pkt = write_split_packet(
+        INVENTORY_SLOT_BAG_0,
+        src_slot,
+        INVENTORY_SLOT_BAG_0,
+        dst_slot,
+        2,
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SplitItem, pkt).await;
     let (src_cnt2, dst_cnt2) = SessionHubHostLikeCpp::core(&session)
         .with_owned_player_like_cpp(|p| {
@@ -324,12 +367,24 @@ async fn split_item_creates_new_stack_merges_existing_and_enforces_guards() {
     // 4. Negative: splitting entire stack (3 == 3) or too many (9 > 3) rejects via InventoryChangeFailure.
     let _ = drain_opcodes(&rrx);
     let _ = drain_opcodes(&srx);
-    let pkt_all = write_split_packet(INVENTORY_SLOT_BAG_0, src_slot, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 3, 3);
+    let pkt_all = write_split_packet(
+        INVENTORY_SLOT_BAG_0,
+        src_slot,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START + 3,
+        3,
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SplitItem, pkt_all).await;
     let ops = [drain_opcodes(&srx), drain_opcodes(&rrx)].concat();
     assert!(ops.contains(&ServerOpcodes::InventoryChangeFailure));
 
-    let pkt_over = write_split_packet(INVENTORY_SLOT_BAG_0, src_slot, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 3, 9);
+    let pkt_over = write_split_packet(
+        INVENTORY_SLOT_BAG_0,
+        src_slot,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START + 3,
+        9,
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SplitItem, pkt_over).await;
     let ops = [drain_opcodes(&srx), drain_opcodes(&rrx)].concat();
     assert!(ops.contains(&ServerOpcodes::InventoryChangeFailure));
@@ -369,7 +424,10 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
             (ORANGE_GEM, make_sparse(0, 20, 0, 0, 0)),
             (BLUE_GEM, make_sparse(0, 20, 0, 0, 0)),
             (META_GEM, make_sparse(0, 20, 0, 0, 0)),
-            (UNIQUE_GEM, make_sparse(ItemFlags::UNIQUE_EQUIPPABLE.bits() as u32, 20, 0, 0, 0)),
+            (
+                UNIQUE_GEM,
+                make_sparse(ItemFlags::UNIQUE_EQUIPPABLE.bits() as u32, 20, 0, 0, 0),
+            ),
         ])
         .with_gem_properties([
             (RED_GEM, 101),
@@ -389,11 +447,36 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
         .with_socket_bonuses([(CHEST, 2890)]),
     );
     let gem_props = Arc::new(GemPropertiesStore::from_entries([
-        GemPropertiesEntry { id: 101, enchant_id: 3520, gem_type: 0x02, min_item_level: 0 }, // Red
-        GemPropertiesEntry { id: 102, enchant_id: 3521, gem_type: 0x06, min_item_level: 0 }, // Orange (Red|Yellow)
-        GemPropertiesEntry { id: 103, enchant_id: 3522, gem_type: 0x08, min_item_level: 0 }, // Blue
-        GemPropertiesEntry { id: 104, enchant_id: 3523, gem_type: 0x01, min_item_level: 0 }, // Meta
-        GemPropertiesEntry { id: 105, enchant_id: 3524, gem_type: 0x02, min_item_level: 0 }, // Red unique
+        GemPropertiesEntry {
+            id: 101,
+            enchant_id: 3520,
+            gem_type: 0x02,
+            min_item_level: 0,
+        }, // Red
+        GemPropertiesEntry {
+            id: 102,
+            enchant_id: 3521,
+            gem_type: 0x06,
+            min_item_level: 0,
+        }, // Orange (Red|Yellow)
+        GemPropertiesEntry {
+            id: 103,
+            enchant_id: 3522,
+            gem_type: 0x08,
+            min_item_level: 0,
+        }, // Blue
+        GemPropertiesEntry {
+            id: 104,
+            enchant_id: 3523,
+            gem_type: 0x01,
+            min_item_level: 0,
+        }, // Meta
+        GemPropertiesEntry {
+            id: 105,
+            enchant_id: 3524,
+            gem_type: 0x02,
+            min_item_level: 0,
+        }, // Red unique
     ]));
     let ench_store = Arc::new(SpellItemEnchantmentStore::from_entries([
         make_stat_ench(3520, 4, 16),
@@ -419,16 +502,75 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
     let ugem1_guid = ObjectGuid::create_item(0, 57_205);
     let ugem2_guid = ObjectGuid::create_item(0, 57_206);
 
-    add_top_level_item(&mut session, player_guid, EQUIPMENT_SLOT_CHEST, chest_guid, CHEST, 1, ItemFieldFlags::BOP_TRADEABLE);
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START, red_guid, RED_GEM, 2, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START + 1, orange_guid, ORANGE_GEM, 1, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START + 2, blue_guid, BLUE_GEM, 2, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START + 3, meta_guid, META_GEM, 1, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START + 4, ugem1_guid, UNIQUE_GEM, 1, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, INVENTORY_SLOT_ITEM_START + 5, ugem2_guid, UNIQUE_GEM, 1, ItemFieldFlags::empty());
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        EQUIPMENT_SLOT_CHEST,
+        chest_guid,
+        CHEST,
+        1,
+        ItemFieldFlags::BOP_TRADEABLE,
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START,
+        red_guid,
+        RED_GEM,
+        2,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 1,
+        orange_guid,
+        ORANGE_GEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 2,
+        blue_guid,
+        BLUE_GEM,
+        2,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 3,
+        meta_guid,
+        META_GEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 4,
+        ugem1_guid,
+        UNIQUE_GEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        INVENTORY_SLOT_ITEM_START + 5,
+        ugem2_guid,
+        UNIQUE_GEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
 
     // 1. Negative: Meta gem into Red socket -> silently rejected.
-    let pkt = write_socket_gems_packet(chest_guid, [meta_guid, ObjectGuid::EMPTY, ObjectGuid::EMPTY]);
+    let pkt = write_socket_gems_packet(
+        chest_guid,
+        [meta_guid, ObjectGuid::EMPTY, ObjectGuid::EMPTY],
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SocketGems, pkt).await;
     assert!(!drain_opcodes(&srx).contains(&ServerOpcodes::SocketGemsSuccess));
 
@@ -439,7 +581,10 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
     assert!(ops.contains(&ServerOpcodes::InventoryChangeFailure));
 
     // 3. Negative: Non-existent slot 2 without prismatic socket -> rejected.
-    let pkt = write_socket_gems_packet(chest_guid, [ObjectGuid::EMPTY, ObjectGuid::EMPTY, blue_guid]);
+    let pkt = write_socket_gems_packet(
+        chest_guid,
+        [ObjectGuid::EMPTY, ObjectGuid::EMPTY, blue_guid],
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SocketGems, pkt).await;
     assert!(!drain_opcodes(&srx).contains(&ServerOpcodes::SocketGemsSuccess));
 
@@ -465,13 +610,19 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
             .unwrap();
     assert_eq!(ench0, 3520);
     assert_eq!(ench1, 3521);
-    assert_eq!(ench_bonus, 2890, "Matching Red + Orange gems must activate socket bonus");
+    assert_eq!(
+        ench_bonus, 2890,
+        "Matching Red + Orange gems must activate socket bonus"
+    );
     assert!(!is_bop_tradeable, "Socketing must clear BOP_TRADEABLE");
     assert_eq!(red_remaining, Some(1), "Red stack of 2 must decrement to 1");
     assert!(!orange_exists, "Orange stack of 1 must be fully consumed");
 
     // 5. Replacing Yellow socket (slot 1) with Blue gem breaks color match -> deactivates socket bonus (2890 -> 0).
-    let pkt = write_socket_gems_packet(chest_guid, [ObjectGuid::EMPTY, blue_guid, ObjectGuid::EMPTY]);
+    let pkt = write_socket_gems_packet(
+        chest_guid,
+        [ObjectGuid::EMPTY, blue_guid, ObjectGuid::EMPTY],
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SocketGems, pkt).await;
     assert!(drain_opcodes(&srx).contains(&ServerOpcodes::SocketGemsSuccess));
     let bonus_after = SessionHubHostLikeCpp::core(&session)
@@ -485,7 +636,10 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
                 .id
         })
         .unwrap();
-    assert_eq!(bonus_after, 0, "Mismatching Blue gem in Yellow socket must clear socket bonus");
+    assert_eq!(
+        bonus_after, 0,
+        "Mismatching Blue gem in Yellow socket must clear socket bonus"
+    );
 
     // 6. With EnhancementSocketPrismatic set, slot 2 accepts a Blue gem!
     let _ = SessionHubHostLikeCpp::core(&session).with_owned_player_mut_like_cpp(|p| {
@@ -495,7 +649,10 @@ async fn socket_gems_validates_colors_uniques_consumes_gems_and_toggles_socket_b
             .unwrap()
             .set_enchantment(EnchantmentSlot::EnhancementSocketPrismatic, 3729, 0, 0);
     });
-    let pkt = write_socket_gems_packet(chest_guid, [ObjectGuid::EMPTY, ObjectGuid::EMPTY, blue_guid]);
+    let pkt = write_socket_gems_packet(
+        chest_guid,
+        [ObjectGuid::EMPTY, ObjectGuid::EMPTY, blue_guid],
+    );
     dispatch(&mut session, &catalogs, ClientOpcodes::SocketGems, pkt).await;
     assert!(drain_opcodes(&srx).contains(&ServerOpcodes::SocketGemsSuccess));
     let ench2 = SessionHubHostLikeCpp::core(&session)
@@ -532,7 +689,10 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
     ]));
     let stats_store = Arc::new(
         ItemStatsStore::from_sparse_templates([
-            (WRAPPER_RED, make_sparse(ItemFlags::IS_WRAPPER.bits() as u32, 20, 0, 0, 0)),
+            (
+                WRAPPER_RED,
+                make_sparse(ItemFlags::IS_WRAPPER.bits() as u32, 20, 0, 0, 0),
+            ),
             (GIFT_SWORD, make_sparse(0, 1, 0, 0, 13)),
             (SOULBOUND_SWORD, make_sparse(0, 1, 0, 0, 13)),
             (BOOK_ITEM, make_sparse(0, 1, 0, 0, 0)),
@@ -552,19 +712,21 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
         chr_specialization_id: 0,
         parent_item_id: CRITTER_ITEM,
     }]));
-    let species_store = Arc::new(BattlePetSpeciesStore::from_entries([BattlePetSpeciesEntry {
-        id: 211,
-        description: String::new(),
-        source_text: String::new(),
-        creature_id: 32_589,
-        summon_spell_id: CRITTER_SPELL,
-        icon_file_data_id: 0,
-        pet_type_enum: 4,
-        flags: wow_data::BATTLE_PET_SPECIES_FLAG_WELL_KNOWN_LIKE_CPP,
-        source_type_enum: 0,
-        card_ui_model_scene_id: 0,
-        loadout_ui_model_scene_id: 0,
-    }]));
+    let species_store = Arc::new(BattlePetSpeciesStore::from_entries([
+        BattlePetSpeciesEntry {
+            id: 211,
+            description: String::new(),
+            source_text: String::new(),
+            creature_id: 32_589,
+            summon_spell_id: CRITTER_SPELL,
+            icon_file_data_id: 0,
+            pet_type_enum: 4,
+            flags: wow_data::BATTLE_PET_SPECIES_FLAG_WELL_KNOWN_LIKE_CPP,
+            source_type_enum: 0,
+            card_ui_model_scene_id: 0,
+            loadout_ui_model_scene_id: 0,
+        },
+    ]));
 
     let (mut session, srx, rrx) = build_session(
         player_guid,
@@ -576,30 +738,38 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
         None,
     );
     let bp_persistence = Arc::new(FakeBattlePetPersistence::new());
-    let bp_registry = Arc::new(BattlePetAccountRegistryLikeCpp::new_with_persistence_like_cpp(
-        Arc::clone(&bp_persistence) as _,
-        species_store,
-        Arc::new(BattlePetBreedQualityStore::from_entries([BattlePetBreedQualityEntry {
-            id: 1,
-            state_multiplier: 1.0,
-            quality_enum: 0,
-        }])),
-        Arc::new(BattlePetBreedStateStore::from_entries([BattlePetBreedStateEntry {
-            id: 1,
-            battle_pet_state_id: 18,
-            value: 10,
-            battle_pet_breed_id: 3,
-        }])),
-        Arc::new(BattlePetSpeciesStateStore::from_entries([BattlePetSpeciesStateEntry {
-            id: 1,
-            battle_pet_state_id: 18,
-            value: 10,
-            battle_pet_species_id: 211,
-        }])),
-        Arc::new(BattlePetXpGameTableLikeCpp::from_rows([])),
-        1,
-        1,
-    ));
+    let bp_registry = Arc::new(
+        BattlePetAccountRegistryLikeCpp::new_with_persistence_like_cpp(
+            Arc::clone(&bp_persistence) as _,
+            species_store,
+            Arc::new(BattlePetBreedQualityStore::from_entries([
+                BattlePetBreedQualityEntry {
+                    id: 1,
+                    state_multiplier: 1.0,
+                    quality_enum: 0,
+                },
+            ])),
+            Arc::new(BattlePetBreedStateStore::from_entries([
+                BattlePetBreedStateEntry {
+                    id: 1,
+                    battle_pet_state_id: 18,
+                    value: 10,
+                    battle_pet_breed_id: 3,
+                },
+            ])),
+            Arc::new(BattlePetSpeciesStateStore::from_entries([
+                BattlePetSpeciesStateEntry {
+                    id: 1,
+                    battle_pet_state_id: 18,
+                    value: 10,
+                    battle_pet_species_id: 211,
+                },
+            ])),
+            Arc::new(BattlePetXpGameTableLikeCpp::from_rows([])),
+            1,
+            1,
+        ),
+    );
     session.set_battle_pet_account_attachment_like_cpp(
         bp_registry
             .attach_like_cpp(player_guid.counter() as u32)
@@ -619,16 +789,62 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
     let book_guid = ObjectGuid::create_item(0, 57_303);
     let critter_guid = ObjectGuid::create_item(0, 57_304);
 
-    add_top_level_item(&mut session, player_guid, s0, wrap_guid, WRAPPER_RED, 2, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, s1, sword_guid, GIFT_SWORD, 1, ItemFieldFlags::NEW_ITEM);
-    add_top_level_item(&mut session, player_guid, s2, bound_guid, SOULBOUND_SWORD, 1, ItemFieldFlags::SOULBOUND);
-    add_top_level_item(&mut session, player_guid, s3, book_guid, BOOK_ITEM, 1, ItemFieldFlags::empty());
-    add_top_level_item(&mut session, player_guid, s4, critter_guid, CRITTER_ITEM, 1, ItemFieldFlags::empty());
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        s0,
+        wrap_guid,
+        WRAPPER_RED,
+        2,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        s1,
+        sword_guid,
+        GIFT_SWORD,
+        1,
+        ItemFieldFlags::NEW_ITEM,
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        s2,
+        bound_guid,
+        SOULBOUND_SWORD,
+        1,
+        ItemFieldFlags::SOULBOUND,
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        s3,
+        book_guid,
+        BOOK_ITEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
+    add_top_level_item(
+        &mut session,
+        player_guid,
+        s4,
+        critter_guid,
+        CRITTER_ITEM,
+        1,
+        ItemFieldFlags::empty(),
+    );
 
     // 1. CMSG_REMOVE_NEW_ITEM clears ItemFieldFlags::NEW_ITEM and emits UpdateObject.
     let mut w = WorldPacket::new_empty();
     w.write_packed_guid(&sword_guid);
-    dispatch(&mut session, &catalogs, ClientOpcodes::RemoveNewItem, WorldPacket::from_bytes(w.data())).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::RemoveNewItem,
+        WorldPacket::from_bytes(w.data()),
+    )
+    .await;
     let has_new_after = SessionHubHostLikeCpp::core(&session)
         .with_owned_player_like_cpp(|p| {
             p.inventory_runtime_like_cpp()
@@ -645,13 +861,25 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
     let mut w = WorldPacket::new_empty();
     w.write_uint8(INVENTORY_SLOT_BAG_0);
     w.write_uint8(s3);
-    dispatch(&mut session, &catalogs, ClientOpcodes::ReadItem, WorldPacket::from_bytes(w.data())).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::ReadItem,
+        WorldPacket::from_bytes(w.data()),
+    )
+    .await;
     assert!(drain_opcodes(&srx).contains(&ServerOpcodes::ReadItemResultOk));
 
     let mut w = WorldPacket::new_empty();
     w.write_uint8(INVENTORY_SLOT_BAG_0);
     w.write_uint8(s1);
-    dispatch(&mut session, &catalogs, ClientOpcodes::ReadItem, WorldPacket::from_bytes(w.data())).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::ReadItem,
+        WorldPacket::from_bytes(w.data()),
+    )
+    .await;
     let ops = [drain_opcodes(&srx), drain_opcodes(&rrx)].concat();
     assert!(ops.contains(&ServerOpcodes::InventoryChangeFailure));
 
@@ -666,11 +894,26 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
         w.write_uint8(t_slot);
         WorldPacket::from_bytes(w.data())
     };
-    dispatch(&mut session, &catalogs, ClientOpcodes::WrapItem, make_wrap_pkt(s0, s2)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::WrapItem,
+        make_wrap_pkt(s0, s2),
+    )
+    .await;
     let ops = [drain_opcodes(&srx), drain_opcodes(&rrx)].concat();
-    assert!(ops.contains(&ServerOpcodes::InventoryChangeFailure), "Soulbound item must not be wrappable");
+    assert!(
+        ops.contains(&ServerOpcodes::InventoryChangeFailure),
+        "Soulbound item must not be wrappable"
+    );
 
-    dispatch(&mut session, &catalogs, ClientOpcodes::WrapItem, make_wrap_pkt(s0, s1)).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::WrapItem,
+        make_wrap_pkt(s0, s1),
+    )
+    .await;
     let (wrapped_entry, gift_creator, is_wrapped, wrap_remaining) =
         SessionHubHostLikeCpp::core(&session)
             .with_owned_player_like_cpp(|p| {
@@ -692,11 +935,24 @@ async fn remove_new_item_read_item_wrap_item_and_use_critter_item_parity() {
     // 4. CMSG_USE_CRITTER_ITEM: learns BattlePetSpecies 211 and destroys critter item.
     let mut w = WorldPacket::new_empty();
     w.write_packed_guid(&critter_guid);
-    dispatch(&mut session, &catalogs, ClientOpcodes::UseCritterItem, WorldPacket::from_bytes(w.data())).await;
+    dispatch(
+        &mut session,
+        &catalogs,
+        ClientOpcodes::UseCritterItem,
+        WorldPacket::from_bytes(w.data()),
+    )
+    .await;
     let critter_exists = SessionHubHostLikeCpp::core(&session)
-        .with_owned_player_like_cpp(|p| p.inventory_runtime_like_cpp().item_objects().contains_key(&critter_guid))
+        .with_owned_player_like_cpp(|p| {
+            p.inventory_runtime_like_cpp()
+                .item_objects()
+                .contains_key(&critter_guid)
+        })
         .unwrap();
-    assert!(!critter_exists, "UseCritterItem must destroy the critter item");
+    assert!(
+        !critter_exists,
+        "UseCritterItem must destroy the critter item"
+    );
     assert!(drain_opcodes(&srx).contains(&ServerOpcodes::BattlePetUpdates));
     assert_eq!(bp_persistence.pets.lock().unwrap().len(), 1);
     assert_eq!(bp_persistence.pets.lock().unwrap()[0].species, 211);
@@ -862,13 +1118,41 @@ fn bank_and_item_misc_registration_exact_set_preserves_metadata() {
     wow_world_inventory::register_bank_handlers_like_cpp(&mut builder).unwrap();
     let registry = builder.build();
     let expected = [
-        (ClientOpcodes::ChangeBankBagSlotFlag, wow_handler::PacketProcessing::Inplace, "handle_change_bank_bag_slot_flag"),
-        (ClientOpcodes::SplitItem, wow_handler::PacketProcessing::Inplace, "handle_split_item"),
-        (ClientOpcodes::SocketGems, wow_handler::PacketProcessing::Inplace, "handle_socket_gems"),
-        (ClientOpcodes::ReadItem, wow_handler::PacketProcessing::Inplace, "handle_read_item"),
-        (ClientOpcodes::RemoveNewItem, wow_handler::PacketProcessing::Inplace, "handle_remove_new_item"),
-        (ClientOpcodes::WrapItem, wow_handler::PacketProcessing::ThreadUnsafe, "handle_wrap_item"),
-        (ClientOpcodes::UseCritterItem, wow_handler::PacketProcessing::ThreadUnsafe, "handle_use_critter_item"),
+        (
+            ClientOpcodes::ChangeBankBagSlotFlag,
+            wow_handler::PacketProcessing::Inplace,
+            "handle_change_bank_bag_slot_flag",
+        ),
+        (
+            ClientOpcodes::SplitItem,
+            wow_handler::PacketProcessing::Inplace,
+            "handle_split_item",
+        ),
+        (
+            ClientOpcodes::SocketGems,
+            wow_handler::PacketProcessing::Inplace,
+            "handle_socket_gems",
+        ),
+        (
+            ClientOpcodes::ReadItem,
+            wow_handler::PacketProcessing::Inplace,
+            "handle_read_item",
+        ),
+        (
+            ClientOpcodes::RemoveNewItem,
+            wow_handler::PacketProcessing::Inplace,
+            "handle_remove_new_item",
+        ),
+        (
+            ClientOpcodes::WrapItem,
+            wow_handler::PacketProcessing::ThreadUnsafe,
+            "handle_wrap_item",
+        ),
+        (
+            ClientOpcodes::UseCritterItem,
+            wow_handler::PacketProcessing::ThreadUnsafe,
+            "handle_use_critter_item",
+        ),
     ];
     assert_eq!(registry.len(), expected.len());
     for (opcode, processing, name) in expected {

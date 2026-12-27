@@ -29,9 +29,7 @@ use wow_persistence::{
 use wow_social::guild::GuildRegistry;
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
 use wow_world::session::{SessionHandlerCatalogsLikeCpp, SessionState, WorldSession};
-use wow_world::{
-    WorldOpsMaintenanceScheduleLikeCpp, run_world_ops_maintenance_step_like_cpp,
-};
+use wow_world::{WorldOpsMaintenanceScheduleLikeCpp, run_world_ops_maintenance_step_like_cpp};
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::SessionHubHostLikeCpp;
 use wow_world_core::session::directory::{
@@ -66,10 +64,12 @@ impl WorldOpsPersistencePortLikeCpp for RecordingWorldOpsPort {
         uptime_secs: u32,
         max_players: u16,
     ) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> {
-        self.uptime_calls
-            .lock()
-            .unwrap()
-            .push((realm_id, start_time_unix, uptime_secs, max_players));
+        self.uptime_calls.lock().unwrap().push((
+            realm_id,
+            start_time_unix,
+            uptime_secs,
+            max_players,
+        ));
         Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
     }
 
@@ -99,7 +99,10 @@ impl WorldOpsPersistencePortLikeCpp for RecordingWorldOpsPort {
         &self,
         delete_before_unix: i64,
     ) -> PersistenceFutureLikeCpp<'_, Result<u64, String>> {
-        self.delete_char_calls.lock().unwrap().push(delete_before_unix);
+        self.delete_char_calls
+            .lock()
+            .unwrap()
+            .push(delete_before_unix);
         Box::pin(async { Ok(3) })
     }
 
@@ -154,14 +157,19 @@ fn spawn_player(
         u.set_health(5_000);
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(1519);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(1519);
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
         if g.find_map(0, 0).is_none() {
             g.create_world_map(0, 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
         h
     };
@@ -270,7 +278,13 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, String)> {
             let op = u16::from_le_bytes([bytes[0], bytes[1]]);
             let text: String = bytes[2..]
                 .iter()
-                .map(|&b| if b.is_ascii_graphic() || b == b' ' { b as char } else { '\n' })
+                .map(|&b| {
+                    if b.is_ascii_graphic() || b == b' ' {
+                        b as char
+                    } else {
+                        '\n'
+                    }
+                })
                 .collect();
             out.push((op, text));
         }
@@ -306,11 +320,14 @@ async fn world_ops_maintenance_timers_autobroadcast_and_shutdown_countdown_p2_23
     ops.set_start_time_unix_secs_like_cpp(1_700_000_000);
 
     let port = Arc::new(RecordingWorldOpsPort::default());
-    port.autobroadcasts.lock().unwrap().push(AutobroadcastRowLikeCpp {
-        id: 1,
-        weight: 10,
-        text: "Welcome to RustyCore 3.4.3!".into(),
-    });
+    port.autobroadcasts
+        .lock()
+        .unwrap()
+        .push(AutobroadcastRowLikeCpp {
+            id: 1,
+            weight: 10,
+            text: "Welcome to RustyCore 3.4.3!".into(),
+        });
     ops.install_persistence_port_like_cpp(Some(
         Arc::clone(&port) as Arc<dyn WorldOpsPersistencePortLikeCpp>
     ));
@@ -330,44 +347,58 @@ async fn world_ops_maintenance_timers_autobroadcast_and_shutdown_countdown_p2_23
         delete_chars_interval_secs: 600,
     };
 
-    let out = run_world_ops_maintenance_step_like_cpp(
-        ops,
-        &mut sched,
-        cfg,
-        &[p1, p2],
-        0,
-        1_700_000_600,
-    )
-    .await;
+    let out =
+        run_world_ops_maintenance_step_like_cpp(ops, &mut sched, cfg, &[p1, p2], 0, 1_700_000_600)
+            .await;
     assert!(out.uptime_updated);
     assert!(out.autobroadcast_sent);
-    assert_eq!(out.autobroadcast_text.as_deref(), Some("Welcome to RustyCore 3.4.3!"));
+    assert_eq!(
+        out.autobroadcast_text.as_deref(),
+        Some("Welcome to RustyCore 3.4.3!")
+    );
     assert_eq!(out.old_logs_deleted, Some(7));
     assert_eq!(out.old_chars_deleted, Some(3));
-    assert_eq!(port.uptime_calls.lock().unwrap().as_slice(), &[(1, 1_700_000_000, 600, 2)]);
-    assert_eq!(port.clean_log_calls.lock().unwrap().as_slice(), &[(86_400, 1_700_000_600, 1)]);
+    assert_eq!(
+        port.uptime_calls.lock().unwrap().as_slice(),
+        &[(1, 1_700_000_000, 600, 2)]
+    );
+    assert_eq!(
+        port.clean_log_calls.lock().unwrap().as_slice(),
+        &[(86_400, 1_700_000_600, 1)]
+    );
     assert_eq!(port.delete_char_calls.lock().unwrap().len(), 1);
     // Center=2 delivers both ChatPkt and PrintNotification to both players = 4 packets.
     assert_eq!(out.packets_to_deliver.len(), 4);
-    assert!(out.packets_to_deliver.iter().any(|(_, b)| {
-        u16::from_le_bytes([b[0], b[1]]) == ServerOpcodes::Chat as u16
-    }));
+    assert!(
+        out.packets_to_deliver
+            .iter()
+            .any(|(_, b)| { u16::from_le_bytes([b[0], b[1]]) == ServerOpcodes::Chat as u16 })
+    );
     assert!(out.packets_to_deliver.iter().any(|(_, b)| {
         u16::from_le_bytes([b[0], b[1]]) == ServerOpcodes::PrintNotification as u16
     }));
 
     // Schedule 30s restart, tick 15s -> 15s announcement, tick 15s -> stop_triggered with exit_code=2.
     let ann = ops
-        .shutdown_serv_like_cpp(30, SHUTDOWN_MASK_RESTART_LIKE_CPP, RESTART_EXIT_CODE_LIKE_CPP, "Patch".into())
+        .shutdown_serv_like_cpp(
+            30,
+            SHUTDOWN_MASK_RESTART_LIKE_CPP,
+            RESTART_EXIT_CODE_LIKE_CPP,
+            "Patch".into(),
+        )
         .expect("immediate restart announcement");
     assert_eq!(ann.message_id, 2);
-    let mid = run_world_ops_maintenance_step_like_cpp(ops, &mut sched, cfg, &[p1, p2], 0, 1_700_000_615).await;
+    let mid =
+        run_world_ops_maintenance_step_like_cpp(ops, &mut sched, cfg, &[p1, p2], 0, 1_700_000_615)
+            .await;
     assert!(mid.shutdown_announcement_sent);
     assert!(!mid.shutdown_stop_triggered);
     assert!(mid.packets_to_deliver.iter().any(|(_, b)| {
         u16::from_le_bytes([b[0], b[1]]) == ServerOpcodes::ChatServerMessage as u16
     }));
-    let end = run_world_ops_maintenance_step_like_cpp(ops, &mut sched, cfg, &[p1, p2], 0, 1_700_000_630).await;
+    let end =
+        run_world_ops_maintenance_step_like_cpp(ops, &mut sched, cfg, &[p1, p2], 0, 1_700_000_630)
+            .await;
     assert!(end.shutdown_stop_triggered);
     assert_eq!(end.shutdown_exit_code, RESTART_EXIT_CODE_LIKE_CPP);
 
@@ -383,12 +414,15 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     ops.set_start_time_unix_secs_like_cpp(1_700_000_000);
 
     let port = Arc::new(RecordingWorldOpsPort::default());
-    port.mute_history.lock().unwrap().push(AccountMuteHistoryRowLikeCpp {
-        mute_date_unix: 1_700_000_100,
-        mute_time_minutes: 15,
-        reason: "Spamming trade".into(),
-        muted_by: "AdminGm".into(),
-    });
+    port.mute_history
+        .lock()
+        .unwrap()
+        .push(AccountMuteHistoryRowLikeCpp {
+            mute_date_unix: 1_700_000_100,
+            mute_time_minutes: 15,
+            reason: "Spamming trade".into(),
+            muted_by: "AdminGm".into(),
+        });
     *port.pinfo_row.lock().unwrap() = Some(AccountPinfoRowLikeCpp {
         username: "PLAYERONE".into(),
         security_level: 0,
@@ -414,20 +448,42 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let catalogs = SessionHandlerCatalogsLikeCpp::default();
 
     let (mut admin, admin_inst, admin_realm, _ac, _admin_guid) = spawn_player(
-        &canonical, &registry, &guilds, &lock_mgr, 935_001, 235_101, "AdminGm", 3,
+        &canonical,
+        &registry,
+        &guilds,
+        &lock_mgr,
+        935_001,
+        235_101,
+        "AdminGm",
+        3,
         Position::new(10.0, 20.0, 5.0, 0.0),
     );
     let (mut mod_sess, mod_inst, mod_realm, _mc, _mod_guid) = spawn_player(
-        &canonical, &registry, &guilds, &lock_mgr, 935_002, 235_102, "ModStaff", 1,
+        &canonical,
+        &registry,
+        &guilds,
+        &lock_mgr,
+        935_002,
+        235_102,
+        "ModStaff",
+        1,
         Position::new(12.0, 20.0, 5.0, 0.0),
     );
     let (mut player_sess, player_inst, player_realm, _pc, player_guid) = spawn_player(
-        &canonical, &registry, &guilds, &lock_mgr, 935_003, 235_103, "PlayerOne", 0,
+        &canonical,
+        &registry,
+        &guilds,
+        &lock_mgr,
+        935_003,
+        235_103,
+        "PlayerOne",
+        0,
         Position::new(14.0, 20.0, 5.0, 0.0),
     );
 
     // Spawn a creature (entry 55001) and a GameObject (entry 66001) on map 0, plus give PlayerOne item 2589.
-    let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 55001, 235_501);
+    let creature_guid =
+        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 55001, 235_501);
     let go_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 0, 0, 66001, 235_601);
     {
         let mut mgr = canonical.lock().unwrap();
@@ -436,12 +492,15 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         cr.unit_mut().world_mut().object_mut().create(creature_guid);
         cr.unit_mut().world_mut().object_mut().set_entry(55001);
         cr.unit_mut().world_mut().set_map(0, 0).unwrap();
-        cr.unit_mut().world_mut().relocate(Position::new(11.0, 20.0, 5.0, 0.0));
+        cr.unit_mut()
+            .world_mut()
+            .relocate(Position::new(11.0, 20.0, 5.0, 0.0));
         cr.unit_mut().set_max_health(1000);
         cr.unit_mut().set_health(1000);
         cr.unit_mut().set_death_state(DeathState::Alive);
         cr.unit_mut().world_mut().object_mut().add_to_world();
-        map.insert_map_object_record(MapObjectRecord::new_creature(cr).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_creature(cr).unwrap())
+            .unwrap();
 
         let mut go = GameObject::new();
         go.world_mut().object_mut().create(go_guid);
@@ -449,7 +508,8 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         go.world_mut().set_map(0, 0).unwrap();
         go.world_mut().relocate(Position::new(13.0, 20.0, 5.0, 0.0));
         go.world_mut().object_mut().add_to_world();
-        map.insert_map_object_record(MapObjectRecord::new_game_object(go).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_game_object(go).unwrap())
+            .unwrap();
 
         let target_p = map.get_typed_player_mut(player_guid).unwrap();
         let item_guid = ObjectGuid::create_item(0, 235_701);
@@ -458,14 +518,22 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
         item.object_mut().set_entry(2589);
         item.set_count(5);
         item.set_slot(23);
-        target_p.inventory_runtime_mut_like_cpp().store_item_object_like_cpp(item);
+        target_p
+            .inventory_runtime_mut_like_cpp()
+            .store_item_object_like_cpp(item);
         let mut rt = target_p.spell_runtime_like_cpp().clone();
         rt.add_known_spell_like_cpp(12345);
         target_p.replace_spell_runtime_like_cpp(rt);
     }
 
     // 1. RBAC isolation: Player cannot run .announce or .server shutdown; Moderator can .announce/.gmannounce/.notify/.gmnotify, not .server shutdown.
-    let _ = run_gm_cmd(&mut player_sess, &catalogs, &player_inst, ".server shutdown 60").await;
+    let _ = run_gm_cmd(
+        &mut player_sess,
+        &catalogs,
+        &player_inst,
+        ".server shutdown 60",
+    )
+    .await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 0);
     let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".server shutdown 60").await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 0);
@@ -475,38 +543,94 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = drain_opcodes(&mod_realm);
     let _ = drain_opcodes(&player_realm);
     let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".announce Hello Realm").await;
-    assert!(drain_opcodes(&player_realm).iter().any(|(op, t)| *op == ServerOpcodes::Chat as u16 && t.contains("Hello Realm")));
+    assert!(
+        drain_opcodes(&player_realm)
+            .iter()
+            .any(|(op, t)| *op == ServerOpcodes::Chat as u16 && t.contains("Hello Realm"))
+    );
     let _ = drain_opcodes(&admin_realm);
     let _ = drain_opcodes(&mod_realm);
 
-    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".gmannounce Staff Only").await;
-    assert!(drain_opcodes(&admin_realm).iter().any(|(op, t)| *op == ServerOpcodes::Chat as u16 && t.contains("Staff Only")));
-    assert!(drain_opcodes(&player_realm).is_empty(), "player (sec=0) must not receive .gmannounce");
+    let _ = run_gm_cmd(
+        &mut mod_sess,
+        &catalogs,
+        &mod_inst,
+        ".gmannounce Staff Only",
+    )
+    .await;
+    assert!(
+        drain_opcodes(&admin_realm)
+            .iter()
+            .any(|(op, t)| *op == ServerOpcodes::Chat as u16 && t.contains("Staff Only"))
+    );
+    assert!(
+        drain_opcodes(&player_realm).is_empty(),
+        "player (sec=0) must not receive .gmannounce"
+    );
 
     let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".notify Global Banner").await;
-    assert!(drain_opcodes(&player_realm).iter().any(|(op, t)| *op == ServerOpcodes::PrintNotification as u16 && t.contains("Global Banner")));
+    assert!(drain_opcodes(&player_realm).iter().any(|(op, t)| *op
+        == ServerOpcodes::PrintNotification as u16
+        && t.contains("Global Banner")));
     let _ = drain_opcodes(&admin_realm);
 
-    let _ = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".gmnotify Staff Banner").await;
-    assert!(drain_opcodes(&admin_realm).iter().any(|(op, t)| *op == ServerOpcodes::PrintNotification as u16 && t.contains("Staff Banner")));
-    assert!(drain_opcodes(&player_realm).is_empty(), "player (sec=0) must not receive .gmnotify");
+    let _ = run_gm_cmd(
+        &mut mod_sess,
+        &catalogs,
+        &mod_inst,
+        ".gmnotify Staff Banner",
+    )
+    .await;
+    assert!(drain_opcodes(&admin_realm).iter().any(|(op, t)| *op
+        == ServerOpcodes::PrintNotification as u16
+        && t.contains("Staff Banner")));
+    assert!(
+        drain_opcodes(&player_realm).is_empty(),
+        "player (sec=0) must not receive .gmnotify"
+    );
 
     // 3. .server set motd / .server motd / .server shutdown / .server info / .server shutdown cancel.
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".server set motd LineOne@LineTwo").await;
+    let _ = run_gm_cmd(
+        &mut admin,
+        &catalogs,
+        &admin_inst,
+        ".server set motd LineOne@LineTwo",
+    )
+    .await;
     assert_eq!(ops.motd_like_cpp(), "LineOne@LineTwo");
     let motd_out = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".server motd").await;
     assert!(motd_out.contains("LineOne"));
     let _ = drain_opcodes(&player_realm);
 
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".server shutdown 300 Maintenance").await;
+    let _ = run_gm_cmd(
+        &mut admin,
+        &catalogs,
+        &admin_inst,
+        ".server shutdown 300 Maintenance",
+    )
+    .await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 300);
-    assert!(drain_opcodes(&player_realm).iter().any(|(op, _)| *op == ServerOpcodes::ChatServerMessage as u16));
+    assert!(
+        drain_opcodes(&player_realm)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ChatServerMessage as u16)
+    );
     let info_out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".server info").await;
     assert!(info_out.contains("Maintenance") || info_out.contains("00:05:00"));
 
-    let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".server shutdown cancel").await;
+    let _ = run_gm_cmd(
+        &mut admin,
+        &catalogs,
+        &admin_inst,
+        ".server shutdown cancel",
+    )
+    .await;
     assert_eq!(ops.status_snapshot_like_cpp().shutdown_timer_secs, 0);
-    assert!(drain_opcodes(&player_realm).iter().any(|(op, _)| *op == ServerOpcodes::ChatServerMessage as u16));
+    assert!(
+        drain_opcodes(&player_realm)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ChatServerMessage as u16)
+    );
 
     // 4. .list {creature,object,item,auras}, .pinfo (RBAC 48 gating), .mutehistory.
     let list_c = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".list creature 55001").await;
@@ -521,7 +645,13 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let pinfo_mod = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".pinfo PlayerOne").await;
     assert!(pinfo_mod.contains("PlayerOne") && !pinfo_mod.contains("secret@example.com"));
 
-    let mh = run_gm_cmd(&mut mod_sess, &catalogs, &mod_inst, ".mutehistory PlayerOne").await;
+    let mh = run_gm_cmd(
+        &mut mod_sess,
+        &catalogs,
+        &mod_inst,
+        ".mutehistory PlayerOne",
+    )
+    .await;
     assert!(mh.contains("Spamming trade") && mh.contains("AdminGm"));
 
     // 5. .bindsight / .unbindsight & .possess / .unpossess against selected creature.
@@ -553,7 +683,12 @@ async fn gm_pack3_server_announce_rbac_list_reset_pinfo_mutehistory_possess_bind
     let _ = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".reset all talents").await;
     {
         let mgr = canonical.lock().unwrap();
-        let target_p = mgr.find_map(0, 0).unwrap().map().get_typed_player(player_guid).unwrap();
+        let target_p = mgr
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(player_guid)
+            .unwrap();
         assert_eq!(target_p.level_like_cpp(), 1);
     }
 

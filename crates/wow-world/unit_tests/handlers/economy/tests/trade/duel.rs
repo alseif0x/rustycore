@@ -325,7 +325,10 @@ async fn duel_response_cancel_interrupts_challenged_duel_like_cpp() {
     );
     let complete_bytes = send_rx.try_recv().expect("duel complete packet");
     let mut complete_pkt = WorldPacket::from_bytes(&complete_bytes);
-    assert_eq!(complete_pkt.server_opcode(), Some(ServerOpcodes::DuelComplete));
+    assert_eq!(
+        complete_pkt.server_opcode(),
+        Some(ServerOpcodes::DuelComplete)
+    );
     complete_pkt.skip_opcode();
     assert!(!complete_pkt.read_bit().unwrap());
     assert!(send_rx.try_recv().is_err());

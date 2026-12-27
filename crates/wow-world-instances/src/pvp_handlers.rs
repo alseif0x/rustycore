@@ -18,9 +18,8 @@ use tracing::{debug, warn};
 use wow_core::ObjectGuid;
 use wow_packet::packets::misc::BattlefieldLeave;
 use wow_packet::packets::pvp_log::{
-    PvpLogDataRequest, PvpMatchPlayerStatistics, PvpMatchStatistics,
-    PvpMatchStatisticsMessage, ReportPvpPlayerAfk, ReportPvpPlayerAfkResult,
-    ReportPvpPlayerAfkResultCode,
+    PvpLogDataRequest, PvpMatchPlayerStatistics, PvpMatchStatistics, PvpMatchStatisticsMessage,
+    ReportPvpPlayerAfk, ReportPvpPlayerAfkResult, ReportPvpPlayerAfkResultCode,
 };
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::directory::{
@@ -31,7 +30,9 @@ use wow_world_core::session::{SessionCore, SharedCanonicalMapManager};
 
 use crate::area_spirit_healer::AreaSpiritHealerDeliveryLikeCpp;
 use crate::battleground_handlers::BattlegroundHandlerCxLikeCpp;
-use crate::bg_world_states::{apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp};
+use crate::bg_world_states::{
+    apply_simple_player_aura_like_cpp, remove_simple_player_aura_like_cpp,
+};
 
 /// C++ `SPELL_BG_IDLE` (`Player.cpp:22975, 22982`, 60-second warning debuff).
 pub const SPELL_BG_IDLE_LIKE_CPP: i32 = 43_680;
@@ -73,8 +74,7 @@ impl BgAfkReportTracker {
             .reporter_targets
             .entry((map_id, instance_id, reporter))
             .or_default();
-        if reporter_set.len() >= BG_AFK_REPORTER_LIMIT_LIKE_CPP
-            && !reporter_set.contains(&offender)
+        if reporter_set.len() >= BG_AFK_REPORTER_LIMIT_LIKE_CPP && !reporter_set.contains(&offender)
         {
             let marks = self
                 .offender_reporters
@@ -495,12 +495,15 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
             );
         }
 
-        self.hub.shared().core.send_packet(&ReportPvpPlayerAfkResult {
-            offender: req.offender,
-            result: result as u8,
-            num_black_marks_on_offender,
-            num_players_i_have_reported,
-        });
+        self.hub
+            .shared()
+            .core
+            .send_packet(&ReportPvpPlayerAfkResult {
+                offender: req.offender,
+                result: result as u8,
+                num_black_marks_on_offender,
+                num_players_i_have_reported,
+            });
     }
 
     /// CMSG_BATTLEFIELD_LEAVE — player asks to leave the current battleground.

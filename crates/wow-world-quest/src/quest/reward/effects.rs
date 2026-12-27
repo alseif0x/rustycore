@@ -53,9 +53,10 @@ impl QuestRewardCx<'_> {
             if let Some(mask_id) = resolved_mask_id
                 && self.player.apply_quest_reward_title_like_cpp(mask_id)
             {
-                let _ = self.send_packet_like_cpp(
-                    &wow_packet::packets::character::TitleEarnedPkt { index: mask_id },
-                );
+                let _ =
+                    self.send_packet_like_cpp(&wow_packet::packets::character::TitleEarnedPkt {
+                        index: mask_id,
+                    });
             }
             #[cfg(any(test, feature = "test-fixtures"))]
             if self.world_test_consumer {

@@ -295,7 +295,10 @@ mod tests {
     #[test]
     fn command_prefix_rules_match_cpp() {
         assert_eq!(strip_gm_command_prefix_like_cpp(".gps"), Some("gps"));
-        assert_eq!(strip_gm_command_prefix_like_cpp("!tele dalaran"), Some("tele dalaran"));
+        assert_eq!(
+            strip_gm_command_prefix_like_cpp("!tele dalaran"),
+            Some("tele dalaran")
+        );
         assert_eq!(strip_gm_command_prefix_like_cpp("."), None);
         assert_eq!(strip_gm_command_prefix_like_cpp("..."), None);
         assert_eq!(strip_gm_command_prefix_like_cpp("!!"), None);
@@ -316,7 +319,10 @@ mod tests {
                 "42",
             ]
         );
-        assert_eq!(parse_id_or_hyperlink_like_cpp(&tokens[1], "spell"), Some(133));
+        assert_eq!(
+            parse_id_or_hyperlink_like_cpp(&tokens[1], "spell"),
+            Some(133)
+        );
         assert_eq!(parse_id_or_hyperlink_like_cpp(&tokens[1], "item"), None);
         assert_eq!(parse_id_or_hyperlink_like_cpp("6948", "item"), Some(6948));
         assert_eq!(

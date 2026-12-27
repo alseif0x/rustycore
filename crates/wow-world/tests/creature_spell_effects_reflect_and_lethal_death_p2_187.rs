@@ -121,7 +121,13 @@ fn run_spell_tick(
         record_identity: 0,
     }];
     let mut outcome = CreatureSpellTickOutcomeLikeCpp::default();
-    run_creature_spell_phase_on_manager_like_cpp(&mut guard, &maps, &selection, config, &mut outcome);
+    run_creature_spell_phase_on_manager_like_cpp(
+        &mut guard,
+        &maps,
+        &selection,
+        config,
+        &mut outcome,
+    );
     outcome
 }
 
@@ -274,16 +280,17 @@ fn combat_ai_damage_mitigation_stun_aura_and_ranged_ammo_like_cpp() {
         scaling_stat_distribution_id: 0,
         scaling_stat_value: 0,
     }])));
-    bow_config.item_modified_appearance_store = Some(Arc::new(
-        ItemModifiedAppearanceStore::from_entries([ItemModifiedAppearanceEntry {
-            id: 1,
-            item_id: 50_001,
-            item_appearance_modifier_id: 0,
-            item_appearance_id: 100,
-            order_index: 0,
-            transmog_source_type_enum: 0,
-        }]),
-    ));
+    bow_config.item_modified_appearance_store =
+        Some(Arc::new(ItemModifiedAppearanceStore::from_entries([
+            ItemModifiedAppearanceEntry {
+                id: 1,
+                item_id: 50_001,
+                item_appearance_modifier_id: 0,
+                item_appearance_id: 100,
+                order_index: 0,
+                transmog_source_type_enum: 0,
+            },
+        ])));
     bow_config.item_appearance_store = Some(Arc::new(ItemAppearanceStore::from_entries([
         ItemAppearanceEntry {
             id: 100,
@@ -325,7 +332,10 @@ fn combat_ai_damage_mitigation_stun_aura_and_ranged_ammo_like_cpp() {
     }
 
     let start_out = run_spell_tick(&canonical, archer_guid, &bow_config);
-    assert_eq!(start_out.spell_projectiles_unrepresented, 0, "{start_out:?}");
+    assert_eq!(
+        start_out.spell_projectiles_unrepresented, 0,
+        "{start_out:?}"
+    );
     assert_eq!(start_out.canonical_cast_preconditions_passed, 1);
     assert_eq!(
         opcode_of(&start_out.plan.events[0].packet_bytes),
@@ -436,14 +446,20 @@ fn creature_spell_reflect_returns_damage_to_caster_without_double_reflect_like_c
         let c = map.get_typed_creature(caster_guid).unwrap();
         (
             p.unit().data().health,
-            p.unit().subsystems().auras.spell_reflect_chance_like_cpp(0x04),
+            p.unit()
+                .subsystems()
+                .auras
+                .spell_reflect_chance_like_cpp(0x04),
             c.current_health(),
             c.unit().death_state(),
         )
     };
     assert_eq!(player_hp, 1_000, "player must take 0 damage on reflect");
     assert_eq!(reflect_remaining, 0, "reflect charge must be consumed");
-    assert_eq!(caster_hp, 0, "lethal reflected spell must kill casting creature");
+    assert_eq!(
+        caster_hp, 0,
+        "lethal reflected spell must kill casting creature"
+    );
     assert_eq!(caster_state, DeathState::JustDied);
 }
 
@@ -515,7 +531,10 @@ fn smart_ai_boss_cast_honors_ice_block_reflect_mitigation_and_lethal_player_deat
             1_000,
         );
         assert_eq!(res.len(), 1);
-        assert_eq!(res[0].hit_result, CreatureSpellTargetHitResultLikeCpp::Immune);
+        assert_eq!(
+            res[0].hit_result,
+            CreatureSpellTargetHitResultLikeCpp::Immune
+        );
         assert_eq!(res[0].damage_applied, 0);
         assert_eq!(
             guard
@@ -556,7 +575,10 @@ fn smart_ai_boss_cast_honors_ice_block_reflect_mitigation_and_lethal_player_deat
             2_000,
         );
         assert_eq!(res.len(), 1);
-        assert_eq!(res[0].hit_result, CreatureSpellTargetHitResultLikeCpp::Reflect);
+        assert_eq!(
+            res[0].hit_result,
+            CreatureSpellTargetHitResultLikeCpp::Reflect
+        );
         assert_eq!(res[0].damage_applied, 0);
         assert_eq!(res[0].reflected_damage_applied, 300);
         assert_eq!(
@@ -781,7 +803,14 @@ async fn lethal_periodic_dot_triggers_native_player_death_unless_absorbed_like_c
         }
     }
     let effect_entries = vec![
-        db2_aura_effect(1, dot_spell_id as u32, aura_types::SPELL_AURA_PERIODIC_DAMAGE, 1_000, 150, 0),
+        db2_aura_effect(
+            1,
+            dot_spell_id as u32,
+            aura_types::SPELL_AURA_PERIODIC_DAMAGE,
+            1_000,
+            150,
+            0,
+        ),
         db2_aura_effect(2, 17, aura_types::SPELL_AURA_SCHOOL_ABSORB, 0, 200, 0x20),
     ];
     let core_stores = wow_data::EffectiveCoreSpellDb2StoresLikeCpp::new(
@@ -804,12 +833,18 @@ async fn lethal_periodic_dot_triggers_native_player_death_unless_absorbed_like_c
     session.set_spell_store(Arc::new(spell_store));
     session.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_entries([])));
     let class_opt = |id, spell_id| wow_data::SpellClassOptionsEntry {
-        id, spell_id, modal_next_spell: 0, spell_class_set: 0, spell_class_mask: [0; 4],
+        id,
+        spell_id,
+        modal_next_spell: 0,
+        spell_class_set: 0,
+        spell_class_mask: [0; 4],
     };
-    session.set_spell_class_options_store(Arc::new(wow_data::SpellClassOptionsStore::from_entries([
-        class_opt(1, dot_spell_id),
-        class_opt(2, 17),
-    ])));
+    session.set_spell_class_options_store(Arc::new(
+        wow_data::SpellClassOptionsStore::from_entries([
+            class_opt(1, dot_spell_id),
+            class_opt(2, 17),
+        ]),
+    ));
     wow_world::session::install_serverside_spell_catalog(
         &mut session,
         Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()),
@@ -818,9 +853,9 @@ async fn lethal_periodic_dot_triggers_native_player_death_unless_absorbed_like_c
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::default()));
     session.set_player_registry(Arc::new(PlayerRegistry::new()));
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
-        spell_x_spell_visual_store: Some(Arc::new(
-            wow_data::SpellXSpellVisualStore::from_entries([]),
-        )),
+        spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
+            [],
+        ))),
         ..Default::default()
     });
 
@@ -841,17 +876,44 @@ async fn lethal_periodic_dot_triggers_native_player_death_unless_absorbed_like_c
         player.unit_mut().set_death_state(DeathState::Alive);
         let auras = &mut player.unit_mut().subsystems_mut().auras;
         auras.set_persisted_player_aura_authority_complete_like_cpp(true);
-        let mk_app = |spell_id, caster_guid, slot, dur, flags, amount, misc| AuraApplicationLikeCpp {
-            spell_id, difficulty_id: 0, caster_guid, slot,
-            duration_total: dur, duration_remaining: dur, stack_count: 1,
-            aura_flags: flags, effect_mask: 1,
-            aura_interrupt_flags: 0, aura_interrupt_flags2: 0,
-            represented_effect: None, represented_amount: amount,
-            represented_effect_amounts: Vec::new(), represented_misc_value: misc,
-            represented_multiplier: 1.0, applied_at: Instant::now(),
-        };
-        auras.insert_runtime_application_like_cpp(mk_app(dot_spell_id, caster_guid, 0, 6_000, 0x10, 150, None));
-        auras.insert_runtime_application_like_cpp(mk_app(17, player_guid, 1, 30_000, 0x0100, 200, Some(0x20)));
+        let mk_app =
+            |spell_id, caster_guid, slot, dur, flags, amount, misc| AuraApplicationLikeCpp {
+                spell_id,
+                difficulty_id: 0,
+                caster_guid,
+                slot,
+                duration_total: dur,
+                duration_remaining: dur,
+                stack_count: 1,
+                aura_flags: flags,
+                effect_mask: 1,
+                aura_interrupt_flags: 0,
+                aura_interrupt_flags2: 0,
+                represented_effect: None,
+                represented_amount: amount,
+                represented_effect_amounts: Vec::new(),
+                represented_misc_value: misc,
+                represented_multiplier: 1.0,
+                applied_at: Instant::now(),
+            };
+        auras.insert_runtime_application_like_cpp(mk_app(
+            dot_spell_id,
+            caster_guid,
+            0,
+            6_000,
+            0x10,
+            150,
+            None,
+        ));
+        auras.insert_runtime_application_like_cpp(mk_app(
+            17,
+            player_guid,
+            1,
+            30_000,
+            0x0100,
+            200,
+            Some(0x20),
+        ));
         auras.register_applied_aura_effect_like_cpp(
             AppliedAuraRef::new(17, player_guid, 1, 1),
             aura_types::SPELL_AURA_SCHOOL_ABSORB,
@@ -867,7 +929,10 @@ async fn lethal_periodic_dot_triggers_native_player_death_unless_absorbed_like_c
     let (hp_after_absorb, state_after_absorb) = SessionHubHostLikeCpp::core(&session)
         .canonical_player_snapshot_like_cpp(|p| (p.unit().data().health, p.unit().death_state()))
         .unwrap();
-    assert_eq!(hp_after_absorb, 100, "absorb shield must prevent lethal DoT");
+    assert_eq!(
+        hp_after_absorb, 100,
+        "absorb shield must prevent lethal DoT"
+    );
     assert_eq!(state_after_absorb, DeathState::Alive);
 
     // Next tick drains remaining 50 shield -> 100 net damage against 100 HP -> native death!
@@ -944,8 +1009,20 @@ fn combat_ai_lethal_spell_transitions_player_to_just_died_and_only_defends_refle
     {
         let guard = canonical.lock().unwrap();
         let map = guard.find_map(0, 0).unwrap().map();
-        assert_eq!(map.get_typed_creature(caster_guid).unwrap().current_health(), 500);
-        assert_eq!(map.get_typed_player(victim_guid).unwrap().unit().data().health, 200);
+        assert_eq!(
+            map.get_typed_creature(caster_guid)
+                .unwrap()
+                .current_health(),
+            500
+        );
+        assert_eq!(
+            map.get_typed_player(victim_guid)
+                .unwrap()
+                .unit()
+                .data()
+                .health,
+            200
+        );
     }
 
     // 2. Lethal CombatAI spell against 200-HP unshielded player transitions cleanly to DeathState::JustDied.

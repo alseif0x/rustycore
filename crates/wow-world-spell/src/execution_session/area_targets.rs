@@ -117,14 +117,18 @@ pub(crate) fn classify_area_or_cone_target_like_cpp(
         tgt::TARGET_UNIT_SRC_AREA_ENEMY
         | tgt::TARGET_UNIT_DEST_AREA_ENEMY
         | tgt::TARGET_DEST_DYNOBJ_ENEMY
-        | tgt::TARGET_UNIT_SRC_AREA_FURTHEST_ENEMY => Some((false, TargetCheckRelationLikeCpp::Enemy)),
+        | tgt::TARGET_UNIT_SRC_AREA_FURTHEST_ENEMY => {
+            Some((false, TargetCheckRelationLikeCpp::Enemy))
+        }
         tgt::TARGET_UNIT_SRC_AREA_ALLY
         | tgt::TARGET_UNIT_DEST_AREA_ALLY
         | tgt::TARGET_DEST_DYNOBJ_ALLY => Some((false, TargetCheckRelationLikeCpp::Ally)),
         tgt::TARGET_UNIT_CASTER_AREA_PARTY
         | tgt::TARGET_UNIT_SRC_AREA_PARTY
         | tgt::TARGET_UNIT_DEST_AREA_PARTY
-        | tgt::TARGET_UNIT_LASTTARGET_AREA_PARTY => Some((false, TargetCheckRelationLikeCpp::Party)),
+        | tgt::TARGET_UNIT_LASTTARGET_AREA_PARTY => {
+            Some((false, TargetCheckRelationLikeCpp::Party))
+        }
         tgt::TARGET_UNIT_CASTER_AREA_RAID | tgt::TARGET_UNIT_TARGET_ALLY_OR_RAID => {
             Some((false, TargetCheckRelationLikeCpp::Raid))
         }
@@ -434,8 +438,7 @@ pub(crate) fn unit_matches_target_relation_like_cpp(
         TargetCheckRelationLikeCpp::Raid => in_same_raid(),
         TargetCheckRelationLikeCpp::RaidClass => {
             in_same_raid()
-                && primary_target_class
-                    .is_none_or(|cls| candidate_unit.data().class_id == cls)
+                && primary_target_class.is_none_or(|cls| candidate_unit.data().class_id == cls)
         }
         TargetCheckRelationLikeCpp::Entry => candidate_guid != caster_guid,
     }
@@ -479,7 +482,11 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
         let attrs = spell_store
             .as_deref()
             .and_then(|s| {
-                s.misc_attributes_for_difficulty_like_cpp(spell_id, spell_difficulty_id, difficulties)
+                s.misc_attributes_for_difficulty_like_cpp(
+                    spell_id,
+                    spell_difficulty_id,
+                    difficulties,
+                )
             })
             .unwrap_or([0; 15]);
         let dmg_class = spell_store.as_deref().and_then(|s| {
@@ -527,7 +534,9 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
     let chain_from_caster = attributes_arr[2] & attributes::SPELL_ATTR2_CHAIN_FROM_CASTER != 0;
     let melee_chain_front_only =
         attributes_arr[5] & attributes::SPELL_ATTR5_MELEE_CHAIN_TARGETING != 0;
-    let max_targets = restrictions.as_ref().map_or(0usize, |r| usize::from(r.max_targets));
+    let max_targets = restrictions
+        .as_ref()
+        .map_or(0usize, |r| usize::from(r.max_targets));
     let max_target_level = restrictions.as_ref().map_or(0u32, |r| r.max_target_level);
     let cone_degrees_db2 = restrictions.as_ref().map_or(0.0_f32, |r| r.cone_degrees);
 
@@ -547,7 +556,10 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
     else {
         return ResolvedMultiTargetsLikeCpp::default();
     };
-    let Some(map) = manager.find_map(key.map_id, key.instance_id).map(|e| e.map()) else {
+    let Some(map) = manager
+        .find_map(key.map_id, key.instance_id)
+        .map(|e| e.map())
+    else {
         return ResolvedMultiTargetsLikeCpp::default();
     };
     let (caster_unit, caster_player) = if caster_guid.is_player() {
@@ -639,9 +651,7 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
                         .map(|loc| loc.position)
                         .or_else(|| primary_unit_pos.map(|(p, _)| p))
                         .unwrap_or(caster_pos),
-                    AreaReferenceLikeCpp::Target => {
-                        primary_unit_pos.map_or(caster_pos, |(p, _)| p)
-                    }
+                    AreaReferenceLikeCpp::Target => primary_unit_pos.map_or(caster_pos, |(p, _)| p),
                 };
                 // C++ `TARGET_UNIT_TARGET_ALLY_OR_RAID` (118): if target is not in caster's
                 // raid, only affect the explicit target.
@@ -817,15 +827,13 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
                     _ => 10.0,
                 };
                 let max_chain = usize::try_from(effect.chain_targets.max(1)).unwrap_or(1);
-                let amplitude = spell_store
-                    .as_deref()
-                    .map_or(0.0, |s| {
-                        s.effect_chain_amplitude_like_cpp(
-                            spell_id,
-                            spell_difficulty_id,
-                            effect.effect_index,
-                        )
-                    });
+                let amplitude = spell_store.as_deref().map_or(0.0, |s| {
+                    s.effect_chain_amplitude_like_cpp(
+                        spell_id,
+                        spell_difficulty_id,
+                        effect.effect_index,
+                    )
+                });
                 let step_mult = if amplitude > 0.0 { amplitude } else { 1.0 };
 
                 let mut chosen: Vec<ObjectGuid> = Vec::new();
@@ -937,7 +945,9 @@ pub(super) fn resolve_multi_target_spell_unit_targets_like_cpp<H: SpellExecution
                 result.hit_targets.push(entry.guid);
             }
         }
-        result.by_effect.push((effect.effect_index, resolved_targets));
+        result
+            .by_effect
+            .push((effect.effect_index, resolved_targets));
     }
 
     result

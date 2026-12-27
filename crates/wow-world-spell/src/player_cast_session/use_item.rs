@@ -98,7 +98,11 @@ fn check_consumable_full_vitals_like_cpp<H: PlayerCastHostLikeCpp>(
 ) -> Option<SpellCastResult> {
     let spell_store = host.hub_ref().catalogs.spell_store()?;
     let difficulty = host.core().current_map_difficulty_id_like_cpp();
-    let difficulties = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    let difficulties = host
+        .hub_ref()
+        .catalogs
+        .difficulty_store()
+        .map(AsRef::as_ref);
     let effect_rows = wow_data::spell::resolve_spell_effect_rows(
         spell_store,
         spell_info.spell_id,
@@ -111,7 +115,8 @@ fn check_consumable_full_vitals_like_cpp<H: PlayerCastHostLikeCpp>(
         host.core()
             .with_owned_player_like_cpp(|player| {
                 let unit = player.unit();
-                let full_hp = unit.data().health >= unit.data().max_health && unit.data().max_health > 0;
+                let full_hp =
+                    unit.data().health >= unit.data().max_health && unit.data().max_health > 0;
                 let mut full_powers = [false; 7];
                 for idx in 0..7 {
                     if let Some(pt) = power_type_from_misc_like_cpp(idx as i32) {
@@ -144,7 +149,9 @@ fn check_consumable_full_vitals_like_cpp<H: PlayerCastHostLikeCpp>(
             }
             if eff.effect == SPELL_EFFECT_ENERGIZE {
                 let idx = usize::try_from(eff.effect_misc_value_1).ok();
-                let is_full = idx.and_then(|i| powers_full.get(i).copied()).unwrap_or(true);
+                let is_full = idx
+                    .and_then(|i| powers_full.get(i).copied())
+                    .unwrap_or(true);
                 if is_full {
                     fail_reason = Some(SpellCastResult::AlreadyAtFullPower);
                     continue;
@@ -337,7 +344,12 @@ pub async fn handle_use_item_with_catalogs_like_cpp<H: PlayerCastHostLikeCpp>(
         player_in_combat,
     )) = item_snapshot
     else {
-        send_use_item_equip_error_like_cpp(host, InventoryResult::ItemNotFound, ObjectGuid::EMPTY, 0);
+        send_use_item_equip_error_like_cpp(
+            host,
+            InventoryResult::ItemNotFound,
+            ObjectGuid::EMPTY,
+            0,
+        );
         return;
     };
     let player_level = host.hub_ref().player_level_like_cpp();
@@ -490,16 +502,12 @@ pub async fn handle_use_item_with_catalogs_like_cpp<H: PlayerCastHostLikeCpp>(
 
     // 4. Combat restriction (`Player.cpp:29275-29288`).
     if player_in_combat {
-        let not_in_combat = host
-            .hub_ref()
-            .catalogs
-            .spell_store()
-            .is_some_and(|store| {
-                store.has_attribute0_like_cpp(
-                    effective_spell_id,
-                    SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL,
-                )
-            });
+        let not_in_combat = host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+            store.has_attribute0_like_cpp(
+                effective_spell_id,
+                SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL,
+            )
+        });
         if not_in_combat {
             send_use_item_equip_error_like_cpp(host, InventoryResult::NotInCombat, item_guid, 0);
             return;

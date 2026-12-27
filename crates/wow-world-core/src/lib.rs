@@ -1,6 +1,9 @@
 //! Session-independent world owners shared by `wow-world` and its tests.
 
 pub mod account_mute_registry;
+#[cfg(test)]
+#[path = "../unit_tests/admission_and_mmap_tests.rs"]
+mod admission_and_mmap_tests;
 pub mod auction;
 pub mod auction_expiry;
 pub mod battle_pet_account;
@@ -23,9 +26,6 @@ pub mod phasing;
 mod player;
 #[path = "session/directory.rs"]
 pub mod player_directory;
-#[cfg(test)]
-#[path = "../unit_tests/admission_and_mmap_tests.rs"]
-mod admission_and_mmap_tests;
 #[cfg(test)]
 #[path = "../unit_tests/player_registry_tests.rs"]
 mod player_registry_tests;

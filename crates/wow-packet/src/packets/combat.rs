@@ -522,10 +522,7 @@ impl ServerPacket for SpellHealLog {
 impl SpellHealLog {
     /// C++ `WorldPackets::CombatLog::SpellHealLog::Write` (`CombatLogPackets.cpp:157-190`)
     /// full-log packet sent to viewers with advanced combat logging enabled (`Unit.cpp:6553-6554`).
-    pub fn to_full_log_bytes_like_cpp(
-        &self,
-        log_data: &super::spell::SpellCastLogData,
-    ) -> Vec<u8> {
+    pub fn to_full_log_bytes_like_cpp(&self, log_data: &super::spell::SpellCastLogData) -> Vec<u8> {
         let mut pkt = WorldPacket::new_server(Self::OPCODE);
         self.write_with_log_data(&mut pkt, Some(log_data));
         pkt.into_data()

@@ -632,7 +632,12 @@ impl WmoAreaTableLookupLikeCpp {
 
     /// Exact port of `DB2Manager::GetWMOAreaTable(rootId, adtId, groupId)` (`DB2Stores.cpp:3067-3070`).
     #[must_use]
-    pub fn get_like_cpp(&self, root_id: i32, adt_id: i32, group_id: i32) -> Option<&WmoAreaTableEntry> {
+    pub fn get_like_cpp(
+        &self,
+        root_id: i32,
+        adt_id: i32,
+        group_id: i32,
+    ) -> Option<&WmoAreaTableEntry> {
         self.by_triple.get(&(root_id, adt_id, group_id))
     }
 

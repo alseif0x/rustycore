@@ -74,10 +74,7 @@ pub enum SmartCombatHookEventLikeCpp {
         unit_guid: Option<ObjectGuid>,
     },
     /// C++ `SmartGameObjectAI::EventInform` (`SMART_EVENT_GO_EVENT_INFORM = 71`).
-    GoEventInform {
-        go_guid: ObjectGuid,
-        event_id: u32,
-    },
+    GoEventInform { go_guid: ObjectGuid, event_id: u32 },
 }
 
 /// Process-installed SmartAI combat callback dispatcher.

@@ -255,9 +255,7 @@ pub(crate) async fn apply_smart_gossip_hook_outcome_like_cpp<H: CharacterLoginHo
     if outcome.gossip_return {
         if let Some((menu_id, npc_text_id)) = outcome.send_gossip_menu {
             let built = if menu_id != 0
-                && let Some(catalog) = host
-                    .lifecycle()
-                    .gossip_catalog_persistence_port_like_cpp()
+                && let Some(catalog) = host.lifecycle().gossip_catalog_persistence_port_like_cpp()
             {
                 build_gossip_menu_for_menu_id_like_cpp(
                     host,

@@ -69,7 +69,10 @@ fn effect_route_separates_source_noops_direct_post_go_and_unavailable_mutations(
     assert_eq!(classify(197), SpellEffectExecutionRouteLikeCpp::Direct);
     assert_eq!(classify(303), SpellEffectExecutionRouteLikeCpp::Direct);
     assert_eq!(classify(304), SpellEffectExecutionRouteLikeCpp::Direct);
-    assert_eq!(classify(999_999), SpellEffectExecutionRouteLikeCpp::Unavailable);
+    assert_eq!(
+        classify(999_999),
+        SpellEffectExecutionRouteLikeCpp::Unavailable
+    );
     assert_eq!(
         classify(effect_types::SPELL_EFFECT_DUMMY),
         SpellEffectExecutionRouteLikeCpp::Unavailable

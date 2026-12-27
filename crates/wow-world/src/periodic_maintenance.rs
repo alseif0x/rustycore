@@ -28,8 +28,7 @@ use wow_world_core::session::{
 use wow_world_core::support_mgr::global_support_mgr_like_cpp;
 use wow_world_instances::{
     PeriodicQuestResetScheduleLikeCpp, global_arena_team_registry_like_cpp,
-    hydrate_arena_team_registry_from_port_like_cpp,
-    run_periodic_quest_resets_across_maps_like_cpp,
+    hydrate_arena_team_registry_from_port_like_cpp, run_periodic_quest_resets_across_maps_like_cpp,
 };
 
 /// Counts loaded by [`hydrate_startup_social_state_like_cpp`] during server startup.
@@ -269,8 +268,8 @@ impl CorpseDecayScheduleLikeCpp {
 
     pub fn is_due_and_advance_like_cpp(&mut self, now_unix_secs: i64) -> bool {
         if now_unix_secs >= self.next_sweep_unix_secs {
-            self.next_sweep_unix_secs = now_unix_secs
-                .saturating_add(wow_map::CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP);
+            self.next_sweep_unix_secs =
+                now_unix_secs.saturating_add(wow_map::CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP);
             true
         } else {
             false
@@ -366,14 +365,16 @@ pub async fn hydrate_startup_custom_channels_like_cpp(
     };
     let inputs: Vec<wow_social::channel::HydratedCustomChannelInputLikeCpp> = rows
         .into_iter()
-        .map(|row| wow_social::channel::HydratedCustomChannelInputLikeCpp {
-            name: row.name,
-            team: row.team,
-            announce: row.announce,
-            ownership: row.ownership,
-            password: row.password,
-            banned_list: row.banned_list,
-        })
+        .map(
+            |row| wow_social::channel::HydratedCustomChannelInputLikeCpp {
+                name: row.name,
+                team: row.team,
+                announce: row.announce,
+                ownership: row.ownership,
+                password: row.password,
+                banned_list: row.banned_list,
+            },
+        )
         .collect();
     let outcome = channel_registry.hydrate_custom_channel_rows_like_cpp(
         realm_id,
@@ -523,7 +524,10 @@ pub async fn run_periodic_corpse_decay_across_maps_like_cpp(
 
     if let Some(port) = corpse_port {
         for owner_guid in owner_guids_to_delete {
-            match port.delete_corpse_like_cpp(owner_guid.counter() as u64).await {
+            match port
+                .delete_corpse_like_cpp(owner_guid.counter() as u64)
+                .await
+            {
                 CorpsePersistenceMutationOutcomeLikeCpp::Committed => {
                     summary.db_deletes_committed += 1;
                 }
@@ -635,15 +639,17 @@ pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
             weekly_reset_wday,
         ),
     ));
-    let corpse_schedule = Arc::new(Mutex::new(CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(
-        now_init,
-    )));
-    let channel_save_schedule = Arc::new(Mutex::new(ChannelSaveScheduleLikeCpp::init_for_now_like_cpp(
-        now_init,
-        channel_save
-            .as_ref()
-            .map_or(5, |cfg| cfg.save_interval_minutes),
-    )));
+    let corpse_schedule = Arc::new(Mutex::new(
+        CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(now_init),
+    ));
+    let channel_save_schedule = Arc::new(Mutex::new(
+        ChannelSaveScheduleLikeCpp::init_for_now_like_cpp(
+            now_init,
+            channel_save
+                .as_ref()
+                .map_or(5, |cfg| cfg.save_interval_minutes),
+        ),
+    ));
     let ops_init = wo::WorldOpsMaintenanceScheduleLikeCpp::new_at_like_cpp(now_init.max(0) as u64);
     let ops_sched = Arc::new(Mutex::new(ops_init));
     Box::new(move |now_unix_secs, online_guids| {
@@ -743,8 +749,7 @@ pub fn build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(
                 if persisted {
                     reg.reset_all_daily_withdrawals_like_cpp();
                     use wow_packet::ServerPacket;
-                    let reset_bytes =
-                        wow_packet::packets::guild::GuildMemberDailyReset.to_bytes();
+                    let reset_bytes = wow_packet::packets::guild::GuildMemberDailyReset.to_bytes();
                     for &guid in &online_guids {
                         if reg.guild_id_for_player(&guid).is_some() {
                             summary.packets_to_deliver.push((guid, reset_bytes.clone()));

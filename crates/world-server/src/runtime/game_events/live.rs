@@ -167,7 +167,9 @@ pub(crate) fn should_announce_game_event_like_cpp(
 }
 #[cfg(test)]
 pub(crate) fn game_event_announcement_lines_like_cpp(description: &str) -> Vec<String> {
-    let ctx = wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp();
+    let ctx =
+        wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp(
+        );
     wow_world::format_localized_event_message_lines_like_cpp(
         ctx.trinity_string_store.as_deref(),
         "enUS",
@@ -180,7 +182,9 @@ pub(crate) fn fanout_game_event_announcement_to_player_sessions_like_cpp(
     summary: &mut GameEventLiveUpdateSideEffectSummaryLikeCpp,
 ) {
     summary.announce_event_world_text_represented += 1;
-    let ctx = wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp();
+    let ctx =
+        wow_world_core::game_event_runtime_bridge::global_game_event_announcement_context_like_cpp(
+        );
     let default_lines = wow_world::format_localized_event_message_lines_like_cpp(
         ctx.trinity_string_store.as_deref(),
         "enUS",
@@ -755,11 +759,7 @@ pub(crate) fn game_event_run_smart_ai_scripts_like_cpp(
     let mut summary = GameEventLiveUpdateSideEffectSummaryLikeCpp::default();
     if let Some(catalogs) = wow_world::session::live_creature_text_catalogs_like_cpp() {
         let d = wow_world::session::dispatch_game_event_smart_ai_scripts_like_cpp(
-            manager,
-            event_id,
-            activate,
-            catalogs,
-            None,
+            manager, event_id, activate, catalogs, None,
         );
         summary.run_smart_ai_maps_visited += d.maps_visited;
         summary.run_smart_ai_creature_candidates += d.creature_candidates;
@@ -767,12 +767,16 @@ pub(crate) fn game_event_run_smart_ai_scripts_like_cpp(
         return summary;
     }
     manager.do_for_all_maps(|managed_map| {
-        let candidates = managed_map.map().game_event_smart_ai_script_candidates_like_cpp();
+        let candidates = managed_map
+            .map()
+            .game_event_smart_ai_script_candidates_like_cpp();
         summary.run_smart_ai_maps_visited += candidates.maps_visited;
         summary.run_smart_ai_creature_candidates += candidates.in_world_creature_candidates;
         summary.run_smart_ai_gameobject_candidates += candidates.in_world_gameobject_candidates;
-        summary.run_smart_ai_creature_ai_enabled_unrepresented += candidates.creature_ai_enabled_unrepresented;
-        summary.run_smart_ai_script_dispatch_unrepresented += candidates.script_dispatch_unrepresented;
+        summary.run_smart_ai_creature_ai_enabled_unrepresented +=
+            candidates.creature_ai_enabled_unrepresented;
+        summary.run_smart_ai_script_dispatch_unrepresented +=
+            candidates.script_dispatch_unrepresented;
     });
     summary
 }

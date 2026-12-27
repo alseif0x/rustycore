@@ -59,7 +59,10 @@ pub struct SmartTalkDbRowLikeCpp {
 /// and `creature_text_locale` (`CreatureTextMgr::LoadCreatureTextLocales`).
 pub async fn load_creature_text_rows_like_cpp(
     world_db: &WorldDatabase,
-) -> Result<(Vec<CreatureTextDbRowLikeCpp>, Vec<CreatureTextLocaleDbRowLikeCpp>)> {
+) -> Result<(
+    Vec<CreatureTextDbRowLikeCpp>,
+    Vec<CreatureTextLocaleDbRowLikeCpp>,
+)> {
     let stmt = world_db.prepare(WorldStatements::SEL_CREATURE_TEXT);
     let result = world_db.query(&stmt).await?;
     let rows = collect_rows_like_cpp(result, "creature_text", |row| {

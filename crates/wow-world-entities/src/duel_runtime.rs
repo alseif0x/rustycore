@@ -20,10 +20,10 @@ use wow_constants::PowerType;
 use wow_core::guid::HighGuid;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::{
-    AccessorObjectKind, AppliedAuraRef, GameObject, MapObjectRecord,
-    PLAYER_DATA_DUEL_ARBITER_BIT, PLAYER_DATA_DUEL_TEAM_BIT, PLAYER_DATA_PARENT_BIT,
-    PlayerDuelCompleteTypeLikeCpp, PlayerDuelInfoLikeCpp, PlayerDuelRuntimeLikeCpp,
-    PlayerDuelStateLikeCpp, SPELL_AURA_INTERRUPT_FLAG2_DUEL_END_LIKE_CPP,
+    AccessorObjectKind, AppliedAuraRef, GameObject, MapObjectRecord, PLAYER_DATA_DUEL_ARBITER_BIT,
+    PLAYER_DATA_DUEL_TEAM_BIT, PLAYER_DATA_PARENT_BIT, PlayerDuelCompleteTypeLikeCpp,
+    PlayerDuelInfoLikeCpp, PlayerDuelRuntimeLikeCpp, PlayerDuelStateLikeCpp,
+    SPELL_AURA_INTERRUPT_FLAG2_DUEL_END_LIKE_CPP,
 };
 use wow_map::ManagedMapInnerLikeCpp;
 use wow_packet::ServerPacket;
@@ -34,9 +34,7 @@ use wow_packet::packets::misc::{
 };
 use wow_packet::packets::spell::{SpellCastVisual, SpellGoPkt, SpellTargetData};
 use wow_packet::packets::update::{PlayerDataValuesDeltaUpdate, UpdateObject};
-use wow_world_core::session::{
-    CriteriaProgressModeLikeCpp, CriteriaTypeLikeCpp, SessionCore,
-};
+use wow_world_core::session::{CriteriaProgressModeLikeCpp, CriteriaTypeLikeCpp, SessionCore};
 
 use crate::charm_possess_runtime::{
     PendingControlPacketLikeCpp, deliver_charm_transition_packets_from_core_like_cpp,
@@ -197,7 +195,8 @@ pub fn controlling_player_guid_on_map_like_cpp(
         return map.get_typed_player(attacker_guid).map(|_| attacker_guid);
     }
     let unit = if attacker_guid.is_pet() {
-        map.get_typed_pet(attacker_guid).map(|p| p.creature().unit())
+        map.get_typed_pet(attacker_guid)
+            .map(|p| p.creature().unit())
     } else if attacker_guid.is_creature() {
         map.get_typed_creature(attacker_guid).map(|c| c.unit())
     } else {
@@ -400,15 +399,17 @@ pub fn begin_duel_countdown_from_core_like_cpp(
                     opponent: opp,
                     state: PlayerDuelStateLikeCpp::Countdown,
                 }));
-                let mut rt = p.duel_runtime_like_cpp().unwrap_or(PlayerDuelRuntimeLikeCpp {
-                    initiator: opponent_guid,
-                    start_time_secs,
-                    start_instant: None,
-                    out_of_bounds_time_secs: None,
-                    is_mounted: false,
-                    to_the_death: false,
-                    pending_melee_knockout: false,
-                });
+                let mut rt = p
+                    .duel_runtime_like_cpp()
+                    .unwrap_or(PlayerDuelRuntimeLikeCpp {
+                        initiator: opponent_guid,
+                        start_time_secs,
+                        start_instant: None,
+                        out_of_bounds_time_secs: None,
+                        is_mounted: false,
+                        to_the_death: false,
+                        pending_melee_knockout: false,
+                    });
                 rt.start_time_secs = start_time_secs;
                 p.set_duel_runtime_like_cpp(Some(rt));
             }
@@ -423,20 +424,24 @@ fn stop_player_and_pets_combat_on_map_like_cpp(
     player_guid: ObjectGuid,
     full_combat_stop: bool,
 ) {
-    let (pet_guid, controlled): (ObjectGuid, Vec<ObjectGuid>) = match map.get_typed_player_mut(player_guid) {
-        Some(player) => {
-            let unit = player.unit_mut();
-            let _ = unit.attack_stop_like_cpp();
-            if full_combat_stop {
-                unit.subsystems_mut().combat.end_all_combat();
-                unit.subsystems_mut().combat.clear_attackers();
-                unit.remove_unit_flags_like_cpp(wow_constants::UnitFlags::IN_COMBAT);
+    let (pet_guid, controlled): (ObjectGuid, Vec<ObjectGuid>) =
+        match map.get_typed_player_mut(player_guid) {
+            Some(player) => {
+                let unit = player.unit_mut();
+                let _ = unit.attack_stop_like_cpp();
+                if full_combat_stop {
+                    unit.subsystems_mut().combat.end_all_combat();
+                    unit.subsystems_mut().combat.clear_attackers();
+                    unit.remove_unit_flags_like_cpp(wow_constants::UnitFlags::IN_COMBAT);
+                }
+                let ctrl = &player.unit().subsystems().control;
+                (
+                    ctrl.pet_guid(),
+                    ctrl.controlled_guids.iter().copied().collect(),
+                )
             }
-            let ctrl = &player.unit().subsystems().control;
-            (ctrl.pet_guid(), ctrl.controlled_guids.iter().copied().collect())
-        }
-        None => return,
-    };
+            None => return,
+        };
     if !pet_guid.is_empty()
         && let Some(pet) = map.get_typed_pet_mut(pet_guid)
     {
@@ -479,7 +484,13 @@ fn strip_duel_auras_on_player_like_cpp(
                 && start_instant.is_none_or(|started| app.applied_at >= started);
             is_duel_end_flag || is_opponent_negative
         })
-        .map(|app| (app.slot, u32::try_from(app.spell_id).unwrap_or(0), app.caster_guid))
+        .map(|app| {
+            (
+                app.slot,
+                u32::try_from(app.spell_id).unwrap_or(0),
+                app.caster_guid,
+            )
+        })
         .collect();
 
     if to_remove.is_empty() {

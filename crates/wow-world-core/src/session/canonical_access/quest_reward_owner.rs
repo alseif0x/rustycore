@@ -977,7 +977,11 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
     pub fn rewarded_quest_count_like_cpp(&self) -> u64 {
         self.core
             .with_owned_player_like_cpp(|player| {
-                player.gameplay_state().quests.rewarded_quest_ids_like_cpp().len() as u64
+                player
+                    .gameplay_state()
+                    .quests
+                    .rewarded_quest_ids_like_cpp()
+                    .len() as u64
             })
             .unwrap_or(0)
     }
@@ -1013,8 +1017,7 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
         snapshot: &crate::session::ReputationCriteriaSnapshotLikeCpp,
     ) {
         crate::session::dispatch_reputation_criteria_snapshot_canonical_like_cpp(
-            self.core,
-            snapshot,
+            self.core, snapshot,
         );
     }
 }

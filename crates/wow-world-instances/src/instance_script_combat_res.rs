@@ -108,7 +108,11 @@ mod tests {
         );
 
         // Mark boss 0 InProgress -> first call consumes 1 -> 0, second returns NoCharges.
-        if let Some(s) = INSTANCE_SCRIPT_REGISTRY.lock().unwrap().get_mut(&(map_id, instance_id)) {
+        if let Some(s) = INSTANCE_SCRIPT_REGISTRY
+            .lock()
+            .unwrap()
+            .get_mut(&(map_id, instance_id))
+        {
             s.bosses[0].state = EncounterStateLikeCpp::InProgress;
         }
         assert_eq!(
@@ -125,16 +129,25 @@ mod tests {
             instance_script_try_use_combat_resurrection_like_cpp(map_id, instance_id),
             CombatResurrectionUseOutcomeLikeCpp::NoCharges
         );
-        assert!(instance_script_is_combat_resurrection_exhausted_like_cpp(map_id, instance_id));
-        assert!(wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+        assert!(instance_script_is_combat_resurrection_exhausted_like_cpp(
             map_id,
             instance_id
         ));
-        assert!(!instance_script_is_combat_resurrection_exhausted_like_cpp(map_id, 0));
+        assert!(
+            wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+                map_id,
+                instance_id
+            )
+        );
+        assert!(!instance_script_is_combat_resurrection_exhausted_like_cpp(
+            map_id, 0
+        ));
         instance_script_clear_like_cpp(map_id, instance_id);
-        assert!(!wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
-            map_id,
-            instance_id
-        ));
+        assert!(
+            !wow_world_core::combat_res_probe::is_combat_resurrection_exhausted_like_cpp(
+                map_id,
+                instance_id
+            )
+        );
     }
 }

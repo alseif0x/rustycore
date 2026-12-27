@@ -7,74 +7,7 @@
 use super::ObjectGuid;
 use super::WorldSession;
 pub(in crate::session) use wow_world_core::session::PlayerIdentityBootstrapLikeCpp;
-
-#[derive(Debug, Clone)]
-pub(crate) struct SessionPlayerController {
-    pub(in crate::session) guid: ObjectGuid,
-    pub(in crate::session) name: String,
-    pub(in crate::session) position: wow_core::Position,
-    pub(in crate::session) map_id: u16,
-    pub(in crate::session) race: u8,
-    pub(in crate::session) class: u8,
-    pub(in crate::session) level: u8,
-    pub(in crate::session) gender: u8,
-}
-
-impl SessionPlayerController {
-    pub(crate) fn new(
-        guid: ObjectGuid,
-        name: String,
-        position: wow_core::Position,
-        map_id: u16,
-        race: u8,
-        class: u8,
-        level: u8,
-        gender: u8,
-    ) -> Self {
-        Self {
-            guid,
-            name,
-            position,
-            map_id,
-            race,
-            class,
-            level,
-            gender,
-        }
-    }
-
-    pub(crate) fn guid(&self) -> ObjectGuid {
-        self.guid
-    }
-
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn position(&self) -> wow_core::Position {
-        self.position
-    }
-
-    pub(crate) fn map_id(&self) -> u16 {
-        self.map_id
-    }
-
-    pub(crate) fn race(&self) -> u8 {
-        self.race
-    }
-
-    pub(crate) fn class(&self) -> u8 {
-        self.class
-    }
-
-    pub(crate) fn level(&self) -> u8 {
-        self.level
-    }
-
-    pub(crate) fn gender(&self) -> u8 {
-        self.gender
-    }
-}
+pub(crate) use wow_world_core::session::SessionPlayerController;
 
 impl WorldSession {
     /// Set the logged-in player GUID.

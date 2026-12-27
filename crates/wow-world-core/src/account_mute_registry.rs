@@ -21,8 +21,8 @@ use wow_persistence::AccountModerationPersistencePortLikeCpp;
 
 use crate::session::state::SessionCore;
 
-fn global_account_moderation_port_slot(
-) -> &'static RwLock<Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>> {
+fn global_account_moderation_port_slot()
+-> &'static RwLock<Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>> {
     static PORT: OnceLock<RwLock<Option<Arc<dyn AccountModerationPersistencePortLikeCpp>>>> =
         OnceLock::new();
     PORT.get_or_init(|| RwLock::new(None))
@@ -40,8 +40,8 @@ pub fn install_global_account_moderation_port_like_cpp(
 
 /// Read the process-wide `AccountModerationPersistencePortLikeCpp`, if installed.
 #[must_use]
-pub fn global_account_moderation_port_like_cpp(
-) -> Option<Arc<dyn AccountModerationPersistencePortLikeCpp>> {
+pub fn global_account_moderation_port_like_cpp()
+-> Option<Arc<dyn AccountModerationPersistencePortLikeCpp>> {
     global_account_moderation_port_slot()
         .read()
         .ok()
@@ -91,7 +91,8 @@ pub fn extend_live_account_mute_if_present_like_cpp(account_id: u32, mute_until_
 /// `AccountMuteRegistry` override when registered, falling back to session-local state.
 #[must_use]
 pub fn effective_mute_time_from_core_like_cpp(core: &SessionCore) -> i64 {
-    live_account_mute_time_like_cpp(core.account_id).unwrap_or(core.account_state.mute_time_like_cpp)
+    live_account_mute_time_like_cpp(core.account_id)
+        .unwrap_or(core.account_state.mute_time_like_cpp)
 }
 
 /// Apply a chat flood-throttle mute expiration, updating both session-local state and any
@@ -159,9 +160,7 @@ pub fn canonical_player_ignores_across_maps_like_cpp(
     };
     let mut ignores = false;
     manager.do_for_all_maps(|managed| {
-        if !ignores
-            && let Some(player) = managed.map().get_typed_player(viewer_guid)
-        {
+        if !ignores && let Some(player) = managed.map().get_typed_player(viewer_guid) {
             ignores = player
                 .gameplay_state()
                 .has_ignore_like_cpp(sender_guid, sender_account_guid);
@@ -231,11 +230,8 @@ pub fn canonical_player_ignore_snapshots_across_maps_like_cpp(
                 && let Some(player) = managed.map().get_typed_player(guid)
             {
                 let gs = player.gameplay_state();
-                let mut ignored_guids: HashSet<ObjectGuid> = gs
-                    .social_ignored_entries_like_cpp
-                    .keys()
-                    .copied()
-                    .collect();
+                let mut ignored_guids: HashSet<ObjectGuid> =
+                    gs.social_ignored_entries_like_cpp.keys().copied().collect();
                 ignored_guids.extend(gs.social.ignore_guids.iter().copied());
                 let ignored_accounts: HashSet<ObjectGuid> = gs
                     .social_ignored_accounts_like_cpp

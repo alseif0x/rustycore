@@ -24,11 +24,11 @@ use wow_data::spell::aura_types::{
 };
 use wow_data::{
     DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, MapEntry, MapStore, SpellCastTimesStore,
-    SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore,
-    SpellCategoryEntry, SpellCategoryStore, SpellClassOptionsEntry, SpellClassOptionsStore,
-    SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
-    SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
-    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
+    SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore, SpellCategoryEntry,
+    SpellCategoryStore, SpellClassOptionsEntry, SpellClassOptionsStore, SpellCooldownsEntry,
+    SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellEffectInfo, SpellInfo,
+    SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
+    SpellPowerStore, SpellShapeshiftStore,
 };
 use wow_entities::{AuraApplicationLikeCpp, Creature, MapObjectRecord, Player, SpellCastMetadata};
 use wow_map::{MapKey, MapManager};
@@ -537,9 +537,16 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
-        player.unit_mut().world_mut().relocate(Position::new(10.0, 10.0, 0.0, 0.0));
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
         player.unit_mut().world_mut().object_mut().add_to_world();
         player.unit_mut().set_death_state(DeathState::Alive);
         player.unit_mut().set_max_health(5_000);
@@ -560,7 +567,9 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
             let mut c = Creature::new(false);
             c.unit_mut().world_mut().object_mut().create(guid);
             c.unit_mut().world_mut().set_map(0, 0).unwrap();
-            c.unit_mut().world_mut().relocate(Position::new(12.0, 10.0, 0.0, 0.0));
+            c.unit_mut()
+                .world_mut()
+                .relocate(Position::new(12.0, 10.0, 0.0, 0.0));
             c.unit_mut().world_mut().object_mut().add_to_world();
             c.unit_mut().set_death_state(DeathState::Alive);
             c.unit_mut().set_level(80);
@@ -587,7 +596,11 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
         let mut c3 = spawn_dummy(target_ability_308, 5_000, 10_000);
         let c3_auras = &mut c3.unit_mut().subsystems_mut().auras;
         c3_auras.insert_runtime_application_like_cpp(runtime_aura(0, AURA_308 as i32, player_guid));
-        c3_auras.insert_runtime_application_like_cpp(runtime_aura(1, AURA_308 as i32, other_caster));
+        c3_auras.insert_runtime_application_like_cpp(runtime_aura(
+            1,
+            AURA_308 as i32,
+            other_caster,
+        ));
         map.map_mut()
             .insert_map_object_record(MapObjectRecord::new_creature(c3).unwrap())
             .unwrap();
@@ -664,7 +677,10 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
             .unwrap()
             .current_hp()
     };
-    assert_eq!(hp3_after_a, 4_800, "SPELL_A matches 308 -> guaranteed 200 crit");
+    assert_eq!(
+        hp3_after_a, 4_800,
+        "SPELL_A matches 308 -> guaranteed 200 crit"
+    );
 
     SpellEffectHostLikeCpp::apply_damage_from_caster_like_cpp(
         &mut session,
@@ -685,7 +701,9 @@ async fn live_creature_damage_applies_crit_vs_target_health_183_and_ability_crit
         (
             map.get_typed_creature(target_high_hp).unwrap().current_hp(),
             map.get_typed_creature(target_low_hp).unwrap().current_hp(),
-            map.get_typed_creature(target_ability_308).unwrap().current_hp(),
+            map.get_typed_creature(target_ability_308)
+                .unwrap()
+                .current_hp(),
         )
     };
     assert_eq!(hp1, 8_800, "target >= 80% HP must crit via caster 183");

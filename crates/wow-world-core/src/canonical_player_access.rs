@@ -474,7 +474,10 @@ pub(crate) fn canonical_player_inspect_achievements_like_cpp(
             Some(EarnedAchievement {
                 id: row.achievement_id,
                 owner,
-                packed_date: pack_session_wow_time(row.completed_at? as i64, timezone_offset_minutes),
+                packed_date: pack_session_wow_time(
+                    row.completed_at? as i64,
+                    timezone_offset_minutes,
+                ),
                 realm: virtual_realm_address,
             })
         })
@@ -487,7 +490,10 @@ pub(crate) fn canonical_player_inspect_achievements_like_cpp(
                 id: row.criteria_id,
                 player: owner,
                 quantity: row.counter,
-                packed_date: pack_session_wow_time(row.completed_at? as i64, timezone_offset_minutes),
+                packed_date: pack_session_wow_time(
+                    row.completed_at? as i64,
+                    timezone_offset_minutes,
+                ),
             })
         })
         .collect();

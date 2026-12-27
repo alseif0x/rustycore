@@ -12,8 +12,9 @@ use wow_world_core::runtime_plan::{RecipientRule, RuntimeEvent, RuntimePlan};
 use crate::creature_aggro_contracts::CreatureSpellTargetHitResultLikeCpp;
 pub use crate::creature_spell_hit::{
     CreatureSpellHitInputLikeCpp, CreatureSpellHitProfileLikeCpp,
-    creature_melee_spell_miss_threshold_3_3_5_like_cpp, evaluate_creature_spell_hit_profile_like_cpp,
-    represented_creature_spell_hit_profile_like_cpp, resolve_creature_spell_hit_profile_like_cpp,
+    creature_melee_spell_miss_threshold_3_3_5_like_cpp,
+    evaluate_creature_spell_hit_profile_like_cpp, represented_creature_spell_hit_profile_like_cpp,
+    resolve_creature_spell_hit_profile_like_cpp,
 };
 use crate::creature_spell_planning::CreatureSpellCastPlanLikeCpp;
 use crate::creature_spell_planning::creature_ai_spell_has_unrepresented_nonzero_power_cost_like_cpp;

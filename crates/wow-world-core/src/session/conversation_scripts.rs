@@ -57,7 +57,8 @@ static GLOBAL_CONVERSATION_SCRIPT_REGISTRY: LazyLock<ConversationScriptRegistryL
 
 /// Access the process-wide [`ConversationScriptRegistryLikeCpp`].
 #[must_use]
-pub fn global_conversation_script_registry_like_cpp() -> &'static ConversationScriptRegistryLikeCpp {
+pub fn global_conversation_script_registry_like_cpp() -> &'static ConversationScriptRegistryLikeCpp
+{
     &GLOBAL_CONVERSATION_SCRIPT_REGISTRY
 }
 
@@ -80,7 +81,9 @@ impl ConversationScriptRegistryLikeCpp {
     }
 
     #[must_use]
-    pub fn conversation_store_like_cpp(&self) -> Option<Arc<wow_data::ConversationDataStoreLikeCpp>> {
+    pub fn conversation_store_like_cpp(
+        &self,
+    ) -> Option<Arc<wow_data::ConversationDataStoreLikeCpp>> {
         self.conversation_store.read().ok().and_then(|g| g.clone())
     }
 
@@ -137,7 +140,10 @@ mod tests {
         reg.register_handler_like_cpp(
             "conv_test_script",
             Arc::new(move |ev| {
-                seen_c.lock().unwrap().push((ev.kind, ev.conversation_id, ev.line_id));
+                seen_c
+                    .lock()
+                    .unwrap()
+                    .push((ev.kind, ev.conversation_id, ev.line_id));
             }),
         );
         let guid = ObjectGuid::create_player(1, 500);
@@ -175,7 +181,11 @@ mod tests {
             *seen.lock().unwrap(),
             vec![
                 (ConversationScriptEventKindLikeCpp::Create, 901, None),
-                (ConversationScriptEventKindLikeCpp::LineStarted, 901, Some(77)),
+                (
+                    ConversationScriptEventKindLikeCpp::LineStarted,
+                    901,
+                    Some(77)
+                ),
             ]
         );
         reg.unregister_handler_like_cpp("conv_test_script");

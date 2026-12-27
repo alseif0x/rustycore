@@ -136,7 +136,11 @@ pub(super) fn apply_remove_aura_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .filter(|r| r.spell_id == target_spell_id as u32)
                 .collect();
             for aura_ref in to_remove {
-                creature.unit_mut().subsystems_mut().auras.unapply_aura(aura_ref, 1);
+                creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .auras
+                    .unapply_aura(aura_ref, 1);
             }
         });
 }

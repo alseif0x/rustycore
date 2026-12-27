@@ -138,13 +138,14 @@ async fn load_rows(db: &HotfixDatabase) -> Result<ConditionPresenceRows> {
                         value[i] =
                             <i32 as FieldNumberLikeCpp>::cast_like_cpp(&cols[18 + i]).unwrap_or(0);
                     }
-                    rows.unit_condition_rows.push(UnitConditionHotfixRowLikeCpp {
-                        id,
-                        flags,
-                        variable,
-                        op,
-                        value,
-                    });
+                    rows.unit_condition_rows
+                        .push(UnitConditionHotfixRowLikeCpp {
+                            id,
+                            flags,
+                            variable,
+                            op,
+                            value,
+                        });
                 }
                 if !result.next_row() {
                     break;

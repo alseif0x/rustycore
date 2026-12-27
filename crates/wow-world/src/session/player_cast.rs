@@ -157,7 +157,12 @@ impl Runtime for WorldSession {
                 let pres = self.catalogs.condition_presence.as_deref();
                 let sp = self.catalogs.spell_store().map(AsRef::as_ref);
                 if row.caster_unit_condition_id != 0
-                    && !wow_world_spell::eval_player_caster_unit_condition_like_cpp(&self.core, row.caster_unit_condition_id, pres, sp)?
+                    && !wow_world_spell::eval_player_caster_unit_condition_like_cpp(
+                        &self.core,
+                        row.caster_unit_condition_id,
+                        pres,
+                        sp,
+                    )?
                 {
                     continue;
                 }

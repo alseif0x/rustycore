@@ -158,10 +158,17 @@ mod tests {
         assert!((lvl80 - 3.2).abs() < 0.001);
 
         // Clamped to 40.0% ceiling when attacker far out-skills victim.
-        assert_eq!(compute_creature_rear_daze_chance_like_cpp(5000, 5, 80), 40.0);
+        assert_eq!(
+            compute_creature_rear_daze_chance_like_cpp(5000, 5, 80),
+            40.0
+        );
 
         // Facing +X (orientation 0): attacker at +X is in front, attacker at -X is behind.
-        assert!(victim_faces_attacker_in_pi_arc_like_cpp(0.0, 0.0, 0.0, 5.0, 0.0));
-        assert!(!victim_faces_attacker_in_pi_arc_like_cpp(0.0, 0.0, 0.0, -5.0, 0.0));
+        assert!(victim_faces_attacker_in_pi_arc_like_cpp(
+            0.0, 0.0, 0.0, 5.0, 0.0
+        ));
+        assert!(!victim_faces_attacker_in_pi_arc_like_cpp(
+            0.0, 0.0, 0.0, -5.0, 0.0
+        ));
     }
 }

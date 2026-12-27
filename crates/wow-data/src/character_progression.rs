@@ -433,8 +433,7 @@ impl ChrRacesStore {
             let unchanged = current
                 .iter()
                 .any(|&(cur_opt, cur_choice)| cur_opt == option_id && cur_choice == choice_id);
-            if !unchanged
-                && let Some(&modifier) = self.barber_option_cost_modifiers.get(&option_id)
+            if !unchanged && let Some(&modifier) = self.barber_option_cost_modifiers.get(&option_id)
             {
                 let delta = (base_cost * modifier) as i64;
                 cost = cost.saturating_add(delta);

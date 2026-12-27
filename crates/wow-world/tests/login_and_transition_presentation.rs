@@ -24,9 +24,8 @@ use wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
 use wow_data::spell::{SpellEffectInfo, SpellInfo};
 use wow_data::trait_tree::TraitNodeEntryStore;
 use wow_data::{
-    CinematicSequencesEntry, CinematicSequencesStore, DifficultyStore, HotfixBlobCache,
-    HotfixId, HotfixRecord, HotfixRecordStatus, MapEntry, MapStore, SpellStore,
-    hotfix_locale_mask,
+    CinematicSequencesEntry, CinematicSequencesStore, DifficultyStore, HotfixBlobCache, HotfixId,
+    HotfixRecord, HotfixRecordStatus, MapEntry, MapStore, SpellStore, hotfix_locale_mask,
 };
 use wow_entities::{
     AuraApplicationLikeCpp, INVENTORY_SLOT_BAG_0, Item, ItemCreateInfo, MapObjectRecord, Player,
@@ -34,9 +33,7 @@ use wow_entities::{
 };
 use wow_map::MapManager;
 use wow_packet::WorldPacket;
-use wow_packet::packets::misc::{
-    HotfixRequest, WEATHER_STATE_FINE, WEATHER_STATE_HEAVY_RAIN,
-};
+use wow_packet::packets::misc::{HotfixRequest, WEATHER_STATE_FINE, WEATHER_STATE_HEAVY_RAIN};
 use wow_world::session::registry::build_dispatch_table;
 use wow_world::session::{WorldSession, install_cinematic_sequences_store};
 use wow_world_character::handle_world_port_response_with_catalogs_like_cpp;
@@ -118,7 +115,11 @@ fn zone_weather_sends_packet_respects_dynamic_info_and_force_weather_aura() {
             .set_zone_weather_like_cpp(14, WEATHER_STATE_FINE, 0.0);
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player
             .unit_mut()
@@ -269,7 +270,11 @@ fn transport_passenger_reseats_on_canonical_map_before_movement() {
             .unwrap();
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player
             .unit_mut()
@@ -324,7 +329,11 @@ async fn worldport_ack_replays_before_add_packets_and_resends_live_inventory_ite
         let src_map = mgr.create_world_map(571, 0);
 
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(571, 0).unwrap();
         player
             .unit_mut()
@@ -450,9 +459,7 @@ async fn worldport_ack_replays_before_add_packets_and_resends_live_inventory_ite
 
     let create_pkt = &pkts[update_obj_pos];
     assert!(
-        create_pkt
-            .windows(4)
-            .any(|w| w == 19019_i32.to_le_bytes()),
+        create_pkt.windows(4).any(|w| w == 19019_i32.to_le_bytes()),
         "SendInitSelf on far teleport must include live physical ItemCreateData blocks"
     );
 }

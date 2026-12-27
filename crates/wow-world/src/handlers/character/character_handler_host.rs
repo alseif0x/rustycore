@@ -80,11 +80,21 @@ impl CharacterHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession
         (&c.id_generators.player, &c.id_generators.item)
     }
 
-    fn session_player_loading_like_cpp(&self) -> Option<ObjectGuid> { self.lifecycle.player_loading() }
-    fn set_player_loading_like_cpp(&mut self, guid: Option<ObjectGuid>) { self.set_player_loading(guid); }
-    fn claim_character_login_like_cpp(&mut self, guid: ObjectGuid) -> bool { self.lifecycle.try_claim_character_login_like_cpp(guid) }
-    fn release_character_login_claim_like_cpp(&mut self) { self.lifecycle.release_character_login_claim_like_cpp(); }
-    fn send_connect_to_instance_like_cpp(&mut self, serial: ConnectToSerial) { self.send_connect_to(serial); }
+    fn session_player_loading_like_cpp(&self) -> Option<ObjectGuid> {
+        self.lifecycle.player_loading()
+    }
+    fn set_player_loading_like_cpp(&mut self, guid: Option<ObjectGuid>) {
+        self.set_player_loading(guid);
+    }
+    fn claim_character_login_like_cpp(&mut self, guid: ObjectGuid) -> bool {
+        self.lifecycle.try_claim_character_login_like_cpp(guid)
+    }
+    fn release_character_login_claim_like_cpp(&mut self) {
+        self.lifecycle.release_character_login_claim_like_cpp();
+    }
+    fn send_connect_to_instance_like_cpp(&mut self, serial: ConnectToSerial) {
+        self.send_connect_to(serial);
+    }
 
     fn drop_pending_session_manager_entry_like_cpp(&mut self) {
         if let Some(mgr) = self.session_mgr() {

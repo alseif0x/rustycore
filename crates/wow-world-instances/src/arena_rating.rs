@@ -236,7 +236,8 @@ impl ArenaTeamRecordLikeCpp {
         mmr_change: i32,
     ) -> Option<i32> {
         let member = self.members.iter_mut().find(|m| m.guid == member_guid)?;
-        let personal_mod = arena_rating_mod_like_cpp(u32::from(member.personal_rating), against_mmr, true);
+        let personal_mod =
+            arena_rating_mod_like_cpp(u32::from(member.personal_rating), against_mmr, true);
         member.modify_personal_rating_like_cpp(personal_mod);
         member.modify_matchmaker_rating_like_cpp(mmr_change);
         member.week_games = member.week_games.saturating_add(1);
@@ -338,7 +339,10 @@ mod tests {
         assert!(loss.rating_change < 0);
         assert_eq!(team.week_games, 2);
         assert_eq!(team.week_wins, 1);
-        assert!(team.member_lost_like_cpp(p2, 1500, loss.mmr_change).is_some());
+        assert!(
+            team.member_lost_like_cpp(p2, 1500, loss.mmr_change)
+                .is_some()
+        );
 
         // Weekly reset clears week_* while preserving season_* and ratings.
         assert!(team.finish_week_like_cpp());

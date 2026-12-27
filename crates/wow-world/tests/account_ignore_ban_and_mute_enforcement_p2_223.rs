@@ -30,9 +30,7 @@ use wow_persistence::{
     SocialContactLoadRowLikeCpp, SocialPartyInviteLookupOutcomeLikeCpp,
     SocialPersistencePortLikeCpp, SocialRelationshipKindLikeCpp, SocialRelationshipStateLikeCpp,
 };
-use wow_social::calendar::{
-    CALENDAR_ERROR_IGNORING_YOU_S_LIKE_CPP, CalendarRegistryLikeCpp,
-};
+use wow_social::calendar::{CALENDAR_ERROR_IGNORING_YOU_S_LIKE_CPP, CalendarRegistryLikeCpp};
 use wow_social::channel::{ChannelRegistry, chat_notify};
 use wow_social::group::{GroupRegistry, PendingInvites};
 use wow_social::guild::{GuildCommandError, GuildMemberSeed, GuildRegistry};
@@ -114,7 +112,12 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         normalized_name: String,
         _kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, SocialAddCandidateLoadOutcomeLikeCpp> {
-        let found = self.candidates.lock().unwrap().get(&normalized_name).cloned();
+        let found = self
+            .candidates
+            .lock()
+            .unwrap()
+            .get(&normalized_name)
+            .cloned();
         Box::pin(async move {
             match found {
                 Some(c) => SocialAddCandidateLoadOutcomeLikeCpp::Found(c),
@@ -129,7 +132,11 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         target_guid: i64,
         kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, SocialRelationshipStateLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let rels = self.relations.lock().unwrap();
         let already = rels
             .get(&(player_guid, target_guid))
@@ -171,9 +178,15 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         kind: SocialRelationshipKindLikeCpp,
         note: String,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let mut rels = self.relations.lock().unwrap();
-        let entry = rels.entry((player_guid, target_guid)).or_insert((0, String::new()));
+        let entry = rels
+            .entry((player_guid, target_guid))
+            .or_insert((0, String::new()));
         entry.0 |= bit;
         if kind == SocialRelationshipKindLikeCpp::Friend {
             entry.1 = note;
@@ -187,7 +200,11 @@ impl SocialPersistencePortLikeCpp for InMemorySocialPort {
         target_guid: i64,
         kind: SocialRelationshipKindLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, PersistenceOutcomeLikeCpp> {
-        let bit = if kind == SocialRelationshipKindLikeCpp::Friend { 1 } else { 2 };
+        let bit = if kind == SocialRelationshipKindLikeCpp::Friend {
+            1
+        } else {
+            2
+        };
         let mut rels = self.relations.lock().unwrap();
         if let Some((f, _)) = rels.get_mut(&(player_guid, target_guid)) {
             *f &= !bit;
@@ -244,14 +261,19 @@ fn spawn_player(
         u.set_health(5_000);
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(1519);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(1519);
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
         if g.find_map(u32::from(map_id), 0).is_none() {
             g.create_world_map(u32::from(map_id), 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(u32::from(map_id), 0), pos)
             .unwrap();
         h
@@ -309,7 +331,7 @@ fn spawn_player(
     if let Some(port) = social_port {
         CharacterLoginHostLikeCpp::lifecycle_mut(&mut session)
             .set_social_persistence_port_like_cpp(
-                Arc::clone(port) as Arc<dyn SocialPersistencePortLikeCpp>,
+                Arc::clone(port) as Arc<dyn SocialPersistencePortLikeCpp>
             );
     }
     session.set_state(SessionState::LoggedIn);
@@ -370,7 +392,10 @@ fn drain_all(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
     let mut out = Vec::new();
     while let Ok(bytes) = rx.try_recv() {
         if bytes.len() >= 2 {
-            out.push((u16::from_le_bytes([bytes[0], bytes[1]]), bytes[2..].to_vec()));
+            out.push((
+                u16::from_le_bytes([bytes[0], bytes[1]]),
+                bytes[2..].to_vec(),
+            ));
         }
     }
     out
@@ -555,7 +580,12 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
 
     // 1. Initially unmuted: Say echoes SMSG_CHAT.
     assert!(SessionHubHostLikeCpp::core(&sess).can_speak_like_cpp());
-    dispatch(&mut sess, ClientOpcodes::ChatMessageSay, chat_say_packet("hello")).await;
+    dispatch(
+        &mut sess,
+        ClientOpcodes::ChatMessageSay,
+        chat_say_packet("hello"),
+    )
+    .await;
     let pkts = drain_all(&rx_inst);
     assert!(
         pkts.iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16),
@@ -567,10 +597,17 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
     sess.set_mute_time_like_cpp(future_mute);
     set_live_account_mute_time_like_cpp(account_id, future_mute);
     assert!(!SessionHubHostLikeCpp::core(&sess).can_speak_like_cpp());
-    assert!(SessionHubHostLikeCpp::core(&sess)
-        .mute_time_remaining_secs_like_cpp()
-        .is_some());
-    dispatch(&mut sess, ClientOpcodes::ChatMessageSay, chat_say_packet("blocked")).await;
+    assert!(
+        SessionHubHostLikeCpp::core(&sess)
+            .mute_time_remaining_secs_like_cpp()
+            .is_some()
+    );
+    dispatch(
+        &mut sess,
+        ClientOpcodes::ChatMessageSay,
+        chat_say_packet("blocked"),
+    )
+    .await;
     let pkts = drain_all(&rx_inst);
     assert!(
         pkts.iter()
@@ -585,7 +622,12 @@ async fn live_account_mute_registry_enforces_immediate_mute_and_unmute_on_online
     // 3. Live .unmute clears registry to 0: overrides stale session-local mute_time_like_cpp immediately!
     set_live_account_mute_time_like_cpp(account_id, 0);
     assert!(SessionHubHostLikeCpp::core(&sess).can_speak_like_cpp());
-    dispatch(&mut sess, ClientOpcodes::ChatMessageSay, chat_say_packet("unmuted")).await;
+    dispatch(
+        &mut sess,
+        ClientOpcodes::ChatMessageSay,
+        chat_say_packet("unmuted"),
+    )
+    .await;
     let pkts = drain_all(&rx_inst);
     assert!(
         pkts.iter().any(|(op, _)| *op == ServerOpcodes::Chat as u16),
@@ -703,7 +745,12 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     );
 
     // 2. AddIgnore on BobAlt (alt on already-ignored bob_acct) returns FriendsResult::IgnoreAlready!
-    dispatch(&mut alice, ClientOpcodes::AddIgnore, add_ignore_packet("Bobalt")).await;
+    dispatch(
+        &mut alice,
+        ClientOpcodes::AddIgnore,
+        add_ignore_packet("Bobalt"),
+    )
+    .await;
     let realm_pkts = drain_all(&alice_realm);
     let friend_status = realm_pkts
         .iter()
@@ -734,7 +781,12 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     let _ = guilds.invite_member(bob_alt_guid, charlie_guid, "Charlie", true, 1_750_000_000);
     let _ = guilds.accept_invite(member_seed(charlie_guid, charlie_acct, "Charlie"));
     let _ = guilds.assign_member_rank(bob_alt_guid, charlie_guid, 1, 1_750_000_000);
-    dispatch(&mut bob_alt, ClientOpcodes::GuildInviteByName, guild_invite_packet("Alice")).await;
+    dispatch(
+        &mut bob_alt,
+        ClientOpcodes::GuildInviteByName,
+        guild_invite_packet("Alice"),
+    )
+    .await;
     let bob_realm_pkts = drain_all(&bob_realm);
     let cmd_res = bob_realm_pkts
         .iter()
@@ -774,13 +826,39 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
         .into_iter()
         .filter(|(op, _)| *op == ServerOpcodes::Chat as u16)
         .count();
-    assert_eq!(charlie_chats, 2, "Charlie should receive both guild & officer chat");
-    assert_eq!(alice_chats, 0, "Alice ignoring BobAlt's account must not receive guild/officer chat");
+    assert_eq!(
+        charlie_chats, 2,
+        "Charlie should receive both guild & officer chat"
+    );
+    assert_eq!(
+        alice_chats, 0,
+        "Alice ignoring BobAlt's account must not receive guild/officer chat"
+    );
     let _ = drain_all(&bob_inst);
 
     // 5. Channel Invite (Channel.cpp:826) & Channel Say (Channel.cpp:992):
-    let _ = channels.join_channel_like_cpp(1, 1, 0, 0, "GlobalTest", "", bob_alt_guid, "Bobalt".into(), 0);
-    let _ = channels.join_channel_like_cpp(1, 1, 0, 0, "GlobalTest", "", charlie_guid, "Charlie".into(), 0);
+    let _ = channels.join_channel_like_cpp(
+        1,
+        1,
+        0,
+        0,
+        "GlobalTest",
+        "",
+        bob_alt_guid,
+        "Bobalt".into(),
+        0,
+    );
+    let _ = channels.join_channel_like_cpp(
+        1,
+        1,
+        0,
+        0,
+        "GlobalTest",
+        "",
+        charlie_guid,
+        "Charlie".into(),
+        0,
+    );
     dispatch(
         &mut bob_alt,
         ClientOpcodes::ChatChannelInvite,
@@ -798,7 +876,8 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
             .any(|(op, _)| *op == ServerOpcodes::ChannelNotify as u16),
         "ignoring Alice must not receive ChannelNotify::INVITE"
     );
-    let _ = channels.join_channel_like_cpp(1, 1, 0, 0, "GlobalTest", "", alice_guid, "Alice".into(), 0);
+    let _ =
+        channels.join_channel_like_cpp(1, 1, 0, 0, "GlobalTest", "", alice_guid, "Alice".into(), 0);
     dispatch(
         &mut bob_alt,
         ClientOpcodes::ChatMessageChannel,
@@ -819,13 +898,20 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     );
 
     // 6. Party Invite fast-path (GroupHandler.cpp:102): BobAlt has NO DB port, still gets IGNORING_YOU!
-    dispatch(&mut bob_alt, ClientOpcodes::PartyInvite, party_invite_packet("Alice")).await;
+    dispatch(
+        &mut bob_alt,
+        ClientOpcodes::PartyInvite,
+        party_invite_packet("Alice"),
+    )
+    .await;
     let party_res = drain_all(&bob_realm)
         .into_iter()
         .find(|(op, _)| *op == ServerOpcodes::PartyCommandResult as u16)
         .expect("expected SMSG_PARTY_COMMAND_RESULT");
     let mut reader = WorldPacket::from_bytes(&{
-        let mut v = (ServerOpcodes::PartyCommandResult as u16).to_le_bytes().to_vec();
+        let mut v = (ServerOpcodes::PartyCommandResult as u16)
+            .to_le_bytes()
+            .to_vec();
         v.extend_from_slice(&party_res.1);
         v
     });
@@ -873,14 +959,21 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     //    no SMSG_DUEL_REQUESTED emitted because Alice ignores BobAlt's account!
     {
         let mut g = canonical.lock().unwrap();
-        let h = SessionHubHostLikeCpp::core(&alice).player_handle_like_cpp.unwrap();
+        let h = SessionHubHostLikeCpp::core(&alice)
+            .player_handle_like_cpp
+            .unwrap();
         let _ = g.detach_player_like_cpp(h);
         g.attach_player_like_cpp(h, MapKey::new(0, 0), Position::new(11.0, 10.0, 0.0, 0.0))
             .unwrap();
     }
     let _ = drain_all(&bob_inst);
     let _ = drain_all(&alice_inst);
-    dispatch(&mut bob_alt, ClientOpcodes::CanDuel, can_duel_packet(alice_guid)).await;
+    dispatch(
+        &mut bob_alt,
+        ClientOpcodes::CanDuel,
+        can_duel_packet(alice_guid),
+    )
+    .await;
     assert!(
         !drain_all(&alice_inst)
             .iter()
@@ -933,9 +1026,30 @@ async fn account_level_ignore_hydrates_syncs_and_enforces_all_cpp_social_and_lfg
     lfg.sync_social_ignore_snapshots_like_cpp(snaps);
 
     let now = 1_750_000_000;
-    let _ = lfg.join_lfg(alice_guid, None, &[], LFG_ROLE_TANK_LIKE_CPP, vec![262], now);
-    let _ = lfg.join_lfg(healer_guid, None, &[], LFG_ROLE_HEALER_LIKE_CPP, vec![262], now);
-    let _ = lfg.join_lfg(bob_alt_guid, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![262], now);
+    let _ = lfg.join_lfg(
+        alice_guid,
+        None,
+        &[],
+        LFG_ROLE_TANK_LIKE_CPP,
+        vec![262],
+        now,
+    );
+    let _ = lfg.join_lfg(
+        healer_guid,
+        None,
+        &[],
+        LFG_ROLE_HEALER_LIKE_CPP,
+        vec![262],
+        now,
+    );
+    let _ = lfg.join_lfg(
+        bob_alt_guid,
+        None,
+        &[],
+        LFG_ROLE_DAMAGE_LIKE_CPP,
+        vec![262],
+        now,
+    );
     let _ = lfg.join_lfg(d2_guid, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![262], now);
     let fifth = lfg.join_lfg(d3_guid, None, &[], LFG_ROLE_DAMAGE_LIKE_CPP, vec![262], now);
     assert!(

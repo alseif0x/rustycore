@@ -511,7 +511,11 @@ fn decode_proposal_update(bytes: &[u8]) -> DecodedProposalUpdate {
     }
 }
 
-fn player_has_aura(manager: &Arc<Mutex<MapManager>>, handle: wow_map::PlayerHandle, spell: u32) -> bool {
+fn player_has_aura(
+    manager: &Arc<Mutex<MapManager>>,
+    handle: wow_map::PlayerHandle,
+    spell: u32,
+) -> bool {
     let mgr = manager.lock().unwrap();
     mgr.with_player_like_cpp(handle, |p| {
         let auras = &p.unit().subsystems().auras;
@@ -525,7 +529,8 @@ fn player_has_aura(manager: &Arc<Mutex<MapManager>>, handle: wow_map::PlayerHand
 }
 
 #[tokio::test]
-async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_handles_two_member_survival() {
+async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_handles_two_member_survival()
+ {
     let lfg_store = lfg_store_uk();
     let map_store = map_store_dalaran_and_uk();
     let registry = Arc::new(PlayerRegistry::new());
@@ -585,16 +590,27 @@ async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_
     .await;
 
     assert_eq!(
-        fixtures[0].session.pending_teleport_like_cpp().map(|(m, _)| m),
+        fixtures[0]
+            .session
+            .pending_teleport_like_cpp()
+            .map(|(m, _)| m),
         Some(MAP_DALARAN),
         "voluntary leave inside dungeon must initiate worldport out to bg_entry_point"
     );
     assert!(
-        player_has_aura(&manager, fixtures[0].handle, LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP),
+        player_has_aura(
+            &manager,
+            fixtures[0].handle,
+            LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP
+        ),
         "leaving active 4-member LFG group must apply Deserter 71041"
     );
     assert!(
-        player_has_aura(&manager, fixtures[0].handle, LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP),
+        player_has_aura(
+            &manager,
+            fixtures[0].handle,
+            LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP
+        ),
         "voluntary LFG leave must NOT clear 71328 cooldown (unlike vote-kick)"
     );
     let leaver_realm = drain_opcodes(&fixtures[0].realm_rx);
@@ -616,7 +632,10 @@ async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_
     let updated = groups.get(&group_guid_u64).expect("group survives with 3");
     assert_eq!(updated.members.len(), 3);
     assert_eq!(updated.leader_guid, fixtures[1].guid);
-    fixtures[1].session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+    fixtures[1]
+        .session
+        .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+        .await;
     let surv_a_realm = drain_opcodes(&fixtures[1].realm_rx);
     let offer_pkt = surv_a_realm
         .iter()
@@ -640,7 +659,11 @@ async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_
     )
     .await;
     assert!(
-        !player_has_aura(&manager, fixtures[2].handle, LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP),
+        !player_has_aura(
+            &manager,
+            fixtures[2].handle,
+            LFG_SPELL_DUNGEON_DESERTER_LIKE_CPP
+        ),
         "leaving when < 3 remain must NOT apply Deserter 71041"
     );
     assert!(
@@ -768,7 +791,10 @@ async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_
         groups.get(&dis_group_id).is_none(),
         "2-member LFG group must disband when sole survivor is alive outside dungeon"
     );
-    dis_survivor.session.run_session_commands_and_kills_for_test_like_cpp(|_| {}).await;
+    dis_survivor
+        .session
+        .run_session_commands_and_kills_for_test_like_cpp(|_| {})
+        .await;
     assert!(
         drain_opcodes(&dis_survivor.realm_rx)
             .iter()
@@ -787,7 +813,7 @@ async fn voluntary_lfg_leave_applies_deserter_teleports_out_offers_continue_and_
 
 #[tokio::test]
 async fn open_instance_lfg_backfill_preserves_kicks_bypasses_cooldown_and_teleports_newcomer_to_member()
-{
+ {
     let lfg_store = lfg_store_uk();
     let map_store = map_store_dalaran_and_uk();
     let registry = Arc::new(PlayerRegistry::new());
@@ -860,7 +886,11 @@ async fn open_instance_lfg_backfill_preserves_kicks_bypasses_cooldown_and_telepo
         &mut newcomer.session,
         &catalogs,
         ClientOpcodes::DfJoin,
-        mk_df_join(false, LFG_ROLE_DAMAGE_LIKE_CPP, &[DUNGEON_UK_ID | (1 << 24)]),
+        mk_df_join(
+            false,
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            &[DUNGEON_UK_ID | (1 << 24)],
+        ),
     )
     .await;
     let _ = drain_opcodes(&newcomer.realm_rx);
@@ -946,7 +976,9 @@ async fn open_instance_lfg_backfill_preserves_kicks_bypasses_cooldown_and_telepo
     )
     .await;
 
-    let updated = groups.get(&group_guid_u64).expect("LFG group reused in place");
+    let updated = groups
+        .get(&group_guid_u64)
+        .expect("LFG group reused in place");
     assert_eq!(updated.members.len(), 5);
     assert!(updated.members.contains(&newcomer.guid));
     assert_eq!(

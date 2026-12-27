@@ -11,8 +11,8 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 use wow_persistence::ChannelPersistencePortLikeCpp;
 
-fn global_channel_persistence_port_slot(
-) -> &'static RwLock<Option<Arc<dyn ChannelPersistencePortLikeCpp>>> {
+fn global_channel_persistence_port_slot()
+-> &'static RwLock<Option<Arc<dyn ChannelPersistencePortLikeCpp>>> {
     static PORT: OnceLock<RwLock<Option<Arc<dyn ChannelPersistencePortLikeCpp>>>> = OnceLock::new();
     PORT.get_or_init(|| RwLock::new(None))
 }
@@ -28,7 +28,8 @@ pub fn install_global_channel_persistence_port_like_cpp(
 
 /// Read the process-wide `ChannelPersistencePortLikeCpp`, if installed.
 #[must_use]
-pub fn global_channel_persistence_port_like_cpp() -> Option<Arc<dyn ChannelPersistencePortLikeCpp>> {
+pub fn global_channel_persistence_port_like_cpp() -> Option<Arc<dyn ChannelPersistencePortLikeCpp>>
+{
     global_channel_persistence_port_slot()
         .read()
         .ok()

@@ -11,7 +11,9 @@ use std::sync::OnceLock;
 
 use wow_ai::{SmartActionOutput, SmartTargetSpec};
 use wow_core::ObjectGuid;
-use wow_data::{CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp, PhaseGroupStore, PhaseStore};
+use wow_data::{
+    CreatureEquipmentInfoLikeCpp, CreatureEquipmentStoreLikeCpp, PhaseGroupStore, PhaseStore,
+};
 use wow_entities::{
     BASE_MOVE_SPEED, CreatureAiState, MovementGeneratorType, MovementSlot, VisibleItemValues,
 };
@@ -70,7 +72,10 @@ pub(crate) fn execute_world_effects_smart_action_like_cpp(
                     resolve_unit_targets_like_cpp(guid, map_id, instance_id, &target, recipients)
                 {
                     let pos = if unit_guid.is_creature() {
-                        map_entry.map().get_typed_creature(unit_guid).map(|c| c.position())
+                        map_entry
+                            .map()
+                            .get_typed_creature(unit_guid)
+                            .map(|c| c.position())
                     } else if unit_guid.is_player() {
                         map_entry
                             .map()
@@ -423,36 +428,41 @@ pub(crate) fn apply_smart_equip_like_cpp(
         if !target_guid.is_creature() {
             continue;
         }
-        let outcome = map_entry.map_mut().with_creature_mut_like_cpp(target_guid, |npc| {
-            let mut items = [VisibleItemValues::default(); 3];
-            let mut equip_id = entry;
-            if equip_id != 0 {
-                let Some(info) =
-                    lookup_equipment_like_cpp(equipment_store, npc.entry(), target_guid, &mut equip_id)
-                else {
-                    // C++ SmartScript.cpp:1536 breaks the outer target loop on missing equipment.
-                    return Err(());
-                };
-                npc.set_equipment_id_like_cpp(equip_id as u8);
-                for i in 0..3 {
-                    items[i] = VisibleItemValues {
-                        item_id: info.items[i].item_id as i32,
-                        item_appearance_mod_id: info.items[i].appearance_mod_id,
-                        item_visual: info.items[i].item_visual,
+        let outcome = map_entry
+            .map_mut()
+            .with_creature_mut_like_cpp(target_guid, |npc| {
+                let mut items = [VisibleItemValues::default(); 3];
+                let mut equip_id = entry;
+                if equip_id != 0 {
+                    let Some(info) = lookup_equipment_like_cpp(
+                        equipment_store,
+                        npc.entry(),
+                        target_guid,
+                        &mut equip_id,
+                    ) else {
+                        // C++ SmartScript.cpp:1536 breaks the outer target loop on missing equipment.
+                        return Err(());
                     };
+                    npc.set_equipment_id_like_cpp(equip_id as u8);
+                    for i in 0..3 {
+                        items[i] = VisibleItemValues {
+                            item_id: info.items[i].item_id as i32,
+                            item_appearance_mod_id: info.items[i].appearance_mod_id,
+                            item_visual: info.items[i].item_visual,
+                        };
+                    }
+                } else {
+                    for i in 0..3 {
+                        items[i].item_id = slots[i] as i32;
+                    }
                 }
-            } else {
-                for i in 0..3 {
-                    items[i].item_id = slots[i] as i32;
+                for (i, item) in items.into_iter().enumerate() {
+                    if mask == 0 || (mask & (1 << i)) != 0 {
+                        npc.unit_mut().set_virtual_item(i, Some(item));
+                    }
                 }
-            }
-            for (i, item) in items.into_iter().enumerate() {
-                if mask == 0 || (mask & (1 << i)) != 0 {
-                    npc.unit_mut().set_virtual_item(i, Some(item));
-                }
-            }
-            Ok(())
-        });
+                Ok(())
+            });
         match outcome {
             Some(Ok(())) => summary.state_mutations += 1,
             Some(Err(())) => break,
@@ -628,7 +638,8 @@ pub(crate) fn apply_smart_phase_id_like_cpp(
     summary: &mut SmartScriptTickSummaryLikeCpp,
 ) {
     static EMPTY_PHASE_STORE: OnceLock<PhaseStore> = OnceLock::new();
-    let store = phase_store.unwrap_or_else(|| EMPTY_PHASE_STORE.get_or_init(|| PhaseStore::from_entries([])));
+    let store = phase_store
+        .unwrap_or_else(|| EMPTY_PHASE_STORE.get_or_init(|| PhaseStore::from_entries([])));
     apply_phase_mutation_to_targets_like_cpp(
         map_guard,
         map_id,
@@ -773,8 +784,7 @@ pub(crate) fn apply_smart_start_closest_waypoint_like_cpp(
         instance_id,
         target,
         recipients,
-    )
-    {
+    ) {
         if !target_guid.is_creature() || state.get(map_id, instance_id, target_guid).is_none() {
             continue;
         }
@@ -861,8 +871,7 @@ pub(crate) fn apply_smart_cross_cast_like_cpp(
     for caster_guid in casters {
         let valid_unit_caster = (caster_guid.is_creature()
             && map_entry.map().get_typed_creature(caster_guid).is_some())
-            || (caster_guid.is_player()
-                && map_entry.map().get_typed_player(caster_guid).is_some());
+            || (caster_guid.is_player() && map_entry.map().get_typed_player(caster_guid).is_some());
         if !valid_unit_caster {
             continue;
         }

@@ -210,7 +210,10 @@ pub struct WotlkMid5ManBossLikeCpp {
 
 impl WotlkMid5ManBossLikeCpp {
     #[must_use]
-    pub fn for_npc_entry_like_cpp(npc_entry: u32, difficulty: RaidDifficultyLikeCpp) -> Option<Self> {
+    pub fn for_npc_entry_like_cpp(
+        npc_entry: u32,
+        difficulty: RaidDifficultyLikeCpp,
+    ) -> Option<Self> {
         let kind = match npc_entry {
             NPC_ELDER_NADOX_LIKE_CPP => Mid5ManBossKindLikeCpp::ElderNadox,
             NPC_PRINCE_TALDARAM_AK_LIKE_CPP => Mid5ManBossKindLikeCpp::PrinceTaldaramAk,
@@ -360,7 +363,11 @@ impl WotlkMid5ManBossLikeCpp {
         ];
         if self.kind == Mid5ManBossKindLikeCpp::Novos {
             self.shielded = true;
-            out.push(cast(SPELL_NOVOS_ARCANE_FIELD_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+            out.push(cast(
+                SPELL_NOVOS_ARCANE_FIELD_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                false,
+            ));
         }
         out
     }
@@ -399,13 +406,23 @@ impl WotlkMid5ManBossLikeCpp {
                     self.flag_a = true;
                     out.push(cast(SPELL_NADOX_SUMMON_GUARD_LIKE_CPP, S, true));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_NADOX_BROOD_PLAGUE_LIKE_CPP, R, false)); }
-                if h && tick_timer(&mut self.timers[1], diff_ms, 12_000) { out.push(cast(SPELL_NADOX_BROOD_RAGE_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 10_000) { out.push(cast(SPELL_NADOX_SUMMON_SWARMERS_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_NADOX_BROOD_PLAGUE_LIKE_CPP, R, false));
+                }
+                if h && tick_timer(&mut self.timers[1], diff_ms, 12_000) {
+                    out.push(cast(SPELL_NADOX_BROOD_RAGE_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 10_000) {
+                    out.push(cast(SPELL_NADOX_SUMMON_SWARMERS_LIKE_CPP, S, false));
+                }
             }
             Mid5ManBossKindLikeCpp::PrinceTaldaramAk => {
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_TALDARAM_BLOODTHIRST_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_TALDARAM_FLAME_SPHERE_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_TALDARAM_BLOODTHIRST_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                    out.push(cast(SPELL_TALDARAM_FLAME_SPHERE_LIKE_CPP, R, false));
+                }
                 if tick_timer(&mut self.timers[2], diff_ms, 24_000) {
                     out.push(cast(SPELL_TALDARAM_VANISH_LIKE_CPP, S, true));
                     out.push(cast(SPELL_TALDARAM_EMBRACE_LIKE_CPP, R, false));
@@ -416,82 +433,180 @@ impl WotlkMid5ManBossLikeCpp {
                     self.flag_a = true;
                     out.push(cast(SPELL_JEDOGA_SACRIFICE_BEAM_LIKE_CPP, R, false));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_JEDOGA_CYCLONE_STRIKE_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 4_000) { out.push(cast(SPELL_JEDOGA_LIGHTNING_BOLT_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 25_000) { out.push(cast(SPELL_JEDOGA_THUNDERSHOCK_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_JEDOGA_CYCLONE_STRIKE_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 4_000) {
+                    out.push(cast(SPELL_JEDOGA_LIGHTNING_BOLT_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 25_000) {
+                    out.push(cast(SPELL_JEDOGA_THUNDERSHOCK_LIKE_CPP, R, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Amanitar => {
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_AMANITAR_BASH_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 20_000) { out.push(cast(SPELL_AMANITAR_ROOTS_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 25_000) { out.push(cast(SPELL_AMANITAR_MINI_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[3], diff_ms, 15_000) { out.push(cast(SPELL_AMANITAR_VENOM_VOLLEY_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_AMANITAR_BASH_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 20_000) {
+                    out.push(cast(SPELL_AMANITAR_ROOTS_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 25_000) {
+                    out.push(cast(SPELL_AMANITAR_MINI_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[3], diff_ms, 15_000) {
+                    out.push(cast(SPELL_AMANITAR_VENOM_VOLLEY_LIKE_CPP, R, false));
+                }
             }
             Mid5ManBossKindLikeCpp::HeraldVolazj => {
                 // `boss_herald_volazj.cpp:199`: Insanity at <66% and <33% HP.
                 if (!self.flag_a && hp_pct < 66) || (!self.flag_b && hp_pct < 33) {
-                    if !self.flag_a { self.flag_a = true; } else { self.flag_b = true; }
+                    if !self.flag_a {
+                        self.flag_a = true;
+                    } else {
+                        self.flag_b = true;
+                    }
                     out.push(cast(SPELL_VOLAZJ_INSANITY_LIKE_CPP, S, false));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 20_000) { out.push(cast(SPELL_VOLAZJ_MIND_FLAY_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 5_000) { out.push(cast(SPELL_VOLAZJ_SB_VOLLEY_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 15_000) { out.push(cast(SPELL_VOLAZJ_SHIVER_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 20_000) {
+                    out.push(cast(SPELL_VOLAZJ_MIND_FLAY_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 5_000) {
+                    out.push(cast(SPELL_VOLAZJ_SB_VOLLEY_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 15_000) {
+                    out.push(cast(SPELL_VOLAZJ_SHIVER_LIKE_CPP, R, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Drakos => {
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_DRAKOS_MAGIC_PULL_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_DRAKOS_MAGIC_PULL_LIKE_CPP, S, false));
+                }
                 if tick_timer(&mut self.timers[1], diff_ms, 17_000) {
-                    out.push(cast(if h { SPELL_DRAKOS_STOMP_H_LIKE_CPP } else { SPELL_DRAKOS_STOMP_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_DRAKOS_STOMP_H_LIKE_CPP
+                        } else {
+                            SPELL_DRAKOS_STOMP_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
             }
             Mid5ManBossKindLikeCpp::Varos => {
-                if tick_timer(&mut self.timers[0], diff_ms, 12_000) { out.push(cast(SPELL_VAROS_ENERGIZE_CORES_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 16_000) { out.push(cast(SPELL_VAROS_RING_CAPTAIN_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 20_000) { out.push(cast(SPELL_VAROS_AMPLIFY_MAGIC_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 12_000) {
+                    out.push(cast(SPELL_VAROS_ENERGIZE_CORES_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 16_000) {
+                    out.push(cast(SPELL_VAROS_RING_CAPTAIN_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 20_000) {
+                    out.push(cast(SPELL_VAROS_AMPLIFY_MAGIC_LIKE_CPP, R, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Urom => {
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_UROM_FROSTBOMB_LIKE_CPP, V, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_UROM_FROSTBOMB_LIKE_CPP, V, false));
+                }
                 if tick_timer(&mut self.timers[1], diff_ms, 20_000) {
-                    out.push(cast(if h { SPELL_UROM_TIME_BOMB_H_LIKE_CPP } else { SPELL_UROM_TIME_BOMB_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_UROM_TIME_BOMB_H_LIKE_CPP
+                        } else {
+                            SPELL_UROM_TIME_BOMB_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 30_000) {
                     out.push(cast(SPELL_UROM_TELEPORT_LIKE_CPP, S, true));
-                    out.push(cast(if h { SPELL_UROM_ARCANE_EXPL_H_LIKE_CPP } else { SPELL_UROM_ARCANE_EXPL_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_UROM_ARCANE_EXPL_H_LIKE_CPP
+                        } else {
+                            SPELL_UROM_ARCANE_EXPL_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
             }
             Mid5ManBossKindLikeCpp::Eregos => {
                 // `boss_eregos.cpp:181-188`: Planar Shift at <60% and <20% HP.
                 if (!self.flag_a && hp_pct < 60) || (!self.flag_b && hp_pct < 20) {
-                    if !self.flag_a { self.flag_a = true; } else { self.flag_b = true; }
+                    if !self.flag_a {
+                        self.flag_a = true;
+                    } else {
+                        self.flag_b = true;
+                    }
                     self.shielded = true;
                     out.push(cast(SPELL_EREGOS_PLANAR_SHIFT_LIKE_CPP, S, false));
                     return out;
                 }
-                if self.shielded { return out; }
-                if tick_timer(&mut self.timers[0], diff_ms, 6_000) { out.push(cast(SPELL_EREGOS_ARCANE_BARRAGE_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_EREGOS_ARCANE_VOLLEY_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 35_000) { out.push(cast(SPELL_EREGOS_ENRAGED_ASSAULT_LIKE_CPP, S, false)); }
+                if self.shielded {
+                    return out;
+                }
+                if tick_timer(&mut self.timers[0], diff_ms, 6_000) {
+                    out.push(cast(SPELL_EREGOS_ARCANE_BARRAGE_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                    out.push(cast(SPELL_EREGOS_ARCANE_VOLLEY_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 35_000) {
+                    out.push(cast(SPELL_EREGOS_ENRAGED_ASSAULT_LIKE_CPP, S, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Trollgore => {
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_TROLLGORE_INFECTED_WOUND_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_TROLLGORE_CRUSH_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 18_000) { out.push(cast(SPELL_TROLLGORE_CORPSE_EXPLODE_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[3], diff_ms, 15_000) { out.push(cast(SPELL_TROLLGORE_CONSUME_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_TROLLGORE_INFECTED_WOUND_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                    out.push(cast(SPELL_TROLLGORE_CRUSH_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 18_000) {
+                    out.push(cast(SPELL_TROLLGORE_CORPSE_EXPLODE_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[3], diff_ms, 15_000) {
+                    out.push(cast(SPELL_TROLLGORE_CONSUME_LIKE_CPP, S, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Novos => {
                 if self.phase == 1 {
-                    if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_NOVOS_SUMMON_HANDLER_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                        out.push(cast(SPELL_NOVOS_SUMMON_HANDLER_LIKE_CPP, S, false));
+                    }
                 } else {
-                    if tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_NOVOS_ARCANE_BLAST_LIKE_CPP, S, false)); }
-                    if tick_timer(&mut self.timers[2], diff_ms, 12_000) { out.push(cast(SPELL_NOVOS_BLIZZARD_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[3], diff_ms, 4_000) { out.push(cast(SPELL_NOVOS_FROSTBOLT_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[4], diff_ms, 8_000) { out.push(cast(SPELL_NOVOS_WRATH_OF_MISERY_LIKE_CPP, R, false)); }
+                    if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                        out.push(cast(SPELL_NOVOS_ARCANE_BLAST_LIKE_CPP, S, false));
+                    }
+                    if tick_timer(&mut self.timers[2], diff_ms, 12_000) {
+                        out.push(cast(SPELL_NOVOS_BLIZZARD_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[3], diff_ms, 4_000) {
+                        out.push(cast(SPELL_NOVOS_FROSTBOLT_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[4], diff_ms, 8_000) {
+                        out.push(cast(SPELL_NOVOS_WRATH_OF_MISERY_LIKE_CPP, R, false));
+                    }
                 }
             }
             Mid5ManBossKindLikeCpp::KingDred => {
-                if tick_timer(&mut self.timers[0], diff_ms, 30_000) { out.push(cast(SPELL_DRED_BELLOWING_ROAR_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 20_000) { out.push(cast(SPELL_DRED_GRIEVOUS_BITE_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 12_000) { out.push(cast(SPELL_DRED_MANGLING_SLASH_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[3], diff_ms, 18_000) { out.push(cast(SPELL_DRED_PIERCING_SLASH_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[4], diff_ms, 25_000) { out.push(cast(SPELL_DRED_RAPTOR_CALL_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 30_000) {
+                    out.push(cast(SPELL_DRED_BELLOWING_ROAR_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 20_000) {
+                    out.push(cast(SPELL_DRED_GRIEVOUS_BITE_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 12_000) {
+                    out.push(cast(SPELL_DRED_MANGLING_SLASH_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[3], diff_ms, 18_000) {
+                    out.push(cast(SPELL_DRED_PIERCING_SLASH_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[4], diff_ms, 25_000) {
+                    out.push(cast(SPELL_DRED_RAPTOR_CALL_LIKE_CPP, S, false));
+                }
             }
             Mid5ManBossKindLikeCpp::TharonJa => {
                 if tick_timer(&mut self.timers[3], diff_ms, 20_000) {
@@ -507,54 +622,132 @@ impl WotlkMid5ManBossLikeCpp {
                     return out;
                 }
                 if self.phase == 1 {
-                    if tick_timer(&mut self.timers[0], diff_ms, 12_000) { out.push(cast(SPELL_THARON_CURSE_OF_LIFE_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[1], diff_ms, 14_000) { out.push(cast(SPELL_THARON_RAIN_OF_FIRE_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[2], diff_ms, 8_000) { out.push(cast(SPELL_THARON_SHADOW_VOLLEY_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[0], diff_ms, 12_000) {
+                        out.push(cast(SPELL_THARON_CURSE_OF_LIFE_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[1], diff_ms, 14_000) {
+                        out.push(cast(SPELL_THARON_RAIN_OF_FIRE_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[2], diff_ms, 8_000) {
+                        out.push(cast(SPELL_THARON_SHADOW_VOLLEY_LIKE_CPP, S, false));
+                    }
                 } else {
-                    if tick_timer(&mut self.timers[0], diff_ms, 8_000) { out.push(cast(SPELL_THARON_EYE_BEAM_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_THARON_LIGHTNING_BREATH_LIKE_CPP, V, false)); }
-                    if tick_timer(&mut self.timers[2], diff_ms, 12_000) { out.push(cast(SPELL_THARON_POISON_CLOUD_LIKE_CPP, R, false)); }
+                    if tick_timer(&mut self.timers[0], diff_ms, 8_000) {
+                        out.push(cast(SPELL_THARON_EYE_BEAM_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                        out.push(cast(SPELL_THARON_LIGHTNING_BREATH_LIKE_CPP, V, false));
+                    }
+                    if tick_timer(&mut self.timers[2], diff_ms, 12_000) {
+                        out.push(cast(SPELL_THARON_POISON_CLOUD_LIKE_CPP, R, false));
+                    }
                 }
             }
             Mid5ManBossKindLikeCpp::Meathook => {
                 if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
-                    out.push(cast(if h { SPELL_MEATHOOK_CHAINS_H_LIKE_CPP } else { SPELL_MEATHOOK_CHAINS_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_MEATHOOK_CHAINS_H_LIKE_CPP
+                        } else {
+                            SPELL_MEATHOOK_CHAINS_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 6_000) {
-                    out.push(cast(if h { SPELL_MEATHOOK_DISEASE_H_LIKE_CPP } else { SPELL_MEATHOOK_DISEASE_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_MEATHOOK_DISEASE_H_LIKE_CPP
+                        } else {
+                            SPELL_MEATHOOK_DISEASE_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
-                if h && tick_timer(&mut self.timers[2], diff_ms, 25_000) { out.push(cast(SPELL_MEATHOOK_FRENZY_LIKE_CPP, S, false)); }
+                if h && tick_timer(&mut self.timers[2], diff_ms, 25_000) {
+                    out.push(cast(SPELL_MEATHOOK_FRENZY_LIKE_CPP, S, false));
+                }
             }
             Mid5ManBossKindLikeCpp::Salramm => {
                 if tick_timer(&mut self.timers[0], diff_ms, 3_000) {
-                    out.push(cast(if h { SPELL_SALRAMM_SHADOW_BOLT_H_LIKE_CPP } else { SPELL_SALRAMM_SHADOW_BOLT_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SALRAMM_SHADOW_BOLT_H_LIKE_CPP
+                        } else {
+                            SPELL_SALRAMM_SHADOW_BOLT_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
-                if tick_timer(&mut self.timers[1], diff_ms, 12_000) { out.push(cast(SPELL_SALRAMM_STEAL_FLESH_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 20_000) { out.push(cast(SPELL_SALRAMM_SUMMON_GHOULS_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[1], diff_ms, 12_000) {
+                    out.push(cast(SPELL_SALRAMM_STEAL_FLESH_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 20_000) {
+                    out.push(cast(SPELL_SALRAMM_SUMMON_GHOULS_LIKE_CPP, S, false));
+                }
                 if tick_timer(&mut self.timers[3], diff_ms, 24_000) {
-                    out.push(cast(if h { SPELL_SALRAMM_EXPLODE_GHOUL_H_LIKE_CPP } else { SPELL_SALRAMM_EXPLODE_GHOUL_LIKE_CPP }, S, true));
+                    out.push(cast(
+                        if h {
+                            SPELL_SALRAMM_EXPLODE_GHOUL_H_LIKE_CPP
+                        } else {
+                            SPELL_SALRAMM_EXPLODE_GHOUL_LIKE_CPP
+                        },
+                        S,
+                        true,
+                    ));
                 }
-                if h && tick_timer(&mut self.timers[4], diff_ms, 30_000) { out.push(cast(SPELL_SALRAMM_CURSE_TWISTED_LIKE_CPP, V, false)); }
+                if h && tick_timer(&mut self.timers[4], diff_ms, 30_000) {
+                    out.push(cast(SPELL_SALRAMM_CURSE_TWISTED_LIKE_CPP, V, false));
+                }
             }
             Mid5ManBossKindLikeCpp::ChronoLordEpoch => {
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_EPOCH_CURSE_OF_EXERTION_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 25_000) { out.push(cast(SPELL_EPOCH_TIME_WARP_LIKE_CPP, S, false)); }
-                if h && tick_timer(&mut self.timers[2], diff_ms, 21_000) { out.push(cast(SPELL_EPOCH_TIME_STOP_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_EPOCH_CURSE_OF_EXERTION_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 25_000) {
+                    out.push(cast(SPELL_EPOCH_TIME_WARP_LIKE_CPP, S, false));
+                }
+                if h && tick_timer(&mut self.timers[2], diff_ms, 21_000) {
+                    out.push(cast(SPELL_EPOCH_TIME_STOP_LIKE_CPP, S, false));
+                }
                 if tick_timer(&mut self.timers[3], diff_ms, 5_000) {
-                    out.push(cast(if h { SPELL_EPOCH_WOUNDING_STRIKE_H_LIKE_CPP } else { SPELL_EPOCH_WOUNDING_STRIKE_LIKE_CPP }, V, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_EPOCH_WOUNDING_STRIKE_H_LIKE_CPP
+                        } else {
+                            SPELL_EPOCH_WOUNDING_STRIKE_LIKE_CPP
+                        },
+                        V,
+                        false,
+                    ));
                 }
             }
             Mid5ManBossKindLikeCpp::InfiniteCorruptor => {
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_CORRUPTOR_BLIGHT_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 8_000) { out.push(cast(SPELL_CORRUPTOR_VOID_STRIKE_LIKE_CPP, V, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_CORRUPTOR_BLIGHT_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 8_000) {
+                    out.push(cast(SPELL_CORRUPTOR_VOID_STRIKE_LIKE_CPP, V, false));
+                }
             }
         }
         out
     }
 }
 
-const fn cast(spell_id: u32, target: BossSpellTargetLikeCpp, triggered: bool) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered }
+const fn cast(
+    spell_id: u32,
+    target: BossSpellTargetLikeCpp,
+    triggered: bool,
+) -> BossEncounterActionLikeCpp {
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered,
+    }
 }
 
 fn tick_timer(remaining: &mut u32, diff_ms: u32, reset_ms: u32) -> bool {

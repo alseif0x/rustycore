@@ -115,48 +115,52 @@ impl EquipmentSetUseContextLikeCpp<'_> {
         spell_id: i32,
         caster_guid: ObjectGuid,
     ) {
-        let Some(applied_slot) = self.owner.mutate_canonical_player_like_cpp(|player| {
-            let cast_level = player.unit().data().level.clamp(1, i32::from(u16::MAX)) as u16;
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            if auras
-                .runtime_applications_like_cpp()
-                .values()
-                .any(|a| a.spell_id == spell_id && a.caster_guid == caster_guid)
-            {
-                return None;
-            }
-            let slot = (0u8..=254).find(|s| {
-                !auras.runtime_applications_like_cpp().contains_key(s)
-                    && !auras.visible_auras.contains_key(s)
-            })?;
-            let aura_flags = AFLAG_NOCASTER_LIKE_CPP | 0x0000_0100 | 0x0000_0200;
-            auras.insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
-                spell_id,
-                difficulty_id: 0,
-                caster_guid,
-                slot,
-                duration_total: 0,
-                duration_remaining: 0,
-                stack_count: 1,
-                aura_flags,
-                effect_mask: 1,
-                aura_interrupt_flags: 0,
-                aura_interrupt_flags2: 0,
-                represented_effect: None,
-                represented_amount: 0,
-                represented_effect_amounts: Vec::new(),
-                represented_misc_value: None,
-                represented_multiplier: 1.0,
-                applied_at: Instant::now(),
-            });
-            auras.applied_auras.push(AppliedAuraRef {
-                spell_id: spell_id as u32,
-                caster_guid,
-                slot,
-                effect_mask: 1,
-            });
-            Some((slot, aura_flags, cast_level))
-        }).flatten() else {
+        let Some(applied_slot) = self
+            .owner
+            .mutate_canonical_player_like_cpp(|player| {
+                let cast_level = player.unit().data().level.clamp(1, i32::from(u16::MAX)) as u16;
+                let auras = &mut player.unit_mut().subsystems_mut().auras;
+                if auras
+                    .runtime_applications_like_cpp()
+                    .values()
+                    .any(|a| a.spell_id == spell_id && a.caster_guid == caster_guid)
+                {
+                    return None;
+                }
+                let slot = (0u8..=254).find(|s| {
+                    !auras.runtime_applications_like_cpp().contains_key(s)
+                        && !auras.visible_auras.contains_key(s)
+                })?;
+                let aura_flags = AFLAG_NOCASTER_LIKE_CPP | 0x0000_0100 | 0x0000_0200;
+                auras.insert_runtime_application_like_cpp(AuraApplicationLikeCpp {
+                    spell_id,
+                    difficulty_id: 0,
+                    caster_guid,
+                    slot,
+                    duration_total: 0,
+                    duration_remaining: 0,
+                    stack_count: 1,
+                    aura_flags,
+                    effect_mask: 1,
+                    aura_interrupt_flags: 0,
+                    aura_interrupt_flags2: 0,
+                    represented_effect: None,
+                    represented_amount: 0,
+                    represented_effect_amounts: Vec::new(),
+                    represented_misc_value: None,
+                    represented_multiplier: 1.0,
+                    applied_at: Instant::now(),
+                });
+                auras.applied_auras.push(AppliedAuraRef {
+                    spell_id: spell_id as u32,
+                    caster_guid,
+                    slot,
+                    effect_mask: 1,
+                });
+                Some((slot, aura_flags, cast_level))
+            })
+            .flatten()
+        else {
             return;
         };
         let (slot, flags, cast_level) = applied_slot;
@@ -300,7 +304,11 @@ impl EquipmentSetUseContextLikeCpp<'_> {
                     {
                         continue;
                     }
-                    self.apply_permanent_aura_with_update_like_cpp(player_guid, eff.spell_id, *guid);
+                    self.apply_permanent_aura_with_update_like_cpp(
+                        player_guid,
+                        eff.spell_id,
+                        *guid,
+                    );
                 }
             }
             for (slot_idx, ench) in item.data().enchantments.iter().enumerate() {

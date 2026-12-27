@@ -142,8 +142,13 @@ pub(super) async fn load_like_cpp(
                 &core.db2_hotfix_removals,
             )?,
     );
-    wow_data::ItemStatsStore::install_global_live_store_like_cpp(Some(Arc::clone(&item_stats_store)));
-    info!("Loaded {} items with stat modifiers from ItemSparse.db2", item_stats_store.len());
+    wow_data::ItemStatsStore::install_global_live_store_like_cpp(Some(Arc::clone(
+        &item_stats_store,
+    )));
+    info!(
+        "Loaded {} items with stat modifiers from ItemSparse.db2",
+        item_stats_store.len()
+    );
     let character_loadout_store = load_db2_arc!(
         wow_data::character_progression::CharacterLoadoutStore,
         d,
@@ -341,13 +346,23 @@ pub(super) async fn load_like_cpp(
     let battlemaster_list_store = load_db2_id!(d, l, "BattlemasterList.db2");
     let mut battlemaster_list_typed_store = wow_data::BattlemasterListStore::load(d, l)
         .context("Failed to load typed BattlemasterList.db2 HolidayWorldState store")?;
-    if let Ok(entries) = wow_database::world::load_battlemaster_npc_entries_like_cpp(&db.world_db).await {
+    if let Ok(entries) =
+        wow_database::world::load_battlemaster_npc_entries_like_cpp(&db.world_db).await
+    {
         battlemaster_list_typed_store.set_battlemaster_npc_entries_like_cpp(entries);
     }
-    let battlemaster_list_typed_store = wow_data::BattlemasterListStore::install_global_live_store_like_cpp(Arc::new(battlemaster_list_typed_store));
+    let battlemaster_list_typed_store =
+        wow_data::BattlemasterListStore::install_global_live_store_like_cpp(Arc::new(
+            battlemaster_list_typed_store,
+        ));
     let char_titles_store = load_db2_id!(d, l, "CharTitles.db2");
-    let char_titles_typed_store =
-        load_db2_arc!(wow_data::CharTitlesStore, d, l, "CharTitles.db2", "character titles");
+    let char_titles_typed_store = load_db2_arc!(
+        wow_data::CharTitlesStore,
+        d,
+        l,
+        "CharTitles.db2",
+        "character titles"
+    );
     let battle_pet_species_store = load_db2_id!(d, l, "BattlePetSpecies.db2");
     let scenario_step_store = load_db2_id!(d, l, "ScenarioStep.db2");
     let scene_script_package_store = load_db2_id!(d, l, "SceneScriptPackage.db2");
@@ -772,7 +787,14 @@ pub(super) async fn load_like_cpp(
         "Loaded {} TactKey rows from TactKey.db2",
         len
     );
-    let summon_properties_store = load_db2_arc_like_cpp!(wow_data::SummonPropertiesStore, d, l, "Failed to load SummonProperties.db2", "Loaded {} SummonProperties rows from SummonProperties.db2", len);
+    let summon_properties_store = load_db2_arc_like_cpp!(
+        wow_data::SummonPropertiesStore,
+        d,
+        l,
+        "Failed to load SummonProperties.db2",
+        "Loaded {} SummonProperties rows from SummonProperties.db2",
+        len
+    );
     // Load spell metadata (cast time, cooldown, effects, etc.) — Phase 2
     let spell_radius_store = load_async_arc_logged(
         spell::core_db2_hotfix::load_spell_radius_store_like_cpp(

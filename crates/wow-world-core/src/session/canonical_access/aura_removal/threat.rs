@@ -292,9 +292,9 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                     if player.unit().stand_state_like_cpp()
                         != wow_constants::unit::UnitStandStateType::Stand
                     {
-                        player
-                            .unit_mut()
-                            .set_stand_state_like_cpp(wow_constants::unit::UnitStandStateType::Stand);
+                        player.unit_mut().set_stand_state_like_cpp(
+                            wow_constants::unit::UnitStandStateType::Stand,
+                        );
                         return true;
                     }
                 } else if !player.unit().subsystems().auras.has_aura_type_like_cpp(

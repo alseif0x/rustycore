@@ -203,10 +203,11 @@ pub(super) fn resolve_spell_effect_target_data_like_cpp<H: SpellExecutionHostLik
                 dst.position.z = z;
             } else {
                 effect_target_data.flags |= 0x0000_0040;
-                effect_target_data.dst_location = Some(wow_packet::packets::spell::TargetLocation {
-                    transport: ObjectGuid::EMPTY,
-                    position: wow_core::Position::new(x, y, z, 0.0),
-                });
+                effect_target_data.dst_location =
+                    Some(wow_packet::packets::spell::TargetLocation {
+                        transport: ObjectGuid::EMPTY,
+                        position: wow_core::Position::new(x, y, z, 0.0),
+                    });
             }
         }
         let _ = crate::spell_scripts::flush_sync_script_actions_for_player_host_like_cpp(

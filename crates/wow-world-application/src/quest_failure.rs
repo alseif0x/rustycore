@@ -654,7 +654,8 @@ pub async fn send_quest_update_for_status_change_like_cpp<H>(
     for spell in removals {
         if let Ok(spell) = i32::try_from(spell) {
             if host.remove_auras_due_to_spell_like_cpp(spell).is_err() {
-                let _ = wow_world_spell::remove_represented_auras_due_to_spell_like_cpp(host, spell);
+                let _ =
+                    wow_world_spell::remove_represented_auras_due_to_spell_like_cpp(host, spell);
             }
         }
     }

@@ -176,7 +176,9 @@ pub fn tick_creature_owned_unit_area_auras_with_factions_like_cpp(
             let instance_id = managed.instance_id();
             let map = managed.map_mut();
             for r in &recipients {
-                if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id
+                if r.is_in_world
+                    && r.map_id == map_id
+                    && r.instance_id == instance_id
                     && let Some(p) = map.get_typed_player(r.guid)
                 {
                     recipient_phases.insert(r.guid, p.unit().world().phase_shift().clone());
@@ -245,18 +247,31 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
     broadcasts: &mut Vec<AreaAuraBroadcastLikeCpp>,
 ) {
     let diff_i32 = diff_ms.min(i32::MAX as u32) as i32;
-    let (owner_alive, owner_in_world, owner_isolated, owner_pos, owner_phase, owner_faction, owner_level, master_guid, owner_pet_guid) = {
+    let (
+        owner_alive,
+        owner_in_world,
+        owner_isolated,
+        owner_pos,
+        owner_phase,
+        owner_faction,
+        owner_level,
+        master_guid,
+        owner_pet_guid,
+    ) = {
         let Some(unit) = unit_ref_on_map(map, owner_guid) else {
             return;
         };
         let master = if owner_guid.is_pet() {
             map.get_typed_pet(owner_guid).map(|p| p.owner_guid())
         } else {
-            unit.subsystems().control.charmer_or_owner_guid().or_else(|| {
-                map.get_typed_creature(owner_guid)
-                    .and_then(|c| c.temp_summon_state_like_cpp().map(|s| s.summoner_guid))
-                    .filter(|g| !g.is_empty())
-            })
+            unit.subsystems()
+                .control
+                .charmer_or_owner_guid()
+                .or_else(|| {
+                    map.get_typed_creature(owner_guid)
+                        .and_then(|c| c.temp_summon_state_like_cpp().map(|s| s.summoner_guid))
+                        .filter(|g| !g.is_empty())
+                })
         };
         let pet = {
             let g = unit.subsystems().control.pet_guid();
@@ -299,7 +314,11 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                     expired_strips.push((
                         removed.spell_id,
                         removed.caster_guid,
-                        removed.applied_targets.into_iter().map(|(g, _)| g).collect(),
+                        removed
+                            .applied_targets
+                            .into_iter()
+                            .map(|(g, _)| g)
+                            .collect(),
                     ));
                 }
                 continue;
@@ -354,12 +373,15 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                         if owner_alive {
                             *desired.entry(owner_guid).or_insert(0) |= bit;
                         }
-                        for cand_guid in map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius) {
+                        for cand_guid in
+                            map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius)
+                        {
                             if !cand_guid.is_player() {
                                 continue;
                             }
                             let matches_party = master_guid == Some(cand_guid)
-                                || (owner_group.is_some() && group_for_player(cand_guid) == owner_group);
+                                || (owner_group.is_some()
+                                    && group_for_player(cand_guid) == owner_group);
                             if !matches_party {
                                 continue;
                             }
@@ -371,7 +393,9 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                             }
                         }
                         for &pg in &pet_guids {
-                            let Some(pet) = map.get_typed_pet(pg) else { continue };
+                            let Some(pet) = map.get_typed_pet(pg) else {
+                                continue;
+                            };
                             let po = pet.owner_guid();
                             let matches_party = master_guid == Some(po)
                                 || (owner_group.is_some() && group_for_player(po) == owner_group);
@@ -388,16 +412,20 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                     }
                     spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_FRIEND
                     | spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY => {
-                        let want_enemy =
-                            eff.effect_type == spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY;
+                        let want_enemy = eff.effect_type
+                            == spell_effect_types::SPELL_EFFECT_APPLY_AREA_AURA_ENEMY;
                         if !want_enemy && owner_alive {
                             *desired.entry(owner_guid).or_insert(0) |= bit;
                         }
-                        for cand_guid in map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius) {
+                        for cand_guid in
+                            map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius)
+                        {
                             if cand_guid == owner_guid {
                                 continue;
                             }
-                            let Some(cu) = unit_ref_on_map(map, cand_guid) else { continue };
+                            let Some(cu) = unit_ref_on_map(map, cand_guid) else {
+                                continue;
+                            };
                             if !cu.world().phase_shift().can_see(&owner_phase)
                                 || !within_radius(owner_pos, eff.radius, cu)
                             {
@@ -416,7 +444,9 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                             if pg == owner_guid {
                                 continue;
                             }
-                            let Some(pet) = map.get_typed_pet(pg) else { continue };
+                            let Some(pet) = map.get_typed_pet(pg) else {
+                                continue;
+                            };
                             let pu = pet.creature().unit();
                             if !pu.is_alive()
                                 || !pu.world().object().is_in_world()
@@ -465,7 +495,12 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                             && let Some(pet) = map.get_typed_pet(pg)
                             && pet.creature().unit().is_alive()
                             && pet.creature().unit().world().object().is_in_world()
-                            && pet.creature().unit().world().phase_shift().can_see(&owner_phase)
+                            && pet
+                                .creature()
+                                .unit()
+                                .world()
+                                .phase_shift()
+                                .can_see(&owner_phase)
                         {
                             *desired.entry(pg).or_insert(0) |= bit;
                         }
@@ -475,11 +510,15 @@ fn reconcile_non_player_owner_area_auras_on_map_like_cpp(
                             *desired.entry(owner_guid).or_insert(0) |= bit;
                         }
                         let summon_owner = master_guid.unwrap_or(owner_guid);
-                        for cand_guid in map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius) {
+                        for cand_guid in
+                            map.collect_alive_units_in_radius_like_cpp(owner_pos, eff.radius)
+                        {
                             if !cand_guid.is_creature() {
                                 continue;
                             }
-                            let Some(c) = map.get_typed_creature(cand_guid) else { continue };
+                            let Some(c) = map.get_typed_creature(cand_guid) else {
+                                continue;
+                            };
                             let s = c.temp_summon_state_like_cpp().map(|st| st.summoner_guid);
                             if (s == Some(summon_owner)
                                 || c.unit().subsystems().control.owner_guid == Some(summon_owner))
@@ -764,7 +803,8 @@ fn unit_mut_on_map<'a>(map: &'a mut Map, guid: ObjectGuid) -> Option<&'a mut Uni
     if guid.is_player() {
         map.get_typed_player_mut(guid).map(|p| p.unit_mut())
     } else if guid.is_pet() {
-        map.get_typed_pet_mut(guid).map(|p| p.creature_mut().unit_mut())
+        map.get_typed_pet_mut(guid)
+            .map(|p| p.creature_mut().unit_mut())
     } else if guid.is_creature() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {

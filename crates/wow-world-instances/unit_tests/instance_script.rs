@@ -68,7 +68,10 @@ fn instance_script_boss_transitions_door_conjunctions_and_persistence_match_cpp(
     assert!(restored.load_save_data_like_cpp(&saved));
     assert_eq!(restored.boss_state_like_cpp(0), EncounterStateLikeCpp::Done);
     assert_eq!(restored.boss_state_like_cpp(1), EncounterStateLikeCpp::Done);
-    assert_eq!(restored.boss_state_like_cpp(2), EncounterStateLikeCpp::NotStarted);
+    assert_eq!(
+        restored.boss_state_like_cpp(2),
+        EncounterStateLikeCpp::NotStarted
+    );
     assert_eq!(restored.get_data_like_cpp(10), 77);
     assert!(!restored.load_save_data_like_cpp("B A D D N"));
 }
@@ -207,15 +210,27 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 1, true),
         Some((vec![(door_guid, false)], [0; 4], false, true))
     );
-    assert!(instance_script_initialize_combat_resurrections_like_cpp(533, 9876, 1, 540_000));
+    assert!(instance_script_initialize_combat_resurrections_like_cpp(
+        533, 9876, 1, 540_000
+    ));
     let cres = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
-    assert_eq!((cres.charges(), cres.timer_ms(), cres.timer_started()), (1, 540_000, true));
+    assert_eq!(
+        (cres.charges(), cres.timer_ms(), cres.timer_started()),
+        (1, 540_000, true)
+    );
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 0, 3, true),
         Some((vec![(door_guid, true)], [0; 4], true, false))
     );
     let cres_after = instance_script_combat_resurrections_like_cpp(533, 9876).unwrap();
-    assert_eq!((cres_after.charges(), cres_after.timer_ms(), cres_after.timer_started()), (0, 0, false));
+    assert_eq!(
+        (
+            cres_after.charges(),
+            cres_after.timer_ms(),
+            cres_after.timer_started()
+        ),
+        (0, 0, false)
+    );
     assert_eq!(
         instance_script_apply_smart_inst_data_with_door_guids_like_cpp(533, 9876, 1, 3, true),
         Some((Vec::new(), [1118, 0, 0, 0], true, false))
@@ -226,7 +241,10 @@ fn timed_criteria_trigger_tick_prune_and_smart_inst_data_doors() {
         Some((Vec::new(), [0; 4], false, false))
     );
     assert!(instance_script_set_guid_data_like_cpp(533, 9876, 9, p2));
-    assert_eq!(instance_script_get_guid_data_like_cpp(533, 9876, 9), Some(p2));
+    assert_eq!(
+        instance_script_get_guid_data_like_cpp(533, 9876, 9),
+        Some(p2)
+    );
     assert_eq!(instance_script_get_guid_data_like_cpp(533, 9876, 10), None);
     let expired = instance_script_tick_all_timed_criteria_like_cpp(10_000);
     assert!(expired.contains(&(p1, 8101)));

@@ -428,12 +428,12 @@ pub fn write_creature_absorbed_shield_amount_like_cpp(
             .find(|represented| represented.effect_index == effect_index)
         {
             Some(represented) => represented.amount = remaining.max(0),
-            None => runtime_aura
-                .represented_effect_amounts
-                .push(wow_entities::RepresentedAuraEffectAmountLikeCpp {
+            None => runtime_aura.represented_effect_amounts.push(
+                wow_entities::RepresentedAuraEffectAmountLikeCpp {
                     effect_index,
                     amount: remaining.max(0),
-                }),
+                },
+            ),
         }
     }
 

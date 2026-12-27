@@ -16,7 +16,9 @@ use wow_data::{
     RBAC_PERM_OPCODE_WHOIS, RBAC_PERM_TWO_SIDE_WHO_LIST, RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS,
 };
 use wow_packet::packets::query::PlayerGuidLookupData;
-use wow_packet::packets::who::{WhoEntry, WhoIsRequest, WhoIsResponse, WhoRequestPkt, WhoResponsePkt};
+use wow_packet::packets::who::{
+    WhoEntry, WhoIsRequest, WhoIsResponse, WhoRequestPkt, WhoResponsePkt,
+};
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::directory::{
     OnlineWhoPlayerSnapshotLikeCpp, online_who_players_from_core_like_cpp,
@@ -158,7 +160,8 @@ pub fn filter_who_players_with_rbac_like_cpp(
                 continue;
             }
         }
-        let (guild_guid, guild_name) = guild_lookup(player.guid).unwrap_or((ObjectGuid::EMPTY, String::new()));
+        let (guild_guid, guild_name) =
+            guild_lookup(player.guid).unwrap_or((ObjectGuid::EMPTY, String::new()));
         let lower_guild = guild_name.to_lowercase();
         if !guild_filter.is_empty() && !lower_guild.contains(&guild_filter) {
             continue;
@@ -235,8 +238,7 @@ impl<'a> GuildHandlerCxLikeCpp<'a> {
         let shared = self.hub.shared();
         let requester_security = shared.core.security;
         let can_two_side_who = shared.has_rbac_permission_like_cpp(RBAC_PERM_TWO_SIDE_WHO_LIST);
-        let can_see_all_sec =
-            shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
+        let can_see_all_sec = shared.has_rbac_permission_like_cpp(RBAC_PERM_WHO_SEE_ALL_SEC_LEVELS);
         let realm_id = shared.core.realm_id;
         let vrealm = shared.core.virtual_realm_address();
         let online = online_who_players_from_core_like_cpp(shared.core);
@@ -307,7 +309,15 @@ mod tests {
     use super::*;
     use wow_packet::packets::who::WhoRequest;
 
-    fn sample_player(low: i64, name: &str, race: u8, class: u8, level: u8, zone_id: u32, is_gm: bool) -> OnlineWhoPlayerSnapshotLikeCpp {
+    fn sample_player(
+        low: i64,
+        name: &str,
+        race: u8,
+        class: u8,
+        level: u8,
+        zone_id: u32,
+        is_gm: bool,
+    ) -> OnlineWhoPlayerSnapshotLikeCpp {
         OnlineWhoPlayerSnapshotLikeCpp {
             guid: ObjectGuid::create_player(0, low),
             account_id: low as u32,
@@ -338,10 +348,10 @@ mod tests {
     fn who_filter_enforces_team_level_class_zone_gm_and_name_rules_like_cpp() {
         let req_guid = ObjectGuid::create_player(0, 1);
         let online = vec![
-            sample_player(1, "Arthas", 1, 2, 80, 1519, false),  // Human Paladin lvl 80 Stormwind
-            sample_player(2, "Jaina", 1, 8, 80, 1519, false),   // Human Mage lvl 80 Stormwind
-            sample_player(3, "Thrall", 2, 7, 80, 1637, false),  // Orc Shaman lvl 80 Orgrimmar
-            sample_player(4, "Admin", 1, 1, 80, 1519, true),    // Alliance GM
+            sample_player(1, "Arthas", 1, 2, 80, 1519, false), // Human Paladin lvl 80 Stormwind
+            sample_player(2, "Jaina", 1, 8, 80, 1519, false),  // Human Mage lvl 80 Stormwind
+            sample_player(3, "Thrall", 2, 7, 80, 1637, false), // Orc Shaman lvl 80 Orgrimmar
+            sample_player(4, "Admin", 1, 1, 80, 1519, true),   // Alliance GM
         ];
 
         // Non-GM Alliance query: sees Arthas & Jaina, NOT Thrall (Horde) and NOT Admin (GM).
@@ -388,7 +398,8 @@ mod tests {
             },
             ..WhoRequestPkt::default()
         };
-        let mage_res = filter_who_players_like_cpp(req_guid, 0, false, &mage_pkt, &online, |_| None, 1);
+        let mage_res =
+            filter_who_players_like_cpp(req_guid, 0, false, &mage_pkt, &online, |_| None, 1);
         assert_eq!(mage_res.len(), 1);
         assert_eq!(mage_res[0].player_data.name, "Jaina");
     }

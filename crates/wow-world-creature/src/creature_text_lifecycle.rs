@@ -40,11 +40,10 @@ pub fn trigger_creature_smart_talk_like_cpp(
     all_recipients: &[PlayerCreatureTextRecipientLikeCpp],
 ) -> Vec<CreatureTextDeliveryLikeCpp> {
     let spawn_id = (creature.spawn_id() != 0).then_some(creature.spawn_id());
-    let bindings = catalogs.smart_talks.bindings_for_creature_like_cpp(
-        speaker.entry,
-        spawn_id,
-        trigger,
-    );
+    let bindings =
+        catalogs
+            .smart_talks
+            .bindings_for_creature_like_cpp(speaker.entry, spawn_id, trigger);
     if bindings.is_empty() {
         return Vec::new();
     }
@@ -165,7 +164,8 @@ pub fn deliver_creature_text_packets_like_cpp(
     let mut delivered = 0usize;
     for delivery in deliveries {
         let res = if delivery.realm {
-            registry.try_send_current_realm_packet(delivery.registration, delivery.packet_bytes.clone())
+            registry
+                .try_send_current_realm_packet(delivery.registration, delivery.packet_bytes.clone())
         } else {
             registry.try_send_current_packet(delivery.registration, delivery.packet_bytes.clone())
         };
@@ -188,14 +188,15 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
     creature_names: Option<&HashMap<u32, String>>,
 ) -> usize {
     let (mut delivered, mut smart_summary) = if !catalogs.smart_scripts.is_empty() {
-        let smart_summary = crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
-            phases,
-            catalogs,
-            manager,
-            registry,
-            &group_for_player,
-            creature_names,
-        );
+        let smart_summary =
+            crate::smart_script_runtime::run_admitted_creature_smart_scripts_like_cpp(
+                phases,
+                catalogs,
+                manager,
+                registry,
+                &group_for_player,
+                creature_names,
+            );
         (smart_summary.packets_delivered, Some(smart_summary))
     } else if catalogs.texts.is_empty() || catalogs.smart_talks.is_empty() {
         (0, None)
@@ -308,12 +309,13 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
             phases.admitted_diff_ms,
             &mut dirty_maps,
         );
-        delivered += crate::vehicle_condition_tick::tick_vehicle_template_conditions_on_maps_like_cpp(
-            catalogs,
-            manager,
-            registry,
-            phases.admitted_diff_ms,
-        );
+        delivered +=
+            crate::vehicle_condition_tick::tick_vehicle_template_conditions_on_maps_like_cpp(
+                catalogs,
+                manager,
+                registry,
+                phases.admitted_diff_ms,
+            );
         all_despawned.extend(
             crate::smart_script_summon::tick_temporary_summons_with_entry_on_maps_like_cpp(
                 manager,
@@ -336,20 +338,22 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
                 phases.admitted_diff_ms,
                 &mut dirty_maps,
             );
-        delivered += crate::creature_area_aura_tick::tick_creature_owned_unit_area_auras_on_maps_like_cpp(
-            catalogs,
-            manager,
-            registry,
-            &group_for_player,
-            phases.admitted_diff_ms,
-        );
-        delivered += crate::creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp(
-            catalogs,
-            manager,
-            registry,
-            &group_for_player,
-            phases.admitted_diff_ms,
-        );
+        delivered +=
+            crate::creature_area_aura_tick::tick_creature_owned_unit_area_auras_on_maps_like_cpp(
+                catalogs,
+                manager,
+                registry,
+                &group_for_player,
+                phases.admitted_diff_ms,
+            );
+        delivered +=
+            crate::creature_periodic_aura_tick::tick_creature_periodic_auras_on_maps_like_cpp(
+                catalogs,
+                manager,
+                registry,
+                &group_for_player,
+                phases.admitted_diff_ms,
+            );
         delivered += crate::creature_flee_and_evade::tick_creature_flee_and_evade_on_maps_like_cpp(
             manager,
             registry,
@@ -438,7 +442,8 @@ pub fn deliver_admitted_creature_lifecycle_talks_like_cpp(
         }
     }
     if !dirty_maps.is_empty() {
-        let recipients = cached.get_or_init(|| registry.creature_text_recipients(&group_for_player));
+        let recipients =
+            cached.get_or_init(|| registry.creature_text_recipients(&group_for_player));
         for &(map_id, instance_id) in &dirty_maps {
             for r in recipients {
                 if r.is_in_world && r.map_id == map_id && r.instance_id == instance_id {

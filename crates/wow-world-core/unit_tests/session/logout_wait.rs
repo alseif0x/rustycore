@@ -1,6 +1,5 @@
 use super::{
-    effective_instant_logout_permission_like_cpp,
-    effective_join_dungeon_finder_permission_like_cpp,
+    effective_instant_logout_permission_like_cpp, effective_join_dungeon_finder_permission_like_cpp,
 };
 
 #[test]
@@ -59,9 +58,15 @@ fn instant_logout_permission_account_deny_is_applied_last() {
 #[test]
 fn join_dungeon_finder_permission_defaults_granted_and_honors_deny() {
     assert!(effective_join_dungeon_finder_permission_like_cpp(&[]));
-    assert!(effective_join_dungeon_finder_permission_like_cpp(&[(6, true)]));
-    assert!(!effective_join_dungeon_finder_permission_like_cpp(&[(6, false)]));
-    assert!(!effective_join_dungeon_finder_permission_like_cpp(&[(199, false)]));
+    assert!(effective_join_dungeon_finder_permission_like_cpp(&[(
+        6, true
+    )]));
+    assert!(!effective_join_dungeon_finder_permission_like_cpp(&[(
+        6, false
+    )]));
+    assert!(!effective_join_dungeon_finder_permission_like_cpp(&[(
+        199, false
+    )]));
     assert!(!effective_join_dungeon_finder_permission_like_cpp(&[
         (6, true),
         (199, false),

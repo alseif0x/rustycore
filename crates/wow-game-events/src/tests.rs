@@ -252,7 +252,10 @@ fn update_game_events_with_catalog_conditions_evaluates_real_thresholds_like_cpp
         GameEventStateLikeCpp::WorldConditions as u8
     );
     let advanced = mgr.game_event_like_cpp(2).unwrap();
-    assert_eq!(advanced.state_raw, GameEventStateLikeCpp::WorldNextPhase as u8);
+    assert_eq!(
+        advanced.state_raw,
+        GameEventStateLikeCpp::WorldNextPhase as u8
+    );
     assert_eq!(advanced.next_start, 1_600);
     assert_eq!(outcome.world_conditions_save_requested.len(), 1);
     assert_eq!(outcome.world_conditions_save_requested[0].event_id, 2);

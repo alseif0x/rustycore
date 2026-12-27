@@ -66,7 +66,6 @@ pub struct SpellAcquisitionBootstrapLikeCpp {
     pub custom_attribute_store: Arc<SpellCustomAttributeStoreLikeCpp>,
 }
 
-
 #[derive(Debug, PartialEq, Eq)]
 enum LearnSkillProjectionLikeCpp {
     Covered(SpellLearnSkillSourceSpellInfoLikeCpp),

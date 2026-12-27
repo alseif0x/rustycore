@@ -193,8 +193,11 @@ where
     /// C++ `Map::SetZoneWeather` (`Map.cpp:3927-3944`); packet fanout is caller-owned.
     pub fn set_zone_weather_like_cpp(&mut self, zone_id: u32, weather_id: u32, intensity: f32) {
         let info = self.zone_dynamic_info_like_cpp.entry(zone_id).or_default();
-        (info.weather_id, info.intensity, info.pending_script_weather_broadcast) =
-            (weather_id, intensity, Some((weather_id, intensity)));
+        (
+            info.weather_id,
+            info.intensity,
+            info.pending_script_weather_broadcast,
+        ) = (weather_id, intensity, Some((weather_id, intensity)));
     }
 
     /// C++ `Map::SetZoneOverrideLight` (`Map.cpp:3946-3962`); packet fanout is caller-owned.
@@ -261,12 +264,16 @@ where
         for (&guid, record) in self.entity_world.iter() {
             match record.kind() {
                 AccessorObjectKind::Creature
-                    if record.creature().is_some_and(|c| c.unit().world().object().is_in_world()) =>
+                    if record
+                        .creature()
+                        .is_some_and(|c| c.unit().world().object().is_in_world()) =>
                 {
                     creatures.push(guid);
                 }
                 AccessorObjectKind::GameObject
-                    if record.game_object().is_some_and(|g| g.world().object().is_in_world()) =>
+                    if record
+                        .game_object()
+                        .is_some_and(|g| g.world().object().is_in_world()) =>
                 {
                     gameobjects.push(guid);
                 }

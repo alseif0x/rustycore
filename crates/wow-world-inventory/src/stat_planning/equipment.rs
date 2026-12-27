@@ -257,9 +257,8 @@ pub(super) fn effective_stats(
     let shield_block_base = i32::try_from(gear.shield_block_value)
         .unwrap_or(i32::MAX)
         .saturating_add(gear.shield_block_base_mod);
-    let shield_block_pct_mult = aura.total_aura_multiplier(
-        wow_data::spell::aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT,
-    );
+    let shield_block_pct_mult = aura
+        .total_aura_multiplier(wow_data::spell::aura_types::SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT);
     let shield_block = if (shield_block_pct_mult - 1.0).abs() > f32::EPSILON {
         ((shield_block_base as f32) * shield_block_pct_mult).max(0.0) as i32
     } else {

@@ -86,24 +86,13 @@ pub(crate) async fn teleport_player_out_of_lfg_dungeon_like_cpp<H: PlayerTelepor
     if let Some(prep) = host
         .core()
         .player_group_owner_access_like_cpp()
-        .prepare_lfg_teleport_like_cpp(
-            player_guid,
-            dungeon_map_id,
-            &[],
-            true,
-            false,
-            map_store,
-        )
+        .prepare_lfg_teleport_like_cpp(player_guid, dungeon_map_id, &[], true, false, map_store)
         && prep.gates.current_map_id == dungeon_map_id
         && let Some(ret) = prep.return_location
     {
-        let ok = teleport_to_with_options_checked(
-            host,
-            ret.map_id,
-            ret.position,
-            TELE_TO_NONE_LIKE_CPP,
-        )
-        .await;
+        let ok =
+            teleport_to_with_options_checked(host, ret.map_id, ret.position, TELE_TO_NONE_LIKE_CPP)
+                .await;
         if !ok {
             host.core()
                 .player_group_owner_access_like_cpp()

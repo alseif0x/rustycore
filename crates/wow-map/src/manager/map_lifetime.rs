@@ -28,9 +28,11 @@ impl MapManager {
                 .insert(instance_id);
         }
         if let Some(mut removed) = self.maps.remove(&key) {
-            removed.map_mut().drain_creature_lifecycle_events_into_like_cpp(
-                &mut self.pending_creature_lifecycle_events_like_cpp,
-            );
+            removed
+                .map_mut()
+                .drain_creature_lifecycle_events_into_like_cpp(
+                    &mut self.pending_creature_lifecycle_events_like_cpp,
+                );
         }
         self.map_incarnations_like_cpp.remove(&key);
         true

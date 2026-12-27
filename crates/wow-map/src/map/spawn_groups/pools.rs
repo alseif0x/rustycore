@@ -265,8 +265,18 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
             }
             if save_respawn_time {
                 let info = match kind {
-                    PoolMemberKindLikeCpp::Creature => crate::pool::dynamic_despawn_respawn_info_like_cpp(self.get_typed_creature(guid), None),
-                    PoolMemberKindLikeCpp::GameObject => crate::pool::dynamic_despawn_respawn_info_like_cpp(None, self.get_typed_game_object(guid)),
+                    PoolMemberKindLikeCpp::Creature => {
+                        crate::pool::dynamic_despawn_respawn_info_like_cpp(
+                            self.get_typed_creature(guid),
+                            None,
+                        )
+                    }
+                    PoolMemberKindLikeCpp::GameObject => {
+                        crate::pool::dynamic_despawn_respawn_info_like_cpp(
+                            None,
+                            self.get_typed_game_object(guid),
+                        )
+                    }
                     PoolMemberKindLikeCpp::Pool => None,
                 };
                 if let Some(info) = info {
@@ -419,15 +429,37 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
 
     /// Map-owned facade for C++ `PoolMgr::UpdatePool<T>` (`GameObject.cpp:1396`, Wave P2.226).
     #[allow(clippy::too_many_arguments)]
-    pub fn update_pool_loaded_grid_records_like_cpp<R, C, L>(&mut self, pool_id: u32, object_type: SpawnObjectType, trigger_spawn_id: SpawnId, spawn_store: &SpawnStore, pool_mgr: &PoolMgrLikeCpp, mut explicit_roll_for: R, mut choose_equal: C, mut load_record: L) -> Result<ProcessRespawnsSafeSideEffectsSummaryLikeCpp, PoolMgrPlanErrorLikeCpp>
+    pub fn update_pool_loaded_grid_records_like_cpp<R, C, L>(
+        &mut self,
+        pool_id: u32,
+        object_type: SpawnObjectType,
+        trigger_spawn_id: SpawnId,
+        spawn_store: &SpawnStore,
+        pool_mgr: &PoolMgrLikeCpp,
+        mut explicit_roll_for: R,
+        mut choose_equal: C,
+        mut load_record: L,
+    ) -> Result<ProcessRespawnsSafeSideEffectsSummaryLikeCpp, PoolMgrPlanErrorLikeCpp>
     where
         R: FnMut(PoolMemberKindLikeCpp, u32) -> f32,
         C: FnMut(&[PoolObjectLikeCpp], usize) -> Vec<usize>,
         L: FnMut(&mut Self, SpawnObjectType, SpawnId) -> Option<LoadedGridRespawnRecordsLikeCpp>,
     {
-        let plan = pool_mgr.update_pool_plan_like_cpp(&mut self.pool_data, pool_id, object_type, trigger_spawn_id, &mut explicit_roll_for, &mut choose_equal)?;
+        let plan = pool_mgr.update_pool_plan_like_cpp(
+            &mut self.pool_data,
+            pool_id,
+            object_type,
+            trigger_spawn_id,
+            &mut explicit_roll_for,
+            &mut choose_equal,
+        )?;
         let mut summary = ProcessRespawnsSafeSideEffectsSummaryLikeCpp::default();
-        self.apply_pool_typed_spawn_plan_loaded_grid_records_like_cpp(&plan, spawn_store, &mut summary, Some(&mut load_record));
+        self.apply_pool_typed_spawn_plan_loaded_grid_records_like_cpp(
+            &plan,
+            spawn_store,
+            &mut summary,
+            Some(&mut load_record),
+        );
         Ok(summary)
     }
 

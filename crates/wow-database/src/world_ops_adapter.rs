@@ -175,7 +175,11 @@ fn decode_pinfo_ban_summary_like_cpp(bans_res: &SqlResult) -> Option<String> {
     let unban_date_unix = bans_res
         .try_read::<u64>(0)
         .or_else(|| bans_res.try_read::<u32>(0).map(u64::from))
-        .or_else(|| bans_res.try_read::<i64>(0).and_then(|v| u64::try_from(v).ok()))
+        .or_else(|| {
+            bans_res
+                .try_read::<i64>(0)
+                .and_then(|v| u64::try_from(v).ok())
+        })
         .unwrap_or(0);
     let permanent = bans_res
         .try_read::<i64>(1)
@@ -528,7 +532,10 @@ mod tests {
             select.statement.sql().matches('?').count(),
             select.binds.len()
         );
-        assert_eq!(select.binds, vec![WorldOpsSqlBindLikeCpp::I64(1_700_000_000)]);
+        assert_eq!(
+            select.binds,
+            vec![WorldOpsSqlBindLikeCpp::I64(1_700_000_000)]
+        );
 
         let del = plan_delete_old_character_like_cpp(9_001);
         assert_eq!(del.statement, CharStatements::DEL_CHARACTER);

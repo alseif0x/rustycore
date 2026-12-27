@@ -57,7 +57,11 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             .is_ok_and(|spell_id| host.spell_has_no_unrepresented_runtime_hooks_like_cpp(spell_id)),
         has_registered_spell_script: u32::try_from(spell_id).is_ok_and(|sid| {
             crate::spell_scripts::has_registered_spell_script_like_cpp(
-                host.hub_ref().catalogs.spell_catalogs.spell_script_names_store_like_cpp().map(AsRef::as_ref),
+                host.hub_ref()
+                    .catalogs
+                    .spell_catalogs
+                    .spell_script_names_store_like_cpp()
+                    .map(AsRef::as_ref),
                 sid,
             )
         }),
@@ -339,7 +343,12 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         )
     };
     super::target_resolution::apply_spell_script_target_select_hooks_like_cpp(
-        host, spell_id, caster_guid, &mut resolved_multi_targets, &mut hit_targets, &mut script_state,
+        host,
+        spell_id,
+        caster_guid,
+        &mut resolved_multi_targets,
+        &mut hit_targets,
+        &mut script_state,
     );
 
     let spell_visual_id = spell_visual.spell_visual_id;
@@ -424,12 +433,22 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         // strictly in `SPELL_EFFECT_HANDLE_LAUNCH` (`SpellEffects.cpp:4829`) so
         // `RemainingRunes.Count` reflects post-activation runes.
         super::summon_and_world_effects::apply_activate_rune_launch_effects_like_cpp(
-            host, &spell_info, caster_guid, player_guid,
+            host,
+            &spell_info,
+            caster_guid,
+            player_guid,
         );
         super::completion::run_launch_phase_spell_scripts_like_cpp(
-            host, item_guid_generator, creature_spawn_catalogs, spell_id, caster_guid, target_guid,
-            metadata.proc_chain_length_like_cpp, &mut script_state,
-        ).await;
+            host,
+            item_guid_generator,
+            creature_spawn_catalogs,
+            spell_id,
+            caster_guid,
+            target_guid,
+            metadata.proc_chain_length_like_cpp,
+            &mut script_state,
+        )
+        .await;
 
         // Send SMSG_SPELL_GO
         use wow_packet::packets::spell::SpellGoPkt;
@@ -521,18 +540,22 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                 && let Some(item_entry) = metadata.cast_item_entry
                 && item_entry > 0
             {
-                let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                    wow_world_core::session::CriteriaTypeLikeCpp::UseItem,
-                    item_entry,
-                    1,
-                );
+                let _ = host
+                    .hub_ref()
+                    .update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::UseItem,
+                        item_entry,
+                        1,
+                    );
             }
             if spell_id > 0 {
-                let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                    wow_world_core::session::CriteriaTypeLikeCpp::CastSpell,
-                    spell_id as u32,
-                    1,
-                );
+                let _ = host
+                    .hub_ref()
+                    .update_achievement_criteria_with_asset_like_cpp(
+                        wow_world_core::session::CriteriaTypeLikeCpp::CastSpell,
+                        spell_id as u32,
+                        1,
+                    );
             }
         }
 
@@ -617,10 +640,17 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         .reset_cast_primary_target_missed_like_cpp();
 
     super::completion::run_spell_script_phase_hook_like_cpp(
-        host, item_guid_generator, creature_spawn_catalogs,
-        crate::spell_scripts::SpellHookKindLikeCpp::BeforeHit, spell_id, caster_guid, target_guid,
-        metadata.proc_chain_length_like_cpp, &mut script_state,
-    ).await;
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        crate::spell_scripts::SpellHookKindLikeCpp::BeforeHit,
+        spell_id,
+        caster_guid,
+        target_guid,
+        metadata.proc_chain_length_like_cpp,
+        &mut script_state,
+    )
+    .await;
     let (proc_damage_dealt, proc_heal_dealt, proc_did_dispel) =
         super::execution_effects::execute_direct_spell_effects_like_cpp(
             host,
@@ -647,10 +677,17 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         )
         .await?;
     super::completion::run_spell_script_phase_hook_like_cpp(
-        host, item_guid_generator, creature_spawn_catalogs,
-        crate::spell_scripts::SpellHookKindLikeCpp::OnHit, spell_id, caster_guid, target_guid,
-        metadata.proc_chain_length_like_cpp, &mut script_state,
-    ).await;
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        crate::spell_scripts::SpellHookKindLikeCpp::OnHit,
+        spell_id,
+        caster_guid,
+        target_guid,
+        metadata.proc_chain_length_like_cpp,
+        &mut script_state,
+    )
+    .await;
 
     super::combo_and_duration::maybe_refund_power_cost_on_miss_like_cpp(
         host,
@@ -664,17 +701,32 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
     super::execution_auras::apply_spell_aura_effects_like_cpp(
         host,
         super::execution_auras::SpellAuraEffectsContextLikeCpp {
-            spell_id, target_guid, cast_id, metadata, player_guid, caster_guid,
-            player_resurrection_sickness, server_triggered_player_ghost_wisp,
-            spell_info: &spell_info, spell_difficulty_id, spell_visual_id,
+            spell_id,
+            target_guid,
+            cast_id,
+            metadata,
+            player_guid,
+            caster_guid,
+            player_resurrection_sickness,
+            server_triggered_player_ghost_wisp,
+            spell_info: &spell_info,
+            spell_difficulty_id,
+            spell_visual_id,
             resolved_multi_targets: &resolved_multi_targets,
         },
     )?;
     super::completion::run_spell_script_phase_hook_like_cpp(
-        host, item_guid_generator, creature_spawn_catalogs,
-        crate::spell_scripts::SpellHookKindLikeCpp::AfterHit, spell_id, caster_guid, target_guid,
-        metadata.proc_chain_length_like_cpp, &mut script_state,
-    ).await;
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        crate::spell_scripts::SpellHookKindLikeCpp::AfterHit,
+        spell_id,
+        caster_guid,
+        target_guid,
+        metadata.proc_chain_length_like_cpp,
+        &mut script_state,
+    )
+    .await;
 
     apply_primary_spell_effect_fallback_like_cpp(
         host,
@@ -697,11 +749,13 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             target_guid
         };
         if effective_hit_target == player_guid {
-            let _ = host.hub_ref().update_achievement_criteria_with_asset_like_cpp(
-                wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
-                spell_id as u32,
-                1,
-            );
+            let _ = host
+                .hub_ref()
+                .update_achievement_criteria_with_asset_like_cpp(
+                    wow_world_core::session::CriteriaTypeLikeCpp::BeSpellTarget,
+                    spell_id as u32,
+                    1,
+                );
         } else if effective_hit_target.is_player() {
             let has_pvp_damage_effect = if spell_info.effects().is_empty() {
                 is_direct_pvp_damage_effect_like_cpp(effect_type)
@@ -797,13 +851,28 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         .any(|c| c.mana_cost > 0 || c.power_cost_pct > 0.0 || c.power_cost_max_pct > 0.0);
 
     complete_spell_execution_like_cpp(
-        host, spell_id, caster_guid, target_guid, player_guid, spell_info, metadata,
-        selected_full_server_aura, selected_cast_threat_plan,
+        host,
+        spell_id,
+        caster_guid,
+        target_guid,
+        player_guid,
+        spell_info,
+        metadata,
+        selected_full_server_aura,
+        selected_cast_threat_plan,
     )?;
     super::completion::run_after_cast_and_delayed_scripts_like_cpp(
-        host, item_guid_generator, creature_spawn_catalogs, spell_id, caster_guid, target_guid,
-        player_guid, metadata.proc_chain_length_like_cpp, &mut script_state,
-    ).await;
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        spell_id,
+        caster_guid,
+        target_guid,
+        player_guid,
+        metadata.proc_chain_length_like_cpp,
+        &mut script_state,
+    )
+    .await;
 
     // Issue #33: dispatch C++ `Unit::ProcSkillsAndAuras` after spell effects and
     // completion packets have been published.

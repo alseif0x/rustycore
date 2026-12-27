@@ -305,8 +305,7 @@ impl AvObjectivesStateLikeCpp {
         {
             return false;
         }
-        let first_snowfall_cap =
-            node == AvNodeLikeCpp::SnowfallGrave && info.total_owner.is_none();
+        let first_snowfall_cap = node == AvNodeLikeCpp::SnowfallGrave && info.total_owner.is_none();
         info.prev_owner = info.owner;
         info.owner = Some(attacker_team);
         info.state = AvNodeStateLikeCpp::Assaulted;
@@ -473,11 +472,7 @@ mod tests {
     #[test]
     fn av_reinforcements_towers_mines_captains_and_boss_match_cpp_343() {
         let mut av = AvObjectivesStateLikeCpp::new_like_cpp();
-        let mut match_state = BgMatchStateLikeCpp::new(
-            BG_MAP_ALTERAC_VALLEY_LIKE_CPP,
-            99,
-            1000,
-        );
+        let mut match_state = BgMatchStateLikeCpp::new(BG_MAP_ALTERAC_VALLEY_LIKE_CPP, 99, 1000);
         let ally = ObjectGuid::create_player(1, 10);
         let horde = ObjectGuid::create_player(1, 20);
 
@@ -550,13 +545,15 @@ mod tests {
         );
 
         // Kill Horde Captain Galvangar -> -100 Horde reinforcements (idempotent on 2nd call).
-        assert!(av
-            .on_captain_killed_like_cpp(BgTeamLikeCpp::Horde, &mut match_state, 1600)
-            .is_none());
+        assert!(
+            av.on_captain_killed_like_cpp(BgTeamLikeCpp::Horde, &mut match_state, 1600)
+                .is_none()
+        );
         assert_eq!(av.reinforcements[BgTeamLikeCpp::Horde.index()], 525);
-        assert!(av
-            .on_captain_killed_like_cpp(BgTeamLikeCpp::Horde, &mut match_state, 1601)
-            .is_none());
+        assert!(
+            av.on_captain_killed_like_cpp(BgTeamLikeCpp::Horde, &mut match_state, 1601)
+                .is_none()
+        );
         assert_eq!(av.reinforcements[BgTeamLikeCpp::Horde.index()], 525);
 
         // North Mine captured by Alliance -> +1 Alliance reinforcement on 45s tick.

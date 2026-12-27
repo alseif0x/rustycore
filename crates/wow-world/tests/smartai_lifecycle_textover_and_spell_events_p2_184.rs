@@ -33,6 +33,7 @@ use wow_data::{
 use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_world::session::CreatureTextCatalogsLikeCpp;
+use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
     PlayerSessionRegistrationLikeCpp,
@@ -41,7 +42,6 @@ use wow_world_core::session::mailbox::{
     CreatureAttackStartLikeCppCommand, DurableCreatureRuntimeCommandsLikeCpp,
     SharedClientVisibleGuidsLikeCpp, SharedClientVisibleTransportsLikeCpp,
 };
-use wow_world_core::session::SharedCanonicalMapManager;
 use wow_world_creature::{
     AdmittedCreatureCombatPhasesOutcomeLikeCpp, CreatureExecutionAdmissionLikeCpp,
     CreatureExecutionOwnerLikeCpp, deliver_admitted_creature_lifecycle_talks_like_cpp,
@@ -98,7 +98,10 @@ fn spawn_creature(
     let mut c = Creature::new(false);
     c.unit_mut().world_mut().object_mut().create(guid);
     c.unit_mut().world_mut().object_mut().set_entry(entry);
-    c.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+    c.unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .unwrap();
     c.unit_mut().world_mut().relocate(pos);
     c.set_ai_home_position(pos);
     c.set_spawn_id(spawn_id);
@@ -217,15 +220,50 @@ fn p2_184_live_textover_and_reached_home_fire_end_to_end() {
     ));
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
         // Aggro -> Talk(group=1, duration=1000ms)
-        row(entry, 0, SmartEventType::Aggro, [0; 5], SmartActionType::Talk, [1, 1_000, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            0,
+            SmartEventType::Aggro,
+            [0; 5],
+            SmartActionType::Talk,
+            [1, 1_000, 0, 0, 0, 0, 0],
+        ),
         // TextOver(group=1, entry=94_101) -> Talk(group=2, duration=500ms)
-        row(entry, 1, SmartEventType::TextOver, [1, entry, 0, 0, 0], SmartActionType::Talk, [2, 500, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            1,
+            SmartEventType::TextOver,
+            [1, entry, 0, 0, 0],
+            SmartActionType::Talk,
+            [2, 500, 0, 0, 0, 0, 0],
+        ),
         // TextOver(group=2, entry=0) -> SimpleTalk(group=3, duration=400ms) + SetFaction(35)
-        row(entry, 2, SmartEventType::TextOver, [2, 0, 0, 0, 0], SmartActionType::SimpleTalk, [3, 400, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            2,
+            SmartEventType::TextOver,
+            [2, 0, 0, 0, 0],
+            SmartActionType::SimpleTalk,
+            [3, 400, 0, 0, 0, 0, 0],
+        ),
         // TextOver(group=3) -> SetFaction(99) (must NOT fire from SimpleTalk)
-        row(entry, 3, SmartEventType::TextOver, [3, 0, 0, 0, 0], SmartActionType::SetFaction, [99, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            3,
+            SmartEventType::TextOver,
+            [3, 0, 0, 0, 0],
+            SmartActionType::SetFaction,
+            [99, 0, 0, 0, 0, 0, 0],
+        ),
         // ReachedHome -> SetEmoteState(25)
-        row(entry, 4, SmartEventType::ReachedHome, [0; 5], SmartActionType::SetEmoteState, [25, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            4,
+            SmartEventType::ReachedHome,
+            [0; 5],
+            SmartActionType::SetEmoteState,
+            [25, 0, 0, 0, 0, 0, 0],
+        ),
     ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_texts_like_cpp(texts)
@@ -233,66 +271,141 @@ fn p2_184_live_textover_and_reached_home_fire_end_to_end() {
 
     // Tick 1: Aggro delivers Talk(1) and arms 1000ms text timer.
     let mut aggro_tick = admitted_outcome(0, vec![(0, 0, guid)]);
-    aggro_tick.aggro_committed_starts.push(CreatureAttackStartLikeCppCommand {
-        attacker_guid: guid,
-        victim_guid: player_guid,
-        previous_victim_guid: None,
-        map_id: 0,
-        instance_id: 0,
-        packet_already_broadcast: false,
-    });
+    aggro_tick
+        .aggro_committed_starts
+        .push(CreatureAttackStartLikeCppCommand {
+            attacker_guid: guid,
+            victim_guid: player_guid,
+            previous_victim_guid: None,
+            map_id: 0,
+            instance_id: 0,
+            packet_already_broadcast: false,
+        });
     let s1 = run_admitted_creature_smart_scripts_like_cpp(
-        &aggro_tick, &catalogs, &manager, &registry, |_| None, None,
+        &aggro_tick,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
     assert_eq!(s1.packets_delivered, 1);
     assert!(rx.try_recv().is_ok());
 
     // Tick 2: exact 1000ms does NOT fire TextOver yet (strict `< diff`).
     let s2 = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(1_000, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(1_000, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
     assert_eq!(s2.packets_delivered, 0);
 
     // Tick 3: 1ms later fires TextOver(1, 94_101) -> Talk(2) and re-arms 500ms timer.
     let s3 = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(1, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(1, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
     assert_eq!(s3.packets_delivered, 1);
     assert!(rx.try_recv().is_ok());
 
     // Tick 4: 501ms fires TextOver(2) -> SimpleTalk(3).
     let s4 = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(501, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(501, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
     assert_eq!(s4.packets_delivered, 1);
     assert!(rx.try_recv().is_ok());
 
     // Tick 5: 2000ms later, SimpleTalk did NOT arm TextOver(3), so faction stayed untouched.
     let _ = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(2_000, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(2_000, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
-    let faction = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().faction();
+    let faction = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(guid)
+        .unwrap()
+        .faction();
     assert_ne!(faction, 99);
 
     // Tick 6: Creature completes home movement -> ReachedHome fires SetEmoteState(25) and repeats.
-    manager.lock().unwrap().find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(guid, |c| {
-        c.record_ai_just_reached_home();
-    });
+    manager
+        .lock()
+        .unwrap()
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(guid, |c| {
+            c.record_ai_just_reached_home();
+        });
     let _ = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(50, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(50, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
-    let emote = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().unit().emote_state_like_cpp();
+    let emote = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(guid)
+        .unwrap()
+        .unit()
+        .emote_state_like_cpp();
     assert_eq!(emote, 25);
 
     // Clear emote and record a second home arrival -> ReachedHome repeats!
-    manager.lock().unwrap().find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(guid, |c| {
-        c.unit_mut().set_emote_state_like_cpp(0);
-        c.record_ai_just_reached_home();
-    });
+    manager
+        .lock()
+        .unwrap()
+        .find_map_mut(0, 0)
+        .unwrap()
+        .map_mut()
+        .with_creature_mut_like_cpp(guid, |c| {
+            c.unit_mut().set_emote_state_like_cpp(0);
+            c.record_ai_just_reached_home();
+        });
     let _ = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(50, vec![(0, 0, guid)]), &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(50, vec![(0, 0, guid)]),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
-    let emote2 = manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().unit().emote_state_like_cpp();
+    let emote2 = manager
+        .lock()
+        .unwrap()
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(guid)
+        .unwrap()
+        .unit()
+        .emote_state_like_cpp();
     assert_eq!(emote2, 25);
 }
 
@@ -326,27 +439,61 @@ fn p2_184_live_just_summoned_from_summon_creature_and_group() {
     ));
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
         // Boss Aggro -> SummonCreature(add_single) & SummonCreatureGroup(group=1)
-        row(boss_entry, 0, SmartEventType::Aggro, [0; 5], SmartActionType::SummonCreature, [add_single, 8, 0, 0, 0, 0, 0]),
-        row(boss_entry, 1, SmartEventType::Aggro, [0; 5], SmartActionType::SummonCreatureGroup, [1, 0, 0, 0, 0, 0, 0]),
+        row(
+            boss_entry,
+            0,
+            SmartEventType::Aggro,
+            [0; 5],
+            SmartActionType::SummonCreature,
+            [add_single, 8, 0, 0, 0, 0, 0],
+        ),
+        row(
+            boss_entry,
+            1,
+            SmartEventType::Aggro,
+            [0; 5],
+            SmartActionType::SummonCreatureGroup,
+            [1, 0, 0, 0, 0, 0, 0],
+        ),
         // Both summoned adds react to JustSummoned (`54`) by setting faction 35 & emote 11
-        row(add_single, 0, SmartEventType::JustSummoned, [0; 5], SmartActionType::SetEmoteState, [11, 0, 0, 0, 0, 0, 0]),
-        row(add_group, 0, SmartEventType::JustSummoned, [0; 5], SmartActionType::SetEmoteState, [22, 0, 0, 0, 0, 0, 0]),
+        row(
+            add_single,
+            0,
+            SmartEventType::JustSummoned,
+            [0; 5],
+            SmartActionType::SetEmoteState,
+            [11, 0, 0, 0, 0, 0, 0],
+        ),
+        row(
+            add_group,
+            0,
+            SmartEventType::JustSummoned,
+            [0; 5],
+            SmartActionType::SetEmoteState,
+            [22, 0, 0, 0, 0, 0, 0],
+        ),
     ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_smart_scripts_like_cpp(scripts)
         .with_summon_groups_like_cpp(groups);
 
     let mut tick = admitted_outcome(50, vec![(0, 0, boss_guid)]);
-    tick.aggro_committed_starts.push(CreatureAttackStartLikeCppCommand {
-        attacker_guid: boss_guid,
-        victim_guid: ObjectGuid::create_player(0, 88),
-        previous_victim_guid: None,
-        map_id: 0,
-        instance_id: 0,
-        packet_already_broadcast: false,
-    });
+    tick.aggro_committed_starts
+        .push(CreatureAttackStartLikeCppCommand {
+            attacker_guid: boss_guid,
+            victim_guid: ObjectGuid::create_player(0, 88),
+            previous_victim_guid: None,
+            map_id: 0,
+            instance_id: 0,
+            packet_already_broadcast: false,
+        });
     let _ = run_admitted_creature_smart_scripts_like_cpp(
-        &tick, &catalogs, &manager, &registry, |_| None, None,
+        &tick,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
 
     let guard = manager.lock().unwrap();
@@ -379,31 +526,109 @@ fn p2_184_live_damaged_target_and_spell_lifecycle_events() {
 
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
         // DamagedTarget strict [100, 300], cd 2000ms -> SetEmoteState(5)
-        row(entry, 0, SmartEventType::DamagedTarget, [100, 300, 2_000, 2_000, 0], SmartActionType::SetEmoteState, [5, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            0,
+            SmartEventType::DamagedTarget,
+            [100, 300, 2_000, 2_000, 0],
+            SmartActionType::SetEmoteState,
+            [5, 0, 0, 0, 0, 0, 0],
+        ),
         // OnSpellStart(spell_id) -> SetEmoteState(10)
-        row(entry, 1, SmartEventType::OnSpellStart, [spell_id, 0, 0, 0, 0], SmartActionType::SetEmoteState, [10, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            1,
+            SmartEventType::OnSpellStart,
+            [spell_id, 0, 0, 0, 0],
+            SmartActionType::SetEmoteState,
+            [10, 0, 0, 0, 0, 0, 0],
+        ),
         // OnSpellCast(spell_id) -> SetEmoteState(20)
-        row(entry, 2, SmartEventType::OnSpellCast, [spell_id, 0, 0, 0, 0], SmartActionType::SetEmoteState, [20, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            2,
+            SmartEventType::OnSpellCast,
+            [spell_id, 0, 0, 0, 0],
+            SmartActionType::SetEmoteState,
+            [20, 0, 0, 0, 0, 0, 0],
+        ),
         // OnSpellFailed(spell_id) -> SetEmoteState(30)
-        row(entry, 3, SmartEventType::OnSpellFailed, [spell_id, 0, 0, 0, 0], SmartActionType::SetEmoteState, [30, 0, 0, 0, 0, 0, 0]),
+        row(
+            entry,
+            3,
+            SmartEventType::OnSpellFailed,
+            [spell_id, 0, 0, 0, 0],
+            SmartActionType::SetEmoteState,
+            [30, 0, 0, 0, 0, 0, 0],
+        ),
     ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(scripts);
 
     // Out-of-bounds damage (50 < 100) must not trigger DamagedTarget.
     let mut t1 = admitted_outcome(50, vec![(0, 0, guid)]);
-    t1.melee.damaged_targets.push(CreatureSmartDamagedTargetEventLikeCpp {
-        map_id: 0, instance_id: 0, attacker_guid: guid, victim_guid: player_guid, damage: 50,
-    });
-    let _ = run_admitted_creature_smart_scripts_like_cpp(&t1, &catalogs, &manager, &registry, |_| None, None);
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().unit().emote_state_like_cpp(), 0);
+    t1.melee
+        .damaged_targets
+        .push(CreatureSmartDamagedTargetEventLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            attacker_guid: guid,
+            victim_guid: player_guid,
+            damage: 50,
+        });
+    let _ = run_admitted_creature_smart_scripts_like_cpp(
+        &t1,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(guid)
+            .unwrap()
+            .unit()
+            .emote_state_like_cpp(),
+        0
+    );
 
     // In-bounds damage (200 in [100, 300]) triggers SetEmoteState(5).
     let mut t2 = admitted_outcome(50, vec![(0, 0, guid)]);
-    t2.melee.damaged_targets.push(CreatureSmartDamagedTargetEventLikeCpp {
-        map_id: 0, instance_id: 0, attacker_guid: guid, victim_guid: player_guid, damage: 200,
-    });
-    let _ = run_admitted_creature_smart_scripts_like_cpp(&t2, &catalogs, &manager, &registry, |_| None, None);
-    assert_eq!(manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().unit().emote_state_like_cpp(), 5);
+    t2.melee
+        .damaged_targets
+        .push(CreatureSmartDamagedTargetEventLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            attacker_guid: guid,
+            victim_guid: player_guid,
+            damage: 200,
+        });
+    let _ = run_admitted_creature_smart_scripts_like_cpp(
+        &t2,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(guid)
+            .unwrap()
+            .unit()
+            .emote_state_like_cpp(),
+        5
+    );
 
     // OnSpellStart / OnSpellCast / OnSpellFailed exact spell_id dispatch.
     for (kind, expected_emote) in [
@@ -412,12 +637,34 @@ fn p2_184_live_damaged_target_and_spell_lifecycle_events() {
         (CreatureSmartSpellLifecycleKindLikeCpp::Failed, 30_u32),
     ] {
         let mut t = admitted_outcome(50, vec![(0, 0, guid)]);
-        t.spell.spell_lifecycle_events.push(CreatureSmartSpellLifecycleEventLikeCpp {
-            map_id: 0, instance_id: 0, caster_guid: guid, spell_id, kind,
-        });
-        let _ = run_admitted_creature_smart_scripts_like_cpp(&t, &catalogs, &manager, &registry, |_| None, None);
+        t.spell
+            .spell_lifecycle_events
+            .push(CreatureSmartSpellLifecycleEventLikeCpp {
+                map_id: 0,
+                instance_id: 0,
+                caster_guid: guid,
+                spell_id,
+                kind,
+            });
+        let _ = run_admitted_creature_smart_scripts_like_cpp(
+            &t,
+            &catalogs,
+            &manager,
+            &registry,
+            |_| None,
+            None,
+        );
         assert_eq!(
-            manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap().unit().emote_state_like_cpp(),
+            manager
+                .lock()
+                .unwrap()
+                .find_map(0, 0)
+                .unwrap()
+                .map()
+                .get_typed_creature(guid)
+                .unwrap()
+                .unit()
+                .emote_state_like_cpp(),
             expected_emote
         );
     }
@@ -435,9 +682,19 @@ fn p2_184_live_corpse_removed_and_on_despawn_for_corpse_and_temp_summon() {
 
     // Spawn a timer-expiring temporary summon with 100ms remaining.
     let summon_guid = wow_world_creature::summon_temporary_creature_with_type_like_cpp(
-        &mut mgr, 0, 0, summoner_guid, summon_entry, Some(pos),
-        TempSummonType::TimedDespawn, 100, false, None, None,
-    ).unwrap();
+        &mut mgr,
+        0,
+        0,
+        summoner_guid,
+        summon_entry,
+        Some(pos),
+        TempSummonType::TimedDespawn,
+        100,
+        false,
+        None,
+        None,
+    )
+    .unwrap();
     let manager: SharedCanonicalMapManager = Arc::new(Mutex::new(mgr));
     let registry = PlayerRegistry::new();
 
@@ -448,15 +705,50 @@ fn p2_184_live_corpse_removed_and_on_despawn_for_corpse_and_temp_summon() {
 
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
         // AI_INIT on normal_entry -> StartGameEvent(999) (MUST NOT fire on corpse decay!)
-        row(normal_entry, 0, SmartEventType::AiInit, [0; 5], SmartActionType::GameEventStart, [999, 0, 0, 0, 0, 0, 0]),
+        row(
+            normal_entry,
+            0,
+            SmartEventType::AiInit,
+            [0; 5],
+            SmartActionType::GameEventStart,
+            [999, 0, 0, 0, 0, 0, 0],
+        ),
         // CorpseRemoved -> StartGameEvent(101)
-        row(normal_entry, 1, SmartEventType::CorpseRemoved, [0; 5], SmartActionType::GameEventStart, [101, 0, 0, 0, 0, 0, 0]),
+        row(
+            normal_entry,
+            1,
+            SmartEventType::CorpseRemoved,
+            [0; 5],
+            SmartActionType::GameEventStart,
+            [101, 0, 0, 0, 0, 0, 0],
+        ),
         // OnDespawn -> StartGameEvent(102)
-        row(normal_entry, 2, SmartEventType::OnDespawn, [0; 5], SmartActionType::GameEventStart, [102, 0, 0, 0, 0, 0, 0]),
+        row(
+            normal_entry,
+            2,
+            SmartEventType::OnDespawn,
+            [0; 5],
+            SmartActionType::GameEventStart,
+            [102, 0, 0, 0, 0, 0, 0],
+        ),
         // Temp summon OnDespawn -> StartGameEvent(202)
-        row(summon_entry, 0, SmartEventType::OnDespawn, [0; 5], SmartActionType::GameEventStart, [202, 0, 0, 0, 0, 0, 0]),
+        row(
+            summon_entry,
+            0,
+            SmartEventType::OnDespawn,
+            [0; 5],
+            SmartActionType::GameEventStart,
+            [202, 0, 0, 0, 0, 0, 0],
+        ),
         // Summoner SummonDespawned(summon_entry) -> SetEmoteState(44)
-        row(summoner_entry, 0, SmartEventType::SummonDespawned, [summon_entry, 0, 0, 0, 0], SmartActionType::SetEmoteState, [44, 0, 0, 0, 0, 0, 0]),
+        row(
+            summoner_entry,
+            0,
+            SmartEventType::SummonDespawned,
+            [summon_entry, 0, 0, 0, 0],
+            SmartActionType::SetEmoteState,
+            [44, 0, 0, 0, 0, 0, 0],
+        ),
     ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_smart_scripts_like_cpp(scripts)
@@ -470,27 +762,59 @@ fn p2_184_live_corpse_removed_and_on_despawn_for_corpse_and_temp_summon() {
 
     // Tick 1 (150ms): decays normal_guid corpse AND expires summon_guid timer (100ms).
     let mut tick = admitted_outcome(150, vec![(0, 0, summoner_guid)]);
-    tick.lifecycle.corpses_removed_like_cpp.push(CreatureSmartCorpseRemovedEventLikeCpp {
-        map_id: 0,
-        instance_id: 0,
-        creature_guid: normal_guid,
-        entry: normal_entry,
-        spawn_id: 94_401,
-        respawn_delay_secs: 60,
-        is_temp_summon: false,
-    });
+    tick.lifecycle
+        .corpses_removed_like_cpp
+        .push(CreatureSmartCorpseRemovedEventLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            creature_guid: normal_guid,
+            entry: normal_entry,
+            spawn_id: 94_401,
+            respawn_delay_secs: 60,
+            is_temp_summon: false,
+        });
     let _ = deliver_admitted_creature_lifecycle_talks_like_cpp(
-        &tick, &catalogs, &manager, &registry, |_| None, |_| None, None,
+        &tick,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        |_| None,
+        None,
     );
 
     let fired = corpse_events.lock().unwrap().clone();
-    assert_eq!(fired, vec![101, 102, 202], "AI_INIT(999) must not fire; CorpseRemoved(101), OnDespawn(102), and temp-summon OnDespawn(202) must fire once each");
+    assert_eq!(
+        fired,
+        vec![101, 102, 202],
+        "AI_INIT(999) must not fire; CorpseRemoved(101), OnDespawn(102), and temp-summon OnDespawn(202) must fire once each"
+    );
     assert_eq!(game_event_starts.load(Ordering::Relaxed), 3);
     // Summoner received SummonDespawned and temp summon was removed from map & runtime state.
     let guard = manager.lock().unwrap();
     let map = guard.find_map(0, 0).unwrap().map();
     assert!(map.get_typed_creature(summon_guid).is_none());
-    assert_eq!(map.get_typed_creature(summoner_guid).unwrap().unit().emote_state_like_cpp(), 44);
-    assert!(catalogs.smart_runtime_state.lock().unwrap().get(0, 0, normal_guid).is_none());
-    assert!(catalogs.smart_runtime_state.lock().unwrap().get(0, 0, summon_guid).is_none());
+    assert_eq!(
+        map.get_typed_creature(summoner_guid)
+            .unwrap()
+            .unit()
+            .emote_state_like_cpp(),
+        44
+    );
+    assert!(
+        catalogs
+            .smart_runtime_state
+            .lock()
+            .unwrap()
+            .get(0, 0, normal_guid)
+            .is_none()
+    );
+    assert!(
+        catalogs
+            .smart_runtime_state
+            .lock()
+            .unwrap()
+            .get(0, 0, summon_guid)
+            .is_none()
+    );
 }

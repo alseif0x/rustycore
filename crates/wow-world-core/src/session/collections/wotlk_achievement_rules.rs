@@ -204,7 +204,11 @@ pub const WOTLK_EXALTED_FACTION_ACHIEVEMENTS_LIKE_CPP: &[AchievementThresholdRul
 /// Resolve the default built-in WotLK milestone rule table and progress mode for a `CriteriaType`.
 pub fn builtin_wotlk_rules_for_criteria_type_like_cpp(
     criteria_type: CriteriaTypeLikeCpp,
-) -> Option<(u32, CriteriaProgressModeLikeCpp, &'static [AchievementThresholdRuleLikeCpp])> {
+) -> Option<(
+    u32,
+    CriteriaProgressModeLikeCpp,
+    &'static [AchievementThresholdRuleLikeCpp],
+)> {
     match criteria_type {
         CriteriaTypeLikeCpp::ReachLevel => Some((
             WOTLK_REACH_LEVEL_CRITERION_ID,

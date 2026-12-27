@@ -135,9 +135,18 @@ mod tests {
             |id| id == 10,
             |id| id == 10,
         );
-        assert_eq!(store.get_summon_group_like_cpp(10, 0, 1).map(<[_]>::len), Some(1));
-        assert_eq!(store.get_summon_group_like_cpp(10, 1, 1).map(<[_]>::len), Some(1));
-        assert_eq!(store.get_summon_group_like_cpp(10, 2, 1).map(<[_]>::len), Some(1));
+        assert_eq!(
+            store.get_summon_group_like_cpp(10, 0, 1).map(<[_]>::len),
+            Some(1)
+        );
+        assert_eq!(
+            store.get_summon_group_like_cpp(10, 1, 1).map(<[_]>::len),
+            Some(1)
+        );
+        assert_eq!(
+            store.get_summon_group_like_cpp(10, 2, 1).map(<[_]>::len),
+            Some(1)
+        );
         assert!(store.get_summon_group_like_cpp(99, 0, 1).is_none());
         assert!(store.get_summon_group_like_cpp(10, 3, 1).is_none());
     }

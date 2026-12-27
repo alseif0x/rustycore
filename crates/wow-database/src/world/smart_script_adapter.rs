@@ -293,7 +293,10 @@ pub struct EventScriptNameDbRowLikeCpp {
 /// Load `event_scripts` and `event_script_names` rows (`ObjectMgr::LoadEventScripts`).
 pub async fn load_event_script_rows_like_cpp(
     world_db: &WorldDatabase,
-) -> Result<(Vec<EventScriptDbRowLikeCpp>, Vec<EventScriptNameDbRowLikeCpp>)> {
+) -> Result<(
+    Vec<EventScriptDbRowLikeCpp>,
+    Vec<EventScriptNameDbRowLikeCpp>,
+)> {
     let scripts_stmt = world_db.prepare(WorldStatements::SEL_EVENT_SCRIPTS);
     let scripts = collect_rows_like_cpp(
         world_db.query(&scripts_stmt).await?,

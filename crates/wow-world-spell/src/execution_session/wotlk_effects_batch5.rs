@@ -150,7 +150,10 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     include_zone_auras,
                 },
             );
-            debug!(spell_id, include_zone_auras, "Queued player phase refresh signal");
+            debug!(
+                spell_id,
+                include_zone_auras, "Queued player phase refresh signal"
+            );
         }
         effect_types::SPELL_EFFECT_HEAL_BATTLEPET_PCT => {
             if target_guid != player_guid {
@@ -192,7 +195,10 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                         .remove_auras_due_to_spell_like_cpp(aura_spell, ObjectGuid::EMPTY, 0);
                 });
             }
-            debug!(spell_id, label, "SPELL_EFFECT_REMOVE_AURA_BY_SPELL_LABEL processed");
+            debug!(
+                spell_id,
+                label, "SPELL_EFFECT_REMOVE_AURA_BY_SPELL_LABEL processed"
+            );
         }
         effect_types::SPELL_EFFECT_APPLY_ENCHANT_ILLUSION => {
             let enchant_illusion_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -206,7 +212,10 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     item_guid: target_guid,
                 },
             );
-            debug!(spell_id, enchant_illusion_id, "SPELL_EFFECT_APPLY_ENCHANT_ILLUSION queued");
+            debug!(
+                spell_id,
+                enchant_illusion_id, "SPELL_EFFECT_APPLY_ENCHANT_ILLUSION queued"
+            );
         }
         effect_types::SPELL_EFFECT_SEND_CHAT_MESSAGE => {
             let broadcast_text_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -223,7 +232,10 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     spell_id,
                 },
             );
-            debug!(spell_id, broadcast_text_id, chat_type, "SPELL_EFFECT_SEND_CHAT_MESSAGE queued");
+            debug!(
+                spell_id,
+                broadcast_text_id, chat_type, "SPELL_EFFECT_SEND_CHAT_MESSAGE queued"
+            );
         }
         effect_types::SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY => {
             let category_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -237,8 +249,18 @@ pub(super) fn dispatch_batch5_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                     .subsystems_mut()
                     .spells
                     .history
-                    .modify_cooldowns_by_category_like_cpp(category_id, i64::from(base_points), now_ms);
-                debug!(spell_id, category_id, delta = base_points, count, "SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY");
+                    .modify_cooldowns_by_category_like_cpp(
+                        category_id,
+                        i64::from(base_points),
+                        now_ms,
+                    );
+                debug!(
+                    spell_id,
+                    category_id,
+                    delta = base_points,
+                    count,
+                    "SPELL_EFFECT_MODIFY_COOLDOWNS_BY_CATEGORY"
+                );
             });
         }
         x if super::wotlk_effects_batch6::is_batch6_effect_like_cpp(x) => {
@@ -303,9 +325,18 @@ mod tests {
         assert!(history.add_cooldown(101, 0, 10_000, 77, 10_000, false));
         assert!(history.add_cooldown(102, 0, 20_000, 77, 20_000, false));
         assert!(history.add_cooldown(201, 0, 15_000, 88, 15_000, false));
-        assert_eq!(history.modify_cooldowns_by_category_like_cpp(0, -5_000, 1_000), 0);
-        assert_eq!(history.modify_cooldowns_by_category_like_cpp(77, 0, 1_000), 0);
-        assert_eq!(history.modify_cooldowns_by_category_like_cpp(77, -9_000, 1_000), 2);
+        assert_eq!(
+            history.modify_cooldowns_by_category_like_cpp(0, -5_000, 1_000),
+            0
+        );
+        assert_eq!(
+            history.modify_cooldowns_by_category_like_cpp(77, 0, 1_000),
+            0
+        );
+        assert_eq!(
+            history.modify_cooldowns_by_category_like_cpp(77, -9_000, 1_000),
+            2
+        );
         // Spell 101 dropped to <= now_ms (cleared); 102 moved to 11_000; 201 untouched.
         assert_eq!(history.remaining_cooldown_ms(101, 0, 1_000), 0);
         assert!(!history.cooldowns.contains_key(&101));

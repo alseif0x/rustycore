@@ -201,10 +201,16 @@ impl WorldSession {
                 wow_world_instances::handle_send_party_update_command_like_cpp(self, command);
             }
             SessionCommand::ApplyGroupRemovalLikeCpp(command) => {
-                wow_world_instances::handle_apply_group_removal_with_lfg_teleport_like_cpp(self, command).await;
+                wow_world_instances::handle_apply_group_removal_with_lfg_teleport_like_cpp(
+                    self, command,
+                )
+                .await;
             }
             SessionCommand::ApplyGroupJoinLikeCpp(command) => {
-                wow_world_instances::handle_apply_group_join_with_lfg_teleport_like_cpp(self, command, catalogs).await;
+                wow_world_instances::handle_apply_group_join_with_lfg_teleport_like_cpp(
+                    self, command, catalogs,
+                )
+                .await;
             }
             SessionCommand::ApplyGroupDifficultyLikeCpp(command) => {
                 wow_world_instances::handle_apply_group_difficulty_command_like_cpp(self, command);
@@ -283,7 +289,9 @@ async fn apply_player_melee_result_session_command_like_cpp(
     let pvp_instance_id = command.instance_id;
     let proc_attacker = command.attacker_guid;
     let proc_victim = command.victim_guid;
-    wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(session, command);
+    wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(
+        session, command,
+    );
     let _ = wow_world_spell::execute_ready_on_next_swing_melee_spell_like_cpp(
         session,
         catalogs.id_generators.item.as_ref(),

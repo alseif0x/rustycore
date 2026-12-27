@@ -854,10 +854,7 @@ impl AuraRemovalCxLikeCpp<'_> {
         _sex: u8,
         auras: &wow_entities::AuraSubsystem,
     ) -> Result<Option<u32>, &'static str> {
-        if self.form_store.is_none()
-            && !matches!(spell_id, 7090 | 35_200 | 24_858)
-            && form != 16
-        {
+        if self.form_store.is_none() && !matches!(spell_id, 7090 | 35_200 | 24_858) && form != 16 {
             return Err("SpellShapeshiftForm catalog is unavailable during display restoration");
         }
         Ok(super::shapeshift_display::resolve_form_model_like_cpp(

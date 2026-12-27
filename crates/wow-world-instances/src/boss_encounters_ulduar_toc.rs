@@ -342,8 +342,8 @@ impl WotlkTier2BossEncounterLikeCpp {
         let mut fired = Vec::new();
         let mut i = 0;
         while i < self.timers.len() {
-            let phase_ok = self.timers[i].phase_mask == 0xFF
-                || (self.timers[i].phase_mask & active_bit) != 0;
+            let phase_ok =
+                self.timers[i].phase_mask == 0xFF || (self.timers[i].phase_mask & active_bit) != 0;
             if !phase_ok {
                 i += 1;
                 continue;

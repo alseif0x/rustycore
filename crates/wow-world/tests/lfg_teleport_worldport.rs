@@ -60,8 +60,8 @@ fn make_map_store() -> Arc<MapStore> {
 fn make_dungeon_store(
     entries: &[(u32, i16, Option<(f32, f32, f32, f32)>)],
 ) -> LfgDungeonStoreLikeCpp {
-    let db2 = LfgDungeonsStore::from_entries(entries.iter().map(|&(id, map_id, _)| {
-        LfgDungeonsEntry {
+    let db2 =
+        LfgDungeonsStore::from_entries(entries.iter().map(|&(id, map_id, _)| LfgDungeonsEntry {
             id,
             name: format!("Dungeon {id}"),
             description: String::new(),
@@ -96,8 +96,7 @@ fn make_dungeon_store(
             mentor_item_level: 0,
             mentor_char_level: 0,
             flags: [0; 2],
-        }
-    }));
+        }));
     let map_diff = MapDifficultyStore::from_entries(entries.iter().enumerate().map(
         |(idx, &(_, map_id, _))| MapDifficultyEntry {
             id: (idx + 1) as u32,
@@ -145,7 +144,11 @@ fn spawn_player(
     let map = guard.create_world_map(map_id, instance_id);
     let mut player = Player::new(Some(1), false);
     player.unit_mut().world_mut().object_mut().create(guid);
-    player.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+    player
+        .unit_mut()
+        .world_mut()
+        .set_map(map_id, instance_id)
+        .unwrap();
     player.unit_mut().world_mut().relocate(pos);
     player.unit_mut().world_mut().set_active(true);
     player.unit_mut().set_race(1);
@@ -301,10 +304,19 @@ async fn lfg_teleport_worldport_captures_entry_point_clears_taxi_and_returns_on_
         .await
     );
     assert_eq!(session.state(), SessionState::Transfer);
-    assert_eq!(session.pending_teleport_like_cpp(), Some((574, entrance_pos)));
+    assert_eq!(
+        session.pending_teleport_like_cpp(),
+        Some((574, entrance_pos))
+    );
     let pkts = drain_opcodes(&rx);
-    assert!(pkts.iter().any(|&(op, _)| op == ServerOpcodes::TransferPending as u16));
-    assert!(pkts.iter().any(|&(op, _)| op == ServerOpcodes::SuspendToken as u16));
+    assert!(
+        pkts.iter()
+            .any(|&(op, _)| op == ServerOpcodes::TransferPending as u16)
+    );
+    assert!(
+        pkts.iter()
+            .any(|&(op, _)| op == ServerOpcodes::SuspendToken as u16)
+    );
 
     // Verify `SetBattlegroundEntryPoint` captured Northrend + taxi path AND `FinishTaxiFlight` cleared taxi.
     let (captured_ep, taxi_empty, on_taxi) = manager
@@ -329,7 +341,8 @@ async fn lfg_teleport_worldport_captures_entry_point_clears_taxi_and_returns_on_
     {
         let mut g = manager.lock().unwrap();
         g.create_world_map(574, 1);
-        g.attach_player_like_cpp(handle, MapKey::new(574, 1), entrance_pos).unwrap();
+        g.attach_player_like_cpp(handle, MapKey::new(574, 1), entrance_pos)
+            .unwrap();
     }
     session.set_pending_teleport_like_cpp(None);
     SessionHubHostLikeCpp::core_mut(&mut session).current_map_id = 574;
@@ -348,7 +361,8 @@ async fn lfg_teleport_worldport_captures_entry_point_clears_taxi_and_returns_on_
     );
     let denied = drain_opcodes(&rx);
     assert!(denied.iter().any(|&(op, ref b)| {
-        op == ServerOpcodes::LfgTeleportDenied as u16 && WorldPacket::from_bytes(b).read_bits(4).unwrap() == 6
+        op == ServerOpcodes::LfgTeleportDenied as u16
+            && WorldPacket::from_bytes(b).read_bits(4).unwrap() == 6
     }));
 
     // Switch LFG group to Nexus (576) and chain-teleport from dungeon 574 -> 576.
@@ -407,19 +421,34 @@ async fn lfg_teleport_worldport_captures_entry_point_clears_taxi_and_returns_on_
     assert_eq!(session.state(), SessionState::Transfer);
     assert_eq!(session.pending_teleport_like_cpp(), Some((571, open_pos)));
     let out_pkts = drain_opcodes(&rx);
-    assert!(out_pkts.iter().any(|&(op, _)| op == ServerOpcodes::TransferPending as u16));
-    assert!(out_pkts.iter().any(|&(op, _)| op == ServerOpcodes::SuspendToken as u16));
+    assert!(
+        out_pkts
+            .iter()
+            .any(|&(op, _)| op == ServerOpcodes::TransferPending as u16)
+    );
+    assert!(
+        out_pkts
+            .iter()
+            .any(|&(op, _)| op == ServerOpcodes::SuspendToken as u16)
+    );
 }
 
 #[tokio::test]
-async fn lfg_teleport_from_make_new_group_prefers_fellow_member_in_dungeon_and_denies_missing_map() {
+async fn lfg_teleport_from_make_new_group_prefers_fellow_member_in_dungeon_and_denies_missing_map()
+{
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     let groups = Arc::new(GroupRegistry::new());
     let maps = make_map_store();
 
     let joiner = ObjectGuid::create_player(1, 116_010);
     let veteran = ObjectGuid::create_player(1, 116_011);
-    let joiner_h = spawn_player(&manager, joiner, 571, 0, Position::new(100.0, 200.0, 30.0, 0.0));
+    let joiner_h = spawn_player(
+        &manager,
+        joiner,
+        571,
+        0,
+        Position::new(100.0, 200.0, 30.0, 0.0),
+    );
     let veteran_pos = Position::new(310.0, -45.0, 22.0, 2.1);
     let _veteran_h = spawn_player(&manager, veteran, 574, 1, veteran_pos);
 
@@ -449,7 +478,10 @@ async fn lfg_teleport_from_make_new_group_prefers_fellow_member_in_dungeon_and_d
         execute_lfg_teleport_on_host_like_cpp(&mut session, Some(&dungeons), None, false, false)
             .await
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((574, veteran_pos)));
+    assert_eq!(
+        session.pending_teleport_like_cpp(),
+        Some((574, veteran_pos))
+    );
     let _ = drain_opcodes(&rx);
 
     // Missing target map in MapStore -> TeleportTo returns false -> LfgTeleportDenied(6).
@@ -474,6 +506,7 @@ async fn lfg_teleport_from_make_new_group_prefers_fellow_member_in_dungeon_and_d
     assert_eq!(session.state(), SessionState::LoggedIn);
     let denied = drain_opcodes(&rx);
     assert!(denied.iter().any(|&(op, ref b)| {
-        op == ServerOpcodes::LfgTeleportDenied as u16 && WorldPacket::from_bytes(b).read_bits(4).unwrap() == 6
+        op == ServerOpcodes::LfgTeleportDenied as u16
+            && WorldPacket::from_bytes(b).read_bits(4).unwrap() == 6
     }));
 }

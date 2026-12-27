@@ -92,7 +92,10 @@ mod tests {
     fn duel_out_of_bounds_and_in_bounds_have_empty_payloads_like_cpp() {
         let oob = DuelOutOfBounds.to_bytes();
         let mut oob_pkt = WorldPacket::from_bytes(&oob);
-        assert_eq!(oob_pkt.server_opcode(), Some(ServerOpcodes::DuelOutOfBounds));
+        assert_eq!(
+            oob_pkt.server_opcode(),
+            Some(ServerOpcodes::DuelOutOfBounds)
+        );
         oob_pkt.skip_opcode();
         assert_eq!(oob_pkt.remaining(), 0);
 

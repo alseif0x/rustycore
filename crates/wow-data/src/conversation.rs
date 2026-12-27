@@ -57,7 +57,9 @@ pub struct ConversationActorRowLikeCpp {
 /// Validated actor payload (`ConversationDataStore.h:29-58`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConversationActorDataLikeCpp {
-    WorldObject { spawn_id: u64 },
+    WorldObject {
+        spawn_id: u64,
+    },
     NoObject {
         creature_id: u32,
         creature_display_info_id: u32,
@@ -322,18 +324,63 @@ mod tests {
                 },
             ],
             [
-                ConversationLineTemplateLikeCpp { id: 10, ui_camera_id: 1, actor_idx: 0, flags: 0, chat_type: 0 },
-                ConversationLineTemplateLikeCpp { id: 11, ui_camera_id: 2, actor_idx: 1, flags: 1, chat_type: 0 },
-                ConversationLineTemplateLikeCpp { id: 99, ..Default::default() },
+                ConversationLineTemplateLikeCpp {
+                    id: 10,
+                    ui_camera_id: 1,
+                    actor_idx: 0,
+                    flags: 0,
+                    chat_type: 0,
+                },
+                ConversationLineTemplateLikeCpp {
+                    id: 11,
+                    ui_camera_id: 2,
+                    actor_idx: 1,
+                    flags: 1,
+                    chat_type: 0,
+                },
+                ConversationLineTemplateLikeCpp {
+                    id: 99,
+                    ..Default::default()
+                },
             ],
             [
-                ConversationActorRowLikeCpp { conversation_id: 1, conversation_actor_id: 7, idx: 0, active_player_object: 1, ..Default::default() },
-                ConversationActorRowLikeCpp { conversation_id: 1, conversation_actor_id: 8, idx: 1, creature_id: 500, ..Default::default() },
-                ConversationActorRowLikeCpp { conversation_id: 1, conversation_actor_id: 9, idx: 2, creature_id: 999, ..Default::default() },
+                ConversationActorRowLikeCpp {
+                    conversation_id: 1,
+                    conversation_actor_id: 7,
+                    idx: 0,
+                    active_player_object: 1,
+                    ..Default::default()
+                },
+                ConversationActorRowLikeCpp {
+                    conversation_id: 1,
+                    conversation_actor_id: 8,
+                    idx: 1,
+                    creature_id: 500,
+                    ..Default::default()
+                },
+                ConversationActorRowLikeCpp {
+                    conversation_id: 1,
+                    conversation_actor_id: 9,
+                    idx: 2,
+                    creature_id: 999,
+                    ..Default::default()
+                },
             ],
             [
-                ConversationTemplateRowLikeCpp { id: 1, first_line_id: 11, texture_kit_id: 42, flags: 0, script_name: String::new() },
-                ConversationTemplateRowLikeCpp { id: 2, first_line_id: 20, texture_kit_id: 0, flags: 0, script_name: String::new() },
+                ConversationTemplateRowLikeCpp {
+                    id: 1,
+                    first_line_id: 11,
+                    texture_kit_id: 42,
+                    flags: 0,
+                    script_name: String::new(),
+                },
+                ConversationTemplateRowLikeCpp {
+                    id: 2,
+                    first_line_id: 20,
+                    texture_kit_id: 0,
+                    flags: 0,
+                    script_name: String::new(),
+                },
             ],
             |id| id == 500,
             |_| false,
@@ -342,12 +389,21 @@ mod tests {
         assert!(store.get_line_template(99).is_none());
         let t1 = store.get_template(1).unwrap();
         assert_eq!(t1.first_line_id, 10);
-        assert_eq!(t1.lines.iter().map(|l| l.id).collect::<Vec<_>>(), vec![10, 11]);
+        assert_eq!(
+            t1.lines.iter().map(|l| l.id).collect::<Vec<_>>(),
+            vec![10, 11]
+        );
         assert_eq!(t1.actors.len(), 2);
-        assert_eq!(t1.actors[0].data, ConversationActorDataLikeCpp::ActivePlayer);
+        assert_eq!(
+            t1.actors[0].data,
+            ConversationActorDataLikeCpp::ActivePlayer
+        );
         assert_eq!(
             t1.actors[1].data,
-            ConversationActorDataLikeCpp::TalkingHead { creature_id: 500, creature_display_info_id: 0 }
+            ConversationActorDataLikeCpp::TalkingHead {
+                creature_id: 500,
+                creature_display_info_id: 0
+            }
         );
         assert!(store.get_template(2).is_some());
     }

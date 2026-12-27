@@ -113,9 +113,8 @@ const AURA_EXTENDED_UNIT_FLAGS2_MASK: UnitFlags2 = UnitFlags2::FEIGN_DEATH
     .union(UnitFlags2::FORCE_MOVEMENT)
     .union(UnitFlags2::COMPREHEND_LANG);
 
-const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 = UnitFlags3::FAKE_DEAD
-    .union(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE);
-
+const AURA_EXTENDED_UNIT_FLAGS3_MASK: UnitFlags3 =
+    UnitFlags3::FAKE_DEAD.union(UnitFlags3::ALTERNATIVE_DEFAULT_LANGUAGE);
 
 /// Synchronize extended WotLK 3.4.3 aura effects (`WaterWalk`, `FeatherFall`,
 /// `Hover`, `Disarm*`, `FeignDeath`, `Unattackable`, `ArenaPreparation`,
@@ -127,86 +126,94 @@ pub fn sync_player_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(hos
     };
     let vis_input = compute_player_visibility_aura_sync_like_cpp(host);
 
-    let Some((mover_guid, flag_packets, vis_changed, entered_feign_death)) = host.core().mutate_canonical_player_like_cpp(|player| {
-        let mover_guid = player.guid();
-        let unit = player.unit_mut();
+    let Some((mover_guid, flag_packets, vis_changed, entered_feign_death)) =
+        host.core().mutate_canonical_player_like_cpp(|player| {
+            let mover_guid = player.guid();
+            let unit = player.unit_mut();
 
-        let f1 = unit.unit_flags_like_cpp();
-        unit.set_unit_flags_like_cpp((f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags);
+            let f1 = unit.unit_flags_like_cpp();
+            unit.set_unit_flags_like_cpp(
+                (f1 & !AURA_EXTENDED_UNIT_FLAGS_MASK) | summary.unit_flags,
+            );
 
-        let f2 = unit.unit_flags2_like_cpp();
-        let had_feign_death = f2.contains(UnitFlags2::FEIGN_DEATH);
-        // `SPELL_AURA_ALLOW_TALENT_SWAPPING` (`SpellAuraEffects.cpp:2567`) is player-only.
-        let player_f2_mask = AURA_EXTENDED_UNIT_FLAGS2_MASK.union(UnitFlags2::ALLOW_CHANGING_TALENTS);
-        let player_f2_bits = if summary.allow_talent_swapping {
-            summary.unit_flags2.union(UnitFlags2::ALLOW_CHANGING_TALENTS)
-        } else {
-            summary.unit_flags2
-        };
-        let entered_feign_death = !had_feign_death && player_f2_bits.contains(UnitFlags2::FEIGN_DEATH);
-        unit.set_unit_flags2_like_cpp((f2 & !player_f2_mask) | player_f2_bits);
+            let f2 = unit.unit_flags2_like_cpp();
+            let had_feign_death = f2.contains(UnitFlags2::FEIGN_DEATH);
+            // `SPELL_AURA_ALLOW_TALENT_SWAPPING` (`SpellAuraEffects.cpp:2567`) is player-only.
+            let player_f2_mask =
+                AURA_EXTENDED_UNIT_FLAGS2_MASK.union(UnitFlags2::ALLOW_CHANGING_TALENTS);
+            let player_f2_bits = if summary.allow_talent_swapping {
+                summary
+                    .unit_flags2
+                    .union(UnitFlags2::ALLOW_CHANGING_TALENTS)
+            } else {
+                summary.unit_flags2
+            };
+            let entered_feign_death =
+                !had_feign_death && player_f2_bits.contains(UnitFlags2::FEIGN_DEATH);
+            unit.set_unit_flags2_like_cpp((f2 & !player_f2_mask) | player_f2_bits);
 
-        let f3 = unit.unit_flags3_like_cpp();
-        unit.set_unit_flags3_like_cpp(
-            (f3 & !AURA_EXTENDED_UNIT_FLAGS3_MASK) | summary.unit_flags3,
-        );
+            let f3 = unit.unit_flags3_like_cpp();
+            unit.set_unit_flags3_like_cpp(
+                (f3 & !AURA_EXTENDED_UNIT_FLAGS3_MASK) | summary.unit_flags3,
+            );
 
-        if summary.ffa_pvp {
-            unit.set_pvp_flag_like_cpp(UnitPvpFlags::FFA_PVP);
-        }
-
-        if summary.has_scale_aura {
-            unit.world_mut()
-                .object_mut()
-                .set_scale(summary.scale_multiplier);
-        }
-
-        let prev_mov = unit.movement_flags_like_cpp();
-        let mut next_mov = prev_mov;
-        let mut packets: Vec<(ServerOpcodes, u32)> = Vec::new();
-
-        let transitions = [
-            (
-                MovementFlag::WATER_WALK,
-                summary.water_walk,
-                ServerOpcodes::MoveSetWaterWalk,
-                ServerOpcodes::MoveSetLandWalk,
-            ),
-            (
-                MovementFlag::FALLING_SLOW,
-                summary.feather_fall,
-                ServerOpcodes::MoveSetFeatherFall,
-                ServerOpcodes::MoveSetNormalFall,
-            ),
-            (
-                MovementFlag::HOVER,
-                summary.hover,
-                ServerOpcodes::MoveSetHovering,
-                ServerOpcodes::MoveUnsetHovering,
-            ),
-        ];
-
-        for (flag, desired, enable_op, disable_op) in transitions {
-            let had = prev_mov.contains(flag);
-            if had != desired {
-                if desired {
-                    next_mov.insert(flag);
-                } else {
-                    next_mov.remove(flag);
-                }
-                let seq = unit.next_movement_counter_like_cpp();
-                packets.push((if desired { enable_op } else { disable_op }, seq));
+            if summary.ffa_pvp {
+                unit.set_pvp_flag_like_cpp(UnitPvpFlags::FFA_PVP);
             }
-        }
-        if next_mov != prev_mov {
-            unit.set_movement_flags_like_cpp(next_mov);
-        }
-        let vis_changed = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
-        unit.subsystems_mut()
-            .auras
-            .set_prevents_fleeing_like_cpp(summary.prevents_fleeing);
-        (mover_guid, packets, vis_changed, entered_feign_death)
-    }) else {
+
+            if summary.has_scale_aura {
+                unit.world_mut()
+                    .object_mut()
+                    .set_scale(summary.scale_multiplier);
+            }
+
+            let prev_mov = unit.movement_flags_like_cpp();
+            let mut next_mov = prev_mov;
+            let mut packets: Vec<(ServerOpcodes, u32)> = Vec::new();
+
+            let transitions = [
+                (
+                    MovementFlag::WATER_WALK,
+                    summary.water_walk,
+                    ServerOpcodes::MoveSetWaterWalk,
+                    ServerOpcodes::MoveSetLandWalk,
+                ),
+                (
+                    MovementFlag::FALLING_SLOW,
+                    summary.feather_fall,
+                    ServerOpcodes::MoveSetFeatherFall,
+                    ServerOpcodes::MoveSetNormalFall,
+                ),
+                (
+                    MovementFlag::HOVER,
+                    summary.hover,
+                    ServerOpcodes::MoveSetHovering,
+                    ServerOpcodes::MoveUnsetHovering,
+                ),
+            ];
+
+            for (flag, desired, enable_op, disable_op) in transitions {
+                let had = prev_mov.contains(flag);
+                if had != desired {
+                    if desired {
+                        next_mov.insert(flag);
+                    } else {
+                        next_mov.remove(flag);
+                    }
+                    let seq = unit.next_movement_counter_like_cpp();
+                    packets.push((if desired { enable_op } else { disable_op }, seq));
+                }
+            }
+            if next_mov != prev_mov {
+                unit.set_movement_flags_like_cpp(next_mov);
+            }
+            let vis_changed = unit.sync_visibility_detection_auras_like_cpp(&vis_input);
+            unit.subsystems_mut()
+                .auras
+                .set_prevents_fleeing_like_cpp(summary.prevents_fleeing);
+            (mover_guid, packets, vis_changed, entered_feign_death)
+        })
+    else {
         return;
     };
 
@@ -307,4 +314,3 @@ pub fn sync_creature_wotlk_aura_effects_like_cpp<H: SpellExecutionHostLikeCpp>(
             }
         });
 }
-

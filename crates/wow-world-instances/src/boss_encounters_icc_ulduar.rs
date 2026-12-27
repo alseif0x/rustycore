@@ -379,7 +379,9 @@ impl WotlkWingBossEncounterLikeCpp {
         }
         let mut actions = Vec::new();
         match self.creature_entry {
-            NPC_DEATHBRINGER_SAURFANG_LIKE_CPP if (self.stage_flags & 0x01) == 0 && hp_pct <= 30 => {
+            NPC_DEATHBRINGER_SAURFANG_LIKE_CPP
+                if (self.stage_flags & 0x01) == 0 && hp_pct <= 30 =>
+            {
                 self.stage_flags |= 0x01;
                 actions.push(BossEncounterActionLikeCpp::CastSpell {
                     spell_id: SPELL_SAURFANG_FRENZY_LIKE_CPP,
@@ -459,93 +461,127 @@ impl WotlkWingBossEncounterLikeCpp {
         for ev in fired {
             match (self.creature_entry, ev) {
                 // Lady Deathwhisper
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_LDW_DEATH_AND_DECAY_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 2) => actions.push(BossEncounterActionLikeCpp::SummonCreature {
-                    entry: NPC_LDW_CULT_FANATIC_LIKE_CPP,
-                    count: if self.difficulty.is_25_man() { 7 } else { 3 },
-                }),
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 3) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_LDW_DOMINATE_MIND_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 4) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_LDW_FROSTBOLT_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: false,
-                }),
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 5) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_LDW_FROSTBOLT_VOLLEY_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
-                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 6) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_LDW_TOUCH_OF_INSIGNIFICANCE_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: true,
-                }),
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 1) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LDW_DEATH_AND_DECAY_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 2) => {
+                    actions.push(BossEncounterActionLikeCpp::SummonCreature {
+                        entry: NPC_LDW_CULT_FANATIC_LIKE_CPP,
+                        count: if self.difficulty.is_25_man() { 7 } else { 3 },
+                    })
+                }
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 3) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LDW_DOMINATE_MIND_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 4) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LDW_FROSTBOLT_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: false,
+                    })
+                }
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 5) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LDW_FROSTBOLT_VOLLEY_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
+                (NPC_LADY_DEATHWHISPER_LIKE_CPP, 6) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_LDW_TOUCH_OF_INSIGNIFICANCE_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: true,
+                    })
+                }
                 // Deathbringer Saurfang
-                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SAURFANG_RUNE_OF_BLOOD_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: false,
-                }),
-                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 2) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SAURFANG_BOILING_BLOOD_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
-                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 3) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SAURFANG_CALL_BLOOD_BEAST_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
+                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 1) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SAURFANG_RUNE_OF_BLOOD_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: false,
+                    })
+                }
+                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 2) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SAURFANG_BOILING_BLOOD_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
+                (NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, 3) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SAURFANG_CALL_BLOOD_BEAST_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
                 // Professor Putricide
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_SLIME_PUDDLE_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 2) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_UNSTABLE_EXPERIMENT_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 3) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_MALLEABLE_GOO_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 4) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_CHOKING_GAS_BOMB_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 5) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_MUTATED_PLAGUE_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: false,
-                }),
-                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 6) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_PUTRICIDE_UNBOUND_PLAGUE_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 1) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_SLIME_PUDDLE_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 2) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_UNSTABLE_EXPERIMENT_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 3) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_MALLEABLE_GOO_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 4) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_CHOKING_GAS_BOMB_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 5) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_MUTATED_PLAGUE_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: false,
+                    })
+                }
+                (NPC_PROFESSOR_PUTRICIDE_LIKE_CPP, 6) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_PUTRICIDE_UNBOUND_PLAGUE_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
                 // Sindragosa
-                (NPC_SINDRAGOSA_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SINDRAGOSA_FROST_BREATH_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: false,
-                }),
-                (NPC_SINDRAGOSA_LIKE_CPP, 2) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SINDRAGOSA_UNCHAINED_MAGIC_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
+                (NPC_SINDRAGOSA_LIKE_CPP, 1) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SINDRAGOSA_FROST_BREATH_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: false,
+                    })
+                }
+                (NPC_SINDRAGOSA_LIKE_CPP, 2) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SINDRAGOSA_UNCHAINED_MAGIC_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
                 (NPC_SINDRAGOSA_LIKE_CPP, 3) => {
                     actions.push(BossEncounterActionLikeCpp::CastSpell {
                         spell_id: SPELL_SINDRAGOSA_ICY_GRIP_LIKE_CPP,
@@ -563,31 +599,39 @@ impl WotlkWingBossEncounterLikeCpp {
                     actions.push(BossEncounterActionLikeCpp::EnterPhase { phase: 2 });
                     self.schedule(6, 46_000, None, 0x02);
                 }
-                (NPC_SINDRAGOSA_LIKE_CPP, 5) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_SINDRAGOSA_FROST_BEACON_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::RandomPlayer,
-                    triggered: false,
-                }),
+                (NPC_SINDRAGOSA_LIKE_CPP, 5) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_SINDRAGOSA_FROST_BEACON_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::RandomPlayer,
+                        triggered: false,
+                    })
+                }
                 (NPC_SINDRAGOSA_LIKE_CPP, 6) => {
                     self.phase = 1;
                     actions.push(BossEncounterActionLikeCpp::EnterPhase { phase: 1 });
                 }
                 // Flame Leviathan
-                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_FL_FLAME_VENTS_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: false,
-                }),
-                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 2) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_FL_GATHERING_SPEED_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::SelfUnit,
-                    triggered: true,
-                }),
-                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 3) => actions.push(BossEncounterActionLikeCpp::CastSpell {
-                    spell_id: SPELL_FL_BATTERING_RAM_LIKE_CPP,
-                    target: BossSpellTargetLikeCpp::CurrentVictim,
-                    triggered: false,
-                }),
+                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 1) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_FL_FLAME_VENTS_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: false,
+                    })
+                }
+                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 2) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_FL_GATHERING_SPEED_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::SelfUnit,
+                        triggered: true,
+                    })
+                }
+                (NPC_FLAME_LEVIATHAN_LIKE_CPP, 3) => {
+                    actions.push(BossEncounterActionLikeCpp::CastSpell {
+                        spell_id: SPELL_FL_BATTERING_RAM_LIKE_CPP,
+                        target: BossSpellTargetLikeCpp::CurrentVictim,
+                        triggered: false,
+                    })
+                }
                 // Mimiron
                 (NPC_MIMIRON_LIKE_CPP, 1) => actions.push(BossEncounterActionLikeCpp::CastSpell {
                     spell_id: SPELL_MIMIRON_PLASMA_BLAST_LIKE_CPP,

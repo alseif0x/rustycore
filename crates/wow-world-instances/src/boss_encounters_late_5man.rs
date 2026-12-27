@@ -275,7 +275,10 @@ pub struct WotlkLate5ManBossLikeCpp {
 
 impl WotlkLate5ManBossLikeCpp {
     #[must_use]
-    pub fn for_npc_entry_like_cpp(npc_entry: u32, difficulty: RaidDifficultyLikeCpp) -> Option<Self> {
+    pub fn for_npc_entry_like_cpp(
+        npc_entry: u32,
+        difficulty: RaidDifficultyLikeCpp,
+    ) -> Option<Self> {
         let kind = match npc_entry {
             NPC_SLAD_RAN_LIKE_CPP => Late5ManBossKindLikeCpp::SladRan,
             NPC_DRAKKARI_COLOSSUS_LIKE_CPP => Late5ManBossKindLikeCpp::DrakkariColossus,
@@ -372,13 +375,18 @@ impl WotlkLate5ManBossLikeCpp {
 
     /// Record the Drakkari Elemental merging back into the Colossus (`boss_drakkari_colossus.cpp`).
     pub fn on_drakkari_elemental_merged_like_cpp(&mut self) -> Vec<BossEncounterActionLikeCpp> {
-        if self.kind != Late5ManBossKindLikeCpp::DrakkariColossus || !self.engaged || !self.shielded {
+        if self.kind != Late5ManBossKindLikeCpp::DrakkariColossus || !self.engaged || !self.shielded
+        {
             return Vec::new();
         }
         self.shielded = false;
         self.phase = 3;
         vec![
-            cast(SPELL_COLOSSUS_MERGE_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true),
+            cast(
+                SPELL_COLOSSUS_MERGE_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                true,
+            ),
             BossEncounterActionLikeCpp::EnterPhase { phase: 3 },
         ]
     }
@@ -396,7 +404,11 @@ impl WotlkLate5ManBossLikeCpp {
         if self.kind != Late5ManBossKindLikeCpp::Erekem || !self.engaged {
             return Vec::new();
         }
-        vec![cast(SPELL_EREKEM_WINDFURY_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true)]
+        vec![cast(
+            SPELL_EREKEM_WINDFURY_LIKE_CPP,
+            BossSpellTargetLikeCpp::SelfUnit,
+            true,
+        )]
     }
 
     /// Record Ichoron's Protective Bubble breaking (`boss_ichoron.cpp:127-128`).
@@ -407,8 +419,16 @@ impl WotlkLate5ManBossLikeCpp {
         self.shielded = false;
         self.flag_b = true; // Drained
         vec![
-            cast(SPELL_ICHORON_BURST_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true),
-            cast(SPELL_ICHORON_DRAINED_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true),
+            cast(
+                SPELL_ICHORON_BURST_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                true,
+            ),
+            cast(
+                SPELL_ICHORON_DRAINED_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                true,
+            ),
         ]
     }
 
@@ -419,7 +439,11 @@ impl WotlkLate5ManBossLikeCpp {
         }
         self.flag_b = false;
         self.shielded = true;
-        vec![cast(SPELL_ICHORON_PROTECTIVE_BUBBLE_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true)]
+        vec![cast(
+            SPELL_ICHORON_PROTECTIVE_BUBBLE_LIKE_CPP,
+            BossSpellTargetLikeCpp::SelfUnit,
+            true,
+        )]
     }
 
     /// Record completion of Brann's Tribunal of Ages survival event (`halls_of_stone.cpp:556-557`).
@@ -429,7 +453,11 @@ impl WotlkLate5ManBossLikeCpp {
         }
         self.engaged = false;
         vec![
-            cast(SPELL_TRIBUNAL_REWARD_ACHIEVEMENT_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true),
+            cast(
+                SPELL_TRIBUNAL_REWARD_ACHIEVEMENT_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                true,
+            ),
             BossEncounterActionLikeCpp::SetInstanceBossState {
                 map_id: INSTANCE_MAP_HALLS_OF_STONE_LIKE_CPP,
                 boss_id: BOSS_ID_TRIBUNAL_OF_AGES_LIKE_CPP,
@@ -446,7 +474,11 @@ impl WotlkLate5ManBossLikeCpp {
         self.shielded = false;
         self.phase = 1;
         vec![
-            cast(SPELL_IONAR_SPARK_DESPAWN_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false),
+            cast(
+                SPELL_IONAR_SPARK_DESPAWN_LIKE_CPP,
+                BossSpellTargetLikeCpp::SelfUnit,
+                false,
+            ),
             BossEncounterActionLikeCpp::EnterPhase { phase: 1 },
         ]
     }
@@ -497,14 +529,38 @@ impl WotlkLate5ManBossLikeCpp {
         ];
         match self.kind {
             Late5ManBossKindLikeCpp::DrakkariColossus => {
-                out.push(cast(if h { SPELL_COLOSSUS_MORTAL_STRIKES_H_LIKE_CPP } else { SPELL_COLOSSUS_MORTAL_STRIKES_LIKE_CPP }, s, true));
+                out.push(cast(
+                    if h {
+                        SPELL_COLOSSUS_MORTAL_STRIKES_H_LIKE_CPP
+                    } else {
+                        SPELL_COLOSSUS_MORTAL_STRIKES_LIKE_CPP
+                    },
+                    s,
+                    true,
+                ));
             }
             Late5ManBossKindLikeCpp::Moorabi => {
                 out.push(cast(SPELL_MOORABI_MOJO_FRENZY_LIKE_CPP, s, true));
             }
             Late5ManBossKindLikeCpp::Moragg => {
-                out.push(cast(if h { SPELL_MORAGG_RAY_OF_PAIN_H_LIKE_CPP } else { SPELL_MORAGG_RAY_OF_PAIN_LIKE_CPP }, s, false));
-                out.push(cast(if h { SPELL_MORAGG_RAY_OF_SUFFERING_H_LIKE_CPP } else { SPELL_MORAGG_RAY_OF_SUFFERING_LIKE_CPP }, s, false));
+                out.push(cast(
+                    if h {
+                        SPELL_MORAGG_RAY_OF_PAIN_H_LIKE_CPP
+                    } else {
+                        SPELL_MORAGG_RAY_OF_PAIN_LIKE_CPP
+                    },
+                    s,
+                    false,
+                ));
+                out.push(cast(
+                    if h {
+                        SPELL_MORAGG_RAY_OF_SUFFERING_H_LIKE_CPP
+                    } else {
+                        SPELL_MORAGG_RAY_OF_SUFFERING_LIKE_CPP
+                    },
+                    s,
+                    false,
+                ));
             }
             Late5ManBossKindLikeCpp::Erekem => {
                 out.push(cast(SPELL_EREKEM_EARTH_SHIELD_LIKE_CPP, s, false));
@@ -524,7 +580,15 @@ impl WotlkLate5ManBossLikeCpp {
             }
             Late5ManBossKindLikeCpp::Loken => {
                 out.push(cast(SPELL_LOKEN_PULSING_SHOCKWAVE_AURA_LIKE_CPP, s, true));
-                out.push(cast(if h { SPELL_LOKEN_PULSING_SHOCKWAVE_H_LIKE_CPP } else { SPELL_LOKEN_PULSING_SHOCKWAVE_LIKE_CPP }, s, true));
+                out.push(cast(
+                    if h {
+                        SPELL_LOKEN_PULSING_SHOCKWAVE_H_LIKE_CPP
+                    } else {
+                        SPELL_LOKEN_PULSING_SHOCKWAVE_LIKE_CPP
+                    },
+                    s,
+                    true,
+                ));
             }
             _ => {}
         }
@@ -576,9 +640,15 @@ impl WotlkLate5ManBossLikeCpp {
                     self.phase = 3;
                     out.push(BossEncounterActionLikeCpp::EnterPhase { phase: 3 });
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_SLAD_RAN_POISON_NOVA_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_SLAD_RAN_POWERFUL_BITE_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 10_000) { out.push(cast(SPELL_SLAD_RAN_VENOM_BOLT_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_SLAD_RAN_POISON_NOVA_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                    out.push(cast(SPELL_SLAD_RAN_POWERFUL_BITE_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 10_000) {
+                    out.push(cast(SPELL_SLAD_RAN_VENOM_BOLT_LIKE_CPP, R, false));
+                }
                 if self.phase >= 2 && tick_timer(&mut self.timers[3], diff_ms, 5_000) {
                     out.push(cast(SPELL_SLAD_RAN_SUMMON_SNAKES_LIKE_CPP, S, true));
                     if self.phase >= 3 {
@@ -588,9 +658,14 @@ impl WotlkLate5ManBossLikeCpp {
             }
             Late5ManBossKindLikeCpp::DrakkariColossus => {
                 if !self.shielded {
-                    let should_split = (!self.flag_a && hp_pct < 50) || (self.flag_a && !self.flag_b && hp_pct < 5);
+                    let should_split = (!self.flag_a && hp_pct < 50)
+                        || (self.flag_a && !self.flag_b && hp_pct < 5);
                     if should_split {
-                        if !self.flag_a { self.flag_a = true; } else { self.flag_b = true; }
+                        if !self.flag_a {
+                            self.flag_a = true;
+                        } else {
+                            self.flag_b = true;
+                        }
                         self.shielded = true;
                         self.phase = 2;
                         out.push(cast(SPELL_COLOSSUS_EMERGE_LIKE_CPP, S, false));
@@ -600,21 +675,51 @@ impl WotlkLate5ManBossLikeCpp {
                         out.push(cast(SPELL_COLOSSUS_MIGHTY_BLOW_LIKE_CPP, V, false));
                     }
                 } else {
-                    if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_COLOSSUS_SURGE_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[2], diff_ms, 18_000) { out.push(cast(SPELL_COLOSSUS_MOJO_PUDDLE_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[3], diff_ms, 15_000) { out.push(cast(SPELL_COLOSSUS_MOJO_WAVE_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                        out.push(cast(SPELL_COLOSSUS_SURGE_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[2], diff_ms, 18_000) {
+                        out.push(cast(SPELL_COLOSSUS_MOJO_PUDDLE_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[3], diff_ms, 15_000) {
+                        out.push(cast(SPELL_COLOSSUS_MOJO_WAVE_LIKE_CPP, S, false));
+                    }
                 }
             }
             Late5ManBossKindLikeCpp::Moorabi => {
                 let mammoth = self.flag_a;
                 if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
-                    out.push(cast(if mammoth { SPELL_MOORABI_QUAKE_LIKE_CPP } else { SPELL_MOORABI_GROUND_TREMOR_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if mammoth {
+                            SPELL_MOORABI_QUAKE_LIKE_CPP
+                        } else {
+                            SPELL_MOORABI_GROUND_TREMOR_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
-                    out.push(cast(if mammoth { SPELL_MOORABI_NUMBING_ROAR_LIKE_CPP } else { SPELL_MOORABI_NUMBING_SHOUT_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if mammoth {
+                            SPELL_MOORABI_NUMBING_ROAR_LIKE_CPP
+                        } else {
+                            SPELL_MOORABI_NUMBING_SHOUT_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 8_000) {
-                    out.push(cast(if mammoth { SPELL_MOORABI_DETERMINED_GORE_LIKE_CPP } else { SPELL_MOORABI_DETERMINED_STAB_LIKE_CPP }, V, false));
+                    out.push(cast(
+                        if mammoth {
+                            SPELL_MOORABI_DETERMINED_GORE_LIKE_CPP
+                        } else {
+                            SPELL_MOORABI_DETERMINED_STAB_LIKE_CPP
+                        },
+                        V,
+                        false,
+                    ));
                 }
                 if !mammoth && tick_timer(&mut self.timers[3], diff_ms, 10_000) {
                     out.push(cast(SPELL_MOORABI_TRANSFORMATION_LIKE_CPP, S, false));
@@ -636,7 +741,9 @@ impl WotlkLate5ManBossLikeCpp {
                     return out;
                 }
                 if self.phase == 1 {
-                    if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_GAL_DARAH_STAMPEDE_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                        out.push(cast(SPELL_GAL_DARAH_STAMPEDE_LIKE_CPP, S, false));
+                    }
                     if tick_timer(&mut self.timers[1], diff_ms, 21_000) {
                         out.push(cast(SPELL_GAL_DARAH_WHIRLING_SLASH_LIKE_CPP, V, false));
                         self.counter = self.counter.saturating_add(1);
@@ -647,7 +754,15 @@ impl WotlkLate5ManBossLikeCpp {
                     }
                 } else {
                     if tick_timer(&mut self.timers[0], diff_ms, 8_000) {
-                        out.push(cast(if h { SPELL_GAL_DARAH_PUNCTURE_H_LIKE_CPP } else { SPELL_GAL_DARAH_PUNCTURE_LIKE_CPP }, V, false));
+                        out.push(cast(
+                            if h {
+                                SPELL_GAL_DARAH_PUNCTURE_H_LIKE_CPP
+                            } else {
+                                SPELL_GAL_DARAH_PUNCTURE_LIKE_CPP
+                            },
+                            V,
+                            false,
+                        ));
                     }
                     if tick_timer(&mut self.timers[1], diff_ms, 31_000) {
                         out.push(cast(SPELL_GAL_DARAH_IMPALING_CHARGE_LIKE_CPP, R, false));
@@ -657,8 +772,12 @@ impl WotlkLate5ManBossLikeCpp {
                             self.timers[4] = 5_000;
                         }
                     }
-                    if tick_timer(&mut self.timers[2], diff_ms, 20_000) { out.push(cast(SPELL_GAL_DARAH_STOMP_LIKE_CPP, S, false)); }
-                    if tick_timer(&mut self.timers[3], diff_ms, 20_000) { out.push(cast(SPELL_GAL_DARAH_ENRAGE_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[2], diff_ms, 20_000) {
+                        out.push(cast(SPELL_GAL_DARAH_STOMP_LIKE_CPP, S, false));
+                    }
+                    if tick_timer(&mut self.timers[3], diff_ms, 20_000) {
+                        out.push(cast(SPELL_GAL_DARAH_ENRAGE_LIKE_CPP, S, false));
+                    }
                 }
             }
             Late5ManBossKindLikeCpp::EckTheFerocious => {
@@ -666,20 +785,40 @@ impl WotlkLate5ManBossLikeCpp {
                     self.flag_a = true;
                     out.push(cast(SPELL_ECK_BERSERK_LIKE_CPP, S, false));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_ECK_BITE_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_ECK_SPIT_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 8_000) { out.push(cast(SPELL_ECK_SPRING_1_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_ECK_BITE_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                    out.push(cast(SPELL_ECK_SPIT_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 8_000) {
+                    out.push(cast(SPELL_ECK_SPRING_1_LIKE_CPP, R, false));
+                }
             }
             Late5ManBossKindLikeCpp::Moragg => {
-                if tick_timer(&mut self.timers[0], diff_ms, 25_000) { out.push(cast(SPELL_MORAGG_OPTIC_LINK_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 10_000) { out.push(cast(SPELL_MORAGG_CORROSIVE_SALIVA_LIKE_CPP, V, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 25_000) {
+                    out.push(cast(SPELL_MORAGG_OPTIC_LINK_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
+                    out.push(cast(SPELL_MORAGG_CORROSIVE_SALIVA_LIKE_CPP, V, false));
+                }
             }
             Late5ManBossKindLikeCpp::Erekem => {
-                if tick_timer(&mut self.timers[0], diff_ms, 20_000) { out.push(cast(SPELL_EREKEM_EARTH_SHIELD_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 40_000) { out.push(cast(SPELL_EREKEM_BLOODLUST_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 2_500) { out.push(cast(SPELL_EREKEM_LIGHTNING_BOLT_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[3], diff_ms, 10_000) { out.push(cast(SPELL_EREKEM_CHAIN_HEAL_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[4], diff_ms, 10_000) { out.push(cast(SPELL_EREKEM_EARTH_SHOCK_LIKE_CPP, V, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 20_000) {
+                    out.push(cast(SPELL_EREKEM_EARTH_SHIELD_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 40_000) {
+                    out.push(cast(SPELL_EREKEM_BLOODLUST_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 2_500) {
+                    out.push(cast(SPELL_EREKEM_LIGHTNING_BOLT_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[3], diff_ms, 10_000) {
+                    out.push(cast(SPELL_EREKEM_CHAIN_HEAL_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[4], diff_ms, 10_000) {
+                    out.push(cast(SPELL_EREKEM_EARTH_SHOCK_LIKE_CPP, V, false));
+                }
             }
             Late5ManBossKindLikeCpp::Ichoron => {
                 if !self.flag_a && !self.flag_b && hp_pct < 25 {
@@ -687,19 +826,35 @@ impl WotlkLate5ManBossLikeCpp {
                     out.push(cast(SPELL_ICHORON_FRENZY_LIKE_CPP, S, true));
                 }
                 if !self.flag_b {
-                    if tick_timer(&mut self.timers[0], diff_ms, 8_000) { out.push(cast(SPELL_ICHORON_WATER_BLAST_LIKE_CPP, R, false)); }
-                    if tick_timer(&mut self.timers[1], diff_ms, 12_000) { out.push(cast(SPELL_ICHORON_WATER_BOLT_VOLLEY_LIKE_CPP, S, false)); }
+                    if tick_timer(&mut self.timers[0], diff_ms, 8_000) {
+                        out.push(cast(SPELL_ICHORON_WATER_BLAST_LIKE_CPP, R, false));
+                    }
+                    if tick_timer(&mut self.timers[1], diff_ms, 12_000) {
+                        out.push(cast(SPELL_ICHORON_WATER_BOLT_VOLLEY_LIKE_CPP, S, false));
+                    }
                 }
             }
             Late5ManBossKindLikeCpp::Lavanthor => {
-                if tick_timer(&mut self.timers[0], diff_ms, 8_000) { out.push(cast(SPELL_LAVANTHOR_FIREBOLT_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 12_000) { out.push(cast(SPELL_LAVANTHOR_FLAME_BREATH_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 18_000) { out.push(cast(SPELL_LAVANTHOR_LAVA_BURN_LIKE_CPP, R, false)); }
-                if h && tick_timer(&mut self.timers[3], diff_ms, 13_000) { out.push(cast(SPELL_LAVANTHOR_CAUTERIZING_FLAMES_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 8_000) {
+                    out.push(cast(SPELL_LAVANTHOR_FIREBOLT_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 12_000) {
+                    out.push(cast(SPELL_LAVANTHOR_FLAME_BREATH_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 18_000) {
+                    out.push(cast(SPELL_LAVANTHOR_LAVA_BURN_LIKE_CPP, R, false));
+                }
+                if h && tick_timer(&mut self.timers[3], diff_ms, 13_000) {
+                    out.push(cast(SPELL_LAVANTHOR_CAUTERIZING_FLAMES_LIKE_CPP, S, false));
+                }
             }
             Late5ManBossKindLikeCpp::Xevozz => {
-                if tick_timer(&mut self.timers[0], diff_ms, 9_000) { out.push(cast(SPELL_XEVOZZ_ARCANE_BARRAGE_VOLLEY_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 17_000) { out.push(cast(SPELL_XEVOZZ_ARCANE_BUFFET_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 9_000) {
+                    out.push(cast(SPELL_XEVOZZ_ARCANE_BARRAGE_VOLLEY_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 17_000) {
+                    out.push(cast(SPELL_XEVOZZ_ARCANE_BUFFET_LIKE_CPP, R, false));
+                }
                 if tick_timer(&mut self.timers[2], diff_ms, 45_000) {
                     let spell = SPELL_XEVOZZ_SUMMON_SPHERES_LIKE_CPP[(self.counter as usize) % 3];
                     self.counter = self.counter.wrapping_add(1);
@@ -707,60 +862,134 @@ impl WotlkLate5ManBossLikeCpp {
                 }
             }
             Late5ManBossKindLikeCpp::Zuramat => {
-                if tick_timer(&mut self.timers[0], diff_ms, 8_000) { out.push(cast(SPELL_ZURAMAT_SUMMON_VOID_SENTRY_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_ZURAMAT_VOID_SHIFT_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 19_000) { out.push(cast(SPELL_ZURAMAT_SHROUD_OF_DARKNESS_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 8_000) {
+                    out.push(cast(SPELL_ZURAMAT_SUMMON_VOID_SENTRY_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                    out.push(cast(SPELL_ZURAMAT_VOID_SHIFT_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 19_000) {
+                    out.push(cast(SPELL_ZURAMAT_SHROUD_OF_DARKNESS_LIKE_CPP, S, false));
+                }
             }
             Late5ManBossKindLikeCpp::Cyanigosa => {
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_CYANIGOSA_ARCANE_VACUUM_LIKE_CPP, S, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_CYANIGOSA_BLIZZARD_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[2], diff_ms, 20_000) { out.push(cast(SPELL_CYANIGOSA_TAIL_SWEEP_LIKE_CPP, V, false)); }
-                if tick_timer(&mut self.timers[3], diff_ms, 25_000) { out.push(cast(SPELL_CYANIGOSA_UNCONTROLLABLE_ENERGY_LIKE_CPP, V, false)); }
-                if h && tick_timer(&mut self.timers[4], diff_ms, 30_000) { out.push(cast(SPELL_CYANIGOSA_MANA_DESTRUCTION_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_CYANIGOSA_ARCANE_VACUUM_LIKE_CPP, S, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                    out.push(cast(SPELL_CYANIGOSA_BLIZZARD_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[2], diff_ms, 20_000) {
+                    out.push(cast(SPELL_CYANIGOSA_TAIL_SWEEP_LIKE_CPP, V, false));
+                }
+                if tick_timer(&mut self.timers[3], diff_ms, 25_000) {
+                    out.push(cast(
+                        SPELL_CYANIGOSA_UNCONTROLLABLE_ENERGY_LIKE_CPP,
+                        V,
+                        false,
+                    ));
+                }
+                if h && tick_timer(&mut self.timers[4], diff_ms, 30_000) {
+                    out.push(cast(SPELL_CYANIGOSA_MANA_DESTRUCTION_LIKE_CPP, R, false));
+                }
             }
             Late5ManBossKindLikeCpp::Krystallus => {
                 if self.flag_a && tick_timer(&mut self.timers[4], diff_ms, 0) {
                     self.flag_a = false;
                     out.push(cast(SPELL_KRYSTALLUS_SHATTER_LIKE_CPP, S, false));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 12_000) { out.push(cast(SPELL_KRYSTALLUS_BOULDER_TOSS_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 12_000) {
+                    out.push(cast(SPELL_KRYSTALLUS_BOULDER_TOSS_LIKE_CPP, R, false));
+                }
                 if tick_timer(&mut self.timers[1], diff_ms, 16_000) {
                     out.push(cast(SPELL_KRYSTALLUS_GROUND_SLAM_LIKE_CPP, S, false));
                     self.flag_a = true;
                     self.timers[4] = 10_000;
                 }
-                if tick_timer(&mut self.timers[2], diff_ms, 24_000) { out.push(cast(SPELL_KRYSTALLUS_STOMP_LIKE_CPP, S, false)); }
-                if h && tick_timer(&mut self.timers[3], diff_ms, 14_000) { out.push(cast(SPELL_KRYSTALLUS_GROUND_SPIKE_LIKE_CPP, R, false)); }
+                if tick_timer(&mut self.timers[2], diff_ms, 24_000) {
+                    out.push(cast(SPELL_KRYSTALLUS_STOMP_LIKE_CPP, S, false));
+                }
+                if h && tick_timer(&mut self.timers[3], diff_ms, 14_000) {
+                    out.push(cast(SPELL_KRYSTALLUS_GROUND_SPIKE_LIKE_CPP, R, false));
+                }
             }
             Late5ManBossKindLikeCpp::MaidenOfGrief => {
                 if tick_timer(&mut self.timers[0], diff_ms, 17_000) {
-                    out.push(cast(if h { SPELL_MAIDEN_STORM_OF_GRIEF_H_LIKE_CPP } else { SPELL_MAIDEN_STORM_OF_GRIEF_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_MAIDEN_STORM_OF_GRIEF_H_LIKE_CPP
+                        } else {
+                            SPELL_MAIDEN_STORM_OF_GRIEF_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 27_000) {
-                    out.push(cast(if h { SPELL_MAIDEN_SHOCK_OF_SORROW_H_LIKE_CPP } else { SPELL_MAIDEN_SHOCK_OF_SORROW_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_MAIDEN_SHOCK_OF_SORROW_H_LIKE_CPP
+                        } else {
+                            SPELL_MAIDEN_SHOCK_OF_SORROW_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 15_000) {
-                    out.push(cast(if h { SPELL_MAIDEN_PILLAR_OF_WOE_H_LIKE_CPP } else { SPELL_MAIDEN_PILLAR_OF_WOE_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_MAIDEN_PILLAR_OF_WOE_H_LIKE_CPP
+                        } else {
+                            SPELL_MAIDEN_PILLAR_OF_WOE_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
-                if h && tick_timer(&mut self.timers[3], diff_ms, 35_000) { out.push(cast(SPELL_MAIDEN_PARTING_SORROW_LIKE_CPP, R, false)); }
+                if h && tick_timer(&mut self.timers[3], diff_ms, 35_000) {
+                    out.push(cast(SPELL_MAIDEN_PARTING_SORROW_LIKE_CPP, R, false));
+                }
             }
             Late5ManBossKindLikeCpp::TribunalOfAges => {
                 if self.phase < 3 && tick_timer(&mut self.timers[3], diff_ms, 60_000) {
                     self.phase += 1;
                     out.push(BossEncounterActionLikeCpp::EnterPhase { phase: self.phase });
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 2_500) { out.push(cast(SPELL_TRIBUNAL_GLARE_LIKE_CPP, R, true)); }
-                if self.phase >= 2 && tick_timer(&mut self.timers[1], diff_ms, 15_000) { out.push(cast(SPELL_TRIBUNAL_DARK_MATTER_LIKE_CPP, R, true)); }
-                if self.phase >= 3 && tick_timer(&mut self.timers[2], diff_ms, 10_000) { out.push(cast(SPELL_TRIBUNAL_SEARING_GAZE_LIKE_CPP, R, true)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 2_500) {
+                    out.push(cast(SPELL_TRIBUNAL_GLARE_LIKE_CPP, R, true));
+                }
+                if self.phase >= 2 && tick_timer(&mut self.timers[1], diff_ms, 15_000) {
+                    out.push(cast(SPELL_TRIBUNAL_DARK_MATTER_LIKE_CPP, R, true));
+                }
+                if self.phase >= 3 && tick_timer(&mut self.timers[2], diff_ms, 10_000) {
+                    out.push(cast(SPELL_TRIBUNAL_SEARING_GAZE_LIKE_CPP, R, true));
+                }
             }
             Late5ManBossKindLikeCpp::Sjonnir => {
                 if self.counter < 1 && hp_pct < 75 {
                     self.counter = 1;
-                    out.push(cast(if h { SPELL_SJONNIR_SUMMON_TROGG_H_LIKE_CPP } else { SPELL_SJONNIR_SUMMON_TROGG_LIKE_CPP }, S, true));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_SUMMON_TROGG_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_SUMMON_TROGG_LIKE_CPP
+                        },
+                        S,
+                        true,
+                    ));
                 }
                 if self.counter < 2 && hp_pct < 50 {
                     self.counter = 2;
-                    out.push(cast(if h { SPELL_SJONNIR_SUMMON_OOZE_H_LIKE_CPP } else { SPELL_SJONNIR_SUMMON_OOZE_LIKE_CPP }, S, true));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_SUMMON_OOZE_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_SUMMON_OOZE_LIKE_CPP
+                        },
+                        S,
+                        true,
+                    ));
                 }
                 if self.counter < 3 && hp_pct < 25 {
                     self.counter = 3;
@@ -769,28 +998,81 @@ impl WotlkLate5ManBossLikeCpp {
                 if self.counter < 4 && hp_pct < 20 {
                     self.counter = 4;
                     out.push(cast(SPELL_SJONNIR_FRENZY_LIKE_CPP, S, false));
-                    out.push(cast(if h { SPELL_SJONNIR_LIGHTNING_RING_2_H_LIKE_CPP } else { SPELL_SJONNIR_LIGHTNING_RING_2_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_LIGHTNING_RING_2_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_LIGHTNING_RING_2_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 12_000) {
-                    out.push(cast(if h { SPELL_SJONNIR_CHAIN_LIGHTNING_H_LIKE_CPP } else { SPELL_SJONNIR_CHAIN_LIGHTNING_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_CHAIN_LIGHTNING_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_CHAIN_LIGHTNING_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 23_000) {
-                    out.push(cast(if h { SPELL_SJONNIR_STATIC_CHARGE_H_LIKE_CPP } else { SPELL_SJONNIR_STATIC_CHARGE_LIKE_CPP }, R, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_STATIC_CHARGE_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_STATIC_CHARGE_LIKE_CPP
+                        },
+                        R,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 50_000) {
-                    out.push(cast(if h { SPELL_SJONNIR_LIGHTNING_RING_1_H_LIKE_CPP } else { SPELL_SJONNIR_LIGHTNING_RING_1_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_LIGHTNING_RING_1_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_LIGHTNING_RING_1_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[3], diff_ms, 15_000) {
-                    out.push(cast(if h { SPELL_SJONNIR_LIGHTNING_SHIELD_H_LIKE_CPP } else { SPELL_SJONNIR_LIGHTNING_SHIELD_LIKE_CPP }, S, false));
+                    out.push(cast(
+                        if h {
+                            SPELL_SJONNIR_LIGHTNING_SHIELD_H_LIKE_CPP
+                        } else {
+                            SPELL_SJONNIR_LIGHTNING_SHIELD_LIKE_CPP
+                        },
+                        S,
+                        false,
+                    ));
                 }
             }
             Late5ManBossKindLikeCpp::GeneralBjarngrim => {
                 if tick_timer(&mut self.timers[3], diff_ms, 20_000) {
-                    self.phase = match self.phase { 1 => 2, 2 => 3, _ => 1 };
+                    self.phase = match self.phase {
+                        1 => 2,
+                        2 => 3,
+                        _ => 1,
+                    };
                     let (stance, aura) = match self.phase {
-                        2 => (SPELL_BJARNGRIM_DEFENSIVE_STANCE_LIKE_CPP, SPELL_BJARNGRIM_DEFENSIVE_AURA_LIKE_CPP),
-                        3 => (SPELL_BJARNGRIM_BERSERKER_STANCE_LIKE_CPP, SPELL_BJARNGRIM_BERSERKER_AURA_LIKE_CPP),
-                        _ => (SPELL_BJARNGRIM_BATTLE_STANCE_LIKE_CPP, SPELL_BJARNGRIM_BATTLE_AURA_LIKE_CPP),
+                        2 => (
+                            SPELL_BJARNGRIM_DEFENSIVE_STANCE_LIKE_CPP,
+                            SPELL_BJARNGRIM_DEFENSIVE_AURA_LIKE_CPP,
+                        ),
+                        3 => (
+                            SPELL_BJARNGRIM_BERSERKER_STANCE_LIKE_CPP,
+                            SPELL_BJARNGRIM_BERSERKER_AURA_LIKE_CPP,
+                        ),
+                        _ => (
+                            SPELL_BJARNGRIM_BATTLE_STANCE_LIKE_CPP,
+                            SPELL_BJARNGRIM_BATTLE_AURA_LIKE_CPP,
+                        ),
                     };
                     out.push(cast(stance, S, true));
                     out.push(cast(aura, S, true));
@@ -799,17 +1081,31 @@ impl WotlkLate5ManBossLikeCpp {
                 }
                 match self.phase {
                     1 => {
-                        if tick_timer(&mut self.timers[0], diff_ms, 5_000) { out.push(cast(SPELL_BJARNGRIM_MORTAL_STRIKE_LIKE_CPP, V, false)); }
-                        if tick_timer(&mut self.timers[1], diff_ms, 8_500) { out.push(cast(SPELL_BJARNGRIM_SLAM_LIKE_CPP, V, false)); }
+                        if tick_timer(&mut self.timers[0], diff_ms, 5_000) {
+                            out.push(cast(SPELL_BJARNGRIM_MORTAL_STRIKE_LIKE_CPP, V, false));
+                        }
+                        if tick_timer(&mut self.timers[1], diff_ms, 8_500) {
+                            out.push(cast(SPELL_BJARNGRIM_SLAM_LIKE_CPP, V, false));
+                        }
                     }
                     2 => {
-                        if tick_timer(&mut self.timers[0], diff_ms, 11_000) { out.push(cast(SPELL_BJARNGRIM_KNOCK_AWAY_LIKE_CPP, V, false)); }
-                        if tick_timer(&mut self.timers[1], diff_ms, 11_000) { out.push(cast(SPELL_BJARNGRIM_SPELL_REFLECTION_LIKE_CPP, S, false)); }
+                        if tick_timer(&mut self.timers[0], diff_ms, 11_000) {
+                            out.push(cast(SPELL_BJARNGRIM_KNOCK_AWAY_LIKE_CPP, V, false));
+                        }
+                        if tick_timer(&mut self.timers[1], diff_ms, 11_000) {
+                            out.push(cast(SPELL_BJARNGRIM_SPELL_REFLECTION_LIKE_CPP, S, false));
+                        }
                     }
                     _ => {
-                        if tick_timer(&mut self.timers[0], diff_ms, 8_500) { out.push(cast(SPELL_BJARNGRIM_WHIRLWIND_LIKE_CPP, S, false)); }
-                        if tick_timer(&mut self.timers[1], diff_ms, 16_000) { out.push(cast(SPELL_BJARNGRIM_INTERCEPT_LIKE_CPP, R, false)); }
-                        if tick_timer(&mut self.timers[2], diff_ms, 11_000) { out.push(cast(SPELL_BJARNGRIM_CLEAVE_LIKE_CPP, V, false)); }
+                        if tick_timer(&mut self.timers[0], diff_ms, 8_500) {
+                            out.push(cast(SPELL_BJARNGRIM_WHIRLWIND_LIKE_CPP, S, false));
+                        }
+                        if tick_timer(&mut self.timers[1], diff_ms, 16_000) {
+                            out.push(cast(SPELL_BJARNGRIM_INTERCEPT_LIKE_CPP, R, false));
+                        }
+                        if tick_timer(&mut self.timers[2], diff_ms, 11_000) {
+                            out.push(cast(SPELL_BJARNGRIM_CLEAVE_LIKE_CPP, V, false));
+                        }
                     }
                 }
             }
@@ -823,7 +1119,9 @@ impl WotlkLate5ManBossLikeCpp {
                     self.flag_a = true;
                     out.push(cast(SPELL_VOLKHAN_SHATTERING_STOMP_LIKE_CPP, S, false));
                 }
-                if tick_timer(&mut self.timers[0], diff_ms, 10_000) { out.push(cast(SPELL_VOLKHAN_HEAT_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
+                    out.push(cast(SPELL_VOLKHAN_HEAT_LIKE_CPP, S, false));
+                }
             }
             Late5ManBossKindLikeCpp::Ionar => {
                 if !self.shielded {
@@ -834,22 +1132,38 @@ impl WotlkLate5ManBossLikeCpp {
                         out.push(cast(SPELL_IONAR_DISPERSE_LIKE_CPP, S, false));
                         out.push(BossEncounterActionLikeCpp::EnterPhase { phase: 2 });
                     } else {
-                        if tick_timer(&mut self.timers[0], diff_ms, 5_500) { out.push(cast(SPELL_IONAR_STATIC_OVERLOAD_LIKE_CPP, R, false)); }
-                        if tick_timer(&mut self.timers[1], diff_ms, 10_500) { out.push(cast(SPELL_IONAR_BALL_LIGHTNING_LIKE_CPP, R, false)); }
+                        if tick_timer(&mut self.timers[0], diff_ms, 5_500) {
+                            out.push(cast(SPELL_IONAR_STATIC_OVERLOAD_LIKE_CPP, R, false));
+                        }
+                        if tick_timer(&mut self.timers[1], diff_ms, 10_500) {
+                            out.push(cast(SPELL_IONAR_BALL_LIGHTNING_LIKE_CPP, R, false));
+                        }
                     }
                 }
             }
             Late5ManBossKindLikeCpp::Loken => {
-                if tick_timer(&mut self.timers[0], diff_ms, 15_000) { out.push(cast(SPELL_LOKEN_ARC_LIGHTNING_LIKE_CPP, R, false)); }
-                if tick_timer(&mut self.timers[1], diff_ms, 20_000) { out.push(cast(SPELL_LOKEN_LIGHTNING_NOVA_LIKE_CPP, S, false)); }
+                if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
+                    out.push(cast(SPELL_LOKEN_ARC_LIGHTNING_LIKE_CPP, R, false));
+                }
+                if tick_timer(&mut self.timers[1], diff_ms, 20_000) {
+                    out.push(cast(SPELL_LOKEN_LIGHTNING_NOVA_LIKE_CPP, S, false));
+                }
             }
         }
         out
     }
 }
 
-const fn cast(spell_id: u32, target: BossSpellTargetLikeCpp, triggered: bool) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered }
+const fn cast(
+    spell_id: u32,
+    target: BossSpellTargetLikeCpp,
+    triggered: bool,
+) -> BossEncounterActionLikeCpp {
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered,
+    }
 }
 
 fn tick_timer(remaining: &mut u32, diff_ms: u32, reset_ms: u32) -> bool {

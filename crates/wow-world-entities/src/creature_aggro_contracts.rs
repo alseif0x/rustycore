@@ -334,7 +334,9 @@ impl CreatureSpellTargetHitResultLikeCpp {
     }
 
     #[must_use]
-    pub const fn to_spell_miss_reason_like_cpp(self) -> wow_packet::packets::spell::SpellMissReason {
+    pub const fn to_spell_miss_reason_like_cpp(
+        self,
+    ) -> wow_packet::packets::spell::SpellMissReason {
         use wow_packet::packets::spell::SpellMissReason;
         match self {
             Self::Hit => SpellMissReason::None,

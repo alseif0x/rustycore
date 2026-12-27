@@ -361,13 +361,13 @@ impl QuestRewardCx<'_> {
                                 )
                             });
                             let rep_snapshot =
-                                wow_world_core::session::collect_reputation_criteria_snapshot_like_cpp(
-                                    mgr,
-                                    &outcome,
-                                    faction_store,
-                                    options.player_race,
-                                    options.player_class,
-                                );
+                            wow_world_core::session::collect_reputation_criteria_snapshot_like_cpp(
+                                mgr,
+                                &outcome,
+                                faction_store,
+                                options.player_race,
+                                options.player_class,
+                            );
                             (outcome, packet, rep_snapshot)
                         },
                     );

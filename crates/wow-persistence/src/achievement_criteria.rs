@@ -43,10 +43,7 @@ pub trait AchievementCriteriaPersistencePortLikeCpp: Send + Sync {
     fn load_character_criteria_progress_like_cpp(
         &self,
         character_guid_low: u64,
-    ) -> PersistenceFutureLikeCpp<
-        '_,
-        Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>,
-    >;
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>>;
 
     fn save_character_achievements_and_criteria_like_cpp<'a>(
         &'a self,

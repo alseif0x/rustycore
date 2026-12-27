@@ -860,38 +860,44 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         let virtual_realm = shared.core.virtual_realm_address();
         let sender_race = shared.player_race_like_cpp();
         let sender_security = shared.core.security;
-        let sender_two_side = shared
-            .has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL);
+        let sender_two_side =
+            shared.has_rbac_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL);
         let core = shared.core;
 
-        let notify = |notify_type: u8, sender: String, sender_guid: ObjectGuid, target_guid: ObjectGuid| {
-            ChannelNotify {
-                notify_type,
-                channel: channel_name.clone(),
-                sender,
-                sender_guid,
-                sender_account_id: ObjectGuid::EMPTY,
-                sender_virtual_realm: virtual_realm,
-                target_guid,
-                target_virtual_realm: if target_guid.is_empty() { 0 } else { virtual_realm },
-                chat_channel_id: 0,
-                old_flags: 0,
-                new_flags: 0,
-            }
-        };
+        let notify =
+            |notify_type: u8, sender: String, sender_guid: ObjectGuid, target_guid: ObjectGuid| {
+                ChannelNotify {
+                    notify_type,
+                    channel: channel_name.clone(),
+                    sender,
+                    sender_guid,
+                    sender_account_id: ObjectGuid::EMPTY,
+                    sender_virtual_realm: virtual_realm,
+                    target_guid,
+                    target_virtual_realm: if target_guid.is_empty() {
+                        0
+                    } else {
+                        virtual_realm
+                    },
+                    chat_channel_id: 0,
+                    old_flags: 0,
+                    new_flags: 0,
+                }
+            };
 
-        let target = wow_world_core::session::directory::online_who_players_from_core_like_cpp(core)
-            .into_iter()
-            .find(|p| {
-                p.name.eq_ignore_ascii_case(&target_name)
-                    && crate::friend_broadcast::is_visible_globally_for_like_cpp(
-                        p.guid,
-                        p.is_gm_visible,
-                        p.security,
-                        actor_guid,
-                        sender_security,
-                    )
-            });
+        let target =
+            wow_world_core::session::directory::online_who_players_from_core_like_cpp(core)
+                .into_iter()
+                .find(|p| {
+                    p.name.eq_ignore_ascii_case(&target_name)
+                        && crate::friend_broadcast::is_visible_globally_for_like_cpp(
+                            p.guid,
+                            p.is_gm_visible,
+                            p.security,
+                            actor_guid,
+                            sender_security,
+                        )
+                });
         let Some(target) = target else {
             self.publication_like_cpp().send_packet(&notify(
                 chat_notify::PLAYER_NOT_FOUND,
@@ -903,19 +909,22 @@ impl<'a> ChatHandlerCxLikeCpp<'a> {
         };
 
         if player_team_for_race_cpp(sender_race) != player_team_for_race_cpp(target.race) {
-            let target_two_side = wow_data::RbacAccountPermissionsLikeCpp::account_live_permissions_like_cpp(
-                target.account_id,
-            )
-            .map(|p| p.has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL))
-            .unwrap_or_else(|| {
-                let catalog = wow_data::RbacCatalogLikeCpp::global_live_catalog_like_cpp();
-                wow_data::RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(
-                    target.security,
-                    &[],
-                    catalog.as_ref(),
+            let target_two_side =
+                wow_data::RbacAccountPermissionsLikeCpp::account_live_permissions_like_cpp(
+                    target.account_id,
                 )
-                .has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL)
-            });
+                .map(|p| {
+                    p.has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL)
+                })
+                .unwrap_or_else(|| {
+                    let catalog = wow_data::RbacCatalogLikeCpp::global_live_catalog_like_cpp();
+                    wow_data::RbacAccountPermissionsLikeCpp::compute_effective_like_cpp(
+                        target.security,
+                        &[],
+                        catalog.as_ref(),
+                    )
+                    .has_permission_like_cpp(wow_data::RBAC_PERM_TWO_SIDE_INTERACTION_CHANNEL)
+                });
             if !sender_two_side || !target_two_side {
                 self.publication_like_cpp().send_packet(&notify(
                     chat_notify::INVITE_WRONG_FACTION,

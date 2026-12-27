@@ -56,7 +56,9 @@ use wow_world_core::session::directory::{
     PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
 };
 use wow_world_core::session::mailbox::DurableCreatureRuntimeCommandsLikeCpp;
-use wow_world_creature::{CreatureTextCatalogsLikeCpp, register_live_creature_text_catalogs_like_cpp};
+use wow_world_creature::{
+    CreatureTextCatalogsLikeCpp, register_live_creature_text_catalogs_like_cpp,
+};
 use wow_world_entities::{
     change_vehicle_seat_from_core_like_cpp, ensure_creature_vehicle_kit_on_map_like_cpp,
     enter_vehicle_from_core_like_cpp, enter_vehicle_on_map_like_cpp,
@@ -109,7 +111,11 @@ fn spawn_test_creature_vehicle(
     let guid = ObjectGuid::create_vehicle_like_cpp(1, map_id, entry, low_guid);
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature
         .unit_mut()
         .world_mut()
@@ -156,7 +162,9 @@ fn spawn_test_player(
         let u = player.unit_mut();
         u.world_mut().object_mut().create(guid);
         u.world_mut().set_name(name);
-        u.world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+        u.world_mut()
+            .set_map(u32::from(map_id), instance_id)
+            .unwrap();
         u.world_mut().relocate(pos);
         u.set_race(1);
         u.set_class(1);
@@ -172,7 +180,9 @@ fn spawn_test_player(
         if g.find_map(u32::from(map_id), instance_id).is_none() {
             g.create_world_map(u32::from(map_id), instance_id);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(u32::from(map_id), instance_id), pos)
             .unwrap();
         h
@@ -285,7 +295,14 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<Option<ServerOpcodes>> {
 fn vehicle_install_all_accessories_evade_reset_and_minion_teardown_like_cpp() {
     let canonical = shared_map_manager();
     let seat_store = VehicleSeatStore::from_entries([
-        seat_entry(100, VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT | VEHICLE_SEAT_FLAG_CAN_CONTROL, 0, 0.0, 0.0, 1.0),
+        seat_entry(
+            100,
+            VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT | VEHICLE_SEAT_FLAG_CAN_CONTROL,
+            0,
+            0.0,
+            0.0,
+            1.0,
+        ),
         seat_entry(101, 0, 0, 1.0, 2.0, 0.5),
         seat_entry(102, 0, 0, -1.0, 2.0, 0.5),
     ]);
@@ -407,7 +424,12 @@ fn vehicle_install_all_accessories_evade_reset_and_minion_teardown_like_cpp() {
     assert!(cannon_reset.immunity_plan.root);
     let cannon = map.get_typed_creature(cannon_guid).unwrap();
     assert!(cannon.unit().has_unit_state(UnitState::ROOT.bits()));
-    assert!(cannon.unit().movement_flags_like_cpp().contains(MovementFlag::ROOT));
+    assert!(
+        cannon
+            .unit()
+            .movement_flags_like_cpp()
+            .contains(MovementFlag::ROOT)
+    );
     assert!(
         cannon
             .unit()
@@ -502,7 +524,11 @@ fn vehicle_relocate_passengers_on_player_mount_and_creature_movement_like_cpp() 
     {
         let mgr = canonical.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        let flags = map.get_typed_player(owner.guid).unwrap().unit().npc_flags_like_cpp()[0];
+        let flags = map
+            .get_typed_player(owner.guid)
+            .unwrap()
+            .unit()
+            .npc_flags_like_cpp()[0];
         assert_ne!(flags & NPCFlags1::PLAYER_VEHICLE.bits(), 0);
     }
 
@@ -520,7 +546,11 @@ fn vehicle_relocate_passengers_on_player_mount_and_creature_movement_like_cpp() 
     {
         let mgr = canonical.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        let flags = map.get_typed_player(owner.guid).unwrap().unit().npc_flags_like_cpp()[0];
+        let flags = map
+            .get_typed_player(owner.guid)
+            .unwrap()
+            .unit()
+            .npc_flags_like_cpp()[0];
         assert_eq!(flags & NPCFlags1::PLAYER_VEHICLE.bits(), 0);
     }
 
@@ -540,7 +570,12 @@ fn vehicle_relocate_passengers_on_player_mount_and_creature_movement_like_cpp() 
     {
         let mgr = canonical.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        let rider_pos = map.get_typed_player(rider.guid).unwrap().unit().world().position();
+        let rider_pos = map
+            .get_typed_player(rider.guid)
+            .unwrap()
+            .unit()
+            .world()
+            .position();
         let vendor_pos = map.get_typed_creature(vendor_guid).unwrap().position();
         assert!((rider_pos.x - 102.0).abs() < 0.01);
         assert!((rider_pos.y - 50.0).abs() < 0.01);
@@ -548,7 +583,10 @@ fn vehicle_relocate_passengers_on_player_mount_and_creature_movement_like_cpp() 
         assert!((vendor_pos.x - 98.0).abs() < 0.01);
         assert!((vendor_pos.z - 11.0).abs() < 0.01);
     }
-    let reg_pos = registry.vehicle_interaction_snapshot(rider.guid).unwrap().position;
+    let reg_pos = registry
+        .vehicle_interaction_snapshot(rider.guid)
+        .unwrap()
+        .position;
     assert!((reg_pos.x - 102.0).abs() < 0.01);
 
     // HandleMoveChangeVehicleSeats base movement helper updates vehicle base + passengers.
@@ -566,7 +604,17 @@ fn vehicle_relocate_passengers_on_player_mount_and_creature_movement_like_cpp() 
     {
         let mgr = canonical.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
-        assert!((map.get_typed_player(rider.guid).unwrap().unit().world().position().x - 202.0).abs() < 0.01);
+        assert!(
+            (map.get_typed_player(rider.guid)
+                .unwrap()
+                .unit()
+                .world()
+                .position()
+                .x
+                - 202.0)
+                .abs()
+                < 0.01
+        );
     }
 
     // Dismount uninstalls kit, ejects Rider, and despawns Vendor minion accessory!
@@ -683,11 +731,27 @@ fn vehicle_seat_displacement_flag_reconciliation_break_target_parachute_and_stri
         let pa = map.get_typed_player(p_a.guid).unwrap();
         assert!(pa.unit().subsystems().vehicle.vehicle_guid.is_none());
         // DISABLE_GRAVITY cleared (not set prior), UNINTERACTIBLE PRESERVED (was set prior!).
-        assert!(!pa.unit().movement_flags_like_cpp().contains(MovementFlag::DISABLE_GRAVITY));
-        assert!(pa.unit().unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE));
+        assert!(
+            !pa.unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY)
+        );
+        assert!(
+            pa.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::UNINTERACTIBLE)
+        );
         let pb = map.get_typed_player(p_b.guid).unwrap();
-        assert!(pb.unit().movement_flags_like_cpp().contains(MovementFlag::DISABLE_GRAVITY));
-        assert!(pb.unit().unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE));
+        assert!(
+            pb.unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY)
+        );
+        assert!(
+            pb.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::UNINTERACTIBLE)
+        );
     }
     let _ = drain_opcodes(&p_b.inst_rx);
     let _ = drain_opcodes(&p_b.realm_rx);
@@ -709,8 +773,16 @@ fn vehicle_seat_displacement_flag_reconciliation_break_target_parachute_and_stri
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         let pb = map.get_typed_player_mut(p_b.guid).unwrap();
-        assert!(!pb.unit().movement_flags_like_cpp().contains(MovementFlag::DISABLE_GRAVITY));
-        assert!(!pb.unit().unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE));
+        assert!(
+            !pb.unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY)
+        );
+        assert!(
+            !pb.unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::UNINTERACTIBLE)
+        );
         // Mark PilotB flying to verify VEHICLE_SPELL_PARACHUTE (45472) cast on exit.
         let mf = pb.unit().movement_flags_like_cpp() | MovementFlag::FLYING;
         pb.unit_mut().set_movement_flags_like_cpp(mf);
@@ -728,7 +800,11 @@ fn vehicle_seat_displacement_flag_reconciliation_break_target_parachute_and_stri
         let mgr = canonical.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap().map();
         let pb = map.get_typed_player(p_b.guid).unwrap();
-        assert!(pb.unit().movement_flags_like_cpp().contains(MovementFlag::FALLING_SLOW));
+        assert!(
+            pb.unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::FALLING_SLOW)
+        );
         assert!(
             pb.unit()
                 .subsystems()
@@ -814,7 +890,10 @@ fn vehicle_boarding_drops_bg_flag_and_dispatches_smartai_passenger_events_like_c
     let veh_store = VehicleStore::from_entries([vehicle_entry(950, [400, 0, 0, 0, 0, 0, 0, 0])]);
     let veh_guid = {
         let mut mgr = canonical.lock().unwrap();
-        let map = mgr.find_map_mut(u32::from(bg_map), instance_id).unwrap().map_mut();
+        let map = mgr
+            .find_map_mut(u32::from(bg_map), instance_id)
+            .unwrap()
+            .map_mut();
         spawn_test_creature_vehicle(
             map,
             bg_map,
@@ -842,7 +921,10 @@ fn vehicle_boarding_drops_bg_flag_and_dispatches_smartai_passenger_events_like_c
         ),
         Some(0)
     );
-    assert_eq!(bg_runtime_wsg_drop_flag_like_cpp(instance_id, carrier.guid), None);
+    assert_eq!(
+        bg_runtime_wsg_drop_flag_like_cpp(instance_id, carrier.guid),
+        None
+    );
     assert!(!bg_runtime_wsg_capture_flag_like_cpp(
         instance_id,
         carrier.guid,
@@ -872,10 +954,16 @@ fn vehicle_boarding_drops_bg_flag_and_dispatches_smartai_passenger_events_like_c
     // Sanity check direct map helper too.
     {
         let mut mgr = canonical.lock().unwrap();
-        let map = mgr.find_map_mut(u32::from(bg_map), instance_id).unwrap().map_mut();
+        let map = mgr
+            .find_map_mut(u32::from(bg_map), instance_id)
+            .unwrap()
+            .map_mut();
         let (seat, out) =
             enter_vehicle_on_map_like_cpp(map, carrier.guid, veh_guid, 0, None).unwrap();
         assert_eq!(seat, 0);
-        assert_eq!(out.passenger_boarded_events, vec![(veh_guid, carrier.guid, 0, true)]);
+        assert_eq!(
+            out.passenger_boarded_events,
+            vec![(veh_guid, carrier.guid, 0, true)]
+        );
     }
 }

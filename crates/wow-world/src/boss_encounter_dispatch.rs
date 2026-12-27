@@ -75,7 +75,6 @@
 //!   (`0x2BBC`, `guild_achievement: true`) on guild realm-firsts, and
 //!   `SMSG_GUILD_ACHIEVEMENT_EARNED` (`0x29C5`, `realm: true`) to online guild members.
 
-
 mod achievements;
 mod bg_runtime;
 mod deliveries;
@@ -117,20 +116,15 @@ use wow_world_instances::{
     tick_lfg_timeouts_on_manager_like_cpp,
 };
 
-pub use self::deliveries::{
-    BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp,
-    BossEncounterPostLifecycleConfigLikeCpp,
-};
-pub use self::event_scripts::clear_scheduled_event_scripts_for_tests_like_cpp;
-use self::event_scripts::{
-    TriggeredGameEventDispatchLikeCpp, dispatch_triggered_game_events_extras_like_cpp,
-    tick_scheduled_event_scripts_like_cpp,
-};
 use self::achievements::{
     push_encounter_achievement_deliveries_like_cpp, push_guild_criteria_event_deliveries_like_cpp,
     push_timed_criteria_deliveries_like_cpp,
 };
 use self::bg_runtime::process_bg_match_and_outdoor_pvp_ticks_like_cpp;
+pub use self::deliveries::{
+    BossEncounterLfgContextLikeCpp, BossEncounterLockContextLikeCpp,
+    BossEncounterPostLifecycleConfigLikeCpp,
+};
 use self::deliveries::{
     apply_at_end_of_encounter_like_cpp, award_player_triggered_game_events_like_cpp,
     drain_smart_instance_data_events_like_cpp, drain_smart_pending_player_actions_like_cpp,
@@ -139,6 +133,11 @@ use self::deliveries::{
     tick_combat_resurrections_like_cpp,
 };
 use self::driver::{drive_admitted_boss_encounters_like_cpp, persist_newly_done_maps_like_cpp};
+pub use self::event_scripts::clear_scheduled_event_scripts_for_tests_like_cpp;
+use self::event_scripts::{
+    TriggeredGameEventDispatchLikeCpp, dispatch_triggered_game_events_extras_like_cpp,
+    tick_scheduled_event_scripts_like_cpp,
+};
 
 /// Run the admitted creature combat phases, forward committed engage/tick/evade/death events
 /// for WotLK boss creatures to the canonical [`ActiveBossEncounterRegistryLikeCpp`], and persist
@@ -186,42 +185,43 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
 ) -> PostLifecycleTalksHookLikeCpp {
     Arc::new(
         move |catalogs,
-         manager,
-         snapshot_recipients,
-         lfg_group_for_player,
-         creature_names,
-         admitted_diff_ms,
-         smart_summary,
-         dirty_maps| {
+              manager,
+              snapshot_recipients,
+              lfg_group_for_player,
+              creature_names,
+              admitted_diff_ms,
+              smart_summary,
+              dirty_maps| {
             let cached_recipients: OnceCell<Vec<PlayerCreatureTextRecipientLikeCpp>> =
                 OnceCell::new();
             let get_recipients = || cached_recipients.get_or_init(snapshot_recipients).clone();
             let mut timed_failed: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut timed_started: Vec<(ObjectGuid, u32)> = Vec::new();
             let mut player_game_events: Vec<(u16, u32, u32, Vec<ObjectGuid>)> = Vec::new();
-            let mut event_dispatches: Vec<TriggeredGameEventDispatchLikeCpp> = wow_map::take_pending_transport_game_events_like_cpp()
-                .into_iter()
-                .map(|ev| TriggeredGameEventDispatchLikeCpp {
-                    map_id: ev.map_id,
-                    instance_id: ev.instance_id,
-                    event_id: ev.event_id,
-                    source_guid: Some(ev.transport_guid),
-                    target_guid: Some(ev.transport_guid),
-                    players: Vec::new(),
-                })
-                .chain(
-                    wow_map::take_pending_game_object_game_events_like_cpp()
-                        .into_iter()
-                        .map(|ev| TriggeredGameEventDispatchLikeCpp {
-                            map_id: ev.map_id,
-                            instance_id: ev.instance_id,
-                            event_id: ev.event_id,
-                            source_guid: ev.source_guid,
-                            target_guid: Some(ev.target_guid),
-                            players: Vec::new(),
-                        }),
-                )
-                .collect();
+            let mut event_dispatches: Vec<TriggeredGameEventDispatchLikeCpp> =
+                wow_map::take_pending_transport_game_events_like_cpp()
+                    .into_iter()
+                    .map(|ev| TriggeredGameEventDispatchLikeCpp {
+                        map_id: ev.map_id,
+                        instance_id: ev.instance_id,
+                        event_id: ev.event_id,
+                        source_guid: Some(ev.transport_guid),
+                        target_guid: Some(ev.transport_guid),
+                        players: Vec::new(),
+                    })
+                    .chain(
+                        wow_map::take_pending_game_object_game_events_like_cpp()
+                            .into_iter()
+                            .map(|ev| TriggeredGameEventDispatchLikeCpp {
+                                map_id: ev.map_id,
+                                instance_id: ev.instance_id,
+                                event_id: ev.event_id,
+                                source_guid: ev.source_guid,
+                                target_guid: Some(ev.target_guid),
+                                players: Vec::new(),
+                            }),
+                    )
+                    .collect();
             for gate in wow_map::take_pending_destructible_gates_destroyed_like_cpp() {
                 let _ = wow_world_instances::bg_runtime_destroy_destructible_go_like_cpp(
                     gate.map_id,
@@ -239,19 +239,20 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
             let mut deliveries = if pending.is_empty() {
                 Vec::new()
             } else {
-                let (deliveries, casts) = collect_boss_encounter_action_deliveries_with_timed_like_cpp(
-                    catalogs,
-                    manager,
-                    global_active_boss_encounter_registry_like_cpp(),
-                    &get_recipients,
-                    creature_names,
-                    pending,
-                    &mut timed_failed,
-                    &mut timed_started,
-                    &mut player_game_events,
-                    &mut event_dispatches,
-                    dirty_maps,
-                );
+                let (deliveries, casts) =
+                    collect_boss_encounter_action_deliveries_with_timed_like_cpp(
+                        catalogs,
+                        manager,
+                        global_active_boss_encounter_registry_like_cpp(),
+                        &get_recipients,
+                        creature_names,
+                        pending,
+                        &mut timed_failed,
+                        &mut timed_started,
+                        &mut player_game_events,
+                        &mut event_dispatches,
+                        dirty_maps,
+                    );
                 executed_casts.extend(casts);
                 deliveries
             };
@@ -387,8 +388,10 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                                     && r.instance_id == instance_id
                                     && let Some(player) = entry.map().get_typed_player(r.guid)
                                 {
-                                    recipient_phases
-                                        .insert(r.guid, player.unit().world().phase_shift().clone());
+                                    recipient_phases.insert(
+                                        r.guid,
+                                        player.unit().world().phase_shift().clone(),
+                                    );
                                 }
                             }
                         }
@@ -413,8 +416,8 @@ pub fn boss_encounter_post_lifecycle_hook_like_cpp(
                                 if cast.spell_id == 0 || !cast.target_guid.is_player() {
                                     continue;
                                 }
-                                if let Some(entry) = map_guard
-                                    .find_map_mut(u32::from(cast.map_id), cast.instance_id)
+                                if let Some(entry) =
+                                    map_guard.find_map_mut(u32::from(cast.map_id), cast.instance_id)
                                 {
                                     spell_target_awarded.extend(
                                         wow_world_instances::instance_script_award_criteria_on_map_like_cpp(
@@ -666,7 +669,10 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
     player_game_events: &mut Vec<(u16, u32, u32, Vec<ObjectGuid>)>,
     event_dispatches: &mut Vec<TriggeredGameEventDispatchLikeCpp>,
     dirty_maps: &mut Vec<(u16, u32)>,
-) -> (Vec<CreatureTextDeliveryLikeCpp>, Vec<SmartScriptExecutedCastLikeCpp>) {
+) -> (
+    Vec<CreatureTextDeliveryLikeCpp>,
+    Vec<SmartScriptExecutedCastLikeCpp>,
+) {
     let want_talks = !catalogs.texts.is_empty()
         && pending
             .iter()
@@ -742,8 +748,10 @@ fn collect_boss_encounter_action_deliveries_with_timed_like_cpp(
                                 .and_then(|c| {
                                     let threat = c.unit().subsystems().combat.sorted_threat_guids();
                                     let attacking = c.unit().attacking();
-                                    if matches!(target, BossSpellTargetLikeCpp::OffTankHatefulStrike)
-                                    {
+                                    if matches!(
+                                        target,
+                                        BossSpellTargetLikeCpp::OffTankHatefulStrike
+                                    ) {
                                         threat
                                             .get(1)
                                             .copied()

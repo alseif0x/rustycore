@@ -122,20 +122,18 @@ pub fn apply_periodic_haste_to_period_ms_like_cpp(
     let is_channeled = (attrs[1]
         & (attributes::SPELL_ATTR1_IS_CHANNELLED | attributes::SPELL_ATTR1_IS_SELF_CHANNELLED))
         != 0;
-    let factor = if is_channeled
-        || (attrs[5] & attributes::SPELL_ATTR5_SPELL_HASTE_AFFECTS_PERIODIC) != 0
-    {
-        mod_casting_speed
-    } else if (attrs[8] & attributes::SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC) != 0 {
-        mod_haste
-    } else {
-        1.0
-    };
+    let factor =
+        if is_channeled || (attrs[5] & attributes::SPELL_ATTR5_SPELL_HASTE_AFFECTS_PERIODIC) != 0 {
+            mod_casting_speed
+        } else if (attrs[8] & attributes::SPELL_ATTR8_MELEE_HASTE_AFFECTS_PERIODIC) != 0 {
+            mod_haste
+        } else {
+            1.0
+        };
     if !factor.is_finite() || factor <= 0.0 {
         return base_period_ms;
     }
-    ((base_period_ms as f32) * factor)
-        .clamp(1.0, u32::MAX as f32) as u32
+    ((base_period_ms as f32) * factor).clamp(1.0, u32::MAX as f32) as u32
 }
 
 /// Compute effective periodic tick interval (`SpellAuraEffects.cpp:845-863`):
@@ -152,13 +150,8 @@ pub(super) fn calculate_effective_period_ms_like_cpp<H: SpellExecutionHostLikeCp
         return 0;
     }
     let after_mod = if Some(caster_guid) == host.player_guid() {
-        apply_player_spell_mod_like_cpp(
-            host,
-            spell_id,
-            SpellModOp::Period,
-            base_period_ms as f32,
-        )
-        .clamp(1.0, u32::MAX as f32) as u32
+        apply_player_spell_mod_like_cpp(host, spell_id, SpellModOp::Period, base_period_ms as f32)
+            .clamp(1.0, u32::MAX as f32) as u32
     } else {
         base_period_ms
     };
@@ -281,9 +274,7 @@ pub(super) fn resolve_periodic_crit_damage_like_cpp<H: SpellExecutionHostLikeCpp
             target_is_player,
             school_mask,
         );
-    if crit_chance <= 0.0
-        || !roll_spell_crit_like_cpp(crit_chance, rand::random::<f32>() * 100.0)
-    {
+    if crit_chance <= 0.0 || !roll_spell_crit_like_cpp(crit_chance, rand::random::<f32>() * 100.0) {
         return (damage, false);
     }
     let crit_dmg = spell_critical_damage_bonus_like_cpp(
@@ -321,9 +312,7 @@ pub(super) fn resolve_periodic_crit_heal_like_cpp<H: SpellExecutionHostLikeCpp>(
         target_is_player,
         school_mask,
     );
-    if crit_chance <= 0.0
-        || !roll_spell_crit_like_cpp(crit_chance, rand::random::<f32>() * 100.0)
-    {
+    if crit_chance <= 0.0 || !roll_spell_crit_like_cpp(crit_chance, rand::random::<f32>() * 100.0) {
         return (heal, false);
     }
     let crit_heal_mult = host
@@ -357,12 +346,8 @@ fn compute_player_periodic_crit_context_like_cpp<H: SpellExecutionHostLikeCpp>(
         .canonical_player_effective_combat_stats_like_cpp()
         .unwrap_or_default();
     let base_crit = stats.spell_crit_pct.get(school_idx).copied().unwrap_or(0.0);
-    let modded_crit = apply_player_spell_mod_like_cpp(
-        host,
-        spell_id,
-        SpellModOp::CritChance,
-        base_crit,
-    );
+    let modded_crit =
+        apply_player_spell_mod_like_cpp(host, spell_id, SpellModOp::CritChance, base_crit);
     let spell_store = host.hub_ref().catalogs.spell_store().cloned();
     let difficulties = host.hub_ref().catalogs.difficulty_store().cloned();
     let class_options = host.hub_ref().catalogs.spell_class_options_store().cloned();
@@ -513,8 +498,8 @@ pub(super) fn apply_periodic_armor_and_aoe_avoidance_like_cpp<H: SpellExecutionH
             difficulties.as_deref(),
         );
     if !ignore_taken && is_area_effect && damage > 0 {
-        let npc_caster = !caster_guid.is_player()
-            || (attrs[7] & attributes::SPELL_ATTR7_TREAT_AS_NPC_AOE) != 0;
+        let npc_caster =
+            !caster_guid.is_player() || (attrs[7] & attributes::SPELL_ATTR7_TREAT_AS_NPC_AOE) != 0;
         let aoe_mult = if target_is_player {
             host.core()
                 .canonical_player_snapshot_like_cpp(|p| {

@@ -46,7 +46,12 @@ fn collect_unit_condition_auras_like_cpp(
 ) -> Vec<UnitConditionAuraSnapshotLikeCpp> {
     let mut out = Vec::new();
     let mut seen_runtime = HashSet::new();
-    for app in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+    for app in unit
+        .subsystems()
+        .auras
+        .runtime_applications_like_cpp()
+        .values()
+    {
         seen_runtime.insert(app.spell_id);
         let (dispel_type, mechanic_mask, school_mask, effect_auras) = if let Some(store) =
             spell_store
@@ -94,31 +99,30 @@ fn collect_unit_condition_auras_like_cpp(
         if seen_runtime.contains(&spell_id) {
             continue;
         }
-        let (dispel_type, mechanic_mask, school_mask, effect_auras) = if let Some(store) =
-            spell_store
-        {
-            let dispel = store.dispel_type_for_difficulty_like_cpp(spell_id, 0, None) as i32;
-            let mech =
-                store.spell_all_effects_mechanic_mask_for_difficulty_like_cpp(spell_id, 0, None);
-            let school = u32::from(
-                store
-                    .school_mask_for_difficulty_like_cpp(spell_id, 0, None)
-                    .unwrap_or(0),
-            );
-            let effs: Vec<i32> = store
-                .get(spell_id)
-                .map(|s| {
-                    s.effects
-                        .iter()
-                        .filter(|e| e.effect_aura != 0)
-                        .map(|e| e.effect_aura)
-                        .collect()
-                })
-                .unwrap_or_default();
-            (dispel, mech, school, effs)
-        } else {
-            (0, 0, 0, Vec::new())
-        };
+        let (dispel_type, mechanic_mask, school_mask, effect_auras) =
+            if let Some(store) = spell_store {
+                let dispel = store.dispel_type_for_difficulty_like_cpp(spell_id, 0, None) as i32;
+                let mech = store
+                    .spell_all_effects_mechanic_mask_for_difficulty_like_cpp(spell_id, 0, None);
+                let school = u32::from(
+                    store
+                        .school_mask_for_difficulty_like_cpp(spell_id, 0, None)
+                        .unwrap_or(0),
+                );
+                let effs: Vec<i32> = store
+                    .get(spell_id)
+                    .map(|s| {
+                        s.effects
+                            .iter()
+                            .filter(|e| e.effect_aura != 0)
+                            .map(|e| e.effect_aura)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                (dispel, mech, school, effs)
+            } else {
+                (0, 0, 0, Vec::new())
+            };
         out.push(UnitConditionAuraSnapshotLikeCpp {
             spell_id,
             is_negative: false,

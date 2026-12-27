@@ -394,13 +394,17 @@ fn melee_damage_taken_cheat_death_45182_reduces_white_swings_like_cpp() {
         },
     ];
     let taken = melee_damage_taken_flat_pct_like_cpp(&effects, &[], attacker, 0x01);
-    assert!((taken.pct - 0.1).abs() < 1e-6, "expected 0.1, got {}", taken.pct);
+    assert!(
+        (taken.pct - 0.1).abs() < 1e-6,
+        "expected 0.1, got {}",
+        taken.pct
+    );
     assert_eq!(melee_damage_taken_apply_like_cpp(taken, 1_000), 100);
 }
 
 #[test]
 fn victim_melee_spell_damage_taken_covers_melee_ranged_shred_bleed_dot_cheat_death_and_bypass_like_cpp()
-{
+ {
     use crate::aura_session::{
         apply_melee_damage_bonus_taken_like_cpp, victim_melee_spell_damage_taken_like_cpp,
     };
@@ -462,14 +466,34 @@ fn victim_melee_spell_damage_taken_covers_melee_ranged_shred_bleed_dot_cheat_dea
 
     let mut store = wow_data::SpellStore::new();
     store.insert(1001, mk_spell(1001, SPELL_AURA_MOD_DAMAGE_TAKEN, 20, 0x01));
-    store.insert(1002, mk_spell(1002, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN, 30, 0));
-    store.insert(1003, mk_spell(1003, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, 40, 0));
-    store.insert(1004, mk_spell(1004, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -50, 0x01));
-    store.insert(1005, mk_spell(1005, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, 20, 0));
-    store.insert(1006, mk_spell(1006, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 50, 0));
+    store.insert(
+        1002,
+        mk_spell(1002, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN, 30, 0),
+    );
+    store.insert(
+        1003,
+        mk_spell(1003, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN, 40, 0),
+    );
+    store.insert(
+        1004,
+        mk_spell(1004, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, -50, 0x01),
+    );
+    store.insert(
+        1005,
+        mk_spell(1005, SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT, 20, 0),
+    );
+    store.insert(
+        1006,
+        mk_spell(1006, SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN_PCT, 50, 0),
+    );
     store.insert(
         1007,
-        mk_spell(1007, SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER, 25, 0x01),
+        mk_spell(
+            1007,
+            SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER,
+            25,
+            0x01,
+        ),
     );
     store.insert(
         1008,
@@ -539,7 +563,10 @@ fn victim_melee_spell_damage_taken_covers_melee_ranged_shred_bleed_dot_cheat_dea
         &[],
     );
     assert_eq!(flat_r, 60);
-    assert!((pct_r - 0.9375).abs() < 1e-5, "expected 0.9375, got {pct_r}");
+    assert!(
+        (pct_r - 0.9375).abs() < 1e-5,
+        "expected 0.9375, got {pct_r}"
+    );
 
     // 3. Druid Shred injects MECHANIC_BLEED (15) -> picks up 255 (+30%), and is_dot picks up 295 (+10%),
     // while Cheat Death 45182 multiplies by 0.1 and Sanctified Wrath 123 (+50% bypass) halves the total

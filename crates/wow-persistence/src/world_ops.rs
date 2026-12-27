@@ -143,7 +143,8 @@ mod tests {
         fn query_account_mute_history_like_cpp(
             &self,
             _account_id: u32,
-        ) -> PersistenceFutureLikeCpp<'_, Result<Vec<AccountMuteHistoryRowLikeCpp>, String>> {
+        ) -> PersistenceFutureLikeCpp<'_, Result<Vec<AccountMuteHistoryRowLikeCpp>, String>>
+        {
             Box::pin(async {
                 Ok(vec![AccountMuteHistoryRowLikeCpp {
                     mute_date_unix: 1_750_000_000,

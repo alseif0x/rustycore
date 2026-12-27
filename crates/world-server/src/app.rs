@@ -21,7 +21,9 @@ macro_rules! load_db2_arc_like_cpp {
 macro_rules! load_db2_arc {
     ($ty:path, $d:expr, $l:expr, $file:literal, $label:literal) => {{
         let s = Arc::new(<$ty>::load($d, $l).context(concat!(
-            "Failed to load ", $file, " — check DataDir and DBC.Locale config"
+            "Failed to load ",
+            $file,
+            " — check DataDir and DBC.Locale config"
         ))?);
         info!(concat!("Loaded {} ", $label, " from ", $file), s.len());
         s
@@ -30,14 +32,18 @@ macro_rules! load_db2_arc {
 macro_rules! load_db2_id {
     ($d:expr, $l:expr, $file:literal) => {
         Arc::new(wow_data::Db2IdStore::load($d, $l, $file).context(concat!(
-            "Failed to load ", $file, " — check DataDir and DBC.Locale config"
+            "Failed to load ",
+            $file,
+            " — check DataDir and DBC.Locale config"
         ))?)
     };
 }
 macro_rules! load_db2_plain {
     ($ty:path, $d:expr, $l:expr, $file:literal) => {
         Arc::new(<$ty>::load($d, $l).context(concat!(
-            "Failed to load ", $file, " — check DataDir and DBC.Locale config"
+            "Failed to load ",
+            $file,
+            " — check DataDir and DBC.Locale config"
         ))?)
     };
 }
@@ -49,10 +55,26 @@ macro_rules! load_db2_ctx {
         Arc::new(<$ty>::load($d).context($ctx)?)
     };
 }
-macro_rules! wc_bool { ($c:expr, $k:literal, $d:expr) => { world_config_bool(&$c, $k, $d) }; }
-macro_rules! wc_u8 { ($c:expr, $k:literal, $d:expr) => { world_config_u8(&$c, $k, $d) }; }
-macro_rules! wc_u32 { ($c:expr, $k:literal, $d:expr) => { world_config_u32(&$c, $k, $d) }; }
-macro_rules! wc_f32 { ($c:expr, $k:literal, $d:expr) => { world_config_f32(&$c, $k, $d) }; }
+macro_rules! wc_bool {
+    ($c:expr, $k:literal, $d:expr) => {
+        world_config_bool(&$c, $k, $d)
+    };
+}
+macro_rules! wc_u8 {
+    ($c:expr, $k:literal, $d:expr) => {
+        world_config_u8(&$c, $k, $d)
+    };
+}
+macro_rules! wc_u32 {
+    ($c:expr, $k:literal, $d:expr) => {
+        world_config_u32(&$c, $k, $d)
+    };
+}
+macro_rules! wc_f32 {
+    ($c:expr, $k:literal, $d:expr) => {
+        world_config_f32(&$c, $k, $d)
+    };
+}
 
 async fn load_async_arc<T, E>(
     fut: impl std::future::Future<Output = std::result::Result<T, E>>,
@@ -91,12 +113,13 @@ mod databases;
 mod guid_allocators;
 mod shutdown;
 mod spawn_and_events;
+mod startup_runtime_helpers;
 mod static_data_core;
 mod static_data_items;
 mod static_data_skills_spells;
-mod static_data_world;
 #[cfg(test)]
 mod static_data_wiring_tests;
+mod static_data_world;
 
 async fn run_inner(
     args: Vec<String>,
@@ -130,7 +153,12 @@ async fn run_inner(
     let world_configs = wow_config::load_world_config_values();
     create_pid_file_from_config_like_cpp()?;
     let ip_location_store = Arc::new(load_ip_location_from_config_like_cpp());
-    let (db, raw_char_db) = databases::open_databases_and_realm_list_like_cpp(&world_configs, Arc::clone(&modules), module_lock).await?;
+    let (db, raw_char_db) = databases::open_databases_and_realm_list_like_cpp(
+        &world_configs,
+        Arc::clone(&modules),
+        module_lock,
+    )
+    .await?;
     let guid_allocators::GuidAllocatorsBootstrapLikeCpp {
         char_db,
         guid_generator,
@@ -141,7 +169,9 @@ async fn run_inner(
     } = guid_allocators::initialize_guid_allocators_like_cpp(raw_char_db).await?;
     let mut core = static_data_core::load_like_cpp(&world_configs, &db).await?;
     let mut skills = static_data_skills_spells::load_like_cpp(&db, &mut core).await?;
-    let items = static_data_items::load_like_cpp(&world_configs, &db, &char_db, &mut core, &mut skills).await?;
+    let items =
+        static_data_items::load_like_cpp(&world_configs, &db, &char_db, &mut core, &mut skills)
+            .await?;
     let world = static_data_world::load_like_cpp(&db, &char_db, &core, &skills, &items).await?;
     let databases::DatabaseBootstrapLikeCpp {
         login_db,
@@ -221,7 +251,9 @@ async fn run_inner(
                 creature_template_store: Some(core.creature_template_store.as_ref()),
                 gameobject_template_store: Some(core.gameobject_template_store.as_ref()),
                 trainer_store: Some(skills.trainer_store.as_ref()),
-                conversation_line_template_store: Some(items.conversation_line_template_store.as_ref()),
+                conversation_line_template_store: Some(
+                    items.conversation_line_template_store.as_ref(),
+                ),
                 area_trigger_template_store: Some(skills.area_trigger_template_store.as_ref()),
                 creature_spawn_store: Some(core.creature_spawn_store.as_ref()),
                 gameobject_spawn_store: Some(core.gameobject_spawn_store.as_ref()),
@@ -303,18 +335,27 @@ async fn run_inner(
     );
     wow_world::conditions::set_condition_mgr_store_like_cpp(Arc::clone(&condition_store));
     let graveyard_store = Arc::new(core.graveyard_store);
-    let npc_spell_click_store = load_async_arc(catalogs::gameplay_rule::load_npc_spell_click_store_like_cpp( &gameplay_rule_catalog_persistence, core.creature_template_lifecycle_store.as_ref(), &skills.spell_store, ), "Failed to load C++ npc_spellclick_spells rows").await?;
+    let npc_spell_click_store = load_async_arc(
+        catalogs::gameplay_rule::load_npc_spell_click_store_like_cpp(
+            &gameplay_rule_catalog_persistence,
+            core.creature_template_lifecycle_store.as_ref(),
+            &skills.spell_store,
+        ),
+        "Failed to load C++ npc_spellclick_spells rows",
+    )
+    .await?;
     let spellclick_templates_without_data = npc_spell_click_store
         .templates_with_spellclick_flag_but_no_data_like_cpp(
             core.creature_template_lifecycle_store
                 .entries_like_cpp()
                 .map(|template| (template.entry, template.npc_flags)),
         );
-    let spellclick_template_flags_removed = Arc::make_mut(&mut core.creature_template_lifecycle_store)
-        .remove_npc_flag_for_entries_like_cpp(
-            spellclick_templates_without_data.iter().copied(),
-            wow_data::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
-        );
+    let spellclick_template_flags_removed =
+        Arc::make_mut(&mut core.creature_template_lifecycle_store)
+            .remove_npc_flag_for_entries_like_cpp(
+                spellclick_templates_without_data.iter().copied(),
+                wow_data::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
+            );
     info!(
         "Loaded {} C++ npc_spellclick_spells rows ({} missing creature templates, {} missing spells, {} invalid user types logged-but-loaded like C++, {} templates with UNIT_NPC_FLAG_SPELLCLICK but no data, {} flags removed)",
         npc_spell_click_store.len(),
@@ -330,7 +371,15 @@ async fn run_inner(
         spellclick_templates_without_data.len(),
         spellclick_template_flags_removed
     );
-    let spell_target_position_store = load_async_arc(crate::spell::world_catalog::load_spell_target_position_like_cpp( &world.spell_world_catalog_persistence, &skills.spell_store, |map_id| core.map_store.get(u32::from(map_id)).is_some(), ), "Failed to load C++ spell_target_position rows").await?;
+    let spell_target_position_store = load_async_arc(
+        crate::spell::world_catalog::load_spell_target_position_like_cpp(
+            &world.spell_world_catalog_persistence,
+            &skills.spell_store,
+            |map_id| core.map_store.get(u32::from(map_id)).is_some(),
+        ),
+        "Failed to load C++ spell_target_position rows",
+    )
+    .await?;
     info!(
         "Loaded {} C++ spell_target_position rows ({} missing maps, {} missing spells, {} missing effects, {} zero positions, {} unsupported target rows skipped)",
         spell_target_position_store.len(),
@@ -514,30 +563,117 @@ async fn run_inner(
     let pending_invites = Arc::new(PendingInvites::new());
     let guild_registry = Arc::new(wow_social::guild::GuildRegistry::new());
     let channel_registry = Arc::new(wow_social::channel::ChannelRegistry::new());
-    let channel_persistence_port: Arc<dyn wow_persistence::ChannelPersistencePortLikeCpp> = Arc::new(wow_database::MariaDbChannelPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
-    wow_world_core::channel_persistence::install_global_channel_persistence_port_like_cpp(Some(Arc::clone(&channel_persistence_port)));
-    info!("Loaded {} persisted custom chat channels from character DB", wow_world::hydrate_startup_custom_channels_like_cpp(&channel_registry, channel_persistence_port.as_ref(), realm_id, wow_config::get_value_default("PreserveCustomChannels", false), wow_config::get_value_default("PreserveCustomChannelDuration", 14u32), wow_config::get_value_default("AllowTwoSide.Interaction.Channel", false)).await);
-    let runtime_persistence = crate::session_resources::RuntimePersistenceAdaptersLikeCpp::from_char_db(&char_db);
-    let (boss_arena_persistence, periodic_calendar_registry, periodic_calendar_port) = (Arc::clone(&runtime_persistence.arena), Arc::clone(&runtime_persistence.calendar_registry), Arc::clone(&runtime_persistence.calendar));
-    let criteria_tree_catalog = Arc::new(wow_world_core::session::load_criteria_tree_catalog_from_data_dir_like_cpp(&core.data_dir, &core.locale).unwrap_or_default());
-    let social_boot = wow_world::hydrate_startup_social_state_with_support_like_cpp(&guild_registry, runtime_persistence.guild.as_ref(), &wow_database::MariaDbGuildAchievementAdapterLikeCpp::new(Arc::clone(&char_db)), runtime_persistence.arena.as_ref(), Some((runtime_persistence.calendar_registry.as_ref(), runtime_persistence.calendar.as_ref())), Some(&wow_database::support_bug_report_adapter::MariaDbSupportBugReportPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))), realm_id).await; info!("Loaded {} guilds, {} guild achievement sets, {} arena teams, {} calendar events ({} invites), {} bugs, {} complaints, {} suggestions from character DB", social_boot.guilds_loaded, social_boot.guild_achievements_loaded, social_boot.arena_teams_loaded, social_boot.calendar_events_loaded, social_boot.calendar_invites_loaded, social_boot.support_bugs_loaded, social_boot.support_complaints_loaded, social_boot.support_suggestions_loaded);
-    let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
-    let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
-    let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });
+    let channel_persistence_port: Arc<dyn wow_persistence::ChannelPersistencePortLikeCpp> =
+        Arc::new(wow_database::MariaDbChannelPersistenceAdapterLikeCpp::new(
+            Arc::clone(&char_db),
+        ));
+    wow_world_core::channel_persistence::install_global_channel_persistence_port_like_cpp(Some(
+        Arc::clone(&channel_persistence_port),
+    ));
+    info!(
+        "Loaded {} persisted custom chat channels from character DB",
+        wow_world::hydrate_startup_custom_channels_like_cpp(
+            &channel_registry,
+            channel_persistence_port.as_ref(),
+            realm_id,
+            wow_config::get_value_default("PreserveCustomChannels", false),
+            wow_config::get_value_default("PreserveCustomChannelDuration", 14u32),
+            wow_config::get_value_default("AllowTwoSide.Interaction.Channel", false)
+        )
+        .await
+    );
+    let runtime_persistence =
+        crate::session_resources::RuntimePersistenceAdaptersLikeCpp::from_char_db(&char_db);
+    let (boss_arena_persistence, periodic_calendar_registry, periodic_calendar_port) = (
+        Arc::clone(&runtime_persistence.arena),
+        Arc::clone(&runtime_persistence.calendar_registry),
+        Arc::clone(&runtime_persistence.calendar),
+    );
+    let criteria_tree_catalog = Arc::new(
+        wow_world_core::session::load_criteria_tree_catalog_from_data_dir_like_cpp(
+            &core.data_dir,
+            &core.locale,
+        )
+        .unwrap_or_default(),
+    );
+    let social_boot = wow_world::hydrate_startup_social_state_with_support_like_cpp(&guild_registry, runtime_persistence.guild.as_ref(), &wow_database::MariaDbGuildAchievementAdapterLikeCpp::new(Arc::clone(&char_db)), runtime_persistence.arena.as_ref(), Some((runtime_persistence.calendar_registry.as_ref(), runtime_persistence.calendar.as_ref())), Some(&wow_database::support_bug_report_adapter::MariaDbSupportBugReportPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))), realm_id).await;
+    info!(
+        "Loaded {} guilds, {} guild achievement sets, {} arena teams, {} calendar events ({} invites), {} bugs, {} complaints, {} suggestions from character DB",
+        social_boot.guilds_loaded,
+        social_boot.guild_achievements_loaded,
+        social_boot.arena_teams_loaded,
+        social_boot.calendar_events_loaded,
+        social_boot.calendar_invites_loaded,
+        social_boot.support_bugs_loaded,
+        social_boot.support_complaints_loaded,
+        social_boot.support_suggestions_loaded
+    );
+    let player_mail_adapter = Arc::new(
+        wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    );
+    let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(
+        Arc::new(
+            wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(
+                Arc::clone(&char_db),
+                player_mail_adapter.shared_mail_ids(),
+            ),
+        ),
+    )));
+    let loaded_auctions = auction_house
+        .load_from_persistence_like_cpp(realm_id)
+        .await
+        .unwrap_or_else(|e| {
+            warn!("Auction startup load skipped: {e}");
+            0
+        });
     info!("Loaded {loaded_auctions} auctions from character DB");
-    let player_mail_persistence_port: Arc<dyn wow_persistence::PlayerMailPersistencePortLikeCpp> = player_mail_adapter;
-    match player_mail_persistence_port.return_or_delete_old_mails_like_cpp(wow_core::GameTime::now().as_secs() as i64, Vec::new(), false).await {
-        Ok(s) => info!("Startup ReturnOrDeleteOldMails: returned={} deleted={}", s.returned_count, s.deleted_count),
+    let player_mail_persistence_port: Arc<dyn wow_persistence::PlayerMailPersistencePortLikeCpp> =
+        player_mail_adapter;
+    match player_mail_persistence_port
+        .return_or_delete_old_mails_like_cpp(
+            wow_core::GameTime::now().as_secs() as i64,
+            Vec::new(),
+            false,
+        )
+        .await
+    {
+        Ok(s) => info!(
+            "Startup ReturnOrDeleteOldMails: returned={} deleted={}",
+            s.returned_count, s.deleted_count
+        ),
         Err(e) => warn!("Startup ReturnOrDeleteOldMails skipped: {e}"),
     }
     let represented_group_persistence_adapter = Arc::new(wow_database::represented_group_persistence_adapter::MariaDbRepresentedGroupPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
-    let group_load_summary = load_groups_from_character_database_like_cpp(represented_group_persistence_adapter.as_ref(), group_registry.as_ref(), core.difficulty_store.as_ref()).await.context("Failed to load C++ group startup state")?;
-    info!("Loaded C++ group startup state: groups={} member-rows={} members={} skipped-groups={} skipped-members={}", group_load_summary.loaded_groups, group_load_summary.loaded_member_rows, group_load_summary.loaded_members, group_load_summary.skipped_group_rows, group_load_summary.skipped_member_rows);
+    let group_load_summary = load_groups_from_character_database_like_cpp(
+        represented_group_persistence_adapter.as_ref(),
+        group_registry.as_ref(),
+        core.difficulty_store.as_ref(),
+    )
+    .await
+    .context("Failed to load C++ group startup state")?;
+    info!(
+        "Loaded C++ group startup state: groups={} member-rows={} members={} skipped-groups={} skipped-members={}",
+        group_load_summary.loaded_groups,
+        group_load_summary.loaded_member_rows,
+        group_load_summary.loaded_members,
+        group_load_summary.skipped_group_rows,
+        group_load_summary.skipped_member_rows
+    );
     // File-backed terrain so the live spawn/respawn path ground-snaps
     // creatures with real `.map` heights (issue #15). DataDir-rooted, lazy;
     // shared by every session and the canonical creature runtime.
-    let live_terrain = Arc::new(wow_world::terrain::LiveTerrainHeights::new_with_static_vmap_config_like_cpp(&core.data_dir, wow_config::get_value_default("vmap.enableLOS", true), wow_config::get_value_default("vmap.enableHeight", true), Some(Arc::clone(&world.disable_mgr))));
-    let instance_lock_persistence_port = Arc::new(wow_database::MariaDbInstanceLockPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::InstanceLockPersistencePortLikeCpp>;
+    let live_terrain = Arc::new(
+        wow_world::terrain::LiveTerrainHeights::new_with_static_vmap_config_like_cpp(
+            &core.data_dir,
+            wow_config::get_value_default("vmap.enableLOS", true),
+            wow_config::get_value_default("vmap.enableHeight", true),
+            Some(Arc::clone(&world.disable_mgr)),
+        ),
+    );
+    let instance_lock_persistence_port = Arc::new(
+        wow_database::MariaDbInstanceLockPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::InstanceLockPersistencePortLikeCpp>;
     let group_loot_money_adapter =
         wow_database::group_loot_money_adapter::MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::new(
             Arc::clone(&char_db),
@@ -552,7 +688,10 @@ async fn run_inner(
     .await?;
     let registered_instance_ids = loaded_instance_lock_mgr.registered_instance_ids_like_cpp_order();
     let instance_lock_mgr = Arc::new(std::sync::RwLock::new(loaded_instance_lock_mgr));
-    let mut canonical_map_manager = create_canonical_map_manager(&world_configs).with_record_creature_lifecycle_events_like_cpp(world_module_hooks.creature_events_wanted_like_cpp());
+    let mut canonical_map_manager = create_canonical_map_manager(&world_configs)
+        .with_record_creature_lifecycle_events_like_cpp(
+            world_module_hooks.creature_events_wanted_like_cpp(),
+        );
     let mut templates = wow_database::world::load_instance_script_templates(&world_db).await?;
     templates.retain(|map_id, _| core.map_store.get(*map_id).is_some());
     canonical_map_manager.set_instance_script_templates(templates);
@@ -605,17 +744,27 @@ async fn run_inner(
             Arc::clone(&items.canonical_spawn_metadata),
         ))),
     );
-    spawn_store_loader::install_global_game_event_npc_flag_hook_like_cpp(&items.canonical_spawn_metadata);
+    spawn_store_loader::install_global_game_event_npc_flag_hook_like_cpp(
+        &items.canonical_spawn_metadata,
+    );
     let game_event_scheduler = {
         let event_now = Instant::now();
         let current_time_secs = current_unix_time_secs_like_cpp();
         let (game_event_outcome, active_event_ids, mut db_bridge_summary) = {
-            let mut canonical_spawn_metadata = items.canonical_spawn_metadata.lock().map_err(|_| {
-                anyhow::anyhow!(
-                    "CanonicalSpawnMetadataLikeCpp mutex poisoned during GameEvent StartSystem"
-                )
-            })?;
-            let outcome = canonical_spawn_metadata.start_system_and_arena_season_like_cpp(current_time_secs, u8::try_from(wow_config::get_value_default::<i32>("Arena.ArenaSeason.ID", 32)).unwrap_or(0));
+            let mut canonical_spawn_metadata =
+                items.canonical_spawn_metadata.lock().map_err(|_| {
+                    anyhow::anyhow!(
+                        "CanonicalSpawnMetadataLikeCpp mutex poisoned during GameEvent StartSystem"
+                    )
+                })?;
+            let outcome = canonical_spawn_metadata.start_system_and_arena_season_like_cpp(
+                current_time_secs,
+                u8::try_from(wow_config::get_value_default::<i32>(
+                    "Arena.ArenaSeason.ID",
+                    32,
+                ))
+                .unwrap_or(0),
+            );
             let db_bridge_summary = materialize_game_event_world_event_state_db_bridge_like_cpp(
                 &outcome,
                 &canonical_spawn_metadata,
@@ -742,7 +891,8 @@ async fn run_inner(
             update_world_states_no_holiday = side_effect_summary.update_world_states_no_holiday,
             update_world_states_missing_event =
                 side_effect_summary.update_world_states_missing_event,
-            update_world_states_store_missing = side_effect_summary.update_world_states_store_missing,
+            update_world_states_store_missing =
+                side_effect_summary.update_world_states_store_missing,
             update_world_states_holiday_not_weekend_battleground =
                 side_effect_summary.update_world_states_holiday_not_weekend_battleground,
             update_world_states_battlemaster_list_missing =
@@ -762,8 +912,7 @@ async fn run_inner(
             update_npc_flags_maps_matched = side_effect_summary.update_npc_flags_maps_matched,
             update_npc_flags_live_creatures_mutated =
                 side_effect_summary.update_npc_flags_live_creatures_mutated,
-            update_npc_flags2_applied =
-                side_effect_summary.update_npc_flags2_applied,
+            update_npc_flags2_applied = side_effect_summary.update_npc_flags2_applied,
             update_npc_vendor_actions = side_effect_summary.update_npc_vendor_actions,
             update_npc_vendor_records_seen = side_effect_summary.update_npc_vendor_records_seen,
             update_npc_vendor_items_added = side_effect_summary.update_npc_vendor_items_added,
@@ -774,17 +923,21 @@ async fn run_inner(
             update_npc_vendor_no_match = side_effect_summary.update_npc_vendor_no_match,
             reset_event_seasonal_quests_actions =
                 side_effect_summary.reset_event_seasonal_quests_actions,
-            reset_event_seasonal_quests_character_db_delete_executed = side_effect_summary
-                .reset_event_seasonal_quests_character_db_delete_executed,
-            reset_event_seasonal_quests_character_db_delete_failed = side_effect_summary
-                .reset_event_seasonal_quests_character_db_delete_failed,
+            reset_event_seasonal_quests_character_db_delete_executed =
+                side_effect_summary.reset_event_seasonal_quests_character_db_delete_executed,
+            reset_event_seasonal_quests_character_db_delete_failed =
+                side_effect_summary.reset_event_seasonal_quests_character_db_delete_failed,
             "GameEventMgr::StartSystem complete: active events initialized, WUPDATE_EVENTS scheduled, and live spawn/unspawn/announce/world-state/SmartAI/seasonal-quest side effects applied"
         );
         CanonicalGameEventSchedulerLikeCpp::start_system(
             event_now,
             game_event_outcome.next_update_delay_millis,
         )
-        .with_event_announce_like_cpp(wc_bool!(world_configs, "CONFIG_EVENT_ANNOUNCE", false))
+        .with_event_announce_like_cpp(wc_bool!(
+            world_configs,
+            "CONFIG_EVENT_ANNOUNCE",
+            false
+        ))
     };
     let (game_event_quest_complete_tx, game_event_quest_complete_rx) = flume::bounded(1024);
     let game_event_quest_complete_handle =
@@ -796,8 +949,16 @@ async fn run_inner(
     let world_listener_policy = WorldListenerPolicyLikeCpp {
         max_overspeed_pings: world_config_u32(&world_configs, "CONFIG_MAX_OVERSPEED_PINGS", 2),
         socket_timeouts: SocketTimeoutsLikeCpp {
-            unauthenticated_secs: u64::from(wc_u32!(world_configs, "CONFIG_SOCKET_TIMEOUTTIME", 900)),
-            active_secs: u64::from(wc_u32!(world_configs, "CONFIG_SOCKET_TIMEOUTTIME_ACTIVE", 60)),
+            unauthenticated_secs: u64::from(wc_u32!(
+                world_configs,
+                "CONFIG_SOCKET_TIMEOUTTIME",
+                900
+            )),
+            active_secs: u64::from(wc_u32!(
+                world_configs,
+                "CONFIG_SOCKET_TIMEOUTTIME_ACTIVE",
+                60
+            )),
         },
         ip_location_store: Some(Arc::clone(&ip_location_store)),
     };
@@ -822,13 +983,37 @@ async fn run_inner(
             Arc::clone(&char_db),
             Arc::clone(&world_db),
             Arc::clone(&character_identity_cache),
-        ).with_login_db_like_cpp(Arc::clone(&login_db)),
+        )
+        .with_login_db_like_cpp(Arc::clone(&login_db)),
     );
-    let character_enumeration_persistence_port = Arc::new(wow_database::MariaDbCharacterEnumerationPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::CharacterEnumerationPersistencePortLikeCpp>;
-    let item_template_addon_catalog_persistence_port = Arc::new(wow_database::MariaDbItemTemplateAddonCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::ItemTemplateAddonCatalogPersistencePortLikeCpp>;
-    let loot_template_catalog_persistence_port = Arc::new(wow_database::MariaDbLootTemplateCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::LootTemplateCatalogPersistencePortLikeCpp>;
-    let vendor_catalog_persistence_port = Arc::new(wow_database::MariaDbVendorCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::VendorCatalogPersistencePortLikeCpp>;
-    let visibility_spawn_catalog_persistence_port = Arc::new(wow_database::MariaDbVisibilitySpawnCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::VisibilitySpawnCatalogPersistencePortLikeCpp>;
+    let character_enumeration_persistence_port = Arc::new(
+        wow_database::MariaDbCharacterEnumerationPersistenceAdapterLikeCpp::new(Arc::clone(
+            &char_db,
+        )),
+    )
+        as Arc<dyn wow_persistence::CharacterEnumerationPersistencePortLikeCpp>;
+    let item_template_addon_catalog_persistence_port = Arc::new(
+        wow_database::MariaDbItemTemplateAddonCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &world_db,
+        )),
+    )
+        as Arc<dyn wow_persistence::ItemTemplateAddonCatalogPersistencePortLikeCpp>;
+    let loot_template_catalog_persistence_port = Arc::new(
+        wow_database::MariaDbLootTemplateCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &world_db,
+        )),
+    )
+        as Arc<dyn wow_persistence::LootTemplateCatalogPersistencePortLikeCpp>;
+    let vendor_catalog_persistence_port = Arc::new(
+        wow_database::MariaDbVendorCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db)),
+    )
+        as Arc<dyn wow_persistence::VendorCatalogPersistencePortLikeCpp>;
+    let visibility_spawn_catalog_persistence_port = Arc::new(
+        wow_database::MariaDbVisibilitySpawnCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &world_db,
+        )),
+    )
+        as Arc<dyn wow_persistence::VisibilitySpawnCatalogPersistencePortLikeCpp>;
     let gossip_catalog_persistence_port: Arc<
         dyn wow_persistence::GossipCatalogPersistencePortLikeCpp,
     > = core.gossip_catalog_adapter.clone();
@@ -889,13 +1074,33 @@ async fn run_inner(
         ),
     );
     let spell_acquisition_port = spell_acquisition_port(Arc::clone(&char_db));
-    let battle_pet_purchase_persistence_port = Arc::new(wow_database::CharacterBattlePetPurchasePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::BattlePetPurchasePersistencePortLikeCpp>;
+    let battle_pet_purchase_persistence_port = Arc::new(
+        wow_database::CharacterBattlePetPurchasePersistenceAdapterLikeCpp::new(Arc::clone(
+            &char_db,
+        )),
+    )
+        as Arc<dyn wow_persistence::BattlePetPurchasePersistencePortLikeCpp>;
     // Build session resources
-    let stored_item_persistence_port = Arc::new(wow_database::MariaDbStoredItemPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::StoredItemPersistencePortLikeCpp>;
-    let player_inventory_persistence_port = Arc::new(wow_database::MariaDbPlayerInventoryPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerInventoryPersistencePortLikeCpp>;
-    let player_quest_persistence_port = Arc::new(wow_database::MariaDbPlayerQuestPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerQuestPersistencePortLikeCpp>;
-    let player_quest_reward_persistence_port = Arc::new(wow_database::MariaDbPlayerQuestRewardPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerQuestRewardPersistencePortLikeCpp>;
-    let vendor_trade_persistence_port = Arc::new(wow_database::MariaDbVendorTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::VendorTradePersistencePortLikeCpp>;
+    let stored_item_persistence_port = Arc::new(
+        wow_database::MariaDbStoredItemPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::StoredItemPersistencePortLikeCpp>;
+    let player_inventory_persistence_port = Arc::new(
+        wow_database::MariaDbPlayerInventoryPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::PlayerInventoryPersistencePortLikeCpp>;
+    let player_quest_persistence_port = Arc::new(
+        wow_database::MariaDbPlayerQuestPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::PlayerQuestPersistencePortLikeCpp>;
+    let player_quest_reward_persistence_port = Arc::new(
+        wow_database::MariaDbPlayerQuestRewardPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::PlayerQuestRewardPersistencePortLikeCpp>;
+    let vendor_trade_persistence_port = Arc::new(
+        wow_database::MariaDbVendorTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    )
+        as Arc<dyn wow_persistence::VendorTradePersistencePortLikeCpp>;
     let persistence = wow_world::session::SessionPersistencePortsLikeCpp::required_like_cpp(
         wow_world::session::SessionAdmissionPersistenceLikeCpp::required_like_cpp(
             Arc::clone(&character_administration_persistence_port),
@@ -919,7 +1124,9 @@ async fn run_inner(
             Arc::clone(&instance_lock_persistence_port),
             Arc::clone(&battle_pet_purchase_persistence_port),
         )
-        .with_player_trade_like_cpp(Arc::new(wow_database::MariaDbPlayerTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))))
+        .with_player_trade_like_cpp(Arc::new(
+            wow_database::MariaDbPlayerTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+        ))
         .with_player_mail_like_cpp(Arc::clone(&player_mail_persistence_port)),
         wow_world::session::WorldPersistenceCapabilitiesLikeCpp::required_like_cpp(
             Arc::clone(&map_corpse_persistence_port),
@@ -984,8 +1191,16 @@ async fn run_inner(
                     start_all_reputation: wc_bool!(world_configs, "CONFIG_START_ALL_REP", false),
                 }),
                 player_rest_rates: Arc::new(wow_world::session::PlayerRestRatePolicyLikeCpp {
-                    offline_wilderness: wc_f32!(world_configs, "RATE_REST_OFFLINE_IN_WILDERNESS", 1.0),
-                    offline_tavern_or_city: wc_f32!(world_configs, "RATE_REST_OFFLINE_IN_TAVERN_OR_CITY", 1.0),
+                    offline_wilderness: wc_f32!(
+                        world_configs,
+                        "RATE_REST_OFFLINE_IN_WILDERNESS",
+                        1.0
+                    ),
+                    offline_tavern_or_city: wc_f32!(
+                        world_configs,
+                        "RATE_REST_OFFLINE_IN_TAVERN_OR_CITY",
+                        1.0
+                    ),
                     ingame: world_config_f32(&world_configs, "RATE_REST_INGAME", 1.0),
                 }),
                 creature_spawns: Arc::new(wow_world::session::CreatureSpawnCatalogsLikeCpp {
@@ -998,18 +1213,34 @@ async fn run_inner(
                     localized_names: Arc::clone(&items.object_mgr_catalogs.creature),
                 }),
                 progression: Arc::new(wow_world::session::ProgressionCatalogsLikeCpp {
-                    no_reset_talent_cost: wc_bool!(world_configs, "CONFIG_NO_RESET_TALENT_COST", false),
+                    no_reset_talent_cost: wc_bool!(
+                        world_configs,
+                        "CONFIG_NO_RESET_TALENT_COST",
+                        false
+                    ),
                     player_xp: Arc::clone(&world.player_xp_table),
                     exploration_base_xp: Arc::clone(&world.exploration_base_xp_store),
                     exploration_xp_rate: world_config_f32(&world_configs, "RATE_XP_EXPLORE", 1.0),
-                    min_discovered_scaled_xp_ratio: wc_u32!(world_configs, "CONFIG_MIN_DISCOVERED_SCALED_XP_RATIO", 0),
+                    min_discovered_scaled_xp_ratio: wc_u32!(
+                        world_configs,
+                        "CONFIG_MIN_DISCOVERED_SCALED_XP_RATIO",
+                        0
+                    ),
                 }),
                 battle_pet_trainer_selection: Arc::clone(&world.battle_pet_selection_store),
                 quest_info: Arc::clone(&world.quest_info_store),
                 chat_policy: Arc::new(wow_world::session::ChatPolicyCatalogsLikeCpp {
                     addon_channel: world_config_bool(&world_configs, "CONFIG_ADDON_CHANNEL", true),
-                    fake_message_preventing: wc_bool!(world_configs, "CONFIG_CHAT_FAKE_MESSAGE_PREVENTING", false),
-                    strict_link_checking_kick: wc_u8!(world_configs, "CONFIG_CHAT_STRICT_LINK_CHECKING_KICK", 0) != 0,
+                    fake_message_preventing: wc_bool!(
+                        world_configs,
+                        "CONFIG_CHAT_FAKE_MESSAGE_PREVENTING",
+                        false
+                    ),
+                    strict_link_checking_kick: wc_u8!(
+                        world_configs,
+                        "CONFIG_CHAT_STRICT_LINK_CHECKING_KICK",
+                        0
+                    ) != 0,
                     level_requirements: ChatLevelRequirementsLikeCpp {
                         channel: wc_u8!(world_configs, "CONFIG_CHAT_CHANNEL_LEVEL_REQ", 1),
                         whisper: wc_u8!(world_configs, "CONFIG_CHAT_WHISPER_LEVEL_REQ", 1),
@@ -1024,30 +1255,81 @@ async fn run_inner(
                     },
                     flood: ChatFloodConfigLikeCpp {
                         message_count: wc_u32!(world_configs, "CONFIG_CHATFLOOD_MESSAGE_COUNT", 10),
-                        message_delay_secs: wc_u32!(world_configs, "CONFIG_CHATFLOOD_MESSAGE_DELAY", 1),
-                        addon_message_count: wc_u32!(world_configs, "CONFIG_CHATFLOOD_ADDON_MESSAGE_COUNT", 100),
-                        addon_message_delay_secs: wc_u32!(world_configs, "CONFIG_CHATFLOOD_ADDON_MESSAGE_DELAY", 1),
+                        message_delay_secs: wc_u32!(
+                            world_configs,
+                            "CONFIG_CHATFLOOD_MESSAGE_DELAY",
+                            1
+                        ),
+                        addon_message_count: wc_u32!(
+                            world_configs,
+                            "CONFIG_CHATFLOOD_ADDON_MESSAGE_COUNT",
+                            100
+                        ),
+                        addon_message_delay_secs: wc_u32!(
+                            world_configs,
+                            "CONFIG_CHATFLOOD_ADDON_MESSAGE_DELAY",
+                            1
+                        ),
                         mute_time_secs: wc_u32!(world_configs, "CONFIG_CHATFLOOD_MUTE_TIME", 10),
                     },
-                    party_raid_warnings: wc_bool!(world_configs, "CONFIG_CHAT_PARTY_RAID_WARNINGS", false),
+                    party_raid_warnings: wc_bool!(
+                        world_configs,
+                        "CONFIG_CHAT_PARTY_RAID_WARNINGS",
+                        false
+                    ),
                 }),
                 group_invite_policy: Arc::new(wow_world::session::GroupInvitePolicyLikeCpp {
                     allow_gm_group: wc_bool!(world_configs, "CONFIG_ALLOW_GM_GROUP", false),
-                    allow_two_side_interaction: wc_bool!(world_configs, "CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP", false),
+                    allow_two_side_interaction: wc_bool!(
+                        world_configs,
+                        "CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP",
+                        false
+                    ),
                     minimum_level: world_config_u32(&world_configs, "CONFIG_PARTY_LEVEL_REQ", 1),
                 }),
                 trade_policy: Arc::new(trade_policy_like_cpp(&world_configs)),
                 support_feature_policy: Arc::new(wow_world::session::SupportFeaturePolicyLikeCpp {
                     support_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_ENABLED", true),
-                    tickets_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_TICKETS_ENABLED", false),
+                    tickets_enabled: wc_bool!(
+                        world_configs,
+                        "CONFIG_SUPPORT_TICKETS_ENABLED",
+                        false
+                    ),
                     bugs_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_BUGS_ENABLED", false),
-                    complaints_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_COMPLAINTS_ENABLED", false),
-                    suggestions_enabled: wc_bool!(world_configs, "CONFIG_SUPPORT_SUGGESTIONS_ENABLED", false),
-                    character_undelete_enabled: wc_bool!(world_configs, "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_ENABLED", false),
-                    character_undelete_cooldown_secs: wc_u32!(world_configs, "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_COOLDOWN", 2_592_000),
-                    bpay_store_enabled: wc_bool!(world_configs, "CONFIG_FEATURE_SYSTEM_BPAY_STORE_ENABLED", false),
-                    max_characters_per_realm: wc_u32!(world_configs, "CONFIG_CHARACTERS_PER_REALM", 60),
-                    declined_names_used: declined_names_used_like_cpp(&world_configs, &core.cfg_categories_store),
+                    complaints_enabled: wc_bool!(
+                        world_configs,
+                        "CONFIG_SUPPORT_COMPLAINTS_ENABLED",
+                        false
+                    ),
+                    suggestions_enabled: wc_bool!(
+                        world_configs,
+                        "CONFIG_SUPPORT_SUGGESTIONS_ENABLED",
+                        false
+                    ),
+                    character_undelete_enabled: wc_bool!(
+                        world_configs,
+                        "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_ENABLED",
+                        false
+                    ),
+                    character_undelete_cooldown_secs: wc_u32!(
+                        world_configs,
+                        "CONFIG_FEATURE_SYSTEM_CHARACTER_UNDELETE_COOLDOWN",
+                        2_592_000
+                    ),
+                    bpay_store_enabled: wc_bool!(
+                        world_configs,
+                        "CONFIG_FEATURE_SYSTEM_BPAY_STORE_ENABLED",
+                        false
+                    ),
+                    max_characters_per_realm: wc_u32!(
+                        world_configs,
+                        "CONFIG_CHARACTERS_PER_REALM",
+                        60
+                    ),
+                    declined_names_used: declined_names_used_like_cpp(
+                        &world_configs,
+                        &core.cfg_categories_store,
+                    ),
                 }),
                 player_regeneration_rates: Arc::new(player_regeneration_rates_like_cpp(
                     &world_configs,
@@ -1069,7 +1351,9 @@ async fn run_inner(
                     void_storage_item: Arc::clone(&void_storage_item_id_generator),
                 }),
             }),
-            gameobject_template_lifecycle_store: Arc::clone(&core.gameobject_template_lifecycle_store),
+            gameobject_template_lifecycle_store: Arc::clone(
+                &core.gameobject_template_lifecycle_store,
+            ),
             persistence,
             trainer_store: Arc::clone(&world.trainer_data_store),
             instance_lock_mgr: Arc::clone(&instance_lock_mgr),
@@ -1090,7 +1374,9 @@ async fn run_inner(
             shield_block_regular_game_table: Arc::clone(&items.shield_block_regular_game_table),
             transmog_set_item_store: Arc::clone(&items.transmog_set_item_store),
             item_limit_category_store: Arc::clone(&core.item_limit_category_store),
-            item_limit_category_condition_store: Arc::clone(&core.item_limit_category_condition_store),
+            item_limit_category_condition_store: Arc::clone(
+                &core.item_limit_category_condition_store,
+            ),
             player_stats: Arc::clone(&items.player_stats),
             item_bonus_db2_store: Arc::clone(&core.item_bonus_db2_store),
             pvp_item_store: Arc::clone(&core.pvp_item_store),
@@ -1153,12 +1439,18 @@ async fn run_inner(
             spell_store: Arc::clone(&spell_store),
             serverside_spell_store: Arc::clone(&items.serverside_spell_store),
             spell_acquisition_catalog: Arc::clone(&items.spell_acquisition_catalog),
-            spell_acquisition_safe_cast_spell_ids: Arc::clone(&spell_acquisition_safe_cast_spell_ids),
-            spell_acquisition_valid_craft_spell_ids: Arc::clone(&spell_acquisition_valid_craft_spell_ids),
+            spell_acquisition_safe_cast_spell_ids: Arc::clone(
+                &spell_acquisition_safe_cast_spell_ids,
+            ),
+            spell_acquisition_valid_craft_spell_ids: Arc::clone(
+                &spell_acquisition_valid_craft_spell_ids,
+            ),
             spell_script_exact_spell_ids: Arc::clone(&spell_script_exact_spell_ids),
             spell_script_all_rank_root_spell_ids: Arc::clone(&spell_script_all_rank_root_spell_ids),
             legacy_spell_script_spell_ids: Arc::clone(&legacy_spell_script_spell_ids),
-            spell_linked_rejected_trigger_spell_ids: Arc::clone(&spell_linked_rejected_trigger_spell_ids),
+            spell_linked_rejected_trigger_spell_ids: Arc::clone(
+                &spell_linked_rejected_trigger_spell_ids,
+            ),
             spell_levels_store: Arc::clone(&skills.spell_levels_store),
             spell_category_store: Arc::clone(&skills.spell_category_store),
             spell_class_options_store: Arc::clone(&skills.spell_class_options_store),
@@ -1182,14 +1474,20 @@ async fn run_inner(
             spell_required_store: Arc::clone(&spell_required_store),
             spell_threat_store: Arc::clone(&spell_threat_store),
             spell_duration_store: Arc::clone(&skills.spell_duration_store),
-            spell_radius_store: Arc::clone(&items.spell_radius_store), summon_properties_store: Arc::clone(&items.summon_properties_store),
+            spell_radius_store: Arc::clone(&items.spell_radius_store),
+            summon_properties_store: Arc::clone(&items.summon_properties_store),
             spell_range_store: Arc::clone(&items.spell_range_store),
             spell_target_position_store: Arc::clone(&spell_target_position_store),
             movie_store: Arc::clone(&core.movie_store),
             script_name_interner: Arc::clone(&items.script_name_interner),
         },
         world: SessionWorldCatalogCapabilitiesLikeCpp {
-            area_table_store: Arc::clone(&core.area_table_store), scene_template_store: Arc::clone(&core.scene_template_store), scene_script_package_store: Arc::clone(&items.scene_script_package_store), broadcast_text_store: Arc::clone(&core.broadcast_text_store), broadcast_text_locale_store: Arc::clone(&core.broadcast_text_locale_store), liquid_type_store: Arc::clone(&core.liquid_type_store),
+            area_table_store: Arc::clone(&core.area_table_store),
+            scene_template_store: Arc::clone(&core.scene_template_store),
+            scene_script_package_store: Arc::clone(&items.scene_script_package_store),
+            broadcast_text_store: Arc::clone(&core.broadcast_text_store),
+            broadcast_text_locale_store: Arc::clone(&core.broadcast_text_locale_store),
+            liquid_type_store: Arc::clone(&core.liquid_type_store),
             fishing_base_skill_store: Arc::clone(&core.fishing_base_skill_store),
             chr_specialization_store: Arc::clone(&core.chr_specialization_store),
             map_store: Arc::clone(&core.map_store),
@@ -1219,7 +1517,10 @@ async fn run_inner(
             terrain_swap_store: Arc::clone(&core.terrain_swap_store),
             phase_store: Arc::clone(&core.phase_store),
             phase_group_store: Arc::clone(&core.phase_group_store),
-            player_area_phases: session_resources::player_area_phases_like_cpp(core.phase_info_store, Arc::clone(&items.canonical_spawn_metadata)),
+            player_area_phases: session_resources::player_area_phases_like_cpp(
+                core.phase_info_store,
+                Arc::clone(&items.canonical_spawn_metadata),
+            ),
             taxi_network_catalog: Arc::clone(&items.taxi_network_catalog),
             cinematic_sequences_store: Arc::clone(&items.cinematic_sequences_store),
         },
@@ -1239,14 +1540,36 @@ async fn run_inner(
             paragon_reputation_store: Arc::clone(&world.paragon_reputation_store),
             reputation_reward_rate_store: Arc::clone(&world.reputation_reward_rate_store),
             creature_onkill_reputation_store: Arc::clone(&world.creature_onkill_reputation_store),
-            reputation_spillover_template_store: Arc::clone(&world.reputation_spillover_template_store),
-            min_quest_scaled_xp_ratio: wc_u32!(world_configs, "CONFIG_MIN_QUEST_SCALED_XP_RATIO", 0),
+            reputation_spillover_template_store: Arc::clone(
+                &world.reputation_spillover_template_store,
+            ),
+            min_quest_scaled_xp_ratio: wc_u32!(
+                world_configs,
+                "CONFIG_MIN_QUEST_SCALED_XP_RATIO",
+                0
+            ),
             max_player_level_config: wc_u32!(world_configs, "CONFIG_MAX_PLAYER_LEVEL", 80),
             max_primary_trade_skills: max_primary_trade_skills_like_cpp(&world_configs),
-            is_pvp_realm: is_pvp_realm_type_like_cpp(wc_u32!(world_configs, "CONFIG_GAME_TYPE", u32::from(REALM_TYPE_NORMAL_LIKE_CPP))),
-            is_ffa_pvp_realm: is_ffa_pvp_realm_type_like_cpp(wc_u32!(world_configs, "CONFIG_GAME_TYPE", u32::from(REALM_TYPE_NORMAL_LIKE_CPP))),
-            max_recruit_a_friend_bonus_player_level: wc_u32!(world_configs, "CONFIG_MAX_RECRUIT_A_FRIEND_BONUS_PLAYER_LEVEL", 85),
-            max_recruit_a_friend_bonus_player_level_difference: wc_u32!(world_configs, "CONFIG_MAX_RECRUIT_A_FRIEND_BONUS_PLAYER_LEVEL_DIFFERENCE", 4),
+            is_pvp_realm: is_pvp_realm_type_like_cpp(wc_u32!(
+                world_configs,
+                "CONFIG_GAME_TYPE",
+                u32::from(REALM_TYPE_NORMAL_LIKE_CPP)
+            )),
+            is_ffa_pvp_realm: is_ffa_pvp_realm_type_like_cpp(wc_u32!(
+                world_configs,
+                "CONFIG_GAME_TYPE",
+                u32::from(REALM_TYPE_NORMAL_LIKE_CPP)
+            )),
+            max_recruit_a_friend_bonus_player_level: wc_u32!(
+                world_configs,
+                "CONFIG_MAX_RECRUIT_A_FRIEND_BONUS_PLAYER_LEVEL",
+                85
+            ),
+            max_recruit_a_friend_bonus_player_level_difference: wc_u32!(
+                world_configs,
+                "CONFIG_MAX_RECRUIT_A_FRIEND_BONUS_PLAYER_LEVEL_DIFFERENCE",
+                4
+            ),
         },
         runtime: SessionRuntimePolicyCapabilitiesLikeCpp {
             player_registry: Arc::clone(&player_registry),
@@ -1263,18 +1586,45 @@ async fn run_inner(
             repair_cost_rate: repair_cost_rate_like_cpp(&world_configs),
             durability_loss_on_death_rate: durability_loss_on_death_rate_like_cpp(&world_configs),
             death_policy: death_policy_like_cpp(&world_configs),
-            group_visibility_mode: world_configs.get_int("CONFIG_GROUP_VISIBILITY").map(|v| v as i32).unwrap_or(1),
+            group_visibility_mode: world_configs
+                .get_int("CONFIG_GROUP_VISIBILITY")
+                .map(|v| v as i32)
+                .unwrap_or(1),
             stats_limits: stats_limits_like_cpp(&world_configs),
             reset_schedule: reset_schedule_like_cpp(&world_configs),
-            offhand_check_at_spell_unlearn: wc_bool!(world_configs, "CONFIG_OFFHAND_CHECK_AT_SPELL_UNLEARN", true),
-            allow_two_side_interaction_auction: wc_bool!(world_configs, "CONFIG_ALLOW_TWO_SIDE_INTERACTION_AUCTION", true),
+            offhand_check_at_spell_unlearn: wc_bool!(
+                world_configs,
+                "CONFIG_OFFHAND_CHECK_AT_SPELL_UNLEARN",
+                true
+            ),
+            allow_two_side_interaction_auction: wc_bool!(
+                world_configs,
+                "CONFIG_ALLOW_TWO_SIDE_INTERACTION_AUCTION",
+                true
+            ),
             vmap_indoor_check: world_config_bool(&world_configs, "CONFIG_VMAP_INDOOR_CHECK", false),
             cast_unstuck_enabled: world_config_bool(&world_configs, "CONFIG_CAST_UNSTUCK", true),
-            quest_low_level_hide_diff: wc_u32!(world_configs, "CONFIG_QUEST_LOW_LEVEL_HIDE_DIFF", 4),
-            quest_high_level_hide_diff: wc_u32!(world_configs, "CONFIG_QUEST_HIGH_LEVEL_HIDE_DIFF", 7),
-            quest_ignore_auto_complete: wc_bool!(world_configs, "CONFIG_QUEST_IGNORE_AUTO_COMPLETE", false),
+            quest_low_level_hide_diff: wc_u32!(
+                world_configs,
+                "CONFIG_QUEST_LOW_LEVEL_HIDE_DIFF",
+                4
+            ),
+            quest_high_level_hide_diff: wc_u32!(
+                world_configs,
+                "CONFIG_QUEST_HIGH_LEVEL_HIDE_DIFF",
+                7
+            ),
+            quest_ignore_auto_complete: wc_bool!(
+                world_configs,
+                "CONFIG_QUEST_IGNORE_AUTO_COMPLETE",
+                false
+            ),
             quest_ignore_raid: world_config_bool(&world_configs, "CONFIG_QUEST_IGNORE_RAID", false),
-            quest_enable_quest_tracker: wc_bool!(world_configs, "CONFIG_QUEST_ENABLE_QUEST_TRACKER", false),
+            quest_enable_quest_tracker: wc_bool!(
+                world_configs,
+                "CONFIG_QUEST_ENABLE_QUEST_TRACKER",
+                false
+            ),
             quest_status_keep_abandoned: quest_status_keep_abandoned_like_cpp(&world_configs),
             enable_ae_loot: world_config_bool(&world_configs, "CONFIG_ENABLE_AE_LOOT", false),
             server_expansion: world_config_u8(&world_configs, "CONFIG_EXPANSION", 2),
@@ -1284,7 +1634,11 @@ async fn run_inner(
             packet_spoof_config: PacketSpoofConfigLikeCpp {
                 policy: world_config_u32(&world_configs, "CONFIG_PACKET_SPOOF_POLICY", 1),
                 ban_mode: world_config_u32(&world_configs, "CONFIG_PACKET_SPOOF_BANMODE", 0),
-                ban_duration_secs: wc_u32!(world_configs, "CONFIG_PACKET_SPOOF_BANDURATION", 86_400),
+                ban_duration_secs: wc_u32!(
+                    world_configs,
+                    "CONFIG_PACKET_SPOOF_BANDURATION",
+                    86_400
+                ),
             },
             player_save_interval_ms: wc_u32!(world_configs, "CONFIG_INTERVAL_SAVE", 15 * 60 * 1000),
         },
@@ -1305,9 +1659,17 @@ async fn run_inner(
     let world_port = world_config_u16(&world_configs, "CONFIG_PORT_WORLD", 8085);
     let instance_port = world_config_u16(&world_configs, "CONFIG_PORT_INSTANCE", 8086);
     let max_expansion = world_config_u8(&world_configs, "CONFIG_EXPANSION", 2);
-    let mmap_runtime_config = mmap_runtime_config_like_cpp(&world_configs, world.mmap_disabled_map_ids);
-    let mmap_status = if mmap_runtime_config.enabled { "enabled" } else { "disabled" };
-    info!("WORLD: MMap pathfinding: {mmap_status}, data directory: {}/mmaps", mmap_runtime_config.data_dir);
+    let mmap_runtime_config =
+        mmap_runtime_config_like_cpp(&world_configs, world.mmap_disabled_map_ids);
+    let mmap_status = if mmap_runtime_config.enabled {
+        "enabled"
+    } else {
+        "disabled"
+    };
+    info!(
+        "WORLD: MMap pathfinding: {mmap_status}, data directory: {}/mmaps",
+        mmap_runtime_config.data_dir
+    );
     let mmap_pathfinder = mmap_runtime_config.enabled.then(|| {
         Arc::new(
             WorldMMapPathfinderWorkerLikeCpp::spawn_with_parent_map_data_like_cpp(
@@ -1338,137 +1700,84 @@ async fn run_inner(
     creature_aggro_config.spell_duration_store = Some(Arc::clone(&skills.spell_duration_store));
     creature_aggro_config.spell_cooldowns_store = Some(Arc::clone(&skills.spell_cooldowns_store));
     creature_aggro_config.spell_category_store = Some(Arc::clone(&skills.spell_category_store));
-    creature_aggro_config.spell_x_spell_visual_store = Some(Arc::clone(&world.spell_x_spell_visual_store));
-    creature_aggro_config.spell_target_restrictions_store = Some(Arc::clone(&skills.spell_target_restrictions_store));
-    creature_aggro_config.spell_casting_requirements_store = Some(Arc::clone(&skills.spell_casting_requirements_store));
-    creature_aggro_config.spell_aura_restrictions_store = Some(Arc::clone(&skills.spell_aura_restrictions_store));
+    creature_aggro_config.spell_x_spell_visual_store =
+        Some(Arc::clone(&world.spell_x_spell_visual_store));
+    creature_aggro_config.spell_target_restrictions_store =
+        Some(Arc::clone(&skills.spell_target_restrictions_store));
+    creature_aggro_config.spell_casting_requirements_store =
+        Some(Arc::clone(&skills.spell_casting_requirements_store));
+    creature_aggro_config.spell_aura_restrictions_store =
+        Some(Arc::clone(&skills.spell_aura_restrictions_store));
     creature_aggro_config.spell_store = Some(Arc::clone(&spell_store));
     creature_aggro_config.spell_threat_store = Some(Arc::clone(&spell_threat_store));
     creature_aggro_config.spell_chain_store = Some(Arc::clone(&items.spell_chain_store));
     creature_aggro_config.spell_linked_store = Some(Arc::clone(&spell_linked_store));
     creature_aggro_config.spell_condition_store = Some(Arc::clone(&condition_store));
-    creature_aggro_config.spell_script_names_store = Some(Arc::clone(&world.spell_script_names_store));
-    creature_aggro_config.spell_script_exact_spell_ids_like_cpp = Some(Arc::clone(&spell_script_exact_spell_ids));
-    creature_aggro_config.spell_script_all_rank_root_spell_ids_like_cpp = Some(Arc::clone(&spell_script_all_rank_root_spell_ids));
-    creature_aggro_config.legacy_spell_script_spell_ids_like_cpp = Some(Arc::clone(&legacy_spell_script_spell_ids));
-    creature_aggro_config.spell_linked_rejected_trigger_spell_ids_like_cpp = Some(Arc::clone(&spell_linked_rejected_trigger_spell_ids));
-    creature_aggro_config.spell_custom_attribute_store = Some(Arc::clone(&items.spell_custom_attribute_store));
+    creature_aggro_config.spell_script_names_store =
+        Some(Arc::clone(&world.spell_script_names_store));
+    creature_aggro_config.spell_script_exact_spell_ids_like_cpp =
+        Some(Arc::clone(&spell_script_exact_spell_ids));
+    creature_aggro_config.spell_script_all_rank_root_spell_ids_like_cpp =
+        Some(Arc::clone(&spell_script_all_rank_root_spell_ids));
+    creature_aggro_config.legacy_spell_script_spell_ids_like_cpp =
+        Some(Arc::clone(&legacy_spell_script_spell_ids));
+    creature_aggro_config.spell_linked_rejected_trigger_spell_ids_like_cpp =
+        Some(Arc::clone(&spell_linked_rejected_trigger_spell_ids));
+    creature_aggro_config.spell_custom_attribute_store =
+        Some(Arc::clone(&items.spell_custom_attribute_store));
     creature_aggro_config.difficulty_store = Some(Arc::clone(&core.difficulty_store));
-    creature_aggro_config.creature_template_lifecycle_store = Some(Arc::clone(&core.creature_template_lifecycle_store));
+    creature_aggro_config.creature_template_lifecycle_store =
+        Some(Arc::clone(&core.creature_template_lifecycle_store));
     creature_aggro_config.chr_races_store = Some(Arc::clone(&skills.chr_races_store));
     creature_aggro_config.area_table_store = Some(Arc::clone(&core.area_table_store));
-    creature_aggro_config.spell_shapeshift_form_store = Some(Arc::clone(&skills.spell_shapeshift_form_store));
+    creature_aggro_config.spell_shapeshift_form_store =
+        Some(Arc::clone(&skills.spell_shapeshift_form_store));
     creature_aggro_config.power_type_store = Some(Arc::clone(&skills.power_type_store));
     creature_aggro_config.spell_levels_store = Some(Arc::clone(&skills.spell_levels_store));
-    creature_aggro_config.spell_class_options_store = Some(Arc::clone(&skills.spell_class_options_store));
+    creature_aggro_config.spell_class_options_store =
+        Some(Arc::clone(&skills.spell_class_options_store));
     creature_aggro_config.item_store = Some(Arc::clone(&core.item_store));
-    creature_aggro_config.item_modified_appearance_store = Some(Arc::clone(&items.item_modified_appearance_store));
+    creature_aggro_config.item_modified_appearance_store =
+        Some(Arc::clone(&items.item_modified_appearance_store));
     creature_aggro_config.item_appearance_store = Some(Arc::clone(&items.item_appearance_store));
     creature_aggro_config.spell_radius_store = Some(Arc::clone(&items.spell_radius_store));
-    let (realm_listener_ready_tx, realm_listener_ready_rx) = tokio::sync::oneshot::channel();
-    let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
-    // Spawn realm listener (existing world listener)
-    let realm_handle = tokio::spawn({
-        let lookup = Arc::clone(&account_lookup);
-        let listener_policy = world_listener_policy;
-        let resources = Arc::clone(&session_resources);
-        let mgr = Arc::clone(&session_mgr);
-        let session_terrain = Arc::clone(&live_terrain);
-        let canonical_map = Arc::clone(&canonical_map_manager);
-        let spawn_metadata = Arc::clone(&items.canonical_spawn_metadata);
-        let active_sessions = Arc::clone(&active_session_registry);
-        let runtime_state = Arc::clone(&world_runtime_state);
-        let battle_pet_accounts = Arc::clone(&battle_pet_account_registry);
-        let port = instance_port;
-        let mmap_config = mmap_runtime_config.clone();
-        let mmap_pathfinder = mmap_pathfinder.clone();
-        let session_aggro_config = creature_aggro_config.clone();
-        async move {
-            wow_network::start_world_listener(
-                realm_addr,
-                lookup,
-                listener_policy,
-                move |account, pkt_rx, send_tx, send_write_fence_like_cpp, socket_timeouts| {
-                    let resources = Arc::clone(&resources);
-                    let mgr = Arc::clone(&mgr);
-                    let session_terrain = Arc::clone(&session_terrain);
-                    let canonical_map = Arc::clone(&canonical_map);
-                    let spawn_metadata = Arc::clone(&spawn_metadata);
-                    let active_sessions = Arc::clone(&active_sessions);
-                    let runtime_state = Arc::clone(&runtime_state);
-                    let mmap_pathfinder = mmap_pathfinder.clone();
-                    let session_aggro_config = session_aggro_config.clone();
-                    let battle_pet_accounts = Arc::clone(&battle_pet_accounts);
-                    create_session(
-                        account,
-                        pkt_rx,
-                        send_tx,
-                        send_write_fence_like_cpp,
-                        socket_timeouts,
-                        resources,
-                        mgr,
-                        session_terrain,
-                        canonical_map,
-                        spawn_metadata,
-                        port,
-                        max_expansion,
-                        mmap_config.clone(),
-                        mmap_pathfinder,
-                        active_sessions,
-                        session_aggro_config,
-                        runtime_state,
-                        battle_pet_accounts,
-                    )
-                },
-                realm_listener_ready_tx,
-            )
-            .await
-            .context("Realm listener error")
-        }
-    });
-    // Spawn instance listener
-    let instance_handle = tokio::spawn({
-        let mgr = Arc::clone(&session_mgr);
-        async move {
-            wow_network::start_instance_listener(instance_addr, mgr, instance_listener_ready_tx)
-                .await
-                .context("Instance listener error")
-        }
-    });
-    let realm_network_abort_handle = realm_handle.abort_handle();
-    let instance_network_abort_handle = instance_handle.abort_handle();
-    let (realm_listener_ready, instance_listener_ready) =
-        tokio::join!(realm_listener_ready_rx, instance_listener_ready_rx);
-    let listener_start_error = match (realm_listener_ready, instance_listener_ready) {
-        (Ok(Ok(())), Ok(Ok(()))) => None,
-        (Ok(Err(error)), _) => Some(format!("realm listener bind failed: {error}")),
-        (_, Ok(Err(error))) => Some(format!("instance listener bind failed: {error}")),
-        (Err(error), _) => Some(format!("realm listener readiness task failed: {error}")),
-        (_, Err(error)) => Some(format!("instance listener readiness task failed: {error}")),
-    };
-    if let Some(error) = listener_start_error {
-        stop_world_network_like_cpp([
-            ("realm", &realm_network_abort_handle),
-            ("instance", &instance_network_abort_handle),
-        ]);
-        bail!(error);
-    }
-    // Match C++ startup: bind both world listeners successfully before
-    // clearing the realm's offline flag, but still do so before DB writers and
-    // map/runtime producers begin.
-    if let Err(error) = set_realm_online(&login_db, realm_id).await {
-        stop_world_network_like_cpp([
-            ("realm", &realm_network_abort_handle),
-            ("instance", &instance_network_abort_handle),
-        ]);
-        return Err(error);
-    }
+    let startup_runtime_helpers::WorldListenersStartupLikeCpp {
+        realm_handle,
+        instance_handle,
+        realm_network_abort_handle,
+        instance_network_abort_handle,
+    } = startup_runtime_helpers::spawn_and_bind_world_listeners_like_cpp(
+        realm_addr,
+        instance_addr,
+        instance_port,
+        max_expansion,
+        realm_id,
+        &login_db,
+        &account_lookup,
+        world_listener_policy,
+        &session_resources,
+        &session_mgr,
+        &live_terrain,
+        &canonical_map_manager,
+        &items.canonical_spawn_metadata,
+        &active_session_registry,
+        &world_runtime_state,
+        &battle_pet_account_registry,
+        &mmap_runtime_config,
+        &mmap_pathfinder,
+        &creature_aggro_config,
+    )
+    .await?;
     let map_update_interval_ms = world_config_u32(&world_configs, "CONFIG_INTERVAL_MAPUPDATE", 10)
         .max(wow_map::MIN_MAP_UPDATE_DELAY_MS);
     // #1263 F6-8D3b-2/F6-8E: the canonical map loop is the only creature
     // runtime; the retired owner keys only warn.
     warn_retired_creature_tick_owner_keys_like_cpp();
-    let respawn_condition_interval_ms = wc_u32!(world_configs, "CONFIG_RESPAWN_MINCHECKINTERVALMS", DEFAULT_RESPAWN_MIN_CHECK_INTERVAL_MS)
+    let respawn_condition_interval_ms = wc_u32!(
+        world_configs,
+        "CONFIG_RESPAWN_MINCHECKINTERVALMS",
+        DEFAULT_RESPAWN_MIN_CHECK_INTERVAL_MS
+    )
     .max(1);
     let respawn_db_mutation_order = Arc::new(Mutex::new(()));
     let respawn_db_producer_stop = Arc::new(AtomicBool::new(false));
@@ -1502,14 +1811,78 @@ async fn run_inner(
         Arc::clone(&active_session_registry),
         Arc::clone(&items.battlemaster_list_typed_store),
         Arc::clone(&items.world_state_mgr),
-        Some(CanonicalCreatureRuntimeLikeCpp::new_like_cpp(
-            items.waypoint_paths.clone(),
-            mmap_runtime_config.clone(),
-            mmap_pathfinder.clone(),
-            creature_aggro_config.clone(),
-            Some(Arc::clone(&group_registry)),
-            Some(Arc::clone(&live_terrain)),
-        ).with_creature_texts_like_cpp(CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp(&world_db, &core.data_dir, &core.locale, &core.emotes_store, world_config_f32(&world_configs, "ListenRange.Say", 25.0), world_config_f32(&world_configs, "ListenRange.Yell", 300.0), world_config_f32(&world_configs, "ListenRange.TextEmote", 25.0), u32::from(realm_id), Arc::clone(&spell_store), Arc::clone(&items.creature_equipment_store), Some(Arc::clone(&criteria_tree_catalog)), Arc::clone(&core.phase_store), Arc::clone(&core.phase_group_store), items.waypoint_paths.paths_arc_like_cpp(), &loaded_grid_creature_respawn_caches, Arc::clone(&items.canonical_spawn_metadata), Arc::clone(&core.scene_template_store), Arc::clone(&items.scene_script_package_store), &core.gameobject_template_store, Arc::clone(&core.map_store), Arc::clone(&core.area_table_store), Arc::clone(&world.quest_store), Arc::clone(&core.item_store), Arc::clone(&items.item_stats_store), Arc::clone(&items.taxi_network_catalog), Arc::clone(&world.spell_x_spell_visual_store), Arc::clone(&core.difficulty_store), Arc::clone(&skills.spell_duration_store), Arc::clone(&condition_store), Arc::clone(&items.player_condition_store), Arc::clone(&world.progression_faction_store), Arc::clone(&battle_pet_account_registry), wc_u32!(world_configs, "CONFIG_EXPANSION", 2).min(u32::from(u8::MAX)) as u8, wow_world::session::BossEncounterPostLifecycleConfigLikeCpp { encounter_lock: Some(wow_world::session::BossEncounterLockContextLikeCpp { instance_lock_mgr: Arc::clone(&instance_lock_mgr), dungeon_encounter_store: Arc::clone(&core.dungeon_encounter_store), map_store: Arc::clone(&core.map_store), map_difficulty_store: Arc::clone(&skills.map_difficulty_store), difficulty_store: Arc::clone(&core.difficulty_store) }), lfg: Some(wow_world::session::BossEncounterLfgContextLikeCpp { lfg_dungeon_store: Arc::clone(&world.lfg_dungeon_store_like_cpp), quest_store: Arc::clone(&world.quest_store), quest_money_reward_store: Some(Arc::clone(&world.quest_money_reward_store)), quest_xp_store: Some(Arc::clone(&world.quest_xp_store)), max_player_level: wc_u32!(world_configs, "CONFIG_MAX_PLAYER_LEVEL", 80).min(u32::from(u8::MAX)) as u8, lfg_manager_override: None }), guild_registry: Some(Arc::clone(&guild_registry)), arena_persistence: Some(boss_arena_persistence) }).await, Some(Arc::clone(&instance_lock_persistence_port)))),
+        Some(
+            CanonicalCreatureRuntimeLikeCpp::new_like_cpp(
+                items.waypoint_paths.clone(),
+                mmap_runtime_config.clone(),
+                mmap_pathfinder.clone(),
+                creature_aggro_config.clone(),
+                Some(Arc::clone(&group_registry)),
+                Some(Arc::clone(&live_terrain)),
+            )
+            .with_creature_texts_like_cpp(
+                CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp(
+                    &world_db,
+                    &core.data_dir,
+                    &core.locale,
+                    &core.emotes_store,
+                    world_config_f32(&world_configs, "ListenRange.Say", 25.0),
+                    world_config_f32(&world_configs, "ListenRange.Yell", 300.0),
+                    world_config_f32(&world_configs, "ListenRange.TextEmote", 25.0),
+                    u32::from(realm_id),
+                    Arc::clone(&spell_store),
+                    Arc::clone(&items.creature_equipment_store),
+                    Some(Arc::clone(&criteria_tree_catalog)),
+                    Arc::clone(&core.phase_store),
+                    Arc::clone(&core.phase_group_store),
+                    items.waypoint_paths.paths_arc_like_cpp(),
+                    &loaded_grid_creature_respawn_caches,
+                    Arc::clone(&items.canonical_spawn_metadata),
+                    Arc::clone(&core.scene_template_store),
+                    Arc::clone(&items.scene_script_package_store),
+                    &core.gameobject_template_store,
+                    Arc::clone(&core.map_store),
+                    Arc::clone(&core.area_table_store),
+                    Arc::clone(&world.quest_store),
+                    Arc::clone(&core.item_store),
+                    Arc::clone(&items.item_stats_store),
+                    Arc::clone(&items.taxi_network_catalog),
+                    Arc::clone(&world.spell_x_spell_visual_store),
+                    Arc::clone(&core.difficulty_store),
+                    Arc::clone(&skills.spell_duration_store),
+                    Arc::clone(&condition_store),
+                    Arc::clone(&items.player_condition_store),
+                    Arc::clone(&world.progression_faction_store),
+                    Arc::clone(&battle_pet_account_registry),
+                    wc_u32!(world_configs, "CONFIG_EXPANSION", 2).min(u32::from(u8::MAX)) as u8,
+                    wow_world::session::BossEncounterPostLifecycleConfigLikeCpp {
+                        encounter_lock: Some(wow_world::session::BossEncounterLockContextLikeCpp {
+                            instance_lock_mgr: Arc::clone(&instance_lock_mgr),
+                            dungeon_encounter_store: Arc::clone(&core.dungeon_encounter_store),
+                            map_store: Arc::clone(&core.map_store),
+                            map_difficulty_store: Arc::clone(&skills.map_difficulty_store),
+                            difficulty_store: Arc::clone(&core.difficulty_store),
+                        }),
+                        lfg: Some(wow_world::session::BossEncounterLfgContextLikeCpp {
+                            lfg_dungeon_store: Arc::clone(&world.lfg_dungeon_store_like_cpp),
+                            quest_store: Arc::clone(&world.quest_store),
+                            quest_money_reward_store: Some(Arc::clone(
+                                &world.quest_money_reward_store,
+                            )),
+                            quest_xp_store: Some(Arc::clone(&world.quest_xp_store)),
+                            max_player_level: wc_u32!(world_configs, "CONFIG_MAX_PLAYER_LEVEL", 80)
+                                .min(u32::from(u8::MAX))
+                                as u8,
+                            lfg_manager_override: None,
+                        }),
+                        guild_registry: Some(Arc::clone(&guild_registry)),
+                        arena_persistence: Some(boss_arena_persistence),
+                    },
+                )
+                .await,
+                Some(Arc::clone(&instance_lock_persistence_port)),
+            ),
+        ),
         world_module_hooks.clone(),
     );
     let ready_check_tick_handle = spawn_group_ready_check_tick_loop(
@@ -1523,8 +1896,29 @@ async fn run_inner(
         Arc::clone(&world_db),
         db_keepalive_interval_minutes_like_cpp(&world_configs),
     );
-    wow_world_core::account_mute_registry::install_global_account_moderation_port_like_cpp(Some(Arc::new(wow_database::MariaDbAccountModerationPersistenceAdapterLikeCpp::new(Arc::clone(&login_db), Arc::clone(&char_db)))));
-    let mail_auction_expiry_handle = wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp(Arc::clone(&player_mail_persistence_port), Arc::clone(&auction_house), Arc::clone(&player_registry), world_config_u32(&world_configs, "CleanOldMailsTime", 4), Some(wow_world::build_periodic_quest_reset_hook_with_all_maintenance_like_cpp(Arc::clone(&canonical_map_manager), Arc::new(wow_database::MariaDbPeriodicQuestResetAdapterLikeCpp::new(Arc::clone(&char_db))), world_config_u8(&world_configs, "Quests.DailyResetHour", 3), world_config_u8(&world_configs, "Quests.WeeklyResetWDay", 3), Some(Arc::clone(&guild_registry)), Some(Arc::new(wow_database::MariaDbGuildPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)))), Some(Arc::new(wow_database::MariaDbGuildAchievementAdapterLikeCpp::new(Arc::clone(&char_db)))), Some((periodic_calendar_registry, periodic_calendar_port)), Some(wow_world::PeriodicCorpseDecayConfigLikeCpp { corpse_port: Arc::clone(&map_corpse_persistence_port), bones_world_enabled: wc_bool!(world_configs, "Death.Bones.World", true), bones_bg_enabled: wc_bool!(world_configs, "Death.Bones.BattlegroundOrArena", true) }), Some(wow_world::PeriodicChannelSaveConfigLikeCpp { channel_registry: Arc::clone(&channel_registry), channel_port: Arc::clone(&channel_persistence_port), save_interval_minutes: wow_config::get_value_default("PreserveCustomChannelInterval", 5u32) }))));
+    wow_world_core::account_mute_registry::install_global_account_moderation_port_like_cpp(Some(
+        Arc::new(
+            wow_database::MariaDbAccountModerationPersistenceAdapterLikeCpp::new(
+                Arc::clone(&login_db),
+                Arc::clone(&char_db),
+            ),
+        ),
+    ));
+    let mail_auction_expiry_handle =
+        startup_runtime_helpers::spawn_mail_and_maintenance_loop_like_cpp(
+            &world_configs,
+            &char_db,
+            &canonical_map_manager,
+            &player_mail_persistence_port,
+            &auction_house,
+            &player_registry,
+            &guild_registry,
+            periodic_calendar_registry,
+            periodic_calendar_port,
+            &map_corpse_persistence_port,
+            &channel_registry,
+            &channel_persistence_port,
+        );
     let startup_script_summary = wow_script::lifecycle::on_startup_like_cpp();
     world_module_hooks.startup_like_cpp(&worldserver_full_version_like_cpp(), u32::from(realm_id));
     info!(

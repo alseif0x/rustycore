@@ -187,8 +187,9 @@ impl CriteriaTreeCatalogLikeCpp {
         let mut criteria_rows: Vec<_> = criteria.entries().collect();
         criteria_rows.sort_by_key(|row| row.id);
         for row in criteria_rows {
-            let Some(criteria_type) =
-                u16::try_from(row.criteria_type).ok().and_then(CriteriaTypeLikeCpp::from_u16)
+            let Some(criteria_type) = u16::try_from(row.criteria_type)
+                .ok()
+                .and_then(CriteriaTypeLikeCpp::from_u16)
             else {
                 continue;
             };
@@ -209,8 +210,9 @@ impl CriteriaTreeCatalogLikeCpp {
         let mut tree_rows: Vec<_> = trees.entries().collect();
         tree_rows.sort_by_key(|row| (row.order_index, row.id));
         for row in tree_rows {
-            let Some(operator) =
-                u8::try_from(row.operator).ok().and_then(CriteriaTreeOperatorLikeCpp::from_u8)
+            let Some(operator) = u8::try_from(row.operator)
+                .ok()
+                .and_then(CriteriaTreeOperatorLikeCpp::from_u8)
             else {
                 continue;
             };
@@ -270,7 +272,10 @@ impl CriteriaTreeCatalogLikeCpp {
             if area_ids.is_empty() {
                 continue;
             }
-            if let Some(existing) = self.criteria_by_type_asset.get_mut(&(ctype_u16, overlay_id)) {
+            if let Some(existing) = self
+                .criteria_by_type_asset
+                .get_mut(&(ctype_u16, overlay_id))
+            {
                 existing.retain(|&id| id != criteria_id);
                 if existing.is_empty() {
                     self.criteria_by_type_asset.remove(&(ctype_u16, overlay_id));
@@ -327,10 +332,7 @@ impl CriteriaTreeCatalogLikeCpp {
                 .push(node.id);
         }
         if let Some(cid) = node.criteria_id {
-            self.trees_by_criteria
-                .entry(cid)
-                .or_default()
-                .push(node.id);
+            self.trees_by_criteria.entry(cid).or_default().push(node.id);
         }
         self.nodes.insert(node.id, node);
     }
@@ -413,13 +415,19 @@ impl CriteriaTreeCatalogLikeCpp {
     /// Raw `Achievement.db2` flags (`0` when absent).
     #[must_use]
     pub fn achievement_flags_like_cpp(&self, achievement_id: u32) -> i32 {
-        self.achievement_flags.get(&achievement_id).copied().unwrap_or(0)
+        self.achievement_flags
+            .get(&achievement_id)
+            .copied()
+            .unwrap_or(0)
     }
 
     /// `Achievement.db2` points (`0` when absent).
     #[must_use]
     pub fn achievement_points_like_cpp(&self, achievement_id: u32) -> u32 {
-        self.achievement_points.get(&achievement_id).copied().unwrap_or(0)
+        self.achievement_points
+            .get(&achievement_id)
+            .copied()
+            .unwrap_or(0)
     }
 
     #[must_use]
@@ -564,14 +572,12 @@ impl CriteriaTreeCatalogLikeCpp {
             .filter(|entry| entry.criteria_type == CriteriaTypeLikeCpp::AchieveSkillStep)
             .map_or(required, |_| required.saturating_mul(75));
         match node.operator {
-            CriteriaTreeOperatorLikeCpp::Complete => {
-                node.criteria_id
-                    .is_some_and(|cid| counter_for(cid) >= leaf_required)
-            }
-            CriteriaTreeOperatorLikeCpp::NotComplete => {
-                node.criteria_id
-                    .is_none_or(|cid| counter_for(cid) < leaf_required)
-            }
+            CriteriaTreeOperatorLikeCpp::Complete => node
+                .criteria_id
+                .is_some_and(|cid| counter_for(cid) >= leaf_required),
+            CriteriaTreeOperatorLikeCpp::NotComplete => node
+                .criteria_id
+                .is_none_or(|cid| counter_for(cid) < leaf_required),
             CriteriaTreeOperatorLikeCpp::CompleteAll => {
                 let Some(children) = self.children_by_parent.get(&tree_id) else {
                     return false;
@@ -619,8 +625,12 @@ impl CriteriaTreeCatalogLikeCpp {
                 let mut completed = 0u64;
                 if let Some(children) = self.children_by_parent.get(&tree_id) {
                     for &child_id in children {
-                        if self.is_tree_completed_depth(child_id, is_alliance, counter_for, depth + 1)
-                        {
+                        if self.is_tree_completed_depth(
+                            child_id,
+                            is_alliance,
+                            counter_for,
+                            depth + 1,
+                        ) {
                             completed += 1;
                             if completed >= required {
                                 return true;
@@ -634,7 +644,8 @@ impl CriteriaTreeCatalogLikeCpp {
                 let mut weighted = 0u64;
                 self.walk_subtree_like_cpp(tree_id, depth, &mut |sub| {
                     if let Some(cid) = sub.criteria_id {
-                        weighted = weighted.saturating_add(counter_for(cid).saturating_mul(sub.amount));
+                        weighted =
+                            weighted.saturating_add(counter_for(cid).saturating_mul(sub.amount));
                     }
                 });
                 weighted >= required
@@ -802,9 +813,9 @@ impl CriteriaTreeCatalogLikeCpp {
                     .map_or(&[][..], Vec::as_slice);
                 if !trees.is_empty()
                     && !trees.iter().any(|&tid| {
-                        self.nodes
-                            .get(&tid)
-                            .is_some_and(|n| Self::faction_allows_tree_like_cpp(n.flags, is_alliance))
+                        self.nodes.get(&tid).is_some_and(|n| {
+                            Self::faction_allows_tree_like_cpp(n.flags, is_alliance)
+                        })
                     })
                 {
                     continue;
@@ -850,7 +861,8 @@ impl CriteriaTreeCatalogLikeCpp {
                 let Some(ach_id) = self.nodes.get(&root_id).and_then(|n| n.achievement_id) else {
                     continue;
                 };
-                if self.achievement_flags_like_cpp(ach_id) & ACHIEVEMENT_FLAG_GUILD_INTERNAL_LIKE_CPP
+                if self.achievement_flags_like_cpp(ach_id)
+                    & ACHIEVEMENT_FLAG_GUILD_INTERNAL_LIKE_CPP
                     != 0
                 {
                     continue;

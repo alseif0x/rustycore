@@ -53,7 +53,8 @@ fn unit_mut_on_map<'a>(
     if guid.is_player() {
         map.get_typed_player_mut(guid).map(|p| p.unit_mut())
     } else if guid.is_pet() {
-        map.get_typed_pet_mut(guid).map(|p| p.creature_mut().unit_mut())
+        map.get_typed_pet_mut(guid)
+            .map(|p| p.creature_mut().unit_mut())
     } else if guid.is_creature() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {
@@ -298,11 +299,14 @@ pub fn remove_all_controlled_on_map_like_cpp(
     }
 
     if cleared_active_minion_bar && owner_guid.is_player() && pet_guid.is_empty() {
-        outcome.charm_outcome.packets.push(PendingControlPacketLikeCpp {
-            recipient_guid: owner_guid,
-            realm_connection: false,
-            bytes: build_remove_control_bar_packet_like_cpp().to_bytes(),
-        });
+        outcome
+            .charm_outcome
+            .packets
+            .push(PendingControlPacketLikeCpp {
+                recipient_guid: owner_guid,
+                realm_connection: false,
+                bytes: build_remove_control_bar_packet_like_cpp().to_bytes(),
+            });
     }
 
     outcome

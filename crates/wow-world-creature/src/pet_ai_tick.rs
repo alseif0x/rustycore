@@ -120,28 +120,35 @@ where
         return PetAiTickActionLikeCpp::Idle;
     };
 
-    let Some((pet_alive, pet_pos, react_state, command_state, current_attacking, pet_dmg, pet_swing_ms)) =
-        map.get_typed_pet(pet_guid).map(|pet| {
-            let creature = pet.creature();
-            let unit = creature.unit();
-            let cmd = unit
-                .subsystems()
-                .control
-                .charm_info
-                .as_ref()
-                .map_or(COMMAND_FOLLOW_LIKE_CPP, |ci| ci.command_state);
-            let avg_dmg = crate::pet_progression_tick::compute_pet_melee_damage_like_cpp(pet);
-            let swing = PET_DEFAULT_SWING_MS_LIKE_CPP;
-            (
-                creature.is_alive(),
-                creature.position(),
-                creature.react_state(),
-                cmd,
-                unit.attacking(),
-                avg_dmg.max(1),
-                swing,
-            )
-        })
+    let Some((
+        pet_alive,
+        pet_pos,
+        react_state,
+        command_state,
+        current_attacking,
+        pet_dmg,
+        pet_swing_ms,
+    )) = map.get_typed_pet(pet_guid).map(|pet| {
+        let creature = pet.creature();
+        let unit = creature.unit();
+        let cmd = unit
+            .subsystems()
+            .control
+            .charm_info
+            .as_ref()
+            .map_or(COMMAND_FOLLOW_LIKE_CPP, |ci| ci.command_state);
+        let avg_dmg = crate::pet_progression_tick::compute_pet_melee_damage_like_cpp(pet);
+        let swing = PET_DEFAULT_SWING_MS_LIKE_CPP;
+        (
+            creature.is_alive(),
+            creature.position(),
+            creature.react_state(),
+            cmd,
+            unit.attacking(),
+            avg_dmg.max(1),
+            swing,
+        )
+    })
     else {
         return PetAiTickActionLikeCpp::Idle;
     };
@@ -153,9 +160,7 @@ where
     // 1. Validate current combat target or select owner's target for Defensive/Aggressive pets.
     let mut target_guid = current_attacking;
     if let Some(tguid) = target_guid {
-        let target_alive = map
-            .get_typed_creature(tguid)
-            .is_some_and(|c| c.is_alive());
+        let target_alive = map.get_typed_creature(tguid).is_some_and(|c| c.is_alive());
         if !target_alive {
             if let Some(pet) = map.get_typed_pet_mut(pet_guid) {
                 pet.creature_mut().combat_stop();
@@ -275,7 +280,8 @@ pub fn select_pet_autocast_spell_like_cpp(
     charm_info: &CharmInfoState,
     mut is_ready: impl FnMut(u32) -> bool,
 ) -> Option<u32> {
-    for &packed in &charm_info.action_bar[PET_AUTOCAST_SLOT_START_LIKE_CPP..PET_AUTOCAST_SLOT_END_LIKE_CPP]
+    for &packed in
+        &charm_info.action_bar[PET_AUTOCAST_SLOT_START_LIKE_CPP..PET_AUTOCAST_SLOT_END_LIKE_CPP]
     {
         if unit_action_button_type_like_cpp(packed) != ACT_ENABLED_LIKE_CPP {
             continue;
@@ -406,7 +412,11 @@ mod tests {
             .world_mut()
             .object_mut()
             .create(pet_guid);
-        pet.creature_mut().unit_mut().world_mut().set_map(0, 0).unwrap();
+        pet.creature_mut()
+            .unit_mut()
+            .world_mut()
+            .set_map(0, 0)
+            .unwrap();
         pet.creature_mut().unit_mut().set_max_health(500);
         pet.creature_mut().unit_mut().set_health(500);
         pet.creature_mut().unit_mut().set_level(20);
@@ -512,7 +522,10 @@ mod tests {
             }
             other => panic!("expected first melee hit, got {other:?}"),
         }
-        assert_eq!(map.get_typed_creature(mob_guid).unwrap().current_health(), 40);
+        assert_eq!(
+            map.get_typed_creature(mob_guid).unwrap().current_health(),
+            40
+        );
         assert!(
             map.get_typed_creature(mob_guid)
                 .unwrap()
@@ -566,8 +579,10 @@ mod tests {
                 .as_mut()
                 .unwrap();
             // Slot 3: disabled spell 17253; Slot 4: enabled Bite (17255) on cooldown; Slot 5: enabled Claw (16827) ready.
-            ci.action_bar[3] =
-                wow_entities::make_unit_action_button_like_cpp(17253, wow_entities::ACT_DISABLED_LIKE_CPP);
+            ci.action_bar[3] = wow_entities::make_unit_action_button_like_cpp(
+                17253,
+                wow_entities::ACT_DISABLED_LIKE_CPP,
+            );
             ci.action_bar[4] =
                 wow_entities::make_unit_action_button_like_cpp(17255, ACT_ENABLED_LIKE_CPP);
             ci.action_bar[5] =
@@ -596,17 +611,18 @@ mod tests {
         };
         spell_store.insert(16827, claw);
 
-        let outcome = try_pet_autocast_spell_like_cpp(
-            map,
-            pet_guid,
-            Some(&spell_store),
-            |spell_id| spell_id != 17255,
-        )
-        .expect("ready autocast spell executes");
+        let outcome =
+            try_pet_autocast_spell_like_cpp(map, pet_guid, Some(&spell_store), |spell_id| {
+                spell_id != 17255
+            })
+            .expect("ready autocast spell executes");
         assert_eq!(outcome.spell_id, 16827);
         assert_eq!(outcome.target_guid, mob_guid);
         assert_eq!(outcome.damage_applied, 45);
         assert!(!outcome.target_killed);
-        assert_eq!(map.get_typed_creature(mob_guid).unwrap().current_health(), 55);
+        assert_eq!(
+            map.get_typed_creature(mob_guid).unwrap().current_health(),
+            55
+        );
     }
 }

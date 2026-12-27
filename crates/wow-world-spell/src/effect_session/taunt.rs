@@ -34,13 +34,13 @@ pub fn should_trigger_hand_of_reckoning_damage_like_cpp<H: SpellEffectHostLikeCp
     let Some(caster_guid) = host.player_guid() else {
         return false;
     };
-    if let Some(triggers) = host
-        .core()
-        .with_represented_creature_like_cpp(target_guid, |creature| {
-            !creature.is_totem_unit_type_like_cpp()
-                && creature.unit().data().target != caster_guid
-                && creature.unit().subsystems().combat.current_victim_guid != Some(caster_guid)
-        })
+    if let Some(triggers) =
+        host.core()
+            .with_represented_creature_like_cpp(target_guid, |creature| {
+                !creature.is_totem_unit_type_like_cpp()
+                    && creature.unit().data().target != caster_guid
+                    && creature.unit().subsystems().combat.current_victim_guid != Some(caster_guid)
+            })
     {
         return triggers;
     }
@@ -119,7 +119,10 @@ pub fn apply_taunt_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     let (spell_info_opt, difficulties, class_options) = {
         let hub = host.hub_ref();
         (
-            hub.catalogs.spell_store().and_then(|s| s.get(spell_id)).cloned(),
+            hub.catalogs
+                .spell_store()
+                .and_then(|s| s.get(spell_id))
+                .cloned(),
             hub.catalogs.difficulty_store().cloned(),
             hub.catalogs.spell_class_options_store().cloned(),
         )

@@ -81,14 +81,15 @@ pub fn capture_battleground_entry_point_like_cpp(
         });
     }
 
-    player.gameplay_state().homebind.map(|hb| {
-        PlayerBattlegroundEntryPointLikeCpp {
+    player
+        .gameplay_state()
+        .homebind
+        .map(|hb| PlayerBattlegroundEntryPointLikeCpp {
             map_id: u32::from(hb.map_id),
             position: hb.position,
             taxi_path: [0, 0],
             mount_spell,
-        }
-    })
+        })
 }
 
 /// Resolve the destination for C++ `Player::TeleportToBGEntryPoint`
@@ -99,13 +100,14 @@ pub fn resolve_battleground_entry_point_for_return_like_cpp(
     player: &Player,
 ) -> Option<PlayerBattlegroundEntryPointLikeCpp> {
     player.gameplay_state().bg_entry_point.or_else(|| {
-        player.gameplay_state().homebind.map(|hb| {
-            PlayerBattlegroundEntryPointLikeCpp {
+        player
+            .gameplay_state()
+            .homebind
+            .map(|hb| PlayerBattlegroundEntryPointLikeCpp {
                 map_id: u32::from(hb.map_id),
                 position: hb.position,
                 taxi_path: [0, 0],
                 mount_spell: 0,
-            }
-        })
+            })
     })
 }

@@ -76,8 +76,12 @@ pub(crate) fn build_from_table_like_cpp(
     encounters: &[(u32, u32)],
     doors: &[(u32, u32, EncounterDoorBehaviorLikeCpp)],
 ) -> InstanceScriptStateLikeCpp {
-    let mut script =
-        InstanceScriptStateLikeCpp::new_with_headers_like_cpp(map_id, instance_id, header, boss_count);
+    let mut script = InstanceScriptStateLikeCpp::new_with_headers_like_cpp(
+        map_id,
+        instance_id,
+        header,
+        boss_count,
+    );
     for &(boss_id, encounter_id) in encounters {
         script.bind_dungeon_encounter_like_cpp(boss_id, encounter_id);
     }
@@ -112,14 +116,8 @@ pub fn create_wotlk_instance_script_like_cpp(
         )),
         // The Nexus (576) — instance_nexus.cpp / nexus.h (`DungeonEncounterData` multi-difficulty IDs)
         INSTANCE_MAP_THE_NEXUS_LIKE_CPP => {
-            let mut script = build_from_table_like_cpp(
-                map_id,
-                instance_id,
-                b"NEX",
-                5,
-                &[(0, 519)],
-                &[],
-            );
+            let mut script =
+                build_from_table_like_cpp(map_id, instance_id, b"NEX", 5, &[(0, 519)], &[]);
             script.bind_dungeon_encounters_like_cpp(1, [520, 521, 2010, 0]);
             script.bind_dungeon_encounters_like_cpp(2, [522, 523, 2009, 0]);
             script.bind_dungeon_encounters_like_cpp(3, [524, 525, 2012, 0]);
@@ -325,7 +323,8 @@ mod tests {
     use super::*;
     use crate::instance_script::{
         EncounterStateLikeCpp, instance_script_clear_like_cpp,
-        instance_script_completed_encounters_mask_like_cpp, instance_script_set_boss_state_like_cpp,
+        instance_script_completed_encounters_mask_like_cpp,
+        instance_script_set_boss_state_like_cpp,
     };
 
     #[test]
@@ -380,9 +379,8 @@ mod tests {
         );
 
         // Naxxramas: 15 bosses, header "NAX", Maexxna room door 181209 (Faerlina Done && Maexxna !InProgress).
-        let mut nax =
-            create_wotlk_instance_script_like_cpp(INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, 53301)
-                .expect("Naxx blueprint");
+        let mut nax = create_wotlk_instance_script_like_cpp(INSTANCE_MAP_NAXXRAMAS_LIKE_CPP, 53301)
+            .expect("Naxx blueprint");
         assert_eq!(nax.bosses.len(), 15);
         assert_eq!(nax.is_door_open_like_cpp(181_209), Some(false));
         nax.set_boss_state_like_cpp(1, EncounterStateLikeCpp::Done);
@@ -422,7 +420,9 @@ mod tests {
             1 << 2
         );
         instance_script_clear_like_cpp(INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP, 57499);
-        assert!(create_wotlk_instance_script_like_cpp(INSTANCE_MAP_THE_NEXUS_LIKE_CPP, 57601).is_some());
+        assert!(
+            create_wotlk_instance_script_like_cpp(INSTANCE_MAP_THE_NEXUS_LIKE_CPP, 57601).is_some()
+        );
         assert!(create_wotlk_instance_script_like_cpp(0, 1).is_none());
     }
 }

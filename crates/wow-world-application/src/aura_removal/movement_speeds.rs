@@ -36,7 +36,10 @@ impl AuraRemovalCxLikeCpp<'_> {
         );
         let mut clear_flight_flags = matches!(
             aura.represented_effect,
-            Some(RepresentedAuraEffectLikeCpp::MountedFlightSpeed | RepresentedAuraEffectLikeCpp::Fly)
+            Some(
+                RepresentedAuraEffectLikeCpp::MountedFlightSpeed
+                    | RepresentedAuraEffectLikeCpp::Fly
+            )
         );
         let mut recompute_swim = matches!(
             aura.represented_effect,
@@ -59,7 +62,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                     self.difficulty_store,
                 )
                 .filter(|e| !e.is_empty())
-                .or_else(|| spell_store.get(aura.spell_id).map(|info| info.effects.as_slice()));
+                .or_else(|| {
+                    spell_store
+                        .get(aura.spell_id)
+                        .map(|info| info.effects.as_slice())
+                });
             if let Some(effects) = effects {
                 for eff in effects {
                     if !1u32

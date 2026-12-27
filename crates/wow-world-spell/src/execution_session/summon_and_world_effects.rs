@@ -395,7 +395,10 @@ fn spawn_pet_on_active_map_like_cpp<H: SpellExecutionHostLikeCpp>(
         if let Some(ref tpl) = template
             && !tpl.name.is_empty()
         {
-            pet.creature_mut().unit_mut().world_mut().set_name(&tpl.name);
+            pet.creature_mut()
+                .unit_mut()
+                .world_mut()
+                .set_name(&tpl.name);
         }
         pet.creature_mut()
             .unit_mut()
@@ -760,8 +763,14 @@ mod tests {
         let mut combat = wow_entities::CombatSubsystem::default();
         combat.register_redirect_threat_like_cpp(34477, tank, 70);
         combat.register_redirect_threat_like_cpp(57934, offtank, 60);
-        assert_eq!(combat.lookup_redirect_threat_like_cpp(34477), Some((tank, 70)));
-        assert_eq!(combat.redirect_info_like_cpp(), &[(tank, 70), (offtank, 30)]);
+        assert_eq!(
+            combat.lookup_redirect_threat_like_cpp(34477),
+            Some((tank, 70))
+        );
+        assert_eq!(
+            combat.redirect_info_like_cpp(),
+            &[(tank, 70), (offtank, 30)]
+        );
         combat.unregister_redirect_threat_like_cpp(34477);
         assert_eq!(combat.lookup_redirect_threat_like_cpp(34477), None);
         assert_eq!(combat.redirect_info_like_cpp(), &[(offtank, 60)]);

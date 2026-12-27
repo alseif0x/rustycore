@@ -36,21 +36,19 @@ use wow_social::calendar::{
     CALENDAR_ERROR_NOT_ALLIED_LIKE_CPP, CALENDAR_ERROR_PLAYER_NOT_FOUND_LIKE_CPP,
     CALENDAR_FLAG_GUILD_EVENT_LIKE_CPP, CALENDAR_FLAG_INVITES_LOCKED_LIKE_CPP,
     CALENDAR_MAX_EVENTS_LIKE_CPP, CALENDAR_OLD_EVENTS_DELETION_SECS_LIKE_CPP,
-    CALENDAR_RANK_MODERATOR_LIKE_CPP, CALENDAR_RANK_OWNER_LIKE_CPP,
-    CALENDAR_RANK_PLAYER_LIKE_CPP, CALENDAR_SENDTYPE_ADD_LIKE_CPP,
-    CALENDAR_SENDTYPE_COPY_LIKE_CPP, CALENDAR_SENDTYPE_GET_LIKE_CPP,
-    CALENDAR_STATUS_ACCEPTED_LIKE_CPP, CALENDAR_STATUS_CONFIRMED_LIKE_CPP,
-    CALENDAR_STATUS_INVITED_LIKE_CPP, CALENDAR_STATUS_SIGNED_UP_LIKE_CPP,
-    CALENDAR_STATUS_TENTATIVE_LIKE_CPP, CalendarRegistryLikeCpp,
+    CALENDAR_RANK_MODERATOR_LIKE_CPP, CALENDAR_RANK_OWNER_LIKE_CPP, CALENDAR_RANK_PLAYER_LIKE_CPP,
+    CALENDAR_SENDTYPE_ADD_LIKE_CPP, CALENDAR_SENDTYPE_COPY_LIKE_CPP,
+    CALENDAR_SENDTYPE_GET_LIKE_CPP, CALENDAR_STATUS_ACCEPTED_LIKE_CPP,
+    CALENDAR_STATUS_CONFIRMED_LIKE_CPP, CALENDAR_STATUS_INVITED_LIKE_CPP,
+    CALENDAR_STATUS_SIGNED_UP_LIKE_CPP, CALENDAR_STATUS_TENTATIVE_LIKE_CPP,
+    CalendarRegistryLikeCpp,
 };
 use wow_social::guild::{GuildMemberSeed, GuildRegistry};
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
 use wow_world::session::{
     SessionHandlerCatalogsLikeCpp, SessionState, SharedCanonicalMapManager, WorldSession,
 };
-use wow_world::{
-    build_periodic_quest_reset_hook_like_cpp, hydrate_startup_social_state_like_cpp,
-};
+use wow_world::{build_periodic_quest_reset_hook_like_cpp, hydrate_startup_social_state_like_cpp};
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
 use wow_world_core::session::SessionHubHostLikeCpp;
 use wow_world_core::session::directory::{
@@ -87,7 +85,9 @@ fn spawn_calendar_player(
         p.unit_mut().set_level(level);
         p.unit_mut().set_death_state(DeathState::Alive);
         let h = guard.install_detached_player_like_cpp(p).unwrap();
-        guard.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        guard
+            .attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
     let (send_tx, send_rx) = flume::bounded(256);
@@ -115,9 +115,8 @@ fn spawn_calendar_player(
         core.instance_lock_mgr = instance_lock_mgr;
         core.directory.guild_registry = Some(Arc::clone(guild_registry));
         core.directory.calendar_registry = Some(Arc::clone(calendar_registry));
-        core.directory.calendar_persistence = Some(
-            Arc::clone(calendar_port) as Arc<dyn CalendarPersistencePortLikeCpp>
-        );
+        core.directory.calendar_persistence =
+            Some(Arc::clone(calendar_port) as Arc<dyn CalendarPersistencePortLikeCpp>);
     }
     s.set_state(SessionState::LoggedIn);
     player_registry.register_or_replace(
@@ -264,45 +263,105 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     }
 
     let (mut s_owner, rx_owner) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, Some(Arc::clone(&lock_mgr)),
-        owner, "Tirion", 1, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        Some(Arc::clone(&lock_mgr)),
+        owner,
+        "Tirion",
+        1,
+        80,
     );
     let (mut s_guest, rx_guest) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None,
-        guest, "Bolvar", 1, 78,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        guest,
+        "Bolvar",
+        1,
+        78,
     );
     let (_s_horde, _rx_horde) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None,
-        horde, "Garrosh", 2, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        horde,
+        "Garrosh",
+        2,
+        80,
     );
 
     // 1. Pre-create invite checks: unknown player, cross-faction, ignored, and valid online target.
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarInvite, build_invite_pkt(0, true, false, "Nobody")).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarInvite,
+        build_invite_pkt(0, true, false, "Nobody"),
+    )
+    .await;
     let pkts = drain_ops(&rx_owner);
     assert_eq!(pkts[0].0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(pkts[0].1[3], CALENDAR_ERROR_PLAYER_NOT_FOUND_LIKE_CPP);
 
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarInvite, build_invite_pkt(0, true, false, "Garrosh")).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarInvite,
+        build_invite_pkt(0, true, false, "Garrosh"),
+    )
+    .await;
     let pkts = drain_ops(&rx_owner);
     assert_eq!(pkts[0].0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(pkts[0].1[3], CALENDAR_ERROR_NOT_ALLIED_LIKE_CPP);
 
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(guest).unwrap()
-            .gameplay_state_mut().social.ignore_guids.push(owner);
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(guest)
+            .unwrap()
+            .gameplay_state_mut()
+            .social
+            .ignore_guids
+            .push(owner);
     }
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarInvite, build_invite_pkt(0, true, false, "Bolvar")).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarInvite,
+        build_invite_pkt(0, true, false, "Bolvar"),
+    )
+    .await;
     let pkts = drain_ops(&rx_owner);
     assert_eq!(pkts[0].0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(pkts[0].1[3], CALENDAR_ERROR_IGNORING_YOU_S_LIKE_CPP);
     {
         let mut guard = canonical.lock().unwrap();
-        guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(guest).unwrap()
-            .gameplay_state_mut().social.ignore_guids.clear();
+        guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(guest)
+            .unwrap()
+            .gameplay_state_mut()
+            .social
+            .ignore_guids
+            .clear();
     }
 
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarInvite, build_invite_pkt(0, true, false, "Bolvar")).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarInvite,
+        build_invite_pkt(0, true, false, "Bolvar"),
+    )
+    .await;
     let pkts = drain_ops(&rx_owner);
     assert_eq!(pkts[0].0, ServerOpcodes::CalendarInviteAdded as u16);
 
@@ -319,8 +378,16 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
             "ICC 25 Heroic",
             "Bring potions",
             &[
-                (owner, CALENDAR_STATUS_SIGNED_UP_LIKE_CPP, CALENDAR_RANK_OWNER_LIKE_CPP),
-                (guest, CALENDAR_STATUS_INVITED_LIKE_CPP, CALENDAR_RANK_PLAYER_LIKE_CPP),
+                (
+                    owner,
+                    CALENDAR_STATUS_SIGNED_UP_LIKE_CPP,
+                    CALENDAR_RANK_OWNER_LIKE_CPP,
+                ),
+                (
+                    guest,
+                    CALENDAR_STATUS_INVITED_LIKE_CPP,
+                    CALENDAR_RANK_PLAYER_LIKE_CPP,
+                ),
             ],
         ),
     )
@@ -333,19 +400,40 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
         .find(|(op, _)| *op == ServerOpcodes::CalendarSendEvent as u16)
         .expect("Owner receives CalendarSendEvent(ADD)");
     assert_eq!(send_ev.1[2], CALENDAR_SENDTYPE_ADD_LIKE_CPP);
-    assert!(guest_pkts.iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteAdded as u16));
-    assert!(guest_pkts.iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteAlert as u16));
+    assert!(
+        guest_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteAdded as u16)
+    );
+    assert!(
+        guest_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteAlert as u16)
+    );
     assert_eq!(cal_port.state.lock().unwrap().upserted_events, vec![1]);
 
     // 3. CMSG_CALENDAR_GET_NUM_PENDING & CMSG_CALENDAR_GET (verifying live RaidLockout!).
-    dispatch_op(&mut s_guest, ClientOpcodes::CalendarGetNumPending, WorldPacket::new_empty()).await;
+    dispatch_op(
+        &mut s_guest,
+        ClientOpcodes::CalendarGetNumPending,
+        WorldPacket::new_empty(),
+    )
+    .await;
     let pending_bytes = drain_ops(&rx_guest).pop().unwrap().1;
     let mut pkt = WorldPacket::from_bytes(&pending_bytes[2..]);
     assert_eq!(pkt.read_uint32().unwrap(), 1);
 
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarGet, WorldPacket::new_empty()).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarGet,
+        WorldPacket::new_empty(),
+    )
+    .await;
     let cal_bytes = drain_ops(&rx_owner).pop().unwrap().1;
-    assert_eq!(u16::from_le_bytes([cal_bytes[0], cal_bytes[1]]), ServerOpcodes::CalendarSendCalendar as u16);
+    assert_eq!(
+        u16::from_le_bytes([cal_bytes[0], cal_bytes[1]]),
+        ServerOpcodes::CalendarSendCalendar as u16
+    );
     let mut pkt = WorldPacket::from_bytes(&cal_bytes[2..]);
     let _server_time = pkt.read_uint32().unwrap();
     assert_eq!(pkt.read_uint32().unwrap(), 1); // invites
@@ -380,8 +468,16 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     upd.write_string("Test");
     upd.write_uint32(25);
     dispatch_op(&mut s_owner, ClientOpcodes::CalendarUpdateEvent, upd).await;
-    assert!(drain_ops(&rx_owner).iter().any(|(op, _)| *op == ServerOpcodes::CalendarEventUpdatedAlert as u16));
-    assert!(drain_ops(&rx_guest).iter().any(|(op, _)| *op == ServerOpcodes::CalendarEventUpdatedAlert as u16));
+    assert!(
+        drain_ops(&rx_owner)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarEventUpdatedAlert as u16)
+    );
+    assert!(
+        drain_ops(&rx_guest)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarEventUpdatedAlert as u16)
+    );
 
     let guest_invite_id = cal_reg
         .get_player_invites(guest)
@@ -423,9 +519,21 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     rsvp_ok.write_uint8(CALENDAR_STATUS_ACCEPTED_LIKE_CPP);
     dispatch_op(&mut s_guest, ClientOpcodes::CalendarRsvp, rsvp_ok).await;
     let guest_rsvp_pkts = drain_ops(&rx_guest);
-    assert!(guest_rsvp_pkts.iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteStatus as u16));
-    assert!(guest_rsvp_pkts.iter().any(|(op, _)| *op == ServerOpcodes::CalendarClearPendingAction as u16));
-    assert!(drain_ops(&rx_owner).iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteStatus as u16));
+    assert!(
+        guest_rsvp_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteStatus as u16)
+    );
+    assert!(
+        guest_rsvp_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarClearPendingAction as u16)
+    );
+    assert!(
+        drain_ops(&rx_owner)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteStatus as u16)
+    );
     assert_eq!(cal_reg.get_player_num_pending(guest), 0);
 
     let mut status_pkt = WorldPacket::new_empty();
@@ -435,7 +543,10 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     status_pkt.write_uint64(0);
     status_pkt.write_uint8(CALENDAR_STATUS_CONFIRMED_LIKE_CPP);
     dispatch_op(&mut s_owner, ClientOpcodes::CalendarStatus, status_pkt).await;
-    assert_eq!(cal_reg.get_invite(guest_invite_id).unwrap().status, CALENDAR_STATUS_CONFIRMED_LIKE_CPP);
+    assert_eq!(
+        cal_reg.get_invite(guest_invite_id).unwrap().status,
+        CALENDAR_STATUS_CONFIRMED_LIKE_CPP
+    );
     drain_ops(&rx_owner);
     drain_ops(&rx_guest);
 
@@ -445,9 +556,21 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     mod_pkt.write_uint64(guest_invite_id);
     mod_pkt.write_uint64(0);
     mod_pkt.write_uint8(CALENDAR_RANK_MODERATOR_LIKE_CPP);
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarModeratorStatus, mod_pkt).await;
-    assert_eq!(cal_reg.get_invite(guest_invite_id).unwrap().rank, CALENDAR_RANK_MODERATOR_LIKE_CPP);
-    assert!(drain_ops(&rx_guest).iter().any(|(op, _)| *op == ServerOpcodes::CalendarModeratorStatus as u16));
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarModeratorStatus,
+        mod_pkt,
+    )
+    .await;
+    assert_eq!(
+        cal_reg.get_invite(guest_invite_id).unwrap().rank,
+        CALENDAR_RANK_MODERATOR_LIKE_CPP
+    );
+    assert!(
+        drain_ops(&rx_guest)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarModeratorStatus as u16)
+    );
     drain_ops(&rx_owner);
 
     // 6. CMSG_CALENDAR_COPY_EVENT copies event + invites (`send_type = COPY`).
@@ -474,7 +597,12 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     del_creator.write_uint64(owner_invite_id);
     del_creator.write_uint64(0);
     del_creator.write_uint64(1);
-    dispatch_op(&mut s_owner, ClientOpcodes::CalendarRemoveInvite, del_creator).await;
+    dispatch_op(
+        &mut s_owner,
+        ClientOpcodes::CalendarRemoveInvite,
+        del_creator,
+    )
+    .await;
     let err = drain_ops(&rx_owner).pop().unwrap();
     assert_eq!(err.0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(err.1[3], CALENDAR_ERROR_DELETE_CREATOR_FAILED_LIKE_CPP);
@@ -486,8 +614,16 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     del_guest.write_uint64(1);
     dispatch_op(&mut s_owner, ClientOpcodes::CalendarRemoveInvite, del_guest).await;
     let guest_rem = drain_ops(&rx_guest);
-    assert!(guest_rem.iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteRemovedAlert as u16));
-    assert!(guest_rem.iter().any(|(op, _)| *op == ServerOpcodes::CalendarInviteRemoved as u16));
+    assert!(
+        guest_rem
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteRemovedAlert as u16)
+    );
+    assert!(
+        guest_rem
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarInviteRemoved as u16)
+    );
     drain_ops(&rx_owner);
 
     // 8. CMSG_CALENDAR_REMOVE_EVENT deletes event & notifies relatives; follow-up GET_EVENT -> EVENT_INVALID.
@@ -497,7 +633,11 @@ async fn calendar_full_event_invite_rsvp_status_mod_copy_remove_and_raid_lockout
     rem_ev.write_uint64(0);
     rem_ev.write_uint32(0);
     dispatch_op(&mut s_owner, ClientOpcodes::CalendarRemoveEvent, rem_ev).await;
-    assert!(drain_ops(&rx_owner).iter().any(|(op, _)| *op == ServerOpcodes::CalendarEventRemovedAlert as u16));
+    assert!(
+        drain_ops(&rx_owner)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarEventRemovedAlert as u16)
+    );
     assert!(cal_reg.get_event(1).is_none());
 
     let mut get_missing = WorldPacket::new_empty();
@@ -540,7 +680,10 @@ async fn calendar_guild_events_signup_community_invite_and_caps_like_cpp() {
             now,
         )
         .unwrap();
-    for (guid, name, level) in [(member_hi, "Thassarian", 80u8), (member_lo, "Koltira", 55u8)] {
+    for (guid, name, level) in [
+        (member_hi, "Thassarian", 80u8),
+        (member_lo, "Koltira", 55u8),
+    ] {
         guild_reg.invite_member(gm, guid, name, true, now).unwrap();
         let _ = guild_reg
             .accept_invite(GuildMemberSeed {
@@ -559,13 +702,40 @@ async fn calendar_guild_events_signup_community_invite_and_caps_like_cpp() {
     }
 
     let (mut s_gm, rx_gm) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None, gm, "Darion", 1, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        gm,
+        "Darion",
+        1,
+        80,
     );
     let (mut s_hi, rx_hi) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None, member_hi, "Thassarian", 1, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        member_hi,
+        "Thassarian",
+        1,
+        80,
     );
     let (mut s_out, rx_out) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None, outsider, "Outsider", 1, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        outsider,
+        "Outsider",
+        1,
+        80,
     );
 
     // 1. CMSG_CALENDAR_COMMUNITY_INVITE filters level 70..=80, max_rank_order 9 (matches Thassarian, excludes self & level 55 Koltira).
@@ -602,7 +772,12 @@ async fn calendar_guild_events_signup_community_invite_and_caps_like_cpp() {
     drain_ops(&rx_hi);
 
     // Cannot directly invite own guildie to guild event -> NO_GUILD_INVITES (34).
-    dispatch_op(&mut s_gm, ClientOpcodes::CalendarInvite, build_invite_pkt(1, false, false, "Thassarian")).await;
+    dispatch_op(
+        &mut s_gm,
+        ClientOpcodes::CalendarInvite,
+        build_invite_pkt(1, false, false, "Thassarian"),
+    )
+    .await;
     let err = drain_ops(&rx_gm).pop().unwrap();
     assert_eq!(err.0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(err.1[3], CALENDAR_ERROR_NO_GUILD_INVITES_LIKE_CPP);
@@ -626,8 +801,15 @@ async fn calendar_guild_events_signup_community_invite_and_caps_like_cpp() {
     hi_signup.flush_bits();
     dispatch_op(&mut s_hi, ClientOpcodes::CalendarEventSignUp, hi_signup).await;
     let hi_pkts = drain_ops(&rx_hi);
-    assert!(hi_pkts.iter().any(|(op, _)| *op == ServerOpcodes::CalendarClearPendingAction as u16));
-    assert_eq!(cal_reg.get_player_invites(member_hi)[0].status, CALENDAR_STATUS_TENTATIVE_LIKE_CPP);
+    assert!(
+        hi_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CalendarClearPendingAction as u16)
+    );
+    assert_eq!(
+        cal_reg.get_player_invites(member_hi)[0].status,
+        CALENDAR_STATUS_TENTATIVE_LIKE_CPP
+    );
 
     // 3. Enforce CALENDAR_MAX_EVENTS (30) personal cap.
     for i in 0..CALENDAR_MAX_EVENTS_LIKE_CPP {
@@ -735,7 +917,16 @@ async fn calendar_startup_hydration_commit_fences_and_30_day_periodic_pruning_li
     assert_eq!(cal_reg.get_event(3).unwrap().guild_id, guild.id);
 
     let (mut s_owner, rx_owner) = spawn_calendar_player(
-        &canonical, &player_reg, &guild_reg, &cal_reg, &cal_port, None, owner, "Vereesa", 1, 80,
+        &canonical,
+        &player_reg,
+        &guild_reg,
+        &cal_reg,
+        &cal_port,
+        None,
+        owner,
+        "Vereesa",
+        1,
+        80,
     );
     let future_packed = pack_session_wow_time(now + 172_800, 0);
 
@@ -752,7 +943,10 @@ async fn calendar_startup_hydration_commit_fences_and_30_day_periodic_pruning_li
     let err = drain_ops(&rx_owner).pop().unwrap();
     assert_eq!(err.0, ServerOpcodes::CalendarCommandResult as u16);
     assert_eq!(err.1[3], CALENDAR_ERROR_INTERNAL_LIKE_CPP);
-    assert!(cal_reg.get_event(2).is_none(), "PreCommitFailure must roll back event ID 2");
+    assert!(
+        cal_reg.get_event(2).is_none(),
+        "PreCommitFailure must roll back event ID 2"
+    );
 
     // 3. UnknownCommit keeps committed memory state (fail-closed COMMIT fence) and reuses gap ID 2!
     cal_reg.clear_cooldowns_for_tests_like_cpp();
@@ -765,7 +959,9 @@ async fn calendar_startup_hydration_commit_fences_and_30_day_periodic_pruning_li
         build_add_event_pkt(0, -1, future_packed, 0, "Unknown Commit Kept", "", &[]),
     )
     .await;
-    let kept = cal_reg.get_event(2).expect("UnknownCommit must preserve event ID 2");
+    let kept = cal_reg
+        .get_event(2)
+        .expect("UnknownCommit must preserve event ID 2");
     assert_eq!(kept.title, "Unknown Commit Kept");
     drain_ops(&rx_owner);
 
@@ -783,9 +979,18 @@ async fn calendar_startup_hydration_commit_fences_and_30_day_periodic_pruning_li
         )),
     );
     let _ = hook(now, vec![]).await;
-    assert!(cal_reg.get_event(1).is_none(), "stale >30d event #1 must be pruned");
-    assert!(cal_reg.get_event(2).is_some(), "future event #2 must remain");
-    assert!(cal_reg.get_event(3).is_some(), "future event #3 must remain");
+    assert!(
+        cal_reg.get_event(1).is_none(),
+        "stale >30d event #1 must be pruned"
+    );
+    assert!(
+        cal_reg.get_event(2).is_some(),
+        "future event #2 must remain"
+    );
+    assert!(
+        cal_reg.get_event(3).is_some(),
+        "future event #3 must remain"
+    );
     let store = cal_port.state.lock().unwrap();
     assert_eq!(store.deleted_events, vec![1]);
     assert_eq!(store.deleted_invites, vec![10]);

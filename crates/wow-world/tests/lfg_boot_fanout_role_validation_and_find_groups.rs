@@ -252,7 +252,10 @@ fn make_session(
     );
     session.set_canonical_map_manager(Arc::clone(manager));
     session.set_player_registry(Arc::clone(registry));
-    session.set_group_registry(Arc::clone(group_registry), Arc::new(PendingInvites::default()));
+    session.set_group_registry(
+        Arc::clone(group_registry),
+        Arc::new(PendingInvites::default()),
+    );
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
         core.player_guid = Some(guid);
@@ -416,7 +419,8 @@ async fn check_group_roles_backtracks_and_df_set_roles_emits_wrong_roles_and_rol
 
     let leader = ObjectGuid::create_player(1, 132_101);
     let mate = ObjectGuid::create_player(1, 132_102);
-    let (h_leader, rx_leader) = register_online_player(&registry, &manager, leader, 132_101, "TankOne");
+    let (h_leader, rx_leader) =
+        register_online_player(&registry, &manager, leader, 132_101, "TankOne");
     let (h_mate, rx_mate) = register_online_player(&registry, &manager, mate, 132_102, "TankTwo");
 
     let groups = Arc::new(GroupRegistry::new());
@@ -445,18 +449,45 @@ async fn check_group_roles_backtracks_and_df_set_roles_emits_wrong_roles_and_rol
     catalogs.lfg_dungeons = Arc::clone(&lfg_store);
 
     // Leader starts role check as Tank.
-    dispatch_client_packet(&mut s_leader, &catalogs, ClientOpcodes::DfJoin, mk_df_join(true, t, &[202])).await;
-    assert_eq!(decode_role_check_status(&srx_leader.try_recv().unwrap()), LFG_ROLECHECK_INITIALITING_LIKE_CPP);
-    assert_eq!(decode_role_check_status(&rx_mate.try_recv().unwrap()), LFG_ROLECHECK_INITIALITING_LIKE_CPP);
+    dispatch_client_packet(
+        &mut s_leader,
+        &catalogs,
+        ClientOpcodes::DfJoin,
+        mk_df_join(true, t, &[202]),
+    )
+    .await;
+    assert_eq!(
+        decode_role_check_status(&srx_leader.try_recv().unwrap()),
+        LFG_ROLECHECK_INITIALITING_LIKE_CPP
+    );
+    assert_eq!(
+        decode_role_check_status(&rx_mate.try_recv().unwrap()),
+        LFG_ROLECHECK_INITIALITING_LIKE_CPP
+    );
 
     // Mate ALSO selects Tank -> CheckGroupRoles rejects -> WRONG_ROLES (4) + ROLECHECK_FAILED (7).
-    dispatch_client_packet(&mut s_mate, &catalogs, ClientOpcodes::DfSetRoles, mk_df_set_roles(t)).await;
+    dispatch_client_packet(
+        &mut s_mate,
+        &catalogs,
+        ClientOpcodes::DfSetRoles,
+        mk_df_set_roles(t),
+    )
+    .await;
     let p_rc_chosen = rx_leader.try_recv().unwrap();
-    assert_eq!(u16::from_le_bytes([p_rc_chosen[0], p_rc_chosen[1]]), ServerOpcodes::RoleChosen as u16);
-    assert_eq!(decode_role_check_status(&rx_leader.try_recv().unwrap()), LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP);
+    assert_eq!(
+        u16::from_le_bytes([p_rc_chosen[0], p_rc_chosen[1]]),
+        ServerOpcodes::RoleChosen as u16
+    );
+    assert_eq!(
+        decode_role_check_status(&rx_leader.try_recv().unwrap()),
+        LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP
+    );
     assert_eq!(
         decode_join_result_and_detail(&rx_leader.try_recv().unwrap()),
-        (LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP, LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP)
+        (
+            LFG_JOIN_ROLE_CHECK_FAILED_LIKE_CPP,
+            LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP
+        )
     );
     assert_eq!(
         decode_update_status_reason_and_party(&rx_leader.try_recv().unwrap()),
@@ -464,7 +495,10 @@ async fn check_group_roles_backtracks_and_df_set_roles_emits_wrong_roles_and_rol
     );
 
     let _mate_chosen = srx_mate.try_recv().unwrap();
-    assert_eq!(decode_role_check_status(&srx_mate.try_recv().unwrap()), LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP);
+    assert_eq!(
+        decode_role_check_status(&srx_mate.try_recv().unwrap()),
+        LFG_ROLECHECK_WRONG_ROLES_LIKE_CPP
+    );
     assert_eq!(
         decode_update_status_reason_and_party(&srx_mate.try_recv().unwrap()),
         (LFG_UPDATETYPE_ROLECHECK_FAILED_LIKE_CPP, true)
@@ -472,12 +506,27 @@ async fn check_group_roles_backtracks_and_df_set_roles_emits_wrong_roles_and_rol
     assert!(srx_mate.try_recv().is_err());
 
     // Re-queue with Leader = Tank|Damage, Mate = Tank -> CheckGroupRoles backtracks & SUCCEEDS!
-    dispatch_client_packet(&mut s_leader, &catalogs, ClientOpcodes::DfJoin, mk_df_join(true, t | d, &[202])).await;
+    dispatch_client_packet(
+        &mut s_leader,
+        &catalogs,
+        ClientOpcodes::DfJoin,
+        mk_df_join(true, t | d, &[202]),
+    )
+    .await;
     let _ = srx_leader.try_recv().unwrap();
     let _ = rx_mate.try_recv().unwrap();
-    dispatch_client_packet(&mut s_mate, &catalogs, ClientOpcodes::DfSetRoles, mk_df_set_roles(t)).await;
+    dispatch_client_packet(
+        &mut s_mate,
+        &catalogs,
+        ClientOpcodes::DfSetRoles,
+        mk_df_set_roles(t),
+    )
+    .await;
     let _ = rx_leader.try_recv().unwrap();
-    assert_eq!(decode_role_check_status(&rx_leader.try_recv().unwrap()), LFG_ROLECHECK_FINISHED_LIKE_CPP);
+    assert_eq!(
+        decode_role_check_status(&rx_leader.try_recv().unwrap()),
+        LFG_ROLECHECK_FINISHED_LIKE_CPP
+    );
     assert_eq!(
         decode_update_status_reason_and_party(&rx_leader.try_recv().unwrap()),
         (LFG_UPDATETYPE_ADDED_TO_QUEUE_LIKE_CPP, true)
@@ -504,7 +553,8 @@ async fn df_boot_player_vote_fans_out_lfg_boot_player_on_resolution_and_timeout(
     let (h2, rx2) = register_online_player(&registry, &manager, p2, 132_202, "VoterTwo");
     let (h3, _rx3) = register_online_player(&registry, &manager, p3, 132_203, "VoterThree");
     let (_h4, rx4) = register_online_player(&registry, &manager, p4, 132_204, "Abstainer");
-    let (h_victim, rx_victim) = register_online_player(&registry, &manager, victim, 132_205, "Victim");
+    let (h_victim, rx_victim) =
+        register_online_player(&registry, &manager, victim, 132_205, "Victim");
 
     let groups = Arc::new(GroupRegistry::new());
     let mut group = GroupInfo::new(p1);
@@ -517,8 +567,14 @@ async fn df_boot_player_vote_fans_out_lfg_boot_player_on_resolution_and_timeout(
 
     let (mut s_p2, srx_p2) = make_session(p2, h2, &manager, &registry, &groups, Some((gid, p1)));
     let (mut s_p3, srx_p3) = make_session(p3, h3, &manager, &registry, &groups, Some((gid, p1)));
-    let (mut s_victim, srx_victim) =
-        make_session(victim, h_victim, &manager, &registry, &groups, Some((gid, p1)));
+    let (mut s_victim, srx_victim) = make_session(
+        victim,
+        h_victim,
+        &manager,
+        &registry,
+        &groups,
+        Some((gid, p1)),
+    );
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.lfg_dungeons = Arc::clone(&lfg_store);
 
@@ -530,24 +586,55 @@ async fn df_boot_player_vote_fans_out_lfg_boot_player_on_resolution_and_timeout(
         "AFK".to_string(),
         5_000,
     );
-    assert!(init.in_progress && !init.passed && init.votes_needed == LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP);
+    assert!(
+        init.in_progress
+            && !init.passed
+            && init.votes_needed == LFG_GROUP_KICK_VOTES_NEEDED_LIKE_CPP
+    );
 
     // Vote 1 (`p2` agrees -> 2/3): undecided, NO packet sent yet (`LFGMgr.cpp:1328`).
-    dispatch_client_packet(&mut s_p2, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
+    dispatch_client_packet(
+        &mut s_p2,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
     assert!(rx1.try_recv().is_err() && srx_p2.try_recv().is_err() && rx4.try_recv().is_err());
 
     // Repeat vote from `p2` and vote from `victim` are ignored (`LFGMgr.cpp:1303`).
-    dispatch_client_packet(&mut s_p2, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
-    dispatch_client_packet(&mut s_victim, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
+    dispatch_client_packet(
+        &mut s_p2,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
+    dispatch_client_packet(
+        &mut s_victim,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
     assert!(rx1.try_recv().is_err() && srx_victim.try_recv().is_err());
 
     // Vote 2 (`p3` agrees -> 3/3 PASSED!): `p1, p2, p3, p4` receive `SMSG_LFG_BOOT_PLAYER`; victim receives NOTHING!
-    dispatch_client_packet(&mut s_p3, &catalogs, ClientOpcodes::DfBootPlayerVote, mk_df_boot_vote(true)).await;
+    dispatch_client_packet(
+        &mut s_p3,
+        &catalogs,
+        ClientOpcodes::DfBootPlayerVote,
+        mk_df_boot_vote(true),
+    )
+    .await;
     let b1 = decode_boot_packet(&rx1.try_recv().unwrap());
     let b2 = decode_boot_packet(&rx2.try_recv().unwrap());
     let b3 = decode_boot_packet(&srx_p3.try_recv().unwrap());
     let b4 = decode_boot_packet(&rx4.try_recv().unwrap());
-    assert!(rx_victim.try_recv().is_err(), "victim must NOT receive UpdateBoot fanout");
+    assert!(
+        rx_victim.try_recv().is_err(),
+        "victim must NOT receive UpdateBoot fanout"
+    );
     assert_eq!(
         b1,
         DecodedBootPacket {
@@ -582,7 +669,11 @@ async fn df_boot_player_vote_fans_out_lfg_boot_player_on_resolution_and_timeout(
         10_000 + LFG_TIME_BOOT_SECS_LIKE_CPP + 1,
         Some(&lfg_store),
     );
-    assert_eq!(deliveries.len(), 4, "4 non-victim members must receive boot timeout packet");
+    assert_eq!(
+        deliveries.len(),
+        4,
+        "4 non-victim members must receive boot timeout packet"
+    );
     assert!(deliveries.iter().all(|d| d.recipient_guid != victim));
     let decoded_p1 = decode_boot_packet(
         &deliveries
@@ -619,34 +710,69 @@ fn periodic_find_groups_rematches_requeued_acceptors_and_emits_proposal_begin_ov
         let mut mgr = lfg_mgr.lock().unwrap();
         let _ = mgr.join_lfg(p_t, None, &[p_t], LFG_ROLE_TANK_LIKE_CPP, vec![202], 100);
         let _ = mgr.join_lfg(p_h, None, &[p_h], LFG_ROLE_HEALER_LIKE_CPP, vec![202], 100);
-        let _ = mgr.join_lfg(p_d1, None, &[p_d1], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 100);
-        let _ = mgr.join_lfg(p_d2, None, &[p_d2], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 100);
-        let p5 = mgr.join_lfg(p_d3, None, &[p_d3], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 100);
+        let _ = mgr.join_lfg(
+            p_d1,
+            None,
+            &[p_d1],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![202],
+            100,
+        );
+        let _ = mgr.join_lfg(
+            p_d2,
+            None,
+            &[p_d2],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![202],
+            100,
+        );
+        let p5 = mgr.join_lfg(
+            p_d3,
+            None,
+            &[p_d3],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![202],
+            100,
+        );
         let pid1 = match p5 {
-            LfgJoinOutcomeLikeCpp::Queued { matched_proposal_id: Some(pid), .. } => pid,
+            LfgJoinOutcomeLikeCpp::Queued {
+                matched_proposal_id: Some(pid),
+                ..
+            } => pid,
             other => panic!("expected proposal 1, got {other:?}"),
         };
-        let _ = mgr.join_lfg(p_d4, None, &[p_d4], LFG_ROLE_DAMAGE_LIKE_CPP, vec![202], 101);
+        let _ = mgr.join_lfg(
+            p_d4,
+            None,
+            &[p_d4],
+            LFG_ROLE_DAMAGE_LIKE_CPP,
+            vec![202],
+            101,
+        );
         let _ = mgr.update_proposal(pid1, p_d3, false);
         assert!(mgr.get_player_state(p_d3).is_none());
         for g in [p_t, p_h, p_d1, p_d2, p_d4] {
-            assert_eq!(mgr.get_player_state(g).unwrap().state, LfgStateLikeCpp::Queued);
+            assert_eq!(
+                mgr.get_player_state(g).unwrap().state,
+                LfgStateLikeCpp::Queued
+            );
         }
     }
 
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
-        encounter_lock: None,
-        lfg: Some(BossEncounterLfgContextLikeCpp {
-            lfg_dungeon_store: Arc::clone(&lfg_store),
-            quest_store: Arc::new(QuestStore::default()),
-            quest_money_reward_store: None,
-            quest_xp_store: None,
-            max_player_level: 80,
-            lfg_manager_override: Some(Arc::clone(&lfg_mgr)),
-        }),
-        guild_registry: None,
-        arena_persistence: None,
-    });
+    let hook =
+        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
+            encounter_lock: None,
+            lfg: Some(BossEncounterLfgContextLikeCpp {
+                lfg_dungeon_store: Arc::clone(&lfg_store),
+                quest_store: Arc::new(QuestStore::default()),
+                quest_money_reward_store: None,
+                quest_xp_store: None,
+                max_player_level: 80,
+                lfg_manager_override: Some(Arc::clone(&lfg_mgr)),
+            }),
+            guild_registry: None,
+            arena_persistence: None,
+        });
     let recipients = registry.creature_text_recipients(&|_| None);
     let mut dirty_maps = Vec::new();
     let deliveries = hook(
@@ -660,8 +786,16 @@ fn periodic_find_groups_rematches_requeued_acceptors_and_emits_proposal_begin_ov
         &mut dirty_maps,
     );
 
-    assert_eq!(deliveries.len(), 10, "5 players x (UpdateStatus + ProposalUpdate)");
-    assert!(deliveries.iter().all(|d| d.realm && d.recipient_guid != p_d3));
+    assert_eq!(
+        deliveries.len(),
+        10,
+        "5 players x (UpdateStatus + ProposalUpdate)"
+    );
+    assert!(
+        deliveries
+            .iter()
+            .all(|d| d.realm && d.recipient_guid != p_d3)
+    );
     for g in [p_t, p_h, p_d1, p_d2, p_d4] {
         let mine: Vec<&[u8]> = deliveries
             .iter()
@@ -673,10 +807,16 @@ fn periodic_find_groups_rematches_requeued_acceptors_and_emits_proposal_begin_ov
             decode_update_status_reason_and_party(mine[0]),
             (LFG_UPDATETYPE_PROPOSAL_BEGIN_LIKE_CPP, false)
         );
-        assert_eq!(decode_proposal_state(mine[1]), LFG_PROPOSAL_INITIATING_LIKE_CPP);
+        assert_eq!(
+            decode_proposal_state(mine[1]),
+            LFG_PROPOSAL_INITIATING_LIKE_CPP
+        );
     }
     let mgr = lfg_mgr.lock().unwrap();
     for g in [p_t, p_h, p_d1, p_d2, p_d4] {
-        assert_eq!(mgr.get_player_state(g).unwrap().state, LfgStateLikeCpp::Proposal);
+        assert_eq!(
+            mgr.get_player_state(g).unwrap().state,
+            LfgStateLikeCpp::Proposal
+        );
     }
 }

@@ -54,10 +54,10 @@ mod lfg_boot_and_roles;
 pub mod lfg_compatibility;
 mod lfg_fanout;
 pub mod lfg_manager;
-mod lfg_social_ignore;
 mod lfg_ops;
 mod lfg_reward_delivery;
 mod lfg_rewards;
+mod lfg_social_ignore;
 mod lfg_teleport;
 mod lfg_timeouts;
 mod map_key;
@@ -77,9 +77,6 @@ pub use pending_raid_lock::{
 #[path = "../unit_tests/battleground_tests.rs"]
 mod battleground_tests;
 #[cfg(test)]
-#[path = "../unit_tests/boss_encounter_tests.rs"]
-mod boss_encounter_tests;
-#[cfg(test)]
 #[path = "../unit_tests/boss_encounter_icc_extra_tests.rs"]
 mod boss_encounter_icc_extra_tests;
 #[cfg(test)]
@@ -88,6 +85,9 @@ mod boss_encounter_naxx_extra_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_naxx_toc_tests.rs"]
 mod boss_encounter_naxx_toc_tests;
+#[cfg(test)]
+#[path = "../unit_tests/boss_encounter_tests.rs"]
+mod boss_encounter_tests;
 #[cfg(test)]
 #[path = "../unit_tests/boss_encounter_ulduar_extra_tests.rs"]
 mod boss_encounter_ulduar_extra_tests;
@@ -101,12 +101,23 @@ mod dungeon_finding_tests;
 #[path = "../unit_tests/instance_lock_and_difficulty_tests.rs"]
 mod instance_lock_and_difficulty_tests;
 mod state;
-mod wintergrasp;
-pub mod wintergrasp_scripts;
 #[cfg(test)]
 #[path = "../unit_tests/support.rs"]
 mod test_host_support;
+mod wintergrasp;
+pub mod wintergrasp_scripts;
 
+pub use area_spirit_healer::{
+    AreaSpiritHealerDeliveryLikeCpp, BG_RESURRECTION_INTERVAL_MS_LIKE_CPP,
+    MAX_AREA_SPIRIT_HEALER_RANGE_LIKE_CPP, SPELL_SPIRIT_HEAL_CHANNEL_AOE_LIKE_CPP,
+    SPELL_SPIRIT_HEAL_CHANNEL_SELF_LIKE_CPP, SPELL_SPIRIT_HEAL_LIKE_CPP,
+    SPELL_SPIRIT_HEAL_MANA_LIKE_CPP, SPELL_SPIRIT_HEAL_PLAYER_AURA_LIKE_CPP,
+    SPELL_WAITING_FOR_RESURRECT_LIKE_CPP, query_area_spirit_healer_time_from_core_like_cpp,
+    queue_player_for_area_spirit_healer_from_core_like_cpp,
+    register_area_spirit_healer_wave_like_cpp, reset_area_spirit_healers_for_tests_like_cpp,
+    tick_area_spirit_healers_on_manager_lazy_like_cpp,
+    tick_area_spirit_healers_on_manager_like_cpp, unqueue_player_from_area_spirit_healer_like_cpp,
+};
 pub use arena_rating::{
     ARENA_LOSE_RATING_MODIFIER_LIKE_CPP, ARENA_MMR_MODIFIER_LIKE_CPP, ARENA_START_MMR_LIKE_CPP,
     ARENA_START_RATING_LIKE_CPP, ARENA_TIMELIMIT_POINTS_LOSS_LIKE_CPP,
@@ -116,16 +127,31 @@ pub use arena_rating::{
     arena_rating_mod_like_cpp,
 };
 pub use arena_team_registry::{
-    ARENA_POINTS_FLOOR_S6_LIKE_CPP, ARENA_POINTS_RATE_2V2_LIKE_CPP,
-    ARENA_POINTS_RATE_3V3_LIKE_CPP, ARENA_POINTS_RATE_5V5_LIKE_CPP, ArenaMatchPersistSummaryLikeCpp,
-    ArenaMatchResolutionLikeCpp, ArenaMemberMatchDeltaLikeCpp, ArenaResolvedTeamStatsLikeCpp,
-    ArenaTeamEntryLikeCpp, ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp,
-    global_arena_team_registry_like_cpp, hydrate_arena_team_registry_from_port_like_cpp,
-    inspect_pvp_brackets_for_player_like_cpp, resolve_and_persist_arena_match_like_cpp,
+    ARENA_POINTS_FLOOR_S6_LIKE_CPP, ARENA_POINTS_RATE_2V2_LIKE_CPP, ARENA_POINTS_RATE_3V3_LIKE_CPP,
+    ARENA_POINTS_RATE_5V5_LIKE_CPP, ArenaMatchPersistSummaryLikeCpp, ArenaMatchResolutionLikeCpp,
+    ArenaMemberMatchDeltaLikeCpp, ArenaResolvedTeamStatsLikeCpp, ArenaTeamEntryLikeCpp,
+    ArenaTeamRegistryLikeCpp, arena_weekly_points_like_cpp, global_arena_team_registry_like_cpp,
+    hydrate_arena_team_registry_from_port_like_cpp, inspect_pvp_brackets_for_player_like_cpp,
+    resolve_and_persist_arena_match_like_cpp,
 };
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
     register_battleground_handlers_like_cpp,
+};
+pub use bg_match_runtime::{
+    BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
+    bg_match_begin_wait_join_prep_like_cpp, bg_match_mark_player_offline_like_cpp,
+    bg_match_mark_player_online_like_cpp, bg_runtime_ab_interact_node_like_cpp,
+    bg_runtime_av_boss_killed_like_cpp, bg_runtime_av_interact_node_like_cpp,
+    bg_runtime_destroy_destructible_go_like_cpp, bg_runtime_end_match_like_cpp,
+    bg_runtime_ey_capture_flag_like_cpp, bg_runtime_ey_drop_flag_like_cpp,
+    bg_runtime_ey_pickup_flag_like_cpp, bg_runtime_ey_set_tower_owner_like_cpp,
+    bg_runtime_ioc_interact_node_like_cpp, bg_runtime_match_snapshot_like_cpp,
+    bg_runtime_sota_activate_titan_relic_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
+    bg_runtime_sota_destroy_gate_like_cpp, bg_runtime_wsg_capture_flag_like_cpp,
+    bg_runtime_wsg_drop_flag_like_cpp, bg_runtime_wsg_interact_flag_like_cpp,
+    drain_bg_prep_tick_events_like_cpp, drain_bg_tick_world_state_deltas_like_cpp,
+    drop_bg_flags_for_player_from_core_like_cpp, tick_global_bg_matches_like_cpp,
 };
 pub use bg_match_tracker::{
     ArenaEarlyLeaveInfoLikeCpp, ArenaMatchMetaLikeCpp, BG_AB_MAX_TEAM_SCORE_LIKE_CPP,
@@ -149,19 +175,25 @@ pub use bg_match_tracker::{
     bg_match_record_kill_like_cpp, bg_match_record_objective_like_cpp,
     bg_match_register_arena_player_like_cpp, bg_match_register_player_like_cpp,
 };
-pub use bg_queue_live::{
-    BgTickDeliveryLikeCpp, PLAYER_MAX_BATTLEGROUND_QUEUES_LIKE_CPP, SPELL_BG_DESERTER_LIKE_CPP,
-    SPELL_GM_FREEZE_LIKE_CPP, bg_invite_accept_wait_time_ms_like_cpp,
-    pack_battleground_queue_id_like_cpp, send_battleground_list_for_npc_like_cpp,
-    set_global_bg_matchmaker_testing_mode_like_cpp, tick_global_bg_matchmaker_like_cpp,
+pub use bg_match_tracker::{
+    BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
 };
-pub use bg_teleport::{bg_team_start_position_like_cpp, leave_battleground_for_afk_like_cpp};
 pub use bg_matchmaker::{
     ARENA_DEFAULT_MAX_RATING_DIFF_LIKE_CPP, ARENA_DEFAULT_RATING_DISCARD_MS_LIKE_CPP,
     BG_INVITATION_REMIND_TIME_MS_LIKE_CPP, BG_INVITE_ACCEPT_WAIT_TIME_MS_LIKE_CPP,
     BattlegroundMatchmakerLikeCpp, BgActiveInstanceSlotLikeCpp, BgInviteEventLikeCpp,
     BgQueueBracketConfigLikeCpp, BgQueueTickOutcomeLikeCpp, BgQueuedGroupLikeCpp,
     build_bg_data_persist_row_like_cpp,
+};
+pub use bg_objectives::{
+    AbNodeStateLikeCpp, AbObjectivesStateLikeCpp, BG_AB_CAPTURE_TIME_MS_LIKE_CPP,
+    BG_AB_NODE_COUNT_LIKE_CPP, BG_AB_TICK_INTERVAL_MS_LIKE_CPP, BG_AB_TICK_POINTS_LIKE_CPP,
+    BG_EY_FLAG_CAPTURE_POINTS_LIKE_CPP, BG_EY_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
+    BG_EY_TICK_INTERVAL_MS_LIKE_CPP, BG_EY_TICK_POINTS_LIKE_CPP, BG_EY_TOWER_COUNT_LIKE_CPP,
+    BG_WS_FLAG_DROP_TIME_MS_LIKE_CPP, BG_WS_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
+    BG_WS_SPELL_BRUTAL_ASSAULT_LIKE_CPP, BG_WS_SPELL_FOCUSED_ASSAULT_LIKE_CPP,
+    BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, EyFlagStateLikeCpp,
+    EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
 };
 pub use bg_objectives_av::{
     AvMineLikeCpp, AvNodeInfoLikeCpp, AvNodeLikeCpp, AvNodeStateLikeCpp, AvObjectivesStateLikeCpp,
@@ -179,6 +211,24 @@ pub use bg_objectives_sota_ioc::{
     IocObjectivesStateLikeCpp, SotaGateLikeCpp, SotaGateStateLikeCpp, SotaGraveyardLikeCpp,
     SotaObjectivesStateLikeCpp, SotaPhaseLikeCpp, SotaRoundScoreLikeCpp,
 };
+pub use bg_prep_and_triggers::{
+    ARENA_COUNTDOWN_MAX_SECS_LIKE_CPP, BG_COUNTDOWN_MAX_SECS_LIKE_CPP,
+    BG_COUNTDOWN_PACKET_INTERVAL_MS_LIKE_CPP, BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP,
+    BG_STARTING_EVENT_1_LIKE_CPP, BG_STARTING_EVENT_2_LIKE_CPP, BG_STARTING_EVENT_3_LIKE_CPP,
+    BG_STARTING_EVENT_4_LIKE_CPP, BgAreaTriggerActionLikeCpp, BgMatchStartedEventLikeCpp,
+    BgPrepStateLikeCpp, BgPrepTickEventsLikeCpp, BgStartTimerBroadcastLikeCpp,
+    SPELL_ARENA_PREPARATION_LIKE_CPP, SPELL_BACK_DOOR_JOB_ACHIEVEMENT_LIKE_CPP,
+    SPELL_BG_PREPARATION_LIKE_CPP, SPELL_WARL_DEMONIC_CIRCLE_LIKE_CPP,
+    bg_arena_under_map_rescue_pos_like_cpp, handle_bg_area_trigger_like_cpp,
+    install_global_bg_under_map_rescue_hook_like_cpp, tick_bg_prep_and_offline_queue_like_cpp,
+};
+pub use bg_queue_live::{
+    BgTickDeliveryLikeCpp, PLAYER_MAX_BATTLEGROUND_QUEUES_LIKE_CPP, SPELL_BG_DESERTER_LIKE_CPP,
+    SPELL_GM_FREEZE_LIKE_CPP, bg_invite_accept_wait_time_ms_like_cpp,
+    pack_battleground_queue_id_like_cpp, send_battleground_list_for_npc_like_cpp,
+    set_global_bg_matchmaker_testing_mode_like_cpp, tick_global_bg_matchmaker_like_cpp,
+};
+pub use bg_teleport::{bg_team_start_position_like_cpp, leave_battleground_for_afk_like_cpp};
 pub use bg_wg_spawns::{
     GO_SA_TITAN_RELIC_LIKE_CPP, GO_WG_TITANS_RELIC_LIKE_CPP, IC_DOCKS_CATAPULT_COUNT_LIKE_CPP,
     IC_DOCKS_GLAIVE_COUNT_LIKE_CPP, IC_WORKSHOP_DEMOLISHER_COUNT_LIKE_CPP,
@@ -190,27 +240,6 @@ pub use bg_wg_spawns::{
     SA_BEACH_DEMOLISHERS_PER_ROUND_LIKE_CPP, SA_WORKSHOP_DEMOLISHERS_PER_CAPTURE_LIKE_CPP,
     WgVehicleKindLikeCpp, reset_sota_gate_gos_on_map_like_cpp,
     sync_pvp_objective_go_state_on_map_like_cpp,
-};
-pub use bg_objectives::{
-    AbNodeStateLikeCpp, AbObjectivesStateLikeCpp, BG_AB_CAPTURE_TIME_MS_LIKE_CPP,
-    BG_AB_NODE_COUNT_LIKE_CPP, BG_AB_TICK_INTERVAL_MS_LIKE_CPP, BG_AB_TICK_POINTS_LIKE_CPP,
-    BG_EY_FLAG_CAPTURE_POINTS_LIKE_CPP, BG_EY_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
-    BG_EY_TICK_INTERVAL_MS_LIKE_CPP, BG_EY_TICK_POINTS_LIKE_CPP, BG_EY_TOWER_COUNT_LIKE_CPP,
-    BG_WS_FLAG_DROP_TIME_MS_LIKE_CPP, BG_WS_FLAG_RESPAWN_TIME_MS_LIKE_CPP,
-    BG_WS_SPELL_BRUTAL_ASSAULT_LIKE_CPP, BG_WS_SPELL_FOCUSED_ASSAULT_LIKE_CPP,
-    BG_WS_SPELL_SILVERWING_FLAG_LIKE_CPP, BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP, EyFlagStateLikeCpp,
-    EyObjectivesStateLikeCpp, WsgFlagStateLikeCpp, WsgObjectivesStateLikeCpp,
-};
-pub use area_spirit_healer::{
-    AreaSpiritHealerDeliveryLikeCpp, BG_RESURRECTION_INTERVAL_MS_LIKE_CPP,
-    MAX_AREA_SPIRIT_HEALER_RANGE_LIKE_CPP, SPELL_SPIRIT_HEAL_CHANNEL_AOE_LIKE_CPP,
-    SPELL_SPIRIT_HEAL_CHANNEL_SELF_LIKE_CPP, SPELL_SPIRIT_HEAL_LIKE_CPP,
-    SPELL_SPIRIT_HEAL_MANA_LIKE_CPP, SPELL_SPIRIT_HEAL_PLAYER_AURA_LIKE_CPP,
-    SPELL_WAITING_FOR_RESURRECT_LIKE_CPP, query_area_spirit_healer_time_from_core_like_cpp,
-    queue_player_for_area_spirit_healer_from_core_like_cpp,
-    register_area_spirit_healer_wave_like_cpp, reset_area_spirit_healers_for_tests_like_cpp,
-    tick_area_spirit_healers_on_manager_lazy_like_cpp,
-    tick_area_spirit_healers_on_manager_like_cpp, unqueue_player_from_area_spirit_healer_like_cpp,
 };
 pub use bg_world_states::{
     BG_AB_WS_OCCUPIED_BASES_ALLY_LIKE_CPP, BG_AB_WS_OCCUPIED_BASES_HORDE_LIKE_CPP,
@@ -234,47 +263,19 @@ pub use bg_world_states::{
     build_bg_init_world_states_packet_like_cpp, diff_bg_world_states_like_cpp,
     remove_simple_player_aura_like_cpp,
 };
-pub use pvp_handlers::{
-    BG_AFK_IDLE_DURATION_MS_LIKE_CPP, BG_AFK_INACTIVE_DURATION_MS_LIKE_CPP,
-    BG_AFK_REPORTER_LIMIT_LIKE_CPP, BG_AFK_REPORT_THRESHOLD_LIKE_CPP, SPELL_BG_IDLE_LIKE_CPP,
-    SPELL_BG_INACTIVE_LIKE_CPP, clear_bg_afk_debuffs_on_leave_from_core_like_cpp,
-    clear_bg_afk_idle_from_core_like_cpp, is_arena_map_like_cpp,
-    is_battleground_or_arena_map_like_cpp, is_non_arena_battleground_map_like_cpp,
-    reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_lazy_like_cpp,
-    tick_bg_afk_debuffs_on_manager_like_cpp,
-};
-pub use bg_prep_and_triggers::{
-    ARENA_COUNTDOWN_MAX_SECS_LIKE_CPP, BG_COUNTDOWN_MAX_SECS_LIKE_CPP,
-    BG_COUNTDOWN_PACKET_INTERVAL_MS_LIKE_CPP, BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP,
-    BG_STARTING_EVENT_1_LIKE_CPP, BG_STARTING_EVENT_2_LIKE_CPP, BG_STARTING_EVENT_3_LIKE_CPP,
-    BG_STARTING_EVENT_4_LIKE_CPP, BgAreaTriggerActionLikeCpp, BgMatchStartedEventLikeCpp,
-    BgPrepStateLikeCpp, BgPrepTickEventsLikeCpp, BgStartTimerBroadcastLikeCpp,
-    SPELL_ARENA_PREPARATION_LIKE_CPP, SPELL_BACK_DOOR_JOB_ACHIEVEMENT_LIKE_CPP,
-    SPELL_BG_PREPARATION_LIKE_CPP, SPELL_WARL_DEMONIC_CIRCLE_LIKE_CPP,
-    bg_arena_under_map_rescue_pos_like_cpp, handle_bg_area_trigger_like_cpp,
-    install_global_bg_under_map_rescue_hook_like_cpp, tick_bg_prep_and_offline_queue_like_cpp,
-};
-pub use pvp_spawn_runtime::{
-    PvpMapSpawnActionLikeCpp, active_pvp_vehicle_count_like_cpp,
-    apply_pending_pvp_map_spawn_actions_like_cpp, enqueue_pvp_map_spawn_action_like_cpp,
-    register_bg_prep_doors_like_cpp, register_sota_objective_gos_like_cpp,
-    register_wg_titan_relic_go_like_cpp, reset_global_pvp_spawn_runtime_for_tests_like_cpp,
-    spawn_wg_workshop_vehicle_on_manager_like_cpp,
-};
 pub use binding::{
     create_map_instance_lock_token_like_cpp,
     player_is_locked_to_dungeon_encounter_with_stores_like_cpp,
 };
 pub use boss_encounter_factory::{
     BossStateTransitionSummaryLikeCpp, WotlkAnyBossEncounterLikeCpp,
-    apply_and_persist_boss_encounter_actions_like_cpp,
-    apply_boss_encounter_state_actions_like_cpp,
+    apply_and_persist_boss_encounter_actions_like_cpp, apply_boss_encounter_state_actions_like_cpp,
 };
 pub use boss_encounter_runtime::{
     ActiveBossEncounterKeyLikeCpp, ActiveBossEncounterRegistryLikeCpp,
     PendingBossEncounterActionLikeCpp, despawn_active_boss_encounter_summon_like_cpp,
-    die_active_boss_encounter_like_cpp,
-    die_and_persist_active_boss_encounter_like_cpp, drain_pending_boss_encounter_actions_like_cpp,
+    die_active_boss_encounter_like_cpp, die_and_persist_active_boss_encounter_like_cpp,
+    drain_pending_boss_encounter_actions_like_cpp,
     drain_pending_completed_dungeon_encounters_like_cpp,
     drain_pending_ended_dungeon_encounters_like_cpp,
     drain_pending_started_dungeon_encounters_like_cpp, engage_active_boss_encounter_like_cpp,
@@ -282,8 +283,8 @@ pub use boss_encounter_runtime::{
     push_pending_boss_encounter_actions_like_cpp,
     push_pending_completed_dungeon_encounter_like_cpp,
     push_pending_completed_dungeon_encounters_like_cpp,
-    push_pending_ended_dungeon_encounter_like_cpp,
-    push_pending_started_dungeon_encounter_like_cpp, raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
+    push_pending_ended_dungeon_encounter_like_cpp, push_pending_started_dungeon_encounter_like_cpp,
+    raid_difficulty_from_map_like_cpp, register_active_boss_encounter_summon_like_cpp,
     tick_active_boss_encounter_like_cpp,
 };
 pub use boss_encounters::{
@@ -291,16 +292,15 @@ pub use boss_encounters::{
     BOSS_ID_SARTHARION_LIKE_CPP, BOSS_ID_THE_LICH_KING_LIKE_CPP, BossEncounterActionLikeCpp,
     BossSpellTargetLikeCpp, NPC_KEL_THUZAD_LIKE_CPP, NPC_LORD_MARROWGAR_LIKE_CPP,
     NPC_PATCHWERK_LIKE_CPP, NPC_SARTHARION_LIKE_CPP, NPC_THE_LICH_KING_LIKE_CPP,
-    RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp,
-    apply_boss_encounter_actions_to_map_like_cpp,
+    RaidDifficultyLikeCpp, WotlkBossEncounterLikeCpp, apply_boss_encounter_actions_to_map_like_cpp,
 };
 pub use boss_encounters_dungeons::{
     BOSS_ID_ANUBARAK_AZJOL_LIKE_CPP, BOSS_ID_FALRIC_LIKE_CPP, BOSS_ID_INGVAR_LIKE_CPP,
     BOSS_ID_KERISTRASZA_LIKE_CPP, BOSS_ID_KING_YMIRON_LIKE_CPP, BOSS_ID_MALGANIS_LIKE_CPP,
-    BOSS_ID_MARWYN_LIKE_CPP, NPC_ANUBARAK_AZJOL_LIKE_CPP, NPC_FALRIC_LIKE_CPP,
-    NPC_INGVAR_LIKE_CPP, NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP,
-    NPC_KING_YMIRON_LIKE_CPP, NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP,
-    SPELL_KERI_FROZEN_PRISON_LIKE_CPP, WotlkDungeonBossEncounterLikeCpp,
+    BOSS_ID_MARWYN_LIKE_CPP, NPC_ANUBARAK_AZJOL_LIKE_CPP, NPC_FALRIC_LIKE_CPP, NPC_INGVAR_LIKE_CPP,
+    NPC_INGVAR_UNDEAD_LIKE_CPP, NPC_KERISTRASZA_LIKE_CPP, NPC_KING_YMIRON_LIKE_CPP,
+    NPC_MALGANIS_LIKE_CPP, NPC_MARWYN_LIKE_CPP, SPELL_KERI_FROZEN_PRISON_LIKE_CPP,
+    WotlkDungeonBossEncounterLikeCpp,
 };
 pub use boss_encounters_early_5man::{
     BOSS_ID_ANOMALUS_LIKE_CPP, BOSS_ID_GORTOK_PALEHOOF_LIKE_CPP, BOSS_ID_HADRONOX_LIKE_CPP,
@@ -324,6 +324,23 @@ pub use boss_encounters_frozen_toc5::{
     NPC_EADRIC_THE_PURE_LIKE_CPP, NPC_GARFROST_LIKE_CPP, NPC_HOR_LICH_KING_ESCAPE_LIKE_CPP,
     NPC_ICK_LIKE_CPP, NPC_KRICK_LIKE_CPP, NPC_THE_BLACK_KNIGHT_LIKE_CPP, NPC_TOC5_JACOB_LIKE_CPP,
     NPC_TOC5_MOKRA_LIKE_CPP, NPC_TYRANNUS_LIKE_CPP, WotlkFrozenToc5BossLikeCpp,
+};
+pub use boss_encounters_icc_extra::{
+    BOSS_ID_BLOOD_PRINCE_COUNCIL_LIKE_CPP, BOSS_ID_BLOOD_QUEEN_LANATHEL_LIKE_CPP,
+    BOSS_ID_FESTERGUT_LIKE_CPP, BOSS_ID_GUNSHIP_LIKE_CPP, BOSS_ID_MALYGOS_LIKE_CPP,
+    BOSS_ID_ONYXIA_LIKE_CPP, BOSS_ID_ROTFACE_LIKE_CPP, BOSS_ID_VALITHRIA_DREAMWALKER_LIKE_CPP,
+    IccExtraBossKindLikeCpp, NPC_BLOOD_QUEEN_LANATHEL_LIKE_CPP, NPC_FESTERGUT_LIKE_CPP,
+    NPC_IGB_MURADIN_LIKE_CPP, NPC_IGB_SAURFANG_LIKE_CPP, NPC_MALYGOS_LIKE_CPP, NPC_ONYXIA_LIKE_CPP,
+    NPC_PRINCE_KELESETH_LIKE_CPP, NPC_PRINCE_TALDARAM_LIKE_CPP, NPC_PRINCE_VALANAR_LIKE_CPP,
+    NPC_ROTFACE_LIKE_CPP, NPC_VALITHRIA_DREAMWALKER_LIKE_CPP, WotlkIccExtraBossLikeCpp,
+};
+pub use boss_encounters_icc_ulduar::{
+    BOSS_ID_DEATHBRINGER_SAURFANG_LIKE_CPP, BOSS_ID_FLAME_LEVIATHAN_LIKE_CPP,
+    BOSS_ID_FREYA_LIKE_CPP, BOSS_ID_LADY_DEATHWHISPER_LIKE_CPP, BOSS_ID_MIMIRON_LIKE_CPP,
+    BOSS_ID_PROFESSOR_PUTRICIDE_LIKE_CPP, BOSS_ID_SINDRAGOSA_LIKE_CPP, BOSS_ID_THORIM_LIKE_CPP,
+    NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, NPC_FLAME_LEVIATHAN_LIKE_CPP, NPC_FREYA_LIKE_CPP,
+    NPC_LADY_DEATHWHISPER_LIKE_CPP, NPC_MIMIRON_LIKE_CPP, NPC_PROFESSOR_PUTRICIDE_LIKE_CPP,
+    NPC_SINDRAGOSA_LIKE_CPP, NPC_THORIM_LIKE_CPP, WotlkWingBossEncounterLikeCpp,
 };
 pub use boss_encounters_late_5man::{
     BOSS_ID_CYANIGOSA_LIKE_CPP, BOSS_ID_DRAKKARI_COLOSSUS_LIKE_CPP,
@@ -349,20 +366,11 @@ pub use boss_encounters_mid_5man::{
     BOSS_ID_PRINCE_TALDARAM_AK_LIKE_CPP, BOSS_ID_SALRAMM_LIKE_CPP, BOSS_ID_THARON_JA_LIKE_CPP,
     BOSS_ID_TROLLGORE_LIKE_CPP, BOSS_ID_UROM_LIKE_CPP, BOSS_ID_VAROS_LIKE_CPP,
     Mid5ManBossKindLikeCpp, NPC_AMANITAR_LIKE_CPP, NPC_CHRONO_LORD_EPOCH_LIKE_CPP,
-    NPC_DRAKOS_LIKE_CPP, NPC_ELDER_NADOX_LIKE_CPP, NPC_EREGOS_LIKE_CPP,
-    NPC_HERALD_VOLAZJ_LIKE_CPP, NPC_INFINITE_CORRUPTOR_LIKE_CPP, NPC_JEDOGA_SHADOWSEEKER_LIKE_CPP,
-    NPC_KING_DRED_LIKE_CPP, NPC_MEATHOOK_LIKE_CPP, NPC_NOVOS_LIKE_CPP,
-    NPC_PRINCE_TALDARAM_AK_LIKE_CPP, NPC_SALRAMM_LIKE_CPP, NPC_THARON_JA_LIKE_CPP,
-    NPC_TROLLGORE_LIKE_CPP, NPC_UROM_LIKE_CPP, NPC_VAROS_LIKE_CPP, WotlkMid5ManBossLikeCpp,
-};
-pub use boss_encounters_icc_extra::{
-    BOSS_ID_BLOOD_PRINCE_COUNCIL_LIKE_CPP, BOSS_ID_BLOOD_QUEEN_LANATHEL_LIKE_CPP,
-    BOSS_ID_FESTERGUT_LIKE_CPP, BOSS_ID_GUNSHIP_LIKE_CPP, BOSS_ID_MALYGOS_LIKE_CPP,
-    BOSS_ID_ONYXIA_LIKE_CPP, BOSS_ID_ROTFACE_LIKE_CPP, BOSS_ID_VALITHRIA_DREAMWALKER_LIKE_CPP,
-    IccExtraBossKindLikeCpp, NPC_BLOOD_QUEEN_LANATHEL_LIKE_CPP, NPC_FESTERGUT_LIKE_CPP,
-    NPC_IGB_MURADIN_LIKE_CPP, NPC_IGB_SAURFANG_LIKE_CPP, NPC_MALYGOS_LIKE_CPP, NPC_ONYXIA_LIKE_CPP,
-    NPC_PRINCE_KELESETH_LIKE_CPP, NPC_PRINCE_TALDARAM_LIKE_CPP, NPC_PRINCE_VALANAR_LIKE_CPP,
-    NPC_ROTFACE_LIKE_CPP, NPC_VALITHRIA_DREAMWALKER_LIKE_CPP, WotlkIccExtraBossLikeCpp,
+    NPC_DRAKOS_LIKE_CPP, NPC_ELDER_NADOX_LIKE_CPP, NPC_EREGOS_LIKE_CPP, NPC_HERALD_VOLAZJ_LIKE_CPP,
+    NPC_INFINITE_CORRUPTOR_LIKE_CPP, NPC_JEDOGA_SHADOWSEEKER_LIKE_CPP, NPC_KING_DRED_LIKE_CPP,
+    NPC_MEATHOOK_LIKE_CPP, NPC_NOVOS_LIKE_CPP, NPC_PRINCE_TALDARAM_AK_LIKE_CPP,
+    NPC_SALRAMM_LIKE_CPP, NPC_THARON_JA_LIKE_CPP, NPC_TROLLGORE_LIKE_CPP, NPC_UROM_LIKE_CPP,
+    NPC_VAROS_LIKE_CPP, WotlkMid5ManBossLikeCpp,
 };
 pub use boss_encounters_naxx_extra::{
     BOSS_ID_ANUBREKHAN_LIKE_CPP, BOSS_ID_FAERLINA_LIKE_CPP, BOSS_ID_GLUTH_LIKE_CPP,
@@ -389,14 +397,6 @@ pub use boss_encounters_naxx_toc::{
     NPC_NORTHREND_BEASTS_ICEHOWL_LIKE_CPP, NPC_SAPPHIRON_LIKE_CPP, NPC_STALAGG_LIKE_CPP,
     NPC_THADDIUS_LIKE_CPP, NPC_TWIN_VALKYR_EYDIS_LIKE_CPP, NPC_TWIN_VALKYR_FJOLA_LIKE_CPP,
     NaxxTocTimer, WotlkNaxxTocBossEncounterLikeCpp,
-};
-pub use boss_encounters_icc_ulduar::{
-    BOSS_ID_DEATHBRINGER_SAURFANG_LIKE_CPP, BOSS_ID_FLAME_LEVIATHAN_LIKE_CPP,
-    BOSS_ID_FREYA_LIKE_CPP, BOSS_ID_LADY_DEATHWHISPER_LIKE_CPP, BOSS_ID_MIMIRON_LIKE_CPP,
-    BOSS_ID_PROFESSOR_PUTRICIDE_LIKE_CPP, BOSS_ID_SINDRAGOSA_LIKE_CPP, BOSS_ID_THORIM_LIKE_CPP,
-    NPC_DEATHBRINGER_SAURFANG_LIKE_CPP, NPC_FLAME_LEVIATHAN_LIKE_CPP, NPC_FREYA_LIKE_CPP,
-    NPC_LADY_DEATHWHISPER_LIKE_CPP, NPC_MIMIRON_LIKE_CPP, NPC_PROFESSOR_PUTRICIDE_LIKE_CPP,
-    NPC_SINDRAGOSA_LIKE_CPP, NPC_THORIM_LIKE_CPP, WotlkWingBossEncounterLikeCpp,
 };
 pub use boss_encounters_ulduar_extra::{
     BOSS_ID_ASSEMBLY_OF_IRON_LIKE_CPP, BOSS_ID_AURIAYA_LIKE_CPP, BOSS_ID_GENERAL_VEZAX_LIKE_CPP,
@@ -433,11 +433,6 @@ pub use dungeon_finding_handlers::{
     DungeonFindingHandlerCxLikeCpp, DungeonFindingHandlerHostLikeCpp,
     register_dungeon_finding_handlers_like_cpp,
 };
-pub use lfg_teleport::{
-    LfgTeleportCatalogsLikeCpp, execute_lfg_teleport_on_host_like_cpp,
-    handle_apply_group_join_with_lfg_teleport_like_cpp,
-    handle_apply_group_removal_with_lfg_teleport_like_cpp, handle_df_teleport_on_host_like_cpp,
-};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use fixtures::InstanceTestFixtureLikeCpp;
 pub use group_handlers::GroupPublicationTailLikeCpp;
@@ -466,14 +461,6 @@ pub use handlers::{
     handle_set_dungeon_difficulty_like_cpp, handle_set_raid_difficulty_like_cpp,
     handle_set_saved_instance_extend_like_cpp, handle_toggle_difficulty_like_cpp,
     register_instance_handlers_like_cpp, reset_represented_instances_like_cpp,
-};
-#[cfg(any(test, feature = "test-fixtures"))]
-pub use instance_session::represented_taxi_usable_mount_displays_like_cpp;
-pub use instance_session::update_changed_player_phase_conditions_like_cpp;
-#[cfg(any(test, feature = "test-fixtures"))]
-pub use instance_session::{
-    AREA_FLAG_ENEMIES_PVP_FLAGGED_LIKE_CPP, set_represented_tavern_resting_like_cpp,
-    update_area_represented_with_rest_update_like_cpp,
 };
 pub use instance_blueprints::{
     INSTANCE_MAP_ICECROWN_CITADEL_LIKE_CPP, INSTANCE_MAP_NAXXRAMAS_LIKE_CPP,
@@ -504,16 +491,15 @@ pub use instance_script::{
     instance_script_award_criteria_on_map_like_cpp,
     instance_script_award_encounter_achievements_on_map_like_cpp, instance_script_clear_like_cpp,
     instance_script_combat_resurrections_like_cpp,
-    instance_script_completed_encounters_mask_like_cpp,
-    instance_script_ensure_registered_like_cpp, instance_script_get_guid_data_like_cpp,
+    instance_script_completed_encounters_mask_like_cpp, instance_script_ensure_registered_like_cpp,
+    instance_script_get_guid_data_like_cpp,
     instance_script_grant_due_combat_resurrections_like_cpp,
     instance_script_initialize_combat_resurrections_like_cpp,
     instance_script_player_timed_criteria_remaining_ms_like_cpp,
     instance_script_register_door_on_map_like_cpp, instance_script_register_like_cpp,
     instance_script_set_boss_state_like_cpp, instance_script_set_boss_state_on_map_like_cpp,
     instance_script_set_data_like_cpp, instance_script_set_guid_data_like_cpp,
-    instance_script_tick_all_timed_criteria_like_cpp,
-    instance_script_trigger_game_event_like_cpp,
+    instance_script_tick_all_timed_criteria_like_cpp, instance_script_trigger_game_event_like_cpp,
     instance_script_triggered_events_like_cpp,
 };
 pub use instance_script_combat_res::{
@@ -523,6 +509,14 @@ pub use instance_script_combat_res::{
 pub use instance_script_persistence::{
     build_instance_script_save_plan_like_cpp, hydrate_instance_scripts_from_port_like_cpp,
     hydrate_instance_scripts_from_rows_like_cpp, persist_instance_script_state_like_cpp,
+};
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use instance_session::represented_taxi_usable_mount_displays_like_cpp;
+pub use instance_session::update_changed_player_phase_conditions_like_cpp;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use instance_session::{
+    AREA_FLAG_ENEMIES_PVP_FLAGGED_LIKE_CPP, set_represented_tavern_resting_like_cpp,
+    update_area_represented_with_rest_update_like_cpp,
 };
 pub use instance_session::{
     AreaTriggerCatalogAccessLikeCpp, AreaTriggerHostLikeCpp,
@@ -554,23 +548,16 @@ pub use instance_session::{
     update_zone_represented_without_rest_update_packet_like_cpp,
     with_owned_player_mut_for_rest_like_cpp,
 };
-pub use map_key::{
-    map_db2_entries_downscaled_from_stores_like_cpp, map_db2_entries_from_stores_like_cpp,
-};
-pub use lfg_reward_delivery::{
-    LfgEncounterCompletionOutcomeLikeCpp, PeriodicQuestResetDeliverySummaryLikeCpp,
-    deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
-    run_periodic_quest_resets_across_maps_like_cpp,
-    try_reward_global_lfg_on_encounter_done_like_cpp,
-};
 pub use lfg_fanout::{
     build_lfg_boot_player_for_recipient_like_cpp, fanout_boot_player_update_from_core_like_cpp,
     fanout_boot_player_update_like_cpp,
 };
 pub use lfg_manager::LfgSocialIgnoreSnapshotLikeCpp;
-pub use lfg_timeouts::{
-    LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,
-    tick_lfg_timeouts_on_manager_like_cpp,
+pub use lfg_reward_delivery::{
+    LfgEncounterCompletionOutcomeLikeCpp, PeriodicQuestResetDeliverySummaryLikeCpp,
+    deliver_lfg_dungeon_rewards_on_map_like_cpp, on_dungeon_encounter_done_on_map_like_cpp,
+    run_periodic_quest_resets_across_maps_like_cpp,
+    try_reward_global_lfg_on_encounter_done_like_cpp,
 };
 pub use lfg_rewards::{
     DAILY_QUEST_RESET_DEFAULT_HOUR_LIKE_CPP, DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP,
@@ -583,8 +570,19 @@ pub use lfg_rewards::{
     next_monthly_reset_timestamp_like_cpp, next_weekly_reset_timestamp_like_cpp,
     persist_due_periodic_quest_resets_like_cpp, reset_player_daily_lfg_and_quests_like_cpp,
     reset_player_monthly_quests_like_cpp, reset_player_weekly_quests_like_cpp,
-    reward_lfg_dungeon_done_on_map_like_cpp,
-    reward_lfg_dungeon_done_with_selected_on_map_like_cpp,
+    reward_lfg_dungeon_done_on_map_like_cpp, reward_lfg_dungeon_done_with_selected_on_map_like_cpp,
+};
+pub use lfg_teleport::{
+    LfgTeleportCatalogsLikeCpp, execute_lfg_teleport_on_host_like_cpp,
+    handle_apply_group_join_with_lfg_teleport_like_cpp,
+    handle_apply_group_removal_with_lfg_teleport_like_cpp, handle_df_teleport_on_host_like_cpp,
+};
+pub use lfg_timeouts::{
+    LfgTimeoutDeliveryLikeCpp, tick_global_lfg_timeouts_like_cpp,
+    tick_lfg_timeouts_on_manager_like_cpp,
+};
+pub use map_key::{
+    map_db2_entries_downscaled_from_stores_like_cpp, map_db2_entries_from_stores_like_cpp,
 };
 pub use outdoor_pvp::{
     HpTowerLikeCpp, NaWyvernRoostLikeCpp, OPVP_HP_BUFF_ZONES_LIKE_CPP,
@@ -605,24 +603,6 @@ pub use outdoor_pvp::{
     OutdoorPvpSilithusStateLikeCpp, OutdoorPvpTerokkarStateLikeCpp,
     OutdoorPvpZangarmarshStateLikeCpp, TfTowerLikeCpp, ZmBeaconLikeCpp,
 };
-pub use bg_match_runtime::{
-    BgMatchEndEventLikeCpp, BgMatchRuntimeSnapshotLikeCpp, BgObjectivesRuntimeLikeCpp,
-    bg_match_begin_wait_join_prep_like_cpp, bg_match_mark_player_offline_like_cpp,
-    bg_match_mark_player_online_like_cpp, bg_runtime_ab_interact_node_like_cpp,
-    bg_runtime_av_boss_killed_like_cpp, bg_runtime_av_interact_node_like_cpp,
-    bg_runtime_destroy_destructible_go_like_cpp, bg_runtime_end_match_like_cpp,
-    bg_runtime_ey_capture_flag_like_cpp, bg_runtime_ey_drop_flag_like_cpp,
-    bg_runtime_ey_pickup_flag_like_cpp, bg_runtime_ey_set_tower_owner_like_cpp,
-    bg_runtime_ioc_interact_node_like_cpp, bg_runtime_match_snapshot_like_cpp,
-    bg_runtime_sota_activate_titan_relic_like_cpp, bg_runtime_sota_capture_graveyard_like_cpp,
-    bg_runtime_sota_destroy_gate_like_cpp, bg_runtime_wsg_capture_flag_like_cpp,
-    bg_runtime_wsg_drop_flag_like_cpp, bg_runtime_wsg_interact_flag_like_cpp,
-    drain_bg_prep_tick_events_like_cpp, drain_bg_tick_world_state_deltas_like_cpp,
-    drop_bg_flags_for_player_from_core_like_cpp, tick_global_bg_matches_like_cpp,
-};
-pub use bg_match_tracker::{
-    BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BG_SOUND_HORDE_WINS_LIKE_CPP, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
-};
 pub use outdoor_pvp_capture_tick::{
     CapturePointBindingLikeCpp, CapturePointRuntimeStateLikeCpp, CapturePointStateLikeCpp,
     CapturePointTargetLikeCpp, GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP,
@@ -639,6 +619,22 @@ pub use outdoor_pvp_runtime::{
     sync_outdoor_pvp_zone_buffs_on_manager_if_dirty_like_cpp,
     sync_player_outdoor_pvp_zone_buff_from_core_like_cpp, tick_global_outdoor_pvp_like_cpp,
     wg_runtime_breach_vault_like_cpp, with_global_outdoor_pvp_mut_like_cpp,
+};
+pub use pvp_handlers::{
+    BG_AFK_IDLE_DURATION_MS_LIKE_CPP, BG_AFK_INACTIVE_DURATION_MS_LIKE_CPP,
+    BG_AFK_REPORT_THRESHOLD_LIKE_CPP, BG_AFK_REPORTER_LIMIT_LIKE_CPP, SPELL_BG_IDLE_LIKE_CPP,
+    SPELL_BG_INACTIVE_LIKE_CPP, clear_bg_afk_debuffs_on_leave_from_core_like_cpp,
+    clear_bg_afk_idle_from_core_like_cpp, is_arena_map_like_cpp,
+    is_battleground_or_arena_map_like_cpp, is_non_arena_battleground_map_like_cpp,
+    reset_bg_afk_reports_for_tests_like_cpp, tick_bg_afk_debuffs_on_manager_lazy_like_cpp,
+    tick_bg_afk_debuffs_on_manager_like_cpp,
+};
+pub use pvp_spawn_runtime::{
+    PvpMapSpawnActionLikeCpp, active_pvp_vehicle_count_like_cpp,
+    apply_pending_pvp_map_spawn_actions_like_cpp, enqueue_pvp_map_spawn_action_like_cpp,
+    register_bg_prep_doors_like_cpp, register_sota_objective_gos_like_cpp,
+    register_wg_titan_relic_go_like_cpp, reset_global_pvp_spawn_runtime_for_tests_like_cpp,
+    spawn_wg_workshop_vehicle_on_manager_like_cpp,
 };
 pub use state::InstanceState;
 pub use wintergrasp::{

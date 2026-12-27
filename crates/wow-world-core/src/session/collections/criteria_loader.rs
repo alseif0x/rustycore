@@ -80,7 +80,9 @@ pub fn load_criteria_tree_catalog_from_data_dir_like_cpp(
     Some(catalog)
 }
 
-fn persist_pet_row_to_stable_row(row: CharacterPetPersistRowLikeCpp) -> CharacterPetStableRowLikeCpp {
+fn persist_pet_row_to_stable_row(
+    row: CharacterPetPersistRowLikeCpp,
+) -> CharacterPetStableRowLikeCpp {
     CharacterPetStableRowLikeCpp {
         pet_number: row.pet_number,
         creature_id: row.entry,
@@ -119,7 +121,10 @@ pub async fn hydrate_session_pet_stable_from_directory_like_cpp(
                 .map(|pet| pet.pet_number)
         })
         .unwrap_or(0);
-    let rows = match port.load_owner_pets_like_cpp(player_guid.counter() as u64).await {
+    let rows = match port
+        .load_owner_pets_like_cpp(player_guid.counter() as u64)
+        .await
+    {
         Ok(rows) => rows,
         Err(error) => {
             warn!(player = %player_guid, %error, "Failed to hydrate player PetStable from DB");
@@ -140,7 +145,10 @@ pub fn collect_account_criteria_ids_from_db2_like_cpp(
     let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
     for node in trees.entries() {
         if node.parent != 0 {
-            children_by_parent.entry(node.parent).or_default().push(node.id);
+            children_by_parent
+                .entry(node.parent)
+                .or_default()
+                .push(node.id);
         }
     }
     let mut visited = HashSet::new();
@@ -289,11 +297,19 @@ mod tests {
 
     #[test]
     fn load_criteria_tree_catalog_handles_missing_dir_and_real_343_fixture() {
-        assert!(load_criteria_tree_catalog_from_data_dir_like_cpp("/nonexistent/path", "enUS").is_none());
+        assert!(
+            load_criteria_tree_catalog_from_data_dir_like_cpp("/nonexistent/path", "enUS")
+                .is_none()
+        );
 
         let data_dir = "/home/server/woltk-server-core/Data";
         let locale = "esES";
-        if Path::new(data_dir).join("dbc").join(locale).join("Achievement.db2").exists() {
+        if Path::new(data_dir)
+            .join("dbc")
+            .join(locale)
+            .join("Achievement.db2")
+            .exists()
+        {
             let cat = load_criteria_tree_catalog_from_data_dir_like_cpp(data_dir, locale)
                 .expect("should load real 3.4.3 CriteriaTreeCatalog");
             assert!(cat.criteria_count() > 500);
@@ -304,9 +320,7 @@ mod tests {
     #[tokio::test]
     async fn account_criteria_evaluation_emits_account_packets_and_persists_atomically() {
         use std::sync::Mutex;
-        use wow_data::progression_rewards::{
-            AchievementEntry, CriteriaEntry, CriteriaTreeEntry,
-        };
+        use wow_data::progression_rewards::{AchievementEntry, CriteriaEntry, CriteriaTreeEntry};
         use wow_packet::ServerPacket;
         use wow_persistence::PersistenceFutureLikeCpp;
 
@@ -367,8 +381,11 @@ mod tests {
         let account_ids = collect_account_criteria_ids_from_db2_like_cpp(&ach_store, &tree_store);
         assert!(account_ids.contains(&7000));
 
-        let catalog =
-            CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(&ach_store, &crit_store, &tree_store);
+        let catalog = CriteriaTreeCatalogLikeCpp::from_db2_stores_like_cpp(
+            &ach_store,
+            &crit_store,
+            &tree_store,
+        );
         let mut player = Player::new(Some(1), false);
         let account_guid = ObjectGuid::create_player(1, 100);
 
@@ -390,7 +407,8 @@ mod tests {
         assert_eq!(out.account_criteria_packets.len(), 1);
         assert!(!out.account_criteria_packets[0].to_bytes().is_empty());
 
-        let all_pkt = build_all_account_criteria_packet_like_cpp(&player, account_guid, &account_ids, 0);
+        let all_pkt =
+            build_all_account_criteria_packet_like_cpp(&player, account_guid, &account_ids, 0);
         assert_eq!(all_pkt.progress.len(), 1);
         assert_eq!(all_pkt.progress[0].id, 7000);
         assert_eq!(all_pkt.progress[0].quantity, 80);
@@ -405,8 +423,10 @@ mod tests {
             fn load_character_achievements_like_cpp(
                 &self,
                 _: u64,
-            ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterAchievementPersistRowLikeCpp>, String>>
-            {
+            ) -> PersistenceFutureLikeCpp<
+                '_,
+                Result<Vec<CharacterAchievementPersistRowLikeCpp>, String>,
+            > {
                 Box::pin(async { Ok(Vec::new()) })
             }
             fn load_character_criteria_progress_like_cpp(
@@ -439,7 +459,8 @@ mod tests {
             }
         }
         let port = RecordingAchPort(Mutex::new((Vec::new(), Vec::new())));
-        let persist_outcome = persist_player_achievements_and_criteria_like_cpp(42, &player, &port).await;
+        let persist_outcome =
+            persist_player_achievements_and_criteria_like_cpp(42, &player, &port).await;
         assert_eq!(
             persist_outcome,
             AchievementCriteriaPersistenceOutcomeLikeCpp::Committed

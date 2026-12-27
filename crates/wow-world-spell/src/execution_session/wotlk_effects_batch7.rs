@@ -246,7 +246,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     item_entry,
                 },
             );
-            debug!(spell_id, item_entry, "SPELL_EFFECT_SUMMON_CHANGE_ITEM queued");
+            debug!(
+                spell_id,
+                item_entry, "SPELL_EFFECT_SUMMON_CHANGE_ITEM queued"
+            );
         }
         effect_types::SPELL_EFFECT_TRANS_DOOR => {
             let gameobject_entry = u32::try_from(misc_value_1).unwrap_or(0);
@@ -274,7 +277,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     package_id,
                 },
             );
-            debug!(spell_id, package_id, "SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE queued");
+            debug!(
+                spell_id,
+                package_id, "SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE queued"
+            );
         }
         effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT => {
             let scene_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -285,7 +291,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                 player_guid,
                 SpellBatch7SignalLikeCpp::CreateSceneObject { spell_id, scene_id },
             );
-            debug!(spell_id, scene_id, "SPELL_EFFECT_CREATE_SCENE_OBJECT queued");
+            debug!(
+                spell_id,
+                scene_id, "SPELL_EFFECT_CREATE_SCENE_OBJECT queued"
+            );
         }
         effect_types::SPELL_EFFECT_PLAY_SCENE => {
             let scene_id = u32::try_from(misc_value_1).unwrap_or(0);
@@ -319,7 +328,12 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     private_owner,
                 },
             );
-            debug!(spell_id, conversation_id, ?private_owner, "Conversation spell effect queued");
+            debug!(
+                spell_id,
+                conversation_id,
+                ?private_owner,
+                "Conversation spell effect queued"
+            );
         }
         effect_types::SPELL_EFFECT_JUMP_CHARGE => {
             if target_guid.is_empty() || target_guid == player_guid {
@@ -350,7 +364,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     private_owner: player_guid,
                 },
             );
-            debug!(spell_id, scene_id, "SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT queued");
+            debug!(
+                spell_id,
+                scene_id, "SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT queued"
+            );
         }
         effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG => {
             // C++ `Spell::EffectCreateTraitTreeConfig` (`SpellEffects.cpp:5905-5928`):
@@ -367,7 +384,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     target_guid,
                 },
             );
-            debug!(spell_id, trait_tree_id, "SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG queued");
+            debug!(
+                spell_id,
+                trait_tree_id, "SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG queued"
+            );
         }
         effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG => {
             // C++ `Spell::EffectChangeActiveCombatTraitConfig` (`SpellEffects.cpp:5930-5944`):
@@ -383,7 +403,10 @@ pub(super) fn dispatch_batch7_effect_like_cpp(
                     damage_arg: base_points,
                 },
             );
-            debug!(spell_id, base_points, "SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG queued");
+            debug!(
+                spell_id,
+                base_points, "SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG queued"
+            );
         }
         _ => {}
     }
@@ -413,18 +436,98 @@ mod tests {
 
         let player = ObjectGuid::create_player(1, 62_001);
         let target = ObjectGuid::create_player(1, 62_002);
-        dispatch_batch7_effect_like_cpp(1, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 0, 0, player, player);
-        dispatch_batch7_effect_like_cpp(2, effect_types::SPELL_EFFECT_JUMP_CHARGE, 0, 0, 0, player, player);
+        dispatch_batch7_effect_like_cpp(
+            1,
+            effect_types::SPELL_EFFECT_TRANS_DOOR,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            2,
+            effect_types::SPELL_EFFECT_JUMP_CHARGE,
+            0,
+            0,
+            0,
+            player,
+            player,
+        );
         assert!(take_spell_batch7_signals_like_cpp(player).is_empty());
 
-        dispatch_batch7_effect_like_cpp(10, effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM, 0, 999, 5507, player, player);
-        dispatch_batch7_effect_like_cpp(11, effect_types::SPELL_EFFECT_TRANS_DOOR, 0, 180_000, 0, player, player);
-        dispatch_batch7_effect_like_cpp(12, effect_types::SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE, 0, 900, 0, player, player);
-        dispatch_batch7_effect_like_cpp(13, effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT, 0, 901, 0, player, player);
-        dispatch_batch7_effect_like_cpp(14, effect_types::SPELL_EFFECT_PLAY_SCENE, 0, 902, 0, player, player);
-        dispatch_batch7_effect_like_cpp(15, effect_types::SPELL_EFFECT_CREATE_CONVERSATION, 0, 300, 0, target, player);
-        dispatch_batch7_effect_like_cpp(16, effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION, 0, 301, 0, target, player);
-        dispatch_batch7_effect_like_cpp(17, effect_types::SPELL_EFFECT_JUMP_CHARGE, 42, 0, 0, target, player);
+        dispatch_batch7_effect_like_cpp(
+            10,
+            effect_types::SPELL_EFFECT_SUMMON_CHANGE_ITEM,
+            0,
+            999,
+            5507,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            11,
+            effect_types::SPELL_EFFECT_TRANS_DOOR,
+            0,
+            180_000,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            12,
+            effect_types::SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE,
+            0,
+            900,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            13,
+            effect_types::SPELL_EFFECT_CREATE_SCENE_OBJECT,
+            0,
+            901,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            14,
+            effect_types::SPELL_EFFECT_PLAY_SCENE,
+            0,
+            902,
+            0,
+            player,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            15,
+            effect_types::SPELL_EFFECT_CREATE_CONVERSATION,
+            0,
+            300,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            16,
+            effect_types::SPELL_EFFECT_CREATE_PRIVATE_CONVERSATION,
+            0,
+            301,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            17,
+            effect_types::SPELL_EFFECT_JUMP_CHARGE,
+            42,
+            0,
+            0,
+            target,
+            player,
+        );
 
         let drained = take_spell_batch7_signals_like_cpp(player);
         assert_eq!(drained.len(), 8);
@@ -462,15 +565,71 @@ mod tests {
 
         // Wave P2.65 final 3 active non-scripted C++ `SpellEffectHandlers` entries.
         let creature = ObjectGuid::create_creature_like_cpp(1, 0, 100, 1);
-        dispatch_batch7_effect_like_cpp(18, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 0, 0, target, player);
-        dispatch_batch7_effect_like_cpp(19, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 0, 0, target, player);
-        dispatch_batch7_effect_like_cpp(20, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, 0, creature, player);
-        dispatch_batch7_effect_like_cpp(21, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 5, 0, 0, creature, player);
+        dispatch_batch7_effect_like_cpp(
+            18,
+            effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT,
+            0,
+            0,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            19,
+            effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG,
+            0,
+            0,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            20,
+            effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG,
+            0,
+            77,
+            0,
+            creature,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            21,
+            effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG,
+            5,
+            0,
+            0,
+            creature,
+            player,
+        );
         assert!(take_spell_batch7_signals_like_cpp(player).is_empty());
 
-        dispatch_batch7_effect_like_cpp(22, effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT, 0, 903, 0, target, player);
-        dispatch_batch7_effect_like_cpp(23, effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG, 0, 77, 0, target, player);
-        dispatch_batch7_effect_like_cpp(24, effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG, 12, 0, 0, target, player);
+        dispatch_batch7_effect_like_cpp(
+            22,
+            effect_types::SPELL_EFFECT_CREATE_PERSONAL_SCENE_OBJECT,
+            0,
+            903,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            23,
+            effect_types::SPELL_EFFECT_CREATE_TRAIT_TREE_CONFIG,
+            0,
+            77,
+            0,
+            target,
+            player,
+        );
+        dispatch_batch7_effect_like_cpp(
+            24,
+            effect_types::SPELL_EFFECT_CHANGE_ACTIVE_COMBAT_TRAIT_CONFIG,
+            12,
+            0,
+            0,
+            target,
+            player,
+        );
 
         // Unified Batch 5–7 deferred signal consumer plan.
         use super::super::wotlk_effects_batch5::push_spell_batch5_signal_like_cpp;
@@ -489,8 +648,14 @@ mod tests {
                 include_zone_auras: true,
             },
         );
-        push_spell_batch5_signal_like_cpp(player, SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 50 });
-        push_spell_batch5_signal_like_cpp(player, SpellBatch5SignalLikeCpp::EnableBattlePets { spell_id: 3 });
+        push_spell_batch5_signal_like_cpp(
+            player,
+            SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 50 },
+        );
+        push_spell_batch5_signal_like_cpp(
+            player,
+            SpellBatch5SignalLikeCpp::EnableBattlePets { spell_id: 3 },
+        );
         push_spell_batch5_signal_like_cpp(
             player,
             SpellBatch5SignalLikeCpp::SendChatBroadcastText {
@@ -500,10 +665,22 @@ mod tests {
                 spell_id: 4,
             },
         );
-        push_spell_batch6_signal_like_cpp(player, SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 6 });
-        push_spell_batch6_signal_like_cpp(player, SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 6 });
-        push_spell_batch6_signal_like_cpp(player, SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 7 });
-        push_spell_batch6_signal_like_cpp(player, SpellBatch6SignalLikeCpp::CreateHeirloomItem { item_entry: 1234 });
+        push_spell_batch6_signal_like_cpp(
+            player,
+            SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 6 },
+        );
+        push_spell_batch6_signal_like_cpp(
+            player,
+            SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 6 },
+        );
+        push_spell_batch6_signal_like_cpp(
+            player,
+            SpellBatch6SignalLikeCpp::UnlockGuildVaultTab { tab_index: 7 },
+        );
+        push_spell_batch6_signal_like_cpp(
+            player,
+            SpellBatch6SignalLikeCpp::CreateHeirloomItem { item_entry: 1234 },
+        );
 
         let plan = take_and_classify_spell_batch_signals_like_cpp(player);
         assert!(!plan.is_empty());
@@ -537,7 +714,10 @@ mod tests {
 
         push_spell_batch7_signal_like_cpp(
             player,
-            SpellBatch7SignalLikeCpp::PlayScene { spell_id: 99, scene_id: 1 },
+            SpellBatch7SignalLikeCpp::PlayScene {
+                spell_id: 99,
+                scene_id: 1,
+            },
         );
         clear_all_spell_batch_signals_like_cpp(player);
         assert!(take_and_classify_spell_batch_signals_like_cpp(player).is_empty());
@@ -550,7 +730,10 @@ mod tests {
                 include_zone_auras: false,
             },
         );
-        push_spell_batch5_signal_like_cpp(player, SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 25 });
+        push_spell_batch5_signal_like_cpp(
+            player,
+            SpellBatch5SignalLikeCpp::HealBattlePetsPct { pct: 25 },
+        );
         assert!(super::super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player));
         assert!(!super::super::wotlk_effects_batch5::take_pending_phase_refresh_like_cpp(player));
         assert_eq!(

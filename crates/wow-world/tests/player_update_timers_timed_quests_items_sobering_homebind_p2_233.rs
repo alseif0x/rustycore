@@ -24,9 +24,7 @@
 use std::sync::{Arc, Mutex};
 
 use wow_constants::item::{InventoryType, ItemBondingType, ItemFlags, ItemUpdateState};
-use wow_constants::quest::{
-    QUEST_STATUS_FAILED_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-};
+use wow_constants::quest::{QUEST_STATUS_FAILED_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP};
 use wow_constants::{DeathState, ServerOpcodes};
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::item::stats::ItemSparseTemplateEntry;
@@ -35,7 +33,9 @@ use wow_data::quest::{
     QUEST_REWARD_DISPLAY_SPELL_COUNT, QUEST_REWARD_ITEM_COUNT, QUEST_REWARD_REPUTATIONS_COUNT,
     QuestStore, QuestTemplate,
 };
-use wow_data::{GraveyardStore, ItemRecord, ItemStatsStore, ItemStore, MapEntry, MapStore, SpellStore};
+use wow_data::{
+    GraveyardStore, ItemRecord, ItemStatsStore, ItemStore, MapEntry, MapStore, SpellStore,
+};
 use wow_entities::{
     BOP_TRADEABLE_DURATION_SECS, INVENTORY_SLOT_ITEM_START, Item, Player, PlayerInventoryItem,
 };
@@ -420,26 +420,39 @@ fn make_in_world_session(
         item_record(TRADEABLE_ITEM_ENTRY),
     ]);
     let item_stats = ItemStatsStore::from_sparse_templates([
-        (QUEST_BONDED_ITEM_ENTRY, item_sparse(ItemBondingType::Quest, 0)),
+        (
+            QUEST_BONDED_ITEM_ENTRY,
+            item_sparse(ItemBondingType::Quest, 0),
+        ),
         (SHORT_DUR_ITEM_ENTRY, item_sparse(ItemBondingType::None, 0)),
         (LONG_DUR_ITEM_ENTRY, item_sparse(ItemBondingType::None, 0)),
         (
             REAL_DUR_EXPIRED_ENTRY,
-            item_sparse(ItemBondingType::None, ItemFlags::REAL_DURATION.bits() as u32),
+            item_sparse(
+                ItemBondingType::None,
+                ItemFlags::REAL_DURATION.bits() as u32,
+            ),
         ),
         (
             REAL_DUR_SURVIVE_ENTRY,
-            item_sparse(ItemBondingType::None, ItemFlags::REAL_DURATION.bits() as u32),
+            item_sparse(
+                ItemBondingType::None,
+                ItemFlags::REAL_DURATION.bits() as u32,
+            ),
         ),
-        (TRADEABLE_ITEM_ENTRY, item_sparse(ItemBondingType::OnAcquire, 0)),
+        (
+            TRADEABLE_ITEM_ENTRY,
+            item_sparse(ItemBondingType::OnAcquire, 0),
+        ),
     ]);
     session.set_item_store(Arc::new(item_store));
     session.set_item_stats_store(Arc::new(item_stats));
 
     let mut quest_store = QuestStore::new();
-    quest_store
-        .quests
-        .insert(QUEST_EXPIRED_ID, timed_quest(QUEST_EXPIRED_ID, QUEST_BONDED_ITEM_ENTRY));
+    quest_store.quests.insert(
+        QUEST_EXPIRED_ID,
+        timed_quest(QUEST_EXPIRED_ID, QUEST_BONDED_ITEM_ENTRY),
+    );
     quest_store
         .quests
         .insert(QUEST_ACTIVE_ID, timed_quest(QUEST_ACTIVE_ID, 0));
@@ -460,26 +473,34 @@ async fn timed_quests_sobering_homebind_and_expired_mute_run_e2e_like_cpp() {
     let (mut session, player_guid, rx) = make_in_world_session(account_id, 233_101);
     let quest_item_guid = ObjectGuid::create_item(1, 233_501);
 
-    let _ = session.core_mut().mutate_canonical_player_like_cpp(|player| {
-        let quests = &mut player.gameplay_state_mut().quests;
-        quests.set_status_authority_complete_like_cpp(true);
-        quests.set_status_like_cpp(QUEST_EXPIRED_ID, QUEST_STATUS_INCOMPLETE_LIKE_CPP, false);
-        quests.status_mut_like_cpp(QUEST_EXPIRED_ID).unwrap().end_time_secs = 1_000;
-        quests.set_status_like_cpp(QUEST_ACTIVE_ID, QUEST_STATUS_INCOMPLETE_LIKE_CPP, false);
-        quests.status_mut_like_cpp(QUEST_ACTIVE_ID).unwrap().end_time_secs = 2_000;
+    let _ = session
+        .core_mut()
+        .mutate_canonical_player_like_cpp(|player| {
+            let quests = &mut player.gameplay_state_mut().quests;
+            quests.set_status_authority_complete_like_cpp(true);
+            quests.set_status_like_cpp(QUEST_EXPIRED_ID, QUEST_STATUS_INCOMPLETE_LIKE_CPP, false);
+            quests
+                .status_mut_like_cpp(QUEST_EXPIRED_ID)
+                .unwrap()
+                .end_time_secs = 1_000;
+            quests.set_status_like_cpp(QUEST_ACTIVE_ID, QUEST_STATUS_INCOMPLETE_LIKE_CPP, false);
+            quests
+                .status_mut_like_cpp(QUEST_ACTIVE_ID)
+                .unwrap()
+                .end_time_secs = 2_000;
 
-        let item = mk_item(
-            quest_item_guid,
-            player_guid,
-            QUEST_BONDED_ITEM_ENTRY,
-            INVENTORY_SLOT_ITEM_START,
-            0,
-        );
-        store_backpack_item(player, INVENTORY_SLOT_ITEM_START, item);
+            let item = mk_item(
+                quest_item_guid,
+                player_guid,
+                QUEST_BONDED_ITEM_ENTRY,
+                INVENTORY_SLOT_ITEM_START,
+                0,
+            );
+            store_backpack_item(player, INVENTORY_SLOT_ITEM_START, item);
 
-        let _ = player.set_drunk_value_like_cpp(60, 0, false);
-        player.gameplay_state_mut().instance_invalid_like_cpp = true;
-    });
+            let _ = player.set_drunk_value_like_cpp(60, 0, false);
+            player.gameplay_state_mut().instance_invalid_like_cpp = true;
+        });
     session.core_mut().account_state.mute_time_like_cpp = 900;
     set_live_account_mute_time_like_cpp(account_id, 900);
 
@@ -589,39 +610,41 @@ fn online_item_duration_soulbound_trade_and_offline_real_duration_match_cpp() {
         .lifecycle_mut()
         .set_total_played_time_like_cpp(100 + BOP_TRADEABLE_DURATION_SECS + 10);
 
-    let _ = session.core_mut().mutate_canonical_player_like_cpp(|player| {
-        let short_item = mk_item(
-            short_guid,
-            player_guid,
-            SHORT_DUR_ITEM_ENTRY,
-            INVENTORY_SLOT_ITEM_START,
-            2,
-        );
-        let long_item = mk_item(
-            long_guid,
-            player_guid,
-            LONG_DUR_ITEM_ENTRY,
-            INVENTORY_SLOT_ITEM_START + 1,
-            100,
-        );
-        let mut trade_item = mk_item(
-            trade_guid,
-            player_guid,
-            TRADEABLE_ITEM_ENTRY,
-            INVENTORY_SLOT_ITEM_START + 2,
-            0,
-        );
-        trade_item.set_create_played_time(100);
-        trade_item.set_soulbound_tradeable([player_guid, looter_guid]);
+    let _ = session
+        .core_mut()
+        .mutate_canonical_player_like_cpp(|player| {
+            let short_item = mk_item(
+                short_guid,
+                player_guid,
+                SHORT_DUR_ITEM_ENTRY,
+                INVENTORY_SLOT_ITEM_START,
+                2,
+            );
+            let long_item = mk_item(
+                long_guid,
+                player_guid,
+                LONG_DUR_ITEM_ENTRY,
+                INVENTORY_SLOT_ITEM_START + 1,
+                100,
+            );
+            let mut trade_item = mk_item(
+                trade_guid,
+                player_guid,
+                TRADEABLE_ITEM_ENTRY,
+                INVENTORY_SLOT_ITEM_START + 2,
+                0,
+            );
+            trade_item.set_create_played_time(100);
+            trade_item.set_soulbound_tradeable([player_guid, looter_guid]);
 
-        let _ = player.add_item_durations(&short_item);
-        let _ = player.add_item_durations(&long_item);
-        player.add_tradeable_item(&trade_item);
+            let _ = player.add_item_durations(&short_item);
+            let _ = player.add_item_durations(&long_item);
+            player.add_tradeable_item(&trade_item);
 
-        store_backpack_item(player, INVENTORY_SLOT_ITEM_START, short_item);
-        store_backpack_item(player, INVENTORY_SLOT_ITEM_START + 1, long_item);
-        store_backpack_item(player, INVENTORY_SLOT_ITEM_START + 2, trade_item);
-    });
+            store_backpack_item(player, INVENTORY_SLOT_ITEM_START, short_item);
+            store_backpack_item(player, INVENTORY_SLOT_ITEM_START + 1, long_item);
+            store_backpack_item(player, INVENTORY_SLOT_ITEM_START + 2, trade_item);
+        });
 
     // Online tick: 2_500ms -> 2s elapsed, 500ms remainder preserved.
     let tick_out = tick_player_item_durations_and_soulbound_trade_like_cpp(&mut session, 2_500);
@@ -657,32 +680,34 @@ fn online_item_duration_soulbound_trade_and_offline_real_duration_match_cpp() {
     assert_eq!(accum_rem, 500, "sub-second ms remainder must be preserved");
 
     // Offline REAL_DURATION login test: verify logout_time propagation & pruning of expired REAL_DURATION item.
-    let _ = session.core_mut().mutate_canonical_player_like_cpp(|player| {
-        let _ = player.apply_offline_xp_rest_bonus_like_cpp(1_000, 1_500, 1.0, false, false);
-        assert_eq!(
-            player.gameplay_state().login_logout_time_secs_like_cpp,
-            1_000
-        );
+    let _ = session
+        .core_mut()
+        .mutate_canonical_player_like_cpp(|player| {
+            let _ = player.apply_offline_xp_rest_bonus_like_cpp(1_000, 1_500, 1.0, false, false);
+            assert_eq!(
+                player.gameplay_state().login_logout_time_secs_like_cpp,
+                1_000
+            );
 
-        for (slot, guid, entry, dur) in [
-            (
-                INVENTORY_SLOT_ITEM_START + 3,
-                real_exp_guid,
-                REAL_DUR_EXPIRED_ENTRY,
-                300_u32,
-            ),
-            (
-                INVENTORY_SLOT_ITEM_START + 4,
-                real_surv_guid,
-                REAL_DUR_SURVIVE_ENTRY,
-                900_u32,
-            ),
-        ] {
-            let item = mk_item(guid, player_guid, entry, slot, dur);
-            let _ = player.add_item_durations(&item);
-            store_backpack_item(player, slot, item);
-        }
-    });
+            for (slot, guid, entry, dur) in [
+                (
+                    INVENTORY_SLOT_ITEM_START + 3,
+                    real_exp_guid,
+                    REAL_DUR_EXPIRED_ENTRY,
+                    300_u32,
+                ),
+                (
+                    INVENTORY_SLOT_ITEM_START + 4,
+                    real_surv_guid,
+                    REAL_DUR_SURVIVE_ENTRY,
+                    900_u32,
+                ),
+            ] {
+                let item = mk_item(guid, player_guid, entry, slot, dur);
+                let _ = player.add_item_durations(&item);
+                store_backpack_item(player, slot, item);
+            }
+        });
 
     let mut visible_items = [(0i32, 0u16, 0u16); 19];
     let mut inv_slots = [ObjectGuid::EMPTY; 141];
@@ -734,7 +759,11 @@ fn online_item_duration_soulbound_trade_and_offline_real_duration_match_cpp() {
     );
     assert_eq!(item_creates.len(), 1);
     assert_eq!(item_creates[0].item_guid, real_surv_guid);
-    assert!(loaded_time_updates.iter().all(|u| u.item_guid != real_exp_guid));
+    assert!(
+        loaded_time_updates
+            .iter()
+            .all(|u| u.item_guid != real_exp_guid)
+    );
     assert!(
         loaded_time_updates
             .iter()

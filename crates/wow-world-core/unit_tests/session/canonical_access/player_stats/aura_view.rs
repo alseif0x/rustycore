@@ -274,7 +274,10 @@ fn kill_xp_multiplier_stacks_multiplicatively_and_dedups_same_effect_group() {
     let mut player = wow_entities::Player::new(Some(1), false);
     player.set_player_aura_authority_complete_like_cpp(true);
     // Empty aura list returns 1.0 without requiring spell catalogs.
-    assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, None), Some(1.0));
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_multiplier(&player, None),
+        Some(1.0)
+    );
 
     let mut spells = keyed_spell_store(&[201, 202, 203]);
     for (slot, spell_id, amount) in [(1, 201, 10), (2, 202, 20), (3, 203, 10)] {
@@ -315,7 +318,10 @@ fn kill_xp_multiplier_stacks_multiplicatively_and_dedups_same_effect_group() {
     assert!((mult - 1.32_f32).abs() < 1e-5, "unexpected mult {mult}");
     assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, None), None);
     player.set_player_aura_authority_complete_like_cpp(false);
-    assert_eq!(PlayerStatAuraView::kill_xp_multiplier(&player, Some(catalogs)), None);
+    assert_eq!(
+        PlayerStatAuraView::kill_xp_multiplier(&player, Some(catalogs)),
+        None
+    );
 }
 
 #[test]
@@ -361,10 +367,20 @@ fn kill_xp_creature_type_multiplier_matches_exact_misc_value_like_cpp() {
     let catalogs = rank_group_catalogs(&spells, &races, &groups, &chains, &stack_rules);
 
     // Beast stacks 1.15 * 1.20 = 1.38; Undead is 1.50; Dragonkin is unaffected (1.0, exact match, not bitmask).
-    let beast = PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), BEAST).unwrap();
-    assert!((beast - 1.38_f32).abs() < 1e-5, "unexpected beast mult {beast}");
-    let undead = PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), UNDEAD).unwrap();
-    assert!((undead - 1.50_f32).abs() < 1e-5, "unexpected undead mult {undead}");
+    let beast =
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), BEAST)
+            .unwrap();
+    assert!(
+        (beast - 1.38_f32).abs() < 1e-5,
+        "unexpected beast mult {beast}"
+    );
+    let undead =
+        PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), UNDEAD)
+            .unwrap();
+    assert!(
+        (undead - 1.50_f32).abs() < 1e-5,
+        "unexpected undead mult {undead}"
+    );
     assert_eq!(
         PlayerStatAuraView::kill_xp_creature_type_multiplier(&player, Some(catalogs), DRAGONKIN),
         Some(1.0)
@@ -459,7 +475,10 @@ fn environmental_damage_multiplier_and_honor_gain_max_positive_match_cpp() {
         PlayerStatAuraView::environmental_damage_taken_multiplier(&player, None),
         Some(1.0)
     );
-    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, None), Some(0));
+    assert_eq!(
+        PlayerStatAuraView::honor_gain_max_positive_pct(&player, None),
+        Some(0)
+    );
 
     let mut spells = keyed_spell_store(&[501, 502, 503, 504, 505, 506]);
     for (slot, spell_id, aura_type, amount) in [
@@ -504,7 +523,10 @@ fn environmental_damage_multiplier_and_honor_gain_max_positive_match_cpp() {
             (GROUP + 1, SpellGroupStackRuleLikeCpp::ExclusiveSameEffect),
         ]),
         same_effect_stack_by_group_id: BTreeMap::from([
-            (GROUP, BTreeSet::from([SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN])),
+            (
+                GROUP,
+                BTreeSet::from([SPELL_AURA_MOD_ENVIRONMENTAL_DAMAGE_TAKEN]),
+            ),
             (GROUP + 1, BTreeSet::from([SPELL_AURA_MOD_HONOR_GAIN_PCT])),
         ]),
     };
@@ -518,17 +540,29 @@ fn environmental_damage_multiplier_and_honor_gain_max_positive_match_cpp() {
             .expect("env mult");
     assert!((env_mult - 0.55_f32).abs() < 1e-5, "got {env_mult}");
     // 504 (-50), 505 (+20), 506 (+10): GetMaxPositiveAuraModifier picks 20 without deduping against -50.
-    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)), Some(20));
+    assert_eq!(
+        PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)),
+        Some(20)
+    );
 
     // Missing catalogs and incomplete authority fail closed.
-    assert_eq!(PlayerStatAuraView::environmental_damage_taken_multiplier(&player, None), None);
-    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, None), None);
+    assert_eq!(
+        PlayerStatAuraView::environmental_damage_taken_multiplier(&player, None),
+        None
+    );
+    assert_eq!(
+        PlayerStatAuraView::honor_gain_max_positive_pct(&player, None),
+        None
+    );
     player.set_player_aura_authority_complete_like_cpp(false);
     assert_eq!(
         PlayerStatAuraView::environmental_damage_taken_multiplier(&player, Some(catalogs)),
         None
     );
-    assert_eq!(PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)), None);
+    assert_eq!(
+        PlayerStatAuraView::honor_gain_max_positive_pct(&player, Some(catalogs)),
+        None
+    );
 }
 
 #[test]
@@ -778,7 +812,10 @@ fn effective_combat_ratings_match_cpp_update_rating() {
     };
 
     let make_spell = |spell_id: i32, aura_type: i32, misc1: i32, misc2: i32, bp: i32| {
-        let mut info = keyed_spell_store(&[spell_id]).get(spell_id).unwrap().clone();
+        let mut info = keyed_spell_store(&[spell_id])
+            .get(spell_id)
+            .unwrap()
+            .clone();
         info.effects = vec![wow_data::SpellEffectInfo {
             effect_index: 0,
             effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
@@ -794,7 +831,10 @@ fn effective_combat_ratings_match_cpp_update_rating() {
     // CR 5 (Hit Melee) & CR 8 (Crit Melee) & CR 24 (Armor Penetration) & CR 2 (Dodge).
     let mut spells = SpellStore::new();
     // +100 flat to Hit Melee (bit 5) and Crit Melee (bit 8).
-    spells.insert(601, make_spell(601, SPELL_AURA_MOD_RATING, (1 << 5) | (1 << 8), 0, 100));
+    spells.insert(
+        601,
+        make_spell(601, SPELL_AURA_MOD_RATING, (1 << 5) | (1 << 8), 0, 100),
+    );
     // -200 flat to Dodge (bit 2) -> clamps to 0.
     spells.insert(602, make_spell(602, SPELL_AURA_MOD_RATING, 1 << 2, 0, -200));
     // 50% of max(base[5], base[8]) added to Armor Penetration (bit 24).
@@ -809,8 +849,14 @@ fn effective_combat_ratings_match_cpp_update_rating() {
         ),
     );
     // +10% then +20% sequential pct to Armor Penetration (bit 24) and Hit Melee (bit 5).
-    spells.insert(604, make_spell(604, SPELL_AURA_MOD_RATING_PCT, (1 << 5) | (1 << 24), 0, 10));
-    spells.insert(605, make_spell(605, SPELL_AURA_MOD_RATING_PCT, 1 << 24, 0, 20));
+    spells.insert(
+        604,
+        make_spell(604, SPELL_AURA_MOD_RATING_PCT, (1 << 5) | (1 << 24), 0, 10),
+    );
+    spells.insert(
+        605,
+        make_spell(605, SPELL_AURA_MOD_RATING_PCT, 1 << 24, 0, 20),
+    );
 
     let caster = ObjectGuid::create_player(1, 996);
     let auras = HashMap::from([

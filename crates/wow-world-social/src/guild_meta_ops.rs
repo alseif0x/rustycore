@@ -415,12 +415,11 @@ impl GuildHandlerCxLikeCpp<'_> {
             .core
             .with_owned_player_mut_like_cpp(|player| player.set_money(new_money));
         let map_id = self.hub.shared().core.player_map_id_like_cpp();
-        self.hub
-            .shared()
-            .core
-            .send_packet(&wow_packet::packets::update::UpdateObject::player_money_update(
+        self.hub.shared().core.send_packet(
+            &wow_packet::packets::update::UpdateObject::player_money_update(
                 actor_guid, map_id, new_money, None,
-            ));
+            ),
+        );
 
         let error = match reg.set_emblem(actor_guid, emblem) {
             Ok((_, _)) => GuildEmblemError::Success,

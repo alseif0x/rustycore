@@ -90,9 +90,7 @@ impl WaypointPathStoreLikeCpp {
     }
 
     #[must_use]
-    pub fn paths_arc_like_cpp(
-        &self,
-    ) -> std::sync::Arc<BTreeMap<u32, wow_movement::WaypointPath>> {
+    pub fn paths_arc_like_cpp(&self) -> std::sync::Arc<BTreeMap<u32, wow_movement::WaypointPath>> {
         std::sync::Arc::clone(&self.paths)
     }
 

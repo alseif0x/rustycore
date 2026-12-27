@@ -27,8 +27,7 @@ use wow_packet::WorldPacket;
 use wow_persistence::{
     AchievementCriteriaPersistenceOutcomeLikeCpp, ArenaPetPersistenceOutcomeLikeCpp,
     ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp,
-    BuyGuildPetitionPersistRequestLikeCpp,
-    CharacterAdministrationLoadOutcomeLikeCpp as AdminLoad,
+    BuyGuildPetitionPersistRequestLikeCpp, CharacterAdministrationLoadOutcomeLikeCpp as AdminLoad,
     CharacterAdministrationMutationOutcomeLikeCpp as AdminMut,
     CharacterAdministrationPersistencePortLikeCpp, CharacterCreatePersistenceRequestLikeCpp,
     CharacterCustomizationPersistenceLikeCpp, CharacterCustomizeCandidateLikeCpp,
@@ -98,105 +97,428 @@ impl RecordingGuildPort {
 }
 
 impl GuildPersistencePortLikeCpp for RecordingGuildPort {
-    fn load_all_guilds_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> { Box::pin(async { Ok(LoadedGuildSnapshotLikeCpp::default()) }) }
-    fn create_guild_like_cpp(&self, _: GuildCreatePersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn disband_guild_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn add_member_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn remove_member_like_cpp(&self, _: u64, _: u64, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_member_rank_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_leader_like_cpp(&self, _: u64, _: u64, _: u8, _: u64, _: u8) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_motd_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_info_text_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_member_note_like_cpp(&self, _: u64, _: String, _: bool) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn add_rank_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn delete_rank_like_cpp(&self, _: u64, _: u8, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn shift_rank_orders_like_cpp(&self, _: u64, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_rank_permissions_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_emblem_like_cpp(&self, _: u64, _: i32, _: i32, _: i32, _: i32, _: i32) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn buy_guild_bank_tab_like_cpp(&self, _: u64, _: u8, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_guild_bank_tab_info_like_cpp(&self, _: u64, _: u8, _: String, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_guild_bank_tab_text_like_cpp(&self, _: u64, _: u8, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_guild_bank_money_like_cpp(&self, _: u64, _: u64, _: Option<(u64, u64)>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn upsert_guild_bank_item_like_cpp(&self, _: u64, _: u8, _: u8, _: Option<u64>, _: Option<(u64, [u32; 8])>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn reset_guild_member_withdrawals_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed }) }
-    fn load_all_petitions_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<LoadedPetitionSnapshotLikeCpp, String>> {
+    fn load_all_guilds_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> {
+        Box::pin(async { Ok(LoadedGuildSnapshotLikeCpp::default()) })
+    }
+    fn create_guild_like_cpp(
+        &self,
+        _: GuildCreatePersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn disband_guild_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn add_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn remove_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_member_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_leader_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: u64,
+        _: u8,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_motd_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_info_text_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_member_note_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+        _: bool,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn add_rank_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn delete_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn shift_rank_orders_like_cpp(
+        &self,
+        _: u64,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_rank_permissions_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_emblem_like_cpp(
+        &self,
+        _: u64,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn buy_guild_bank_tab_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_guild_bank_tab_info_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: String,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_guild_bank_tab_text_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_guild_bank_money_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: Option<(u64, u64)>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn upsert_guild_bank_item_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: u8,
+        _: Option<u64>,
+        _: Option<(u64, [u32; 8])>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn reset_guild_member_withdrawals_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn load_all_petitions_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedPetitionSnapshotLikeCpp, String>> {
         let snap = self.state.lock().unwrap().startup_snapshot.clone();
         Box::pin(async move { Ok(snap) })
     }
-    fn buy_guild_petition_like_cpp(&self, request: BuyGuildPetitionPersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn buy_guild_petition_like_cpp(
+        &self,
+        request: BuyGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let out = self.outcome();
-        if out == GuildPersistenceOutcomeLikeCpp::Committed { self.state.lock().unwrap().buys.push(request); }
+        if out == GuildPersistenceOutcomeLikeCpp::Committed {
+            self.state.lock().unwrap().buys.push(request);
+        }
         Box::pin(async move { out })
     }
-    fn delete_petition_by_guid_like_cpp(&self, petition_guid_low: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.state.lock().unwrap().deleted_by_guid.push(petition_guid_low);
+    fn delete_petition_by_guid_like_cpp(
+        &self,
+        petition_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.state
+            .lock()
+            .unwrap()
+            .deleted_by_guid
+            .push(petition_guid_low);
         Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
     }
-    fn delete_petitions_by_owner_like_cpp(&self, owner_guid_low: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.state.lock().unwrap().deleted_by_owner.push(owner_guid_low);
+    fn delete_petitions_by_owner_like_cpp(
+        &self,
+        owner_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.state
+            .lock()
+            .unwrap()
+            .deleted_by_owner
+            .push(owner_guid_low);
         Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
     }
-    fn insert_petition_signature_like_cpp(&self, owner_guid_low: u64, petition_guid_low: u64, signer_guid_low: u64, signer_account_id: u32) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn insert_petition_signature_like_cpp(
+        &self,
+        owner_guid_low: u64,
+        petition_guid_low: u64,
+        signer_guid_low: u64,
+        signer_account_id: u32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let out = self.outcome();
-        if out == GuildPersistenceOutcomeLikeCpp::Committed { self.state.lock().unwrap().signatures.push((owner_guid_low, petition_guid_low, signer_guid_low, signer_account_id)); }
+        if out == GuildPersistenceOutcomeLikeCpp::Committed {
+            self.state.lock().unwrap().signatures.push((
+                owner_guid_low,
+                petition_guid_low,
+                signer_guid_low,
+                signer_account_id,
+            ));
+        }
         Box::pin(async move { out })
     }
-    fn delete_signatures_by_signer_like_cpp(&self, signer_guid_low: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.state.lock().unwrap().deleted_sigs_by_signer.push(signer_guid_low);
+    fn delete_signatures_by_signer_like_cpp(
+        &self,
+        signer_guid_low: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.state
+            .lock()
+            .unwrap()
+            .deleted_sigs_by_signer
+            .push(signer_guid_low);
         Box::pin(async { GuildPersistenceOutcomeLikeCpp::Committed })
     }
-    fn update_petition_name_like_cpp(&self, petition_guid_low: u64, new_name: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn update_petition_name_like_cpp(
+        &self,
+        petition_guid_low: u64,
+        new_name: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let out = self.outcome();
-        if out == GuildPersistenceOutcomeLikeCpp::Committed { self.state.lock().unwrap().renames.push((petition_guid_low, new_name)); }
+        if out == GuildPersistenceOutcomeLikeCpp::Committed {
+            self.state
+                .lock()
+                .unwrap()
+                .renames
+                .push((petition_guid_low, new_name));
+        }
         Box::pin(async move { out })
     }
-    fn turn_in_guild_petition_like_cpp(&self, request: TurnInGuildPetitionPersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn turn_in_guild_petition_like_cpp(
+        &self,
+        request: TurnInGuildPetitionPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let out = self.outcome();
-        if out == GuildPersistenceOutcomeLikeCpp::Committed { self.state.lock().unwrap().turn_ins.push(request); }
+        if out == GuildPersistenceOutcomeLikeCpp::Committed {
+            self.state.lock().unwrap().turn_ins.push(request);
+        }
         Box::pin(async move { out })
     }
-    fn save_guild_emblem_with_money_like_cpp(&self, request: SaveGuildEmblemPersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn save_guild_emblem_with_money_like_cpp(
+        &self,
+        request: SaveGuildEmblemPersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         let out = self.outcome();
-        if out == GuildPersistenceOutcomeLikeCpp::Committed { self.state.lock().unwrap().emblems.push(request); }
+        if out == GuildPersistenceOutcomeLikeCpp::Committed {
+            self.state.lock().unwrap().emblems.push(request);
+        }
         Box::pin(async move { out })
     }
 }
 
 struct NoopGuildAchPort;
 impl GuildAchievementPersistencePortLikeCpp for NoopGuildAchPort {
-    fn load_guild_achievements_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildAchievementPersistRowLikeCpp>, String>> { Box::pin(async { Ok(Vec::new()) }) }
-    fn load_guild_criteria_progress_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>> { Box::pin(async { Ok(Vec::new()) }) }
-    fn save_guild_achievements_and_criteria_like_cpp<'a>(&'a self, _: u64, _: &'a [GuildAchievementPersistRowLikeCpp], _: &'a [GuildCriteriaProgressPersistRowLikeCpp]) -> PersistenceFutureLikeCpp<'a, AchievementCriteriaPersistenceOutcomeLikeCpp> { Box::pin(async { AchievementCriteriaPersistenceOutcomeLikeCpp::Committed }) }
-    fn delete_all_guild_achievements_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, AchievementCriteriaPersistenceOutcomeLikeCpp> { Box::pin(async { AchievementCriteriaPersistenceOutcomeLikeCpp::Committed }) }
+    fn load_guild_achievements_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildAchievementPersistRowLikeCpp>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn load_guild_criteria_progress_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<GuildCriteriaProgressPersistRowLikeCpp>, String>>
+    {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn save_guild_achievements_and_criteria_like_cpp<'a>(
+        &'a self,
+        _: u64,
+        _: &'a [GuildAchievementPersistRowLikeCpp],
+        _: &'a [GuildCriteriaProgressPersistRowLikeCpp],
+    ) -> PersistenceFutureLikeCpp<'a, AchievementCriteriaPersistenceOutcomeLikeCpp> {
+        Box::pin(async { AchievementCriteriaPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn delete_all_guild_achievements_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, AchievementCriteriaPersistenceOutcomeLikeCpp> {
+        Box::pin(async { AchievementCriteriaPersistenceOutcomeLikeCpp::Committed })
+    }
 }
 
 struct NoopArenaPort;
 impl ArenaTeamPersistencePortLikeCpp for NoopArenaPort {
-    fn load_all_arena_teams_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<LoadedArenaSnapshotLikeCpp, String>> { Box::pin(async { Ok(LoadedArenaSnapshotLikeCpp::default()) }) }
-    fn create_arena_team_like_cpp(&self, _: ArenaTeamPersistRowLikeCpp, _: u16) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn delete_arena_team_like_cpp(&self, _: u32) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn add_arena_member_like_cpp(&self, _: u32, _: u64, _: u16) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn remove_arena_member_like_cpp(&self, _: u32, _: u64) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_arena_captain_like_cpp(&self, _: u32, _: u64) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_arena_team_name_like_cpp(&self, _: u32, _: String) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn save_arena_match_stats_like_cpp(&self, _: ArenaTeamPersistRowLikeCpp, _: Vec<ArenaTeamMemberPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
+    fn load_all_arena_teams_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedArenaSnapshotLikeCpp, String>> {
+        Box::pin(async { Ok(LoadedArenaSnapshotLikeCpp::default()) })
+    }
+    fn create_arena_team_like_cpp(
+        &self,
+        _: ArenaTeamPersistRowLikeCpp,
+        _: u16,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn delete_arena_team_like_cpp(
+        &self,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn add_arena_member_like_cpp(
+        &self,
+        _: u32,
+        _: u64,
+        _: u16,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn remove_arena_member_like_cpp(
+        &self,
+        _: u32,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_arena_captain_like_cpp(
+        &self,
+        _: u32,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_arena_team_name_like_cpp(
+        &self,
+        _: u32,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn save_arena_match_stats_like_cpp(
+        &self,
+        _: ArenaTeamPersistRowLikeCpp,
+        _: Vec<ArenaTeamMemberPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
 }
 
 struct OkInventoryPort;
 impl PlayerInventoryPersistencePortLikeCpp for OkInventoryPort {
-    fn persist_inventory_mutation_like_cpp(&self, _: PlayerInventoryPersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> { Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } }) }
+    fn persist_inventory_mutation_like_cpp(
+        &self,
+        _: PlayerInventoryPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, PersistenceOutcomeLikeCpp> {
+        Box::pin(async { PersistenceOutcomeLikeCpp::Applied { rows: 1 } })
+    }
 }
 
 struct OkCharAdminPort;
 impl CharacterAdministrationPersistencePortLikeCpp for OkCharAdminPort {
-    fn find_character_name_like_cpp(&self, _: &str) -> PersistenceFutureLikeCpp<'_, AdminLoad<()>> { Box::pin(async { AdminLoad::NotFound }) }
-    fn load_account_character_count_like_cpp(&self, _: u32) -> PersistenceFutureLikeCpp<'_, AdminLoad<u64>> { Box::pin(async { AdminLoad::Loaded(1) }) }
-    fn create_character_like_cpp(&self, _: CharacterCreatePersistenceRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, AdminMut> { Box::pin(async { AdminMut::Applied }) }
-    fn delete_owned_character_like_cpp(&self, _: u64, _: u32) -> PersistenceFutureLikeCpp<'_, AdminMut> { Box::pin(async { AdminMut::Applied }) }
-    fn load_rename_candidate_like_cpp(&self, _: u64, _: &str) -> PersistenceFutureLikeCpp<'_, AdminLoad<CharacterRenameCandidateLikeCpp>> { Box::pin(async { AdminLoad::NotFound }) }
-    fn commit_rename_like_cpp(&self, _: u64, _: &str, _: u16) -> PersistenceFutureLikeCpp<'_, AdminMut> { Box::pin(async { AdminMut::Applied }) }
-    fn load_customize_candidate_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, AdminLoad<CharacterCustomizeCandidateLikeCpp>> { Box::pin(async { AdminLoad::NotFound }) }
-    fn commit_customize_like_cpp(&self, _: u64, _: &str, _: u16, _: Vec<CharacterCustomizationPersistenceLikeCpp>) -> PersistenceFutureLikeCpp<'_, AdminMut> { Box::pin(async { AdminMut::Applied }) }
+    fn find_character_name_like_cpp(&self, _: &str) -> PersistenceFutureLikeCpp<'_, AdminLoad<()>> {
+        Box::pin(async { AdminLoad::NotFound })
+    }
+    fn load_account_character_count_like_cpp(
+        &self,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, AdminLoad<u64>> {
+        Box::pin(async { AdminLoad::Loaded(1) })
+    }
+    fn create_character_like_cpp(
+        &self,
+        _: CharacterCreatePersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, AdminMut> {
+        Box::pin(async { AdminMut::Applied })
+    }
+    fn delete_owned_character_like_cpp(
+        &self,
+        _: u64,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, AdminMut> {
+        Box::pin(async { AdminMut::Applied })
+    }
+    fn load_rename_candidate_like_cpp(
+        &self,
+        _: u64,
+        _: &str,
+    ) -> PersistenceFutureLikeCpp<'_, AdminLoad<CharacterRenameCandidateLikeCpp>> {
+        Box::pin(async { AdminLoad::NotFound })
+    }
+    fn commit_rename_like_cpp(
+        &self,
+        _: u64,
+        _: &str,
+        _: u16,
+    ) -> PersistenceFutureLikeCpp<'_, AdminMut> {
+        Box::pin(async { AdminMut::Applied })
+    }
+    fn load_customize_candidate_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, AdminLoad<CharacterCustomizeCandidateLikeCpp>> {
+        Box::pin(async { AdminLoad::NotFound })
+    }
+    fn commit_customize_like_cpp(
+        &self,
+        _: u64,
+        _: &str,
+        _: u16,
+        _: Vec<CharacterCustomizationPersistenceLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, AdminMut> {
+        Box::pin(async { AdminMut::Applied })
+    }
 }
 
 async fn dispatch(
@@ -447,15 +769,25 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
         &player_reg,
         &item_store,
     );
-    dispatch(&mut founder, &catalogs, ClientOpcodes::PetitionShowList, |p| {
-        p.write_packed_guid(&tabard_guid);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::PetitionShowList,
+        |p| {
+            p.write_packed_guid(&tabard_guid);
+        },
+    )
     .await;
     assert!(drain(&founder_rx).is_empty());
 
-    dispatch(&mut founder, &catalogs, ClientOpcodes::PetitionShowList, |p| {
-        p.write_packed_guid(&petitioner_guid);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::PetitionShowList,
+        |p| {
+            p.write_packed_guid(&petitioner_guid);
+        },
+    )
     .await;
     assert_eq!(
         drain(&founder_rx)[0].0,
@@ -501,8 +833,16 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
     })
     .await;
     let buy_out = drain(&founder_rx);
-    assert!(buy_out.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
-    assert!(buy_out.iter().any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16));
+    assert!(
+        buy_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+    );
+    assert!(
+        buy_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
+    );
     let charter_guid = guild_reg
         .get_petition_by_owner(&founder_guid)
         .expect("petition stored")
@@ -599,8 +939,16 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
             ServerOpcodes::PetitionSignResults as u16
         );
         let f_out = drain(&founder_rx);
-        assert!(f_out.iter().any(|(op, _)| *op == ServerOpcodes::PetitionSignResults as u16));
-        assert!(f_out.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16));
+        assert!(
+            f_out
+                .iter()
+                .any(|(op, _)| *op == ServerOpcodes::PetitionSignResults as u16)
+        );
+        assert!(
+            f_out
+                .iter()
+                .any(|(op, _)| *op == ServerOpcodes::UpdateObject as u16)
+        );
         let dur = maps
             .lock()
             .unwrap()
@@ -644,36 +992,64 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
     let _ = r.read_uint16().unwrap();
     let _ = r.read_packed_guid().unwrap();
     let _ = r.read_packed_guid().unwrap();
-    assert_eq!(r.read_bits(4).unwrap(), PetitionSignResult::AlreadySigned as u32);
+    assert_eq!(
+        r.read_bits(4).unwrap(),
+        PetitionSignResult::AlreadySigned as u32
+    );
     drain(&founder_rx);
 
     // 7. Rename + rollback-guarded TurnInPetition -> destroys item 5863 & syncs online signers.
-    dispatch(&mut founder, &catalogs, ClientOpcodes::PetitionRenameGuild, |p| {
-        p.write_packed_guid(&charter_guid);
-        p.write_bits(12, 7);
-        p.flush_bits();
-        p.write_string("Silver Crown");
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::PetitionRenameGuild,
+        |p| {
+            p.write_packed_guid(&charter_guid);
+            p.write_bits(12, 7);
+            p.flush_bits();
+            p.write_string("Silver Crown");
+        },
+    )
     .await;
     assert_eq!(
         drain(&founder_rx)[0].0,
         ServerOpcodes::PetitionRenameGuildResponse as u16
     );
     guild_port.state.lock().unwrap().fail_next = true;
-    dispatch(&mut founder, &catalogs, ClientOpcodes::TurnInPetition, |p| {
-        p.write_packed_guid(&charter_guid);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::TurnInPetition,
+        |p| {
+            p.write_packed_guid(&charter_guid);
+        },
+    )
     .await;
     assert!(guild_reg.get_by_name("Silver Crown").is_none());
 
-    dispatch(&mut founder, &catalogs, ClientOpcodes::TurnInPetition, |p| {
-        p.write_packed_guid(&charter_guid);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::TurnInPetition,
+        |p| {
+            p.write_packed_guid(&charter_guid);
+        },
+    )
     .await;
     let turn_out = drain(&founder_rx);
-    assert!(turn_out.iter().any(|(op, _)| *op == ServerOpcodes::GuildCommandResult as u16));
-    assert!(turn_out.iter().any(|(op, _)| *op == ServerOpcodes::TurnInPetitionResult as u16));
-    let created = guild_reg.get_by_name("Silver Crown").expect("guild created");
+    assert!(
+        turn_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::GuildCommandResult as u16)
+    );
+    assert!(
+        turn_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::TurnInPetitionResult as u16)
+    );
+    let created = guild_reg
+        .get_by_name("Silver Crown")
+        .expect("guild created");
     assert_eq!(created.members.len(), 5);
     assert!(guild_reg.get_petition(&charter_guid).is_none());
     {
@@ -699,14 +1075,19 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
     }
 
     // 8. Tabard Designer (`CMSG_SAVE_GUILD_EMBLEM`): InvalidVendor -> Success + 10g debit + QueryGuildInfoResponse.
-    dispatch(&mut founder, &catalogs, ClientOpcodes::SaveGuildEmblem, |p| {
-        p.write_packed_guid(&petitioner_guid);
-        p.write_int32(5);
-        p.write_int32(2);
-        p.write_int32(3);
-        p.write_int32(4);
-        p.write_int32(1);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::SaveGuildEmblem,
+        |p| {
+            p.write_packed_guid(&petitioner_guid);
+            p.write_int32(5);
+            p.write_int32(2);
+            p.write_int32(3);
+            p.write_int32(4);
+            p.write_int32(1);
+        },
+    )
     .await;
     let bad_vendor = drain(&founder_rx);
     assert_eq!(bad_vendor[0].0, ServerOpcodes::PlayerSaveGuildEmblem as u16);
@@ -715,18 +1096,31 @@ async fn guild_charter_petition_lifecycle_persistence_and_tabard_emblem_parity()
         GuildEmblemError::InvalidVendor as i32
     );
 
-    dispatch(&mut founder, &catalogs, ClientOpcodes::SaveGuildEmblem, |p| {
-        p.write_packed_guid(&tabard_guid);
-        p.write_int32(5);
-        p.write_int32(2);
-        p.write_int32(3);
-        p.write_int32(4);
-        p.write_int32(1);
-    })
+    dispatch(
+        &mut founder,
+        &catalogs,
+        ClientOpcodes::SaveGuildEmblem,
+        |p| {
+            p.write_packed_guid(&tabard_guid);
+            p.write_int32(5);
+            p.write_int32(2);
+            p.write_int32(3);
+            p.write_int32(4);
+            p.write_int32(1);
+        },
+    )
     .await;
     let emb_out = drain(&founder_rx);
-    assert!(emb_out.iter().any(|(op, _)| *op == ServerOpcodes::PlayerSaveGuildEmblem as u16));
-    assert!(emb_out.iter().any(|(op, _)| *op == ServerOpcodes::QueryGuildInfoResponse as u16));
+    assert!(
+        emb_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayerSaveGuildEmblem as u16)
+    );
+    assert!(
+        emb_out
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::QueryGuildInfoResponse as u16)
+    );
     assert_eq!(
         maps.lock()
             .unwrap()
@@ -897,7 +1291,10 @@ async fn charter_item_destroy_and_char_delete_clean_up_petitions_and_signatures(
         p.write_uint8(0);
     })
     .await;
-    assert_eq!(guild_reg.get_petition(&charter2).unwrap().signatures.len(), 1);
+    assert_eq!(
+        guild_reg.get_petition(&charter2).unwrap().signatures.len(),
+        1
+    );
     drain(&owner2_rx);
 
     SessionHubHostLikeCpp::core_mut(&mut doomed).set_legit_characters(vec![doomed_signer_guid]);
@@ -907,7 +1304,10 @@ async fn charter_item_destroy_and_char_delete_clean_up_petitions_and_signatures(
     })
     .await;
 
-    assert_eq!(guild_reg.get_petition(&charter2).unwrap().signatures.len(), 0);
+    assert_eq!(
+        guild_reg.get_petition(&charter2).unwrap().signatures.len(),
+        0
+    );
     assert!(
         drain(&owner2_rx)
             .iter()

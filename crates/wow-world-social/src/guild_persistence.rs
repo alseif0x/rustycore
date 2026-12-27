@@ -18,9 +18,8 @@ use wow_persistence::{
 use wow_social::guild::{
     GUILD_BANK_MAX_SLOTS_LIKE_CPP, GUILD_BANK_MAX_TABS, GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP, Guild,
     GuildBankEventLogTypeLikeCpp, GuildBankLogEntryLikeCpp, GuildBankSlotItemLikeCpp,
-    GuildBankTabLikeCpp, GuildBankTabRight, GuildEmblemInfo, GuildEventLogEntry,
-    GuildEventLogType, GuildMember, GuildMemberSeed, GuildPetition, GuildRankInfo, GuildRegistry,
-    member_flags,
+    GuildBankTabLikeCpp, GuildBankTabRight, GuildEmblemInfo, GuildEventLogEntry, GuildEventLogType,
+    GuildMember, GuildMemberSeed, GuildPetition, GuildRankInfo, GuildRegistry, member_flags,
 };
 
 use crate::guild_handlers::GuildHandlerCxLikeCpp;
@@ -370,7 +369,10 @@ fn log_outcome(op: &str, guild_id: u64, outcome: GuildPersistenceOutcomeLikeCpp)
             warn!(guild_id, op, "Guild persistence rolled back: {reason}");
         }
         GuildPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
-            warn!(guild_id, op, "Guild persistence COMMIT outcome unknown: {reason}");
+            warn!(
+                guild_id,
+                op, "Guild persistence COMMIT outcome unknown: {reason}"
+            );
         }
     }
 }
@@ -707,7 +709,10 @@ mod bank_hydration_tests {
             ..Default::default()
         };
 
-        assert_eq!(hydrate_guild_registry_from_snapshot_like_cpp(&reg, snap, 1), 1);
+        assert_eq!(
+            hydrate_guild_registry_from_snapshot_like_cpp(&reg, snap, 1),
+            1
+        );
         let guild = reg.get_by_id(42).expect("hydrated guild 42");
         assert_eq!(guild.bank_tabs_count, 1);
         assert_eq!(guild.bank_tabs[0].name, "Flasks");

@@ -574,8 +574,12 @@ impl Unit {
         check_alert: bool,
         creature_aggro_distance_cap: Option<f32>,
     ) -> bool {
-        if !self.can_see_or_detect_unit_like_cpp(target, implicit_detect, seer_is_player, check_alert)
-        {
+        if !self.can_see_or_detect_unit_like_cpp(
+            target,
+            implicit_detect,
+            seer_is_player,
+            check_alert,
+        ) {
             return false;
         }
         if !check_alert || implicit_detect || seer_is_player {

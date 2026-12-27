@@ -177,13 +177,15 @@ pub fn forward_assisting_threat_like_cpp<H: SpellEffectHostLikeCpp>(
             )
             .is_none()
         {
-            let _ = host.core_mut().mutate_world_creature(owner_guid, |creature| {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .combat
-                    .add_threat(assistant_guid, amount);
-            });
+            let _ = host
+                .core_mut()
+                .mutate_world_creature(owner_guid, |creature| {
+                    creature
+                        .unit_mut()
+                        .subsystems_mut()
+                        .combat
+                        .add_threat(assistant_guid, amount);
+                });
         }
     }
 }
@@ -303,13 +305,15 @@ pub fn apply_threat_effect_like_cpp<H: SpellEffectHostLikeCpp>(
     )
     .is_none()
     {
-        let _ = host.core_mut().mutate_world_creature(target_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(player_guid, damage as f32);
-        });
+        let _ = host
+            .core_mut()
+            .mutate_world_creature(target_guid, |creature| {
+                creature
+                    .unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .add_threat(player_guid, damage as f32);
+            });
     }
     Ok(())
 }

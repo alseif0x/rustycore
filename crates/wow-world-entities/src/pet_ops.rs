@@ -143,11 +143,12 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         if req.pet_guid.is_creature() {
             if flag == ACT_COMMAND_LIKE_CPP && action_id as u8 == COMMAND_ABANDON_LIKE_CPP {
                 let player_guid = self.hub.shared().core.player_guid();
-                let _ = crate::charm_possess_runtime::remove_charm_or_possess_aura_from_core_like_cpp(
-                    self.hub.shared().core,
-                    req.pet_guid,
-                    player_guid,
-                );
+                let _ =
+                    crate::charm_possess_runtime::remove_charm_or_possess_aura_from_core_like_cpp(
+                        self.hub.shared().core,
+                        req.pet_guid,
+                        player_guid,
+                    );
                 return;
             }
             let owner_pacified = self
@@ -161,10 +162,9 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         .contains(wow_constants::unit::UnitFlags::PACIFIED)
                 })
                 .unwrap_or(false);
-            let mode = self
-                .hub
-                .core
-                .mutate_canonical_creature_by_guid_like_cpp(req.pet_guid, |creature| {
+            let mode = self.hub.core.mutate_canonical_creature_by_guid_like_cpp(
+                req.pet_guid,
+                |creature| {
                     if !creature.is_alive() {
                         return Err(PET_ACTION_FEEDBACK_DEAD_LIKE_CPP);
                     }
@@ -180,7 +180,13 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         ACT_COMMAND_LIKE_CPP => match action_id as u8 {
                             COMMAND_STAY_LIKE_CPP | COMMAND_FOLLOW_LIKE_CPP => {
                                 creature.combat_stop();
-                                if let Some(ci) = creature.unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                                if let Some(ci) = creature
+                                    .unit_mut()
+                                    .subsystems_mut()
+                                    .control
+                                    .charm_info
+                                    .as_mut()
+                                {
                                     ci.command_state = action_id as u8;
                                 }
                             }
@@ -192,7 +198,13 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                                     return Err(PET_ACTION_FEEDBACK_NO_TARGET_LIKE_CPP);
                                 }
                                 creature.unit_mut().set_attacking(Some(req.target_guid));
-                                if let Some(ci) = creature.unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                                if let Some(ci) = creature
+                                    .unit_mut()
+                                    .subsystems_mut()
+                                    .control
+                                    .charm_info
+                                    .as_mut()
+                                {
                                     ci.command_state = COMMAND_ATTACK_LIKE_CPP;
                                 }
                             }
@@ -209,13 +221,17 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                         .as_ref()
                         .map_or(COMMAND_FOLLOW_LIKE_CPP, |ci| ci.command_state);
                     Ok(Some((react, cmd)))
-                });
+                },
+            );
             match mode {
                 Some(Err(feedback)) => {
-                    self.hub.shared().core.send_packet_realm(&PetActionFeedback {
-                        spell_id: 0,
-                        response: feedback,
-                    });
+                    self.hub
+                        .shared()
+                        .core
+                        .send_packet_realm(&PetActionFeedback {
+                            spell_id: 0,
+                            response: feedback,
+                        });
                 }
                 Some(Ok(Some((react_state, command_state)))) => {
                     self.hub.shared().core.send_packet(&PetMode {
@@ -263,13 +279,27 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                     ACT_COMMAND_LIKE_CPP => match action_id as u8 {
                         COMMAND_STAY_LIKE_CPP => {
                             pet.creature_mut().combat_stop();
-                            if let Some(ci) = pet.creature_mut().unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                            if let Some(ci) = pet
+                                .creature_mut()
+                                .unit_mut()
+                                .subsystems_mut()
+                                .control
+                                .charm_info
+                                .as_mut()
+                            {
                                 ci.command_state = COMMAND_STAY_LIKE_CPP;
                             }
                         }
                         COMMAND_FOLLOW_LIKE_CPP => {
                             pet.creature_mut().combat_stop();
-                            if let Some(ci) = pet.creature_mut().unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                            if let Some(ci) = pet
+                                .creature_mut()
+                                .unit_mut()
+                                .subsystems_mut()
+                                .control
+                                .charm_info
+                                .as_mut()
+                            {
                                 ci.command_state = COMMAND_FOLLOW_LIKE_CPP;
                             }
                         }
@@ -281,8 +311,17 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                             if req.target_guid.is_empty() {
                                 return Err(PET_ACTION_FEEDBACK_NO_TARGET_LIKE_CPP);
                             }
-                            pet.creature_mut().unit_mut().set_attacking(Some(req.target_guid));
-                            if let Some(ci) = pet.creature_mut().unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                            pet.creature_mut()
+                                .unit_mut()
+                                .set_attacking(Some(req.target_guid));
+                            if let Some(ci) = pet
+                                .creature_mut()
+                                .unit_mut()
+                                .subsystems_mut()
+                                .control
+                                .charm_info
+                                .as_mut()
+                            {
                                 ci.command_state = COMMAND_ATTACK_LIKE_CPP;
                             }
                         }
@@ -298,7 +337,14 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                                     .world_mut()
                                     .relocate(req.action_position);
                             }
-                            if let Some(ci) = pet.creature_mut().unit_mut().subsystems_mut().control.charm_info.as_mut() {
+                            if let Some(ci) = pet
+                                .creature_mut()
+                                .unit_mut()
+                                .subsystems_mut()
+                                .control
+                                .charm_info
+                                .as_mut()
+                            {
                                 ci.command_state = COMMAND_MOVE_TO_LIKE_CPP;
                             }
                         }
@@ -323,10 +369,13 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
 
         match result {
             Some(Err(feedback)) => {
-                self.hub.shared().core.send_packet_realm(&PetActionFeedback {
-                    spell_id: 0,
-                    response: feedback,
-                });
+                self.hub
+                    .shared()
+                    .core
+                    .send_packet_realm(&PetActionFeedback {
+                        spell_id: 0,
+                        response: feedback,
+                    });
             }
             Some(Ok((_, true))) => {
                 if let Some(pet_number) = self.abandon_owned_pet(req.pet_guid) {
@@ -445,18 +494,15 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
                 num
             })
             .filter(|&n| n != 0);
-        let _ = self
-            .hub
-            .core
-            .with_owned_player_mut_like_cpp(|player| {
-                let control = &mut player.unit_mut().subsystems_mut().control;
-                if control.pet_guid() == pet_guid {
-                    control.set_pet_guid(ObjectGuid::EMPTY);
-                }
-                if control.charmed_guid == Some(pet_guid) {
-                    control.charmed_guid = None;
-                }
-            });
+        let _ = self.hub.core.with_owned_player_mut_like_cpp(|player| {
+            let control = &mut player.unit_mut().subsystems_mut().control;
+            if control.pet_guid() == pet_guid {
+                control.set_pet_guid(ObjectGuid::EMPTY);
+            }
+            if control.charmed_guid == Some(pet_guid) {
+                control.charmed_guid = None;
+            }
+        });
         self.hub.shared().core.send_packet(&ClearPetSpells);
         pet_number
     }
@@ -571,7 +617,13 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
     }
 
     async fn persist_rename_pet_if_present(&self, pet_number: u32, new_name: String) {
-        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        let port = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .pet_stable_persistence
+            .clone();
         let owner_low = self
             .hub
             .shared()
@@ -580,19 +632,41 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
             .map(|g| g.counter() as u64)
             .unwrap_or(0);
         if let (Some(port), true) = (port, owner_low != 0) {
-            let outcome = port.rename_pet_like_cpp(owner_low, pet_number, new_name).await;
-            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
-                warn!(pet_number, ?outcome, "pet rename persistence did not commit");
+            let outcome = port
+                .rename_pet_like_cpp(owner_low, pet_number, new_name)
+                .await;
+            if !matches!(
+                outcome,
+                wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed
+            ) {
+                warn!(
+                    pet_number,
+                    ?outcome,
+                    "pet rename persistence did not commit"
+                );
             }
         }
     }
 
     async fn persist_delete_pet_if_present(&self, pet_number: u32) {
-        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        let port = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .pet_stable_persistence
+            .clone();
         if let Some(port) = port {
             let outcome = port.delete_pet_like_cpp(pet_number).await;
-            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
-                warn!(pet_number, ?outcome, "pet delete persistence did not commit");
+            if !matches!(
+                outcome,
+                wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed
+            ) {
+                warn!(
+                    pet_number,
+                    ?outcome,
+                    "pet delete persistence did not commit"
+                );
             }
         }
     }
@@ -602,11 +676,24 @@ impl<'a> CombatHandlerCxLikeCpp<'a> {
         pet_number: u32,
         spells: Vec<wow_persistence::PetSpellPersistRowLikeCpp>,
     ) {
-        let port = self.hub.shared().core.directory.pet_stable_persistence.clone();
+        let port = self
+            .hub
+            .shared()
+            .core
+            .directory
+            .pet_stable_persistence
+            .clone();
         if let Some(port) = port {
             let outcome = port.save_pet_spells_like_cpp(pet_number, spells).await;
-            if !matches!(outcome, wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed) {
-                warn!(pet_number, ?outcome, "pet spells persistence did not commit");
+            if !matches!(
+                outcome,
+                wow_persistence::ArenaPetPersistenceOutcomeLikeCpp::Committed
+            ) {
+                warn!(
+                    pet_number,
+                    ?outcome,
+                    "pet spells persistence did not commit"
+                );
             }
         }
     }

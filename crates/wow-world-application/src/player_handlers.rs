@@ -93,8 +93,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
     }
 
     pub(crate) fn talent_tabs_arc_like_cpp(&self) -> Option<Arc<wow_data::TalentTabStore>> {
-        self.player_bootstrap
-            .map(|b| Arc::clone(&b.talent_tabs))
+        self.player_bootstrap.map(|b| Arc::clone(&b.talent_tabs))
     }
 
     pub(crate) fn glyph_properties_arc_like_cpp(

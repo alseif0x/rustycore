@@ -25,7 +25,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(effects) = spell_store
             .effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
             .filter(|e| !e.is_empty())
-            .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+            .or_else(|| {
+                spell_store
+                    .get(spell_id)
+                    .map(|info| info.effects.as_slice())
+            })
         else {
             return Vec::new();
         };
@@ -37,7 +41,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                         .checked_shl(eff.effect_index)
                         .is_some_and(|bit| effect_mask & bit != 0)
             })
-            .filter_map(|eff| u32::try_from(eff.effect_misc_value_1).ok().filter(|&id| id > 0))
+            .filter_map(|eff| {
+                u32::try_from(eff.effect_misc_value_1)
+                    .ok()
+                    .filter(|&id| id > 0)
+            })
             .collect()
     }
 

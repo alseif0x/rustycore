@@ -203,12 +203,14 @@ impl crate::group::GroupRegistry {
         if !group.is_lfg_group_like_cpp() {
             return None;
         }
-        group.lfg_db_state.map(|state| LfgGroupDungeonSnapshotLikeCpp {
-            group_guid: group.group_guid,
-            dungeon_entry: state.dungeon_id,
-            dungeon_finished: state.state == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP),
-            members: group.members,
-        })
+        group
+            .lfg_db_state
+            .map(|state| LfgGroupDungeonSnapshotLikeCpp {
+                group_guid: group.group_guid,
+                dungeon_entry: state.dungeon_id,
+                dungeon_finished: state.state == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP),
+                members: group.members,
+            })
     }
 
     /// C++ `LFGMgr::MakeNewGroup` (`LFGMgr.cpp:945-1036`, `GroupRegistry` slice).
@@ -345,10 +347,8 @@ impl crate::group::GroupRegistry {
         let db_store_id = group.db_store_id;
         let group_category = group.group_category_like_cpp();
         let dungeon_entry = group.lfg_db_state.map_or(0, |s| s.dungeon_id);
-        let dungeon_finished = group
-            .lfg_db_state
-            .and_then(|s| s.state)
-            == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP);
+        let dungeon_finished =
+            group.lfg_db_state.and_then(|s| s.state) == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP);
 
         group.lfg_kicks_left_like_cpp = group.lfg_kicks_left_like_cpp.saturating_sub(1);
         group.remove_member(&victim_guid);
@@ -424,9 +424,7 @@ impl crate::group::GroupRegistry {
             let db_store_id = group.db_store_id;
             let group_category = group.group_category_like_cpp();
             let dungeon_entry = group.lfg_db_state.map_or(0, |s| s.dungeon_id);
-            let dungeon_finished = group
-                .lfg_db_state
-                .and_then(|s| s.state)
+            let dungeon_finished = group.lfg_db_state.and_then(|s| s.state)
                 == Some(LFG_STATE_FINISHED_DUNGEON_LIKE_CPP);
 
             group.remove_member(&member_guid);
@@ -564,8 +562,16 @@ mod tests {
                 state: Some(LFG_STATE_DUNGEON_LIKE_CPP),
             })
         );
-        assert!(registry.make_or_update_lfg_group_like_cpp(0, &[(p1, 0x02)], 1, 202).is_none());
-        assert!(registry.make_or_update_lfg_group_like_cpp(id, &[], 1, 202).is_none());
+        assert!(
+            registry
+                .make_or_update_lfg_group_like_cpp(0, &[(p1, 0x02)], 1, 202)
+                .is_none()
+        );
+        assert!(
+            registry
+                .make_or_update_lfg_group_like_cpp(id, &[], 1, 202)
+                .is_none()
+        );
     }
 
     #[test]
@@ -614,10 +620,12 @@ mod tests {
             outcome.lfg_db_save,
             Some((outcome.group.db_store_id, 202, LFG_STATE_DUNGEON_LIKE_CPP))
         );
-        assert!(outcome.persistence.iter().any(|p| matches!(
-            p,
-            GroupPersistenceIntentLikeCpp::DeleteGroup { .. }
-        )));
+        assert!(
+            outcome
+                .persistence
+                .iter()
+                .any(|p| matches!(p, GroupPersistenceIntentLikeCpp::DeleteGroup { .. }))
+        );
         assert!(outcome.persistence.iter().any(|p| matches!(
             p,
             GroupPersistenceIntentLikeCpp::UpdateLeader { leader_guid, .. } if *leader_guid == outsider_b

@@ -172,13 +172,13 @@ fn player_gameplay_sample_state() -> PlayerGameplayState {
         },
         mails: vec![PlayerMailRecord {
             mail_id: 55,
-            message_type: 0,
             sender: 1003,
             receiver: 42,
             template_id: Some(9),
             deliver_time: 1_700_000_000,
             expire_time: 1_700_086_400,
-            checked_flags: 0x2, stationery_id: 0, ..Default::default()
+            checked_flags: 0x2,
+            ..Default::default()
         }],
         group: Some(PlayerGroupState {
             group_guid: ObjectGuid::new(1, 77),

@@ -494,7 +494,10 @@ impl WotlkUlduarExtraBossLikeCpp {
                     out.push(cast(SPELL_RAZORSCALE_FIREBALL_LIKE_CPP, RandomPlayer));
                 }
                 (UlduarExtraBossKindLikeCpp::Razorscale, 2 | 8) => {
-                    out.push(cast(SPELL_RAZORSCALE_DEVOURING_FLAME_LIKE_CPP, RandomPlayer));
+                    out.push(cast(
+                        SPELL_RAZORSCALE_DEVOURING_FLAME_LIKE_CPP,
+                        RandomPlayer,
+                    ));
                 }
                 (UlduarExtraBossKindLikeCpp::Razorscale, 3) => {
                     out.push(trig(SPELL_RAZORSCALE_MOLE_MACHINE_LIKE_CPP, SelfUnit));
@@ -628,7 +631,10 @@ impl WotlkUlduarExtraBossLikeCpp {
                     out.push(cast(SPELL_VEZAX_SHADOW_CRASH_LIKE_CPP, RandomPlayer));
                 }
                 (UlduarExtraBossKindLikeCpp::GeneralVezax, 2) => {
-                    out.push(cast(SPELL_VEZAX_MARK_OF_THE_FACELESS_LIKE_CPP, RandomPlayer));
+                    out.push(cast(
+                        SPELL_VEZAX_MARK_OF_THE_FACELESS_LIKE_CPP,
+                        RandomPlayer,
+                    ));
                 }
                 (UlduarExtraBossKindLikeCpp::GeneralVezax, 3) => {
                     out.push(cast(SPELL_VEZAX_SEARING_FLAMES_LIKE_CPP, SelfUnit));
@@ -651,10 +657,7 @@ impl WotlkUlduarExtraBossLikeCpp {
                 (UlduarExtraBossKindLikeCpp::GeneralVezax, 6) => {
                     out.push(trig(SPELL_VEZAX_BERSERK_LIKE_CPP, SelfUnit));
                 }
-                (
-                    UlduarExtraBossKindLikeCpp::Ignis | UlduarExtraBossKindLikeCpp::Kologarn,
-                    5,
-                )
+                (UlduarExtraBossKindLikeCpp::Ignis | UlduarExtraBossKindLikeCpp::Kologarn, 5)
                 | (UlduarExtraBossKindLikeCpp::AssemblyOfIron, 4)
                 | (UlduarExtraBossKindLikeCpp::Auriaya | UlduarExtraBossKindLikeCpp::Hodir, 6) => {
                     out.push(trig(SPELL_ULDUAR_BERSERK_LIKE_CPP, SelfUnit));

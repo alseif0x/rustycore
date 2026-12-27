@@ -8,16 +8,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::driver::drive_boss_encounter_events_like_cpp;
 use super::*;
 use wow_data::spell::spell_effect_types::SPELL_EFFECT_SCHOOL_DAMAGE;
-use wow_world_creature::SmartScriptInstanceDataEventLikeCpp;
 use wow_entities::{Creature, MapObjectRecord};
 use wow_map::MapManager;
 use wow_persistence::{
     InstanceLockPersistenceLoadOutcomeLikeCpp, InstanceLockPersistenceOutcomeLikeCpp,
     InstanceLockPersistencePlanLikeCpp, PersistenceFutureLikeCpp,
 };
+use wow_world_creature::SmartScriptInstanceDataEventLikeCpp;
 use wow_world_instances::{
-    INSTANCE_MAP_HALLS_OF_LIGHTNING_LIKE_CPP, NPC_LOKEN_LIKE_CPP,
-    instance_script_clear_like_cpp, instance_script_completed_encounters_mask_like_cpp,
+    INSTANCE_MAP_HALLS_OF_LIGHTNING_LIKE_CPP, NPC_LOKEN_LIKE_CPP, instance_script_clear_like_cpp,
+    instance_script_completed_encounters_mask_like_cpp,
 };
 
 struct CountingPort(AtomicUsize);
@@ -52,37 +52,89 @@ async fn boss_encounter_dispatch_drives_lifecycle_dedup_save_and_cast_delivery()
     let mut raw_manager = MapManager::new(300_000, 10);
     let mut loken = Creature::new(false);
     loken.unit_mut().world_mut().object_mut().create(loken_guid);
-    loken.unit_mut().world_mut().object_mut().set_entry(NPC_LOKEN_LIKE_CPP);
-    loken.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    loken
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(NPC_LOKEN_LIKE_CPP);
+    loken
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
     loken.unit_mut().set_max_health(1_000);
     loken.unit_mut().set_health(500);
     loken.set_faction(14);
     loken.unit_mut().set_attacking(Some(target_guid));
 
     let mut target = Creature::new(false);
-    target.unit_mut().world_mut().object_mut().create(target_guid);
+    target
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(target_guid);
     target.unit_mut().world_mut().object_mut().set_entry(1001);
-    target.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    target
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
     target.unit_mut().set_max_health(500);
     target.unit_mut().set_health(500);
 
     let entry = raw_manager.create_world_map(u32::from(map_id), instance_id);
-    entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec")).expect("add");
-    entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(target).expect("rec")).expect("add");
+    entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec"))
+        .expect("add");
+    entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(target).expect("rec"))
+        .expect("add");
     let manager: SharedCanonicalMapManager = Arc::new(Mutex::new(raw_manager));
     let registry = Mutex::new(ActiveBossEncounterRegistryLikeCpp::new());
     let key = (map_id, instance_id, loken_guid);
 
     // Engage auto-registers blueprint; duplicate engage while active is ignored.
-    let s_eng = drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[key], 1_000, false);
+    let s_eng = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[key],
+        &[],
+        &[],
+        &[key],
+        1_000,
+        false,
+    );
     assert_eq!((s_eng.engaged, s_eng.ticked), (1, 0));
-    let s_dup = drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[key], 1_000, false);
+    let s_dup = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[key],
+        &[],
+        &[],
+        &[key],
+        1_000,
+        false,
+    );
     assert_eq!((s_dup.engaged, s_dup.ticked), (0, 1));
 
     // Evade clears encounter without marking Done.
-    let s_evade = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[key], &[], &[key], 1_000, false);
+    let s_evade = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[],
+        &[key],
+        &[],
+        &[key],
+        1_000,
+        false,
+    );
     assert_eq!((s_evade.evaded, s_evade.ticked), (1, 0));
-    assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 0);
+    assert_eq!(
+        instance_script_completed_encounters_mask_like_cpp(map_id, instance_id),
+        0
+    );
 
     // Deliver queued CastSpell against current victim using catalogs.spell_store.
     let mut spells = wow_data::SpellStore::new();
@@ -108,7 +160,8 @@ async fn boss_encounter_dispatch_drives_lifecycle_dedup_save_and_cast_delivery()
             }],
         },
     );
-    let catalogs = CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(Arc::new(spells));
+    let catalogs =
+        CreatureTextCatalogsLikeCpp::default().with_spell_store_like_cpp(Arc::new(spells));
     let (deliveries, casts) = collect_boss_encounter_action_deliveries_like_cpp(
         &catalogs,
         &manager,
@@ -142,11 +195,24 @@ async fn boss_encounter_dispatch_drives_lifecycle_dedup_save_and_cast_delivery()
     assert_eq!(remaining_hp, 380);
 
     // Re-engage then die -> deduplicated async SaveToDB runs once and skips instance_id 0.
-    let _ = drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
-    let s_die = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[key, key], &[], 0, false);
+    let _ =
+        drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
+    let s_die = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[],
+        &[],
+        &[key, key],
+        &[],
+        0,
+        false,
+    );
     assert_eq!(s_die.died, 1);
     assert_eq!(s_die.maps_to_persist, vec![(map_id, instance_id)]);
-    assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 1 << 3);
+    assert_eq!(
+        instance_script_completed_encounters_mask_like_cpp(map_id, instance_id),
+        1 << 3
+    );
 
     let port = CountingPort(AtomicUsize::new(0));
     let saved = persist_newly_done_maps_like_cpp(
@@ -172,8 +238,16 @@ fn boss_encounter_dispatch_summons_adds_and_completes_oneshot_unengaged_boss_kil
     let mut raw_manager = MapManager::new(300_000, 10);
     let mut loken = Creature::new(false);
     loken.unit_mut().world_mut().object_mut().create(loken_guid);
-    loken.unit_mut().world_mut().object_mut().set_entry(NPC_LOKEN_LIKE_CPP);
-    loken.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    loken
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(NPC_LOKEN_LIKE_CPP);
+    loken
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
     loken.unit_mut().set_max_health(1_000);
     loken.unit_mut().set_health(1_000);
     loken.set_faction(14);
@@ -182,11 +256,21 @@ fn boss_encounter_dispatch_summons_adds_and_completes_oneshot_unengaged_boss_kil
     let mut trash = Creature::new(false);
     trash.unit_mut().world_mut().object_mut().create(trash_guid);
     trash.unit_mut().world_mut().object_mut().set_entry(1001);
-    trash.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    trash
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
 
     let map_entry = raw_manager.create_world_map(u32::from(map_id), instance_id);
-    map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec")).expect("add");
-    map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(trash).expect("rec")).expect("add");
+    map_entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec"))
+        .expect("add");
+    map_entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(trash).expect("rec"))
+        .expect("add");
     let manager: SharedCanonicalMapManager = Arc::new(Mutex::new(raw_manager));
 
     // 1. SummonCreature spawns `count` adds inheriting faction and attacking boss victim;
@@ -199,16 +283,37 @@ fn boss_encounter_dispatch_summons_adds_and_completes_oneshot_unengaged_boss_kil
         &Vec::new,
         None,
         vec![
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::SummonCreature { entry: 99_901, count: 2 }),
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_286 }),
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::EnterPhase { phase: 2 }),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::SummonCreature {
+                    entry: 99_901,
+                    count: 2,
+                },
+            ),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_286 },
+            ),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::EnterPhase { phase: 2 },
+            ),
         ],
     );
     assert!(deliveries.is_empty());
     assert_eq!(casts, 0);
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(map_id), instance_id).unwrap().map();
+        let map = guard
+            .find_map(u32::from(map_id), instance_id)
+            .unwrap()
+            .map();
         let nearby = map.nearby_cell_guids_like_cpp(0.0, 0.0, 10.0);
         let adds: Vec<_> = nearby
             .grid
@@ -227,21 +332,51 @@ fn boss_encounter_dispatch_summons_adds_and_completes_oneshot_unengaged_boss_kil
     // 2. One-shot kill on unengaged non-boss leaves registry empty and persists nothing.
     let registry = Mutex::new(ActiveBossEncounterRegistryLikeCpp::new());
     let trash_key = (map_id, instance_id, trash_guid);
-    let s_trash = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[trash_key], &[], 0, false);
+    let s_trash = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[],
+        &[],
+        &[trash_key],
+        &[],
+        0,
+        false,
+    );
     assert_eq!(s_trash.died, 0);
     assert!(s_trash.maps_to_persist.is_empty());
     assert!(registry.lock().unwrap().is_empty());
 
     // 3. One-shot kill on unengaged boss engages-and-dies in one pass, persists once, and clears registry.
     let boss_key = (map_id, instance_id, loken_guid);
-    let s_one_shot = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[boss_key], &[], 0, false);
+    let s_one_shot = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[],
+        &[],
+        &[boss_key],
+        &[],
+        0,
+        false,
+    );
     assert_eq!(s_one_shot.died, 1);
     assert_eq!(s_one_shot.maps_to_persist, vec![(map_id, instance_id)]);
-    assert_eq!(instance_script_completed_encounters_mask_like_cpp(map_id, instance_id), 1 << 3);
+    assert_eq!(
+        instance_script_completed_encounters_mask_like_cpp(map_id, instance_id),
+        1 << 3
+    );
     assert!(registry.lock().unwrap().is_empty());
 
     // 4. Duplicate one-shot death on already-Done boss does not emit duplicate persistence.
-    let s_again = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[boss_key], &[], 0, false);
+    let s_again = drive_boss_encounter_events_like_cpp(
+        &manager,
+        &registry,
+        &[],
+        &[],
+        &[boss_key],
+        &[],
+        0,
+        false,
+    );
     assert_eq!(s_again.died, 1);
     assert!(s_again.maps_to_persist.is_empty());
     assert!(registry.lock().unwrap().is_empty());
@@ -270,19 +405,41 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     let mut raw_manager = MapManager::new(300_000, 10);
     let mut loken = Creature::new(false);
     loken.unit_mut().world_mut().object_mut().create(loken_guid);
-    loken.unit_mut().world_mut().object_mut().set_entry(NPC_LOKEN_LIKE_CPP);
-    loken.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    loken
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(NPC_LOKEN_LIKE_CPP);
+    loken
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
     loken.unit_mut().set_max_health(1_000);
     loken.unit_mut().set_health(1_000);
     loken.unit_mut().set_attacking(Some(player_guid));
 
     let mut player = Player::new(Some(1), false);
-    player.unit_mut().world_mut().object_mut().create(player_guid);
-    player.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).expect("map");
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(player_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .set_map(u32::from(map_id), instance_id)
+        .expect("map");
 
     let map_entry = raw_manager.create_world_map(u32::from(map_id), instance_id);
-    map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec")).expect("add");
-    map_entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).expect("rec")).expect("add");
+    map_entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(loken).expect("rec"))
+        .expect("add");
+    map_entry
+        .map_mut()
+        .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).expect("rec"))
+        .expect("add");
     let manager: SharedCanonicalMapManager = Arc::new(Mutex::new(raw_manager));
     let registry = Mutex::new(ActiveBossEncounterRegistryLikeCpp::new());
     let key = (map_id, instance_id, loken_guid);
@@ -317,7 +474,10 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
 
     let count_adds = || -> usize {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(map_id), instance_id).unwrap().map();
+        let map = guard
+            .find_map(u32::from(map_id), instance_id)
+            .unwrap()
+            .map();
         map.nearby_cell_guids_like_cpp(0.0, 0.0, 10.0)
             .grid
             .creatures
@@ -328,7 +488,8 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     };
 
     // 1. Engage, summon 2 adds, trigger 10285 then 10286 -> 7265 fails, 7264 starts at 180_000 ms.
-    let _ = drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
+    let _ =
+        drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
     let _ = collect_boss_encounter_action_deliveries_like_cpp(
         &catalogs,
         &manager,
@@ -336,9 +497,27 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         &Vec::new,
         None,
         vec![
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::SummonCreature { entry: 99_902, count: 2 }),
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_285 }),
-            (map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_286 }),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::SummonCreature {
+                    entry: 99_902,
+                    count: 2,
+                },
+            ),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_285 },
+            ),
+            (
+                map_id,
+                instance_id,
+                loken_guid,
+                BossEncounterActionLikeCpp::TriggerGameEvent { event_id: 10_286 },
+            ),
         ],
     );
     assert_eq!(count_adds(), 2);
@@ -347,31 +526,52 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         vec![(10_285, None), (10_286, None)]
     );
     assert_eq!(
-        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, player_guid, 7_265),
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(
+            map_id,
+            instance_id,
+            player_guid,
+            7_265
+        ),
         None
     );
     assert_eq!(
-        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, player_guid, 7_264),
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(
+            map_id,
+            instance_id,
+            player_guid,
+            7_264
+        ),
         Some(180_000)
     );
 
     // 2. Evade removes both tracked summons from Map (`BossAI::_Reset`).
-    let s_evade = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[key], &[], &[], 0, false);
+    let s_evade =
+        drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[key], &[], &[], 0, false);
     assert_eq!(s_evade.evaded, 1);
     assert_eq!(count_adds(), 0);
 
     // 3. Re-engage, summon 1 add, then die -> death also removes tracked summon (`BossAI::_JustDied`).
-    let _ = drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
+    let _ =
+        drive_boss_encounter_events_like_cpp(&manager, &registry, &[key], &[], &[], &[], 0, false);
     let _ = collect_boss_encounter_action_deliveries_like_cpp(
         &catalogs,
         &manager,
         &registry,
         &Vec::new,
         None,
-        vec![(map_id, instance_id, loken_guid, BossEncounterActionLikeCpp::SummonCreature { entry: 99_902, count: 1 })],
+        vec![(
+            map_id,
+            instance_id,
+            loken_guid,
+            BossEncounterActionLikeCpp::SummonCreature {
+                entry: 99_902,
+                count: 1,
+            },
+        )],
     );
     assert_eq!(count_adds(), 1);
-    let s_die = drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[key], &[], 0, false);
+    let s_die =
+        drive_boss_encounter_events_like_cpp(&manager, &registry, &[], &[], &[key], &[], 0, false);
     assert_eq!(s_die.died, 1);
     assert_eq!(count_adds(), 0);
 
@@ -394,25 +594,70 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         Vec::new()
     };
     let mut dirty = Vec::new();
-    let _ = hook(&catalogs, &manager, &counting_snapshot, &|_| None, None, 0, Some(&smart), &mut dirty);
+    let _ = hook(
+        &catalogs,
+        &manager,
+        &counting_snapshot,
+        &|_| None,
+        None,
+        0,
+        Some(&smart),
+        &mut dirty,
+    );
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
-        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(
+            map_id,
+            instance_id,
+            other_player,
+            7_264
+        ),
         Some(180_000)
     );
-    assert!(instance_script_triggered_events_like_cpp(map_id, instance_id).contains(&(10_286, Some(other_player))));
+    assert!(
+        instance_script_triggered_events_like_cpp(map_id, instance_id)
+            .contains(&(10_286, Some(other_player)))
+    );
 
     // 5. Quiet tick with no expiration does not scan recipients; expiration tick clears and scans once.
-    let _ = hook(&catalogs, &manager, &counting_snapshot, &|_| None, None, 1_000, None, &mut dirty);
+    let _ = hook(
+        &catalogs,
+        &manager,
+        &counting_snapshot,
+        &|_| None,
+        None,
+        1_000,
+        None,
+        &mut dirty,
+    );
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
-        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(
+            map_id,
+            instance_id,
+            other_player,
+            7_264
+        ),
         Some(179_000)
     );
-    let _ = hook(&catalogs, &manager, &counting_snapshot, &|_| None, None, 179_000, None, &mut dirty);
+    let _ = hook(
+        &catalogs,
+        &manager,
+        &counting_snapshot,
+        &|_| None,
+        None,
+        179_000,
+        None,
+        &mut dirty,
+    );
     assert_eq!(scans.load(std::sync::atomic::Ordering::SeqCst), 2);
     assert_eq!(
-        instance_script_player_timed_criteria_remaining_ms_like_cpp(map_id, instance_id, other_player, 7_264),
+        instance_script_player_timed_criteria_remaining_ms_like_cpp(
+            map_id,
+            instance_id,
+            other_player,
+            7_264
+        ),
         None
     );
 
@@ -421,15 +666,24 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     let victim_guid = ObjectGuid::create_creature_like_cpp(1, map_id, 99_911, 502);
     {
         let mut g = manager.lock().unwrap();
-        let m = g.find_map_mut(u32::from(map_id), instance_id).unwrap().map_mut();
+        let m = g
+            .find_map_mut(u32::from(map_id), instance_id)
+            .unwrap()
+            .map_mut();
         for (cg, entry, hp) in [(caster_guid, 99_910, 500), (victim_guid, 99_911, 300)] {
             let mut c = wow_entities::Creature::new(false);
             c.unit_mut().world_mut().object_mut().create(cg);
             c.unit_mut().world_mut().object_mut().set_entry(entry);
-            c.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+            c.unit_mut()
+                .world_mut()
+                .set_map(u32::from(map_id), instance_id)
+                .unwrap();
             c.unit_mut().set_max_health(hp);
             c.unit_mut().set_health(hp);
-            m.add_map_object_record_to_map_like_cpp(wow_entities::MapObjectRecord::new_creature(c).unwrap()).unwrap();
+            m.add_map_object_record_to_map_like_cpp(
+                wow_entities::MapObjectRecord::new_creature(c).unwrap(),
+            )
+            .unwrap();
         }
     }
     let mut spells = wow_data::SpellStore::new();
@@ -457,22 +711,26 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
     );
     let catalogs_with_spells = catalogs.with_spell_store_like_cpp(Arc::new(spells));
     let mut smart2 = wow_world_creature::SmartScriptTickSummaryLikeCpp::default();
-    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
-        map_id,
-        instance_id,
-        field: 1,
-        data: 3,
-        is_boss_state: true,
-        guid: None,
-    });
-    smart2.instance_data_events.push(SmartScriptInstanceDataEventLikeCpp {
-        map_id,
-        instance_id,
-        field: 2,
-        data: 3,
-        is_boss_state: true,
-        guid: Some(loken_guid),
-    });
+    smart2
+        .instance_data_events
+        .push(SmartScriptInstanceDataEventLikeCpp {
+            map_id,
+            instance_id,
+            field: 1,
+            data: 3,
+            is_boss_state: true,
+            guid: None,
+        });
+    smart2
+        .instance_data_events
+        .push(SmartScriptInstanceDataEventLikeCpp {
+            map_id,
+            instance_id,
+            field: 2,
+            data: 3,
+            is_boss_state: true,
+            guid: Some(loken_guid),
+        });
     smart2.pending_casts.push(SmartScriptPendingCastLikeCpp {
         map_id,
         instance_id,
@@ -483,12 +741,34 @@ fn boss_encounter_dispatch_despawns_summons_on_evade_and_death_and_triggers_time
         invoker_cast: true,
         invoker_guid: Some(victim_guid),
     });
-    let _ = hook(&catalogs_with_spells, &manager, &counting_snapshot, &|_| None, None, 0, Some(&smart2), &mut dirty);
+    let _ = hook(
+        &catalogs_with_spells,
+        &manager,
+        &counting_snapshot,
+        &|_| None,
+        None,
+        0,
+        Some(&smart2),
+        &mut dirty,
+    );
     assert_eq!(
-        manager.lock().unwrap().find_map(u32::from(map_id), instance_id).unwrap().map().get_typed_creature(victim_guid).unwrap().unit().data().health,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(map_id), instance_id)
+            .unwrap()
+            .map()
+            .get_typed_creature(victim_guid)
+            .unwrap()
+            .unit()
+            .data()
+            .health,
         225
     );
-    let mask = wow_world_instances::instance_script_completed_encounters_mask_like_cpp(map_id, instance_id);
+    let mask = wow_world_instances::instance_script_completed_encounters_mask_like_cpp(
+        map_id,
+        instance_id,
+    );
     assert_ne!(mask & (1 << 1), 0);
     assert_eq!(mask & (1 << 2), 0);
     assert_eq!(

@@ -32,8 +32,9 @@ use wow_entities::{GameObject, GoState, MapObjectRecord, Player};
 use wow_map::{MapManager, PlayerHandle};
 use wow_packet::WorldPacket;
 use wow_persistence::{
-    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
-    ArenaTeamPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp, PersistenceFutureLikeCpp,
+    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
+    ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp,
+    PersistenceFutureLikeCpp,
 };
 use wow_social::guild::{GuildMemberSeed, GuildRegistry};
 use wow_world::session::{
@@ -53,8 +54,8 @@ use wow_world_core::session::{
 };
 use wow_world_creature::deliver_creature_text_packets_like_cpp;
 use wow_world_instances::{
-    ArenaTeamBracketLikeCpp, ArenaTeamEntryLikeCpp, ArenaTeamMemberLikeCpp,
-    ArenaTeamRecordLikeCpp, BG_ARENA_MAX_DURATION_MS_LIKE_CPP, BG_IC_BANNER_STATE_CHANGE_MS_LIKE_CPP,
+    ArenaTeamBracketLikeCpp, ArenaTeamEntryLikeCpp, ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp,
+    BG_ARENA_MAX_DURATION_MS_LIKE_CPP, BG_IC_BANNER_STATE_CHANGE_MS_LIKE_CPP,
     BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
     BG_SA_ROUND_LENGTH_MS_LIKE_CPP, BG_SA_WARMUP_LENGTH_MS_LIKE_CPP,
     BG_SOUND_ALLIANCE_WINS_LIKE_CPP, BgMatchStatusLikeCpp, BgTeamLikeCpp,
@@ -75,7 +76,14 @@ use wow_world_instances::{
 const ARENA_MAP_NAGRAND: u16 = 559;
 
 struct RecordingArenaPort {
-    saved: Arc<Mutex<Vec<(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)>>>,
+    saved: Arc<
+        Mutex<
+            Vec<(
+                ArenaTeamPersistRowLikeCpp,
+                Vec<ArenaTeamMemberPersistRowLikeCpp>,
+            )>,
+        >,
+    >,
 }
 
 impl ArenaTeamPersistencePortLikeCpp for RecordingArenaPort {
@@ -157,13 +165,21 @@ fn spawn_occupant(
     guid: ObjectGuid,
     name: &str,
     race: u8,
-) -> (PlayerHandle, flume::Receiver<Vec<u8>>, flume::Receiver<Vec<u8>>) {
+) -> (
+    PlayerHandle,
+    flume::Receiver<Vec<u8>>,
+    flume::Receiver<Vec<u8>>,
+) {
     let handle = {
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(u32::from(map_id), instance_id);
         let mut player = Player::new(Some(guid.counter() as u64), false);
         player.unit_mut().world_mut().object_mut().create(guid);
-        player.unit_mut().world_mut().set_map(u32::from(map_id), instance_id).unwrap();
+        player
+            .unit_mut()
+            .world_mut()
+            .set_map(u32::from(map_id), instance_id)
+            .unwrap();
         player.unit_mut().world_mut().set_active(true);
         player.unit_mut().set_race(race);
         player.unit_mut().set_class(1);
@@ -385,24 +401,39 @@ async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
     let registry = PlayerRegistry::new();
     registry.bind_canonical_map_manager(Arc::clone(&manager));
 
-    let (ally_h, ally_inst_rx, ally_realm_rx) =
-        spawn_occupant(&manager, &registry, ARENA_MAP_NAGRAND, inst_win, ally_p, "ArenaAlly", 1);
+    let (ally_h, ally_inst_rx, ally_realm_rx) = spawn_occupant(
+        &manager,
+        &registry,
+        ARENA_MAP_NAGRAND,
+        inst_win,
+        ally_p,
+        "ArenaAlly",
+        1,
+    );
     let (_bench_h, _bench_inst_rx, bench_realm_rx) =
         spawn_occupant(&manager, &registry, 0, 0, ally_bench, "ArenaBench", 1);
-    let (_horde_h, horde_inst_rx, horde_realm_rx) =
-        spawn_occupant(&manager, &registry, ARENA_MAP_NAGRAND, inst_win, horde_p, "ArenaHorde", 2);
+    let (_horde_h, horde_inst_rx, horde_realm_rx) = spawn_occupant(
+        &manager,
+        &registry,
+        ARENA_MAP_NAGRAND,
+        inst_win,
+        horde_p,
+        "ArenaHorde",
+        2,
+    );
 
     let saved_rows = Arc::new(Mutex::new(Vec::new()));
     let arena_port: Arc<dyn ArenaTeamPersistencePortLikeCpp> = Arc::new(RecordingArenaPort {
         saved: Arc::clone(&saved_rows),
     });
 
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
-        encounter_lock: None,
-        lfg: None,
-        guild_registry: Some(Arc::clone(&guild_registry)),
-        arena_persistence: Some(arena_port),
-    });
+    let hook =
+        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp {
+            encounter_lock: None,
+            lfg: None,
+            guild_registry: Some(Arc::clone(&guild_registry)),
+            arena_persistence: Some(arena_port),
+        });
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_criteria_tree_catalog_like_cpp(Some(build_arena_criteria_catalog()));
     let snapshot = || registry.creature_text_recipients(|_| None);
@@ -452,7 +483,9 @@ async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
         0,
     );
     assert_eq!(
-        bg_runtime_match_snapshot_like_cpp(ARENA_MAP_NAGRAND, inst_win).unwrap().status,
+        bg_runtime_match_snapshot_like_cpp(ARENA_MAP_NAGRAND, inst_win)
+            .unwrap()
+            .status,
         BgMatchStatusLikeCpp::WaitLeave
     );
 
@@ -474,32 +507,62 @@ async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
     let horde_realm = drain_opcodes(&horde_realm_rx);
 
     // Sound 8455 on instance + SMSG_PVP_LOG_DATA (with Ratings bit = 1) + SMSG_ARENA_TEAM_STATS on realm.
-    let sound = ally_inst.iter().find(|(op, _)| *op == ServerOpcodes::PlaySound as u16).unwrap();
+    let sound = ally_inst
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::PlaySound as u16)
+        .unwrap();
     assert_eq!(
         WorldPacket::from_bytes(&sound.1).read_int32().unwrap(),
         BG_SOUND_ALLIANCE_WINS_LIKE_CPP as i32
     );
-    let pvp_log = ally_realm.iter().find(|(op, _)| *op == ServerOpcodes::PvpLogData as u16).unwrap();
+    let pvp_log = ally_realm
+        .iter()
+        .find(|(op, _)| *op == ServerOpcodes::PvpLogData as u16)
+        .unwrap();
     let mut lr = WorldPacket::from_bytes(&pvp_log.1);
-    assert!(lr.read_bit().unwrap(), "rated Arena SMSG_PVP_LOG_DATA must include Ratings block");
-    assert!(ally_realm.iter().any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16));
-    assert!(horde_realm.iter().any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16));
     assert!(
-        bench_realm.iter().any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16),
+        lr.read_bit().unwrap(),
+        "rated Arena SMSG_PVP_LOG_DATA must include Ratings block"
+    );
+    assert!(
+        ally_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16)
+    );
+    assert!(
+        horde_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16)
+    );
+    assert!(
+        bench_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::ArenaTeamStats as u16),
         "bench teammate outside the Arena must receive SMSG_ARENA_TEAM_STATS"
     );
     assert!(
-        ally_realm.iter().any(|(op, _)| *op == ServerOpcodes::GuildAchievementEarned as u16),
+        ally_realm
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::GuildAchievementEarned as u16),
         "winning guild must earn WinAnyRankedArena (37)"
     );
 
     // Winner earned WinArena (146_001), WinAnyRankedArena (146_002), and EarnTeamArenaRating (146_003)!
-    manager.lock().unwrap().with_player_like_cpp(ally_h, |p| {
-        let ids: Vec<u32> = p.gameplay_state().achievements.iter().map(|a| a.achievement_id).collect();
-        assert!(ids.contains(&146_001), "missing WinArena");
-        assert!(ids.contains(&146_002), "missing WinAnyRankedArena");
-        assert!(ids.contains(&146_003), "missing EarnTeamArenaRating");
-    }).unwrap();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(ally_h, |p| {
+            let ids: Vec<u32> = p
+                .gameplay_state()
+                .achievements
+                .iter()
+                .map(|a| a.achievement_id)
+                .collect();
+            assert!(ids.contains(&146_001), "missing WinArena");
+            assert!(ids.contains(&146_002), "missing WinAnyRankedArena");
+            assert!(ids.contains(&146_003), "missing EarnTeamArenaRating");
+        })
+        .unwrap();
 
     // 2. Rated Arena 47-minute timeout draw -> -16 rating penalty on both teams & NO victory sound!
     bg_match_register_arena_player_like_cpp(
@@ -558,7 +621,9 @@ async fn p2_146_live_rated_arena_win_draw_and_early_leave_lifecycle() {
     assert_eq!(early.loser_team_id, team_horde_id);
     assert_eq!(early.opponent_team_id, team_ally_id);
     assert_eq!(
-        bg_runtime_match_snapshot_like_cpp(ARENA_MAP_NAGRAND, inst_leave).unwrap().winner,
+        bg_runtime_match_snapshot_like_cpp(ARENA_MAP_NAGRAND, inst_leave)
+            .unwrap()
+            .winner,
         Some(BgTeamLikeCpp::Alliance)
     );
 
@@ -603,8 +668,14 @@ async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick
 
         let mut wg_go = GameObject::new();
         wg_go.world_mut().object_mut().create(wg_relic_guid);
-        wg_go.world_mut().object_mut().set_entry(GO_WG_TITANS_RELIC_LIKE_CPP);
-        wg_go.world_mut().set_map(u32::from(WG_MAP_ID_LIKE_CPP), 0).unwrap();
+        wg_go
+            .world_mut()
+            .object_mut()
+            .set_entry(GO_WG_TITANS_RELIC_LIKE_CPP);
+        wg_go
+            .world_mut()
+            .set_map(u32::from(WG_MAP_ID_LIKE_CPP), 0)
+            .unwrap();
         wg_go.set_go_state(GoState::Ready);
         mgr.find_map_mut(u32::from(WG_MAP_ID_LIKE_CPP), 0)
             .unwrap()
@@ -615,7 +686,10 @@ async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick
         let mut sa_go = GameObject::new();
         sa_go.world_mut().object_mut().create(sota_green_gate);
         sa_go.world_mut().object_mut().set_entry(190_722);
-        sa_go.world_mut().set_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst).unwrap();
+        sa_go
+            .world_mut()
+            .set_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst)
+            .unwrap();
         sa_go.set_go_state(GoState::Ready);
         mgr.find_map_mut(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst)
             .unwrap()
@@ -630,12 +704,23 @@ async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick
         None,
     );
 
-    let hook = boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp::default());
+    let hook = boss_encounter_post_lifecycle_hook_like_cpp(
+        BossEncounterPostLifecycleConfigLikeCpp::default(),
+    );
     let catalogs = CreatureTextCatalogsLikeCpp::default();
     let run_tick = |diff_ms: u32| -> Vec<(u16, u32)> {
         let mut dirty = Vec::new();
         let summary = SmartScriptTickSummaryLikeCpp::default();
-        let _ = hook(&catalogs, &manager, &Vec::new, &|_| None, None, diff_ms, Some(&summary), &mut dirty);
+        let _ = hook(
+            &catalogs,
+            &manager,
+            &Vec::new,
+            &|_| None,
+            None,
+            diff_ms,
+            Some(&summary),
+            &mut dirty,
+        );
         dirty
     };
 
@@ -654,15 +739,42 @@ async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick
     let dirty = run_tick(100);
     assert!(dirty.contains(&(WG_MAP_ID_LIKE_CPP, 0)));
     assert_eq!(
-        manager.lock().unwrap().find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0).unwrap().map().get_typed_game_object(wg_relic_guid).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(wg_relic_guid)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8
     );
     // Advance full WG battle timer -> battle ends, vehicle despawned, relic closed.
     let _ = run_tick(WG_DEFAULT_BATTLE_TIME_MS_LIKE_CPP);
     assert_eq!(active_pvp_vehicle_count_like_cpp(WG_MAP_ID_LIKE_CPP, 0), 0);
-    assert!(manager.lock().unwrap().find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0).unwrap().map().get_typed_creature(wg_veh).is_none());
+    assert!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(wg_veh)
+            .is_none()
+    );
     assert_eq!(
-        manager.lock().unwrap().find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0).unwrap().map().get_typed_game_object(wg_relic_guid).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(WG_MAP_ID_LIKE_CPP), 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(wg_relic_guid)
+            .unwrap()
+            .data()
+            .state,
         GoState::Ready as i8
     );
 
@@ -676,28 +788,71 @@ async fn p2_146_wintergrasp_sota_and_ioc_siege_vehicle_and_go_spawns_on_map_tick
     );
     let dirty = run_tick(BG_SA_WARMUP_LENGTH_MS_LIKE_CPP);
     assert!(dirty.contains(&(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst)));
-    assert_eq!(active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst), 4);
-    assert!(bg_runtime_sota_destroy_gate_like_cpp(sota_inst, SotaGateLikeCpp::Green, p_ally));
-    assert!(bg_runtime_sota_capture_graveyard_like_cpp(sota_inst, SotaGraveyardLikeCpp::RightEast, BgTeamLikeCpp::Alliance));
-    let _ = run_tick(100);
-    assert_eq!(active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst), 6);
     assert_eq!(
-        manager.lock().unwrap().find_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst).unwrap().map().get_typed_game_object(sota_green_gate).unwrap().data().state,
+        active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst),
+        4
+    );
+    assert!(bg_runtime_sota_destroy_gate_like_cpp(
+        sota_inst,
+        SotaGateLikeCpp::Green,
+        p_ally
+    ));
+    assert!(bg_runtime_sota_capture_graveyard_like_cpp(
+        sota_inst,
+        SotaGraveyardLikeCpp::RightEast,
+        BgTeamLikeCpp::Alliance
+    ));
+    let _ = run_tick(100);
+    assert_eq!(
+        active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst),
+        6
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst)
+            .unwrap()
+            .map()
+            .get_typed_game_object(sota_green_gate)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8
     );
     // Finish Round 1 -> transitions to SecondWarmup, despawning all 6 demolishers and resetting gate GO to Ready.
     let _ = run_tick(BG_SA_ROUND_LENGTH_MS_LIKE_CPP);
-    assert_eq!(active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst), 0);
     assert_eq!(
-        manager.lock().unwrap().find_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst).unwrap().map().get_typed_game_object(sota_green_gate).unwrap().data().state,
+        active_pvp_vehicle_count_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst),
+        0
+    );
+    assert_eq!(
+        manager
+            .lock()
+            .unwrap()
+            .find_map(u32::from(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP), sota_inst)
+            .unwrap()
+            .map()
+            .get_typed_game_object(sota_green_gate)
+            .unwrap()
+            .data()
+            .state,
         GoState::Ready as i8
     );
 
     // 3. IoC: Assault Docks -> 60s capture spawns 2 Glaive Throwers + 4 Catapults = 6 vehicles!
-    assert!(bg_runtime_ioc_interact_node_like_cpp(ioc_inst, IocNodeLikeCpp::Docks, p_ally, BgTeamLikeCpp::Alliance));
+    assert!(bg_runtime_ioc_interact_node_like_cpp(
+        ioc_inst,
+        IocNodeLikeCpp::Docks,
+        p_ally,
+        BgTeamLikeCpp::Alliance
+    ));
     let dirty = run_tick(BG_IC_BANNER_STATE_CHANGE_MS_LIKE_CPP);
     assert!(dirty.contains(&(BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, ioc_inst)));
-    assert_eq!(active_pvp_vehicle_count_like_cpp(BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, ioc_inst), 6);
+    assert_eq!(
+        active_pvp_vehicle_count_like_cpp(BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, ioc_inst),
+        6
+    );
 
     bg_match_clear_instance_like_cpp(BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, sota_inst);
     bg_match_clear_instance_like_cpp(BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, ioc_inst);

@@ -11,6 +11,8 @@ pub use prelude::{
 };
 
 pub mod character_availability;
+pub mod player_controller;
+pub use player_controller::SessionPlayerController;
 pub mod gameplay_limits;
 pub use gameplay_limits::MAX_QUEST_LOG_SIZE_LIKE_CPP;
 pub mod battle_pet_adapter;
@@ -37,6 +39,7 @@ pub use connection_identity::{
 pub use instances::map_key::{RuntimeLocationCaptureLikeCpp, session_state_name_like_cpp};
 
 mod canonical_access;
+pub use canonical_access::AllocatedSceneDeliveryLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use canonical_access::NpcInteractionFixtureRefsLikeCpp;
 pub use canonical_access::QuestEligibilityAccessLikeCpp;
@@ -73,12 +76,11 @@ pub use canonical_access::{
     apply_battleground_leave_encounter_cleanup_like_cpp, apply_player_stat_computation,
     looted_corpse_decay_secs_like_cpp, trigger_delayed_scenes_for_core_like_cpp,
 };
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use canonical_access::{CoreXPGainFixtureRefsLikeCpp, PlayerConditionFixtureRefsLikeCpp};
 pub use canonical_access::{
     ForceDeselectRuntimeOutcomeLikeCpp, execute_force_deselect_on_canonical_map_like_cpp,
 };
-pub use canonical_access::AllocatedSceneDeliveryLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
-pub use canonical_access::{CoreXPGainFixtureRefsLikeCpp, PlayerConditionFixtureRefsLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use canonical_access::{
     KnownSpellsFixtureSourceLikeCpp, PlayerQuestGameplayFixtureSourceLikeCpp,
@@ -105,13 +107,12 @@ pub use movement::{PlayerRegistryControlBindingLikeCpp, PlayerRegistrySyncAccess
 mod condition_objects;
 mod player_presentation;
 mod visibility;
+pub use player_presentation::{LIQUID_MAP_IN_WATER_LIKE_CPP, LIQUID_MAP_UNDER_WATER_LIKE_CPP};
 pub use visibility::{
-    ConversationLineConditionExtrasLikeCpp,
-    is_conversation_line_condition_met_for_player_like_cpp,
+    ConversationLineConditionExtrasLikeCpp, is_conversation_line_condition_met_for_player_like_cpp,
     is_conversation_line_condition_met_for_player_with_extras_like_cpp,
     is_conversation_line_condition_met_like_cpp,
 };
-pub use player_presentation::{LIQUID_MAP_IN_WATER_LIKE_CPP, LIQUID_MAP_UNDER_WATER_LIKE_CPP};
 mod pet_dismissal;
 mod pet_loading;
 mod player_vitals_adapter;
@@ -149,6 +150,12 @@ pub use faction_reactions::{
 mod combat;
 mod condition_snapshots;
 mod unit_condition_snapshots;
+pub use combat::{
+    DAMAGE_DROWNING_LIKE_CPP, DAMAGE_EXHAUSTED_LIKE_CPP, DAMAGE_FALL_LIKE_CPP,
+    DAMAGE_FALL_TO_VOID_LIKE_CPP, DAMAGE_FIRE_LIKE_CPP, DAMAGE_LAVA_LIKE_CPP,
+    DAMAGE_SLIME_LIKE_CPP, PLAYER_FLAGS_IN_PVP_LIKE_CPP, PlayerDamageResultLikeCpp,
+    SPELL_PVP_RULES_ENABLED_LIKE_CPP,
+};
 pub use condition_snapshots::{
     FullPlayerConditionContextLikeCpp, build_condition_unit_snapshot_for_creature_like_cpp,
     build_smart_event_condition_filter_on_map_like_cpp,
@@ -163,12 +170,6 @@ pub use unit_condition_snapshots::{
     build_unit_condition_snapshot_for_player_like_cpp,
     evaluate_unit_condition_id_for_creature_like_cpp,
     evaluate_unit_condition_id_for_player_like_cpp,
-};
-pub use combat::{
-    DAMAGE_DROWNING_LIKE_CPP, DAMAGE_EXHAUSTED_LIKE_CPP, DAMAGE_FALL_LIKE_CPP,
-    DAMAGE_FALL_TO_VOID_LIKE_CPP, DAMAGE_FIRE_LIKE_CPP, DAMAGE_LAVA_LIKE_CPP,
-    DAMAGE_SLIME_LIKE_CPP, PLAYER_FLAGS_IN_PVP_LIKE_CPP,
-    PlayerDamageResultLikeCpp, SPELL_PVP_RULES_ENABLED_LIKE_CPP,
 };
 mod admission;
 pub use admission::packet_spoof_max_packet_counter_allowed_like_cpp;
@@ -259,12 +260,6 @@ pub use spell_click_values::{
 };
 
 mod progression;
-pub use progression::{
-    MAX_SPECIALIZATIONS_LIKE_CPP, ReputationCriteriaSnapshotLikeCpp,
-    collect_reputation_criteria_snapshot_like_cpp,
-    dispatch_reputation_criteria_snapshot_canonical_like_cpp, initialize_factions_packet_like_cpp,
-    set_faction_standing_packet_like_cpp, set_forced_reactions_packet_like_cpp,
-};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use progression::PlayerSkillTestFixtureLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -272,6 +267,12 @@ pub use progression::{
     FIRST_LOGIN_START_REPUTATION_ALLIANCE_FACTIONS_LIKE_CPP,
     FIRST_LOGIN_START_REPUTATION_COMMON_FACTIONS_LIKE_CPP,
     FIRST_LOGIN_START_REPUTATION_HORDE_FACTIONS_LIKE_CPP,
+};
+pub use progression::{
+    MAX_SPECIALIZATIONS_LIKE_CPP, ReputationCriteriaSnapshotLikeCpp,
+    collect_reputation_criteria_snapshot_like_cpp,
+    dispatch_reputation_criteria_snapshot_canonical_like_cpp, initialize_factions_packet_like_cpp,
+    set_faction_standing_packet_like_cpp, set_forced_reactions_packet_like_cpp,
 };
 
 mod rest_progression;
@@ -297,6 +298,7 @@ pub use action_bar_adapter::{
 };
 mod collection_adapter;
 mod collections;
+pub use collection_adapter::{TOY_FLAG_FAVORITE_LIKE_CPP, TOY_FLAG_HAS_FANFARE_LIKE_CPP};
 pub use collections::{
     ACHIEVEMENT_FLAG_ACCOUNT_LIKE_CPP, ACHIEVEMENT_FLAG_COUNTER_LIKE_CPP,
     ACHIEVEMENT_FLAG_GUILD_LIKE_CPP, ACHIEVEMENT_FLAG_HIDDEN_LIKE_CPP,
@@ -306,14 +308,13 @@ pub use collections::{
     AchievementThresholdRuleLikeCpp, CRITERIA_FAIL_EVENT_LEAVE_BATTLEGROUND_LIKE_CPP,
     CRITERIA_FLAG_CU_ACCOUNT_LIKE_CPP, CRITERIA_FLAG_CU_GUILD_LIKE_CPP,
     CRITERIA_FLAG_CU_PLAYER_LIKE_CPP, CriteriaEntryLikeCpp, CriteriaEventEvalOptionsLikeCpp,
-    CriteriaProgressModeLikeCpp,
-    CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp, CriteriaTreeOperatorLikeCpp,
-    CriteriaTypeLikeCpp, GuildAchievementFlushSummaryLikeCpp, GuildAchievementRegistryLikeCpp,
-    GuildAchievementStateLikeCpp,
+    CriteriaProgressModeLikeCpp, CriteriaTreeCatalogLikeCpp, CriteriaTreeNodeLikeCpp,
+    CriteriaTreeOperatorLikeCpp, CriteriaTypeLikeCpp, GuildAchievementFlushSummaryLikeCpp,
+    GuildAchievementRegistryLikeCpp, GuildAchievementStateLikeCpp,
     GuildCompletedAchievementLikeCpp, GuildCriteriaEvaluationOutcomeLikeCpp,
     GuildCriteriaProgressEntryLikeCpp, TimedCriteriaTrackerLikeCpp,
-    WOTLK_EXALTED_FACTIONS_CRITERION_ID, WOTLK_EXALTED_FACTION_ACHIEVEMENTS_LIKE_CPP,
-    WOTLK_HONORABLE_KILLS_CRITERION_ID, WOTLK_HONORABLE_KILL_ACHIEVEMENTS_LIKE_CPP,
+    WOTLK_EXALTED_FACTION_ACHIEVEMENTS_LIKE_CPP, WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+    WOTLK_HONORABLE_KILL_ACHIEVEMENTS_LIKE_CPP, WOTLK_HONORABLE_KILLS_CRITERION_ID,
     WOTLK_LEVEL_ACHIEVEMENTS_LIKE_CPP, WOTLK_QUEST_COUNT_ACHIEVEMENTS_LIKE_CPP,
     WOTLK_QUEST_COUNT_CRITERION_ID, WOTLK_REACH_LEVEL_CRITERION_ID,
     build_all_account_criteria_packet_like_cpp, builtin_wotlk_rules_for_criteria_type_like_cpp,
@@ -321,15 +322,13 @@ pub use collections::{
     collect_criteria_ids_for_achievement_like_cpp, compute_next_criteria_counter_like_cpp,
     criteria_tree_flags, evaluate_account_criteria_event_like_cpp,
     evaluate_criteria_tree_event_canonical_like_cpp, evaluate_event_on_guild_like_cpp,
-    format_guild_achievement_guids_csv_like_cpp,
-    global_guild_achievement_registry_like_cpp, hk_honor_at_level_f_like_cpp,
-    hydrate_guild_achievements_from_port_like_cpp,
+    format_guild_achievement_guids_csv_like_cpp, global_guild_achievement_registry_like_cpp,
+    hk_honor_at_level_f_like_cpp, hydrate_guild_achievements_from_port_like_cpp,
     hydrate_session_pet_stable_from_directory_like_cpp,
     load_criteria_tree_catalog_from_data_dir_like_cpp, parse_guild_achievement_guids_csv_like_cpp,
     persist_guild_achievements_snapshot_like_cpp,
     persist_player_achievements_and_criteria_like_cpp, xp_gray_level_like_cpp,
 };
-pub use collection_adapter::{TOY_FLAG_FAVORITE_LIKE_CPP, TOY_FLAG_HAS_FANFARE_LIKE_CPP};
 
 mod appearance;
 mod raid_profile_values;
@@ -416,17 +415,17 @@ pub use profession_skills::{
     skinning_required_skill_343_like_cpp,
 };
 pub mod player_choice;
-pub use player_choice::{
-    PlayerChoiceRegistryLikeCpp, PlayerChoiceResponseCallbackLikeCpp,
-    PlayerChoiceResponseEventLikeCpp, build_display_player_choice_packet_like_cpp,
-    global_player_choice_registry_like_cpp, parse_session_locale_like_cpp,
-    resolve_player_choice_store_like_cpp, send_player_choice_for_hub_like_cpp,
-};
 pub use player_binding::PlayerIdentityBootstrapLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use player_binding::PlayerTransportLoginStateLikeCpp;
 pub use player_binding::{
     PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP, PLAYER_LOCAL_FLAG_WAR_MODE_LIKE_CPP,
+};
+pub use player_choice::{
+    PlayerChoiceRegistryLikeCpp, PlayerChoiceResponseCallbackLikeCpp,
+    PlayerChoiceResponseEventLikeCpp, build_display_player_choice_packet_like_cpp,
+    global_player_choice_registry_like_cpp, parse_session_locale_like_cpp,
+    resolve_player_choice_store_like_cpp, send_player_choice_for_hub_like_cpp,
 };
 
 pub mod movement_protocol;

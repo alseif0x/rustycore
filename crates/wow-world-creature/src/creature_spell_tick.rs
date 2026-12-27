@@ -328,7 +328,11 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
 
             match ai_kind {
                 CreatureAiKindLikeCpp::CombatAI => {
-                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(&spells, difficulty_id, config) {
+                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(
+                        &spells,
+                        difficulty_id,
+                        config,
+                    ) {
                         outcome.spell_effects_unrepresented += 1;
                         continue;
                     }
@@ -625,17 +629,20 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                             let candidates = store
                                 .manager_like_cpp()
                                 .find_map(u32::from(map_id), instance_id)
-                                .map_or(CombatAiThreatCandidatesLikeCpp::Unrepresented, |managed| {
-                                    collect_combat_ai_threat_candidates_on_map_like_cpp(
-                                        managed.map(),
-                                        guid,
-                                        recipient_guid,
-                                        target_kind,
-                                        spell_id,
-                                        difficulty_id,
-                                        config,
-                                    )
-                                });
+                                .map_or(
+                                    CombatAiThreatCandidatesLikeCpp::Unrepresented,
+                                    |managed| {
+                                        collect_combat_ai_threat_candidates_on_map_like_cpp(
+                                            managed.map(),
+                                            guid,
+                                            recipient_guid,
+                                            target_kind,
+                                            spell_id,
+                                            difficulty_id,
+                                            config,
+                                        )
+                                    },
+                                );
                             match candidates {
                                 CombatAiThreatCandidatesLikeCpp::DirectVictim(selected) => selected,
                                 CombatAiThreatCandidatesLikeCpp::NoEligibleTarget => {
@@ -657,13 +664,15 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                                     continue;
                                 }
                                 CombatAiThreatCandidatesLikeCpp::RandomPool(pool) => {
-                                    let Some(creature) =
-                                        store.phase_creature_mut_like_cpp(map_id, instance_id, guid)
-                                    else {
+                                    let Some(creature) = store.phase_creature_mut_like_cpp(
+                                        map_id,
+                                        instance_id,
+                                        guid,
+                                    ) else {
                                         continue;
                                     };
-                                    let Some(selected_index) =
-                                        creature.random_creature_spell_target_index_like_cpp(pool.len())
+                                    let Some(selected_index) = creature
+                                        .random_creature_spell_target_index_like_cpp(pool.len())
                                     else {
                                         outcome.runtime_rng_authority_rejections += 1;
                                         continue;
@@ -877,7 +886,11 @@ pub(super) fn collect_creature_spell_actions_on_store_like_cpp(
                     }
                 }
                 CreatureAiKindLikeCpp::TurretAI => {
-                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(&spells[..1], difficulty_id, config) {
+                    if creature_ai_spells_difficulty_metadata_unrepresented_like_cpp(
+                        &spells[..1],
+                        difficulty_id,
+                        config,
+                    ) {
                         outcome.spell_effects_unrepresented += 1;
                         continue;
                     }

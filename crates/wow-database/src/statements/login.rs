@@ -352,12 +352,8 @@ impl StatementDef for LoginStatements {
                  SELECT CAST(COALESCE(MAX(roots.granted), 0) = 1 AND COALESCE(MIN(roots.granted), 1) = 1 AS UNSIGNED)
                  FROM roots JOIN ancestors ON roots.permissionId = ancestors.id"
             }
-            Self::SEL_RBAC_PERMISSIONS => {
-                "SELECT id, name FROM rbac_permissions"
-            }
-            Self::SEL_RBAC_LINKED_PERMISSIONS => {
-                "SELECT id, linkedId FROM rbac_linked_permissions"
-            }
+            Self::SEL_RBAC_PERMISSIONS => "SELECT id, name FROM rbac_permissions",
+            Self::SEL_RBAC_LINKED_PERMISSIONS => "SELECT id, linkedId FROM rbac_linked_permissions",
             Self::SEL_RBAC_DEFAULT_PERMISSIONS => {
                 "SELECT secId, permissionId FROM rbac_default_permissions WHERE realmId = ? OR realmId = -1"
             }

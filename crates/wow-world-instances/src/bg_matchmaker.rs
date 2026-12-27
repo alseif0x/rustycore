@@ -220,9 +220,10 @@ impl BattlegroundMatchmakerLikeCpp {
         if unique.is_empty() {
             return None;
         }
-        let already_queued = self.queued_groups.iter().any(|g| {
-            g.queue_id == queue_id && g.members.iter().any(|m| seen.contains(m))
-        });
+        let already_queued = self
+            .queued_groups
+            .iter()
+            .any(|g| g.queue_id == queue_id && g.members.iter().any(|m| seen.contains(m)));
         if already_queued {
             return None;
         }
@@ -617,12 +618,10 @@ impl BattlegroundMatchmakerLikeCpp {
             let mut matched_pair = None;
             'outer: for i in 0..waiting.len() {
                 let a = &self.queued_groups[waiting[i]];
-                let a_discard =
-                    now_ms.saturating_sub(a.join_time_ms) >= cfg.rating_discard_ms;
+                let a_discard = now_ms.saturating_sub(a.join_time_ms) >= cfg.rating_discard_ms;
                 for &j_idx in &waiting[(i + 1)..] {
                     let b = &self.queued_groups[j_idx];
-                    let b_discard =
-                        now_ms.saturating_sub(b.join_time_ms) >= cfg.rating_discard_ms;
+                    let b_discard = now_ms.saturating_sub(b.join_time_ms) >= cfg.rating_discard_ms;
                     let diff = a.arena_mmr.abs_diff(b.arena_mmr);
                     if a_discard || b_discard || diff <= cfg.max_rating_diff {
                         matched_pair = Some((waiting[i], j_idx));
@@ -636,20 +635,8 @@ impl BattlegroundMatchmakerLikeCpp {
             };
             let inst_id = self.allocate_instance(cfg, bracket_id, cfg.max_players_per_team);
             outcome.created_instances.push(inst_id);
-            self.invite_group_to_instance(
-                idx_a,
-                inst_id,
-                BgTeamLikeCpp::Alliance,
-                now_ms,
-                outcome,
-            );
-            self.invite_group_to_instance(
-                idx_b,
-                inst_id,
-                BgTeamLikeCpp::Horde,
-                now_ms,
-                outcome,
-            );
+            self.invite_group_to_instance(idx_a, inst_id, BgTeamLikeCpp::Alliance, now_ms, outcome);
+            self.invite_group_to_instance(idx_b, inst_id, BgTeamLikeCpp::Horde, now_ms, outcome);
             if let Some(inst) = self.instances.get_mut(&inst_id) {
                 inst.open_for_backfill = false;
             }
@@ -741,21 +728,61 @@ mod tests {
         let h2 = ObjectGuid::create_player(1, 5);
 
         // 2 Alliance + 1 Horde -> not enough yet.
-        mm.enqueue_group_like_cpp(cfg.map_id, 10, 7, BgTeamLikeCpp::Alliance, vec![a1, a2], 1000, false, 0);
-        mm.enqueue_group_like_cpp(cfg.map_id, 10, 7, BgTeamLikeCpp::Horde, vec![h1], 1000, false, 0);
-        assert!(mm.update_queue_like_cpp(cfg, 7, 1500).created_instances.is_empty());
+        mm.enqueue_group_like_cpp(
+            cfg.map_id,
+            10,
+            7,
+            BgTeamLikeCpp::Alliance,
+            vec![a1, a2],
+            1000,
+            false,
+            0,
+        );
+        mm.enqueue_group_like_cpp(
+            cfg.map_id,
+            10,
+            7,
+            BgTeamLikeCpp::Horde,
+            vec![h1],
+            1000,
+            false,
+            0,
+        );
+        assert!(
+            mm.update_queue_like_cpp(cfg, 7, 1500)
+                .created_instances
+                .is_empty()
+        );
 
         // 2nd Horde joins -> creates WSG instance & invites all 4 players.
-        mm.enqueue_group_like_cpp(cfg.map_id, 10, 7, BgTeamLikeCpp::Horde, vec![h2], 2000, false, 0);
+        mm.enqueue_group_like_cpp(
+            cfg.map_id,
+            10,
+            7,
+            BgTeamLikeCpp::Horde,
+            vec![h2],
+            2000,
+            false,
+            0,
+        );
         let tick1 = mm.update_queue_like_cpp(cfg, 7, 2000);
         assert_eq!(tick1.created_instances.len(), 1);
         let inst_id = tick1.created_instances[0];
         assert_eq!(tick1.invites.len(), 4);
 
         // a1, h1, h2 accept; a2 ignores invite.
-        assert_eq!(mm.accept_invite_like_cpp(a1, inst_id).unwrap(), BgTeamLikeCpp::Alliance);
-        assert_eq!(mm.accept_invite_like_cpp(h1, inst_id).unwrap(), BgTeamLikeCpp::Horde);
-        assert_eq!(mm.accept_invite_like_cpp(h2, inst_id).unwrap(), BgTeamLikeCpp::Horde);
+        assert_eq!(
+            mm.accept_invite_like_cpp(a1, inst_id).unwrap(),
+            BgTeamLikeCpp::Alliance
+        );
+        assert_eq!(
+            mm.accept_invite_like_cpp(h1, inst_id).unwrap(),
+            BgTeamLikeCpp::Horde
+        );
+        assert_eq!(
+            mm.accept_invite_like_cpp(h2, inst_id).unwrap(),
+            BgTeamLikeCpp::Horde
+        );
 
         // Verify persistence row builder captures exact return coordinates & team ID.
         let bg_row = build_bg_data_persist_row_like_cpp(
@@ -778,7 +805,16 @@ mod tests {
         assert_eq!(remind_tick.invites[0].player_guid, a2);
 
         // New Alliance player a3 queues while match is open -> immediately backfilled!
-        mm.enqueue_group_like_cpp(cfg.map_id, 10, 7, BgTeamLikeCpp::Alliance, vec![a3], 30_000, false, 0);
+        mm.enqueue_group_like_cpp(
+            cfg.map_id,
+            10,
+            7,
+            BgTeamLikeCpp::Alliance,
+            vec![a3],
+            30_000,
+            false,
+            0,
+        );
         let backfill = mm.update_queue_like_cpp(cfg, 7, 30_000);
         assert_eq!(backfill.invites.len(), 1);
         assert_eq!(backfill.invites[0].player_guid, a3);
@@ -800,9 +836,31 @@ mod tests {
         let t2_b = ObjectGuid::create_player(1, 21);
 
         // Team 1 (1500 MMR) and Team 2 (1900 MMR, diff=400 > 150) do NOT match immediately.
-        mm.enqueue_group_like_cpp(559, 99, 0, BgTeamLikeCpp::Alliance, vec![t1_a, t1_b], 1_000, true, 1500);
-        mm.enqueue_group_like_cpp(559, 99, 0, BgTeamLikeCpp::Alliance, vec![t2_a, t2_b], 1_000, true, 1900);
-        assert!(mm.update_queue_like_cpp(cfg, 0, 5_000).created_instances.is_empty());
+        mm.enqueue_group_like_cpp(
+            559,
+            99,
+            0,
+            BgTeamLikeCpp::Alliance,
+            vec![t1_a, t1_b],
+            1_000,
+            true,
+            1500,
+        );
+        mm.enqueue_group_like_cpp(
+            559,
+            99,
+            0,
+            BgTeamLikeCpp::Alliance,
+            vec![t2_a, t2_b],
+            1_000,
+            true,
+            1900,
+        );
+        assert!(
+            mm.update_queue_like_cpp(cfg, 0, 5_000)
+                .created_instances
+                .is_empty()
+        );
 
         // After RatingDiscardTimer (10 min = 600_000ms), they match cross-faction cleanly!
         let matched = mm.update_queue_like_cpp(cfg, 0, 601_000);

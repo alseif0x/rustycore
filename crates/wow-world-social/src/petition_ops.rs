@@ -21,8 +21,8 @@ use wow_entities::{
     PlayerInventoryItem,
 };
 use wow_packet::packets::guild::{
-    OfferPetition, PetitionBuy, PetitionRenameGuild, PetitionRenameGuildResponse,
-    PetitionShowList, PetitionShowSignatures, PetitionSignatureWire, ServerPetitionShowList,
+    OfferPetition, PetitionBuy, PetitionRenameGuild, PetitionRenameGuildResponse, PetitionShowList,
+    PetitionShowSignatures, PetitionSignatureWire, ServerPetitionShowList,
     ServerPetitionShowSignatures, TurnInPetition, TurnInPetitionResult,
 };
 use wow_packet::packets::item::{
@@ -229,11 +229,8 @@ impl GuildHandlerCxLikeCpp<'_> {
 
         // 5. Money & backpack slot verification (`PetitionsHandler.cpp:79-91`).
         let cost = u64::from(DEFAULT_GUILD_CHARTER_COST_COPPER);
-        let Some((current_money, free_slot)) = self
-            .hub
-            .shared()
-            .core
-            .with_owned_player_like_cpp(|player| {
+        let Some((current_money, free_slot)) =
+            self.hub.shared().core.with_owned_player_like_cpp(|player| {
                 (player.money(), find_charter_backpack_slot_like_cpp(player))
             })
         else {
@@ -354,7 +351,10 @@ impl GuildHandlerCxLikeCpp<'_> {
             container_item_guids: [ObjectGuid::EMPTY; 36],
         };
         let core = self.hub.shared().core;
-        core.send_packet(&UpdateObject::create_stored_items(vec![create_data], map_id));
+        core.send_packet(&UpdateObject::create_stored_items(
+            vec![create_data],
+            map_id,
+        ));
         core.send_packet(&UpdateObject::player_money_update(
             player_guid,
             map_id,
@@ -711,14 +711,14 @@ impl GuildHandlerCxLikeCpp<'_> {
 
         // Create guild & register leader (`PetitionsHandler.cpp:411-422`).
         let leader_seed = self.current_member_seed_like_cpp(player_guid);
-        let guild = match reg.create_guild_with_id_like_cpp(guild_id, &petition.title, leader_seed, now)
-        {
-            Ok(guild) => guild,
-            Err(err) => {
-                self.send_guild_op_error(err);
-                return;
-            }
-        };
+        let guild =
+            match reg.create_guild_with_id_like_cpp(guild_id, &petition.title, leader_seed, now) {
+                Ok(guild) => guild,
+                Err(err) => {
+                    self.send_guild_op_error(err);
+                    return;
+                }
+            };
         self.set_canonical_player_guild_id(guild.id);
         self.send_guild_command_result(
             GuildCommandType::CreateGuild,

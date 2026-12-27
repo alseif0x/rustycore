@@ -763,7 +763,11 @@ impl SmartScriptStore {
     }
 
     #[must_use]
-    pub fn get_script(&self, entry_or_guid: i64, source_type: SmartScriptType) -> &[SmartScriptHolder] {
+    pub fn get_script(
+        &self,
+        entry_or_guid: i64,
+        source_type: SmartScriptType,
+    ) -> &[SmartScriptHolder] {
         self.scripts
             .get(&(entry_or_guid, source_type))
             .map(Vec::as_slice)

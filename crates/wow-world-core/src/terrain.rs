@@ -488,7 +488,8 @@ impl LiveTerrainHeights {
                 disable_mgr.is_vmap_disabled_for_like_cpp(map_id, flags)
             });
         }
-        let mut live = Self::new_with_static_vmap_line_of_sight(data_dir.as_ref(), Arc::new(manager));
+        let mut live =
+            Self::new_with_static_vmap_line_of_sight(data_dir.as_ref(), Arc::new(manager));
         live.wmo_area_table =
             wow_data::WmoAreaTableLookupLikeCpp::load_optional_from_data_dir_like_cpp(
                 data_dir.as_ref(),
@@ -718,16 +719,18 @@ impl LiveTerrainHeights {
         modify_dist: f32,
         phase_shift: &PhaseShift,
     ) -> (bool, Position) {
-        self.static_vmap_los.as_ref().map_or((false, to), |provider| {
-            provider.get_dynamic_object_hit_pos(
-                map_id,
-                instance_id,
-                from,
-                to,
-                modify_dist,
-                phase_shift,
-            )
-        })
+        self.static_vmap_los
+            .as_ref()
+            .map_or((false, to), |provider| {
+                provider.get_dynamic_object_hit_pos(
+                    map_id,
+                    instance_id,
+                    from,
+                    to,
+                    modify_dist,
+                    phase_shift,
+                )
+            })
     }
 
     /// Insert or update one canonical `GameObject` in the `(map_id, instance_id)` dynamic tree.
@@ -737,9 +740,9 @@ impl LiveTerrainHeights {
         instance_id: u32,
         snapshot: &DynamicGameObjectSnapshotLikeCpp,
     ) -> bool {
-        self.static_vmap_los.as_ref().is_some_and(|provider| {
-            provider.sync_dynamic_gameobject(map_id, instance_id, snapshot)
-        })
+        self.static_vmap_los
+            .as_ref()
+            .is_some_and(|provider| provider.sync_dynamic_gameobject(map_id, instance_id, snapshot))
     }
 
     /// Remove one `GameObject` from the `(map_id, instance_id)` dynamic tree.
@@ -831,7 +834,8 @@ impl LiveTerrainHeights {
                 && let Some(areas) = area_table
                 && let Some(area) = areas.get(u32::from(sample.area_id))
             {
-                let mut override_id = u32::from(areas.liquid_type_ids_like_cpp(area.id)[sound_bank]);
+                let mut override_id =
+                    u32::from(areas.liquid_type_ids_like_cpp(area.id)[sound_bank]);
                 if override_id == 0 && area.parent_area_id != 0 {
                     override_id = u32::from(
                         areas.liquid_type_ids_like_cpp(u32::from(area.parent_area_id))[sound_bank],

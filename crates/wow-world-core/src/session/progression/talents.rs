@@ -83,8 +83,7 @@ impl crate::session::HubRef<'_> {
         let Some(talent_tab) = talent_tabs.get(u32::from(talent.tab_id)) else {
             return false;
         };
-        let Some(class_mask) =
-            player_class_mask_for_talent_like_cpp(self.player_class_like_cpp())
+        let Some(class_mask) = player_class_mask_for_talent_like_cpp(self.player_class_like_cpp())
         else {
             return false;
         };

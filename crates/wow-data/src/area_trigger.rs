@@ -317,7 +317,11 @@ impl AreaTriggerStore {
     }
     /// C++ `ObjectMgr::GetMapEntranceTrigger` (`ObjectMgr.cpp:7310-7322`).
     pub fn map_entrance_trigger_like_cpp(&self, map_id: u32) -> Option<&AreaTriggerTeleport> {
-        self.triggers_by_id.values().filter_map(|d| d.teleport.as_ref()).filter(|t| t.target_map == map_id).min_by_key(|t| t.id)
+        self.triggers_by_id
+            .values()
+            .filter_map(|d| d.teleport.as_ref())
+            .filter(|t| t.target_map == map_id)
+            .min_by_key(|t| t.id)
     }
 
     pub fn contains_trigger_like_cpp(&self, trigger_id: u32) -> bool {
@@ -960,11 +964,26 @@ mod area_trigger_script_tests {
 
         let outcome = QuestAreaTriggerStoreLikeCpp::from_rows_like_cpp(
             [
-                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 100 },
-                QuestAreaTriggerRowLikeCpp { trigger_id: 11, quest_id: 999 },
-                QuestAreaTriggerRowLikeCpp { trigger_id: 99, quest_id: 100 },
-                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 102 },
-                QuestAreaTriggerRowLikeCpp { trigger_id: 10, quest_id: 101 },
+                QuestAreaTriggerRowLikeCpp {
+                    trigger_id: 10,
+                    quest_id: 100,
+                },
+                QuestAreaTriggerRowLikeCpp {
+                    trigger_id: 11,
+                    quest_id: 999,
+                },
+                QuestAreaTriggerRowLikeCpp {
+                    trigger_id: 99,
+                    quest_id: 100,
+                },
+                QuestAreaTriggerRowLikeCpp {
+                    trigger_id: 10,
+                    quest_id: 102,
+                },
+                QuestAreaTriggerRowLikeCpp {
+                    trigger_id: 10,
+                    quest_id: 101,
+                },
             ],
             |trigger_id| area_triggers.contains_trigger_like_cpp(trigger_id),
             &quest_store,

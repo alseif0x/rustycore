@@ -710,7 +710,11 @@ impl PlayerStatsAccessLikeCpp<'_> {
         self.core
             .with_owned_player_like_cpp(|player| {
                 PlayerStatAuraView::new(
-                    player.unit().subsystems().auras.runtime_applications_like_cpp(),
+                    player
+                        .unit()
+                        .subsystems()
+                        .auras
+                        .runtime_applications_like_cpp(),
                     catalogs,
                 )
                 .map_or(1.0, |view| {

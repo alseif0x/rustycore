@@ -278,7 +278,10 @@ fn validate_trade_spell_rejects_partner_vellum_with_not_tradeable_like_cpp() {
     };
     let stats_store = ItemStatsStore::from_sparse_and_random_property_templates(
         [
-            (ITEM_ARMOR_VELLUM, tpl(ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP)),
+            (
+                ITEM_ARMOR_VELLUM,
+                tpl(ITEM_FLAG3_CAN_STORE_ENCHANTS_LIKE_CPP),
+            ),
             (ITEM_CHEST_ARMOR, tpl(0)),
         ],
         [],
@@ -287,7 +290,11 @@ fn validate_trade_spell_rejects_partner_vellum_with_not_tradeable_like_cpp() {
     let caster_guid = ObjectGuid::create_player(1, 218_1);
     let partner_guid = ObjectGuid::create_player(1, 218_2);
     let mut caster = Player::new(Some(218_1), false);
-    caster.unit_mut().world_mut().object_mut().create(caster_guid);
+    caster
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(caster_guid);
     caster.unit_mut().set_death_state(DeathState::Alive);
     caster
         .gameplay_state_mut()
@@ -297,7 +304,11 @@ fn validate_trade_spell_rejects_partner_vellum_with_not_tradeable_like_cpp() {
     caster.set_trade_spell_value_like_cpp(SPELL_ENCHANT_CHEST as u32, None, 1);
 
     let mut partner = Player::new(Some(218_2), false);
-    partner.unit_mut().world_mut().object_mut().create(partner_guid);
+    partner
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(partner_guid);
     partner.unit_mut().set_death_state(DeathState::Alive);
     partner.open_trade_like_cpp(caster_guid);
 
@@ -351,5 +362,8 @@ fn validate_trade_spell_rejects_partner_vellum_with_not_tradeable_like_cpp() {
         None,
         Some(&stats_store),
     );
-    assert!(ok.expect("normal chest armor enchant allowed in trade").is_some());
+    assert!(
+        ok.expect("normal chest armor enchant allowed in trade")
+            .is_some()
+    );
 }

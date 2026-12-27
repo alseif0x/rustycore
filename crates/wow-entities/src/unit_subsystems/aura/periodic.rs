@@ -121,7 +121,8 @@ mod tests {
     #[test]
     fn extra_initial_period_fires_immediately_and_adds_one_total_tick() {
         // 9000ms aura with 3000ms period + SPELL_ATTR5_EXTRA_INITIAL_PERIOD -> 4 total ticks!
-        let mut state = PeriodicAuraTickStateLikeCpp::new_with_extra_initial_period(3_000, 9_000, true);
+        let mut state =
+            PeriodicAuraTickStateLikeCpp::new_with_extra_initial_period(3_000, 9_000, true);
         assert_eq!(state.total_ticks, Some(4));
         assert_eq!(state.timer_ms, 3_000);
         assert_eq!(state.advance(1), 1); // fires immediate tick 1, 1ms elapsed toward tick 2

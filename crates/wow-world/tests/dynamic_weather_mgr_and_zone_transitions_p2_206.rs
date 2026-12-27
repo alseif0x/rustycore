@@ -15,9 +15,9 @@ use wow_constants::{ClientOpcodes, DeathState, ServerOpcodes};
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::{aura_types, spell_effect_types};
 use wow_data::{
-    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
-    SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, SpellCastTimesStore, SpellCastingRequirementsStore,
+    SpellCategoriesStore, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store, SpellInfo,
+    SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
     SpellPowerStore, SpellShapeshiftStore, SpellStore,
 };
 use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, Player};
@@ -121,8 +121,8 @@ fn build_force_weather_spell_store() -> Arc<SpellStore> {
         show_future_spell_player_condition_id: 0,
         spell_id: SPELL_FORCE_WEATHER_AURA as u32,
     };
-    Arc::new(base.hydrate_effective_core_db2_like_cpp(
-        EffectiveCoreSpellDb2StoresLikeCpp::new(
+    Arc::new(
+        base.hydrate_effective_core_db2_like_cpp(EffectiveCoreSpellDb2StoresLikeCpp::new(
             SpellCategoriesStore::from_entries([]),
             SpellMiscStore::from_entries([misc]),
             SpellEffectDb2Store::from_entries([eff]),
@@ -133,8 +133,8 @@ fn build_force_weather_spell_store() -> Arc<SpellStore> {
             SpellCastingRequirementsStore::from_entries([]),
             SpellPowerStore::from_entries([]),
             SpellPowerDifficultyStore::from_entries([]),
-        ),
-    ))
+        )),
+    )
 }
 
 fn spawn_session_in_zone(
@@ -459,8 +459,11 @@ async fn dynamic_weather_mgr_zone_broadcast_empty_cleanup_aura_restore_and_wchan
             .map_mut()
             .set_zone_weather_like_cpp(ZONE_WEATHER_RAIN, WEATHER_STATE_HEAVY_RAIN_LIKE_CPP, 0.90);
     }
-    let delivered =
-        drain_and_broadcast_zone_weather_updates_like_cpp(&canonical, &registry, Some(&spell_store));
+    let delivered = drain_and_broadcast_zone_weather_updates_like_cpp(
+        &canonical,
+        &registry,
+        Some(&spell_store),
+    );
     assert!(delivered >= 2);
     assert_eq!(
         drain_weather_packets(&normal_rx)[0].0,
@@ -493,8 +496,11 @@ async fn dynamic_weather_mgr_zone_broadcast_empty_cleanup_aura_restore_and_wchan
                 .is_some()
         );
     }
-    let empty_delivered =
-        drain_and_broadcast_zone_weather_updates_like_cpp(&canonical, &registry, Some(&spell_store));
+    let empty_delivered = drain_and_broadcast_zone_weather_updates_like_cpp(
+        &canonical,
+        &registry,
+        Some(&spell_store),
+    );
     assert_eq!(empty_delivered, 0);
     {
         let g = canonical.lock().unwrap();

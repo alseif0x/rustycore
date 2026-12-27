@@ -560,7 +560,10 @@ fn launch_flight_spline_from_segments_with_start_like_cpp(
             .send_player_values_update_like_cpp(&update);
     }
     // C++ `Player::UnsummonPetTemporaryIfAny` on taxi takeoff (`Player.cpp:26250`).
-    let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(hub.shared().core, true);
+    let _ = crate::pet_temporary_lifecycle::run_temporary_pet_transition_from_core_like_cpp(
+        hub.shared().core,
+        true,
+    );
 
     let spline_flags =
         (MoveSplineFlag::FLYING | MoveSplineFlag::CATMULLROM | MoveSplineFlag::UNCOMPRESSED_PATH)

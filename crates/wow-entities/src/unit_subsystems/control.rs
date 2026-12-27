@@ -81,8 +81,10 @@ impl CharmInfoState {
         }
         for (i, &spell_id) in creature_spells.iter().take(MAX_SPELL_CHARM).enumerate() {
             if spell_id != 0 {
-                self.action_bar[i] = make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
-                self.charm_spells[i] = make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
+                self.action_bar[i] =
+                    make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
+                self.charm_spells[i] =
+                    make_unit_action_button_like_cpp(spell_id, ACT_PASSIVE_LIKE_CPP);
             }
         }
     }

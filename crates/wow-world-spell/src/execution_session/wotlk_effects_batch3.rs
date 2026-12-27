@@ -107,7 +107,10 @@ fn lookup_wmo_displays_like_cpp(model_rec: u32) -> Option<DestructibleBuildingWm
 
 /// Apply `GameObject::SetDestructibleState` (`SpellEffects.cpp:4958-4967`) onto a canonical
 /// `GameObject` (Wintergrasp walls, SotA/IoC gates, Ulduar beacons).
-pub fn apply_go_destructible_state_like_cpp(go: &mut GameObject, state: GoDestructibleStateLikeCpp) {
+pub fn apply_go_destructible_state_like_cpp(
+    go: &mut GameObject,
+    state: GoDestructibleStateLikeCpp,
+) {
     let target = match state {
         GoDestructibleStateLikeCpp::Intact => GameObjectDestructibleStateLikeCpp::Intact,
         GoDestructibleStateLikeCpp::Damaged => GameObjectDestructibleStateLikeCpp::Damaged,
@@ -173,7 +176,10 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                         player_guid,
                         super::wotlk_effects_batch5::SpellBatch5SignalLikeCpp::PersistGlyphs,
                     );
-                    debug!(spell_id, slot, glyph_id, "SPELL_EFFECT_APPLY_GLYPH inscribed");
+                    debug!(
+                        spell_id,
+                        slot, glyph_id, "SPELL_EFFECT_APPLY_GLYPH inscribed"
+                    );
                 }
             });
         }
@@ -390,8 +396,12 @@ pub(super) fn dispatch_batch3_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 let map_id = map.map_id();
                 let instance_id = map.instance_id();
                 let counter = SUMMON_OBJECT_SLOT_COUNTER.fetch_add(1, Ordering::Relaxed);
-                let go_guid =
-                    ObjectGuid::create_gameobject_like_cpp(realm_id, map_id as u16, go_entry, counter);
+                let go_guid = ObjectGuid::create_gameobject_like_cpp(
+                    realm_id,
+                    map_id as u16,
+                    go_entry,
+                    counter,
+                );
                 let mut go = GameObject::new();
                 go.world_mut().object_mut().create(go_guid);
                 let _ = go.world_mut().set_map(map_id, instance_id);
@@ -458,17 +468,29 @@ mod tests {
         assert_eq!(go.data().percent_health, 0);
         assert_eq!(go.data().state, GoState::Destroyed as i8);
 
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_APPLY_GLYPH));
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_ADD_COMBO_POINTS));
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE));
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_APPLY_GLYPH
+        ));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_ADD_COMBO_POINTS
+        ));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_GAMEOBJECT_DAMAGE
+        ));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_GAMEOBJECT_REPAIR
+        ));
         assert!(is_batch3_effect_like_cpp(
             effect_types::SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE
         ));
         assert!(is_batch3_effect_like_cpp(
             effect_types::SPELL_EFFECT_SUMMON_PERSONAL_GAMEOBJECT
         ));
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_SANCTUARY_2));
-        assert!(is_batch3_effect_like_cpp(effect_types::SPELL_EFFECT_REMOVE_AURA_2));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_SANCTUARY_2
+        ));
+        assert!(is_batch3_effect_like_cpp(
+            effect_types::SPELL_EFFECT_REMOVE_AURA_2
+        ));
     }
 }

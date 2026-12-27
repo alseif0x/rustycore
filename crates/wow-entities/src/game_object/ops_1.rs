@@ -162,7 +162,9 @@ impl GameObject {
                 }
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
             }
-            GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING => self.init_destructible_building_like_cpp(template),
+            GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING => {
+                self.init_destructible_building_like_cpp(template)
+            }
             _ => {
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
             }

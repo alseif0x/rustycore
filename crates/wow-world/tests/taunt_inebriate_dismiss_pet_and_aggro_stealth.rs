@@ -64,7 +64,12 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
     out
 }
 
-fn make_spell_info(spell_id: i32, effect_type: u32, effect_base_points: i32, effects: Vec<SpellEffectInfo>) -> SpellInfo {
+fn make_spell_info(
+    spell_id: i32,
+    effect_type: u32,
+    effect_base_points: i32,
+    effects: Vec<SpellEffectInfo>,
+) -> SpellInfo {
     SpellInfo {
         spell_id,
         cast_time_ms: 0,
@@ -231,17 +236,36 @@ async fn p2_168_hand_of_reckoning_triggers_67485_on_non_player_non_targeting_onl
         spawn_session_with_player(&canonical, &registry, 68_101, pos);
 
     let other_player_guid = ObjectGuid::create_player(1, 68_199);
-    let mob_guid = spawn_creature(&canonical, 1_900, 68_102, Position::new(13.0, 10.0, 0.0, 0.0), true);
-    let targeting_mob_guid =
-        spawn_creature(&canonical, 1_901, 68_103, Position::new(14.0, 10.0, 0.0, 0.0), true);
-    let threatless_mob_guid =
-        spawn_creature(&canonical, 1_902, 68_104, Position::new(15.0, 10.0, 0.0, 0.0), false);
+    let mob_guid = spawn_creature(
+        &canonical,
+        1_900,
+        68_102,
+        Position::new(13.0, 10.0, 0.0, 0.0),
+        true,
+    );
+    let targeting_mob_guid = spawn_creature(
+        &canonical,
+        1_901,
+        68_103,
+        Position::new(14.0, 10.0, 0.0, 0.0),
+        true,
+    );
+    let threatless_mob_guid = spawn_creature(
+        &canonical,
+        1_902,
+        68_104,
+        Position::new(15.0, 10.0, 0.0, 0.0),
+        false,
+    );
     {
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
         map.with_creature_mut_like_cpp(mob_guid, |c| {
             c.unit_mut().set_target(other_player_guid);
-            c.unit_mut().subsystems_mut().combat.add_threat(other_player_guid, 100.0);
+            c.unit_mut()
+                .subsystems_mut()
+                .combat
+                .add_threat(other_player_guid, 100.0);
             c.unit_mut().subsystems_mut().combat.current_victim_guid = Some(other_player_guid);
         });
         map.with_creature_mut_like_cpp(targeting_mob_guid, |c| {
@@ -603,7 +627,10 @@ async fn p2_168_effect_dismiss_pet_unifies_canonical_pet_despawn_and_unsummon_lo
         let unit = player.unit_mut();
         unit.set_minion_guid_like_cpp(Some(pet_guid));
         unit.subsystems_mut().control.set_pet_guid(pet_guid);
-        unit.subsystems_mut().control.controlled_guids.insert(pet_guid);
+        unit.subsystems_mut()
+            .control
+            .controlled_guids
+            .insert(pet_guid);
         let mut flags = unit.unit_flags_like_cpp();
         flags.insert(UnitFlags::PET_IN_COMBAT);
         unit.set_unit_flags_like_cpp(flags);
@@ -628,15 +655,8 @@ async fn p2_168_effect_dismiss_pet_unifies_canonical_pet_despawn_and_unsummon_lo
 
     let item_gen = ObjectGuidGenerator::new(HighGuid::Item, 1);
     let catalogs = CreatureSpawnCatalogsLikeCpp::default();
-    let cast_id = ObjectGuid::create_world_object(
-        HighGuid::Cast,
-        0,
-        1,
-        0,
-        0,
-        DISMISS_PET_SPELL as u32,
-        1,
-    );
+    let cast_id =
+        ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, DISMISS_PET_SPELL as u32, 1);
 
     // Negative: targeting a different pet GUID must leave our canonical pet untouched.
     let _ = drain_opcodes(&srx);
@@ -698,11 +718,24 @@ async fn p2_168_effect_dismiss_pet_unifies_canonical_pet_despawn_and_unsummon_lo
         let player = map.get_typed_player(player_guid).unwrap();
         assert_eq!(player.gameplay_state().pet_guid, None);
         assert_eq!(
-            player.pet_lifecycle_state_like_cpp().stable.current_pet_index,
+            player
+                .pet_lifecycle_state_like_cpp()
+                .stable
+                .current_pet_index,
             None
         );
-        assert_eq!(player.unit().subsystems().control.pet_guid(), ObjectGuid::EMPTY);
-        assert!(!player.unit().subsystems().control.controlled_guids.contains(&pet_guid));
+        assert_eq!(
+            player.unit().subsystems().control.pet_guid(),
+            ObjectGuid::EMPTY
+        );
+        assert!(
+            !player
+                .unit()
+                .subsystems()
+                .control
+                .controlled_guids
+                .contains(&pet_guid)
+        );
         assert_eq!(player.unit().minion_guid_like_cpp(), None);
         assert!(
             !player
@@ -713,7 +746,10 @@ async fn p2_168_effect_dismiss_pet_unifies_canonical_pet_despawn_and_unsummon_lo
     }
     let opcodes: Vec<u16> = drain_opcodes(&srx).into_iter().map(|(op, _)| op).collect();
     assert!(
-        opcodes.contains(&(<wow_packet::packets::pet::ClearPetSpells as wow_packet::ServerPacket>::OPCODE as u16)),
+        opcodes.contains(
+            &(<wow_packet::packets::pet::ClearPetSpells as wow_packet::ServerPacket>::OPCODE
+                as u16)
+        ),
         "expected ClearPetSpells in {opcodes:?}"
     );
     assert!(
@@ -847,12 +883,20 @@ fn p2_168_creature_aggro_addon_visibility_auras_and_stealth_alert_aggro_cap() {
     let mut invis_and_stealthed = Unit::new(true);
     invis_and_stealthed.set_invisibility_like_cpp(0, 100);
     invis_and_stealthed.set_stealth_like_cpp(0, 999);
-    let cand = make_candidate(68_402, Position::new(15.0, 10.0, 0.0, 0.0), 80, invis_and_stealthed);
+    let cand = make_candidate(
+        68_402,
+        Position::new(15.0, 10.0, 0.0, 0.0),
+        80,
+        invis_and_stealthed,
+    );
     let (maps, objects) = all_canonical_creatures_selection_like_cpp(&mgr);
     let mut store = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr, &maps, &objects);
     let out = run_creature_aggro_phase_on_store_like_cpp(&mut store, None, &[cand], &config);
     assert_eq!(out.visibility_rejections, 0, "out={out:?}");
-    assert_eq!(out.aggro_starts, 1, "creature with addon 19+228 must detect & aggro");
+    assert_eq!(
+        out.aggro_starts, 1,
+        "creature with addon 19+228 must detect & aggro"
+    );
 
     // 2. C++ Object.cpp:1735-1737 creature stealth-alert aggro-distance cap:
     //    Level-1 creature (effective_aggro_range = 5.0) with stealth_detect=395

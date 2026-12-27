@@ -5,16 +5,16 @@ pub use loot_release::{
     OwnedLootAuthorityLookupOutcomeLikeCpp, looted_corpse_decay_secs_like_cpp,
 };
 mod aura_removal;
+pub use aura_removal::{
+    AllocatedSceneDeliveryLikeCpp, AuraMountControlAccessLikeCpp, AuraStatsAccessBuilderLikeCpp,
+    PlayerAuraRemovalAccessLikeCpp, SelectedAuraEffectRefresh, SelectedAuraKind,
+    SelectedAuraRefresh, selected_aura_refreshes_timers, trigger_delayed_scenes_for_core_like_cpp,
+};
 pub use aura_removal::{AuraConditionAccessBuilderLikeCpp, AuraNpcAccessBuilderLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_removal::{
     AuraDismountPetFixtureRefsLikeCpp, AuraMountControlFixtureRefsLikeCpp,
     AuraRemovalFixtureRefsLikeCpp,
-};
-pub use aura_removal::{
-    AllocatedSceneDeliveryLikeCpp, AuraMountControlAccessLikeCpp, AuraStatsAccessBuilderLikeCpp,
-    PlayerAuraRemovalAccessLikeCpp, SelectedAuraEffectRefresh, SelectedAuraKind,
-    SelectedAuraRefresh, selected_aura_refreshes_timers, trigger_delayed_scenes_for_core_like_cpp,
 };
 mod encounter_end;
 pub use encounter_end::{

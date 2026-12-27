@@ -183,9 +183,12 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
                 pause_times: gameobject.static_transport_pause_times_like_cpp().to_vec(),
             }
         } else {
-            let Some(create_data) =
-                gameobject_create_data_from_canonical_like_cpp(host, guid, &gameobject, viewer_guid)
-            else {
+            let Some(create_data) = gameobject_create_data_from_canonical_like_cpp(
+                host,
+                guid,
+                &gameobject,
+                viewer_guid,
+            ) else {
                 continue;
             };
             create_data
@@ -759,7 +762,11 @@ mod tests {
         let mut phased = Creature::new(true);
         let phased_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9002, 4);
         let replace_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9002, 5);
-        phased.unit_mut().world_mut().object_mut().create(phased_guid);
+        phased
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(phased_guid);
         let info = wow_entities::SmoothPhasingInfoLikeCpp {
             replace_object: Some(replace_guid),
             replace_active: true,
@@ -771,8 +778,9 @@ mod tests {
             .world_mut()
             .get_or_create_smooth_phasing_like_cpp()
             .set_viewer_dependent_info_like_cpp(owner_guid, info);
-        let owner_sp = unit_create_extras_for_viewer_like_cpp(&map, &phased, None, None, owner_guid)
-            .expect("seer with SmoothPhasing entry receives extras");
+        let owner_sp =
+            unit_create_extras_for_viewer_like_cpp(&map, &phased, None, None, owner_guid)
+                .expect("seer with SmoothPhasing entry receives extras");
         assert_eq!(owner_sp.smooth_phasing, Some(info));
         assert!(
             unit_create_extras_for_viewer_like_cpp(&map, &phased, None, None, stranger_guid)

@@ -41,10 +41,10 @@ use wow_world_core::session::directory::{
 use wow_world_core::session::mailbox::{DurableCreatureRuntimeCommandsLikeCpp, SessionCommand};
 use wow_world_entities::CorpseLifecycleCatalogsLikeCpp;
 use wow_world_instances::{
-    BgTeamLikeCpp, CapturePointStateLikeCpp, GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP,
-    HpTowerLikeCpp, ZmBeaconLikeCpp, capture_point_state_snapshot_like_cpp,
-    global_outdoor_pvp_snapshot_like_cpp, reset_capture_point_runtime_for_tests_like_cpp,
-    reset_global_outdoor_pvp_for_tests_like_cpp, tick_outdoor_pvp_capture_points_on_maps_like_cpp,
+    BgTeamLikeCpp, CapturePointStateLikeCpp, GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP, HpTowerLikeCpp,
+    ZmBeaconLikeCpp, capture_point_state_snapshot_like_cpp, global_outdoor_pvp_snapshot_like_cpp,
+    reset_capture_point_runtime_for_tests_like_cpp, reset_global_outdoor_pvp_for_tests_like_cpp,
+    tick_outdoor_pvp_capture_points_on_maps_like_cpp,
 };
 use wow_world_social::GROUP_UPDATE_INTERVAL_MS_LIKE_CPP;
 use wow_world_test_support::map_objects::shared_map_manager;
@@ -141,14 +141,19 @@ fn spawn_session_player(
         u.set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
         u.world_mut().object_mut().add_to_world();
         player.set_zone_id_like_cpp(zone_id);
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(zone_id);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(zone_id);
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
         if g.find_map(map_id, instance_id).is_none() {
             g.create_world_map(map_id, instance_id);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(map_id, instance_id), pos)
             .unwrap();
         h
@@ -269,16 +274,42 @@ async fn opvp_capture_point_and_control_zone_engine_flips_runtime_and_emits_worl
     let hp_pos = Position::new(100.0, 200.0, 10.0, 0.0);
     let zm_pos = Position::new(500.0, 600.0, 10.0, 0.0);
     let (_s1, _r1i, _r1r, _c1, p1_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 530, 0, 3483, 936_001, 236_001,
-        "HpAlliance", 1, 0, hp_pos,
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        530,
+        0,
+        3483,
+        936_001,
+        236_001,
+        "HpAlliance",
+        1,
+        0,
+        hp_pos,
     );
     let (_s2, _r2i, _r2r, _c2, p2_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 530, 0, 3521, 936_002, 236_002,
-        "ZmAlliance", 1, 0, zm_pos,
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        530,
+        0,
+        3521,
+        936_002,
+        236_002,
+        "ZmAlliance",
+        1,
+        0,
+        zm_pos,
     );
 
-    let hp_go_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 530, 0, 182_173, 236_901);
-    let zm_go_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 530, 0, 182_522, 236_902);
+    let hp_go_guid =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 530, 0, 182_173, 236_901);
+    let zm_go_guid =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 530, 0, 182_522, 236_902);
     {
         let mut mgr = canonical.lock().unwrap();
         let map = mgr.find_map_mut(530, 0).unwrap().map_mut();
@@ -290,7 +321,8 @@ async fn opvp_capture_point_and_control_zone_engine_flips_runtime_and_emits_worl
         hp_go.world_mut().set_map(530, 0).unwrap();
         hp_go.world_mut().relocate(hp_pos);
         hp_go.world_mut().object_mut().add_to_world();
-        map.insert_map_object_record(MapObjectRecord::new_game_object(hp_go).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_game_object(hp_go).unwrap())
+            .unwrap();
 
         let mut zm_go = GameObject::new();
         zm_go.set_go_type(GAMEOBJECT_TYPE_CONTROL_ZONE_LIKE_CPP as u8);
@@ -299,13 +331,15 @@ async fn opvp_capture_point_and_control_zone_engine_flips_runtime_and_emits_worl
         zm_go.world_mut().set_map(530, 0).unwrap();
         zm_go.world_mut().relocate(zm_pos);
         zm_go.world_mut().object_mut().add_to_world();
-        map.insert_map_object_record(MapObjectRecord::new_game_object(zm_go).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_game_object(zm_go).unwrap())
+            .unwrap();
     }
 
     let recipients = registry.creature_text_recipients(|_| None);
 
     // Step 12 seconds -> both CapturePoint (-100..+100 @ 10/s) and ControlZone (0..100 @ 5/s) flip to Alliance.
-    let deliveries = tick_outdoor_pvp_capture_points_on_maps_like_cpp(&canonical, &recipients, 12_000);
+    let deliveries =
+        tick_outdoor_pvp_capture_points_on_maps_like_cpp(&canonical, &recipients, 12_000);
     assert!(
         deliveries.iter().any(|d| d.recipient_guid == p1_guid
             && u16::from_le_bytes([d.packet_bytes[0], d.packet_bytes[1]])
@@ -325,8 +359,14 @@ async fn opvp_capture_point_and_control_zone_engine_flips_runtime_and_emits_worl
     assert_eq!(zm_state.state, CapturePointStateLikeCpp::Alliance);
 
     let global = global_outdoor_pvp_snapshot_like_cpp().unwrap();
-    assert_eq!(global.classic_tbc.hellfire.towers[HpTowerLikeCpp::Stadium as usize], Some(BgTeamLikeCpp::Alliance));
-    assert_eq!(global.classic_tbc.zangarmarsh.beacons[ZmBeaconLikeCpp::West as usize], Some(BgTeamLikeCpp::Alliance));
+    assert_eq!(
+        global.classic_tbc.hellfire.towers[HpTowerLikeCpp::Stadium as usize],
+        Some(BgTeamLikeCpp::Alliance)
+    );
+    assert_eq!(
+        global.classic_tbc.zangarmarsh.beacons[ZmBeaconLikeCpp::West as usize],
+        Some(BgTeamLikeCpp::Alliance)
+    );
 
     reset_capture_point_runtime_for_tests_like_cpp();
     reset_global_outdoor_pvp_for_tests_like_cpp();
@@ -349,20 +389,68 @@ async fn group_oor_full_state_toggle_afk_bg_leave_and_delayed_mail_arrival_p2_23
 
     // 1. Out-of-range group member SMSG_PARTY_MEMBER_FULL_STATE (0x2759, REALM) on 5s timer.
     let (mut leader, _li, leader_realm, _lc, leader_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 0, 0, 1519, 936_101, 236_101,
-        "GroupLead", 1, 0, Position::new(0.0, 0.0, 0.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        0,
+        0,
+        1519,
+        936_101,
+        236_101,
+        "GroupLead",
+        1,
+        0,
+        Position::new(0.0, 0.0, 0.0, 0.0),
     );
     let (_near, _ni, near_realm, _nc, near_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 0, 0, 1519, 936_102, 236_102,
-        "NearPeer", 1, 0, Position::new(25.0, 0.0, 0.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        0,
+        0,
+        1519,
+        936_102,
+        236_102,
+        "NearPeer",
+        1,
+        0,
+        Position::new(25.0, 0.0, 0.0, 0.0),
     );
     let (_far, _fi, far_realm, _fc, far_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 0, 0, 1519, 936_103, 236_103,
-        "FarPeer", 1, 0, Position::new(250.0, 0.0, 0.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        0,
+        0,
+        1519,
+        936_103,
+        236_103,
+        "FarPeer",
+        1,
+        0,
+        Position::new(250.0, 0.0, 0.0, 0.0),
     );
     let (_other, _oi, other_realm, _oc, other_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 1, 0, 1657, 936_104, 236_104,
-        "OtherMapPeer", 1, 0, Position::new(0.0, 0.0, 0.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        1,
+        0,
+        1657,
+        936_104,
+        236_104,
+        "OtherMapPeer",
+        1,
+        0,
+        Position::new(0.0, 0.0, 0.0, 0.0),
     );
 
     let mut group = GroupInfo::new(leader_guid);
@@ -386,13 +474,22 @@ async fn group_oor_full_state_toggle_afk_bg_leave_and_delayed_mail_arrival_p2_23
     (afk_entry.handler)(&mut leader, &catalogs, chat_afk_packet("brb")).await;
 
     let now = unix_now() as u64;
-    let early = tick_player_gameplay_timers_like_cpp(&mut leader, GROUP_UPDATE_INTERVAL_MS_LIKE_CPP - 1, now, corpse_catalogs).await;
+    let early = tick_player_gameplay_timers_like_cpp(
+        &mut leader,
+        GROUP_UPDATE_INTERVAL_MS_LIKE_CPP - 1,
+        now,
+        corpse_catalogs,
+    )
+    .await;
     assert_eq!(early.group_oor_updates_sent, 0);
     assert!(drain_opcodes(&far_realm).is_empty());
 
     let due = tick_player_gameplay_timers_like_cpp(&mut leader, 1, now, corpse_catalogs).await;
     assert_eq!(due.group_oor_updates_sent, 2);
-    assert!(drain_opcodes(&near_realm).is_empty(), "in-range peer (25y <= 100y) must not receive OOR full state");
+    assert!(
+        drain_opcodes(&near_realm).is_empty(),
+        "in-range peer (25y <= 100y) must not receive OOR full state"
+    );
     assert!(drain_opcodes(&far_realm).contains(&(ServerOpcodes::PartyMemberFullState as u16)));
     assert!(drain_opcodes(&other_realm).contains(&(ServerOpcodes::PartyMemberFullState as u16)));
 
@@ -410,26 +507,64 @@ async fn group_oor_full_state_toggle_afk_bg_leave_and_delayed_mail_arrival_p2_23
         drain_opcodes(&leader_realm).is_empty(),
         "premature SMSG_NOTIFY_RECEIVED_MAIL must be suppressed for delayed mail"
     );
-    let pre = tick_player_gameplay_timers_like_cpp(&mut leader, 100, now + 100, corpse_catalogs).await;
+    let pre =
+        tick_player_gameplay_timers_like_cpp(&mut leader, 100, now + 100, corpse_catalogs).await;
     assert_eq!(pre.delayed_mails_notified, 0);
     assert!(drain_opcodes(&leader_realm).is_empty());
 
-    let arrived = tick_player_gameplay_timers_like_cpp(&mut leader, 100, future_ts, corpse_catalogs).await;
+    let arrived =
+        tick_player_gameplay_timers_like_cpp(&mut leader, 100, future_ts, corpse_catalogs).await;
     assert_eq!(arrived.delayed_mails_notified, 1);
     assert!(drain_opcodes(&leader_realm).contains(&(ServerOpcodes::NotifyReceivedMail as u16)));
 
     // 3. ToggleAFK Battleground auto-leave vs GM & Arena exemptions (`Player.cpp:1209-1210`).
     let (mut bg_player, bg_inst, bg_realm, _bc, _bg_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 489, 55, 3277, 936_201, 236_201,
-        "WsgAfk", 1, 0, Position::new(1000.0, 1400.0, 300.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        489,
+        55,
+        3277,
+        936_201,
+        236_201,
+        "WsgAfk",
+        1,
+        0,
+        Position::new(1000.0, 1400.0, 300.0, 0.0),
     );
     let (mut bg_gm, _gi, _gr, _gc, _gm_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 489, 55, 3277, 936_202, 236_202,
-        "WsgGm", 1, 3, Position::new(1005.0, 1400.0, 300.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        489,
+        55,
+        3277,
+        936_202,
+        236_202,
+        "WsgGm",
+        1,
+        3,
+        Position::new(1005.0, 1400.0, 300.0, 0.0),
     );
     let (mut arena_player, _ai, _ar, _ac, _arena_guid) = spawn_session_player(
-        &canonical, &registry, &group_reg, &guilds, &lock_mgr, 559, 77, 3698, 936_203, 236_203,
-        "ArenaAfk", 1, 0, Position::new(4050.0, 2920.0, 13.0, 0.0),
+        &canonical,
+        &registry,
+        &group_reg,
+        &guilds,
+        &lock_mgr,
+        559,
+        77,
+        3698,
+        936_203,
+        236_203,
+        "ArenaAfk",
+        1,
+        0,
+        Position::new(4050.0, 2920.0, 13.0, 0.0),
     );
 
     let entry_pos = Position::new(-8900.0, 500.0, 95.0, 0.0);
@@ -462,10 +597,18 @@ async fn group_oor_full_state_toggle_afk_bg_leave_and_delayed_mail_arrival_p2_23
 
     let _ = drain_opcodes(&bg_inst);
     let _ = drain_opcodes(&bg_realm);
-    let bg_out = tick_player_gameplay_timers_like_cpp(&mut bg_player, 100, now, corpse_catalogs).await;
-    assert_eq!(bg_out.afk_bg_leaves, 1, "non-GM AFK player must be removed from non-arena BG");
+    let bg_out =
+        tick_player_gameplay_timers_like_cpp(&mut bg_player, 100, now, corpse_catalogs).await;
+    assert_eq!(
+        bg_out.afk_bg_leaves, 1,
+        "non-GM AFK player must be removed from non-arena BG"
+    );
     let bg_cleared = SessionHubHostLikeCpp::core(&bg_player)
-        .with_owned_player_like_cpp(|p| p.battleground_state_like_cpp().battleground_instance_id_like_cpp().unwrap_or(0))
+        .with_owned_player_like_cpp(|p| {
+            p.battleground_state_like_cpp()
+                .battleground_instance_id_like_cpp()
+                .unwrap_or(0)
+        })
         .unwrap_or(99);
     assert_eq!(bg_cleared, 0, "BG context must be cleared after AFK leave");
     let mut bg_ops = drain_opcodes(&bg_realm);
@@ -477,10 +620,20 @@ async fn group_oor_full_state_toggle_afk_bg_leave_and_delayed_mail_arrival_p2_23
     );
 
     let gm_out = tick_player_gameplay_timers_like_cpp(&mut bg_gm, 100, now, corpse_catalogs).await;
-    assert_eq!(gm_out.afk_bg_leaves, 0, "GM must be exempt from AFK BG leave");
+    assert_eq!(
+        gm_out.afk_bg_leaves, 0,
+        "GM must be exempt from AFK BG leave"
+    );
     assert_eq!(SessionHubHostLikeCpp::core(&bg_gm).current_map_id, 489);
 
-    let arena_out = tick_player_gameplay_timers_like_cpp(&mut arena_player, 100, now, corpse_catalogs).await;
-    assert_eq!(arena_out.afk_bg_leaves, 0, "Arena player must not be removed on AFK");
-    assert_eq!(SessionHubHostLikeCpp::core(&arena_player).current_map_id, 559);
+    let arena_out =
+        tick_player_gameplay_timers_like_cpp(&mut arena_player, 100, now, corpse_catalogs).await;
+    assert_eq!(
+        arena_out.afk_bg_leaves, 0,
+        "Arena player must not be removed on AFK"
+    );
+    assert_eq!(
+        SessionHubHostLikeCpp::core(&arena_player).current_map_id,
+        559
+    );
 }

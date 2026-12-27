@@ -29,7 +29,12 @@ impl SessionLifecycleState {
             return false;
         };
         let guid_low = player_guid.counter() as u64;
-        let ach_port = hub.core.directory.achievement_criteria_persistence.as_ref().map(Arc::clone);
+        let ach_port = hub
+            .core
+            .directory
+            .achievement_criteria_persistence
+            .as_ref()
+            .map(Arc::clone);
 
         let mut seen = std::collections::HashSet::new();
         let mut achievements: Vec<wow_entities::PlayerAchievementRecord> = Vec::new();
@@ -86,7 +91,10 @@ impl SessionLifecycleState {
                 );
             }
         } else if let Some(ref extra_port) = ach_port {
-            match extra_port.load_character_achievements_like_cpp(guid_low).await {
+            match extra_port
+                .load_character_achievements_like_cpp(guid_low)
+                .await
+            {
                 Ok(rows) => {
                     for row in rows {
                         if row.achievement_id != 0 && seen.insert(row.achievement_id) {
@@ -118,7 +126,10 @@ impl SessionLifecycleState {
         // Hydrate full `character_achievement_progress` rows beyond the single legacy
         // `LOOT_MONEY_CRITERION` (`4093`) row loaded by `PlayerLifecyclePortLikeCpp`.
         if let Some(extra_port) = ach_port {
-            match extra_port.load_character_criteria_progress_like_cpp(guid_low).await {
+            match extra_port
+                .load_character_criteria_progress_like_cpp(guid_low)
+                .await
+            {
                 Ok(rows) => {
                     for row in rows {
                         let date_u64 = u64::try_from(row.date).ok();

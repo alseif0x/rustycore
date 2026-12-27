@@ -23,9 +23,9 @@ use wow_entities::{
     Z_LIQUID_STATUS_IN_WATER_LIKE_CPP, Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP,
 };
 use wow_world_core::session::{
-    CriteriaTypeLikeCpp, DAMAGE_DROWNING_LIKE_CPP, DAMAGE_EXHAUSTED_LIKE_CPP,
-    DAMAGE_FALL_LIKE_CPP, DAMAGE_LAVA_LIKE_CPP, DAMAGE_SLIME_LIKE_CPP,
-    PLAYER_FLAGS_GHOST_LIKE_CPP, PlayerStatAuraView, SessionCore,
+    CriteriaTypeLikeCpp, DAMAGE_DROWNING_LIKE_CPP, DAMAGE_EXHAUSTED_LIKE_CPP, DAMAGE_FALL_LIKE_CPP,
+    DAMAGE_LAVA_LIKE_CPP, DAMAGE_SLIME_LIKE_CPP, PLAYER_FLAGS_GHOST_LIKE_CPP, PlayerStatAuraView,
+    SessionCore,
 };
 
 use crate::corpse_handlers::CorpseHostLikeCpp;
@@ -66,13 +66,12 @@ pub fn mirror_timer_max_ms_like_cpp(
             if !is_alive || has_water_breathing_82 || is_gm {
                 return DISABLED_MIRROR_TIMER_LIKE_CPP;
             }
-            let mult = if mod_water_breathing_mult_155.is_finite()
-                && mod_water_breathing_mult_155 > 0.0
-            {
-                mod_water_breathing_mult_155
-            } else {
-                1.0
-            };
+            let mult =
+                if mod_water_breathing_mult_155.is_finite() && mod_water_breathing_mult_155 > 0.0 {
+                    mod_water_breathing_mult_155
+                } else {
+                    1.0
+                };
             ((BREATH_TIMER_BASE_MAX_MS_LIKE_CPP as f32) * mult) as i32
         }
         MIRROR_TIMER_FIRE_LIKE_CPP => {
@@ -89,13 +88,12 @@ pub fn mirror_timer_max_ms_like_cpp(
 /// C++ `Player::HandleDrowning` `getEnvironmentalDamage` (`Player.cpp:728-740`).
 #[must_use]
 pub fn compute_environmental_hazard_damage_like_cpp(max_health: u32, damage_type: u8) -> u32 {
-    let percent: u64 = if damage_type == DAMAGE_DROWNING_LIKE_CPP
-        || damage_type == DAMAGE_EXHAUSTED_LIKE_CPP
-    {
-        20
-    } else {
-        10
-    };
+    let percent: u64 =
+        if damage_type == DAMAGE_DROWNING_LIKE_CPP || damage_type == DAMAGE_EXHAUSTED_LIKE_CPP {
+            20
+        } else {
+            10
+        };
     let mut damage = ((u64::from(max_health) * percent) / 100).min(u64::from(u32::MAX)) as u32;
     if damage > 0 {
         let log10_val = (damage as f64).log10().floor() as i32;
@@ -250,9 +248,9 @@ async fn apply_terrain_status_transition_like_cpp<H: CorpseHostLikeCpp>(
     creature_spawns: &CreatureSpawnCatalogsLikeCpp,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
 ) {
-    let is_in_water =
-        (new_status & (Z_LIQUID_STATUS_IN_WATER_LIKE_CPP | Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP))
-            != 0;
+    let is_in_water = (new_status
+        & (Z_LIQUID_STATUS_IN_WATER_LIKE_CPP | Z_LIQUID_STATUS_UNDER_WATER_LIKE_CPP))
+        != 0;
     let catalogs = host.hub_ref().catalogs.player_stat_aura_catalogs();
 
     let Some((old_spell_to_remove, new_spell_to_cast)) =
@@ -303,7 +301,8 @@ async fn apply_terrain_status_transition_like_cpp<H: CorpseHostLikeCpp>(
             let cur_entry = cur_liquid_entry_and_spell.map(|(entry, _)| entry);
             let cur_spell = cur_liquid_entry_and_spell.map_or(0, |(_, spell)| spell);
             if cur_entry != mt.last_liquid_entry {
-                let remove_spell = (mt.last_liquid_spell_id != 0).then_some(mt.last_liquid_spell_id);
+                let remove_spell =
+                    (mt.last_liquid_spell_id != 0).then_some(mt.last_liquid_spell_id);
                 mt.last_liquid_entry = cur_entry;
                 mt.last_liquid_spell_id = cur_spell;
                 let cast_spell = (cur_spell != 0 && !is_gm).then_some(cur_spell);
@@ -606,8 +605,8 @@ pub async fn tick_player_drowning_and_hazards_like_cpp<H: CorpseHostLikeCpp>(
                 }
             }
         } else if mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP] != DISABLED_MIRROR_TIMER_LIKE_CPP {
-            mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP] =
-                mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP].saturating_add(10_i32.saturating_mul(time_diff));
+            mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP] = mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP]
+                .saturating_add(10_i32.saturating_mul(time_diff));
             if mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP] >= breath_max || !is_alive {
                 mt.timers[MIRROR_TIMER_BREATH_LIKE_CPP] = DISABLED_MIRROR_TIMER_LIKE_CPP;
                 out.stop_mirror.push(MIRROR_TIMER_BREATH_LIKE_CPP);
@@ -653,8 +652,8 @@ pub async fn tick_player_drowning_and_hazards_like_cpp<H: CorpseHostLikeCpp>(
                 }
             }
         } else if mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP] != DISABLED_MIRROR_TIMER_LIKE_CPP {
-            mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP] =
-                mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP].saturating_add(10_i32.saturating_mul(time_diff));
+            mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP] = mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP]
+                .saturating_add(10_i32.saturating_mul(time_diff));
             if mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP] >= fatigue_max || !is_alive {
                 mt.timers[MIRROR_TIMER_FATIGUE_LIKE_CPP] = DISABLED_MIRROR_TIMER_LIKE_CPP;
                 out.stop_mirror.push(MIRROR_TIMER_FATIGUE_LIKE_CPP);

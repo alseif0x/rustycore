@@ -29,8 +29,8 @@ use wow_data::spell::spell_effect_types::SPELL_EFFECT_SCRIPT_EFFECT;
 use wow_data::{
     CONVERSATION_FLAG_ALLOW_WITHOUT_SPAWNED_ACTOR_LIKE_CPP, ConversationActorRowLikeCpp,
     ConversationDataStoreLikeCpp, ConversationLineEntryLikeCpp, ConversationLineTemplateLikeCpp,
-    ConversationTemplateRowLikeCpp, CreatureAddonRowLikeCpp,
-    CreatureAddonStoreLikeCpp, CreatureBaseStatsRecordLikeCpp, CreatureBaseStatsStoreLikeCpp,
+    ConversationTemplateRowLikeCpp, CreatureAddonRowLikeCpp, CreatureAddonStoreLikeCpp,
+    CreatureBaseStatsRecordLikeCpp, CreatureBaseStatsStoreLikeCpp,
     CreatureClassificationHealthRatesLikeCpp, CreatureDifficultyRecordLikeCpp,
     CreatureDifficultyStoreLikeCpp, CreatureEquipmentInfoLikeCpp, CreatureEquipmentItemLikeCpp,
     CreatureEquipmentStoreLikeCpp, CreatureModelInfoStoreLikeCpp,
@@ -260,7 +260,10 @@ async fn conversation_script_hooks_fire_create_start_and_line_started_outside_ma
         Arc::new(move |ev| {
             // Must execute strictly outside `MapManager` lock!
             let can_lock = mgr_cb.try_lock().is_ok();
-            assert!(can_lock, "ConversationScript callback fired while MapManager was locked");
+            assert!(
+                can_lock,
+                "ConversationScript callback fired while MapManager was locked"
+            );
             seen_cb.lock().unwrap().push((
                 ev.kind,
                 ev.conversation_id,
@@ -287,14 +290,16 @@ async fn conversation_script_hooks_fire_create_start_and_line_started_outside_ma
         spell: Default::default(),
         melee: Default::default(),
     };
-    phases.aggro_committed_starts.push(CreatureAttackStartLikeCppCommand {
-        attacker_guid: npc_guid,
-        victim_guid: player_guid,
-        previous_victim_guid: None,
-        map_id: 0,
-        instance_id: 0,
-        packet_already_broadcast: false,
-    });
+    phases
+        .aggro_committed_starts
+        .push(CreatureAttackStartLikeCppCommand {
+            attacker_guid: npc_guid,
+            victim_guid: player_guid,
+            previous_victim_guid: None,
+            map_id: 0,
+            instance_id: 0,
+            packet_already_broadcast: false,
+        });
     let _summary = run_admitted_creature_smart_scripts_like_cpp(
         &phases,
         &catalogs,
@@ -306,8 +311,14 @@ async fn conversation_script_hooks_fire_create_start_and_line_started_outside_ma
 
     let events_after_create = seen.lock().unwrap().clone();
     assert_eq!(events_after_create.len(), 2);
-    assert_eq!(events_after_create[0].0, ConversationScriptEventKindLikeCpp::Create);
-    assert_eq!(events_after_create[1].0, ConversationScriptEventKindLikeCpp::Start);
+    assert_eq!(
+        events_after_create[0].0,
+        ConversationScriptEventKindLikeCpp::Create
+    );
+    assert_eq!(
+        events_after_create[1].0,
+        ConversationScriptEventKindLikeCpp::Start
+    );
     assert_eq!(events_after_create[0].1, 1250);
     let conv_guid = events_after_create[0].2;
 
@@ -351,13 +362,17 @@ async fn conversation_script_hooks_fire_create_start_and_line_started_outside_ma
 
     let all_events = seen.lock().unwrap().clone();
     assert_eq!(all_events.len(), 3);
-    assert_eq!(all_events[2].0, ConversationScriptEventKindLikeCpp::LineStarted);
+    assert_eq!(
+        all_events[2].0,
+        ConversationScriptEventKindLikeCpp::LineStarted
+    );
     assert_eq!(all_events[2].1, 1250);
     assert_eq!(all_events[2].2, conv_guid);
     assert_eq!(all_events[2].3, Some(7001));
     assert_eq!(all_events[2].4, Some(player_guid));
 
-    global_conversation_script_registry_like_cpp().unregister_handler_like_cpp("conv_p2_125_hook_test");
+    global_conversation_script_registry_like_cpp()
+        .unregister_handler_like_cpp("conv_p2_125_hook_test");
 }
 
 #[test]
@@ -546,13 +561,21 @@ fn summon_temporary_creature_applies_mana_equipment_and_template_addon() {
     assert_eq!(mage.unit().data().max_power[0], 6_000);
     assert_eq!(mage.unit().data().power[0], 6_000);
     assert_eq!(mage.unit().data().virtual_items[0].item_id, 19_019);
-    assert_eq!(mage.unit().data().virtual_items[0].item_appearance_mod_id, 2);
+    assert_eq!(
+        mage.unit().data().virtual_items[0].item_appearance_mod_id,
+        2
+    );
     assert_eq!(mage.unit().data().virtual_items[0].item_visual, 5);
     assert_eq!(mage.unit().data().virtual_items[1].item_id, 32_837);
     assert_eq!(mage.unit().data().mount_display_id, 14_334);
     assert_eq!(mage.unit().data().sheathe_state, 2);
     assert_eq!(mage.unit().data().emote_state, 10);
-    assert!(mage.unit().subsystems().auras.has_aura_spell_like_cpp(21562));
+    assert!(
+        mage.unit()
+            .subsystems()
+            .auras
+            .has_aura_spell_like_cpp(21562)
+    );
 
     let plain = map.get_typed_creature(plain_guid).unwrap();
     assert_eq!(plain.unit().data().display_power, PowerType::Rage as u8);
@@ -598,7 +621,8 @@ fn spell_scripts_execute_immediate_and_delayed_steps_from_boss_dummy_and_script_
         door.world_mut().object_mut().create(door_guid);
         door.set_spawn_id(125_303);
         door.world_mut().set_map(574, 125_300).unwrap();
-        door.world_mut().relocate(Position::new(25.0, 20.0, 0.0, 0.0));
+        door.world_mut()
+            .relocate(Position::new(25.0, 20.0, 0.0, 0.0));
         door.set_go_state(GoState::Ready);
         map.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(door).unwrap())
             .unwrap();
@@ -691,8 +715,7 @@ fn spell_scripts_execute_immediate_and_delayed_steps_from_boss_dummy_and_script_
     // Immediate step (delay == 0) emitted PlaySound(12345); door still Ready (delay == 2s).
     let mut saw_sound = false;
     while let Ok(raw) = send_rx.try_recv() {
-        if raw.len() >= 2
-            && u16::from_le_bytes([raw[0], raw[1]]) == ServerOpcodes::PlaySound as u16
+        if raw.len() >= 2 && u16::from_le_bytes([raw[0], raw[1]]) == ServerOpcodes::PlaySound as u16
         {
             let mut r = WorldPacket::from_bytes(&raw[2..]);
             if r.read_uint32().unwrap_or(0) == 12_345 {
@@ -700,7 +723,10 @@ fn spell_scripts_execute_immediate_and_delayed_steps_from_boss_dummy_and_script_
             }
         }
     }
-    assert!(saw_sound, "expected immediate sSpellScripts PlaySound(12345)");
+    assert!(
+        saw_sound,
+        "expected immediate sSpellScripts PlaySound(12345)"
+    );
     assert_eq!(
         manager
             .lock()

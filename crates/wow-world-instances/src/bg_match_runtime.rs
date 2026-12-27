@@ -19,11 +19,11 @@ use wow_world_core::session::connection_identity::unix_now;
 
 use crate::bg_match_tracker::{
     ArenaMatchMetaLikeCpp, BG_ARENA_MAX_DURATION_MS_LIKE_CPP, BG_LOSER_BONUS_HONOR_LIKE_CPP,
-    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP,
-    BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
-    BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP, BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_MATCH_REGISTRY,
-    BG_TIME_AUTOCLOSE_MS_LIKE_CPP, BG_WINNER_BONUS_HONOR_LIKE_CPP, BgMatchStateLikeCpp,
-    BgMatchStatusLikeCpp, BgPlayerScoreLikeCpp, BgTeamLikeCpp,
+    BG_MAP_ALTERAC_VALLEY_LIKE_CPP, BG_MAP_ARATHI_BASIN_LIKE_CPP, BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+    BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP,
+    BG_MAP_WARSONG_GULCH_LIKE_CPP, BG_MATCH_REGISTRY, BG_TIME_AUTOCLOSE_MS_LIKE_CPP,
+    BG_WINNER_BONUS_HONOR_LIKE_CPP, BgMatchStateLikeCpp, BgMatchStatusLikeCpp,
+    BgPlayerScoreLikeCpp, BgTeamLikeCpp,
 };
 use crate::bg_objectives::{
     AbObjectivesStateLikeCpp, EyObjectivesStateLikeCpp, WsgObjectivesStateLikeCpp,
@@ -59,11 +59,15 @@ impl BgObjectivesRuntimeLikeCpp {
             BG_MAP_WARSONG_GULCH_LIKE_CPP => Some(Self::Wsg(WsgObjectivesStateLikeCpp::default())),
             BG_MAP_ARATHI_BASIN_LIKE_CPP => Some(Self::Ab(AbObjectivesStateLikeCpp::default())),
             BG_MAP_EYE_OF_THE_STORM_LIKE_CPP => Some(Self::Ey(EyObjectivesStateLikeCpp::default())),
-            BG_MAP_ALTERAC_VALLEY_LIKE_CPP => Some(Self::Av(AvObjectivesStateLikeCpp::new_like_cpp())),
-            BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP => {
-                Some(Self::Sota(SotaObjectivesStateLikeCpp::new(BgTeamLikeCpp::Alliance)))
+            BG_MAP_ALTERAC_VALLEY_LIKE_CPP => {
+                Some(Self::Av(AvObjectivesStateLikeCpp::new_like_cpp()))
             }
-            BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP => Some(Self::Ioc(IocObjectivesStateLikeCpp::default())),
+            BG_MAP_STRAND_OF_THE_ANCIENTS_LIKE_CPP => Some(Self::Sota(
+                SotaObjectivesStateLikeCpp::new(BgTeamLikeCpp::Alliance),
+            )),
+            BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP => {
+                Some(Self::Ioc(IocObjectivesStateLikeCpp::default()))
+            }
             _ => None,
         }
     }
@@ -93,10 +97,12 @@ impl BgObjectivesRuntimeLikeCpp {
                 if sota.phase != prev_phase {
                     match sota.phase {
                         SotaPhaseLikeCpp::Round1 | SotaPhaseLikeCpp::Round2 => {
-                            spawn_actions.push(PvpMapSpawnActionLikeCpp::SpawnSotaBeachDemolishers {
-                                instance_id: bg.instance_id,
-                                attackers: sota.attackers,
-                            });
+                            spawn_actions.push(
+                                PvpMapSpawnActionLikeCpp::SpawnSotaBeachDemolishers {
+                                    instance_id: bg.instance_id,
+                                    attackers: sota.attackers,
+                                },
+                            );
                         }
                         SotaPhaseLikeCpp::SecondWarmup => {
                             spawn_actions.push(PvpMapSpawnActionLikeCpp::DespawnAllVehicles {
@@ -122,7 +128,9 @@ impl BgObjectivesRuntimeLikeCpp {
                     let cur_state = ioc.nodes[node as usize].state;
                     if cur_state != prev_state {
                         let new_owner = match cur_state {
-                            IocNodeStateLikeCpp::ControlledAlliance => Some(BgTeamLikeCpp::Alliance),
+                            IocNodeStateLikeCpp::ControlledAlliance => {
+                                Some(BgTeamLikeCpp::Alliance)
+                            }
                             IocNodeStateLikeCpp::ControlledHorde => Some(BgTeamLikeCpp::Horde),
                             _ => None,
                         };
@@ -202,9 +210,16 @@ static BG_PREP_TICK_EVENTS: LazyLock<Mutex<BgPrepTickEventsLikeCpp>> =
 
 #[must_use]
 pub fn drain_bg_prep_tick_events_like_cpp() -> BgPrepTickEventsLikeCpp {
-    BG_PREP_TICK_EVENTS.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default()
+    BG_PREP_TICK_EVENTS
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default()
 }
-pub fn bg_match_begin_wait_join_prep_like_cpp(map_id: u16, instance_id: u32, door_guids: Vec<ObjectGuid>) {
+pub fn bg_match_begin_wait_join_prep_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    door_guids: Vec<ObjectGuid>,
+) {
     if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return;
     }
@@ -217,13 +232,29 @@ pub fn bg_match_begin_wait_join_prep_like_cpp(map_id: u16, instance_id: u32, doo
         bg.prep = BgPrepStateLikeCpp::new_wait_join_like_cpp(bg.arena.is_some());
     }
 }
-pub fn bg_match_mark_player_offline_like_cpp(map_id: u16, instance_id: u32, player_guid: ObjectGuid, now_secs: i64) {
-    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id)) {
-        bg.prep.offline_remove_at_secs.insert(player_guid, now_secs.saturating_add(BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP));
+pub fn bg_match_mark_player_offline_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+    now_secs: i64,
+) {
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock()
+        && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id))
+    {
+        bg.prep.offline_remove_at_secs.insert(
+            player_guid,
+            now_secs.saturating_add(BG_OFFLINE_MAX_TIME_SECS_LIKE_CPP),
+        );
     }
 }
-pub fn bg_match_mark_player_online_like_cpp(map_id: u16, instance_id: u32, player_guid: ObjectGuid) {
-    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock() && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id)) {
+pub fn bg_match_mark_player_online_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    player_guid: ObjectGuid,
+) {
+    if let Ok(mut reg) = BG_MATCH_REGISTRY.lock()
+        && let Some(bg) = reg.matches.get_mut(&(map_id, instance_id))
+    {
         bg.prep.offline_remove_at_secs.remove(&player_guid);
     }
 }
@@ -246,7 +277,13 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
 
         for (&key, bg) in &mut reg.matches {
             let was_in_progress = bg.status == BgMatchStatusLikeCpp::InProgress;
-            tick_bg_prep_and_offline_queue_like_cpp(bg, diff_ms, now_secs, &mut spawn_actions, &mut prep_events);
+            tick_bg_prep_and_offline_queue_like_cpp(
+                bg,
+                diff_ms,
+                now_secs,
+                &mut spawn_actions,
+                &mut prep_events,
+            );
             if was_in_progress && bg.status == BgMatchStatusLikeCpp::InProgress {
                 let prev_ws = crate::bg_world_states::bg_world_states_from_match_like_cpp(bg);
                 if let Some(mut objectives) = bg.objectives.take() {
@@ -274,11 +311,11 @@ pub fn tick_global_bg_matches_like_cpp(diff_ms: u32) -> Vec<BgMatchEndEventLikeC
                     bg.autoclose_remaining_ms = BG_TIME_AUTOCLOSE_MS_LIKE_CPP;
                     let is_arena = bg.arena.is_some();
                     if is_arena || bg.winner.is_some() {
-                        let duration = bg
-                            .ended_at_secs
-                            .unwrap_or(now_secs)
-                            .saturating_sub(bg.started_at_secs)
-                            .clamp(0, i32::MAX as i64) as i32;
+                        let duration =
+                            bg.ended_at_secs
+                                .unwrap_or(now_secs)
+                                .saturating_sub(bg.started_at_secs)
+                                .clamp(0, i32::MAX as i64) as i32;
                         newly_ended.push(BgMatchEndEventLikeCpp {
                             map_id: bg.map_id,
                             instance_id: bg.instance_id,
@@ -363,7 +400,12 @@ pub fn bg_runtime_wsg_interact_flag_like_cpp(
     let mut reg = BG_MATCH_REGISTRY
         .lock()
         .map_err(|_| "BG match registry poisoned")?;
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_WARSONG_GULCH_LIKE_CPP, instance_id, unix_now());
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_WARSONG_GULCH_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
     let Some(mut obj) = bg.objectives.take() else {
         return Err("WSG objective state missing");
     };
@@ -386,7 +428,12 @@ pub fn bg_runtime_wsg_capture_flag_like_cpp(
     let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
         return false;
     };
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_WARSONG_GULCH_LIKE_CPP, instance_id, unix_now());
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_WARSONG_GULCH_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
     let Some(mut obj) = bg.objectives.take() else {
         return false;
     };
@@ -425,7 +472,12 @@ pub fn bg_runtime_ab_interact_node_like_cpp(
     let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
         return false;
     };
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_ARATHI_BASIN_LIKE_CPP, instance_id, unix_now());
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_ARATHI_BASIN_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
     let Some(mut obj) = bg.objectives.take() else {
         return false;
     };
@@ -448,7 +500,12 @@ pub fn bg_runtime_ey_set_tower_owner_like_cpp(
     let Ok(mut reg) = BG_MATCH_REGISTRY.lock() else {
         return false;
     };
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_EYE_OF_THE_STORM_LIKE_CPP, instance_id, unix_now());
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_EYE_OF_THE_STORM_LIKE_CPP,
+        instance_id,
+        unix_now(),
+    );
     match bg.objectives.as_mut() {
         Some(BgObjectivesRuntimeLikeCpp::Ey(ey)) => {
             ey.set_tower_owner_like_cpp(tower_index, owner);
@@ -469,7 +526,12 @@ pub fn bg_runtime_av_interact_node_like_cpp(
         return false;
     };
     let now = unix_now();
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_ALTERAC_VALLEY_LIKE_CPP, instance_id, now);
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_ALTERAC_VALLEY_LIKE_CPP,
+        instance_id,
+        now,
+    );
     let Some(mut obj) = bg.objectives.take() else {
         return false;
     };
@@ -491,7 +553,12 @@ pub fn bg_runtime_av_boss_killed_like_cpp(
 ) -> Option<BgTeamLikeCpp> {
     let mut reg = BG_MATCH_REGISTRY.lock().ok()?;
     let now = unix_now();
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_ALTERAC_VALLEY_LIKE_CPP, instance_id, now);
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_ALTERAC_VALLEY_LIKE_CPP,
+        instance_id,
+        now,
+    );
     let mut obj = bg.objectives.take()?;
     let winner = match &mut obj {
         BgObjectivesRuntimeLikeCpp::Av(av) => {
@@ -514,7 +581,12 @@ pub fn bg_runtime_ioc_interact_node_like_cpp(
         return false;
     };
     let now = unix_now();
-    let bg = ensure_bg_match_mut(&mut reg.matches, BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP, instance_id, now);
+    let bg = ensure_bg_match_mut(
+        &mut reg.matches,
+        BG_MAP_ISLE_OF_CONQUEST_LIKE_CPP,
+        instance_id,
+        now,
+    );
     let Some(mut obj) = bg.objectives.take() else {
         return false;
     };
@@ -704,11 +776,7 @@ pub fn bg_runtime_sota_capture_graveyard_like_cpp(
 }
 
 /// Force-end a Battleground or Arena instance with `winner` (e.g., Arena/boss/script win).
-pub fn bg_runtime_end_match_like_cpp(
-    map_id: u16,
-    instance_id: u32,
-    winner: BgTeamLikeCpp,
-) -> bool {
+pub fn bg_runtime_end_match_like_cpp(map_id: u16, instance_id: u32, winner: BgTeamLikeCpp) -> bool {
     if !crate::is_battleground_or_arena_map_like_cpp(map_id) {
         return false;
     }

@@ -30,13 +30,12 @@ use wow_social::calendar::{
     CALENDAR_ERROR_IGNORING_YOU_S_LIKE_CPP, CALENDAR_ERROR_INTERNAL_LIKE_CPP,
     CALENDAR_ERROR_NO_GUILD_INVITES_LIKE_CPP, CALENDAR_ERROR_NO_INVITE_LIKE_CPP,
     CALENDAR_ERROR_NOT_ALLIED_LIKE_CPP, CALENDAR_ERROR_PLAYER_NOT_FOUND_LIKE_CPP,
-    CALENDAR_RANK_PLAYER_LIKE_CPP, CALENDAR_SENDTYPE_ADD_LIKE_CPP,
-    CALENDAR_SENDTYPE_COPY_LIKE_CPP, CALENDAR_SENDTYPE_GET_LIKE_CPP,
-    CALENDAR_STATUS_INVITED_LIKE_CPP, CALENDAR_STATUS_NOT_SIGNED_UP_LIKE_CPP,
-    CALENDAR_STATUS_REMOVED_LIKE_CPP, CALENDAR_STATUS_SIGNED_UP_LIKE_CPP,
-    CALENDAR_STATUS_TENTATIVE_LIKE_CPP, CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp,
-    CalendarNewInviteSeedLikeCpp, CalendarRegistryLikeCpp,
-    unpack_wow_time_to_utc_unix_like_cpp,
+    CALENDAR_RANK_PLAYER_LIKE_CPP, CALENDAR_SENDTYPE_ADD_LIKE_CPP, CALENDAR_SENDTYPE_COPY_LIKE_CPP,
+    CALENDAR_SENDTYPE_GET_LIKE_CPP, CALENDAR_STATUS_INVITED_LIKE_CPP,
+    CALENDAR_STATUS_NOT_SIGNED_UP_LIKE_CPP, CALENDAR_STATUS_REMOVED_LIKE_CPP,
+    CALENDAR_STATUS_SIGNED_UP_LIKE_CPP, CALENDAR_STATUS_TENTATIVE_LIKE_CPP,
+    CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp, CalendarNewInviteSeedLikeCpp,
+    CalendarRegistryLikeCpp, unpack_wow_time_to_utc_unix_like_cpp,
 };
 use wow_world_core::session::directory::{
     guild_invite_target_by_name_from_core_like_cpp, online_who_players_from_core_like_cpp,
@@ -60,7 +59,12 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     fn calendar_persistence(&self) -> Option<Arc<dyn CalendarPersistencePortLikeCpp>> {
-        self.hub.shared().core.directory.calendar_persistence.clone()
+        self.hub
+            .shared()
+            .core
+            .directory
+            .calendar_persistence
+            .clone()
     }
 
     fn player_guild_id_for_calendar(&self, player_guid: ObjectGuid) -> u64 {
@@ -114,11 +118,14 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     fn send_calendar_command_result(&self, result: u8, name: &str) {
-        self.hub.shared().core.send_packet_realm(&CalendarCommandResult {
-            command: CalendarCommandResult::COMMAND_LIKE_CPP,
-            result,
-            name: name.to_owned(),
-        });
+        self.hub
+            .shared()
+            .core
+            .send_packet_realm(&CalendarCommandResult {
+                command: CalendarCommandResult::COMMAND_LIKE_CPP,
+                result,
+                name: name.to_owned(),
+            });
     }
 
     fn send_realm_to_guid(&self, target: ObjectGuid, pkt: &impl ServerPacket) {
@@ -285,9 +292,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_get_num_pending(&mut self) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let num_pending = reg.get_player_num_pending(player_guid);
@@ -298,9 +306,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_get(&mut self) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let tz = self.tz_offset_minutes();
@@ -357,29 +366,41 @@ impl CalendarHandlerCxLikeCpp<'_> {
             })
             .collect();
 
-        self.hub.shared().core.send_packet_realm(&CalendarSendCalendar {
-            server_time_packed: pack_calendar_time(now, tz),
-            invites,
-            events,
-            raid_lockouts,
-        });
+        self.hub
+            .shared()
+            .core
+            .send_packet_realm(&CalendarSendCalendar {
+                server_time_packed: pack_calendar_time(now, tz),
+                invites,
+                events,
+                raid_lockouts,
+            });
     }
 
     pub(crate) async fn live_handle_calendar_get_event(&mut self, query: CalendarGetEvent) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         if let Some(ev) = reg.get_event(query.event_id) {
             let invites = reg.get_event_invites(ev.event_id);
-            self.send_calendar_event_to_guid(player_guid, &ev, &invites, CALENDAR_SENDTYPE_GET_LIKE_CPP);
+            self.send_calendar_event_to_guid(
+                player_guid,
+                &ev,
+                &invites,
+                CALENDAR_SENDTYPE_GET_LIKE_CPP,
+            );
         } else {
             self.send_calendar_command_result(CALENDAR_ERROR_EVENT_INVALID_LIKE_CPP, "");
         }
     }
 
-    pub(crate) async fn live_handle_calendar_community_invite(&mut self, query: CalendarCommunityInvite) {
+    pub(crate) async fn live_handle_calendar_community_invite(
+        &mut self,
+        query: CalendarCommunityInvite,
+    ) {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
@@ -418,13 +439,15 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_add_event(&mut self, query: CalendarAddEvent) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let now = GameTime::now().as_secs() as i64;
-        let date_unix = unpack_wow_time_to_utc_unix_like_cpp(query.time_packed, self.tz_offset_minutes());
+        let date_unix =
+            unpack_wow_time_to_utc_unix_like_cpp(query.time_packed, self.tz_offset_minutes());
         let owner_guild_id = self.player_guild_id_for_calendar(player_guid);
         let seeds: Vec<CalendarNewInviteSeedLikeCpp> = query
             .invites
@@ -486,7 +509,12 @@ impl CalendarHandlerCxLikeCpp<'_> {
                 self.publish_invite_added_and_alert(&ev, &invites, inv);
             }
         }
-        self.send_calendar_event_to_guid(ev.owner_guid, &ev, &invites, CALENDAR_SENDTYPE_ADD_LIKE_CPP);
+        self.send_calendar_event_to_guid(
+            ev.owner_guid,
+            &ev,
+            &invites,
+            CALENDAR_SENDTYPE_ADD_LIKE_CPP,
+        );
     }
 
     pub(crate) async fn live_handle_calendar_update_event(&mut self, query: CalendarUpdateEvent) {
@@ -553,9 +581,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_copy_event(&mut self, query: CalendarCopyEvent) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let now = GameTime::now().as_secs() as i64;
@@ -612,7 +641,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         let invites = reg.get_event_invites(ev.event_id);
         if let Some(port) = self.calendar_persistence() {
             let invite_ids: Vec<u64> = invites.iter().map(|i| i.invite_id).collect();
-            let outcome = port.delete_event_and_invites_like_cpp(ev.event_id, invite_ids).await;
+            let outcome = port
+                .delete_event_and_invites_like_cpp(ev.event_id, invite_ids)
+                .await;
             if !accept_or_rollback_outcome("CalendarRemoveEvent", ev.event_id, outcome) {
                 self.send_calendar_command_result(CALENDAR_ERROR_INTERNAL_LIKE_CPP, "");
                 return;
@@ -636,9 +667,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_invite(&mut self, query: CalendarInvite) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let Some(normalized) = normalize_player_name_like_cpp(&query.name) else {
@@ -646,10 +678,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         };
         let my_race = self.hub.shared().player_race_like_cpp();
         let my_guild_id = self.player_guild_id_for_calendar(player_guid);
-        let Some(target) = guild_invite_target_by_name_from_core_like_cpp(
-            self.hub.shared().core,
-            &normalized,
-        ) else {
+        let Some(target) =
+            guild_invite_target_by_name_from_core_like_cpp(self.hub.shared().core, &normalized)
+        else {
             self.send_calendar_command_result(CALENDAR_ERROR_PLAYER_NOT_FOUND_LIKE_CPP, "");
             return;
         };
@@ -674,19 +705,22 @@ impl CalendarHandlerCxLikeCpp<'_> {
                 return;
             }
             let _ = reg.next_free_invite_id_like_cpp();
-            self.hub.shared().core.send_packet_realm(&CalendarInviteAdded {
-                invite_guid: target.guid,
-                event_id: 0,
-                invite_id: 0,
-                level: target.level.max(1),
-                status: CALENDAR_STATUS_INVITED_LIKE_CPP,
-                invite_type: 0,
-                response_time_packed: pack_calendar_time(
-                    CALENDAR_DEFAULT_RESPONSE_TIME_LIKE_CPP,
-                    self.tz_offset_minutes(),
-                ),
-                clear_pending: true,
-            });
+            self.hub
+                .shared()
+                .core
+                .send_packet_realm(&CalendarInviteAdded {
+                    invite_guid: target.guid,
+                    event_id: 0,
+                    invite_id: 0,
+                    level: target.level.max(1),
+                    status: CALENDAR_STATUS_INVITED_LIKE_CPP,
+                    invite_type: 0,
+                    response_time_packed: pack_calendar_time(
+                        CALENDAR_DEFAULT_RESPONSE_TIME_LIKE_CPP,
+                        self.tz_offset_minutes(),
+                    ),
+                    clear_pending: true,
+                });
             return;
         }
 
@@ -710,7 +744,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         if !ev.is_guild_announcement()
             && let Some(port) = self.calendar_persistence()
         {
-            let outcome = port.upsert_invite_like_cpp(invite_to_persist_row(&invite)).await;
+            let outcome = port
+                .upsert_invite_like_cpp(invite_to_persist_row(&invite))
+                .await;
             if !accept_or_rollback_outcome("CalendarInvite", invite.invite_id, outcome) {
                 reg.force_remove_invite_for_rollback_like_cpp(ev.event_id, invite.invite_id);
                 self.send_calendar_command_result(CALENDAR_ERROR_INTERNAL_LIKE_CPP, "");
@@ -723,9 +759,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) async fn live_handle_calendar_event_sign_up(&mut self, query: CalendarEventSignUp) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let player_guild_id = self.player_guild_id_for_calendar(player_guid);
@@ -756,7 +793,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         if !ev.is_guild_announcement()
             && let Some(port) = self.calendar_persistence()
         {
-            let outcome = port.upsert_invite_like_cpp(invite_to_persist_row(&invite)).await;
+            let outcome = port
+                .upsert_invite_like_cpp(invite_to_persist_row(&invite))
+                .await;
             if !accept_or_rollback_outcome("CalendarEventSignUp", invite.invite_id, outcome) {
                 reg.force_remove_invite_for_rollback_like_cpp(ev.event_id, invite.invite_id);
                 self.send_calendar_command_result(CALENDAR_ERROR_INTERNAL_LIKE_CPP, "");
@@ -766,13 +805,17 @@ impl CalendarHandlerCxLikeCpp<'_> {
 
         let all_invites = reg.get_event_invites(ev.event_id);
         self.publish_invite_added_and_alert(&ev, &all_invites, &invite);
-        self.hub.shared().core.send_packet_realm(&CalendarClearPendingAction);
+        self.hub
+            .shared()
+            .core
+            .send_packet_realm(&CalendarClearPendingAction);
     }
 
     pub(crate) async fn live_handle_calendar_rsvp(&mut self, query: CalendarRsvp) {
-        let (Some(reg), Some(player_guid)) =
-            (self.calendar_registry(), self.hub.shared().core.player_guid())
-        else {
+        let (Some(reg), Some(player_guid)) = (
+            self.calendar_registry(),
+            self.hub.shared().core.player_guid(),
+        ) else {
             return;
         };
         let prev_inv = reg.get_invite(query.invite_id);
@@ -792,7 +835,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         };
 
         if let Some(port) = self.calendar_persistence() {
-            let outcome = port.upsert_invite_like_cpp(invite_to_persist_row(&updated)).await;
+            let outcome = port
+                .upsert_invite_like_cpp(invite_to_persist_row(&updated))
+                .await;
             if !accept_or_rollback_outcome("CalendarRsvp", updated.invite_id, outcome) {
                 if let Some(prev) = prev_inv {
                     reg.restore_invite_for_rollback_like_cpp(prev);
@@ -824,7 +869,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         };
 
         if let Some(port) = self.calendar_persistence() {
-            let outcome = port.upsert_invite_like_cpp(invite_to_persist_row(&updated)).await;
+            let outcome = port
+                .upsert_invite_like_cpp(invite_to_persist_row(&updated))
+                .await;
             if !accept_or_rollback_outcome("CalendarStatus", updated.invite_id, outcome) {
                 if let Some(prev) = prev_inv {
                     reg.restore_invite_for_rollback_like_cpp(prev);
@@ -883,7 +930,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
         };
 
         if let Some(port) = self.calendar_persistence() {
-            let outcome = port.upsert_invite_like_cpp(invite_to_persist_row(&updated)).await;
+            let outcome = port
+                .upsert_invite_like_cpp(invite_to_persist_row(&updated))
+                .await;
             if !accept_or_rollback_outcome("CalendarModeratorStatus", updated.invite_id, outcome) {
                 if let Some(prev) = prev_inv {
                     reg.restore_invite_for_rollback_like_cpp(prev);
@@ -921,7 +970,10 @@ impl CalendarHandlerCxLikeCpp<'_> {
             return;
         }
         let invites_before = reg.get_event_invites(ev.event_id);
-        if !invites_before.iter().any(|i| i.invite_id == query.invite_id) {
+        if !invites_before
+            .iter()
+            .any(|i| i.invite_id == query.invite_id)
+        {
             self.send_calendar_command_result(CALENDAR_ERROR_NO_INVITE_LIKE_CPP, "");
             return;
         }
@@ -934,7 +986,9 @@ impl CalendarHandlerCxLikeCpp<'_> {
             }
         }
 
-        let Ok((ev, removed)) = reg.remove_invite_like_cpp(query.event_id, query.invite_id, query.guid) else {
+        let Ok((ev, removed)) =
+            reg.remove_invite_like_cpp(query.event_id, query.invite_id, query.guid)
+        else {
             return;
         };
         if !ev.is_guild_event() {

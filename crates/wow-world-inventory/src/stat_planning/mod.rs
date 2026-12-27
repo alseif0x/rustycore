@@ -177,7 +177,10 @@ mod tests {
         spells.insert(702, mk_spell(702, SPELL_AURA_MOD_RATING_PCT, 1 << 5, 20));
         // +200 MOD_BONUS_ARMOR (BASE_VALUE), +50% BASE_RESISTANCE_PCT (normal school 1), +10% BONUS_ARMOR_PCT.
         spells.insert(703, mk_spell(703, SPELL_AURA_MOD_BONUS_ARMOR, 0, 200));
-        spells.insert(704, mk_spell(704, SPELL_AURA_MOD_BASE_RESISTANCE_PCT, 1, 50));
+        spells.insert(
+            704,
+            mk_spell(704, SPELL_AURA_MOD_BASE_RESISTANCE_PCT, 1, 50),
+        );
         spells.insert(705, mk_spell(705, SPELL_AURA_MOD_BONUS_ARMOR_PCT, 0, 10));
         // +20% MOD_STAT_BONUS_PCT on Strength (misc=0), invalid misc=9 ignored, +25 MOD_STAT on Strength, -5 MOD_STAT all (-1).
         spells.insert(706, mk_spell(706, SPELL_AURA_MOD_STAT_BONUS_PCT, 0, 20));
@@ -185,8 +188,14 @@ mod tests {
         spells.insert(708, mk_spell(708, SPELL_AURA_MOD_STAT, 0, 25));
         spells.insert(709, mk_spell(709, SPELL_AURA_MOD_STAT, -1, -5));
         // +30% and +10% multiplicative SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT (150) -> 1.43x.
-        spells.insert(710, mk_spell(710, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 30));
-        spells.insert(711, mk_spell(711, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 10));
+        spells.insert(
+            710,
+            mk_spell(710, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 30),
+        );
+        spells.insert(
+            711,
+            mk_spell(711, SPELL_AURA_MOD_SHIELD_BLOCKVALUE_PCT, 0, 10),
+        );
 
         player.insert_player_visible_aura_like_cpp(mk_aura(0, 701, 50));
         player.insert_player_visible_aura_like_cpp(mk_aura(1, 702, 20));
@@ -240,9 +249,10 @@ mod tests {
         }]);
         let mut cr_cols = [1.0_f32; CombatRatingsGameTableLikeCpp::VALUE_COLUMN_COUNT];
         cr_cols[CombatRatingsEntryLikeCpp::HIT_MELEE] = 10.0; // 10 rating = 1% melee hit
-        let cr_table = CombatRatingsGameTableLikeCpp::from_rows([
-            CombatRatingsEntryLikeCpp::from_columns(cr_cols),
-        ]);
+        let cr_table =
+            CombatRatingsGameTableLikeCpp::from_rows([CombatRatingsEntryLikeCpp::from_columns(
+                cr_cols,
+            )]);
 
         let races = wow_data::character_progression::ChrRacesStore::from_entries([]);
         let aura_catalogs =

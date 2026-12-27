@@ -273,24 +273,33 @@ async fn apply_spirit_heal_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     if target_guid != player_guid || !target_guid.is_player() {
         return Ok(());
     }
-    let Some((in_world, is_alive, max_hp, max_mana)) = host.core().with_owned_player_like_cpp(|p| {
-        (p.guid() == player_guid).then(|| {
-            (
-                p.unit().world().object().is_in_world(),
-                p.unit().is_alive(),
-                p.unit().data().max_health,
-                p.get_max_power(PowerType::Mana).max(0) as u32,
-            )
+    let Some((in_world, is_alive, max_hp, max_mana)) = host
+        .core()
+        .with_owned_player_like_cpp(|p| {
+            (p.guid() == player_guid).then(|| {
+                (
+                    p.unit().world().object().is_in_world(),
+                    p.unit().is_alive(),
+                    p.unit().data().max_health,
+                    p.get_max_power(PowerType::Mana).max(0) as u32,
+                )
+            })
         })
-    }) .flatten() else {
+        .flatten()
+    else {
         return Ok(());
     };
     if !in_world || is_alive {
         return Ok(());
     }
     let health = u32::try_from(max_hp).unwrap_or(u32::MAX);
-    host.self_resurrect_player_like_cpp(item_guid_generator, creature_spawn_catalogs, health, max_mana)
-        .await
+    host.self_resurrect_player_like_cpp(
+        item_guid_generator,
+        creature_spawn_catalogs,
+        health,
+        max_mana,
+    )
+    .await
 }
 
 /// `SPELL_EFFECT_PULL_TOWARDS` (`124`, `SpellEffects.cpp:4086-4114`) and
@@ -336,7 +345,12 @@ fn apply_pull_towards_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 start_pos.orientation,
             )
         } else {
-            Position::new(caster_pos.x, caster_pos.y, caster_pos.z, start_pos.orientation)
+            Position::new(
+                caster_pos.x,
+                caster_pos.y,
+                caster_pos.z,
+                start_pos.orientation,
+            )
         }
     };
 
@@ -353,7 +367,9 @@ fn apply_pull_towards_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     if !relocate_unit_on_current_map(host, target_guid, dest) {
         return;
     }
-    let move_time_ms = ((dist_3d / speed_xy) * 1000.0).round().clamp(150.0, 5_000.0) as u32;
+    let move_time_ms = ((dist_3d / speed_xy) * 1000.0)
+        .round()
+        .clamp(150.0, 5_000.0) as u32;
     let pkt = MonsterMove {
         mover_guid: target_guid,
         current_pos: start_pos,
@@ -434,9 +450,7 @@ fn apply_clear_quest_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
         .unwrap_or(false);
     debug!(
         account = host.core().account_id,
-        quest_id,
-        cleared,
-        "EffectQuestClear processed"
+        quest_id, cleared, "EffectQuestClear processed"
     );
 }
 

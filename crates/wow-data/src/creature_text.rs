@@ -228,7 +228,10 @@ impl CreatureTextStoreLikeCpp {
             }
             target -= weight;
         }
-        candidates.last().copied().map(|entry| (entry, reset_repeats))
+        candidates
+            .last()
+            .copied()
+            .map(|entry| (entry, reset_repeats))
     }
 
     /// C++ `CreatureTextMgr::GetLocalizedChatString` (`CreatureTextMgr.cpp:408-445`),
@@ -258,7 +261,9 @@ impl CreatureTextStoreLikeCpp {
 
         if !locale.is_empty()
             && !locale.eq_ignore_ascii_case("enUS")
-            && let Some(loc_map) = self.locales.get(&(entry.creature_id, entry.group_id, entry.id))
+            && let Some(loc_map) = self
+                .locales
+                .get(&(entry.creature_id, entry.group_id, entry.id))
             && let Some(translated) = loc_map.get(locale)
             && !translated.is_empty()
         {

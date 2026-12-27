@@ -258,9 +258,7 @@ impl CalendarInnerLikeCpp {
     fn count_guild_events(&self, guild_id: u64) -> usize {
         self.events
             .values()
-            .filter(|e| {
-                e.guild_id == guild_id && (e.is_guild_event() || e.is_guild_announcement())
-            })
+            .filter(|e| e.guild_id == guild_id && (e.is_guild_event() || e.is_guild_announcement()))
             .count()
     }
 }
@@ -445,8 +443,10 @@ impl CalendarRegistryLikeCpp {
         description: String,
         invite_seeds: Vec<CalendarNewInviteSeedLikeCpp>,
         now_unix: i64,
-    ) -> Result<(CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>),
+        CalendarCommandErrorLikeCpp,
+    > {
         if date_unix < now_unix {
             return Err(CalendarCommandErrorLikeCpp::new(
                 CALENDAR_ERROR_EVENT_PASSED_LIKE_CPP,
@@ -576,8 +576,10 @@ impl CalendarRegistryLikeCpp {
         actor_guild_id: u64,
         new_date_unix: i64,
         now_unix: i64,
-    ) -> Result<(CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>),
+        CalendarCommandErrorLikeCpp,
+    > {
         if new_date_unix < now_unix {
             return Err(CalendarCommandErrorLikeCpp::new(
                 CALENDAR_ERROR_EVENT_PASSED_LIKE_CPP,
@@ -659,18 +661,17 @@ impl CalendarRegistryLikeCpp {
     pub fn remove_event_like_cpp(
         &self,
         event_id: u64,
-    ) -> Result<(CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, Vec<CalendarInviteRecordLikeCpp>),
+        CalendarCommandErrorLikeCpp,
+    > {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let Some(ev) = guard.events.remove(&event_id) else {
             return Err(CalendarCommandErrorLikeCpp::new(
                 CALENDAR_ERROR_EVENT_INVALID_LIKE_CPP,
             ));
         };
-        let removed_invites = guard
-            .invites_by_event
-            .remove(&event_id)
-            .unwrap_or_default();
+        let removed_invites = guard.invites_by_event.remove(&event_id).unwrap_or_default();
         for inv in &removed_invites {
             guard.invite_to_event.remove(&inv.invite_id);
             guard.free_invite_id(inv.invite_id);
@@ -691,8 +692,10 @@ impl CalendarRegistryLikeCpp {
         rank: u8,
         response_time_unix: i64,
         is_signup: bool,
-    ) -> Result<(CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp),
+        CalendarCommandErrorLikeCpp,
+    > {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let Some(ev) = guard.events.get(&event_id).cloned() else {
             return Err(CalendarCommandErrorLikeCpp::new(
@@ -710,10 +713,7 @@ impl CalendarRegistryLikeCpp {
                 CALENDAR_ERROR_NO_GUILD_INVITES_LIKE_CPP,
             ));
         }
-        let existing_len = guard
-            .invites_by_event
-            .get(&event_id)
-            .map_or(0, Vec::len);
+        let existing_len = guard.invites_by_event.get(&event_id).map_or(0, Vec::len);
         if existing_len >= CALENDAR_MAX_INVITES_LIKE_CPP {
             return Err(CalendarCommandErrorLikeCpp::new(
                 CALENDAR_ERROR_INVITES_EXCEEDED_LIKE_CPP,
@@ -750,8 +750,10 @@ impl CalendarRegistryLikeCpp {
         new_status: u8,
         update_response_time: Option<i64>,
         check_locked: bool,
-    ) -> Result<(CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp),
+        CalendarCommandErrorLikeCpp,
+    > {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let Some(ev) = guard.events.get(&event_id).cloned() else {
             return Err(CalendarCommandErrorLikeCpp::new(
@@ -786,8 +788,10 @@ impl CalendarRegistryLikeCpp {
         event_id: u64,
         invite_id: u64,
         new_rank: u8,
-    ) -> Result<(CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp),
+        CalendarCommandErrorLikeCpp,
+    > {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let Some(ev) = guard.events.get(&event_id).cloned() else {
             return Err(CalendarCommandErrorLikeCpp::new(
@@ -814,8 +818,10 @@ impl CalendarRegistryLikeCpp {
         event_id: u64,
         invite_id: u64,
         target_guid: ObjectGuid,
-    ) -> Result<(CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp), CalendarCommandErrorLikeCpp>
-    {
+    ) -> Result<
+        (CalendarEventRecordLikeCpp, CalendarInviteRecordLikeCpp),
+        CalendarCommandErrorLikeCpp,
+    > {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         let Some(ev) = guard.events.get(&event_id).cloned() else {
             return Err(CalendarCommandErrorLikeCpp::new(
@@ -879,7 +885,9 @@ impl CalendarRegistryLikeCpp {
     /// Unconditionally restore a previously snapshotted invite after a DB `PreCommitFailure`.
     pub fn restore_invite_for_rollback_like_cpp(&self, invite: CalendarInviteRecordLikeCpp) {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
-        guard.invite_to_event.insert(invite.invite_id, invite.event_id);
+        guard
+            .invite_to_event
+            .insert(invite.invite_id, invite.event_id);
         let list = guard.invites_by_event.entry(invite.event_id).or_default();
         if let Some(existing) = list.iter_mut().find(|i| i.invite_id == invite.invite_id) {
             *existing = invite;
@@ -930,7 +938,18 @@ mod tests {
 
         // Past event rejected (`CALENDAR_ERROR_EVENT_PASSED`).
         let err = reg
-            .create_event_like_cpp(owner, 0, 0, -1, now - 60, 0, "Past".into(), String::new(), vec![], now)
+            .create_event_like_cpp(
+                owner,
+                0,
+                0,
+                -1,
+                now - 60,
+                0,
+                "Past".into(),
+                String::new(),
+                vec![],
+                now,
+            )
             .unwrap_err();
         assert_eq!(err.code, CALENDAR_ERROR_EVENT_PASSED_LIKE_CPP);
 
@@ -959,25 +978,59 @@ mod tests {
 
         // Cooldown enforced within 5s.
         let cd_err = reg
-            .create_event_like_cpp(owner, 0, 0, -1, now + 7200, 0, "Spam".into(), String::new(), vec![], now + 2)
+            .create_event_like_cpp(
+                owner,
+                0,
+                0,
+                -1,
+                now + 7200,
+                0,
+                "Spam".into(),
+                String::new(),
+                vec![],
+                now + 2,
+            )
             .unwrap_err();
         assert_eq!(cd_err.code, CALENDAR_ERROR_INTERNAL_LIKE_CPP);
 
         // After 5s cooldown, create event #2 then delete #1 -> event #3 reuses freed ID 1!
         let (ev2, _) = reg
-            .create_event_like_cpp(owner, 0, 0, -1, now + 7200, 0, "Ulduar".into(), String::new(), vec![], now + 6)
+            .create_event_like_cpp(
+                owner,
+                0,
+                0,
+                -1,
+                now + 7200,
+                0,
+                "Ulduar".into(),
+                String::new(),
+                vec![],
+                now + 6,
+            )
             .unwrap();
         assert_eq!(ev2.event_id, 2);
         let _ = reg.remove_event_like_cpp(1).unwrap();
         assert_eq!(reg.get_player_num_pending(guest), 0);
 
         let (ev3, _) = reg
-            .create_event_like_cpp(owner, 0, 0, -1, now + 10_800, 0, "Naxx".into(), String::new(), vec![], now + 12)
+            .create_event_like_cpp(
+                owner,
+                0,
+                0,
+                -1,
+                now + 10_800,
+                0,
+                "Naxx".into(),
+                String::new(),
+                vec![],
+                now + 12,
+            )
             .unwrap();
         assert_eq!(ev3.event_id, 1, "freed event ID 1 must be recycled");
 
         // 30-day stale pruning removes events older than 30 days.
-        let pruned = reg.delete_old_events_like_cpp(now + CALENDAR_OLD_EVENTS_DELETION_SECS_LIKE_CPP + 20_000);
+        let pruned = reg
+            .delete_old_events_like_cpp(now + CALENDAR_OLD_EVENTS_DELETION_SECS_LIKE_CPP + 20_000);
         assert_eq!(pruned.deleted_event_ids.len(), 2);
         assert!(reg.get_event(1).is_none());
         assert!(reg.get_event(2).is_none());

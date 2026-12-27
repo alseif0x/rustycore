@@ -91,10 +91,8 @@ fn player_has_usable_equipped_item_for_spell_like_cpp<H: SpellExecutionHostLikeC
             _ => true,
         };
         can_use
-            && catalogs.represented_item_fits_spell_requirements_like_cpp(
-                slot_item.entry_id,
-                equipped,
-            )
+            && catalogs
+                .represented_item_fits_spell_requirements_like_cpp(slot_item.entry_id, equipped)
     };
     host.core()
         .with_owned_player_like_cpp(|player| match equipped.equipped_item_class {
@@ -376,10 +374,11 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
             let check_school_lock = school_mask != 0
                 && (prevention_type & 1 != 0 || (prevention_type == 0 && (school_mask & !1) != 0));
             let locked = check_school_lock
-                && unit.subsystems().spells.history.is_school_locked(
-                    school_mask,
-                    wow_world_core::session::unix_now_ms_like_cpp(),
-                );
+                && unit
+                    .subsystems()
+                    .spells
+                    .history
+                    .is_school_locked(school_mask, wow_world_core::session::unix_now_ms_like_cpp());
             (
                 unit.unit_flags_like_cpp(),
                 unit.unit_flags2_like_cpp(),
@@ -465,13 +464,23 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
     if unit_flags2.contains(UnitFlags2::NO_ACTIONS)
         && prevention_type & cast_prerequisites::SPELL_PREVENTION_TYPE_NO_ACTIONS != 0
     {
-        send_cast_failed(host, cast_id, spell_info.spell_id, visual, SpellCastResult::NoActions);
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::NoActions,
+        );
         return false;
     }
 
     // 1a. Shapeshift form & stealth gate (C++ `Spell::CheckCast`, `Spell.cpp:5744-5768`).
     if let Some(reason) = super::shapeshift_checks::check_player_shapeshift_and_stealth_like_cpp(
-        host, spell_info.spell_id, strict, metadata, &attributes,
+        host,
+        spell_info.spell_id,
+        strict,
+        metadata,
+        &attributes,
     ) {
         send_cast_failed(host, cast_id, spell_info.spell_id, visual, reason);
         return false;
@@ -479,13 +488,35 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     // 1b. Equipped item & disarm gate (C++ `Spell::CheckItems`, `Spell.cpp:7305-7307`).
     if !target_guid.is_item()
-        && metadata.trigger_cast_flags_like_cpp & TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP == 0
-        && let Some(equipped) = host.hub_ref().catalogs.spell_catalogs.spell_equipped_items_store
+        && metadata.trigger_cast_flags_like_cpp
+            & TRIGGERED_IGNORE_EQUIPPED_ITEM_REQUIREMENT_LIKE_CPP
+            == 0
+        && let Some(equipped) = host
+            .hub_ref()
+            .catalogs
+            .spell_catalogs
+            .spell_equipped_items_store
             .as_deref()
-            .and_then(|store| store.entry_for_spell_id_like_cpp(spell_info.spell_id).cloned())
-        && !player_has_usable_equipped_item_for_spell_like_cpp(host, &equipped, attributes[8], unit_flags, unit_flags2)
+            .and_then(|store| {
+                store
+                    .entry_for_spell_id_like_cpp(spell_info.spell_id)
+                    .cloned()
+            })
+        && !player_has_usable_equipped_item_for_spell_like_cpp(
+            host,
+            &equipped,
+            attributes[8],
+            unit_flags,
+            unit_flags2,
+        )
     {
-        send_cast_failed(host, cast_id, spell_info.spell_id, visual, SpellCastResult::EquippedItemClass);
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::EquippedItemClass,
+        );
         return false;
     }
 
@@ -678,7 +709,11 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
         .actual_spell_difficulty_id_like_cpp
         .unwrap_or_else(|| core.current_map_difficulty_id_like_cpp());
     let spell_store = host.hub_ref().catalogs.spell_store();
-    let difficulty_store = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+    let difficulty_store = host
+        .hub_ref()
+        .catalogs
+        .difficulty_store()
+        .map(AsRef::as_ref);
 
     let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
     let wow_map::PlayerResidenceLikeCpp::Active(key) = manager.player_residence_like_cpp(handle)?
@@ -693,7 +728,9 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     let player_has_prevent_resurrection = |player: &wow_entities::Player| -> bool {
         let auras = &player.unit().subsystems().auras;
-        if auras.has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION) {
+        if auras
+            .has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_PREVENT_RESURRECTION)
+        {
             return true;
         }
         spell_store.is_some_and(|store| {
@@ -851,8 +888,18 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
             }
 
             if attributes[0] & attributes::SPELL_ATTR0_USES_RANGED_SLOT != 0
-                && let Some((entry, false, _)) = crate::player_cast_session::equipped_slot_item_state_like_cpp(caster_player, wow_entities::EQUIPMENT_SLOT_RANGED)
-                && let Some(mod_range) = host.hub_ref().catalogs.items.stats_store.as_deref().and_then(|s| s.ranged_mod_range_like_cpp(entry))
+                && let Some((entry, false, _)) =
+                    crate::player_cast_session::equipped_slot_item_state_like_cpp(
+                        caster_player,
+                        wow_entities::EQUIPMENT_SLOT_RANGED,
+                    )
+                && let Some(mod_range) = host
+                    .hub_ref()
+                    .catalogs
+                    .items
+                    .stats_store
+                    .as_deref()
+                    .and_then(|s| s.ranged_mod_range_like_cpp(entry))
                 && mod_range > 0.0
             {
                 max_range *= mod_range * 0.01;

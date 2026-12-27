@@ -334,8 +334,24 @@ fn smartai_summon_dies_and_despawned_callbacks_and_boss_summon_list_cleanup() {
         NPC_PATCHWERK_LIKE_CPP,
         5002,
     );
-    spawn_creature(&manager, summoner_guid, summoner_entry, map_id, instance_id, pos, true);
-    spawn_creature(&manager, boss_guid, NPC_PATCHWERK_LIKE_CPP, map_id, instance_id, pos, true);
+    spawn_creature(
+        &manager,
+        summoner_guid,
+        summoner_entry,
+        map_id,
+        instance_id,
+        pos,
+        true,
+    );
+    spawn_creature(
+        &manager,
+        boss_guid,
+        NPC_PATCHWERK_LIKE_CPP,
+        map_id,
+        instance_id,
+        pos,
+        true,
+    );
 
     // Engage boss and summon 2 adds: one timed (`500ms`) and one long-lived (`60_000ms`).
     let boss_reg = global_active_boss_encounter_registry_like_cpp();
@@ -722,7 +738,10 @@ fn script_command_quest_explored_completes_within_range_and_fails_on_distance_or
             .status_like_cpp(q_dead_timed)
             .unwrap();
         assert_eq!(st_dead.status, 5, "q_dead_timed must transition to FAILED");
-        assert_eq!(st_dead.end_time_secs, 0, "timed fail must clear end_time_secs");
+        assert_eq!(
+            st_dead.end_time_secs, 0,
+            "timed fail must clear end_time_secs"
+        );
     }
 
     let realm_pkts = drain_packets(&realm_rx);
@@ -731,7 +750,9 @@ fn script_command_quest_explored_completes_within_range_and_fails_on_distance_or
         .find(|(op, _)| *op == ServerOpcodes::QuestUpdateComplete as u16)
         .expect("SMSG_QUEST_UPDATE_COMPLETE on realm");
     assert_eq!(
-        WorldPacket::from_bytes(&complete_bytes[2..]).read_uint32().unwrap(),
+        WorldPacket::from_bytes(&complete_bytes[2..])
+            .read_uint32()
+            .unwrap(),
         q_pass
     );
     let (_, fail_bytes) = realm_pkts
@@ -746,7 +767,9 @@ fn script_command_quest_explored_completes_within_range_and_fails_on_distance_or
         .find(|(op, _)| *op == ServerOpcodes::QuestUpdateFailedTimer as u16)
         .expect("SMSG_QUEST_UPDATE_FAILED_TIMER on realm");
     assert_eq!(
-        WorldPacket::from_bytes(&timer_bytes[2..]).read_uint32().unwrap(),
+        WorldPacket::from_bytes(&timer_bytes[2..])
+            .read_uint32()
+            .unwrap(),
         q_dead_timed
     );
 }
@@ -931,11 +954,16 @@ fn script_command_create_item_stores_merges_and_emits_push_or_failure_on_realm()
         .iter()
         .filter(|(op, _)| *op == ServerOpcodes::ItemPushResult as u16)
         .count();
-    assert_eq!(push_count, 2, "two successful CreateItem grants emit SMSG_ITEM_PUSH_RESULT on realm");
+    assert_eq!(
+        push_count, 2,
+        "two successful CreateItem grants emit SMSG_ITEM_PUSH_RESULT on realm"
+    );
     let (_, fail_bytes) = realm_pkts
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::InventoryChangeFailure as u16)
         .expect("max_count violation must emit SMSG_INVENTORY_CHANGE_FAILURE on realm");
-    let bag_result = WorldPacket::from_bytes(&fail_bytes[2..]).read_int32().unwrap();
+    let bag_result = WorldPacket::from_bytes(&fail_bytes[2..])
+        .read_int32()
+        .unwrap();
     assert_eq!(bag_result, InventoryResult::ItemMaxCount as i32);
 }

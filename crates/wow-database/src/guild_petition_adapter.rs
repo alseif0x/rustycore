@@ -25,15 +25,13 @@ use crate::guild_adapter::{
 };
 use crate::{CharStatements, PreparedStatement};
 
-const LOAD_PETITIONS_SQL: &str =
-    "SELECT CAST(p.petitionguid AS UNSIGNED), CAST(p.ownerguid AS UNSIGNED), \
+const LOAD_PETITIONS_SQL: &str = "SELECT CAST(p.petitionguid AS UNSIGNED), CAST(p.ownerguid AS UNSIGNED), \
      CAST(COALESCE(c.account, 0) AS UNSIGNED), CAST(COALESCE(c.race, 1) AS UNSIGNED), p.name \
      FROM petition p \
      LEFT JOIN characters c ON c.guid = p.ownerguid \
      ORDER BY p.petitionguid ASC";
 
-const LOAD_PETITION_SIGNATURES_SQL: &str =
-    "SELECT CAST(ps.petitionguid AS UNSIGNED), CAST(ps.ownerguid AS UNSIGNED), \
+const LOAD_PETITION_SIGNATURES_SQL: &str = "SELECT CAST(ps.petitionguid AS UNSIGNED), CAST(ps.ownerguid AS UNSIGNED), \
      CAST(ps.playerguid AS UNSIGNED), CAST(ps.player_account AS UNSIGNED), \
      COALESCE(c.name, ''), CAST(COALESCE(c.level, 1) AS UNSIGNED), \
      CAST(COALESCE(c.race, 1) AS UNSIGNED), CAST(COALESCE(c.class, 1) AS UNSIGNED), \
@@ -90,9 +88,8 @@ pub(crate) async fn buy_guild_petition_like_cpp(
     adapter: &MariaDbGuildPersistenceAdapterLikeCpp,
     request: BuyGuildPetitionPersistRequestLikeCpp,
 ) -> GuildPersistenceOutcomeLikeCpp {
-    let mut stmts: Vec<PreparedStatement> = Vec::with_capacity(
-        4 + request.stale_petition_guids_low.len().saturating_mul(2),
-    );
+    let mut stmts: Vec<PreparedStatement> =
+        Vec::with_capacity(4 + request.stale_petition_guids_low.len().saturating_mul(2));
     for stale_guid_low in request.stale_petition_guids_low {
         stmts.push(stmt(CharStatements::DEL_PETITION_BY_GUID, |s| {
             s.set_u64(0, stale_guid_low);

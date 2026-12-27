@@ -218,12 +218,15 @@ impl ChrRacesStore {
                 }
             }
         }
-        let gt_path = Path::new(data_dir).join("gt").join("BarberShopCostBase.txt");
+        let gt_path = Path::new(data_dir)
+            .join("gt")
+            .join("BarberShopCostBase.txt");
         if let Ok(contents) = std::fs::read_to_string(&gt_path) {
             for line in contents.lines().skip(1) {
                 let mut cols = line.split_whitespace();
                 if let (Some(level_str), Some(cost_str)) = (cols.next(), cols.next())
-                    && let (Ok(level), Ok(cost)) = (level_str.parse::<u8>(), cost_str.parse::<f32>())
+                    && let (Ok(level), Ok(cost)) =
+                        (level_str.parse::<u8>(), cost_str.parse::<f32>())
                 {
                     store.insert_barber_shop_cost_base_like_cpp(level, cost);
                 }

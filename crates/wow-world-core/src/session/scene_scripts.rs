@@ -21,9 +21,7 @@ use wow_data::{
     Db2IdStore, PhaseGroupStore, PhaseStore, SceneTemplateStoreLikeCpp, ScriptIdLikeCpp,
     ScriptNameInternerLikeCpp,
 };
-use wow_entities::{
-    DelayedPlaySceneLikeCpp, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP,
-};
+use wow_entities::{DelayedPlaySceneLikeCpp, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP};
 use wow_packet::packets::misc::{PlaySound, TriggerCinematic, TriggerMovie};
 use wow_packet::packets::world_services::{CancelScene, PlayScene};
 
@@ -187,7 +185,10 @@ impl SceneScriptRegistryLikeCpp {
     }
 
     #[must_use]
-    pub fn handler_for_name_like_cpp(&self, script_name: &str) -> Option<SceneScriptHandlerLikeCpp> {
+    pub fn handler_for_name_like_cpp(
+        &self,
+        script_name: &str,
+    ) -> Option<SceneScriptHandlerLikeCpp> {
         self.named_handlers
             .read()
             .ok()
@@ -232,8 +233,7 @@ pub fn dispatch_scene_script_event_like_cpp(
     {
         let rows = smart_store.get_script(i64::from(event.scene_id), SmartScriptType::Scene);
         if !rows.is_empty() {
-            let seed = u64::from(event.scene_id)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            let seed = u64::from(event.scene_id).wrapping_mul(0x9E37_79B9_7F4A_7C15)
                 ^ u64::from(event.scene_instance_id);
             let mut runtime = SmartScriptRuntime::new(rows, seed);
             let ctx = SmartEventContext {
@@ -247,7 +247,13 @@ pub fn dispatch_scene_script_event_like_cpp(
                 &ctx,
                 Some(smart_store.as_ref()),
             );
-            execute_smart_scene_player_actions_like_cpp(core, catalogs, event, &actions, &mut outcome);
+            execute_smart_scene_player_actions_like_cpp(
+                core,
+                catalogs,
+                event,
+                &actions,
+                &mut outcome,
+            );
         }
     }
 
@@ -309,7 +315,10 @@ fn execute_smart_scene_player_actions_like_cpp(
                     let on_vehicle = on_vehicle_unit
                         || gs.vehicle_seat_flags.is_some()
                         || gs.vehicle_seat_id.is_some()
-                        || gs.transport.as_ref().is_some_and(|t| t.vehicle_id.is_some());
+                        || gs
+                            .transport
+                            .as_ref()
+                            .is_some_and(|t| t.vehicle_id.is_some());
                     let ignore_transport =
                         (tpl.playback_flags & SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP) != 0;
                     let transport_guid = if on_vehicle || ignore_transport {
@@ -463,9 +472,7 @@ fn execute_smart_scene_player_actions_like_cpp(
                     outcome.packets_sent += 1;
                 }
             }
-            SmartActionOutput::CallAreaExploredOrEventHappens { quest_id, .. }
-                if *quest_id > 0 =>
-            {
+            SmartActionOutput::CallAreaExploredOrEventHappens { quest_id, .. } if *quest_id > 0 => {
                 let updated = core
                     .with_owned_player_mut_like_cpp(|player| {
                         if let Some(slot) = player
@@ -516,10 +523,12 @@ mod tests {
     use wow_ai::SmartScriptHolder;
 
     #[test]
-    fn scene_script_registry_dispatches_smart_scene_and_named_handlers_with_strict_script_id_gate() {
+    fn scene_script_registry_dispatches_smart_scene_and_named_handlers_with_strict_script_id_gate()
+    {
         let mut interner = ScriptNameInternerLikeCpp::new();
         let smart_sid = interner.get_script_id_like_cpp("SmartScene".to_string(), true);
-        let custom_sid = interner.get_script_id_like_cpp("scene_deathwing_simulator".to_string(), true);
+        let custom_sid =
+            interner.get_script_id_like_cpp("scene_deathwing_simulator".to_string(), true);
 
         // Build SmartScene rows for scene_id 555:
         // - SceneStart (78) -> PlaySound (4, param1 = 12_345)

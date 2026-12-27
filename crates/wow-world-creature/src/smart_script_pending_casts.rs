@@ -535,33 +535,33 @@ pub fn execute_smart_pending_casts_with_targeting_like_cpp(
             );
         let caster_level_u8 = caster_level.clamp(1, u16::from(u8::MAX)) as u8;
         for target_guid in resolved_targets {
-        let aura_is_positive = if let Some(info) = spell_info {
-            target_guid == cast.caster_guid
-                || (damage_amt == 0
-                    && (heal_amt > 0 || wow_data::represented_spell_is_positive_like_cpp(info)))
-        } else {
-            target_guid == cast.caster_guid || (damage_amt == 0 && heal_amt > 0)
-        };
-        let is_hostile_external = target_guid != cast.caster_guid
-            && (damage_amt > 0 || (!aura_effects.is_empty() && !aura_is_positive));
+            let aura_is_positive = if let Some(info) = spell_info {
+                target_guid == cast.caster_guid
+                    || (damage_amt == 0
+                        && (heal_amt > 0 || wow_data::represented_spell_is_positive_like_cpp(info)))
+            } else {
+                target_guid == cast.caster_guid || (damage_amt == 0 && heal_amt > 0)
+            };
+            let is_hostile_external = target_guid != cast.caster_guid
+                && (damage_amt > 0 || (!aura_effects.is_empty() && !aura_is_positive));
 
-        let mut hit_result = CreatureSpellTargetHitResultLikeCpp::Hit;
-        let mut consumed_reflect_aura = false;
-        let mut damage_applied = 0u32;
-        let mut damage_final = 0u32;
-        let mut damage_overkill = 0u32;
-        let mut damage_absorbed = 0u32;
-        let mut damage_resisted = 0u32;
-        let mut reflected_damage_applied = 0u32;
-        let mut reflected_damage_raw = 0u32;
-        let mut reflected_damage_overkill = 0u32;
-        let mut reflected_applied_aura = None;
-        let mut target_killed = false;
-        let mut heal_applied = 0u32;
-        let mut applied_aura = None;
-        let mut target_log_data = None;
-        if target_guid.is_creature() {
-            let _ = map_entry
+            let mut hit_result = CreatureSpellTargetHitResultLikeCpp::Hit;
+            let mut consumed_reflect_aura = false;
+            let mut damage_applied = 0u32;
+            let mut damage_final = 0u32;
+            let mut damage_overkill = 0u32;
+            let mut damage_absorbed = 0u32;
+            let mut damage_resisted = 0u32;
+            let mut reflected_damage_applied = 0u32;
+            let mut reflected_damage_raw = 0u32;
+            let mut reflected_damage_overkill = 0u32;
+            let mut reflected_applied_aura = None;
+            let mut target_killed = false;
+            let mut heal_applied = 0u32;
+            let mut applied_aura = None;
+            let mut target_log_data = None;
+            if target_guid.is_creature() {
+                let _ = map_entry
                 .map_mut()
                 .with_creature_mut_like_cpp(target_guid, |target| {
                     if !target.is_alive() {
@@ -654,46 +654,46 @@ pub fn execute_smart_pending_casts_with_targeting_like_cpp(
                     }
                     target_log_data = Some(unit_combat_log_data_for_creature_like_cpp(target));
                 });
-        } else if target_guid.is_player()
-            && let Some(player) = map_entry.map_mut().get_typed_player_mut(target_guid)
-            && player.unit().is_alive()
-        {
-            if is_hostile_external {
-                let stats = *player.effective_combat_stats_like_cpp();
-                let (res, used_reflect) =
-                    crate::creature_spell_effects::evaluate_smart_cast_hit_result_like_cpp(
-                        i32::from(caster_level),
-                        caster_position,
-                        player.unit(),
-                        true,
-                        Some(stats),
-                        cast.spell_id as i32,
-                        map_difficulty_id,
-                        school_mask_u32,
-                        has_only_damage_effects,
-                        spell_store,
-                        difficulty_store,
-                    );
-                hit_result = res;
-                consumed_reflect_aura = used_reflect;
-                if consumed_reflect_aura
-                    && matches!(
-                        hit_result,
-                        CreatureSpellTargetHitResultLikeCpp::Reflect
-                            | CreatureSpellTargetHitResultLikeCpp::Deflect
-                    )
-                {
-                    let _ = player
-                        .unit_mut()
-                        .subsystems_mut()
-                        .auras
-                        .consume_one_spell_reflect_charge_like_cpp(school_mask_u32);
-                }
-            }
-            if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
-                if damage_amt > 0 {
+            } else if target_guid.is_player()
+                && let Some(player) = map_entry.map_mut().get_typed_player_mut(target_guid)
+                && player.unit().is_alive()
+            {
+                if is_hostile_external {
                     let stats = *player.effective_combat_stats_like_cpp();
-                    let res = crate::creature_spell_effects::apply_creature_spell_damage_mitigation_like_cpp(
+                    let (res, used_reflect) =
+                        crate::creature_spell_effects::evaluate_smart_cast_hit_result_like_cpp(
+                            i32::from(caster_level),
+                            caster_position,
+                            player.unit(),
+                            true,
+                            Some(stats),
+                            cast.spell_id as i32,
+                            map_difficulty_id,
+                            school_mask_u32,
+                            has_only_damage_effects,
+                            spell_store,
+                            difficulty_store,
+                        );
+                    hit_result = res;
+                    consumed_reflect_aura = used_reflect;
+                    if consumed_reflect_aura
+                        && matches!(
+                            hit_result,
+                            CreatureSpellTargetHitResultLikeCpp::Reflect
+                                | CreatureSpellTargetHitResultLikeCpp::Deflect
+                        )
+                    {
+                        let _ = player
+                            .unit_mut()
+                            .subsystems_mut()
+                            .auras
+                            .consume_one_spell_reflect_charge_like_cpp(school_mask_u32);
+                    }
+                }
+                if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
+                    if damage_amt > 0 {
+                        let stats = *player.effective_combat_stats_like_cpp();
+                        let res = crate::creature_spell_effects::apply_creature_spell_damage_mitigation_like_cpp(
                         player.unit_mut(),
                         stats.armor,
                         stats.resistances,
@@ -703,57 +703,58 @@ pub fn execute_smart_pending_casts_with_targeting_like_cpp(
                         ignore_dmg_taken_mods,
                         damage_amt,
                     );
-                    damage_final = res.final_damage;
-                    damage_absorbed = res.absorbed;
-                    damage_resisted = res.resisted;
-                    let cur = player.unit().data().health;
-                    let next = cur.saturating_sub(u64::from(res.final_damage));
-                    damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
-                    damage_overkill = u64::from(res.final_damage)
-                        .saturating_sub(cur)
-                        .min(u64::from(u32::MAX)) as u32;
-                    player.unit_mut().set_health(next);
-                    if next == 0 && cur > 0 {
-                        // Lethal SmartAI / BossAI cast: transition player cleanly to
-                        // `DeathState::JustDied` instead of leaving them alive at 0 HP.
-                        target_killed = true;
-                        player.unit_mut().set_death_state(DeathState::JustDied);
+                        damage_final = res.final_damage;
+                        damage_absorbed = res.absorbed;
+                        damage_resisted = res.resisted;
+                        let cur = player.unit().data().health;
+                        let next = cur.saturating_sub(u64::from(res.final_damage));
+                        damage_applied = (cur - next).min(u64::from(u32::MAX)) as u32;
+                        damage_overkill = u64::from(res.final_damage)
+                            .saturating_sub(cur)
+                            .min(u64::from(u32::MAX))
+                            as u32;
+                        player.unit_mut().set_health(next);
+                        if next == 0 && cur > 0 {
+                            // Lethal SmartAI / BossAI cast: transition player cleanly to
+                            // `DeathState::JustDied` instead of leaving them alive at 0 HP.
+                            target_killed = true;
+                            player.unit_mut().set_death_state(DeathState::JustDied);
+                        }
+                    }
+                    if heal_amt > 0 && player.unit().is_alive() {
+                        let cur = player.unit().data().health;
+                        let max_hp = player.unit().data().max_health;
+                        let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
+                        heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
+                        player.unit_mut().set_health(next);
+                    }
+                    if !aura_effects.is_empty() && player.unit().is_alive() {
+                        applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
+                            &mut player.unit_mut().subsystems_mut().auras,
+                            cast.caster_guid,
+                            target_guid,
+                            cast_id,
+                            cast.spell_id as i32,
+                            map_difficulty_id,
+                            caster_level,
+                            aura_duration_ms,
+                            aura_is_positive,
+                            &aura_effects,
+                        );
+                        crate::creature_spell_effects::sync_unit_cc_flags_from_auras_like_cpp(
+                            player.unit_mut(),
+                        );
                     }
                 }
-                if heal_amt > 0 && player.unit().is_alive() {
-                    let cur = player.unit().data().health;
-                    let max_hp = player.unit().data().max_health;
-                    let next = cur.saturating_add(u64::from(heal_amt)).min(max_hp);
-                    heal_applied = (next - cur).min(u64::from(u32::MAX)) as u32;
-                    player.unit_mut().set_health(next);
-                }
-                if !aura_effects.is_empty() && player.unit().is_alive() {
-                    applied_aura = apply_smart_cast_aura_to_unit_state_like_cpp(
-                        &mut player.unit_mut().subsystems_mut().auras,
-                        cast.caster_guid,
-                        target_guid,
-                        cast_id,
-                        cast.spell_id as i32,
-                        map_difficulty_id,
-                        caster_level,
-                        aura_duration_ms,
-                        aura_is_positive,
-                        &aura_effects,
-                    );
-                    crate::creature_spell_effects::sync_unit_cc_flags_from_auras_like_cpp(
-                        player.unit_mut(),
-                    );
-                }
+                target_log_data = Some(unit_combat_log_data_for_player_like_cpp(player));
             }
-            target_log_data = Some(unit_combat_log_data_for_player_like_cpp(player));
-        }
 
-        // Spell Reflection return (`Spell.cpp:2480-2494, 2703-2708`): execute reflected
-        // damage & negative aura back onto the casting creature (`canReflect = false`).
-        if hit_result == CreatureSpellTargetHitResultLikeCpp::Reflect
-            && cast.caster_guid.is_any_type_creature()
-        {
-            let _ = map_entry
+            // Spell Reflection return (`Spell.cpp:2480-2494, 2703-2708`): execute reflected
+            // damage & negative aura back onto the casting creature (`canReflect = false`).
+            if hit_result == CreatureSpellTargetHitResultLikeCpp::Reflect
+                && cast.caster_guid.is_any_type_creature()
+            {
+                let _ = map_entry
                 .map_mut()
                 .with_creature_mut_like_cpp(cast.caster_guid, |caster| {
                     if !caster.is_alive() {
@@ -812,48 +813,48 @@ pub fn execute_smart_pending_casts_with_targeting_like_cpp(
                         );
                     }
                 });
-        }
+            }
 
-        executed.push(SmartScriptExecutedCastLikeCpp {
-            map_id: cast.map_id,
-            instance_id: cast.instance_id,
-            caster_guid: cast.caster_guid,
-            target_guid,
-            cast_id,
-            spell_id: cast.spell_id,
-            hit_result,
-            damage_applied,
-            damage_raw: if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
-                damage_final
-            } else {
-                0
-            },
-            damage_overkill,
-            damage_absorbed,
-            damage_resisted,
-            reflected_damage_applied,
-            reflected_damage_raw,
-            reflected_damage_overkill,
-            reflected_applied_aura,
-            target_killed,
-            school_mask,
-            heal_applied,
-            heal_raw: if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
-                heal_amt
-            } else {
-                0
-            },
-            heal_overheal: heal_amt.saturating_sub(heal_applied),
-            caster_position,
-            caster_phase: caster_phase.clone(),
-            cast_time_ms,
-            visibility_range,
-            map_difficulty_id,
-            caster_log_data: caster_log_data.clone(),
-            target_log_data,
-            applied_aura,
-            triggered_spell_script_effects: triggered_spell_script_effects.clone(),
-        });
+            executed.push(SmartScriptExecutedCastLikeCpp {
+                map_id: cast.map_id,
+                instance_id: cast.instance_id,
+                caster_guid: cast.caster_guid,
+                target_guid,
+                cast_id,
+                spell_id: cast.spell_id,
+                hit_result,
+                damage_applied,
+                damage_raw: if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
+                    damage_final
+                } else {
+                    0
+                },
+                damage_overkill,
+                damage_absorbed,
+                damage_resisted,
+                reflected_damage_applied,
+                reflected_damage_raw,
+                reflected_damage_overkill,
+                reflected_applied_aura,
+                target_killed,
+                school_mask,
+                heal_applied,
+                heal_raw: if hit_result == CreatureSpellTargetHitResultLikeCpp::Hit {
+                    heal_amt
+                } else {
+                    0
+                },
+                heal_overheal: heal_amt.saturating_sub(heal_applied),
+                caster_position,
+                caster_phase: caster_phase.clone(),
+                cast_time_ms,
+                visibility_range,
+                map_difficulty_id,
+                caster_log_data: caster_log_data.clone(),
+                target_log_data,
+                applied_aura,
+                triggered_spell_script_effects: triggered_spell_script_effects.clone(),
+            });
         }
     }
     executed

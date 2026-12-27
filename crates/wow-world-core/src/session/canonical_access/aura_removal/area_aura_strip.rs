@@ -43,7 +43,9 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
             else {
                 return 0;
             };
-            let Some(map) = mgr.find_map_mut(key.map_id, key.instance_id).map(|e| e.map_mut())
+            let Some(map) = mgr
+                .find_map_mut(key.map_id, key.instance_id)
+                .map(|e| e.map_mut())
             else {
                 return 0;
             };
@@ -105,26 +107,29 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                         Some((slot, pos))
                     })
                 } else if target_guid.is_creature() {
-                    map.get_typed_creature_mut(target_guid).and_then(|creature| {
-                        let pos = creature.unit().world().position();
-                        let auras = &mut creature.unit_mut().subsystems_mut().auras;
-                        let slot = auras
-                            .visible_auras
-                            .iter()
-                            .find(|(_, r)| r.spell_id == spell_u32 && r.caster_guid == caster_guid)
-                            .map(|(&s, _)| s)?;
-                        let matching: Vec<AppliedAuraRef> = auras
-                            .applied_auras
-                            .iter()
-                            .copied()
-                            .filter(|a| a.spell_id == spell_u32 && a.caster_guid == caster_guid)
-                            .collect();
-                        for applied in matching {
-                            let _ = auras.unapply_aura(applied, 0);
-                        }
-                        let _ = auras.clear_visible(slot);
-                        Some((slot, pos))
-                    })
+                    map.get_typed_creature_mut(target_guid)
+                        .and_then(|creature| {
+                            let pos = creature.unit().world().position();
+                            let auras = &mut creature.unit_mut().subsystems_mut().auras;
+                            let slot = auras
+                                .visible_auras
+                                .iter()
+                                .find(|(_, r)| {
+                                    r.spell_id == spell_u32 && r.caster_guid == caster_guid
+                                })
+                                .map(|(&s, _)| s)?;
+                            let matching: Vec<AppliedAuraRef> = auras
+                                .applied_auras
+                                .iter()
+                                .copied()
+                                .filter(|a| a.spell_id == spell_u32 && a.caster_guid == caster_guid)
+                                .collect();
+                            for applied in matching {
+                                let _ = auras.unapply_aura(applied, 0);
+                            }
+                            let _ = auras.clear_visible(slot);
+                            Some((slot, pos))
+                        })
                 } else {
                     None
                 };

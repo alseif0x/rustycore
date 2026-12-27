@@ -26,9 +26,7 @@ use wow_world_inventory::{
 };
 use wow_world_lifecycle::PlayerMoneyCommitCancellationFenceLikeCpp;
 use wow_world_quest::{QuestItemStorageHostLikeCpp, QuestSessionHostLikeCpp};
-use wow_world_social::command_parser::{
-    parse_id_or_hyperlink_like_cpp, tokenize_gm_args_like_cpp,
-};
+use wow_world_social::command_parser::{parse_id_or_hyperlink_like_cpp, tokenize_gm_args_like_cpp};
 use wow_world_spell::{
     AuraHostLikeCpp, PlayerCastHostLikeCpp, SpellStateHostLikeCpp, SpellbookHostLikeCpp,
     TalentHostLikeCpp, learn_dependent_known_spell_like_cpp, remove_known_spell_like_cpp,
@@ -48,7 +46,9 @@ const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
 const QUEST_STATUS_COMPLETE_LIKE_CPP: u8 = 1;
 const QUEST_LOG_STATE_COMPLETE_FLAG_LIKE_CPP: u32 = 0x0000_0001;
 
-pub(super) fn handle_levelup<H: wow_world_core::session::SessionHubHostLikeCpp + TalentHostLikeCpp>(
+pub(super) fn handle_levelup<
+    H: wow_world_core::session::SessionHubHostLikeCpp + TalentHostLikeCpp,
+>(
     host: &mut H,
     args: &str,
 ) -> String {
@@ -93,7 +93,8 @@ pub(super) fn handle_levelup<H: wow_world_core::session::SessionHubHostLikeCpp +
     values.level = i32::from(new_level);
     let bytes = UpdateObject::unit_values_update(guid, map_id, values).to_bytes();
     host.core().send_raw_packet(&bytes);
-    host.hub_ref().broadcast_to_movement_set_like_cpp(bytes, false);
+    host.hub_ref()
+        .broadcast_to_movement_set_like_cpp(bytes, false);
 
     format!("Level changed from {old_level} to {new_level}.")
 }
@@ -144,7 +145,8 @@ pub(super) fn handle_modify_hp<H: wow_world_core::session::SessionHubHostLikeCpp
     values.max_health = hp as i64;
     let bytes = UpdateObject::unit_values_update(guid, map_id, values).to_bytes();
     host.core().send_raw_packet(&bytes);
-    host.hub_ref().broadcast_to_movement_set_like_cpp(bytes, false);
+    host.hub_ref()
+        .broadcast_to_movement_set_like_cpp(bytes, false);
     format!("Health set to {hp}/{hp}.")
 }
 
@@ -232,7 +234,8 @@ pub(super) fn handle_modify_scale<H: wow_world_core::session::SessionHubHostLike
     )
     .to_bytes();
     host.core().send_raw_packet(&bytes);
-    host.hub_ref().broadcast_to_movement_set_like_cpp(bytes, false);
+    host.hub_ref()
+        .broadcast_to_movement_set_like_cpp(bytes, false);
     format!("Scale set to {scale:.2}.")
 }
 
@@ -261,7 +264,12 @@ where
         },
         None => 1,
     };
-    if host.hub_ref().catalogs.item_template_flags(item_id).is_none() {
+    if host
+        .hub_ref()
+        .catalogs
+        .item_template_flags(item_id)
+        .is_none()
+    {
         return format!("Item {item_id} does not exist.");
     }
     let tracker = QuestSessionHostLikeCpp::lifecycle(host)
@@ -307,15 +315,10 @@ pub(super) fn handle_learn<H: SpellbookHostLikeCpp + SpellStateHostLikeCpp + Aur
     let Ok(spell_id_i32) = i32::try_from(spell_id) else {
         return format!("Spell {spell_id} is out of range.");
     };
-    if host
-        .hub_ref()
-        .catalogs
-        .spell_store()
-        .is_some_and(|store| {
-            store.get(spell_id_i32).is_none()
-                && !store.contains_spell_info_any_difficulty_like_cpp(spell_id)
-        })
-    {
+    if host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+        store.get(spell_id_i32).is_none()
+            && !store.contains_spell_info_any_difficulty_like_cpp(spell_id)
+    }) {
         return format!("Spell {spell_id} does not exist.");
     }
     let was_rows_complete = host

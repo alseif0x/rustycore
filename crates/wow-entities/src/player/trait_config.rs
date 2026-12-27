@@ -10,7 +10,11 @@ pub struct PlayerTraitConfigState {
 
 impl From<(i32, i32, i32)> for PlayerTraitConfigState {
     fn from(header: (i32, i32, i32)) -> Self {
-        Self { header, details: None, save_state: PlayerTraitConfigSaveState::Unchanged }
+        Self {
+            header,
+            details: None,
+            save_state: PlayerTraitConfigSaveState::Unchanged,
+        }
     }
 }
 

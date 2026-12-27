@@ -30,7 +30,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use wow_constants::{ChatMsg, ItemModifier};
 use wow_core::{ObjectGuid, Position};
-use wow_entities::{DelayedPlaySceneLikeCpp, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP, SpellCastMetadata};
+use wow_entities::{
+    DelayedPlaySceneLikeCpp, SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP, SpellCastMetadata,
+};
 use wow_packet::ServerPacket;
 use wow_packet::packets::chat::{ChatMsg as PacketChatMsg, ChatPkt};
 use wow_packet::packets::misc::{BattlePetUpdates, PetBattleSlotUpdates};
@@ -108,15 +110,16 @@ fn consume_send_chat_broadcast_text_like_cpp<H: SpellExecutionHostLikeCpp>(
     let Some(bct) = bct_store.get(broadcast_text_id) else {
         return;
     };
-    let bct_locales = host.hub_ref().catalogs.broadcast_text_locale_store.as_deref();
+    let bct_locales = host
+        .hub_ref()
+        .catalogs
+        .broadcast_text_locale_store
+        .as_deref();
     let msg_type = ChatMsg::from_u8_like_cpp(chat_type).unwrap_or(ChatMsg::Say);
     let packet_msg_type = to_packet_chat_msg_like_cpp(msg_type);
     let language = u32::try_from(bct.language_id).unwrap_or(0);
     let range = wow_data::CreatureTextStoreLikeCpp::range_for_chat_type_like_cpp(
-        msg_type,
-        25.0,
-        300.0,
-        25.0,
+        msg_type, 25.0, 300.0, 25.0,
     );
 
     let sender_name = host.hub_ref().player_name_like_cpp().unwrap_or_default();
@@ -262,7 +265,10 @@ fn play_scene_on_session_like_cpp<H: SpellExecutionHostLikeCpp>(
         let on_vehicle = on_vehicle_unit
             || gs.vehicle_seat_flags.is_some()
             || gs.vehicle_seat_id.is_some()
-            || gs.transport.as_ref().is_some_and(|t| t.vehicle_id.is_some());
+            || gs
+                .transport
+                .as_ref()
+                .is_some_and(|t| t.vehicle_id.is_some());
         let ignore_transport = (playback_flags & SCENE_FLAG_IGNORE_TRANSPORT_LIKE_CPP) != 0;
         let transport_guid = if on_vehicle || ignore_transport {
             ObjectGuid::EMPTY
@@ -307,9 +313,8 @@ fn play_scene_on_session_like_cpp<H: SpellExecutionHostLikeCpp>(
             encrypted,
         });
     }
-    let script_catalogs = SceneScriptCatalogViewLikeCpp::from_session_catalogs_like_cpp(
-        host.hub_ref().catalogs,
-    );
+    let script_catalogs =
+        SceneScriptCatalogViewLikeCpp::from_session_catalogs_like_cpp(host.hub_ref().catalogs);
     let _ = dispatch_scene_script_event_like_cpp(
         host.core(),
         script_catalogs,
@@ -457,9 +462,9 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                     .as_ref()
                     .map(std::sync::Arc::clone)
                     && let Ok(guid_low) = u64::try_from(player_guid.counter())
-                    && let Some(groups) = host
-                        .core()
-                        .with_owned_player_like_cpp(|p| p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp())
+                    && let Some(groups) = host.core().with_owned_player_like_cpp(|p| {
+                        p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp()
+                    })
                 {
                     let mut rows = Vec::new();
                     for (group_idx, slots) in groups.iter().enumerate() {
@@ -532,13 +537,16 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
             } => {
                 let end_button = start_button.saturating_add(u32::from(count));
                 let spell_store = host.hub_ref().catalogs.spell_store().map(AsRef::as_ref);
-                let difficulty_store = host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref);
+                let difficulty_store = host
+                    .hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref);
                 let map_difficulty_id = host.core().current_map_difficulty_id_like_cpp();
                 let candidate_spells: Vec<i32> = host
                     .core()
                     .with_owned_player_like_cpp(|player| {
-                        let now_ms =
-                            u64::from(wow_world_core::session::game_time_ms_like_cpp());
+                        let now_ms = u64::from(wow_world_core::session::game_time_ms_like_cpp());
                         let mut spells = Vec::new();
                         for btn in start_button..end_button {
                             let Some(record) = player
@@ -569,12 +577,11 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                                     .ok()
                                 })
                                 .unwrap_or(0);
-                            let on_cd = player
-                                .unit()
-                                .subsystems()
-                                .spells
-                                .history
-                                .has_cooldown(record.action_id, category_id, now_ms);
+                            let on_cd = player.unit().subsystems().spells.history.has_cooldown(
+                                record.action_id,
+                                category_id,
+                                now_ms,
+                            );
                             if known && !on_cd {
                                 spells.push(sid);
                             }
@@ -586,7 +593,10 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                 for sid in candidate_spells {
                     let has_multi_cast = host.core().spell_has_attribute_with_stores_like_cpp(
                         host.hub_ref().catalogs.spell_store().map(AsRef::as_ref),
-                        host.hub_ref().catalogs.difficulty_store().map(AsRef::as_ref),
+                        host.hub_ref()
+                            .catalogs
+                            .difficulty_store()
+                            .map(AsRef::as_ref),
                         sid,
                         7,
                         SPELL_ATTR7_CAN_BE_MULTI_CAST_LIKE_CPP,
@@ -666,15 +676,7 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                     .as_deref()
                     .is_some_and(|pkgs| pkgs.contains(package_id));
                 if pkg_ok {
-                    play_scene_on_session_like_cpp(
-                        host,
-                        player_guid,
-                        0,
-                        0,
-                        package_id,
-                        false,
-                        0,
-                    );
+                    play_scene_on_session_like_cpp(host, player_guid, 0, 0, package_id, false, 0);
                 }
             }
             SpellBatch7SignalLikeCpp::JumpCharge {
@@ -707,7 +709,8 @@ pub(super) async fn consume_deferred_spell_batch_signals_like_cpp<H: SpellExecut
                         let speed = (speed_xy.max(1) as f32).max(20.0);
                         let move_time_ms = ((start_pos.distance(&dest) / speed) * 1000.0)
                             .round()
-                            .clamp(100.0, 10_000.0) as u32;
+                            .clamp(100.0, 10_000.0)
+                            as u32;
                         let pkt = MonsterMove::single_destination(
                             caster_guid,
                             start_pos,

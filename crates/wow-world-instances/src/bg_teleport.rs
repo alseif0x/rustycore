@@ -236,7 +236,11 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
                         slot.active_instance_id = Some(invited_instance_id);
                         slot.assigned_team = Some(team);
                         let active_pkt = BattlefieldStatusActive {
-                            hdr: make_status_header_like_cpp(player_guid, slot, invited_instance_id),
+                            hdr: make_status_header_like_cpp(
+                                player_guid,
+                                slot,
+                                invited_instance_id,
+                            ),
                             map_id: slot.map_id,
                             shutdown_timer: 0,
                             start_timer: 120_000,
@@ -264,7 +268,9 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
         let captured_entry_point = session
             .core()
             .with_owned_player_mut_like_cpp(|player| {
-                let in_bg = player.battleground_state_like_cpp().in_battleground_like_cpp();
+                let in_bg = player
+                    .battleground_state_like_cpp()
+                    .in_battleground_like_cpp();
                 if !in_bg {
                     let current_map = player.unit().world().map_id();
                     let (is_dungeon, is_bg_or_arena) = map_store
@@ -287,7 +293,11 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
                     player.unit_mut().set_health(max_hp);
                 }
                 if player.gameplay_state().taxi.is_in_flight_like_cpp()
-                    || !player.gameplay_state().taxi.destinations_like_cpp().is_empty()
+                    || !player
+                        .gameplay_state()
+                        .taxi
+                        .destinations_like_cpp()
+                        .is_empty()
                 {
                     let taxi_flags = (UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI).bits();
                     player.cleanup_after_taxi_flight_like_cpp(taxi_flags);
@@ -368,8 +378,7 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
             arena_faction: u8::from(assigned_team == BgTeamLikeCpp::Alliance),
             battlemaster_list_id: bg_type_id,
             registered: false,
-            affects_rating: slot_info.queue_type_id.team_size != 0
-                && slot_info.queue_type_id.rated,
+            affects_rating: slot_info.queue_type_id.team_size != 0 && slot_info.queue_type_id.rated,
             deserter_penalty: None,
         });
         broadcast_bg_roster_packet_like_cpp(
@@ -382,8 +391,8 @@ pub(crate) async fn handle_battlefield_port_on_host_like_cpp<S, C>(
 
         let dest = bg_team_start_position_like_cpp(bg_map_id, assigned_team);
         bg_temp_pet_like_cpp(session.core(), player_guid, true);
-        let _ = teleport_to_with_options_checked(session, bg_map_id, dest, TELE_TO_NONE_LIKE_CPP)
-            .await;
+        let _ =
+            teleport_to_with_options_checked(session, bg_map_id, dest, TELE_TO_NONE_LIKE_CPP).await;
         if let Some(init_ws) = crate::bg_world_states::build_bg_init_world_states_packet_like_cpp(
             bg_map_id as u16,
             invited_instance_id,
@@ -475,11 +484,9 @@ async fn execute_battleground_leave_on_host_like_cpp<H>(
 
     if let Some(ref slot) = removed_slot {
         if let Some(inst_id) = slot.active_instance_id {
-            if let Some(early_leave) = crate::bg_match_mark_player_left_like_cpp(
-                slot.map_id as u16,
-                inst_id,
-                player_guid,
-            ) {
+            if let Some(early_leave) =
+                crate::bg_match_mark_player_left_like_cpp(slot.map_id as u16, inst_id, player_guid)
+            {
                 let persist_rows = crate::global_arena_team_registry_like_cpp()
                     .lock()
                     .ok()
@@ -551,13 +558,9 @@ async fn execute_battleground_leave_on_host_like_cpp<H>(
         .flatten();
 
     if let Some(ret) = return_loc {
-        let ok = teleport_to_with_options_checked(
-            host,
-            ret.map_id,
-            ret.position,
-            TELE_TO_NONE_LIKE_CPP,
-        )
-        .await;
+        let ok =
+            teleport_to_with_options_checked(host, ret.map_id, ret.position, TELE_TO_NONE_LIKE_CPP)
+                .await;
         if ok {
             bg_temp_pet_like_cpp(host.core(), player_guid, false);
         } else {
@@ -600,7 +603,11 @@ where
             if !in_bg || in_arena {
                 return None;
             }
-            let effective_map = if bg_map_id == 0 { cur_map_id } else { bg_map_id };
+            let effective_map = if bg_map_id == 0 {
+                cur_map_id
+            } else {
+                bg_map_id
+            };
             Some((effective_map, inst_id))
         })
         .flatten()

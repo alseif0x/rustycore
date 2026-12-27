@@ -77,47 +77,205 @@ impl RecordingGuildPort {
 }
 
 impl GuildPersistencePortLikeCpp for RecordingGuildPort {
-    fn load_all_guilds_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> { Box::pin(async { Ok(LoadedGuildSnapshotLikeCpp::default()) }) }
-    fn create_guild_like_cpp(&self, _: GuildCreatePersistRequestLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn disband_guild_like_cpp(&self, _: u64) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn add_member_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn remove_member_like_cpp(&self, _: u64, _: u64, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_member_rank_like_cpp(&self, _: u64, _: u64, _: u8, _: Option<GuildEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_leader_like_cpp(&self, _: u64, _: u64, _: u8, _: u64, _: u8) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_motd_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_info_text_like_cpp(&self, _: u64, _: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_member_note_like_cpp(&self, _: u64, _: String, _: bool) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn add_rank_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn delete_rank_like_cpp(&self, _: u64, _: u8, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn shift_rank_orders_like_cpp(&self, _: u64, _: Vec<(u8, u8)>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_rank_permissions_like_cpp(&self, _: u64, _: GuildRankPersistRowLikeCpp) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn update_emblem_like_cpp(&self, _: u64, _: i32, _: i32, _: i32, _: i32, _: i32) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> { let out = self.current_outcome(); Box::pin(async move { out }) }
-    fn buy_guild_bank_tab_like_cpp(&self, guild_id: u64, tab_id: u8, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn load_all_guilds_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, Result<LoadedGuildSnapshotLikeCpp, String>> {
+        Box::pin(async { Ok(LoadedGuildSnapshotLikeCpp::default()) })
+    }
+    fn create_guild_like_cpp(
+        &self,
+        _: GuildCreatePersistRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn disband_guild_like_cpp(
+        &self,
+        _: u64,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn add_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn remove_member_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_member_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: Option<GuildEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_leader_like_cpp(
+        &self,
+        _: u64,
+        _: u64,
+        _: u8,
+        _: u64,
+        _: u8,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_motd_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_info_text_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_member_note_like_cpp(
+        &self,
+        _: u64,
+        _: String,
+        _: bool,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn add_rank_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn delete_rank_like_cpp(
+        &self,
+        _: u64,
+        _: u8,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn shift_rank_orders_like_cpp(
+        &self,
+        _: u64,
+        _: Vec<(u8, u8)>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_rank_permissions_like_cpp(
+        &self,
+        _: u64,
+        _: GuildRankPersistRowLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn update_emblem_like_cpp(
+        &self,
+        _: u64,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        let out = self.current_outcome();
+        Box::pin(async move { out })
+    }
+    fn buy_guild_bank_tab_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         self.tab_buys.lock().unwrap().push((guild_id, tab_id));
         let out = self.current_outcome();
         Box::pin(async move { out })
     }
-    fn update_guild_bank_tab_info_like_cpp(&self, guild_id: u64, tab_id: u8, name: String, icon: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.tab_updates.lock().unwrap().push((guild_id, tab_id, name, icon));
+    fn update_guild_bank_tab_info_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        name: String,
+        icon: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.tab_updates
+            .lock()
+            .unwrap()
+            .push((guild_id, tab_id, name, icon));
         let out = self.current_outcome();
         Box::pin(async move { out })
     }
-    fn update_guild_bank_tab_text_like_cpp(&self, guild_id: u64, tab_id: u8, text: String) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.tab_texts.lock().unwrap().push((guild_id, tab_id, text));
+    fn update_guild_bank_tab_text_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        text: String,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.tab_texts
+            .lock()
+            .unwrap()
+            .push((guild_id, tab_id, text));
         let out = self.current_outcome();
         Box::pin(async move { out })
     }
-    fn update_guild_bank_money_like_cpp(&self, guild_id: u64, new_bank_money: u64, member_withdraw_money: Option<(u64, u64)>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.money_writes.lock().unwrap().push((guild_id, new_bank_money, member_withdraw_money));
+    fn update_guild_bank_money_like_cpp(
+        &self,
+        guild_id: u64,
+        new_bank_money: u64,
+        member_withdraw_money: Option<(u64, u64)>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.money_writes
+            .lock()
+            .unwrap()
+            .push((guild_id, new_bank_money, member_withdraw_money));
         let out = self.current_outcome();
         Box::pin(async move { out })
     }
-    fn upsert_guild_bank_item_like_cpp(&self, guild_id: u64, tab_id: u8, slot_id: u8, item_guid_low: Option<u64>, _: Option<(u64, [u32; 8])>, _: Option<GuildBankEventLogPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
-        self.item_writes.lock().unwrap().push((guild_id, tab_id, slot_id, item_guid_low));
+    fn upsert_guild_bank_item_like_cpp(
+        &self,
+        guild_id: u64,
+        tab_id: u8,
+        slot_id: u8,
+        item_guid_low: Option<u64>,
+        _: Option<(u64, [u32; 8])>,
+        _: Option<GuildBankEventLogPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+        self.item_writes
+            .lock()
+            .unwrap()
+            .push((guild_id, tab_id, slot_id, item_guid_low));
         let out = self.current_outcome();
         Box::pin(async move { out })
     }
-    fn reset_guild_member_withdrawals_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
+    fn reset_guild_member_withdrawals_like_cpp(
+        &self,
+    ) -> PersistenceFutureLikeCpp<'_, GuildPersistenceOutcomeLikeCpp> {
         self.daily_resets.fetch_add(1, Ordering::SeqCst);
         let out = self.current_outcome();
         Box::pin(async move { out })
@@ -459,15 +617,8 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
         (ITEM_SOULBOUND_SWORD, sparse_template(1)),
     ]));
 
-    let banker = ObjectGuid::create_world_object(
-        HighGuid::GameObject,
-        0,
-        1,
-        MAP_ID,
-        0,
-        187_299,
-        209_001,
-    );
+    let banker =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, MAP_ID, 0, 187_299, 209_001);
     let pos = Position::new(5800.0, 620.0, 650.0, 0.0);
     spawn_guild_bank_go(&canonical, u32::from(MAP_ID), banker, pos);
 
@@ -475,14 +626,16 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     let member_guid = ObjectGuid::create_player(1, 209_102);
 
     let guild = guild_reg
-        .create_guild("Silver Covenant", seed(209_101, "GuildMaster"), 1_700_000_000)
+        .create_guild(
+            "Silver Covenant",
+            seed(209_101, "GuildMaster"),
+            1_700_000_000,
+        )
         .unwrap();
     guild_reg
         .invite_member(gm_guid, member_guid, "Initiate", true, 1_700_000_001)
         .unwrap();
-    guild_reg
-        .accept_invite(seed(209_102, "Initiate"))
-        .unwrap();
+    guild_reg.accept_invite(seed(209_102, "Initiate")).unwrap();
     // Grant rank 4 limited vault rights: VIEW + DEPOSIT + 1 withdraw/day on tab 0, 50g/day gold.
     {
         let mut tabs = [GuildBankTabRight::default(); GUILD_BANK_MAX_TABS];
@@ -538,7 +691,10 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     buy0.write_uint8(0);
     dispatch(&mut gm, ClientOpcodes::GuildBankBuyTab, buy0).await;
     assert_eq!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs_count, 0);
-    assert_eq!(player_money(&canonical, u32::from(MAP_ID), gm_guid), 5_000_000);
+    assert_eq!(
+        player_money(&canonical, u32::from(MAP_ID), gm_guid),
+        5_000_000
+    );
 
     // Now commit buying tab 0 (100g) and tab 1 (250g).
     guild_port.set_outcome(GuildPersistenceOutcomeLikeCpp::Committed);
@@ -550,7 +706,10 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     }
     assert_eq!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs_count, 2);
     // 500g - 100g - 250g = 150g (1_500_000 copper).
-    assert_eq!(player_money(&canonical, u32::from(MAP_ID), gm_guid), 1_500_000);
+    assert_eq!(
+        player_money(&canonical, u32::from(MAP_ID), gm_guid),
+        1_500_000
+    );
     let gm_realm_after_buy = drain(&gm_realm_rx);
     assert!(
         gm_realm_after_buy
@@ -615,7 +774,10 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     dep_money.write_uint64(1_000_000); // 100g
     dispatch(&mut gm, ClientOpcodes::GuildBankDepositMoney, dep_money).await;
     assert_eq!(guild_reg.get_by_id(guild.id).unwrap().bank_money, 1_000_000);
-    assert_eq!(player_money(&canonical, u32::from(MAP_ID), gm_guid), 500_000);
+    assert_eq!(
+        player_money(&canonical, u32::from(MAP_ID), gm_guid),
+        500_000
+    );
     assert!(
         drain(&member_realm_rx)
             .iter()
@@ -630,7 +792,10 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     w_ok.write_uint64(400_000);
     dispatch(&mut member, ClientOpcodes::GuildBankWithdrawMoney, w_ok).await;
     assert_eq!(guild_reg.get_by_id(guild.id).unwrap().bank_money, 600_000);
-    assert_eq!(player_money(&canonical, u32::from(MAP_ID), member_guid), 500_000);
+    assert_eq!(
+        player_money(&canonical, u32::from(MAP_ID), member_guid),
+        500_000
+    );
     let w_pkts = drain(&member_realm_rx);
     assert!(
         w_pkts
@@ -673,11 +838,16 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     assert!(
         drain(&gm_realm_rx).iter().any(|(op, body)| {
             *op == ServerOpcodes::InventoryChangeFailure as u16
-                && body.first().copied() == Some(wow_constants::InventoryResult::DropBoundItem as u8)
+                && body.first().copied()
+                    == Some(wow_constants::InventoryResult::DropBoundItem as u8)
         }),
         "soulbound items must be rejected from Guild Bank deposit with DropBoundItem"
     );
-    assert!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0].slots.is_empty());
+    assert!(
+        guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0]
+            .slots
+            .is_empty()
+    );
 
     // Deposit stack of 10 Saronite Ore (enchant 3789, gem 40111) into tab 0 slot 0.
     add_backpack_item(
@@ -702,7 +872,10 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     dispatch(&mut gm, ClientOpcodes::AutoGuildBankItem, dep_ore).await;
     {
         let g = guild_reg.get_by_id(guild.id).unwrap();
-        let vaulted = g.bank_tabs[0].slots.get(&0).expect("ore deposited in slot 0");
+        let vaulted = g.bank_tabs[0]
+            .slots
+            .get(&0)
+            .expect("ore deposited in slot 0");
         assert_eq!(vaulted.item_entry, ITEM_SARONITE);
         assert_eq!(vaulted.count, 10);
         let meta = &g.bank_tabs[0].slot_metadata[&0];
@@ -735,8 +908,15 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     split_fail.write_uint8(3);
     split_fail.write_uint32(4);
     dispatch(&mut gm, ClientOpcodes::SplitGuildBankItem, split_fail).await;
-    assert_eq!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0].slots[&0].count, 10);
-    assert!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs[1].slots.is_empty());
+    assert_eq!(
+        guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0].slots[&0].count,
+        10
+    );
+    assert!(
+        guild_reg.get_by_id(guild.id).unwrap().bank_tabs[1]
+            .slots
+            .is_empty()
+    );
 
     guild_port.set_outcome(GuildPersistenceOutcomeLikeCpp::Committed);
     let mut split_ok = WorldPacket::new_empty();
@@ -811,7 +991,11 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
     w_item.write_uint8(0);
     w_item.write_uint8(0);
     dispatch(&mut member, ClientOpcodes::AutoStoreGuildBankItem, w_item).await;
-    assert!(guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0].slots.is_empty());
+    assert!(
+        guild_reg.get_by_id(guild.id).unwrap().bank_tabs[0]
+            .slots
+            .is_empty()
+    );
     assert_eq!(
         guild_reg
             .get_by_id(guild.id)
@@ -843,7 +1027,11 @@ async fn p2_209_guild_bank_tabs_money_items_swaps_logs_commit_fences_and_daily_r
         .into_iter()
         .filter(|(op, _)| *op == ServerOpcodes::GuildBankLogQueryResults as u16)
         .collect();
-    assert_eq!(log_pkts.len(), 2, "must emit log query results for tab 0 and money tab 8");
+    assert_eq!(
+        log_pkts.len(),
+        2,
+        "must emit log query results for tab 0 and money tab 8"
+    );
 
     // 9. Periodic daily reset hook persists reset_guild_member_withdrawals_like_cpp,
     //    resets daily counters, and emits SMSG_GUILD_MEMBER_DAILY_RESET (0x29E5).

@@ -450,7 +450,9 @@ fn mod_cooldown_aura_adjusts_only_own_spell_and_not_category_cooldown() {
         regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(added).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(added)
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::StartCooldown {
             spell_id: 133,
             item_id: 0,
@@ -484,7 +486,9 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         regen_cooldown_haste_multiplier: None,
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(base.clone()).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(base.clone())
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::StartCooldown {
             spell_id: 133,
             item_id: 0,
@@ -504,7 +508,9 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         ..base.clone()
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(signed_order).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(signed_order)
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::StartCooldown {
             spell_id: 133,
             item_id: 0,
@@ -525,7 +531,9 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         ..base.clone()
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(only_cat.clone()).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(only_cat.clone())
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::StartCooldown {
             spell_id: 133,
             item_id: 0,
@@ -540,7 +548,9 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         ..only_cat
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(zeroed_cat).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(zeroed_cat)
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::None
     );
 
@@ -554,7 +564,9 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
         ..base
     };
     assert_eq!(
-        server_normal_cooldown_plan_like_cpp(no_cat).unwrap().mutation,
+        server_normal_cooldown_plan_like_cpp(no_cat)
+            .unwrap()
+            .mutation,
         ServerNormalCooldownMutationLikeCpp::StartCooldown {
             spell_id: 133,
             item_id: 0,
@@ -568,9 +580,16 @@ fn mod_spell_category_cooldown_adjusts_positive_durations_before_clamp_without_p
     // `resolved_spell_cooldown_category_id_like_cpp` follows physical item override.
     let item_guid = wow_core::ObjectGuid::create_item(1, 99);
     let effects = ItemEffectStore::from_entries([ItemEffectEntry {
-        id: 1, legacy_slot_index: 0, trigger_type: 0, charges: 0,
-        cooldown_msec: 5_000, category_cooldown_msec: -1, spell_category_id: 19,
-        spell_id: 133, chr_specialization_id: 0, parent_item_id: 700,
+        id: 1,
+        legacy_slot_index: 0,
+        trigger_type: 0,
+        charges: 0,
+        cooldown_msec: 5_000,
+        category_cooldown_msec: -1,
+        spell_category_id: 19,
+        spell_id: 133,
+        chr_specialization_id: 0,
+        parent_item_id: 700,
     }]);
     assert_eq!(
         resolved_spell_cooldown_category_id_like_cpp(

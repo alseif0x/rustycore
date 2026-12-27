@@ -242,10 +242,8 @@ mod tests {
         fn new() -> Self {
             static COUNTER: AtomicU32 = AtomicU32::new(0);
             let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!(
-                "rustycore-vmap-test-{}-{n}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir()
+                .join(format!("rustycore-vmap-test-{}-{n}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).expect("create temp vmap dir");
             Self(dir)
@@ -318,12 +316,7 @@ mod tests {
             write_vec3(&mut buf, v);
         }
 
-        let tris = [
-            [0u32, 1, 2],
-            [0, 2, 3],
-            [4, 5, 6],
-            [4, 6, 7],
-        ];
+        let tris = [[0u32, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]];
         buf.extend_from_slice(b"TRIM");
         let tri_chunk_size = 4u32 + (tris.len() as u32) * 12;
         buf.extend_from_slice(&tri_chunk_size.to_le_bytes());
@@ -577,7 +570,8 @@ mod tests {
     #[test]
     fn real_extracted_northshire_vmaps_parse_and_block_through_abbey_wall_when_present() {
         let real_vmaps = PathBuf::from("/home/server/woltk-server-core/Data/vmaps");
-        if !real_vmaps.join("0000.vmtree").exists() || !real_vmaps.join("0000_32_48.vmtile").exists()
+        if !real_vmaps.join("0000.vmtree").exists()
+            || !real_vmaps.join("0000_32_48.vmtile").exists()
         {
             return;
         }

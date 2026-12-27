@@ -302,8 +302,11 @@ fn canonical_gameobject_parent_rotation_flows_through_values_update_and_visibili
         assert_ne!(pkt_update.game_object_data_mask & (1 << 12), 0);
 
         let map = mgr.find_map_mut(0, 0).unwrap().map_mut();
-        map.add_to_map_like_cpp(wow_entities::AccessorObjectKind::GameObject, go.world().clone())
-            .unwrap();
+        map.add_to_map_like_cpp(
+            wow_entities::AccessorObjectKind::GameObject,
+            go.world().clone(),
+        )
+        .unwrap();
         go.world_mut().object_mut().add_to_world();
         map.insert_map_object_record(MapObjectRecord::new_game_object(go).unwrap())
             .unwrap();
@@ -313,7 +316,8 @@ fn canonical_gameobject_parent_rotation_flows_through_values_update_and_visibili
     let registry = Arc::new(PlayerRegistry::new());
     registry.bind_canonical_map_manager(Arc::clone(&canonical));
     let viewer_guid = ObjectGuid::create_player(1, 63_101);
-    let (session, _rx) = spawn_world_session(&canonical, &registry, viewer_guid, "Viewer", pos, |_| {});
+    let (session, _rx) =
+        spawn_world_session(&canonical, &registry, viewer_guid, "Viewer", pos, |_| {});
 
     let nearby = visible_gameobjects_from_canonical_map_like_cpp(&session, 0, &pos, 90.0)
         .expect("canonical nearby gameobjects");
@@ -391,7 +395,11 @@ fn worldport_send_init_self_projects_live_combat_stats_display_id_visible_items_
         .expect("SendInitSelf UpdateObject constructed");
 
     // 1. Live physical Item CREATE block re-sent before/alongside ActivePlayer block.
-    assert_eq!(pkt.blocks.len(), 2, "expected Item CREATE + Player CREATE blocks");
+    assert_eq!(
+        pkt.blocks.len(),
+        2,
+        "expected Item CREATE + Player CREATE blocks"
+    );
     let player_block = pkt
         .blocks
         .iter()
@@ -519,7 +527,10 @@ async fn set_player_declined_names_validates_cyrillic_persists_and_rejects_inval
         &mut session,
         &catalogs,
         ClientOpcodes::SetPlayerDeclinedNames,
-        build_pkt(latin_guid, ["Arthas", "Arthas", "Arthas", "Arthas", "Arthas"]),
+        build_pkt(
+            latin_guid,
+            ["Arthas", "Arthas", "Arthas", "Arthas", "Arthas"],
+        ),
     )
     .await;
     assert_eq!(

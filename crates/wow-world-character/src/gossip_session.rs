@@ -885,10 +885,12 @@ pub async fn handle_gossip_select_option<H: CharacterLoginHostLikeCpp>(
             host.send_packet(&NpcInteractionOpenResult::new(npc_guid, 22));
         }
         other => {
-            if !crate::gossip_poi::handle_extended_gossip_option_npc_like_cpp(
-                host, npc_guid, other,
-            ) {
-                info!("GossipSelectOption: unhandled OptionNpc={} — ignored", other);
+            if !crate::gossip_poi::handle_extended_gossip_option_npc_like_cpp(host, npc_guid, other)
+            {
+                info!(
+                    "GossipSelectOption: unhandled OptionNpc={} — ignored",
+                    other
+                );
             }
         }
     }

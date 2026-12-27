@@ -160,8 +160,11 @@ impl PlayerRegistry {
                         ignore_guids.push(ignored);
                     }
                 }
-                let ignored_accounts: Vec<ObjectGuid> =
-                    gs.social_ignored_accounts_like_cpp.iter().copied().collect();
+                let ignored_accounts: Vec<ObjectGuid> = gs
+                    .social_ignored_accounts_like_cpp
+                    .iter()
+                    .copied()
+                    .collect();
                 (
                     player.has_player_flag(PLAYER_FLAGS_AUTO_DECLINE_GUILD),
                     player.unit().data().level.clamp(1, i32::from(u8::MAX)) as u8,

@@ -156,7 +156,10 @@ pub struct WotlkEarly5ManBossLikeCpp {
 
 impl WotlkEarly5ManBossLikeCpp {
     #[must_use]
-    pub fn for_npc_entry_like_cpp(npc_entry: u32, difficulty: RaidDifficultyLikeCpp) -> Option<Self> {
+    pub fn for_npc_entry_like_cpp(
+        npc_entry: u32,
+        difficulty: RaidDifficultyLikeCpp,
+    ) -> Option<Self> {
         let kind = match npc_entry {
             NPC_PRINCE_KELESETH_UK_LIKE_CPP => Early5ManBossKindLikeCpp::PrinceKeleseth,
             NPC_SKARVALD_LIKE_CPP | NPC_DALRONN_LIKE_CPP => {
@@ -195,9 +198,7 @@ impl WotlkEarly5ManBossLikeCpp {
             | Early5ManBossKindLikeCpp::SkarvaldAndDalronn => INSTANCE_MAP_UTGARDE_KEEP_LIKE_CPP,
             Early5ManBossKindLikeCpp::SvalaSorrowgrave
             | Early5ManBossKindLikeCpp::GortokPalehoof
-            | Early5ManBossKindLikeCpp::SkadiTheRuthless => {
-                INSTANCE_MAP_UTGARDE_PINNACLE_LIKE_CPP
-            }
+            | Early5ManBossKindLikeCpp::SkadiTheRuthless => INSTANCE_MAP_UTGARDE_PINNACLE_LIKE_CPP,
             Early5ManBossKindLikeCpp::NexusCommander
             | Early5ManBossKindLikeCpp::GrandMagusTelestra
             | Early5ManBossKindLikeCpp::Anomalus
@@ -349,10 +350,18 @@ impl WotlkEarly5ManBossLikeCpp {
         match self.kind {
             Early5ManBossKindLikeCpp::PrinceKeleseth => {
                 if tick_timer(&mut self.timers[0], diff_ms, 3_000) {
-                    out.push(cast(SPELL_KELESETH_SHADOWBOLT_LIKE_CPP, BossSpellTargetLikeCpp::CurrentVictim, false));
+                    out.push(cast(
+                        SPELL_KELESETH_SHADOWBOLT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::CurrentVictim,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 28_000) {
-                    out.push(cast(SPELL_KELESETH_FROST_TOMB_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_KELESETH_FROST_TOMB_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 25_000) {
                     out.push(BossEncounterActionLikeCpp::SummonCreature {
@@ -363,172 +372,350 @@ impl WotlkEarly5ManBossLikeCpp {
             }
             Early5ManBossKindLikeCpp::SkarvaldAndDalronn => {
                 if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
-                    out.push(cast(SPELL_SKARVALD_CHARGE_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_SKARVALD_CHARGE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
-                    out.push(cast(SPELL_SKARVALD_STONE_STRIKE_LIKE_CPP, BossSpellTargetLikeCpp::CurrentVictim, false));
+                    out.push(cast(
+                        SPELL_SKARVALD_STONE_STRIKE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::CurrentVictim,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 25_000) {
-                    out.push(cast(SPELL_SKARVALD_ENRAGE_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_SKARVALD_ENRAGE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[3], diff_ms, 3_000) {
-                    out.push(cast(SPELL_DALRONN_SHADOW_BOLT_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_DALRONN_SHADOW_BOLT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[4], diff_ms, 15_000) {
-                    out.push(cast(SPELL_DALRONN_DEBILITATE_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_DALRONN_DEBILITATE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                     if self.heroic {
-                        out.push(cast(SPELL_DALRONN_SUMMON_SKELETONS_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                        out.push(cast(
+                            SPELL_DALRONN_SUMMON_SKELETONS_LIKE_CPP,
+                            BossSpellTargetLikeCpp::SelfUnit,
+                            false,
+                        ));
                     }
                 }
             }
             Early5ManBossKindLikeCpp::SvalaSorrowgrave => {
                 if !self.flag_a && hp_pct < 50 {
                     self.flag_a = true;
-                    out.push(cast(SPELL_SVALA_RITUAL_PREP_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
-                    out.push(cast(SPELL_SVALA_RITUAL_OF_SWORD_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_SVALA_RITUAL_PREP_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
+                    out.push(cast(
+                        SPELL_SVALA_RITUAL_OF_SWORD_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 7_000) {
-                    let s = if self.heroic { SPELL_SVALA_SINISTER_STRIKE_H_LIKE_CPP } else { SPELL_SVALA_SINISTER_STRIKE_LIKE_CPP };
+                    let s = if self.heroic {
+                        SPELL_SVALA_SINISTER_STRIKE_H_LIKE_CPP
+                    } else {
+                        SPELL_SVALA_SINISTER_STRIKE_LIKE_CPP
+                    };
                     out.push(cast(s, BossSpellTargetLikeCpp::CurrentVictim, false));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 18_000) {
-                    out.push(cast(SPELL_SVALA_CALL_FLAMES_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_SVALA_CALL_FLAMES_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::GortokPalehoof => {
                 if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
-                    out.push(cast(SPELL_GORTOK_ARCING_SMASH_LIKE_CPP, BossSpellTargetLikeCpp::CurrentVictim, false));
+                    out.push(cast(
+                        SPELL_GORTOK_ARCING_SMASH_LIKE_CPP,
+                        BossSpellTargetLikeCpp::CurrentVictim,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 12_000) {
-                    let s = if self.heroic { SPELL_GORTOK_IMPALE_H_LIKE_CPP } else { SPELL_GORTOK_IMPALE_LIKE_CPP };
+                    let s = if self.heroic {
+                        SPELL_GORTOK_IMPALE_H_LIKE_CPP
+                    } else {
+                        SPELL_GORTOK_IMPALE_LIKE_CPP
+                    };
                     out.push(cast(s, BossSpellTargetLikeCpp::RandomPlayer, false));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 10_000) {
-                    let s = if self.heroic { SPELL_GORTOK_WITHERING_ROAR_H_LIKE_CPP } else { SPELL_GORTOK_WITHERING_ROAR_LIKE_CPP };
+                    let s = if self.heroic {
+                        SPELL_GORTOK_WITHERING_ROAR_H_LIKE_CPP
+                    } else {
+                        SPELL_GORTOK_WITHERING_ROAR_LIKE_CPP
+                    };
                     out.push(cast(s, BossSpellTargetLikeCpp::SelfUnit, false));
                 }
             }
             Early5ManBossKindLikeCpp::SkadiTheRuthless => {
                 if self.phase == 1 {
                     if tick_timer(&mut self.timers[0], diff_ms, 10_000) {
-                        out.push(cast(SPELL_SKADI_FREEZING_CLOUD_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                        out.push(cast(
+                            SPELL_SKADI_FREEZING_CLOUD_LIKE_CPP,
+                            BossSpellTargetLikeCpp::SelfUnit,
+                            false,
+                        ));
                     }
                 } else {
                     if tick_timer(&mut self.timers[1], diff_ms, 8_000) {
-                        out.push(cast(SPELL_SKADI_CRUSH_LIKE_CPP, BossSpellTargetLikeCpp::CurrentVictim, false));
+                        out.push(cast(
+                            SPELL_SKADI_CRUSH_LIKE_CPP,
+                            BossSpellTargetLikeCpp::CurrentVictim,
+                            false,
+                        ));
                     }
                     if tick_timer(&mut self.timers[2], diff_ms, 10_000) {
-                        out.push(cast(SPELL_SKADI_POISONED_SPEAR_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                        out.push(cast(
+                            SPELL_SKADI_POISONED_SPEAR_LIKE_CPP,
+                            BossSpellTargetLikeCpp::RandomPlayer,
+                            false,
+                        ));
                     }
                     if tick_timer(&mut self.timers[3], diff_ms, 20_000) {
-                        out.push(cast(SPELL_SKADI_WHIRLWIND_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                        out.push(cast(
+                            SPELL_SKADI_WHIRLWIND_LIKE_CPP,
+                            BossSpellTargetLikeCpp::SelfUnit,
+                            false,
+                        ));
                     }
                 }
             }
             Early5ManBossKindLikeCpp::NexusCommander => {
                 if tick_timer(&mut self.timers[0], diff_ms, 120_000) {
-                    out.push(cast(SPELL_NEXCMD_BATTLE_SHOUT_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_NEXCMD_BATTLE_SHOUT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 12_000) {
-                    out.push(cast(SPELL_NEXCMD_CHARGE_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_NEXCMD_CHARGE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 15_000) {
-                    out.push(cast(SPELL_NEXCMD_FRIGHTENING_SHOUT_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_NEXCMD_FRIGHTENING_SHOUT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[3], diff_ms, 18_000) {
-                    out.push(cast(SPELL_NEXCMD_WHIRLWIND_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_NEXCMD_WHIRLWIND_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::GrandMagusTelestra => {
                 // `boss_magus_telestra.cpp:164-177`: 1 split at <50% Normal; 2 splits at <65% & <35% Heroic.
-                let trigger_split1 = if self.heroic { hp_pct < 65 } else { hp_pct < 50 };
+                let trigger_split1 = if self.heroic {
+                    hp_pct < 65
+                } else {
+                    hp_pct < 50
+                };
                 let trigger_split2 = self.heroic && hp_pct < 35;
-                if (!self.flag_a && trigger_split1) || (!self.flag_b && self.flag_a && trigger_split2) {
+                if (!self.flag_a && trigger_split1)
+                    || (!self.flag_b && self.flag_a && trigger_split2)
+                {
                     if !self.flag_a {
                         self.flag_a = true;
                     } else {
                         self.flag_b = true;
                     }
                     self.active_shield_or_split = true;
-                    out.push(cast(SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true));
+                    out.push(cast(
+                        SPELL_TELESTRA_SUMMON_CLONES_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        true,
+                    ));
                     return out;
                 }
                 if self.active_shield_or_split {
                     return out;
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
-                    out.push(cast(SPELL_TELESTRA_ICE_NOVA_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_TELESTRA_ICE_NOVA_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 4_000) {
-                    out.push(cast(SPELL_TELESTRA_FIREBOMB_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_TELESTRA_FIREBOMB_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 15_000) {
-                    out.push(cast(SPELL_TELESTRA_GRAVITY_WELL_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_TELESTRA_GRAVITY_WELL_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::Anomalus => {
                 if !self.flag_a && hp_pct < 50 {
                     self.flag_a = true;
                     self.active_shield_or_split = true;
-                    out.push(cast(SPELL_ANOMALUS_RIFT_SHIELD_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true));
-                    out.push(cast(SPELL_ANOMALUS_CREATE_RIFT_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, true));
+                    out.push(cast(
+                        SPELL_ANOMALUS_RIFT_SHIELD_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        true,
+                    ));
+                    out.push(cast(
+                        SPELL_ANOMALUS_CREATE_RIFT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        true,
+                    ));
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 5_000) {
-                    let s = if self.heroic { SPELL_ANOMALUS_SPARK_H_LIKE_CPP } else { SPELL_ANOMALUS_SPARK_LIKE_CPP };
+                    let s = if self.heroic {
+                        SPELL_ANOMALUS_SPARK_H_LIKE_CPP
+                    } else {
+                        SPELL_ANOMALUS_SPARK_LIKE_CPP
+                    };
                     out.push(cast(s, BossSpellTargetLikeCpp::RandomPlayer, false));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 25_000) {
-                    out.push(cast(SPELL_ANOMALUS_CREATE_RIFT_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_ANOMALUS_CREATE_RIFT_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::Ormorok => {
                 if !self.flag_a && hp_pct < 25 {
                     self.flag_a = true;
-                    out.push(cast(SPELL_ORMOROK_FRENZY_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_ORMOROK_FRENZY_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 20_000) {
-                    out.push(cast(SPELL_ORMOROK_CRYSTAL_SPIKES_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_ORMOROK_CRYSTAL_SPIKES_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 10_000) {
-                    out.push(cast(SPELL_ORMOROK_TRAMPLE_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_ORMOROK_TRAMPLE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 30_000) {
-                    out.push(cast(SPELL_ORMOROK_SPELL_REFLECTION_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_ORMOROK_SPELL_REFLECTION_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if self.heroic && tick_timer(&mut self.timers[3], diff_ms, 17_000) {
-                    out.push(cast(SPELL_ORMOROK_TANGLER_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_ORMOROK_TANGLER_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::KrikthirTheGatewatcher => {
                 if !self.flag_a && hp_pct < 10 {
                     self.flag_a = true;
-                    out.push(cast(SPELL_KRIKTHIR_FRENZY_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_KRIKTHIR_FRENZY_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[0], diff_ms, 15_000) {
-                    out.push(cast(SPELL_KRIKTHIR_MIND_FLAY_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_KRIKTHIR_MIND_FLAY_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
-                    out.push(cast(SPELL_KRIKTHIR_CURSE_OF_FATIGUE_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_KRIKTHIR_CURSE_OF_FATIGUE_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 20_000) {
-                    out.push(cast(SPELL_KRIKTHIR_SWARM_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_KRIKTHIR_SWARM_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
             Early5ManBossKindLikeCpp::Hadronox => {
                 if tick_timer(&mut self.timers[0], diff_ms, 12_000) {
-                    out.push(cast(SPELL_HADRONOX_LEECH_POISON_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_HADRONOX_LEECH_POISON_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[1], diff_ms, 15_000) {
-                    out.push(cast(SPELL_HADRONOX_ACID_CLOUD_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_HADRONOX_ACID_CLOUD_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[2], diff_ms, 15_000) {
-                    out.push(cast(SPELL_HADRONOX_WEB_GRAB_LIKE_CPP, BossSpellTargetLikeCpp::RandomPlayer, false));
+                    out.push(cast(
+                        SPELL_HADRONOX_WEB_GRAB_LIKE_CPP,
+                        BossSpellTargetLikeCpp::RandomPlayer,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[3], diff_ms, 12_000) {
-                    out.push(cast(SPELL_HADRONOX_PIERCE_ARMOR_LIKE_CPP, BossSpellTargetLikeCpp::CurrentVictim, false));
+                    out.push(cast(
+                        SPELL_HADRONOX_PIERCE_ARMOR_LIKE_CPP,
+                        BossSpellTargetLikeCpp::CurrentVictim,
+                        false,
+                    ));
                 }
                 if tick_timer(&mut self.timers[4], diff_ms, 25_000) {
-                    out.push(cast(SPELL_HADRONOX_WEB_FRONT_DOORS_LIKE_CPP, BossSpellTargetLikeCpp::SelfUnit, false));
+                    out.push(cast(
+                        SPELL_HADRONOX_WEB_FRONT_DOORS_LIKE_CPP,
+                        BossSpellTargetLikeCpp::SelfUnit,
+                        false,
+                    ));
                 }
             }
         }
@@ -536,8 +723,16 @@ impl WotlkEarly5ManBossLikeCpp {
     }
 }
 
-const fn cast(spell_id: u32, target: BossSpellTargetLikeCpp, triggered: bool) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered }
+const fn cast(
+    spell_id: u32,
+    target: BossSpellTargetLikeCpp,
+    triggered: bool,
+) -> BossEncounterActionLikeCpp {
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered,
+    }
 }
 
 fn tick_timer(remaining: &mut u32, diff_ms: u32, reset_ms: u32) -> bool {

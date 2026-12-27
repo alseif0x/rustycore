@@ -26,9 +26,9 @@ use wow_core::{ObjectGuid, ObjectGuidGenerator, Position};
 use wow_data::spell::spell_effect_types;
 use wow_data::{
     CreatureBaseStatsRecordLikeCpp, CreatureBaseStatsStoreLikeCpp,
-    CreatureTemplateLifecycleRecordLikeCpp, CreatureTemplateLifecycleStoreLikeCpp, ItemRecord,
-    ItemRandomPropertyTemplateEntry, ItemSparseTemplateEntry, ItemStatsStore, ItemStore,
-    PetFamilySpellStoreLikeCpp, SpellEffectInfo, SpellInfo, SpellStore,
+    CreatureTemplateLifecycleRecordLikeCpp, CreatureTemplateLifecycleStoreLikeCpp,
+    ItemRandomPropertyTemplateEntry, ItemRecord, ItemSparseTemplateEntry, ItemStatsStore,
+    ItemStore, PetFamilySpellStoreLikeCpp, SpellEffectInfo, SpellInfo, SpellStore,
 };
 use wow_entities::{
     Creature, INVENTORY_SLOT_ITEM_START, Item, MapObjectRecord, PetType, Player,
@@ -91,10 +91,38 @@ impl PetStablePersistencePortLikeCpp for RecordingPetStablePort {
         pets.push(pet);
         Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
     }
-    fn rename_pet_like_cpp(&self, _: u64, _: u32, _: String) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn update_pet_slot_like_cpp(&self, _: u64, _: u32, _: u8) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn swap_pet_slots_like_cpp(&self, _: u64, _: u32, _: u8, _: u32, _: u8) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
-    fn delete_pet_like_cpp(&self, _: u32) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
+    fn rename_pet_like_cpp(
+        &self,
+        _: u64,
+        _: u32,
+        _: String,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn update_pet_slot_like_cpp(
+        &self,
+        _: u64,
+        _: u32,
+        _: u8,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn swap_pet_slots_like_cpp(
+        &self,
+        _: u64,
+        _: u32,
+        _: u8,
+        _: u32,
+        _: u8,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
+    fn delete_pet_like_cpp(
+        &self,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
     fn load_pet_spells_like_cpp(
         &self,
         pet_number: u32,
@@ -119,8 +147,19 @@ impl PetStablePersistencePortLikeCpp for RecordingPetStablePort {
         list.push((pet_number, spells));
         Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
     }
-    fn load_pet_auras_like_cpp(&self, _: u32) -> PersistenceFutureLikeCpp<'_, Result<Vec<PetAuraPersistRowLikeCpp>, String>> { Box::pin(async { Ok(Vec::new()) }) }
-    fn save_pet_auras_like_cpp(&self, _: u32, _: Vec<PetAuraPersistRowLikeCpp>) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> { Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed }) }
+    fn load_pet_auras_like_cpp(
+        &self,
+        _: u32,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<PetAuraPersistRowLikeCpp>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn save_pet_auras_like_cpp(
+        &self,
+        _: u32,
+        _: Vec<PetAuraPersistRowLikeCpp>,
+    ) -> PersistenceFutureLikeCpp<'_, ArenaPetPersistenceOutcomeLikeCpp> {
+        Box::pin(async { ArenaPetPersistenceOutcomeLikeCpp::Committed })
+    }
 }
 
 struct MockFoodAddonPort {
@@ -282,19 +321,43 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
     let mut spell_store = SpellStore::new();
     spell_store.insert(
         SPELL_SUMMON_IMP,
-        make_spell(SPELL_SUMMON_IMP, spell_effect_types::SPELL_EFFECT_SUMMON_PET, 0, NPC_IMP as i32, 1),
+        make_spell(
+            SPELL_SUMMON_IMP,
+            spell_effect_types::SPELL_EFFECT_SUMMON_PET,
+            0,
+            NPC_IMP as i32,
+            1,
+        ),
     );
     spell_store.insert(
         SPELL_TAME_BEAST,
-        make_spell(SPELL_TAME_BEAST, spell_effect_types::SPELL_EFFECT_TAME_CREATURE, 0, 0, 6),
+        make_spell(
+            SPELL_TAME_BEAST,
+            spell_effect_types::SPELL_EFFECT_TAME_CREATURE,
+            0,
+            0,
+            6,
+        ),
     );
     spell_store.insert(
         SPELL_CALL_PET,
-        make_spell(SPELL_CALL_PET, spell_effect_types::SPELL_EFFECT_SUMMON_PET, 0, 0, 1),
+        make_spell(
+            SPELL_CALL_PET,
+            spell_effect_types::SPELL_EFFECT_SUMMON_PET,
+            0,
+            0,
+            1,
+        ),
     );
     spell_store.insert(
         SPELL_FEED_PET,
-        make_spell(SPELL_FEED_PET, spell_effect_types::SPELL_EFFECT_FEED_PET, 0, 0, 1),
+        make_spell(
+            SPELL_FEED_PET,
+            spell_effect_types::SPELL_EFFECT_FEED_PET,
+            0,
+            0,
+            1,
+        ),
     );
     let spell_store = Arc::new(spell_store);
 
@@ -404,7 +467,9 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         h.unit_mut().set_level(20);
         h.unit_mut().set_death_state(DeathState::Alive);
         let hh = guard.install_detached_player_like_cpp(h).unwrap();
-        guard.attach_player_like_cpp(hh, MapKey::new(0, 0), pos).unwrap();
+        guard
+            .attach_player_like_cpp(hh, MapKey::new(0, 0), pos)
+            .unwrap();
 
         let mut w = Box::new(Player::new(Some(210_002), false));
         w.unit_mut().world_mut().object_mut().create(warlock_guid);
@@ -412,14 +477,24 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         w.unit_mut().set_level(20);
         w.unit_mut().set_death_state(DeathState::Alive);
         let wh = guard.install_detached_player_like_cpp(w).unwrap();
-        guard.attach_player_like_cpp(wh, MapKey::new(0, 0), pos).unwrap();
+        guard
+            .attach_player_like_cpp(wh, MapKey::new(0, 0), pos)
+            .unwrap();
 
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
         let mut wolf = Creature::new(false);
-        wolf.unit_mut().world_mut().object_mut().create(wild_wolf_guid);
-        wolf.unit_mut().world_mut().object_mut().set_entry(NPC_TIMBER_WOLF);
+        wolf.unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(wild_wolf_guid);
+        wolf.unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_entry(NPC_TIMBER_WOLF);
         wolf.unit_mut().world_mut().set_map(0, 0).unwrap();
-        wolf.unit_mut().world_mut().relocate(Position::new(103.0, 100.0, 10.0, 0.0));
+        wolf.unit_mut()
+            .world_mut()
+            .relocate(Position::new(103.0, 100.0, 10.0, 0.0));
         wolf.unit_mut().set_level(19);
         wolf.unit_mut().set_max_health(500);
         wolf.unit_mut().set_health(500);
@@ -431,7 +506,9 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         mob.unit_mut().world_mut().object_mut().create(mob_guid);
         mob.unit_mut().world_mut().object_mut().set_entry(55_001);
         mob.unit_mut().world_mut().set_map(0, 0).unwrap();
-        mob.unit_mut().world_mut().relocate(Position::new(102.0, 100.0, 10.0, 0.0));
+        mob.unit_mut()
+            .world_mut()
+            .relocate(Position::new(102.0, 100.0, 10.0, 0.0));
         mob.unit_mut().set_level(19);
         mob.unit_mut().set_max_health(20);
         mob.unit_mut().set_health(20);
@@ -551,9 +628,18 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         .expect("warlock imp summoned");
     {
         let guard = canonical.lock().unwrap();
-        let imp = guard.find_map(0, 0).unwrap().map().get_typed_pet(imp_guid).unwrap();
+        let imp = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_pet(imp_guid)
+            .unwrap();
         assert_eq!(imp.pet_type(), PetType::Summon);
-        assert_eq!(imp.creature().max_health(), 1_400, "Imp must use CreatureBaseStats, not 1000");
+        assert_eq!(
+            imp.creature().max_health(),
+            1_400,
+            "Imp must use CreatureBaseStats, not 1000"
+        );
         assert_eq!(imp.creature().unit().get_max_power(PowerType::Mana), 600);
         assert_eq!(imp.creature().ai_ownership().min_damage, 15);
         assert_eq!(imp.creature().ai_ownership().max_damage, 25);
@@ -564,7 +650,11 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
             .any(|(op, _)| *op == ServerOpcodes::PetSpellsMessage as u16),
         "Summon Imp must send SMSG_PET_SPELLS_MESSAGE"
     );
-    assert_eq!(pet_port.pets.lock().unwrap().len(), 1, "Summon Imp must save character_pet row");
+    assert_eq!(
+        pet_port.pets.lock().unwrap().len(),
+        1,
+        "Summon Imp must save character_pet row"
+    );
 
     // 2. Hunter Tame Beast (55) on level-19 Timber Wolf -> saves character_pet, Focus=100, SMSG_PET_SPELLS_MESSAGE.
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -589,7 +679,12 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         .expect("hunter wolf tamed");
     {
         let guard = canonical.lock().unwrap();
-        let wolf = guard.find_map(0, 0).unwrap().map().get_typed_pet(wolf_guid).unwrap();
+        let wolf = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_pet(wolf_guid)
+            .unwrap();
         assert_eq!(wolf.pet_type(), PetType::Hunter);
         assert_eq!(wolf.creature().level(), 19);
         assert_eq!(wolf.creature().unit().get_max_power(PowerType::Focus), 100);
@@ -609,7 +704,10 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         let _ = map.remove_map_object(wolf_guid);
         if let Some(p) = map.get_typed_player_mut(hunter_guid) {
             p.set_pet_guid_like_cpp(None);
-            p.unit_mut().subsystems_mut().control.set_pet_guid(ObjectGuid::EMPTY);
+            p.unit_mut()
+                .subsystems_mut()
+                .control
+                .set_pet_guid(ObjectGuid::EMPTY);
         }
     }
     SessionHubHostLikeCpp::hub_mut(&mut hunter).set_player_pet_guid_like_cpp(None);
@@ -629,7 +727,9 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
     drain_outer_post_cast_signals_like_cpp(&mut hunter).await;
     let recalled_guid = SessionHubHostLikeCpp::hub_ref(&hunter)
         .represented_pet_guid_like_cpp()
-        .expect("Call Pet (883, entry == 0) must load and spawn saved Hunter pet from character_pet");
+        .expect(
+            "Call Pet (883, entry == 0) must load and spawn saved Hunter pet from character_pet",
+        );
     assert!(
         drain(&hunter_rx)
             .iter()
@@ -655,11 +755,30 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
     );
 
     // 4. Feed Pet (101): Bread (FoodType=4) rejected for Wolf; Meat (FoodType=1 via DB addon port) accepted + aura 1539!
-    let bread_guid = add_item(&canonical, hunter_guid, INVENTORY_SLOT_ITEM_START, 210_501, ITEM_BREAD, 2);
-    let meat_guid = add_item(&canonical, hunter_guid, INVENTORY_SLOT_ITEM_START + 1, 210_502, ITEM_MEAT, 2);
+    let bread_guid = add_item(
+        &canonical,
+        hunter_guid,
+        INVENTORY_SLOT_ITEM_START,
+        210_501,
+        ITEM_BREAD,
+        2,
+    );
+    let meat_guid = add_item(
+        &canonical,
+        hunter_guid,
+        INVENTORY_SLOT_ITEM_START + 1,
+        210_502,
+        ITEM_MEAT,
+        2,
+    );
     {
         let mut guard = canonical.lock().unwrap();
-        let wolf = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_pet_mut(recalled_guid).unwrap();
+        let wolf = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_pet_mut(recalled_guid)
+            .unwrap();
         wolf.creature_mut().unit_mut().set_health(500);
     }
     let _ = execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
@@ -689,7 +808,10 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
             .get(&bread_guid)
             .unwrap()
             .count();
-        assert_eq!(bread_cnt, 2, "Wolf must reject Bread (HaveInDiet = false) without consuming it");
+        assert_eq!(
+            bread_cnt, 2,
+            "Wolf must reject Bread (HaveInDiet = false) without consuming it"
+        );
         let wolf = map.get_typed_pet(recalled_guid).unwrap();
         assert!(
             !wolf
@@ -743,7 +865,10 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
                 .any(|a| a.spell_id == SPELL_FEED_PET_EFFECT_LIKE_CPP),
             "Feed Pet must apply triggered aura 1539 (Feed Pet Effect)"
         );
-        assert!(wolf.creature().current_health() > 500, "Feed Pet must heal pet");
+        assert!(
+            wolf.creature().current_health() > 500,
+            "Feed Pet must heal pet"
+        );
     }
 
     // 5. Pet killing-blow finalization (DeathState::Corpse + LOOTABLE + owner tap + pet XP) & owner level sync.
@@ -772,35 +897,62 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
         let guard = canonical.lock().unwrap();
         let map = guard.find_map(0, 0).unwrap().map();
         let mob = map.get_typed_creature(mob_guid).unwrap();
-        assert_eq!(mob.unit().death_state(), DeathState::Corpse, "pet killing blow must transition victim to Corpse");
+        assert_eq!(
+            mob.unit().death_state(),
+            DeathState::Corpse,
+            "pet killing blow must transition victim to Corpse"
+        );
         assert_ne!(
             mob.unit().world().object().dynamic_flags() & (UnitDynFlags::Lootable as u32),
             0,
             "pet killing blow must mark victim LOOTABLE"
         );
         let wolf = map.get_typed_pet(recalled_guid).unwrap();
-        assert!(wolf.pet_experience() > 0 || wolf.creature().level() >= 20, "pet killing blow must award Hunter pet XP");
+        assert!(
+            wolf.pet_experience() > 0 || wolf.creature().level() >= 20,
+            "pet killing blow must award Hunter pet XP"
+        );
     }
 
     // 6. Owner level-up -> SynchronizeLevelWithOwner scales Hunter pet to level 21!
     {
         let mut guard = canonical.lock().unwrap();
-        let p = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_player_mut(hunter_guid).unwrap();
+        let p = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_player_mut(hunter_guid)
+            .unwrap();
         p.unit_mut().set_level(21);
     }
     SessionHubHostLikeCpp::hub_mut(&mut hunter)
         .sync_represented_xp_level_to_canonical_and_client_like_cpp(true, 0);
     {
         let guard = canonical.lock().unwrap();
-        let wolf = guard.find_map(0, 0).unwrap().map().get_typed_pet(recalled_guid).unwrap();
-        assert_eq!(wolf.creature().level(), 21, "owner level-up must synchronize Hunter pet to level 21");
+        let wolf = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_pet(recalled_guid)
+            .unwrap();
+        assert_eq!(
+            wolf.creature().level(),
+            21,
+            "owner level-up must synchronize Hunter pet to level 21"
+        );
     }
 
     // 7. Pet::Update corpse lifecycle: Warlock Summon corpse is removed immediately (`Pet.cpp:632-635`).
     {
         let mut guard = canonical.lock().unwrap();
-        let imp = guard.find_map_mut(0, 0).unwrap().map_mut().get_typed_pet_mut(imp_guid).unwrap();
-        imp.creature_mut().set_death_state_runtime(DeathState::Corpse, 1_700_000_000);
+        let imp = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .get_typed_pet_mut(imp_guid)
+            .unwrap();
+        imp.creature_mut()
+            .set_death_state_runtime(DeathState::Corpse, 1_700_000_000);
     }
     let _ = tick_live_pets_on_maps_at_ms_like_cpp(
         &world_cats,
@@ -814,7 +966,12 @@ async fn p2_210_hunter_and_warlock_pet_tame_call_feed_combat_xp_and_lifecycle_pa
     {
         let guard = canonical.lock().unwrap();
         assert!(
-            guard.find_map(0, 0).unwrap().map().get_typed_pet(imp_guid).is_none(),
+            guard
+                .find_map(0, 0)
+                .unwrap()
+                .map()
+                .get_typed_pet(imp_guid)
+                .is_none(),
             "non-Hunter corpse pet must be removed immediately by Pet::Update"
         );
     }

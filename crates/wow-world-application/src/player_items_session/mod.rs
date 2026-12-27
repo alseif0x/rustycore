@@ -33,20 +33,21 @@ pub use committed::{
 pub use live_item_auras::{
     apply_combat_durability_wear_for_slot_like_cpp, handle_auto_equip_item_and_sync_auras_like_cpp,
     handle_auto_equip_item_slot_and_sync_auras_like_cpp,
-    handle_auto_store_bag_item_and_sync_auras_like_cpp, handle_autobank_item_and_sync_auras_like_cpp,
-    handle_autostore_bank_item_and_sync_auras_like_cpp, handle_destroy_item_and_sync_auras_like_cpp,
-    handle_repair_item_and_sync_auras_like_cpp, handle_swap_inv_item_and_sync_auras_like_cpp,
-    handle_swap_item_and_sync_auras_like_cpp, on_player_direct_damage_taken_like_cpp,
-    roll_combat_durability_wear_like_cpp, snapshot_equipped_items_like_cpp,
-    strip_removed_or_broken_equipped_item_auras_like_cpp,
+    handle_auto_store_bag_item_and_sync_auras_like_cpp,
+    handle_autobank_item_and_sync_auras_like_cpp,
+    handle_autostore_bank_item_and_sync_auras_like_cpp,
+    handle_destroy_item_and_sync_auras_like_cpp, handle_repair_item_and_sync_auras_like_cpp,
+    handle_swap_inv_item_and_sync_auras_like_cpp, handle_swap_item_and_sync_auras_like_cpp,
+    on_player_direct_damage_taken_like_cpp, roll_combat_durability_wear_like_cpp,
+    snapshot_equipped_items_like_cpp, strip_removed_or_broken_equipped_item_auras_like_cpp,
     sync_live_equipped_item_auras_and_sets_like_cpp,
 };
+pub(crate) use loaded_item_mods::session_aura_application_cx_like_cpp;
 pub use loaded_item_mods::{
     LoadedItemModsHostLikeCpp, apply_initial_loaded_item_mods_like_cpp,
     apply_loaded_equipped_item_enchantments_like_cpp,
     apply_represented_item_bonus_action_state_like_cpp,
 };
-pub(crate) use loaded_item_mods::session_aura_application_cx_like_cpp;
 pub use planning::{
     plan_bank_existing_inventory_item_at_like_cpp, plan_equip_existing_inventory_item_like_cpp,
     plan_store_existing_inventory_item_at_like_cpp, plan_store_new_direct_inventory_item,

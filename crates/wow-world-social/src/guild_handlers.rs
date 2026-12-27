@@ -314,21 +314,33 @@ fn handle_query_guild_info_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sy
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_query_guild_info(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_query_guild_info(pkt)
+            .await
+    })
 }
 fn handle_guild_get_roster_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_get_roster(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_get_roster(pkt)
+            .await
+    })
 }
 fn handle_guild_get_ranks_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_get_ranks(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_get_ranks(pkt)
+            .await
+    })
 }
 fn handle_guild_event_log_query_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
@@ -466,7 +478,11 @@ fn handle_guild_delete_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_delete(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_delete(pkt)
+            .await
+    })
 }
 fn handle_guild_update_motd_text_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
@@ -506,7 +522,11 @@ fn handle_guild_add_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_add_rank(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_add_rank(pkt)
+            .await
+    })
 }
 fn handle_guild_delete_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
@@ -524,7 +544,11 @@ fn handle_guild_shift_rank_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sy
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_guild_shift_rank(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_guild_shift_rank(pkt)
+            .await
+    })
 }
 fn handle_guild_set_rank_permissions_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
@@ -542,21 +566,33 @@ fn handle_save_guild_emblem_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: S
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_save_guild_emblem(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_save_guild_emblem(pkt)
+            .await
+    })
 }
 fn handle_petition_show_list_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_petition_show_list(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_petition_show_list(pkt)
+            .await
+    })
 }
 fn handle_petition_buy_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_petition_buy(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_petition_buy(pkt)
+            .await
+    })
 }
 fn handle_petition_show_signatures_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
@@ -574,14 +610,22 @@ fn handle_offer_petition_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_offer_petition(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_offer_petition(pkt)
+            .await
+    })
 }
 fn handle_turn_in_petition_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,
     c: &'a C,
     pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()> {
-    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_turn_in_petition(pkt).await })
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_turn_in_petition(pkt)
+            .await
+    })
 }
 fn handle_petition_rename_guild_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
     s: &'a mut S,

@@ -251,7 +251,11 @@ impl BgMatchStateLikeCpp {
         }
     }
 
-    pub fn ensure_player(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>) -> &mut BgPlayerScoreLikeCpp {
+    pub fn ensure_player(
+        &mut self,
+        guid: ObjectGuid,
+        team: Option<BgTeamLikeCpp>,
+    ) -> &mut BgPlayerScoreLikeCpp {
         let entry = self.players.entry(guid).or_default();
         if entry.team.is_none() && team.is_some() {
             entry.team = team;
@@ -259,7 +263,12 @@ impl BgMatchStateLikeCpp {
         entry
     }
 
-    pub fn record_damage_done(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>, damage: u32) {
+    pub fn record_damage_done(
+        &mut self,
+        guid: ObjectGuid,
+        team: Option<BgTeamLikeCpp>,
+        damage: u32,
+    ) {
         if self.status == BgMatchStatusLikeCpp::WaitLeave || damage == 0 {
             return;
         }
@@ -267,7 +276,12 @@ impl BgMatchStateLikeCpp {
         row.damage_done = row.damage_done.saturating_add(damage);
     }
 
-    pub fn record_healing_done(&mut self, guid: ObjectGuid, team: Option<BgTeamLikeCpp>, healing: u32) {
+    pub fn record_healing_done(
+        &mut self,
+        guid: ObjectGuid,
+        team: Option<BgTeamLikeCpp>,
+        healing: u32,
+    ) {
         if self.status == BgMatchStatusLikeCpp::WaitLeave || healing == 0 {
             return;
         }
@@ -307,7 +321,10 @@ impl BgMatchStateLikeCpp {
 
     /// C++ `Arena::CheckWinConditions` (`Arena.cpp:138-144`): ends the match when either
     /// team has zero alive remaining participants while both teams were represented.
-    pub fn check_arena_win_conditions_like_cpp(&mut self, now_secs: i64) -> Option<Option<BgTeamLikeCpp>> {
+    pub fn check_arena_win_conditions_like_cpp(
+        &mut self,
+        now_secs: i64,
+    ) -> Option<Option<BgTeamLikeCpp>> {
         if self.status == BgMatchStatusLikeCpp::WaitLeave || self.arena.is_none() {
             return None;
         }
@@ -326,7 +343,10 @@ impl BgMatchStateLikeCpp {
         if total[0] == 0 || total[1] == 0 {
             return None;
         }
-        let outcome = match (alive[BgTeamLikeCpp::Alliance.index()], alive[BgTeamLikeCpp::Horde.index()]) {
+        let outcome = match (
+            alive[BgTeamLikeCpp::Alliance.index()],
+            alive[BgTeamLikeCpp::Horde.index()],
+        ) {
             (0, h) if h > 0 => Some(BgTeamLikeCpp::Horde),
             (a, 0) if a > 0 => Some(BgTeamLikeCpp::Alliance),
             (0, 0) => None,
@@ -637,7 +657,13 @@ pub fn bg_match_record_kill_like_cpp(
         reg.matches
             .entry((map_id, instance_id))
             .or_insert_with(|| BgMatchStateLikeCpp::new(map_id, instance_id, now))
-            .record_kill(killer_guid, killer_team, victim_guid, victim_team, bonus_honor);
+            .record_kill(
+                killer_guid,
+                killer_team,
+                victim_guid,
+                victim_team,
+                bonus_honor,
+            );
     }
 }
 

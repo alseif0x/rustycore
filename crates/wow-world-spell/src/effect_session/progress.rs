@@ -145,9 +145,8 @@ fn fanout_group_kill_credit_like_cpp<H: SpellEffectHostLikeCpp>(
                 };
                 // C++ `Player.cpp:24862`: `if (player->IsAlive() || !player->GetCorpse())`
                 let alive_or_unreleased = member.unit().is_alive()
-                    || !member.has_player_flag(
-                        wow_world_core::session::PLAYER_FLAGS_GHOST_LIKE_CPP,
-                    );
+                    || !member
+                        .has_player_flag(wow_world_core::session::PLAYER_FLAGS_GHOST_LIKE_CPP);
                 if !alive_or_unreleased {
                     return false;
                 }
@@ -329,7 +328,9 @@ pub fn apply_modify_spell_charges_effect_like_cpp<H: SpellEffectHostLikeCpp>(
                                     front.recharge_end_ms,
                                 )
                             });
-                        out.push(history.charge_packet_snapshot_like_cpp(charge_category_id, now_ms));
+                        out.push(
+                            history.charge_packet_snapshot_like_cpp(charge_category_id, now_ms),
+                        );
                     }
                 }
                 out

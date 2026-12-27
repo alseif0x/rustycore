@@ -93,7 +93,14 @@ pub fn apply_silence_aura_directly_on_unit_like_cpp(
     now: Instant,
 ) -> Option<AuraUpdate> {
     apply_silence_aura_with_mask_directly_on_unit_like_cpp(
-        unit, target_guid, caster_guid, spell_id, difficulty_id, duration_ms, 0x02, now,
+        unit,
+        target_guid,
+        caster_guid,
+        spell_id,
+        difficulty_id,
+        duration_ms,
+        0x02,
+        now,
     )
 }
 
@@ -217,14 +224,25 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
     const SHADOW_SCHOOL_MASK: u32 = 0x20;
 
     let taken_mult = {
-        let Ok(mgr) = manager.lock() else { return; };
+        let Ok(mgr) = manager.lock() else {
+            return;
+        };
         mgr.find_map(u32::from(map_id), instance_id)
             .and_then(|m| lookup_unit_ref_on_map(m.map(), victim_guid))
             .map(|u| {
                 super::spell_damage_auras::victim_spell_damage_taken_multiplier_like_cpp(
-                    &u.subsystems().auras, Some(spell_store), difficulties, class_options,
-                    backlash_caster, SHADOW_SCHOOL_MASK, event.aura_spell_id,
-                    event.difficulty_id, 0, false, true, &[],
+                    &u.subsystems().auras,
+                    Some(spell_store),
+                    difficulties,
+                    class_options,
+                    backlash_caster,
+                    SHADOW_SCHOOL_MASK,
+                    event.aura_spell_id,
+                    event.difficulty_id,
+                    0,
+                    false,
+                    true,
+                    &[],
                 )
             })
             .unwrap_or(1.0)
@@ -233,11 +251,17 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
     let raw_damage = scaled_dot.saturating_mul(mult).max(0) as u32;
     let silence_duration_ms = if apply_silence {
         spell_store
-            .duration_index_for_difficulty_like_cpp(backlash_spell_id, event.difficulty_id, difficulties)
+            .duration_index_for_difficulty_like_cpp(
+                backlash_spell_id,
+                event.difficulty_id,
+                difficulties,
+            )
             .filter(|&idx| idx != 0)
             .and_then(|idx| spell_durations.and_then(|ds| ds.get(u32::from(idx))))
             .filter(|d| d.duration > 0)
-            .map_or(UNSTABLE_AFFLICTION_SILENCE_FALLBACK_MS_LIKE_CPP, |d| d.duration as u32)
+            .map_or(UNSTABLE_AFFLICTION_SILENCE_FALLBACK_MS_LIKE_CPP, |d| {
+                d.duration as u32
+            })
     } else {
         0
     };
@@ -254,10 +278,14 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
                         .subsystems_mut()
                         .auras
                         .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
-                            SHADOW_SCHOOL_MASK, raw_damage, &mut mana,
+                            SHADOW_SCHOOL_MASK,
+                            raw_damage,
+                            &mut mana,
                         );
                     if mana != mana_before {
-                        player.unit_mut().set_power(PowerType::Mana, mana.min(i32::MAX as u32) as i32);
+                        player
+                            .unit_mut()
+                            .set_power(PowerType::Mana, mana.min(i32::MAX as u32) as i32);
                     }
                     (final_d, abs)
                 })
@@ -265,50 +293,90 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
 
             let mut overkill = -1_i32;
             if final_dmg > 0 {
-                let ctx = PlayerDeathOperationContext::new(backlash_caster, backlash_caster != victim_guid);
+                let ctx = PlayerDeathOperationContext::new(
+                    backlash_caster,
+                    backlash_caster != victim_guid,
+                );
                 if let Ok(res) = crate::SpellClickHostLikeCpp::apply_native_player_damage_like_cpp(
-                    host, final_dmg, ctx, creature_spawn_catalogs, item_guid_generator,
-                ).await && u64::from(final_dmg) > res.health_before
+                    host,
+                    final_dmg,
+                    ctx,
+                    creature_spawn_catalogs,
+                    item_guid_generator,
+                )
+                .await
+                    && u64::from(final_dmg) > res.health_before
                 {
-                    overkill = (u64::from(final_dmg) - res.health_before).min(i32::MAX as u64) as i32;
+                    overkill =
+                        (u64::from(final_dmg) - res.health_before).min(i32::MAX as u64) as i32;
                 }
             }
             let dmg_pkt = SpellNonMeleeDamageLog {
-                target: victim_guid, caster: backlash_caster, cast_id: ObjectGuid::EMPTY,
-                spell_id: backlash_spell_id, visual_id: 0,
+                target: victim_guid,
+                caster: backlash_caster,
+                cast_id: ObjectGuid::EMPTY,
+                spell_id: backlash_spell_id,
+                visual_id: 0,
                 damage: final_dmg.min(i32::MAX as u32) as i32,
                 original_damage: raw_damage.min(i32::MAX as u32) as i32,
-                overkill, school_mask: SHADOW_SCHOOL_MASK as u8,
+                overkill,
+                school_mask: SHADOW_SCHOOL_MASK as u8,
                 absorbed: absorbed.min(i32::MAX as u32) as i32,
-                resisted: 0, shield_block: 0, periodic: false, flags: 0,
+                resisted: 0,
+                shield_block: 0,
+                periodic: false,
+                flags: 0,
             };
             let meta = frame_metadata_with_current_revision(host);
             publish_player_cast_frame_like_cpp(host, meta, dmg_pkt.to_bytes());
         }
 
         if apply_silence && silence_duration_ms > 0 {
-            let alive = host.core().canonical_player_snapshot_like_cpp(|p| p.unit().is_alive()).unwrap_or(false);
+            let alive = host
+                .core()
+                .canonical_player_snapshot_like_cpp(|p| p.unit().is_alive())
+                .unwrap_or(false);
             if alive {
                 let silence_mask = resolve_silence_effect_mask(
-                    spell_store, backlash_spell_id, event.difficulty_id, difficulties,
+                    spell_store,
+                    backlash_spell_id,
+                    event.difficulty_id,
+                    difficulties,
                 );
                 let _ = host.apply_aura_with_effect_mask_and_provenance_like_cpp(
-                    backlash_spell_id, backlash_caster, silence_duration_ms,
-                    AFLAG_NEGATIVE_LIKE_CPP | AFLAG_DURATION_LIKE_CPP, silence_mask,
-                    AuraCastProvenanceLikeCpp::default(), true,
+                    backlash_spell_id,
+                    backlash_caster,
+                    silence_duration_ms,
+                    AFLAG_NEGATIVE_LIKE_CPP | AFLAG_DURATION_LIKE_CPP,
+                    silence_mask,
+                    AuraCastProvenanceLikeCpp::default(),
+                    true,
                 );
                 let _ = host.core().mutate_canonical_player_like_cpp(|player| {
                     let auras = &mut player.unit_mut().subsystems_mut().auras;
-                    if let Some((&slot, _)) = auras.runtime_applications_like_cpp().iter()
-                        .find(|(_, a)| a.spell_id == backlash_spell_id && a.caster_guid == backlash_caster)
+                    if let Some((&slot, _)) =
+                        auras.runtime_applications_like_cpp().iter().find(|(_, a)| {
+                            a.spell_id == backlash_spell_id && a.caster_guid == backlash_caster
+                        })
                     {
-                        let applied = AppliedAuraRef::new(backlash_spell_id as u32, backlash_caster, slot, silence_mask);
+                        let applied = AppliedAuraRef::new(
+                            backlash_spell_id as u32,
+                            backlash_caster,
+                            slot,
+                            silence_mask,
+                        );
                         auras.register_applied_aura(applied, None, 0, 0);
-                        auras.applied_aura_types.entry(aura_types::SPELL_AURA_MOD_SILENCE).or_default().push(applied);
+                        auras
+                            .applied_aura_types
+                            .entry(aura_types::SPELL_AURA_MOD_SILENCE)
+                            .or_default()
+                            .push(applied);
                         auras.applied_aura_amounts.insert(applied, 0);
                     }
                     let flags = player.unit().unit_flags_like_cpp();
-                    player.unit_mut().set_unit_flags_like_cpp(flags | UnitFlags::SILENCED);
+                    player
+                        .unit_mut()
+                        .set_unit_flags_like_cpp(flags | UnitFlags::SILENCED);
                 });
                 sync_player_cc_unit_flags_like_cpp(host);
             }
@@ -318,24 +386,44 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
 
     let now = Instant::now();
     let outcome = {
-        let Ok(mut mgr) = manager.lock() else { return; };
-        let Some(managed) = mgr.find_map_mut(u32::from(map_id), instance_id) else { return; };
+        let Ok(mut mgr) = manager.lock() else {
+            return;
+        };
+        let Some(managed) = mgr.find_map_mut(u32::from(map_id), instance_id) else {
+            return;
+        };
         let unit = if victim_guid.is_player() {
-            managed.map_mut().get_typed_player_mut(victim_guid).map(|p| p.unit_mut())
+            managed
+                .map_mut()
+                .get_typed_player_mut(victim_guid)
+                .map(|p| p.unit_mut())
         } else if victim_guid.is_any_type_creature() {
-            managed.map_mut().get_typed_creature_mut(victim_guid).map(|c| c.unit_mut())
+            managed
+                .map_mut()
+                .get_typed_creature_mut(victim_guid)
+                .map(|c| c.unit_mut())
         } else {
             None
         };
-        let Some(unit) = unit else { return; };
-        if !unit.is_alive() { return; }
+        let Some(unit) = unit else {
+            return;
+        };
+        if !unit.is_alive() {
+            return;
+        }
         let pos = unit.world().position();
         let (mut final_dmg, mut absorbed, mut overkill, mut hp_after) = (0u32, 0u32, -1_i32, None);
         if raw_damage > 0 {
             let mut mana = unit.get_power(PowerType::Mana).max(0) as u32;
             let mana_before = mana;
-            let (fd, abs, _) = unit.subsystems_mut().auras
-                .apply_incoming_damage_mitigation_and_absorbs_like_cpp(SHADOW_SCHOOL_MASK, raw_damage, &mut mana);
+            let (fd, abs, _) = unit
+                .subsystems_mut()
+                .auras
+                .apply_incoming_damage_mitigation_and_absorbs_like_cpp(
+                    SHADOW_SCHOOL_MASK,
+                    raw_damage,
+                    &mut mana,
+                );
             if mana != mana_before {
                 unit.set_power(PowerType::Mana, mana.min(i32::MAX as u32) as i32);
             }
@@ -356,14 +444,26 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
         let mut silence_pkt = None;
         if apply_silence && silence_duration_ms > 0 && unit.is_alive() {
             let silence_mask = resolve_silence_effect_mask(
-                spell_store, backlash_spell_id, event.difficulty_id, difficulties,
+                spell_store,
+                backlash_spell_id,
+                event.difficulty_id,
+                difficulties,
             );
             silence_pkt = apply_silence_aura_with_mask_directly_on_unit_like_cpp(
-                unit, victim_guid, backlash_caster, backlash_spell_id,
-                event.difficulty_id, silence_duration_ms, silence_mask, now,
+                unit,
+                victim_guid,
+                backlash_caster,
+                backlash_spell_id,
+                event.difficulty_id,
+                silence_duration_ms,
+                silence_mask,
+                now,
             );
             sync_unit_cc_flags_and_states_from_auras_like_cpp(
-                unit, Some(spell_store), difficulties, event.difficulty_id,
+                unit,
+                Some(spell_store),
+                difficulties,
+                event.difficulty_id,
             );
         }
         let values_update = if victim_guid.is_any_type_creature() && hp_after.is_some() {
@@ -372,35 +472,67 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
         } else {
             None
         };
-        (pos, final_dmg, absorbed, overkill, hp_after, silence_pkt, values_update)
+        (
+            pos,
+            final_dmg,
+            absorbed,
+            overkill,
+            hp_after,
+            silence_pkt,
+            values_update,
+        )
     };
 
     let (pos, final_dmg, absorbed, overkill, hp_after, silence_pkt, values_update) = outcome;
     if raw_damage > 0 {
         let dmg_pkt = SpellNonMeleeDamageLog {
-            target: victim_guid, caster: backlash_caster, cast_id: ObjectGuid::EMPTY,
-            spell_id: backlash_spell_id, visual_id: 0,
+            target: victim_guid,
+            caster: backlash_caster,
+            cast_id: ObjectGuid::EMPTY,
+            spell_id: backlash_spell_id,
+            visual_id: 0,
             damage: final_dmg.min(i32::MAX as u32) as i32,
             original_damage: raw_damage.min(i32::MAX as u32) as i32,
-            overkill, school_mask: SHADOW_SCHOOL_MASK as u8,
+            overkill,
+            school_mask: SHADOW_SCHOOL_MASK as u8,
             absorbed: absorbed.min(i32::MAX as u32) as i32,
-            resisted: 0, shield_block: 0, periodic: false, flags: 0,
+            resisted: 0,
+            shield_block: 0,
+            periodic: false,
+            flags: 0,
         };
         let bytes = dmg_pkt.to_bytes();
         host.send_packet(&dmg_pkt);
         if victim_guid.is_any_type_creature() {
             host.broadcast_creature_packet_to_visible_set_like_cpp(victim_guid, bytes);
         } else {
-            host.core().packet_publication_access_like_cpp()
-                .broadcast_from_position_to_visible_set_and_connection_like_cpp(victim_guid, pos, bytes, false);
+            host.core()
+                .packet_publication_access_like_cpp()
+                .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                    victim_guid,
+                    pos,
+                    bytes,
+                    false,
+                );
         }
     }
-    if let Some(hp) = hp_after && victim_guid.is_player() {
-        let hp_pkt = HealthUpdate { guid: victim_guid, health: hp.min(i64::MAX as u64) as i64 };
+    if let Some(hp) = hp_after
+        && victim_guid.is_player()
+    {
+        let hp_pkt = HealthUpdate {
+            guid: victim_guid,
+            health: hp.min(i64::MAX as u64) as i64,
+        };
         let bytes = hp_pkt.to_bytes();
         host.send_packet(&hp_pkt);
-        host.core().packet_publication_access_like_cpp()
-            .broadcast_from_position_to_visible_set_and_connection_like_cpp(victim_guid, pos, bytes, false);
+        host.core()
+            .packet_publication_access_like_cpp()
+            .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                victim_guid,
+                pos,
+                bytes,
+                false,
+            );
     }
     if let Some(bytes) = values_update {
         host.core().send_raw_packet(&bytes);
@@ -412,8 +544,14 @@ pub(super) async fn execute_dispel_backlash_on_host_like_cpp<H: SpellExecutionHo
         if victim_guid.is_any_type_creature() {
             host.broadcast_creature_packet_to_visible_set_like_cpp(victim_guid, bytes);
         } else {
-            host.core().packet_publication_access_like_cpp()
-                .broadcast_from_position_to_visible_set_and_connection_like_cpp(victim_guid, pos, bytes, false);
+            host.core()
+                .packet_publication_access_like_cpp()
+                .broadcast_from_position_to_visible_set_and_connection_like_cpp(
+                    victim_guid,
+                    pos,
+                    bytes,
+                    false,
+                );
         }
     }
 }

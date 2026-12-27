@@ -338,7 +338,13 @@ pub(crate) fn fanout_proposal_response_like_cpp(
         let ticket = ctx
             .map(|c| c.ticket)
             .filter(|t| !t.requester_guid.is_empty() || t.id != 0)
-            .unwrap_or_else(|| if guid == local_guid { fallback_ticket } else { LfgRideTicket::default() });
+            .unwrap_or_else(|| {
+                if guid == local_guid {
+                    fallback_ticket
+                } else {
+                    LfgRideTicket::default()
+                }
+            });
         let group_guid = ctx.and_then(|c| c.group_guid);
         let is_party = group_guid.is_some();
 
@@ -375,8 +381,7 @@ pub(crate) fn fanout_proposal_response_like_cpp(
             send_lfg_realm_packet_to_target_like_cpp(cx, local_guid, guid, &removed_solo);
         } else if state == LFG_PROPOSAL_FAILED_LIKE_CPP {
             let is_decliner = resp == Some(false);
-            let in_decliner_party =
-                group_guid.is_some_and(|gg| declined_groups.contains(&gg));
+            let in_decliner_party = group_guid.is_some_and(|gg| declined_groups.contains(&gg));
             let (reason, slots, next_state) = if is_decliner {
                 (
                     LFG_UPDATETYPE_PROPOSAL_DECLINED_LIKE_CPP,
@@ -445,12 +450,14 @@ pub(crate) fn fanout_role_check_update_like_cpp(
         is_requeue: false,
         members: members
             .iter()
-            .map(|&(guid, roles_desired, complete)| LfgRoleCheckUpdateMember {
-                guid,
-                roles_desired,
-                level: 80,
-                role_check_complete: complete,
-            })
+            .map(
+                |&(guid, roles_desired, complete)| LfgRoleCheckUpdateMember {
+                    guid,
+                    roles_desired,
+                    level: 80,
+                    role_check_complete: complete,
+                },
+            )
             .collect(),
     };
     for &(guid, roles, _) in members {
@@ -514,11 +521,8 @@ pub(crate) fn fanout_leave_lfg_like_cpp(
 ) {
     for &guid in removed {
         let ctx = contexts.get(&guid);
-        let is_party = ctx
-            .and_then(|c| c.group_guid)
-            .is_some()
-            || default_is_party
-            || removed.len() > 1;
+        let is_party =
+            ctx.and_then(|c| c.group_guid).is_some() || default_is_party || removed.len() > 1;
         let ticket = ctx.map(|c| c.ticket).unwrap_or_default();
         let status = build_lfg_update_status_like_cpp(
             cx.lfg_dungeons,
@@ -757,7 +761,11 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         let disable_mgr = hub.catalogs.disable_mgr.as_deref();
         let access_requirements = hub.catalogs.access_requirement_store.as_deref();
         let locks = {
-            let lock_mgr_guard = hub.core.instance_lock_mgr.as_ref().and_then(|m| m.read().ok());
+            let lock_mgr_guard = hub
+                .core
+                .instance_lock_mgr
+                .as_ref()
+                .and_then(|m| m.read().ok());
             evaluate_member_locked_dungeons_like_cpp(
                 member,
                 candidate_ids,
@@ -806,7 +814,10 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         entries
     }
 
-    fn known_locked_candidate_ids_like_cpp(&self, lfg_dungeons: &LfgDungeonStoreLikeCpp) -> Vec<u32> {
+    fn known_locked_candidate_ids_like_cpp(
+        &self,
+        lfg_dungeons: &LfgDungeonStoreLikeCpp,
+    ) -> Vec<u32> {
         let map_store = self
             .hub
             .shared()
@@ -818,8 +829,7 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
             .into_iter()
             .filter(|&cid| {
                 lfg_dungeons.get(cid).is_some_and(|d| {
-                    map_store
-                        .is_none_or(|ms| wow_data::lfg_dungeon_is_known_map_like_cpp(d, ms))
+                    map_store.is_none_or(|ms| wow_data::lfg_dungeon_is_known_map_like_cpp(d, ms))
                 })
             })
             .collect()

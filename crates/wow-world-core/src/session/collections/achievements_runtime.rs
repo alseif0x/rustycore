@@ -13,16 +13,19 @@ use wow_packet::packets::misc::{
     AchievementEarned, AchievementProgress, AllAchievementData, CriteriaUpdate, EarnedAchievement,
 };
 
-use crate::session::{HubRef, SessionCore};
 use super::wotlk_achievement_rules::{
     AchievementThresholdRuleLikeCpp, builtin_wotlk_rules_for_criteria_type_like_cpp,
 };
 use crate::session::connection_identity::unix_now;
+use crate::session::{HubRef, SessionCore};
 
 /// Returns `true` if a WoW 3.4.3 race ID belongs to the Alliance faction.
 #[must_use]
 const fn player_is_alliance_race_like_cpp(race: u8) -> bool {
-    matches!(race, 1 | 3 | 4 | 7 | 11 | 22 | 25 | 29 | 30 | 32 | 34 | 37 | 52)
+    matches!(
+        race,
+        1 | 3 | 4 | 7 | 11 | 22 | 25 | 29 | 30 | 32 | 34 | 37 | 52
+    )
 }
 
 #[must_use]
@@ -210,7 +213,6 @@ pub struct AchievementCriteriaUpdateOutcomeLikeCpp {
     pub achievements_earned: Vec<u32>,
 }
 
-
 /// Compute the next criteria counter under C++ `CriteriaHandler::SetCriteriaProgress` semantics.
 pub fn compute_next_criteria_counter_like_cpp(
     current: u64,
@@ -224,7 +226,6 @@ pub fn compute_next_criteria_counter_like_cpp(
     };
     (next != current).then_some(next)
 }
-
 
 /// Pure canonical `Player` criteria progress & achievement award mutation
 /// (`CriteriaHandler::SetCriteriaProgress` + `AchievementMgr::CompletedAchievement`).
@@ -601,10 +602,8 @@ impl HubRef<'_> {
         killer_zone_id: u32,
     ) {
         // C++ `Unit::Kill` (`Unit.cpp:10609`): fires on any player killing blow.
-        let _ = self.update_achievement_criteria_like_cpp(
-            CriteriaTypeLikeCpp::DeliveredKillingBlow,
-            1,
-        );
+        let _ =
+            self.update_achievement_criteria_like_cpp(CriteriaTypeLikeCpp::DeliveredKillingBlow, 1);
         if !honorable {
             return;
         }
@@ -1026,8 +1025,7 @@ pub fn calculate_honorable_kill_honor_with_aura_pct_like_cpp(
         return None;
     }
     let base = hk_honor_at_level_f_like_cpp(killer_level, 1.0);
-    let scaled =
-        (base * f32::from(victim_level - gray) / f32::from(killer_level - gray)).ceil();
+    let scaled = (base * f32::from(victim_level - gray) / f32::from(killer_level - gray)).ceil();
     let per_player = if group_size > 1 {
         scaled / (group_size as f32)
     } else {

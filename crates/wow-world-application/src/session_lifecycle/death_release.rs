@@ -44,16 +44,18 @@ pub(super) async fn release_dead_player_before_logout_like_cpp<H: SessionLifecyc
     mode: FinalizationMode,
     catalogs: Option<ResurrectionOperationCatalogs<'_>>,
 ) -> FinalizationOutcome {
-    let Some((timer, has_spirit_of_redemption)) = host.core().with_owned_player_like_cpp(|player| {
-        (
-            player
-                .resurrection_state_like_cpp()
-                .death_timer_remaining_ms,
-            player.unit().subsystems().auras.has_aura_type_like_cpp(
-                wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION,
-            ),
-        )
-    }) else {
+    let Some((timer, has_spirit_of_redemption)) =
+        host.core().with_owned_player_like_cpp(|player| {
+            (
+                player
+                    .resurrection_state_like_cpp()
+                    .death_timer_remaining_ms,
+                player.unit().subsystems().auras.has_aura_type_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_SPIRIT_OF_REDEMPTION,
+                ),
+            )
+        })
+    else {
         return FinalizationOutcome::Unavailable;
     };
     if has_unresolved_native_operation(host) {

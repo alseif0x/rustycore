@@ -27,7 +27,9 @@ use wow_entities::{
 };
 use wow_map::{RespawnInfoLikeCpp, SpawnObjectType, compute_grid_coord};
 use wow_packet::ServerPacket;
-use wow_packet::packets::misc::{AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate, GameObjectDespawn};
+use wow_packet::packets::misc::{
+    AuraDataInfoLikeCpp, AuraInfoLikeCpp, AuraUpdate, GameObjectDespawn,
+};
 use wow_packet::packets::spell::{SpellCastVisual, SpellGoPkt, SpellTargetData};
 use wow_world_core::entity_update_bridge::game_object_values_update_to_update_object;
 use wow_world_core::session::connection_identity::unix_now;
@@ -200,13 +202,11 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                 }
 
                 // 1. C++ `GameObject.cpp:1224-1233`: `m_despawnDelay` countdown.
-                let despawn_expired = map
-                    .get_typed_game_object_mut(go_guid)
-                    .is_some_and(|go| {
-                        go.despawn_delay() > 0
-                            && go.update_like_cpp(diff_ms).status
-                                == GameObjectUpdateStatusLikeCpp::DespawnRequested
-                    });
+                let despawn_expired = map.get_typed_game_object_mut(go_guid).is_some_and(|go| {
+                    go.despawn_delay() > 0
+                        && go.update_like_cpp(diff_ms).status
+                            == GameObjectUpdateStatusLikeCpp::DespawnRequested
+                });
                 if despawn_expired {
                     let snapshot = map.get_typed_game_object_mut(go_guid).map(|go| {
                         let force_respawn = go.despawn_respawn_time();
@@ -224,7 +224,15 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                         go.set_loot_state(LootState::NotReady, None);
                         go.set_go_state(GoState::Ready);
                         let _ = go.restore_represented_baseline_flags_like_cpp();
-                        (delay, spawn_id, entry, pos, phase, compat, spawned_by_default)
+                        (
+                            delay,
+                            spawn_id,
+                            entry,
+                            pos,
+                            phase,
+                            compat,
+                            spawned_by_default,
+                        )
                     });
                     if let Some((delay, spawn_id, entry, pos, phase, compat, spawned_by_default)) =
                         snapshot
@@ -234,7 +242,10 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                             instance_id,
                             origin: pos,
                             phase,
-                            bytes: GameObjectDespawn { object_guid: go_guid }.to_bytes(),
+                            bytes: GameObjectDespawn {
+                                object_guid: go_guid,
+                            }
+                            .to_bytes(),
                         });
                         if spawned_by_default && delay > 0 {
                             let next_respawn = now_unix.saturating_add(i64::from(delay));
@@ -696,14 +707,13 @@ pub fn tick_live_gameobjects_on_maps_at_clock_like_cpp(
                                 } else {
                                     if spawn_id != 0 {
                                         let grid = compute_grid_coord(pos.x, pos.y);
-                                        let _ =
-                                            map.add_respawn_info_like_cpp(RespawnInfoLikeCpp {
-                                                object_type: SpawnObjectType::GameObject,
-                                                spawn_id,
-                                                entry,
-                                                respawn_time: next_respawn,
-                                                grid_id: grid.get_id(),
-                                            });
+                                        let _ = map.add_respawn_info_like_cpp(RespawnInfoLikeCpp {
+                                            object_type: SpawnObjectType::GameObject,
+                                            spawn_id,
+                                            entry,
+                                            respawn_time: next_respawn,
+                                            grid_id: grid.get_id(),
+                                        });
                                     }
                                     let _ = map.remove_from_map_like_cpp(go_guid, true);
                                 }

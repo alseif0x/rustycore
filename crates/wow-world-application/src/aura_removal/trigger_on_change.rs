@@ -35,7 +35,11 @@ impl AuraRemovalCxLikeCpp<'_> {
                     self.difficulty_store,
                 )
                 .filter(|e| !e.is_empty())
-                .or_else(|| spell_store.get(app.spell_id).map(|info| info.effects.as_slice()))
+                .or_else(|| {
+                    spell_store
+                        .get(app.spell_id)
+                        .map(|info| info.effects.as_slice())
+                })
             else {
                 continue;
             };
@@ -85,7 +89,11 @@ impl AuraRemovalCxLikeCpp<'_> {
             && let Some(effects) = spell_store
                 .effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
                 .filter(|e| !e.is_empty())
-                .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+                .or_else(|| {
+                    spell_store
+                        .get(spell_id)
+                        .map(|info| info.effects.as_slice())
+                })
             && let Some((player_guid, cur_hp, max_hp, powers)) =
                 self.player.current_player_vitals_snapshot_like_cpp()
         {

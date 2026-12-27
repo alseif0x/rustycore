@@ -29,7 +29,10 @@ pub const RESET_CURRENCY_WEEK_CAP_SQL_LIKE_CPP: &str =
 /// (`CHAR_UPD_ARENA_TEAM_STATS` + `CHAR_UPD_ARENA_TEAM_MEMBER`).
 #[must_use]
 pub fn build_arena_team_weekly_reset_statements_like_cpp(
-    teams: &[(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)],
+    teams: &[(
+        ArenaTeamPersistRowLikeCpp,
+        Vec<ArenaTeamMemberPersistRowLikeCpp>,
+    )],
 ) -> Vec<PreparedStatement> {
     let mut stmts = Vec::new();
     for (team, members) in teams {
@@ -373,10 +376,7 @@ mod tests {
         assert_eq!(prune[0].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
         assert_eq!(prune[1].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
 
-        let save = build_save_pool_quest_selections_statements_like_cpp(&[(
-            7,
-            vec![1001, 1002],
-        )]);
+        let save = build_save_pool_quest_selections_statements_like_cpp(&[(7, vec![1001, 1002])]);
         assert_eq!(save.len(), 3);
         assert_eq!(save[0].sql(), CharStatements::DEL_POOL_QUEST_SAVE.sql());
         assert_eq!(save[1].sql(), CharStatements::INS_POOL_QUEST_SAVE.sql());

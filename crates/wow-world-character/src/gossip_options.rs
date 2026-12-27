@@ -27,7 +27,9 @@ fn world_test_consumer_like_cpp<H: CharacterLoginHostLikeCpp>(host: &H) -> bool 
 }
 
 pub fn clear_player_gossip_options_like_cpp<H: CharacterLoginHostLikeCpp>(host: &mut H) -> bool {
-    host.split_interaction().0.clear_gossip_option_aux_like_cpp();
+    host.split_interaction()
+        .0
+        .clear_gossip_option_aux_like_cpp();
     let canonical = host
         .core()
         .with_owned_player_mut_like_cpp(|player| player.clear_gossip_options_like_cpp())
@@ -46,7 +48,9 @@ pub fn replace_player_gossip_options_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &mut H,
     options: Vec<GossipOptionInfo>,
 ) -> bool {
-    host.split_interaction().0.clear_gossip_option_aux_like_cpp();
+    host.split_interaction()
+        .0
+        .clear_gossip_option_aux_like_cpp();
     #[cfg(any(test, feature = "test-fixtures"))]
     let fixture_options = options.clone();
     let mut options = Some(options);

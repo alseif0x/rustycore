@@ -535,20 +535,18 @@ pub fn calculate_player_stat_system_like_cpp(
     } else {
         0
     };
-    let max_mana = if input.mana_base_pct == 1.0
-        && input.mana_flat_aura == 0
-        && input.mana_total_pct == 1.0
-    {
-        i64::from(base_mana)
-            .saturating_add(i64::from(input.gear_mana))
-            .saturating_add(mana_bonus)
-    } else {
-        let scaled_base =
-            (base_mana as f32 + input.gear_mana as f32) * input.mana_base_pct.max(0.0);
-        let total_mana = (scaled_base + input.mana_flat_aura as f32 + mana_bonus as f32)
-            * input.mana_total_pct.max(0.0);
-        i64::from(total_mana.max(0.0).round() as i32)
-    };
+    let max_mana =
+        if input.mana_base_pct == 1.0 && input.mana_flat_aura == 0 && input.mana_total_pct == 1.0 {
+            i64::from(base_mana)
+                .saturating_add(i64::from(input.gear_mana))
+                .saturating_add(mana_bonus)
+        } else {
+            let scaled_base =
+                (base_mana as f32 + input.gear_mana as f32) * input.mana_base_pct.max(0.0);
+            let total_mana = (scaled_base + input.mana_flat_aura as f32 + mana_bonus as f32)
+                * input.mana_total_pct.max(0.0);
+            i64::from(total_mana.max(0.0).round() as i32)
+        };
 
     let class_specific_attack_power = match input.class {
         1 | 2 | 6 => f32::from(input.level) * 3.0 - 20.0,

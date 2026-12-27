@@ -99,7 +99,11 @@ impl PlayerSceneStateLikeCpp {
     }
 
     /// Allocate a synthetic package-only scene (`SceneMgr::PlaySceneByPackageId`, `SceneMgr.cpp:83-93`).
-    pub fn allocate_by_package_like_cpp(&mut self, scene_package_id: u32, playback_flags: u32) -> u32 {
+    pub fn allocate_by_package_like_cpp(
+        &mut self,
+        scene_package_id: u32,
+        playback_flags: u32,
+    ) -> u32 {
         self.allocate_template_like_cpp(0, playback_flags, scene_package_id, false, 0)
     }
 

@@ -303,8 +303,7 @@ pub async fn handle_continue_player_login_with_catalogs_like_cpp<H: ContinueLogi
         let (state, mut hub) = host.split_lifecycle_mut();
         state.clamp_loaded_player_xp_to_next_level_like_cpp(&mut hub)
     };
-    let hydrated_bg_data =
-        hydrate_persisted_battleground_data_for_login_like_cpp(host, guid).await;
+    let hydrated_bg_data = hydrate_persisted_battleground_data_for_login_like_cpp(host, guid).await;
     if saved_character_map_is_battleground {
         // BG-unavailable resume fallback (C++ `Player::LoadFromDB`).
         let fallback = battleground_login_fallback_location_like_cpp(

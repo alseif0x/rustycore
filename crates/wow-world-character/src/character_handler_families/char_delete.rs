@@ -112,9 +112,10 @@ impl CharacterHandlerCxLikeCpp<'_> {
         // BEFORE the delete transaction removes `character_social` rows, but broadcast
         // `SMSG_FRIEND_STATUS(FRIEND_REMOVED)` strictly AFTER the delete commits (`Applied`).
         let friend_lister_counters: Vec<i64> = match social_port.as_ref() {
-            Some(sp) => sp
-                .load_friend_lister_guids_like_cpp(pkt.guid.counter(), false)
-                .await,
+            Some(sp) => {
+                sp.load_friend_lister_guids_like_cpp(pkt.guid.counter(), false)
+                    .await
+            }
             None => Vec::new(),
         };
         match port
@@ -135,8 +136,7 @@ impl CharacterHandlerCxLikeCpp<'_> {
                     let targets: Vec<ObjectGuid> = online
                         .into_iter()
                         .filter(|p| {
-                            p.guid != pkt.guid
-                                && friend_lister_counters.contains(&p.guid.counter())
+                            p.guid != pkt.guid && friend_lister_counters.contains(&p.guid.counter())
                         })
                         .map(|p| p.guid)
                         .collect();
@@ -180,17 +180,18 @@ impl CharacterHandlerCxLikeCpp<'_> {
                     for (petition_guid, owner_guid) in affected {
                         if let Some(petition) = guilds.get_petition(&petition_guid) {
                             use wow_packet::ServerPacket;
-                            let query_pkt = wow_packet::packets::guild::QueryPetitionFoundResponse {
-                                petition_id: petition.petition_id() as u32,
-                                petitioner: petition.owner_guid,
-                                min_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
-                                    as i32,
-                                max_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
-                                    as i32,
-                                title: petition.title,
-                                body_text: String::new(),
-                                static_type: 0,
-                            };
+                            let query_pkt =
+                                wow_packet::packets::guild::QueryPetitionFoundResponse {
+                                    petition_id: petition.petition_id() as u32,
+                                    petitioner: petition.owner_guid,
+                                    min_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
+                                        as i32,
+                                    max_signatures: wow_social::guild::DEFAULT_MIN_PETITION_SIGNS
+                                        as i32,
+                                    title: petition.title,
+                                    body_text: String::new(),
+                                    static_type: 0,
+                                };
                             wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp(
                                 self.hub.shared().core,
                                 &[owner_guid],

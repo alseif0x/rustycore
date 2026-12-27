@@ -90,7 +90,13 @@ where
         }) {
             Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
         } else if disable_mgr.is_some_and(|dm| {
-            dm.is_disabled_for_like_cpp(DISABLE_TYPE_LFG_MAP, d.map, Some(disable_ref), 0, map_store)
+            dm.is_disabled_for_like_cpp(
+                DISABLE_TYPE_LFG_MAP,
+                d.map,
+                Some(disable_ref),
+                0,
+                map_store,
+            )
         }) {
             Some(LFG_LOCKSTATUS_RAID_LOCKED_LIKE_CPP)
         } else if has_active_instance_lock(member.guid, cid) {
@@ -101,7 +107,8 @@ where
             Some(LFG_LOCKSTATUS_TOO_HIGH_LEVEL_LIKE_CPP)
         } else if d.seasonal && !is_season_active(cid) {
             Some(LFG_LOCKSTATUS_NOT_IN_SEASON_LIKE_CPP)
-        } else if d.required_item_level > 0 && f32::from(d.required_item_level) > member.avg_item_level
+        } else if d.required_item_level > 0
+            && f32::from(d.required_item_level) > member.avg_item_level
         {
             Some(LFG_LOCKSTATUS_TOO_LOW_GEAR_SCORE_LIKE_CPP)
         } else if let Some(ar) = access_requirements.and_then(|s| s.get(d.map, d.difficulty)) {
@@ -281,7 +288,13 @@ mod tests {
             name,
         );
         assert!(dungeons.is_empty());
-        assert_eq!(locks.get(&p1).and_then(|m| m.get(&242)).map(|l| l.lock_status), Some(6));
+        assert_eq!(
+            locks
+                .get(&p1)
+                .and_then(|m| m.get(&242))
+                .map(|l| l.lock_status),
+            Some(6)
+        );
         assert_eq!(missing, vec!["P1"]);
 
         // `is_continue == true` keeps `RAID_LOCKED` when all locked players share one instance ID.

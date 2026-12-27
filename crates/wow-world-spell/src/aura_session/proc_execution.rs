@@ -146,14 +146,15 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                         item.stack_amount,
                     );
                     if !on_eff.actions.is_empty() {
-                        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
-                            host,
-                            item_guid_generator,
-                            creature_spawn_catalogs,
-                            on_eff.actions,
-                            next_chain_length,
-                        )
-                        .await;
+                        let _ =
+                            crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                                host,
+                                item_guid_generator,
+                                creature_spawn_catalogs,
+                                on_eff.actions,
+                                next_chain_length,
+                            )
+                            .await;
                     }
                     if !on_eff.prevent_default_action {
                         match eff.aura_type {
@@ -163,11 +164,10 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                                 if eff.trigger_spell_id <= 0 {
                                     continue;
                                 }
-                                let spell_exists = host
-                                    .hub_ref()
-                                    .catalogs
-                                    .spell_store()
-                                    .is_some_and(|store| store.get(eff.trigger_spell_id).is_some());
+                                let spell_exists =
+                                    host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+                                        store.get(eff.trigger_spell_id).is_some()
+                                    });
                                 if !spell_exists {
                                     tracing::error!(
                                         aura_spell_id = item.aura_spell_id,
@@ -179,7 +179,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                                 let mut metadata = SpellCastMetadata::default();
                                 metadata.caster_guid_override = Some(item.owner_guid);
                                 metadata.trigger_cast_flags_like_cpp = TRIGGERED_FULL_MASK_LIKE_CPP;
-                                metadata.triggering_aura_spell_id_like_cpp = Some(item.aura_spell_id);
+                                metadata.triggering_aura_spell_id_like_cpp =
+                                    Some(item.aura_spell_id);
                                 metadata.proc_chain_length_like_cpp = next_chain_length;
                                 if eff.aura_type
                                     == aura_types::SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE
@@ -212,10 +213,8 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                                     && damage > 0
                                     && !item.proc_target_guid.is_empty()
                                 {
-                                    let (cast_id, visual) = proc_cast_id_and_visual_like_cpp(
-                                        host,
-                                        item.aura_spell_id,
-                                    );
+                                    let (cast_id, visual) =
+                                        proc_cast_id_and_visual_like_cpp(host, item.aura_spell_id);
                                     if host
                                         .apply_damage_from_caster_like_cpp(
                                             item_guid_generator,
@@ -280,14 +279,15 @@ pub(super) async fn execute_planned_proc_batch_like_cpp<H: SpellExecutionHostLik
                         item.stack_amount,
                     );
                     if !after_eff.actions.is_empty() {
-                        let _ = crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
-                            host,
-                            item_guid_generator,
-                            creature_spawn_catalogs,
-                            after_eff.actions,
-                            next_chain_length,
-                        )
-                        .await;
+                        let _ =
+                            crate::spell_scripts::flush_script_actions_for_player_host_like_cpp(
+                                host,
+                                item_guid_generator,
+                                creature_spawn_catalogs,
+                                after_eff.actions,
+                                next_chain_length,
+                            )
+                            .await;
                     }
                 }
             }

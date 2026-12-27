@@ -56,7 +56,8 @@ impl QuestObjectiveAccessLikeCpp<'_> {
             .core
             .group_difficulty_access_like_cpp()
             .group_snapshot_like_cpp(group_guid)?;
-        if !group.members.contains(&player_guid) || !group.members.contains(&effective_target_guid) {
+        if !group.members.contains(&player_guid) || !group.members.contains(&effective_target_guid)
+        {
             return Some(false);
         }
         if !require_same_subgroup || !group.is_raid_group() {

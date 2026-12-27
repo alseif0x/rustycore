@@ -66,8 +66,8 @@ use wow_world_creature::{
 };
 use wow_world_entities::CreatureSpawnCatalogsLikeCpp;
 use wow_world_spell::{
-    AURA_TRIGGER_HEALTH_BELOW_LIKE_CPP, AURA_TRIGGER_POWER_GAIN_LIKE_CPP,
-    AuraHostLikeCpp, drain_and_execute_aura_trigger_spells_like_cpp,
+    AURA_TRIGGER_HEALTH_BELOW_LIKE_CPP, AURA_TRIGGER_POWER_GAIN_LIKE_CPP, AuraHostLikeCpp,
+    drain_and_execute_aura_trigger_spells_like_cpp,
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
     tick_auras_expiry_only,
 };
@@ -421,7 +421,11 @@ fn p2_148_live_melee_reward_rage_scales_with_aura_213_329_and_rate_and_skips_man
         .unwrap();
 
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
     creature.unit_mut().world_mut().object_mut().set_entry(100);
     creature.unit_mut().set_level(80);
     creature.unit_mut().set_max_health(100_000);
@@ -776,7 +780,11 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(0, 0);
         let mut player = Box::new(Player::new(Some(1), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_race(1);
         player.unit_mut().set_class(1);
         player.unit_mut().set_level(80);
@@ -856,7 +864,11 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
     let slot_of = |sess: &WorldSession, sid: i32| -> Option<u8> {
         sess.hub_ref()
             .resolved_player_visible_auras_like_cpp()
-            .and_then(|a| a.values().find(|app| app.spell_id == sid).map(|app| app.slot))
+            .and_then(|a| {
+                a.values()
+                    .find(|app| app.spell_id == sid)
+                    .map(|app| app.slot)
+            })
     };
 
     // Cast helper executing the real spell pipeline (Spell::EffectApplyAura -> AuraRemovalCxLikeCpp).
@@ -883,7 +895,14 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
     }
 
     // --- 1. Negative test for 495: manual cancel via remove_aura does NOT trigger ---
-    cast_self(&mut session, &item_gen, &creature_spawns, player_guid, SPELL_ON_EXPIRE).await;
+    cast_self(
+        &mut session,
+        &item_gen,
+        &creature_spawns,
+        player_guid,
+        SPELL_ON_EXPIRE,
+    )
+    .await;
     let slot_cancel = slot_of(&session, SPELL_ON_EXPIRE).expect("495 aura applied");
     assert!(session.remove_aura(slot_cancel).is_ok());
     let fired =
@@ -896,7 +915,14 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
     assert!(!has_aura(&session, SPELL_EXPIRE_RESULT));
 
     // --- 2. Positive test for 495: natural expiry via tick_auras_expiry_only triggers ---
-    cast_self(&mut session, &item_gen, &creature_spawns, player_guid, SPELL_ON_EXPIRE).await;
+    cast_self(
+        &mut session,
+        &item_gen,
+        &creature_spawns,
+        player_guid,
+        SPELL_ON_EXPIRE,
+    )
+    .await;
     let slot_exp = slot_of(&session, SPELL_ON_EXPIRE).expect("495 aura re-applied");
     {
         let mut mgr = manager.lock().unwrap();
@@ -928,7 +954,14 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
     assert!(has_aura(&session, SPELL_EXPIRE_RESULT));
 
     // --- 3. Positive + negative tests for 468 (HealthBelowPct 35%) ---
-    cast_self(&mut session, &item_gen, &creature_spawns, player_guid, SPELL_ON_HP_BELOW).await;
+    cast_self(
+        &mut session,
+        &item_gen,
+        &creature_spawns,
+        player_guid,
+        SPELL_ON_HP_BELOW,
+    )
+    .await;
     let fired =
         drain_and_execute_aura_trigger_spells_like_cpp(&mut session, &item_gen, &creature_spawns)
             .await;
@@ -978,8 +1011,22 @@ async fn p2_148_aura_triggers_495_expire_468_health_and_328_396_power() {
     );
 
     // --- 4. Positive + negative tests for 328 (PowerPct >= 50%) & 396 (PowerAmount >= 200) ---
-    cast_self(&mut session, &item_gen, &creature_spawns, player_guid, SPELL_ON_POWER_PCT).await;
-    cast_self(&mut session, &item_gen, &creature_spawns, player_guid, SPELL_ON_POWER_AMT).await;
+    cast_self(
+        &mut session,
+        &item_gen,
+        &creature_spawns,
+        player_guid,
+        SPELL_ON_POWER_PCT,
+    )
+    .await;
+    cast_self(
+        &mut session,
+        &item_gen,
+        &creature_spawns,
+        player_guid,
+        SPELL_ON_POWER_AMT,
+    )
+    .await;
     let fired =
         drain_and_execute_aura_trigger_spells_like_cpp(&mut session, &item_gen, &creature_spawns)
             .await;

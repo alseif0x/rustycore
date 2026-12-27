@@ -28,7 +28,11 @@ impl AuraRemovalCxLikeCpp<'_> {
         let Some(effects) = spell_store
             .effects_for_difficulty_like_cpp(spell_id, difficulty_id, self.difficulty_store)
             .filter(|e| !e.is_empty())
-            .or_else(|| spell_store.get(spell_id).map(|info| info.effects.as_slice()))
+            .or_else(|| {
+                spell_store
+                    .get(spell_id)
+                    .map(|info| info.effects.as_slice())
+            })
         else {
             return;
         };
@@ -51,10 +55,7 @@ impl AuraRemovalCxLikeCpp<'_> {
                 Some((faction_id, amount))
             })
             .collect();
-        let Some(packet) = self
-            .player
-            .apply_force_reactions_like_cpp(&changes, apply)
-        else {
+        let Some(packet) = self.player.apply_force_reactions_like_cpp(&changes, apply) else {
             return;
         };
         if !self.player.is_logged_in_like_cpp() {

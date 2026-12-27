@@ -75,20 +75,7 @@ pub(super) static NEXT_SUMMON_TYPE_GUID_COUNTER: AtomicI64 = AtomicI64::new(0x58
 pub const fn is_multi_summon_properties_id_like_cpp(misc_value_b: i32) -> bool {
     matches!(
         misc_value_b,
-        64 | 61
-            | 1101
-            | 66
-            | 648
-            | 2301
-            | 1061
-            | 1261
-            | 629
-            | 181
-            | 715
-            | 1562
-            | 833
-            | 1161
-            | 713
+        64 | 61 | 1101 | 66 | 648 | 2301 | 1061 | 1261 | 629 | 181 | 715 | 1562 | 833 | 1161 | 713
     )
 }
 
@@ -283,7 +270,10 @@ pub(in crate::execution_session) async fn apply_summon_type_effect_like_cpp<
                 | SUMMON_CATEGORY_ALLY_LIKE_CPP
                 | SUMMON_CATEGORY_UNK_LIKE_CPP
         ) && (p.flags[0] & SUMMON_PROP_FLAG_JOIN_SPAWN_GROUP_LIKE_CPP) == 0
-            && matches!(p.title, SUMMON_TITLE_TOTEM_LIKE_CPP | SUMMON_TITLE_LIGHTWELL_LIKE_CPP)
+            && matches!(
+                p.title,
+                SUMMON_TITLE_TOTEM_LIKE_CPP | SUMMON_TITLE_LIGHTWELL_LIKE_CPP
+            )
     });
 
     if is_totem {
@@ -363,56 +353,64 @@ async fn spawn_totem_like_cpp<H: SpellExecutionHostLikeCpp>(
     };
 
     // 1. Resolve map key, caster state, spawn position, and usable totem slot (`Totem.cpp:58-60`).
-    let (map_id, instance_id, caster_level, caster_faction, caster_phase, spawn_pos, slot_index, existing_in_slot) =
-        {
-            let core = host.core();
-            let handle = core.player_handle_like_cpp?;
-            let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-            let wow_map::PlayerResidenceLikeCpp::Active(key) =
-                manager.player_residence_like_cpp(handle)?
-            else {
-                return None;
-            };
-            let map = manager.find_map(key.map_id, key.instance_id)?.map();
-            let unit = if caster_guid.is_player() {
-                map.get_typed_player(caster_guid).map(|p| p.unit())
-            } else if caster_guid.is_creature_or_vehicle() {
-                map.get_typed_creature(caster_guid).map(|c| c.unit())
-            } else {
-                None
-            }?;
-            let caster_pos = unit.world().position();
-            let spawn_pos = effect_target_data
-                .dst_location
-                .as_ref()
-                .or(fallback_target_data.dst_location.as_ref())
-                .map(|l| l.position)
-                .unwrap_or_else(|| {
-                    Position::new(
-                        caster_pos.x + caster_pos.orientation.cos() * 2.0,
-                        caster_pos.y + caster_pos.orientation.sin() * 2.0,
-                        caster_pos.z,
-                        caster_pos.orientation,
-                    )
-                });
-            let slot_index = resolve_totem_slot_like_cpp(map, unit, props.slot);
-            let existing = if (UNIT_SUMMON_SLOT_TOTEM..MAX_UNIT_TOTEM_SLOT).contains(&slot_index) {
-                let g = unit.subsystems().control.summon_slots[slot_index];
-                (!g.is_empty()).then_some(g)
-            } else {
-                None
-            };
-            (
-                key.map_id,
-                key.instance_id,
-                unit.data().level.max(1) as u8,
-                unit.data().faction_template.max(0) as u32,
-                unit.world().phase_shift().clone(),
-                spawn_pos,
-                slot_index,
-                existing,
-            )
+    let (
+        map_id,
+        instance_id,
+        caster_level,
+        caster_faction,
+        caster_phase,
+        spawn_pos,
+        slot_index,
+        existing_in_slot,
+    ) = {
+        let core = host.core();
+        let handle = core.player_handle_like_cpp?;
+        let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
+        let wow_map::PlayerResidenceLikeCpp::Active(key) =
+            manager.player_residence_like_cpp(handle)?
+        else {
+            return None;
         };
+        let map = manager.find_map(key.map_id, key.instance_id)?.map();
+        let unit = if caster_guid.is_player() {
+            map.get_typed_player(caster_guid).map(|p| p.unit())
+        } else if caster_guid.is_creature_or_vehicle() {
+            map.get_typed_creature(caster_guid).map(|c| c.unit())
+        } else {
+            None
+        }?;
+        let caster_pos = unit.world().position();
+        let spawn_pos = effect_target_data
+            .dst_location
+            .as_ref()
+            .or(fallback_target_data.dst_location.as_ref())
+            .map(|l| l.position)
+            .unwrap_or_else(|| {
+                Position::new(
+                    caster_pos.x + caster_pos.orientation.cos() * 2.0,
+                    caster_pos.y + caster_pos.orientation.sin() * 2.0,
+                    caster_pos.z,
+                    caster_pos.orientation,
+                )
+            });
+        let slot_index = resolve_totem_slot_like_cpp(map, unit, props.slot);
+        let existing = if (UNIT_SUMMON_SLOT_TOTEM..MAX_UNIT_TOTEM_SLOT).contains(&slot_index) {
+            let g = unit.subsystems().control.summon_slots[slot_index];
+            (!g.is_empty()).then_some(g)
+        } else {
+            None
+        };
+        (
+            key.map_id,
+            key.instance_id,
+            unit.data().level.max(1) as u8,
+            unit.data().faction_template.max(0) as u32,
+            unit.world().phase_shift().clone(),
+            spawn_pos,
+            slot_index,
+            existing,
+        )
+    };
 
     // 2. Allocate GUID and send `SMSG_TOTEM_CREATED` BEFORE removing old totem and BEFORE adding
     //    to world (`Totem.cpp:55-70`: "client requires SMSG_TOTEM_CREATED to be sent before
@@ -455,7 +453,11 @@ async fn spawn_totem_like_cpp<H: SpellExecutionHostLikeCpp>(
 
     // 4. Construct canonical Totem creature (`Totem::InitStats`, `Totem.cpp:72-88`).
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(totem_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(totem_guid);
     creature
         .unit_mut()
         .world_mut()
@@ -468,10 +470,18 @@ async fn spawn_totem_like_cpp<H: SpellExecutionHostLikeCpp>(
     creature.unit_mut().set_summoned_by_like_cpp(caster_guid);
     creature.unit_mut().set_created_by_like_cpp(caster_guid);
     creature.unit_mut().set_created_by_spell_like_cpp(spell_id);
-    creature.unit_mut().subsystems_mut().control.set_owner_guid(Some(caster_guid));
+    creature
+        .unit_mut()
+        .subsystems_mut()
+        .control
+        .set_owner_guid(Some(caster_guid));
     creature.add_unit_type_mask_like_cpp(UNIT_MASK_SUMMON | UNIT_MASK_MINION | UNIT_MASK_TOTEM);
     creature.set_summon_like_cpp(true);
-    creature.init_temp_summon_like_cpp(TempSummonType::ManualDespawn, duration_ms as u32, caster_guid);
+    creature.init_temp_summon_like_cpp(
+        TempSummonType::ManualDespawn,
+        duration_ms as u32,
+        caster_guid,
+    );
 
     let mut template_spells = [0u32; MAX_CREATURE_SPELLS];
     let mut display_id = creature_entry;
@@ -777,27 +787,25 @@ pub(super) fn apply_destroy_all_totems_with_refund_like_cpp<H: SpellExecutionHos
     };
 
     let refund = if refund_pct > 0 && total_mana > 0 && max_mana > 0 {
-        ((total_mana.saturating_mul(i64::from(refund_pct))) / 100)
-            .clamp(0, i64::from(i32::MAX)) as i32
+        ((total_mana.saturating_mul(i64::from(refund_pct))) / 100).clamp(0, i64::from(i32::MAX))
+            as i32
     } else {
         0
     };
 
     if refund > 0 {
-        let outcome = host
-            .core()
-            .mutate_canonical_player_like_cpp(|player| {
-                let cur = player.get_power(PowerType::Mana);
-                let max = player.get_max_power(PowerType::Mana);
-                let next = cur.saturating_add(refund).clamp(0, max);
-                player.unit_mut().set_power(PowerType::Mana, next);
-                let update_pkt = unit_values_update_to_update_object(
-                    player_guid,
-                    player.unit().world().map_id() as u16,
-                    &player.unit().values_update(),
-                );
-                (next - cur, update_pkt)
-            });
+        let outcome = host.core().mutate_canonical_player_like_cpp(|player| {
+            let cur = player.get_power(PowerType::Mana);
+            let max = player.get_max_power(PowerType::Mana);
+            let next = cur.saturating_add(refund).clamp(0, max);
+            player.unit_mut().set_power(PowerType::Mana, next);
+            let update_pkt = unit_values_update_to_update_object(
+                player_guid,
+                player.unit().world().map_id() as u16,
+                &player.unit().values_update(),
+            );
+            (next - cur, update_pkt)
+        });
         if let Some((applied, update_pkt)) = outcome {
             host.send_packet(&SpellEnergizeLog {
                 target: player_guid,

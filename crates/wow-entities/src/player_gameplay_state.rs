@@ -656,7 +656,9 @@ impl PlayerGameplayState {
         ignore_account_guid: ObjectGuid,
     ) -> bool {
         (!ignore_guid.is_empty()
-            && (self.social_ignored_entries_like_cpp.contains_key(&ignore_guid)
+            && (self
+                .social_ignored_entries_like_cpp
+                .contains_key(&ignore_guid)
                 || self.social.ignore_guids.contains(&ignore_guid)))
             || (!ignore_account_guid.is_empty()
                 && self

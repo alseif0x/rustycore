@@ -16,7 +16,10 @@ impl BattlePetAccountOwnerLikeCpp {
     }
 
     /// C++ `BattlePetMgr::GetBattlePetSpeciesBySpell(spellId)`.
-    pub fn species_by_spell_like_cpp(&self, spell_id: i32) -> Option<wow_data::BattlePetSpeciesEntry> {
+    pub fn species_by_spell_like_cpp(
+        &self,
+        spell_id: i32,
+    ) -> Option<wow_data::BattlePetSpeciesEntry> {
         if spell_id <= 0 {
             return None;
         }
@@ -125,7 +128,10 @@ impl BattlePetAccountOwnerLikeCpp {
     /// Snapshot non-removed `(species_id, count)` totals visible to `owner_guid`
     /// (`CONDITION_BATTLE_PET_COUNT`, `ConditionMgr.cpp:655-663`).
     #[must_use]
-    pub fn species_counts_snapshot_like_cpp(&self, owner_guid: Option<ObjectGuid>) -> Vec<(u32, u32)> {
+    pub fn species_counts_snapshot_like_cpp(
+        &self,
+        owner_guid: Option<ObjectGuid>,
+    ) -> Vec<(u32, u32)> {
         let mut counts = std::collections::BTreeMap::<u32, u32>::new();
         let state = self
             .state

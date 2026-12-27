@@ -5,7 +5,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use wow_ai::{SmartActionType, SmartScriptHolder, SmartScriptType, SmartTargetType, smart_event_flags};
+use wow_ai::{
+    SmartActionType, SmartScriptHolder, SmartScriptType, SmartTargetType, smart_event_flags,
+};
 use wow_constants::ChatMsg;
 use wow_core::{ObjectGuid, Position};
 use wow_data::{
@@ -61,7 +63,11 @@ fn setup_map_and_creature(entry: u32, spawn_id: u64) -> (SharedCanonicalMapManag
     let guid = ObjectGuid::create_creature_like_cpp(0, 0, entry, spawn_id as i64);
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(0, 0).unwrap();
     creature
         .unit_mut()
@@ -76,7 +82,10 @@ fn setup_map_and_creature(entry: u32, spawn_id: u64) -> (SharedCanonicalMapManag
     (Arc::new(Mutex::new(mgr)), guid)
 }
 
-fn empty_admitted_outcome(diff_ms: u32, creature_guid: ObjectGuid) -> AdmittedCreatureCombatPhasesOutcomeLikeCpp {
+fn empty_admitted_outcome(
+    diff_ms: u32,
+    creature_guid: ObjectGuid,
+) -> AdmittedCreatureCombatPhasesOutcomeLikeCpp {
     let mut out = AdmittedCreatureCombatPhasesOutcomeLikeCpp::refused_like_cpp(
         CreatureExecutionAdmissionLikeCpp::Admitted,
         CreatureExecutionOwnerLikeCpp::CanonicalAdmitted,
@@ -181,7 +190,10 @@ fn smart_script_runtime_executes_spawn_aggro_update_evade_and_death_on_canonical
 
     // 1. Spawn triggers AiInit -> SetReactState(Defensive).
     let mut spawn_outcome = empty_admitted_outcome(0, guid);
-    spawn_outcome.lifecycle.spawned_guids_like_cpp.push((0, 0, guid));
+    spawn_outcome
+        .lifecycle
+        .spawned_guids_like_cpp
+        .push((0, 0, guid));
     let s1 = run_admitted_creature_smart_scripts_like_cpp(
         &spawn_outcome,
         &catalogs,
@@ -193,26 +205,37 @@ fn smart_script_runtime_executes_spawn_aggro_update_evade_and_death_on_canonical
     assert_eq!(s1.state_mutations, 1);
     {
         let guard = manager.lock().unwrap();
-        let c = guard.find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap();
+        let c = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(guid)
+            .unwrap();
         assert_eq!(c.react_state(), ReactState::Defensive);
     }
 
     // 2. Aggro triggers SetEventPhase(1) + linked SetFaction(14), then UpdateIc(500ms) emits Cast(133).
     {
         let mut guard = manager.lock().unwrap();
-        let _ = guard.find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(guid, |c| {
-            c.unit_mut().set_attacking(Some(player_guid));
-        });
+        let _ = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .with_creature_mut_like_cpp(guid, |c| {
+                c.unit_mut().set_attacking(Some(player_guid));
+            });
     }
     let mut aggro_outcome = empty_admitted_outcome(500, guid);
-    aggro_outcome.aggro_committed_starts.push(CreatureAttackStartLikeCppCommand {
-        attacker_guid: guid,
-        victim_guid: player_guid,
-        previous_victim_guid: None,
-        map_id: 0,
-        instance_id: 0,
-        packet_already_broadcast: false,
-    });
+    aggro_outcome
+        .aggro_committed_starts
+        .push(CreatureAttackStartLikeCppCommand {
+            attacker_guid: guid,
+            victim_guid: player_guid,
+            previous_victim_guid: None,
+            map_id: 0,
+            instance_id: 0,
+            packet_already_broadcast: false,
+        });
     let s2 = run_admitted_creature_smart_scripts_like_cpp(
         &aggro_outcome,
         &catalogs,
@@ -226,24 +249,35 @@ fn smart_script_runtime_executes_spawn_aggro_update_evade_and_death_on_canonical
     assert_eq!(s2.creatures_ticked, 1);
     {
         let guard = manager.lock().unwrap();
-        let c = guard.find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap();
+        let c = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(guid)
+            .unwrap();
         assert_eq!(c.faction(), 14);
     }
 
     // 3. Evade sets NPC flag 0x1 and resets phase back to 0.
     {
         let mut guard = manager.lock().unwrap();
-        let _ = guard.find_map_mut(0, 0).unwrap().map_mut().with_creature_mut_like_cpp(guid, |c| {
-            c.combat_stop();
-        });
+        let _ = guard
+            .find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .with_creature_mut_like_cpp(guid, |c| {
+                c.combat_stop();
+            });
     }
     let mut evade_outcome = empty_admitted_outcome(100, guid);
-    evade_outcome.aggro_committed_stops.push(CreatureAttackStopLikeCppCommand {
-        attacker_guid: guid,
-        victim_guid: player_guid,
-        map_id: 0,
-        instance_id: 0,
-    });
+    evade_outcome
+        .aggro_committed_stops
+        .push(CreatureAttackStopLikeCppCommand {
+            attacker_guid: guid,
+            victim_guid: player_guid,
+            map_id: 0,
+            instance_id: 0,
+        });
     let _ = run_admitted_creature_smart_scripts_like_cpp(
         &evade_outcome,
         &catalogs,
@@ -254,17 +288,31 @@ fn smart_script_runtime_executes_spawn_aggro_update_evade_and_death_on_canonical
     );
     {
         let guard = manager.lock().unwrap();
-        let c = guard.find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap();
+        let c = guard
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(guid)
+            .unwrap();
         assert_eq!(c.npc_flags(), 0x1);
     }
     assert_eq!(
-        catalogs.smart_runtime_state.lock().unwrap().get(0, 0, guid).unwrap().phase(),
+        catalogs
+            .smart_runtime_state
+            .lock()
+            .unwrap()
+            .get(0, 0, guid)
+            .unwrap()
+            .phase(),
         0
     );
 
     // 4. Death cleans up active runtime instance.
     let mut death_outcome = empty_admitted_outcome(0, guid);
-    death_outcome.lifecycle.died_guids_like_cpp.push((0, 0, guid));
+    death_outcome
+        .lifecycle
+        .died_guids_like_cpp
+        .push((0, 0, guid));
     let _ = run_admitted_creature_smart_scripts_like_cpp(
         &death_outcome,
         &catalogs,
@@ -273,7 +321,10 @@ fn smart_script_runtime_executes_spawn_aggro_update_evade_and_death_on_canonical
         |_| None,
         None,
     );
-    assert_eq!(catalogs.smart_runtime_state.lock().unwrap().active_count(), 0);
+    assert_eq!(
+        catalogs.smart_runtime_state.lock().unwrap().active_count(),
+        0
+    );
 }
 
 #[test]
@@ -299,7 +350,10 @@ fn negative_guid_script_overrides_template_entry_in_live_runtime() {
         SmartActionType::SetFaction,
         [16, 0, 0, 0, 0, 0, 0],
     );
-    let store = Arc::new(SmartScriptStore::from_rows(vec![template_row, per_guid_row]));
+    let store = Arc::new(SmartScriptStore::from_rows(vec![
+        template_row,
+        per_guid_row,
+    ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store);
     let registry = PlayerRegistry::new();
 
@@ -314,6 +368,11 @@ fn negative_guid_script_overrides_template_entry_in_live_runtime() {
         None,
     );
     let guard = manager.lock().unwrap();
-    let c = guard.find_map(0, 0).unwrap().map().get_typed_creature(guid).unwrap();
+    let c = guard
+        .find_map(0, 0)
+        .unwrap()
+        .map()
+        .get_typed_creature(guid)
+        .unwrap();
     assert_eq!(c.faction(), 16);
 }

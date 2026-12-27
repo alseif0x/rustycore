@@ -44,8 +44,7 @@ use wow_data::{
     BattlePetSpeciesStateStore, BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, Db2IdStore,
     DifficultyStore, EffectiveCoreSpellDb2StoresLikeCpp, PhaseEntry, PhaseGroupStore, PhaseStore,
     SceneTemplateRowLikeCpp, SceneTemplateStoreLikeCpp, ScriptNameInternerLikeCpp,
-    SpellCategoryStore, SpellClassOptionsStore, SpellEffectInfo, SpellInfo,
-    SpellXSpellVisualStore,
+    SpellCategoryStore, SpellClassOptionsStore, SpellEffectInfo, SpellInfo, SpellXSpellVisualStore,
 };
 use wow_entities::{
     Creature, Item, MapObjectRecord, Player, PlayerActionButtonRecord, SpellCastMetadata,
@@ -98,10 +97,23 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
     out
 }
 
-fn eff(index: u32, effect: u32, aura: i32, bp: i32, m1: i32, m2: i32, trig: i32) -> SpellEffectInfo {
+fn eff(
+    index: u32,
+    effect: u32,
+    aura: i32,
+    bp: i32,
+    m1: i32,
+    m2: i32,
+    trig: i32,
+) -> SpellEffectInfo {
     SpellEffectInfo {
-        effect_index: index, effect, effect_aura: aura, effect_base_points: bp,
-        effect_misc_value_1: m1, effect_misc_value_2: m2, effect_trigger_spell: trig,
+        effect_index: index,
+        effect,
+        effect_aura: aura,
+        effect_base_points: bp,
+        effect_misc_value_1: m1,
+        effect_misc_value_2: m2,
+        effect_trigger_spell: trig,
         ..Default::default()
     }
 }
@@ -152,28 +164,56 @@ fn build_hydrated_spell_store(
             next_eff_id += 1;
         }
         categories.push(SpellCategoriesEntry {
-            id: (idx + 1) as u32, spell_id: spell_id as u32, difficulty_id: 0,
-            category: 0, defense_type: 0, dispel_type: 0, mechanic: 0,
-            prevention_type: 0, start_recovery_category: 0, charge_category: 0,
+            id: (idx + 1) as u32,
+            spell_id: spell_id as u32,
+            difficulty_id: 0,
+            category: 0,
+            defense_type: 0,
+            dispel_type: 0,
+            mechanic: 0,
+            prevention_type: 0,
+            start_recovery_category: 0,
+            charge_category: 0,
         });
         miscs.push(SpellMiscEntry {
-            id: (idx + 1) as u32, attributes: attrs, difficulty_id: 0,
-            casting_time_index: 0, duration_index: 0, range_index: 0, school_mask: 1,
-            speed: 0.0, launch_delay: 0.0, min_duration: 0.0, spell_icon_file_data_id: 0,
-            active_icon_file_data_id: 0, content_tuning_id: 0,
-            show_future_spell_player_condition_id: 0, spell_id: spell_id as u32,
+            id: (idx + 1) as u32,
+            attributes: attrs,
+            difficulty_id: 0,
+            casting_time_index: 0,
+            duration_index: 0,
+            range_index: 0,
+            school_mask: 1,
+            speed: 0.0,
+            launch_delay: 0.0,
+            min_duration: 0.0,
+            spell_icon_file_data_id: 0,
+            active_icon_file_data_id: 0,
+            content_tuning_id: 0,
+            show_future_spell_player_condition_id: 0,
+            spell_id: spell_id as u32,
         });
         let first = effects.first().cloned().unwrap_or_default();
-        store.insert(spell_id, SpellInfo {
-            spell_id, cast_time_ms: 0, cooldown_ms: 0, recovery_time_ms: 0,
-            effect_type: first.effect, effect_base_points: first.effect_base_points,
-            effect_bonus_coefficient: 0.0, aura_type: (first.effect_aura != 0).then_some(first.effect_aura),
-            display_flags: 0, requires_spell_focus: 0, power_costs: Vec::new(), effects,
-        });
+        store.insert(
+            spell_id,
+            SpellInfo {
+                spell_id,
+                cast_time_ms: 0,
+                cooldown_ms: 0,
+                recovery_time_ms: 0,
+                effect_type: first.effect,
+                effect_base_points: first.effect_base_points,
+                effect_bonus_coefficient: 0.0,
+                aura_type: (first.effect_aura != 0).then_some(first.effect_aura),
+                display_flags: 0,
+                requires_spell_focus: 0,
+                power_costs: Vec::new(),
+                effects,
+            },
+        );
     }
 
-    Arc::new(store.hydrate_effective_core_db2_like_cpp(
-        EffectiveCoreSpellDb2StoresLikeCpp::new(
+    Arc::new(
+        store.hydrate_effective_core_db2_like_cpp(EffectiveCoreSpellDb2StoresLikeCpp::new(
             SpellCategoriesStore::from_entries(categories),
             SpellMiscStore::from_entries(miscs),
             SpellEffectDb2Store::from_entries(db2_effects),
@@ -184,8 +224,8 @@ fn build_hydrated_spell_store(
             SpellCastingRequirementsStore::from_entries([]),
             SpellPowerStore::from_entries([]),
             SpellPowerDifficultyStore::from_entries([]),
-        ),
-    ))
+        )),
+    )
 }
 
 struct FakeBattlePetLease {
@@ -214,10 +254,7 @@ struct FakeBattlePetPersistence {
     slots: Mutex<Vec<DurableBattlePetSlotLikeCpp>>,
 }
 impl FakeBattlePetPersistence {
-    fn new(
-        pets: Vec<DurableBattlePetRowLikeCpp>,
-        slots: Vec<DurableBattlePetSlotLikeCpp>,
-    ) -> Self {
+    fn new(pets: Vec<DurableBattlePetRowLikeCpp>, slots: Vec<DurableBattlePetSlotLikeCpp>) -> Self {
         Self {
             held: Arc::new(AtomicBool::new(false)),
             fence: AtomicU64::new(0),
@@ -394,17 +431,27 @@ fn setup_session(
     player_guid: ObjectGuid,
     spell_store: Arc<wow_data::SpellStore>,
     pos: Position,
-) -> (WorldSession, Arc<Mutex<MapManager>>, PlayerHandle, flume::Receiver<Vec<u8>>) {
+) -> (
+    WorldSession,
+    Arc<Mutex<MapManager>>,
+    PlayerHandle,
+    flume::Receiver<Vec<u8>>,
+) {
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     let handle = {
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(0, 0);
         let mut player = Box::new(Player::new(Some(1), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().set_max_health(1_000);
         player.unit_mut().set_health(1_000);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
-        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos).unwrap();
+        mgr.attach_player_like_cpp(h, MapKey::new(0, 0), pos)
+            .unwrap();
         h
     };
     let (_ptx, prx) = flume::bounded(8);
@@ -501,24 +548,136 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
     multi_cast[7] = 0x0000_0020; // SPELL_ATTR7_CAN_BE_MULTI_CAST
 
     let spell_store = build_hydrated_spell_store(vec![
-        (SPELL_ENABLE_BP, [0; 15], vec![eff(0, SPELL_EFFECT_ENABLE_BATTLE_PETS, 0, 0, 0, 0, 0)]),
-        (SPELL_HEAL_BP, [0; 15], vec![eff(0, SPELL_EFFECT_HEAL_BATTLEPET_PCT, 0, 50, 0, 0, 0)]),
-        (SPELL_ILLUSION, [0; 15], vec![eff(0, SPELL_EFFECT_APPLY_ENCHANT_ILLUSION, 0, 0, 5_384, 0, 0)]),
-        (SPELL_CAST_BTNS, [0; 15], vec![eff(0, SPELL_EFFECT_CAST_BUTTON, 0, 0, 0, 3, 0)]),
-        (SPELL_BTN_OK, multi_cast, vec![eff(0, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_INCREASE_SPEED, 10, 0, 0, 0)]),
-        (SPELL_BTN_NO_ATTR, [0; 15], vec![eff(0, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_INCREASE_SPEED, 20, 0, 0, 0)]),
-        (SPELL_BTN_ON_CD, multi_cast, vec![eff(0, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_INCREASE_SPEED, 30, 0, 0, 0)]),
-        (SPELL_RAF_CALL, [0; 15], vec![eff(0, SPELL_EFFECT_SUMMON_RAF_FRIEND, 0, 0, 0, 0, SPELL_RAF_TRIG)]),
-        (SPELL_RAF_TRIG, [0; 15], vec![eff(0, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_INCREASE_SPEED, 15, 0, 0, 0)]),
-        (SPELL_PLAY_SCENE, [0; 15], vec![eff(0, SPELL_EFFECT_PLAY_SCENE, 0, 0, 1_411, 0, 0)]),
-        (SPELL_PLAY_PKG, [0; 15], vec![eff(0, SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE, 0, 0, 9_412, 0, 0)]),
-        (SPELL_JUMP_CHARGE, [0; 15], vec![eff(0, SPELL_EFFECT_JUMP_CHARGE, 0, 0, 30, 0, 0)]),
-        (SPELL_GUILD_TAB, [0; 15], vec![eff(0, SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 0, 2, 0, 0, 0)]),
+        (
+            SPELL_ENABLE_BP,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_ENABLE_BATTLE_PETS, 0, 0, 0, 0, 0)],
+        ),
+        (
+            SPELL_HEAL_BP,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_HEAL_BATTLEPET_PCT, 0, 50, 0, 0, 0)],
+        ),
+        (
+            SPELL_ILLUSION,
+            [0; 15],
+            vec![eff(
+                0,
+                SPELL_EFFECT_APPLY_ENCHANT_ILLUSION,
+                0,
+                0,
+                5_384,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_CAST_BTNS,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_CAST_BUTTON, 0, 0, 0, 3, 0)],
+        ),
+        (
+            SPELL_BTN_OK,
+            multi_cast,
+            vec![eff(
+                0,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_INCREASE_SPEED,
+                10,
+                0,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_BTN_NO_ATTR,
+            [0; 15],
+            vec![eff(
+                0,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_INCREASE_SPEED,
+                20,
+                0,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_BTN_ON_CD,
+            multi_cast,
+            vec![eff(
+                0,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_INCREASE_SPEED,
+                30,
+                0,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_RAF_CALL,
+            [0; 15],
+            vec![eff(
+                0,
+                SPELL_EFFECT_SUMMON_RAF_FRIEND,
+                0,
+                0,
+                0,
+                0,
+                SPELL_RAF_TRIG,
+            )],
+        ),
+        (
+            SPELL_RAF_TRIG,
+            [0; 15],
+            vec![eff(
+                0,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_INCREASE_SPEED,
+                15,
+                0,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_PLAY_SCENE,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_PLAY_SCENE, 0, 0, 1_411, 0, 0)],
+        ),
+        (
+            SPELL_PLAY_PKG,
+            [0; 15],
+            vec![eff(
+                0,
+                SPELL_EFFECT_PLAY_SCENE_SCRIPT_PACKAGE,
+                0,
+                0,
+                9_412,
+                0,
+                0,
+            )],
+        ),
+        (
+            SPELL_JUMP_CHARGE,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_JUMP_CHARGE, 0, 0, 30, 0, 0)],
+        ),
+        (
+            SPELL_GUILD_TAB,
+            [0; 15],
+            vec![eff(0, SPELL_EFFECT_UNLOCK_GUILD_VAULT_TAB, 0, 2, 0, 0, 0)],
+        ),
     ]);
 
     let p_guid = ObjectGuid::create_player(1, 14_101);
-    let (mut session, manager, handle, srx) =
-        setup_session(14_101, p_guid, spell_store, Position::new(0.0, 0.0, 0.0, 0.0));
+    let (mut session, manager, handle, srx) = setup_session(
+        14_101,
+        p_guid,
+        spell_store,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+    );
 
     let persistence = Arc::new(FakeBattlePetPersistence::new(
         vec![DurableBattlePetRowLikeCpp {
@@ -544,38 +703,55 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
             })
             .collect(),
     ));
-    let bp_registry = Arc::new(BattlePetAccountRegistryLikeCpp::new_with_persistence_like_cpp(
-        Arc::clone(&persistence) as _,
-        Arc::new(BattlePetSpeciesStore::from_entries([BattlePetSpeciesEntry {
-            id: 40,
-            description: String::new(),
-            source_text: String::new(),
-            creature_id: 100,
-            summon_spell_id: 0,
-            icon_file_data_id: 0,
-            pet_type_enum: 0,
-            flags: 0,
-            source_type_enum: 0,
-            card_ui_model_scene_id: 0,
-            loadout_ui_model_scene_id: 0,
-        }])),
-        Arc::new(BattlePetBreedQualityStore::from_entries([BattlePetBreedQualityEntry {
-            id: 1, state_multiplier: 1.0, quality_enum: 1,
-        }])),
-        Arc::new(BattlePetBreedStateStore::from_entries([BattlePetBreedStateEntry {
-            id: 1, battle_pet_state_id: 18, value: 10, battle_pet_breed_id: 3,
-        }])),
-        Arc::new(BattlePetSpeciesStateStore::from_entries([BattlePetSpeciesStateEntry {
-            id: 1,
-            battle_pet_state_id: 18,
-            value: 10,
-            battle_pet_species_id: 40,
-        }])),
-        Arc::new(BattlePetXpGameTableLikeCpp::from_rows([])),
-        1,
-        1,
-    ));
-    session.set_battle_pet_account_attachment_like_cpp(bp_registry.attach_like_cpp(14_101).await.unwrap());
+    let bp_registry = Arc::new(
+        BattlePetAccountRegistryLikeCpp::new_with_persistence_like_cpp(
+            Arc::clone(&persistence) as _,
+            Arc::new(BattlePetSpeciesStore::from_entries([
+                BattlePetSpeciesEntry {
+                    id: 40,
+                    description: String::new(),
+                    source_text: String::new(),
+                    creature_id: 100,
+                    summon_spell_id: 0,
+                    icon_file_data_id: 0,
+                    pet_type_enum: 0,
+                    flags: 0,
+                    source_type_enum: 0,
+                    card_ui_model_scene_id: 0,
+                    loadout_ui_model_scene_id: 0,
+                },
+            ])),
+            Arc::new(BattlePetBreedQualityStore::from_entries([
+                BattlePetBreedQualityEntry {
+                    id: 1,
+                    state_multiplier: 1.0,
+                    quality_enum: 1,
+                },
+            ])),
+            Arc::new(BattlePetBreedStateStore::from_entries([
+                BattlePetBreedStateEntry {
+                    id: 1,
+                    battle_pet_state_id: 18,
+                    value: 10,
+                    battle_pet_breed_id: 3,
+                },
+            ])),
+            Arc::new(BattlePetSpeciesStateStore::from_entries([
+                BattlePetSpeciesStateEntry {
+                    id: 1,
+                    battle_pet_state_id: 18,
+                    value: 10,
+                    battle_pet_species_id: 40,
+                },
+            ])),
+            Arc::new(BattlePetXpGameTableLikeCpp::from_rows([])),
+            1,
+            1,
+        ),
+    );
+    session.set_battle_pet_account_attachment_like_cpp(
+        bp_registry.attach_like_cpp(14_101).await.unwrap(),
+    );
 
     let item_guid = ObjectGuid::create_item(1, 77_141);
     let friend_guid = ObjectGuid::create_player(1, 14_199);
@@ -583,19 +759,30 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
     {
         let mut mgr = manager.lock().unwrap();
         let mut friend = Box::new(Player::new(Some(2), false));
-        friend.unit_mut().world_mut().object_mut().create(friend_guid);
+        friend
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(friend_guid);
         friend.unit_mut().set_max_health(1_000);
         friend.unit_mut().set_health(1_000);
         let fh = mgr.install_detached_player_like_cpp(friend).unwrap();
-        mgr.attach_player_like_cpp(fh, MapKey::new(0, 0), Position::new(5.0, 0.0, 0.0, 0.0)).unwrap();
+        mgr.attach_player_like_cpp(fh, MapKey::new(0, 0), Position::new(5.0, 0.0, 0.0, 0.0))
+            .unwrap();
         mgr.with_player_mut_like_cpp(handle, |p| {
             let mut item = Item::new(0);
             item.object_mut().create(item_guid);
             item.set_owner_guid(p_guid);
-            p.inventory_runtime_mut_like_cpp().item_objects_mut().insert(item_guid, item);
+            p.inventory_runtime_mut_like_cpp()
+                .item_objects_mut()
+                .insert(item_guid, item);
 
             let mut sr = p.spell_runtime_like_cpp().clone();
-            sr.replace_known_spells_like_cpp(vec![SPELL_BTN_OK, SPELL_BTN_NO_ATTR, SPELL_BTN_ON_CD]);
+            sr.replace_known_spells_like_cpp(vec![
+                SPELL_BTN_OK,
+                SPELL_BTN_NO_ATTR,
+                SPELL_BTN_ON_CD,
+            ]);
             p.replace_spell_runtime_like_cpp(sr);
             let now_ms = u64::from(wow_world_core::session::game_time_ms_like_cpp());
             p.unit_mut().subsystems_mut().spells.history.add_cooldown(
@@ -607,9 +794,21 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
                 false,
             );
             p.gameplay_state_mut().action_buttons = vec![
-                PlayerActionButtonRecord { button: 132, action_id: SPELL_BTN_OK as u32, action_type: 0 },
-                PlayerActionButtonRecord { button: 133, action_id: SPELL_BTN_NO_ATTR as u32, action_type: 0 },
-                PlayerActionButtonRecord { button: 134, action_id: SPELL_BTN_ON_CD as u32, action_type: 0 },
+                PlayerActionButtonRecord {
+                    button: 132,
+                    action_id: SPELL_BTN_OK as u32,
+                    action_type: 0,
+                },
+                PlayerActionButtonRecord {
+                    button: 133,
+                    action_id: SPELL_BTN_NO_ATTR as u32,
+                    action_type: 0,
+                },
+                PlayerActionButtonRecord {
+                    button: 134,
+                    action_id: SPELL_BTN_ON_CD as u32,
+                    action_type: 0,
+                },
             ];
         })
         .unwrap();
@@ -618,7 +817,9 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
         c.unit_mut().world_mut().object_mut().create(creature_guid);
         c.unit_mut().world_mut().object_mut().set_entry(94_101);
         c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut().world_mut().relocate(Position::new(30.0, 0.0, 0.0, 0.0));
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(30.0, 0.0, 0.0, 0.0));
         c.set_spawn_id(94_101);
         mgr.find_map_mut(0, 0)
             .unwrap()
@@ -647,7 +848,12 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
     let prev_scripts = global_scene_script_registry_like_cpp().smart_scripts_like_cpp();
     global_scene_script_registry_like_cpp().set_smart_scripts_like_cpp(Some(Arc::new(
         SmartScriptStore::from_rows(vec![mk_scene_row(
-            1_411, 0, SmartEventType::SceneStart, SmartActionType::Sound, 9_141, 0,
+            1_411,
+            0,
+            SmartEventType::SceneStart,
+            SmartActionType::Sound,
+            9_141,
+            0,
         )]),
     )));
 
@@ -661,76 +867,159 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
     let _ = drain_opcodes(&srx);
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_ENABLE_BP, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_ENABLE_BP,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::PetBattleSlotUpdates as u16));
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PetBattleSlotUpdates as u16)
+    );
     assert!(!persistence.slots.lock().unwrap()[0].locked);
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| assert!(p.has_player_flag(0x0100_0000))).unwrap();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| assert!(p.has_player_flag(0x0100_0000)))
+        .unwrap();
     let _ = try_cast_server_normal_player_spell_with_generator_like_cpp(
-        &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-        SPELL_ENABLE_BP, p_guid, meta,
-    ).await;
-    assert!(!drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::PetBattleSlotUpdates as u16));
+        &mut session,
+        hc.id_generators.item.as_ref(),
+        hc.creature_spawns.as_ref(),
+        SPELL_ENABLE_BP,
+        p_guid,
+        meta,
+    )
+    .await;
+    assert!(
+        !drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PetBattleSlotUpdates as u16)
+    );
 
     // 2. HealBattlePetsPct(50).
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_HEAL_BP, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_HEAL_BP,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::BattlePetUpdates as u16));
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::BattlePetUpdates as u16)
+    );
     assert!(persistence.pets.lock().unwrap()[0].health > 20);
 
     // 3. ApplyEnchantIllusion.
-    let item_target = SpellTargetData { item: item_guid, ..SpellTargetData::default() };
+    let item_target = SpellTargetData {
+        item: item_guid,
+        ..SpellTargetData::default()
+    };
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
-        &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-        SPELL_ILLUSION, p_guid, ObjectGuid::EMPTY, SpellCastVisual::default(), item_target, meta,
-    ).await.unwrap();
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| {
-        let item = p.inventory_runtime_like_cpp().item_objects().get(&item_guid).unwrap();
-        assert_eq!(item.get_modifier(ItemModifier::EnchantIllusionAllSpecs), 5_384);
-    }).unwrap();
+        &mut session,
+        hc.id_generators.item.as_ref(),
+        hc.creature_spawns.as_ref(),
+        SPELL_ILLUSION,
+        p_guid,
+        ObjectGuid::EMPTY,
+        SpellCastVisual::default(),
+        item_target,
+        meta,
+    )
+    .await
+    .unwrap();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            let item = p
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .get(&item_guid)
+                .unwrap();
+            assert_eq!(
+                item.get_modifier(ItemModifier::EnchantIllusionAllSpecs),
+                5_384
+            );
+        })
+        .unwrap();
 
     // 4. CastActionButton (MiscValueB = 3): ONLY SPELL_BTN_OK fires.
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_CAST_BTNS, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_CAST_BTNS,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| {
-        let ids: Vec<i32> = p.unit().subsystems().auras.runtime_applications_like_cpp().values().map(|a| a.spell_id).collect();
-        assert!(ids.contains(&SPELL_BTN_OK));
-        assert!(!ids.contains(&SPELL_BTN_NO_ATTR));
-        assert!(!ids.contains(&SPELL_BTN_ON_CD));
-    }).unwrap();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            let ids: Vec<i32> = p
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .map(|a| a.spell_id)
+                .collect();
+            assert!(ids.contains(&SPELL_BTN_OK));
+            assert!(!ids.contains(&SPELL_BTN_NO_ATTR));
+            assert!(!ids.contains(&SPELL_BTN_ON_CD));
+        })
+        .unwrap();
 
     // 5. SummonRafFriend: self-target is rejected; distinct friend player triggers SPELL_RAF_TRIG.
     let _ = drain_opcodes(&srx);
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_RAF_CALL, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_RAF_CALL,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
     assert_eq!(
-        drain_opcodes(&srx).iter().filter(|(op, _)| *op == ServerOpcodes::SpellGo as u16).count(),
+        drain_opcodes(&srx)
+            .iter()
+            .filter(|(op, _)| *op == ServerOpcodes::SpellGo as u16)
+            .count(),
         1,
         "self-targeted SummonRafFriend must not trigger child spell"
     );
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_RAF_CALL, friend_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_RAF_CALL,
+            friend_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
     let raf_spell_gos = drain_opcodes(&srx)
@@ -746,45 +1035,86 @@ async fn p2_141_deferred_spell_batch_signals_execute_end_to_end() {
     let _ = drain_opcodes(&srx);
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_PLAY_SCENE, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_PLAY_SCENE,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
     let pkts = drain_opcodes(&srx);
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlaySound as u16));
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlaySound as u16)
+    );
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_PLAY_PKG, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_PLAY_PKG,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
 
     // 7. JumpCharge relocates caster and emits MonsterMove.
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_JUMP_CHARGE, creature_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_JUMP_CHARGE,
+            creature_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::OnMonsterMove as u16));
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| {
-        assert!(p.unit().world().position().x > 20.0);
-    }).unwrap();
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::OnMonsterMove as u16)
+    );
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            assert!(p.unit().world().position().x > 20.0);
+        })
+        .unwrap();
 
     // 8. Bounded UnlockGuildVaultTab stays re-queued for outer DB-COMMIT owner.
     assert_eq!(
         try_cast_server_normal_player_spell_with_generator_like_cpp(
-            &mut session, hc.id_generators.item.as_ref(), hc.creature_spawns.as_ref(),
-            SPELL_GUILD_TAB, p_guid, meta,
-        ).await,
+            &mut session,
+            hc.id_generators.item.as_ref(),
+            hc.creature_spawns.as_ref(),
+            SPELL_GUILD_TAB,
+            p_guid,
+            meta,
+        )
+        .await,
         Ok(true)
     );
-    assert_eq!(take_and_classify_spell_batch_signals_like_cpp(p_guid).unlock_guild_vault_tabs, vec![1]);
+    assert_eq!(
+        take_and_classify_spell_batch_signals_like_cpp(p_guid).unlock_guild_vault_tabs,
+        vec![1]
+    );
 
     global_scene_script_registry_like_cpp().set_smart_scripts_like_cpp(prev_scripts);
 }
@@ -797,8 +1127,24 @@ async fn p2_141_mixed_play_scene_and_speed_aura_phases_refreshes_and_restores_on
         SPELL_MIXED,
         [0; 15],
         vec![
-            eff(0, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_MOD_INCREASE_SPEED, 50, 0, 0, 0),
-            eff(1, SPELL_EFFECT_APPLY_AURA, SPELL_AURA_PLAY_SCENE, 0, 1_412, 0, 0),
+            eff(
+                0,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_MOD_INCREASE_SPEED,
+                50,
+                0,
+                0,
+                0,
+            ),
+            eff(
+                1,
+                SPELL_EFFECT_APPLY_AURA,
+                SPELL_AURA_PLAY_SCENE,
+                0,
+                1_412,
+                0,
+                0,
+            ),
         ],
     )]);
 
@@ -835,7 +1181,12 @@ async fn p2_141_mixed_play_scene_and_speed_aura_phases_refreshes_and_restores_on
     let prev_scripts = global_scene_script_registry_like_cpp().smart_scripts_like_cpp();
     global_scene_script_registry_like_cpp().set_smart_scripts_like_cpp(Some(Arc::new(
         SmartScriptStore::from_rows(vec![mk_scene_row(
-            1_412, 0, SmartEventType::SceneStart, SmartActionType::SetIngamePhaseId, 1_410, 1,
+            1_412,
+            0,
+            SmartEventType::SceneStart,
+            SmartActionType::SetIngamePhaseId,
+            1_410,
+            1,
         )]),
     )));
 
@@ -865,43 +1216,79 @@ async fn p2_141_mixed_play_scene_and_speed_aura_phases_refreshes_and_restores_on
 
     let pkts = drain_opcodes(&srx);
     assert_eq!(
-        pkts.iter().filter(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16).count(),
+        pkts.iter()
+            .filter(|(op, _)| *op == ServerOpcodes::AuraUpdate as u16)
+            .count(),
         1,
         "mixed aura must emit exactly ONE AuraUpdate"
     );
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PlayScene as u16));
-    assert!(pkts.iter().any(|(op, _)| *op == ServerOpcodes::PhaseShiftChange as u16));
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PlayScene as u16)
+    );
+    assert!(
+        pkts.iter()
+            .any(|(op, _)| *op == ServerOpcodes::PhaseShiftChange as u16)
+    );
     let mut saw_vis = false;
     while let Ok(cmd) = cmd_rx.try_recv() {
-        if matches!(cmd, SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(c) if c.map_id == 0 && c.instance_id == 0) {
+        if matches!(cmd, SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(c) if c.map_id == 0 && c.instance_id == 0)
+        {
             saw_vis = true;
         }
     }
-    assert!(saw_vis, "SmartScene SetIngamePhaseId must queue map visibility refresh");
+    assert!(
+        saw_vis,
+        "SmartScene SetIngamePhaseId must queue map visibility refresh"
+    );
 
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| {
-        let apps: Vec<_> = p.unit().subsystems().auras.runtime_applications_like_cpp().values().filter(|a| a.spell_id == SPELL_MIXED).collect();
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].effect_mask, 0b11);
-        assert!(p.unit().speed_rate_at_like_cpp(1).unwrap() > base_rate);
-        assert_eq!(p.gameplay_state().scenes.active_count_like_cpp(), 1);
-        assert!(p.unit().world().phase_shift().has_phase_like_cpp(1_410));
-    }).unwrap();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            let apps: Vec<_> = p
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .filter(|a| a.spell_id == SPELL_MIXED)
+                .collect();
+            assert_eq!(apps.len(), 1);
+            assert_eq!(apps[0].effect_mask, 0b11);
+            assert!(p.unit().speed_rate_at_like_cpp(1).unwrap() > base_rate);
+            assert_eq!(p.gameplay_state().scenes.active_count_like_cpp(), 1);
+            assert!(p.unit().world().phase_shift().has_phase_like_cpp(1_410));
+        })
+        .unwrap();
 
     // CMSG_CANCEL_AURA emits CancelScene AND restores run speed rate!
     let mut cancel_pkt = WorldPacket::new_empty();
     cancel_pkt.write_int32(SPELL_MIXED);
     cancel_pkt.write_packed_guid(&p_guid);
     cancel_pkt.reset_read();
-    let entry = registered_handler_entries_like_cpp().find(|e| e.opcode == ClientOpcodes::CancelAura).unwrap();
+    let entry = registered_handler_entries_like_cpp()
+        .find(|e| e.opcode == ClientOpcodes::CancelAura)
+        .unwrap();
     (entry.handler)(&mut session, &hc, cancel_pkt).await;
 
-    assert!(drain_opcodes(&srx).iter().any(|(op, _)| *op == ServerOpcodes::CancelScene as u16));
-    manager.lock().unwrap().with_player_like_cpp(handle, |p| {
-        assert_eq!(p.gameplay_state().scenes.active_count_like_cpp(), 0);
-        let restored = p.unit().speed_rate_at_like_cpp(1).unwrap();
-        assert!((restored - base_rate).abs() < 0.01, "expected restored run speed {base_rate}, got {restored}");
-    }).unwrap();
+    assert!(
+        drain_opcodes(&srx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CancelScene as u16)
+    );
+    manager
+        .lock()
+        .unwrap()
+        .with_player_like_cpp(handle, |p| {
+            assert_eq!(p.gameplay_state().scenes.active_count_like_cpp(), 0);
+            let restored = p.unit().speed_rate_at_like_cpp(1).unwrap();
+            assert!(
+                (restored - base_rate).abs() < 0.01,
+                "expected restored run speed {base_rate}, got {restored}"
+            );
+        })
+        .unwrap();
 
     global_scene_script_registry_like_cpp().set_smart_scripts_like_cpp(prev_scripts);
 }
@@ -921,21 +1308,39 @@ fn p2_141_smart_ai_set_ingame_phase_id_marks_dirty_visibility_and_queues_refresh
         player.unit_mut().world_mut().object_mut().create(p_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().set_active(true);
-        entry.map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).unwrap()).unwrap();
+        entry
+            .map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_player(player).unwrap())
+            .unwrap();
         let h = mgr.adopt_active_player_like_cpp(p_guid).unwrap();
 
         let mut c = Creature::new(false);
         c.unit_mut().world_mut().object_mut().create(c_guid);
         c.unit_mut().world_mut().object_mut().set_entry(94_103);
         c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut().world_mut().relocate(Position::new(1.0, 0.0, 0.0, 0.0));
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(1.0, 0.0, 0.0, 0.0));
         c.set_spawn_id(94_103);
-        mgr.find_map_mut(0, 0).unwrap().map_mut().add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap()).unwrap();
+        mgr.find_map_mut(0, 0)
+            .unwrap()
+            .map_mut()
+            .add_map_object_record_to_map_like_cpp(MapObjectRecord::new_creature(c).unwrap())
+            .unwrap();
         h
     };
-    let (send_rx, cmd_rx) = register_in_registry(&registry, p_guid, handle, "SmartPhased", Position::new(0.0, 0.0, 0.0, 0.0));
+    let (send_rx, cmd_rx) = register_in_registry(
+        &registry,
+        p_guid,
+        handle,
+        "SmartPhased",
+        Position::new(0.0, 0.0, 0.0, 0.0),
+    );
 
-    let phase_store = Arc::new(PhaseStore::from_entries([PhaseEntry { id: 1_415, flags: PHASE_ENTRY_FLAG_PERSONAL }]));
+    let phase_store = Arc::new(PhaseStore::from_entries([PhaseEntry {
+        id: 1_415,
+        flags: PHASE_ENTRY_FLAG_PERSONAL,
+    }]));
     let group_store = Arc::new(PhaseGroupStore::from_entries(&phase_store, []));
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![SmartScriptHolder {
         entry_or_guid: 94_103,
@@ -985,14 +1390,29 @@ fn p2_141_smart_ai_set_ingame_phase_id_marks_dirty_visibility_and_queues_refresh
         melee: Default::default(),
     };
 
-    let summary = run_admitted_creature_smart_scripts_like_cpp(&out, &catalogs, &manager, &registry, |_| None, None);
+    let summary = run_admitted_creature_smart_scripts_like_cpp(
+        &out,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
+    );
     assert!(summary.visibility_dirty_maps.contains(&(0, 0)));
-    assert!(drain_opcodes(&send_rx).iter().any(|(op, _)| *op == ServerOpcodes::PhaseShiftChange as u16));
+    assert!(
+        drain_opcodes(&send_rx)
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::PhaseShiftChange as u16)
+    );
     let mut saw_refresh = false;
     while let Ok(cmd) = cmd_rx.try_recv() {
-        if matches!(cmd, SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(c) if c.map_id == 0 && c.instance_id == 0) {
+        if matches!(cmd, SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(c) if c.map_id == 0 && c.instance_id == 0)
+        {
             saw_refresh = true;
         }
     }
-    assert!(saw_refresh, "SmartAI SetIngamePhaseId must queue RefreshVisibleWorldCreaturesLikeCpp");
+    assert!(
+        saw_refresh,
+        "SmartAI SetIngamePhaseId must queue RefreshVisibleWorldCreaturesLikeCpp"
+    );
 }

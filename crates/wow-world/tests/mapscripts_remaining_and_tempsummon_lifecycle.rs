@@ -144,7 +144,10 @@ fn make_creature(
     c.unit_mut().world_mut().object_mut().create(guid);
     c.unit_mut().world_mut().object_mut().set_entry(entry);
     c.set_spawn_id(spawn_id);
-    c.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+    c.unit_mut()
+        .world_mut()
+        .set_map(map_id, instance_id)
+        .unwrap();
     c.unit_mut().world_mut().relocate(pos);
     c.unit_mut().set_death_state(DeathState::Alive);
     c.unit_mut().set_level(80);
@@ -479,20 +482,24 @@ fn map_scripts_execute_teleport_kill_credit_respawn_go_close_gossip_and_movement
     let hook = boss_encounter_post_lifecycle_hook_like_cpp(Default::default());
     let mut dirty_maps = Vec::new();
     let mut summary = SmartScriptTickSummaryLikeCpp::default();
-    summary.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
-        map_id: MAP_ID,
-        instance_id: INSTANCE_ID,
-        event_id: EVENT_CREATURE_OPS,
-        source_guid: Some(creature_guid),
-        target_guid: Some(p_primary),
-    });
-    summary.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
-        map_id: MAP_ID,
-        instance_id: INSTANCE_ID,
-        event_id: EVENT_PLAYER_OPS,
-        source_guid: Some(p_primary),
-        target_guid: None,
-    });
+    summary
+        .triggered_game_events
+        .push(SmartScriptTriggeredGameEventLikeCpp {
+            map_id: MAP_ID,
+            instance_id: INSTANCE_ID,
+            event_id: EVENT_CREATURE_OPS,
+            source_guid: Some(creature_guid),
+            target_guid: Some(p_primary),
+        });
+    summary
+        .triggered_game_events
+        .push(SmartScriptTriggeredGameEventLikeCpp {
+            map_id: MAP_ID,
+            instance_id: INSTANCE_ID,
+            event_id: EVENT_PLAYER_OPS,
+            source_guid: Some(p_primary),
+            target_guid: None,
+        });
 
     let deliveries = hook(
         &catalogs,
@@ -518,7 +525,10 @@ fn map_scripts_execute_teleport_kill_credit_respawn_go_close_gossip_and_movement
             let oid = pkt.read_int32().unwrap();
             let cnt = pkt.read_uint16().unwrap();
             let req = pkt.read_uint16().unwrap();
-            assert_eq!((qid, oid, cnt, req), (QUEST_ID, KILL_CREDIT_ENTRY as i32, 1, 3));
+            assert_eq!(
+                (qid, oid, cnt, req),
+                (QUEST_ID, KILL_CREDIT_ENTRY as i32, 1, 3)
+            );
             credited_guids.push(d.recipient_guid);
         } else if opcode == ServerOpcodes::GossipComplete as u16 {
             gossip_closed_guids.push(d.recipient_guid);
@@ -574,18 +584,23 @@ fn map_scripts_execute_teleport_kill_credit_respawn_go_close_gossip_and_movement
         assert!(chest.is_spawned_like_cpp());
 
         let door = map.get_typed_game_object(door_guid).unwrap();
-        assert!(!door.is_spawned_like_cpp(), "DOOR must be rejected by RespawnGameObject");
+        assert!(
+            !door.is_spawned_like_cpp(),
+            "DOOR must be rejected by RespawnGameObject"
+        );
     }
 
     // Trigger Movement(WAYPOINT_MOTION_TYPE = 2) -> switches creature onto WP_PATH_ID.
     let mut wp_summary = SmartScriptTickSummaryLikeCpp::default();
-    wp_summary.triggered_game_events.push(SmartScriptTriggeredGameEventLikeCpp {
-        map_id: MAP_ID,
-        instance_id: INSTANCE_ID,
-        event_id: EVENT_MOVEMENT_WP,
-        source_guid: Some(creature_guid),
-        target_guid: None,
-    });
+    wp_summary
+        .triggered_game_events
+        .push(SmartScriptTriggeredGameEventLikeCpp {
+            map_id: MAP_ID,
+            instance_id: INSTANCE_ID,
+            event_id: EVENT_MOVEMENT_WP,
+            source_guid: Some(creature_guid),
+            target_guid: None,
+        });
     let _ = hook(
         &catalogs,
         &manager,
@@ -629,14 +644,14 @@ fn temp_summon_types_1_through_8_despawn_matching_cpp_update_rules() {
             .unwrap();
 
         let types = [
-            (TempSummonType::TimedOrDeadDespawn, 2_000, true),      // 1: resets in combat
-            (TempSummonType::TimedOrCorpseDespawn, 5_000, false),   // 2: immediate on corpse
-            (TempSummonType::TimedDespawn, 2_000, true),            // 3: despawns even in combat
+            (TempSummonType::TimedOrDeadDespawn, 2_000, true), // 1: resets in combat
+            (TempSummonType::TimedOrCorpseDespawn, 5_000, false), // 2: immediate on corpse
+            (TempSummonType::TimedDespawn, 2_000, true),       // 3: despawns even in combat
             (TempSummonType::TimedDespawnOutOfCombat, 2_000, true), // 4: resets in combat, OOC despawn
             (TempSummonType::CorpseDespawn, 0, false),              // 5: immediate on corpse
             (TempSummonType::CorpseTimedDespawn, 2_000, false),     // 6: ticks only while corpse
-            (TempSummonType::DeadDespawn, 0, false),                // 7: survives corpse, despawns Dead
-            (TempSummonType::ManualDespawn, 2_000, false),          // 8: ignores timer, despawns Dead
+            (TempSummonType::DeadDespawn, 0, false), // 7: survives corpse, despawns Dead
+            (TempSummonType::ManualDespawn, 2_000, false), // 8: ignores timer, despawns Dead
         ];
         let mut out = [ObjectGuid::EMPTY; 8];
         for (i, (st, dur, in_combat)) in types.into_iter().enumerate() {
@@ -682,7 +697,10 @@ fn temp_summon_types_1_through_8_despawn_matching_cpp_update_rules() {
     // Drop combat on types 1 & 4; set types 2, 5, 6, 7 to `DeathState::Corpse`.
     {
         let mut mgr = manager.lock().unwrap();
-        let map = mgr.find_map_mut(u32::from(MAP_ID), INSTANCE_ID).unwrap().map_mut();
+        let map = mgr
+            .find_map_mut(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map_mut();
         for idx in [0, 3] {
             let _ = map.with_creature_mut_like_cpp(guids[idx], |c| c.combat_stop());
         }
@@ -699,7 +717,13 @@ fn temp_summon_types_1_through_8_despawn_matching_cpp_update_rules() {
     let removed_2_guids: Vec<ObjectGuid> = removed_2.iter().map(|r| r.2).collect();
     assert_eq!(removed_2_guids.len(), 2);
     assert!(removed_2_guids.contains(&guids[1]) && removed_2_guids.contains(&guids[4]));
-    assert!(exists(guids[0]) && exists(guids[3]) && exists(guids[5]) && exists(guids[6]) && exists(guids[7]));
+    assert!(
+        exists(guids[0])
+            && exists(guids[3])
+            && exists(guids[5])
+            && exists(guids[6])
+            && exists(guids[7])
+    );
 
     // Tick 3: 1_500ms -> types 1, 4, and 6 despawn; types 7 and 8 survive.
     let removed_3 = tick_temporary_summons_on_maps_like_cpp(&manager, 1_500, &mut dirty);
@@ -712,12 +736,18 @@ fn temp_summon_types_1_through_8_despawn_matching_cpp_update_rules() {
     );
     assert!(!exists(guids[0]) && !exists(guids[3]) && !exists(guids[5]));
     assert!(exists(guids[6]), "type 7 DeadDespawn must survive Corpse");
-    assert!(exists(guids[7]), "type 8 ManualDespawn must survive elapsed timer");
+    assert!(
+        exists(guids[7]),
+        "type 8 ManualDespawn must survive elapsed timer"
+    );
 
     // Tick 4: transition types 7 & 8 to `DeathState::Dead` -> C++ top guard unsummons both.
     {
         let mut mgr = manager.lock().unwrap();
-        let map = mgr.find_map_mut(u32::from(MAP_ID), INSTANCE_ID).unwrap().map_mut();
+        let map = mgr
+            .find_map_mut(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map_mut();
         for idx in [6, 7] {
             let _ = map.with_creature_mut_like_cpp(guids[idx], |c| {
                 c.unit_mut().set_death_state(DeathState::Dead);

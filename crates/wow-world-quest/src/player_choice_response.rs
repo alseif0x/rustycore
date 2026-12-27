@@ -19,7 +19,9 @@ use wow_entities::{
     plan_remove_currency_like_cpp,
 };
 use wow_packet::packets::character::TitleEarnedPkt;
-use wow_packet::packets::item::{ItemBonuses, ItemInstance, ItemPushResult, ItemPushResultDisplayType};
+use wow_packet::packets::item::{
+    ItemBonuses, ItemInstance, ItemPushResult, ItemPushResultDisplayType,
+};
 use wow_packet::packets::misc::SetCurrency;
 use wow_packet::packets::player_choice::ChoiceResponse;
 use wow_world_core::session::{
@@ -130,16 +132,14 @@ pub fn apply_player_choice_response_pre_xp_like_cpp(
     let player_guid = hub.core.player_guid().unwrap_or(ObjectGuid::EMPTY);
 
     // `ScriptMgr::OnPlayerChoiceResponse` (`QuestHandler.cpp:811`) strictly outside `MapManager`.
-    let script_callbacks_invoked =
-        global_player_choice_registry_like_cpp().dispatch_response_like_cpp(
-            &PlayerChoiceResponseEventLikeCpp {
-                player_guid,
-                choice_id: allowed,
-                response_identifier: u32::from(identifier_u16),
-                response_id,
-                is_reroll: response.is_reroll,
-            },
-        );
+    let script_callbacks_invoked = global_player_choice_registry_like_cpp()
+        .dispatch_response_like_cpp(&PlayerChoiceResponseEventLikeCpp {
+            player_guid,
+            choice_id: allowed,
+            response_identifier: u32::from(identifier_u16),
+            response_id,
+            is_reroll: response.is_reroll,
+        });
 
     let mut rewarded_title = None;
     let mut rewarded_package_items = 0usize;
@@ -204,11 +204,13 @@ pub fn apply_player_choice_response_pre_xp_like_cpp(
                 .flatten();
             if let Some(new_value) = advanced {
                 if new_value > 0 {
-                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
-                        wow_world_core::session::CriteriaTypeLikeCpp::SkillRaised,
-                        u32::from(skill_id),
-                        u64::from(new_value),
-                    );
+                    let _ = hub
+                        .shared()
+                        .update_achievement_criteria_with_asset_like_cpp(
+                            wow_world_core::session::CriteriaTypeLikeCpp::SkillRaised,
+                            u32::from(skill_id),
+                            u64::from(new_value),
+                        );
                 }
                 rewarded_skill = Some((skill_id, step));
             }
@@ -288,11 +290,13 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                 )
             {
                 if item.id > 0 {
-                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
-                        wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
-                        item.id,
-                        u64::from(qty),
-                    );
+                    let _ = hub
+                        .shared()
+                        .update_achievement_criteria_with_asset_like_cpp(
+                            wow_world_core::session::CriteriaTypeLikeCpp::AcquireItem,
+                            item.id,
+                            u64::from(qty),
+                        );
                 }
                 rewarded_items += 1;
             }
@@ -310,7 +314,12 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                 .and_then(|store| store.get(cur.id))
                 .cloned();
             let updated = hub.core.with_owned_player_mut_like_cpp(|player| {
-                modify_choice_currency_like_cpp(player, cur.id, cur.quantity, currency_entry.as_ref())
+                modify_choice_currency_like_cpp(
+                    player,
+                    cur.id,
+                    cur.quantity,
+                    currency_entry.as_ref(),
+                )
             });
             if let Some(Some((currency, max_qty))) = updated {
                 hub.core.send_packet(&SetCurrency {
@@ -331,11 +340,13 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                     overflown_currency_id: None,
                 });
                 if cur.quantity > 0 {
-                    let _ = hub.shared().update_achievement_criteria_with_asset_like_cpp(
-                        wow_world_core::session::CriteriaTypeLikeCpp::CurrencyGained,
-                        cur.id,
-                        cur.quantity as u64,
-                    );
+                    let _ = hub
+                        .shared()
+                        .update_achievement_criteria_with_asset_like_cpp(
+                            wow_world_core::session::CriteriaTypeLikeCpp::CurrencyGained,
+                            cur.id,
+                            cur.quantity as u64,
+                        );
                 }
                 rewarded_currencies += 1;
             }
@@ -361,9 +372,7 @@ pub fn apply_player_choice_response_post_xp_like_cpp(
                 let Some(faction_entry) = faction_store.get(fac.id).cloned() else {
                     continue;
                 };
-                let db_spillover = spillover_store
-                    .as_deref()
-                    .and_then(|s| s.get(fac.id));
+                let db_spillover = spillover_store.as_deref().and_then(|s| s.get(fac.id));
                 let options = wow_progression::mgr::SetReputationOptionsLikeCpp {
                     incremental: true,
                     spillover_only: false,
@@ -502,7 +511,12 @@ fn grant_choice_item_in_backpack_like_cpp(
         .catalogs
         .item_stats_store()
         .and_then(|s| s.sparse_template(item_id))
-        .map(|t| (t.stackable.max(1) as u32, u8::try_from(t.inventory_type).ok()))
+        .map(|t| {
+            (
+                t.stackable.max(1) as u32,
+                u8::try_from(t.inventory_type).ok(),
+            )
+        })
         .unwrap_or((1, None));
     let add_count = quantity.max(1);
 

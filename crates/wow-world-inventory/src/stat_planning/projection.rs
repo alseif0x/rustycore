@@ -60,9 +60,11 @@ pub(super) fn project(
                 aura.total_aura_modifier(wow_data::spell::aura_types::SPELL_AURA_MOD_MAX_HEALTH)
                     as i32,
             )
-            .saturating_add(aura.total_aura_modifier(
-                wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2,
-            ) as i32),
+            .saturating_add(
+                aura.total_aura_modifier(
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_2,
+                ) as i32,
+            ),
         health_total_pct: aura.total_aura_multiplier(
             wow_data::spell::aura_types::SPELL_AURA_MOD_INCREASE_HEALTH_PERCENT,
         ) * aura.total_aura_multiplier(

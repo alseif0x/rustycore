@@ -422,8 +422,12 @@ pub fn tick_live_traps_on_maps_with_stores_like_cpp(
         });
     }
 
-    let mut delivered =
-        deliver_area_aura_broadcasts_like_cpp(&broadcasts, &recipients, &recipient_phases, registry);
+    let mut delivered = deliver_area_aura_broadcasts_like_cpp(
+        &broadcasts,
+        &recipients,
+        &recipient_phases,
+        registry,
+    );
 
     // Dispatch `SmartGameObjectAI::OnLootStateChanged` strictly outside `MapManager`.
     for ev in loot_state_events {
@@ -543,9 +547,9 @@ pub(crate) fn is_valid_hostile_trap_target_like_cpp(
         return None;
     }
     let flags = UnitFlags::from_bits_truncate(unit.data().flags);
-    if flags.intersects(
-        UnitFlags::NON_ATTACKABLE | UnitFlags::UNINTERACTIBLE | UnitFlags::IMMUNE_TO_PC,
-    ) {
+    if flags
+        .intersects(UnitFlags::NON_ATTACKABLE | UnitFlags::UNINTERACTIBLE | UnitFlags::IMMUNE_TO_PC)
+    {
         return None;
     }
     if !unit.world().phase_shift().can_see(trap_phase) {

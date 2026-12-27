@@ -115,8 +115,14 @@ pub(crate) fn step_creature_cc_movement_like_cpp(
             .clear_unit_state(UnitState::FLEEING_MOVE.bits());
         let pos = creature.position();
         let spline_finalized = creature.movement_finished();
-        let dist_roll = creature.creature.runtime_like_cpp_mut().next_unit_roll_like_cpp() as f32;
-        let angle_roll = creature.creature.runtime_like_cpp_mut().next_unit_roll_like_cpp() as f32;
+        let dist_roll = creature
+            .creature
+            .runtime_like_cpp_mut()
+            .next_unit_roll_like_cpp() as f32;
+        let angle_roll = creature
+            .creature
+            .runtime_like_cpp_mut()
+            .next_unit_roll_like_cpp() as f32;
         let snapshot = ConfusedUnitSnapshot {
             owner_position: pos,
             owner_alive: creature.is_alive(),
@@ -187,7 +193,10 @@ pub(crate) fn step_creature_cc_movement_like_cpp(
             .or_else(|| creature.creature.ai_ownership().combat_target)
             .unwrap_or(ObjectGuid::EMPTY);
         let source_pos = flee_source_pos.or_else(|| chase_target.map(|t| t.position));
-        let angle_roll = creature.creature.runtime_like_cpp_mut().next_unit_roll_like_cpp() as f32;
+        let angle_roll = creature
+            .creature
+            .runtime_like_cpp_mut()
+            .next_unit_roll_like_cpp() as f32;
         let snapshot = FleeingUnitSnapshot {
             owner_position: pos,
             owner_alive: creature.is_alive(),

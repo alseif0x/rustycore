@@ -103,8 +103,9 @@ impl ItemTemplateAddonCatalogPersistencePortLikeCpp
         request: ItemTemplateAddonCatalogRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, Result<Option<u8>, String>> {
         Box::pin(async move {
-            let mut stmt =
-                PreparedStatement::for_statement(WorldStatements::SEL_ITEM_TEMPLATE_ADDON_FOOD_TYPE);
+            let mut stmt = PreparedStatement::for_statement(
+                WorldStatements::SEL_ITEM_TEMPLATE_ADDON_FOOD_TYPE,
+            );
             stmt.set_u32(0, request.item_entry);
             let result = self
                 .world_db

@@ -632,7 +632,10 @@ mod tests {
         // Fine -> Rain (spring 100% rain) with u=50 (<90 -> light intensity).
         assert!(sm.regenerate_with_rolls_like_cpp(0, 50, 0, 10, 0.9));
         assert_eq!(sm.weather_type, WeatherTypeLikeCpp::Rain);
-        assert_eq!(sm.weather_state_like_cpp(), WEATHER_STATE_LIGHT_RAIN_LIKE_CPP);
+        assert_eq!(
+            sm.weather_state_like_cpp(),
+            WEATHER_STATE_LIGHT_RAIN_LIKE_CPP
+        );
 
         // Worsen (u=70): intensity += 0.33333334 -> medium rain.
         assert!(sm.regenerate_with_rolls_like_cpp(0, 70, 0, 50, 0.5));
@@ -645,10 +648,16 @@ mod tests {
         sm.intensity = 0.28;
         assert!(sm.regenerate_with_rolls_like_cpp(0, 95, 0, 50, 0.5));
         assert!((sm.intensity - 0.9999).abs() < 1e-4);
-        assert_eq!(sm.weather_state_like_cpp(), WEATHER_STATE_HEAVY_RAIN_LIKE_CPP);
+        assert_eq!(
+            sm.weather_state_like_cpp(),
+            WEATHER_STATE_HEAVY_RAIN_LIKE_CPP
+        );
 
         // Radical change from heavy (>0.6667) with severe_roll < 50 -> drops by 0.6667.
         assert!(sm.regenerate_with_rolls_like_cpp(0, 95, 10, 50, 0.5));
-        assert_eq!(sm.weather_state_like_cpp(), WEATHER_STATE_LIGHT_RAIN_LIKE_CPP);
+        assert_eq!(
+            sm.weather_state_like_cpp(),
+            WEATHER_STATE_LIGHT_RAIN_LIKE_CPP
+        );
     }
 }

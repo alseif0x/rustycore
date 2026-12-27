@@ -58,11 +58,10 @@ use wow_persistence::{
     PlayerLoginAuxiliaryLoadedLikeCpp, PlayerLoginItemRepairRequestLikeCpp,
     PlayerLoginPetTalentResetOutcomeLikeCpp, PlayerLoginTransportLoadOutcomeLikeCpp,
     PlayerLoginTransportLoadRequestLikeCpp, PlayerMoneyTransactionOutcomeLikeCpp,
-    PlayerMoneyTransactionRequestLikeCpp, PlayerMoneyWriteRequestLikeCpp,
-    PlayerOfflineMarkLikeCpp, PlayerOnlineMarkRequestLikeCpp,
-    PlayerRealmCharacterCountRefreshRequestLikeCpp, PlayerTalentResetPersistenceRequestLikeCpp,
-    PlayerUncageItemStateLoadOutcomeLikeCpp, PlayerUncageItemStateRequestLikeCpp,
-    PlayerXpPersistenceRequestLikeCpp,
+    PlayerMoneyTransactionRequestLikeCpp, PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp,
+    PlayerOnlineMarkRequestLikeCpp, PlayerRealmCharacterCountRefreshRequestLikeCpp,
+    PlayerTalentResetPersistenceRequestLikeCpp, PlayerUncageItemStateLoadOutcomeLikeCpp,
+    PlayerUncageItemStateRequestLikeCpp, PlayerXpPersistenceRequestLikeCpp,
 };
 use wow_world::session::registry::{build_dispatch_table, registered_handler_entries_like_cpp};
 use wow_world::session::{
@@ -103,10 +102,8 @@ impl AchievementCriteriaPersistencePortLikeCpp for InMemoryAchievementPort {
     fn load_character_criteria_progress_like_cpp(
         &self,
         _character_guid_low: u64,
-    ) -> PersistenceFutureLikeCpp<
-        '_,
-        Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>,
-    > {
+    ) -> PersistenceFutureLikeCpp<'_, Result<Vec<CharacterCriteriaProgressPersistRowLikeCpp>, String>>
+    {
         let res = self.load_progress.lock().unwrap().clone();
         Box::pin(async move { res })
     }
@@ -117,11 +114,10 @@ impl AchievementCriteriaPersistencePortLikeCpp for InMemoryAchievementPort {
         earned: &'a [CharacterAchievementPersistRowLikeCpp],
         progress: &'a [CharacterCriteriaProgressPersistRowLikeCpp],
     ) -> PersistenceFutureLikeCpp<'a, AchievementCriteriaPersistenceOutcomeLikeCpp> {
-        self.saves.lock().unwrap().push((
-            character_guid_low,
-            earned.to_vec(),
-            progress.to_vec(),
-        ));
+        self.saves
+            .lock()
+            .unwrap()
+            .push((character_guid_low, earned.to_vec(), progress.to_vec()));
         Box::pin(async move { AchievementCriteriaPersistenceOutcomeLikeCpp::Committed })
     }
 
@@ -353,43 +349,93 @@ fn build_glyph_spell_store(
     slot: i32,
     glyph_id: i32,
 ) -> (Arc<wow_data::SpellStore>, Arc<SpellMiscStore>) {
-    let mut store = wow_world_test_support::spell_catalog::canonical_spell_store([(
-        spell_id as u32,
-        0u8,
-    )]);
+    let mut store =
+        wow_world_test_support::spell_catalog::canonical_spell_store([(spell_id as u32, 0u8)]);
     let eff = SpellEffectDb2Entry {
-        id: 1, spell_id: spell_id as u32, difficulty_id: 0, effect_index: 0,
-        effect: SPELL_EFFECT_APPLY_GLYPH, effect_aura: 0, effect_aura_period: 0,
-        effect_attributes: 0, effect_amplitude: 0.0, effect_bonus_coefficient: 0.0,
-        effect_chain_amplitude: 1.0, effect_chain_targets: 0, effect_item_type: 0,
-        effect_mechanic: 0, effect_points_per_resource: 0.0, effect_pos_facing: 0.0,
-        effect_real_points_per_level: 0.0, effect_trigger_spell: 0,
-        bonus_coefficient_from_ap: 0.0, pvp_multiplier: 1.0, coefficient: 0.0,
-        variance: 0.0, resource_coefficient: 0.0, group_size_base_points_coefficient: 0.0,
-        effect_base_points: slot, effect_die_sides: 0, effect_misc_value: [glyph_id, 0],
-        effect_radius_index: [0; 2], effect_spell_class_mask: [0; 4], implicit_target: [1, 0],
+        id: 1,
+        spell_id: spell_id as u32,
+        difficulty_id: 0,
+        effect_index: 0,
+        effect: SPELL_EFFECT_APPLY_GLYPH,
+        effect_aura: 0,
+        effect_aura_period: 0,
+        effect_attributes: 0,
+        effect_amplitude: 0.0,
+        effect_bonus_coefficient: 0.0,
+        effect_chain_amplitude: 1.0,
+        effect_chain_targets: 0,
+        effect_item_type: 0,
+        effect_mechanic: 0,
+        effect_points_per_resource: 0.0,
+        effect_pos_facing: 0.0,
+        effect_real_points_per_level: 0.0,
+        effect_trigger_spell: 0,
+        bonus_coefficient_from_ap: 0.0,
+        pvp_multiplier: 1.0,
+        coefficient: 0.0,
+        variance: 0.0,
+        resource_coefficient: 0.0,
+        group_size_base_points_coefficient: 0.0,
+        effect_base_points: slot,
+        effect_die_sides: 0,
+        effect_misc_value: [glyph_id, 0],
+        effect_radius_index: [0; 2],
+        effect_spell_class_mask: [0; 4],
+        implicit_target: [1, 0],
     };
     let info_effects = vec![SpellEffectInfo {
-        effect_index: 0, effect: SPELL_EFFECT_APPLY_GLYPH, effect_aura: 0,
-        effect_base_points: slot, effect_misc_value_1: glyph_id, effect_misc_value_2: 0,
+        effect_index: 0,
+        effect: SPELL_EFFECT_APPLY_GLYPH,
+        effect_aura: 0,
+        effect_base_points: slot,
+        effect_misc_value_1: glyph_id,
+        effect_misc_value_2: 0,
         ..Default::default()
     }];
-    store.insert(spell_id, SpellInfo {
-        spell_id, cast_time_ms: 0, cooldown_ms: 0, recovery_time_ms: 0,
-        effect_type: SPELL_EFFECT_APPLY_GLYPH, effect_base_points: slot,
-        effect_bonus_coefficient: 0.0, aura_type: None, display_flags: 0,
-        requires_spell_focus: 0, power_costs: Vec::new(), effects: info_effects,
-    });
+    store.insert(
+        spell_id,
+        SpellInfo {
+            spell_id,
+            cast_time_ms: 0,
+            cooldown_ms: 0,
+            recovery_time_ms: 0,
+            effect_type: SPELL_EFFECT_APPLY_GLYPH,
+            effect_base_points: slot,
+            effect_bonus_coefficient: 0.0,
+            aura_type: None,
+            display_flags: 0,
+            requires_spell_focus: 0,
+            power_costs: Vec::new(),
+            effects: info_effects,
+        },
+    );
     let cat = SpellCategoriesEntry {
-        id: 1, spell_id: spell_id as u32, difficulty_id: 0, category: 0,
-        defense_type: 1, dispel_type: 0, mechanic: 0, prevention_type: 0,
-        start_recovery_category: 0, charge_category: 0,
+        id: 1,
+        spell_id: spell_id as u32,
+        difficulty_id: 0,
+        category: 0,
+        defense_type: 1,
+        dispel_type: 0,
+        mechanic: 0,
+        prevention_type: 0,
+        start_recovery_category: 0,
+        charge_category: 0,
     };
     let misc = SpellMiscEntry {
-        id: 1, attributes: [0; 15], difficulty_id: 0, casting_time_index: 0,
-        duration_index: 0, range_index: 0, school_mask: 1, speed: 0.0, launch_delay: 0.0,
-        min_duration: 0.0, spell_icon_file_data_id: 0, active_icon_file_data_id: 0,
-        content_tuning_id: 0, show_future_spell_player_condition_id: 0,
+        id: 1,
+        attributes: [0; 15],
+        difficulty_id: 0,
+        casting_time_index: 0,
+        duration_index: 0,
+        range_index: 0,
+        school_mask: 1,
+        speed: 0.0,
+        launch_delay: 0.0,
+        min_duration: 0.0,
+        spell_icon_file_data_id: 0,
+        active_icon_file_data_id: 0,
+        content_tuning_id: 0,
+        show_future_spell_player_condition_id: 0,
         spell_id: spell_id as u32,
     };
     let misc_store = Arc::new(SpellMiscStore::from_entries([misc.clone()]));
@@ -425,8 +471,12 @@ fn build_session_with_player(
     player.unit_mut().set_max_health(500);
     player.unit_mut().set_health(500);
     let handle = mgr.install_detached_player_like_cpp(player).unwrap();
-    mgr.attach_player_like_cpp(handle, MapKey::new(0, 0), Position::new(10.0, 20.0, 0.0, 0.0))
-        .unwrap();
+    mgr.attach_player_like_cpp(
+        handle,
+        MapKey::new(0, 0),
+        Position::new(10.0, 20.0, 0.0, 0.0),
+    )
+    .unwrap();
     let mgr = Arc::new(Mutex::new(mgr));
 
     let (_ptx, prx) = flume::bounded(8);
@@ -435,13 +485,25 @@ fn build_session_with_player(
     let mut session = WorldSession::new(
         guid_low as u32,
         format!("P2152_{guid_low}"),
-        0, 2, 2, 54261, vec![],
-        "enUS".into(), prx, stx, build_dispatch_table(),
+        0,
+        2,
+        2,
+        54261,
+        vec![],
+        "enUS".into(),
+        prx,
+        stx,
+        build_dispatch_table(),
     );
     session.set_canonical_map_manager(Arc::clone(&mgr));
     session.set_map_store(Arc::new(MapStore::from_entries([MapEntry {
-        id: 0, instance_type: MAP_COMMON, expansion_id: 2, parent_map_id: -1,
-        cosmetic_parent_map_id: -1, flags1: 0, flags2: 0,
+        id: 0,
+        instance_type: MAP_COMMON,
+        expansion_id: 2,
+        parent_map_id: -1,
+        cosmetic_parent_map_id: -1,
+        flags1: 0,
+        flags2: 0,
     }])));
     {
         let core = SessionHubHostLikeCpp::core_mut(&mut session);
@@ -517,8 +579,13 @@ async fn achievement_criteria_login_hydration_and_player_save_commit_fence() {
         ])),
         saves: Mutex::new(Vec::new()),
     });
-    session.set_player_lifecycle_port_like_cpp(Arc::clone(&lifecycle_port) as Arc<dyn PlayerLifecyclePortLikeCpp>);
-    session.core_mut().directory.achievement_criteria_persistence =
+    session.set_player_lifecycle_port_like_cpp(
+        Arc::clone(&lifecycle_port) as Arc<dyn PlayerLifecyclePortLikeCpp>
+    );
+    session
+        .core_mut()
+        .directory
+        .achievement_criteria_persistence =
         Some(Arc::clone(&ach_port) as Arc<dyn AchievementCriteriaPersistencePortLikeCpp>);
 
     let loaded = {
@@ -538,17 +605,44 @@ async fn achievement_criteria_login_hydration_and_player_save_commit_fence() {
         .unwrap();
     assert_eq!(achs.len(), 1);
     assert_eq!(achs[0].achievement_id, 100);
-    assert_eq!(crits.len(), 3, "must hydrate all 3 distinct criteria without duplicating 4093");
-    assert_eq!(crits.iter().find(|c| c.criteria_id == 4093).unwrap().counter, 900);
-    assert_eq!(crits.iter().find(|c| c.criteria_id == 7001).unwrap().counter, 12);
-    assert_eq!(crits.iter().find(|c| c.criteria_id == 7002).unwrap().counter, 5);
+    assert_eq!(
+        crits.len(),
+        3,
+        "must hydrate all 3 distinct criteria without duplicating 4093"
+    );
+    assert_eq!(
+        crits
+            .iter()
+            .find(|c| c.criteria_id == 4093)
+            .unwrap()
+            .counter,
+        900
+    );
+    assert_eq!(
+        crits
+            .iter()
+            .find(|c| c.criteria_id == 7001)
+            .unwrap()
+            .counter,
+        12
+    );
+    assert_eq!(
+        crits
+            .iter()
+            .find(|c| c.criteria_id == 7002)
+            .unwrap()
+            .counter,
+        5
+    );
 
     // 2. Player::SaveToDB flushes achievements & criteria strictly when primary save returns Applied.
     let _ = session.core().mutate_canonical_player_like_cpp(|p| {
-        p.gameplay_state_mut().achievements.push(PlayerAchievementRecord {
-            achievement_id: 300,
-            completed_at: Some(1_700_000_200),
-        });
+        p.gameplay_state_mut()
+            .achievements
+            .push(PlayerAchievementRecord {
+                achievement_id: 300,
+                completed_at: Some(1_700_000_200),
+            });
         p.gameplay_state_mut()
             .achievement_criteria
             .push(PlayerAchievementCriteriaRecord {
@@ -562,12 +656,26 @@ async fn achievement_criteria_login_hydration_and_player_save_commit_fence() {
     assert_eq!(outcome, PlayerSaveOutcomeLikeCpp::Applied);
     {
         let saves = ach_port.saves.lock().unwrap();
-        assert_eq!(saves.len(), 1, "Applied save must flush achievement/criteria port once");
+        assert_eq!(
+            saves.len(),
+            1,
+            "Applied save must flush achievement/criteria port once"
+        );
         assert_eq!(saves[0].0, guid.counter() as u64);
         assert_eq!(saves[0].1.len(), 2);
-        assert!(saves[0].1.iter().any(|r| r.achievement_id == 300 && r.date == 1_700_000_200));
+        assert!(
+            saves[0]
+                .1
+                .iter()
+                .any(|r| r.achievement_id == 300 && r.date == 1_700_000_200)
+        );
         assert_eq!(saves[0].2.len(), 4);
-        assert!(saves[0].2.iter().any(|r| r.criteria_id == 7003 && r.counter == 42));
+        assert!(
+            saves[0]
+                .2
+                .iter()
+                .any(|r| r.criteria_id == 7003 && r.counter == 42)
+        );
     }
 
     // 3. Negative COMMIT fence: when primary save rolls back, achievement port is NOT written.
@@ -616,7 +724,10 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
     let spell_stores = build_glyph_spell_store(62001, 0, 311);
     let (mut session, _mgr, guid) = build_session_with_player(15203, 80, Some(spell_stores));
     let glyph_port = Arc::new(InMemoryGlyphPetPort::default());
-    session.core_mut().directory.glyph_and_pet_talent_persistence =
+    session
+        .core_mut()
+        .directory
+        .glyph_and_pet_talent_persistence =
         Some(Arc::clone(&glyph_port) as Arc<dyn GlyphAndPetTalentPersistencePortLikeCpp>);
 
     // 1. Cast SPELL_EFFECT_APPLY_GLYPH (74) -> inscribes glyph 311 in slot 0 & writes through.
@@ -637,12 +748,18 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
 
     let inscribed = session
         .core()
-        .with_owned_player_like_cpp(|p| p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp())
+        .with_owned_player_like_cpp(|p| {
+            p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp()
+        })
         .unwrap();
     assert_eq!(inscribed[0][0], 311);
     {
         let saves = glyph_port.glyph_saves.lock().unwrap();
-        assert_eq!(saves.len(), 1, "ApplyGlyph must write through to character_glyphs");
+        assert_eq!(
+            saves.len(),
+            1,
+            "ApplyGlyph must write through to character_glyphs"
+        );
         assert_eq!(saves[0].0, guid.counter() as u64);
         assert_eq!(
             saves[0].1,
@@ -667,7 +784,9 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
 
     let cleared = session
         .core()
-        .with_owned_player_like_cpp(|p| p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp())
+        .with_owned_player_like_cpp(|p| {
+            p.talent_runtime_like_cpp().glyph_groups_snapshot_like_cpp()
+        })
         .unwrap();
     assert_eq!(cleared[0][0], 0);
     assert_eq!(glyph_port.glyph_saves.lock().unwrap().len(), 2);
@@ -689,7 +808,8 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
     // 4. Negative: level-10 player casting SPELL_EFFECT_APPLY_GLYPH for slot 0 (min level 15)
     //    neither inscribes nor calls DB port.
     let low_stores = build_glyph_spell_store(62001, 0, 311);
-    let (mut low_session, _mgr_low, low_guid) = build_session_with_player(15204, 10, Some(low_stores));
+    let (mut low_session, _mgr_low, low_guid) =
+        build_session_with_player(15204, 10, Some(low_stores));
     low_session
         .core_mut()
         .directory
@@ -715,7 +835,11 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
 
     // 5. Pet talent reset COMMIT fence: rollback leaves state intact; commit clears and persists.
     let mut pet_talents = PetTalentStateLikeCpp::default();
-    assert!(pet_talents.learn_talent_rank_like_cpp(2100, 1, 53401, 80, false).is_some());
+    assert!(
+        pet_talents
+            .learn_talent_rank_like_cpp(2100, 1, 53401, 80, false)
+            .is_some()
+    );
     let retained = vec![PetSpellPersistRowLikeCpp {
         spell_id: 17253,
         active: 0x81,
@@ -731,13 +855,23 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
         Some(&port_dyn),
     )
     .await;
-    assert!(removed_rb.is_empty(), "rollback must not report removed spells");
+    assert!(
+        removed_rb.is_empty(),
+        "rollback must not report removed spells"
+    );
     assert!(matches!(
         outcome_rb,
         Some(ArenaPetPersistenceOutcomeLikeCpp::DefinitelyRolledBack { .. })
     ));
-    assert_eq!(pet_talents.spent_points_like_cpp(), 1, "rollback must keep pet talents");
-    assert_eq!(pet_talents.reset_count, 0, "rollback must not increment reset_count");
+    assert_eq!(
+        pet_talents.spent_points_like_cpp(),
+        1,
+        "rollback must keep pet talents"
+    );
+    assert_eq!(
+        pet_talents.reset_count, 0,
+        "rollback must not increment reset_count"
+    );
 
     *glyph_port.fail_pet_reset.lock().unwrap() = false;
     let (removed_ok, outcome_ok) = reset_pet_talents_and_persist_like_cpp(
@@ -749,7 +883,10 @@ async fn apply_glyph_and_remove_glyph_write_through_and_pet_talent_commit_fence(
     )
     .await;
     assert_eq!(removed_ok, vec![53401]);
-    assert_eq!(outcome_ok, Some(ArenaPetPersistenceOutcomeLikeCpp::Committed));
+    assert_eq!(
+        outcome_ok,
+        Some(ArenaPetPersistenceOutcomeLikeCpp::Committed)
+    );
     assert_eq!(pet_talents.spent_points_like_cpp(), 0);
     assert_eq!(pet_talents.reset_count, 1);
     let resets = glyph_port.pet_resets.lock().unwrap();

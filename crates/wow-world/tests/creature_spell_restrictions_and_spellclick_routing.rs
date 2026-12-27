@@ -36,8 +36,8 @@ use wow_data::spell_db2::{
     SpellTargetRestrictionsEntry, SpellTargetRestrictionsStore,
 };
 use wow_data::{
-    AreaTableEntry, AreaTableStore, ConditionEntriesByTypeStore, EffectiveCoreSpellDb2StoresLikeCpp,
-    SpellStore,
+    AreaTableEntry, AreaTableStore, ConditionEntriesByTypeStore,
+    EffectiveCoreSpellDb2StoresLikeCpp, SpellStore,
 };
 use wow_entities::{Creature, MapObjectRecord, Player, PlayerGroupState};
 use wow_map::{MapKey, MapManager};
@@ -167,7 +167,11 @@ fn spawn_session_with_canonical_player(
     session.set_condition_store(Arc::new(ConditionEntriesByTypeStore::default()));
 
     let mut player = Player::new(Some(player_guid.counter() as u64), false);
-    player.unit_mut().world_mut().object_mut().create(player_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(player_guid);
     player.unit_mut().set_level(80);
     player.unit_mut().set_max_health(5_000);
     player.unit_mut().set_health(5_000);
@@ -176,7 +180,9 @@ fn spawn_session_with_canonical_player(
     let handle = {
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(u32::from(map_id), 0);
-        let h = mgr.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(u32::from(map_id), 0), pos)
             .unwrap();
         h
@@ -204,7 +210,11 @@ fn spawn_spellclick_creature(
 ) {
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(map_id, 0).unwrap();
     creature.unit_mut().world_mut().relocate(pos);
     creature
@@ -267,7 +277,9 @@ async fn p2_171_spellclick_clickee_non_damage_aura_and_other_owner_original_cast
         other.unit_mut().set_death_state(DeathState::Alive);
         other.unit_mut().world_mut().object_mut().add_to_world();
         let mut mgr = manager.lock().unwrap();
-        let h = mgr.install_detached_player_like_cpp(Box::new(other)).unwrap();
+        let h = mgr
+            .install_detached_player_like_cpp(Box::new(other))
+            .unwrap();
         mgr.attach_player_like_cpp(
             h,
             MapKey::new(u32::from(MAP_ID), 0),
@@ -295,7 +307,10 @@ async fn p2_171_spellclick_clickee_non_damage_aura_and_other_owner_original_cast
         true,
     );
 
-    session.set_spell_store(make_aura_spell_store(&[SPELL_CLICKEE_BUFF, SPELL_OWNER_BUFF]));
+    session.set_spell_store(make_aura_spell_store(&[
+        SPELL_CLICKEE_BUFF,
+        SPELL_OWNER_BUFF,
+    ]));
     session.set_npc_spell_click_store(Arc::new(NpcSpellClickStoreLikeCpp::from_rows_like_cpp(
         [
             NpcSpellClickRowLikeCpp {
@@ -523,11 +538,9 @@ fn p2_171_spellclick_party_raid_and_self_summon_friend_user_type_gates() {
         |spell| matches!(spell, SPELL_PARTY | SPELL_RAID | SPELL_FRIEND),
     )));
 
-    let raid_mate_party_npc =
-        ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_PARTY, 71_201);
+    let raid_mate_party_npc = ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_PARTY, 71_201);
     let raid_mate_raid_npc = ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_RAID, 71_202);
-    let party_mate_party_npc =
-        ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_PARTY, 71_203);
+    let party_mate_party_npc = ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_PARTY, 71_203);
     let outsider_raid_npc = ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_RAID, 71_204);
     let own_summon_friend_npc =
         ObjectGuid::create_creature_like_cpp(1, MAP_ID, ENTRY_FRIEND, 71_205);

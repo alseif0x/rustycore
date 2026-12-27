@@ -152,7 +152,10 @@ pub async fn hydrate_persisted_battleground_data_for_login_like_cpp<
     guid: wow_core::ObjectGuid,
 ) -> Option<wow_world_character::character_login_support::CharacterBattlegroundLoginDataLikeCpp> {
     let port = host.core().directory.bg_data_persistence.clone()?;
-    let row = match port.load_player_bg_data_like_cpp(guid.counter() as u64).await {
+    let row = match port
+        .load_player_bg_data_like_cpp(guid.counter() as u64)
+        .await
+    {
         Ok(Some(row)) => row,
         Ok(None) => return None,
         Err(reason) => {

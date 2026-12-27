@@ -359,7 +359,11 @@ impl RepairHarness {
             let map = mgr.create_world_map(0, 0);
 
             let mut player = Player::new(Some(1), false);
-            player.unit_mut().world_mut().object_mut().create(player_guid);
+            player
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .create(player_guid);
             player.unit_mut().world_mut().set_map(0, 0).unwrap();
             player
                 .unit_mut()
@@ -630,7 +634,10 @@ impl RepairHarness {
     fn player_money(&self) -> u64 {
         let mgr = self.manager.lock().unwrap();
         let map = mgr.find_map(0, 0).unwrap();
-        map.map().get_typed_player(self.player_guid).unwrap().money()
+        map.map()
+            .get_typed_player(self.player_guid)
+            .unwrap()
+            .money()
     }
 
     async fn repair_all_with_guild_bank(&mut self) {
@@ -653,7 +660,7 @@ fn opcode(bytes: &[u8]) -> u16 {
 
 #[tokio::test]
 async fn guild_bank_repair_repairs_cheapest_items_within_daily_allowance_and_emits_bank_money_event()
-{
+ {
     // Cheap item costs 18c; expensive item costs 650c.
     // Daily allowance left: 200c -> repairs cheap item ONLY, debits 18c from guild bank.
     let mut h = RepairHarness::new(Some(PlayerGuildBankRepairAllowanceLikeCpp {
@@ -669,7 +676,11 @@ async fn guild_bank_repair_repairs_cheapest_items_within_daily_allowance_and_emi
 
     assert_eq!(h.item_durability(h.cheap_item_guid), 13);
     assert_eq!(h.item_durability(h.expensive_item_guid), 10);
-    assert_eq!(h.player_money(), 500, "player personal gold must not change");
+    assert_eq!(
+        h.player_money(),
+        500,
+        "player personal gold must not change"
+    );
 
     let reqs = h.port.recorded_requests.lock().unwrap();
     assert_eq!(reqs.len(), 1);

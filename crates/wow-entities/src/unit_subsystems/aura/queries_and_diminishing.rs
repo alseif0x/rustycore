@@ -52,7 +52,9 @@ impl AuraSubsystem {
                 )
             })
             .collect();
-        out.sort_unstable_by_key(|&(slot, spell_id, effect_mask, _, _)| (slot, spell_id, effect_mask));
+        out.sort_unstable_by_key(|&(slot, spell_id, effect_mask, _, _)| {
+            (slot, spell_id, effect_mask)
+        });
         out
     }
 
@@ -284,11 +286,7 @@ impl AuraSubsystem {
 
     /// C++ `Unit::GetTotalAuraModifierByMiscMask`: sum flat aura amounts whose
     /// `MiscValue` intersects `misc_mask`.
-    pub fn total_aura_modifier_by_misc_mask_like_cpp(
-        &self,
-        aura_type: i32,
-        misc_mask: u32,
-    ) -> i32 {
+    pub fn total_aura_modifier_by_misc_mask_like_cpp(&self, aura_type: i32, misc_mask: u32) -> i32 {
         self.applied_aura_types
             .get(&aura_type)
             .into_iter()
@@ -493,7 +491,11 @@ impl AuraSubsystem {
             .flatten()
             .copied()
             .filter(|aura| {
-                let misc = self.applied_aura_misc_values.get(aura).copied().unwrap_or(0) as u32;
+                let misc = self
+                    .applied_aura_misc_values
+                    .get(aura)
+                    .copied()
+                    .unwrap_or(0) as u32;
                 misc == 0 || (misc & school_mask) != 0
             })
             .collect();
@@ -549,7 +551,11 @@ impl AuraSubsystem {
             .flatten()
             .copied()
             .filter(|aura| {
-                let misc = self.applied_aura_misc_values.get(aura).copied().unwrap_or(0) as u32;
+                let misc = self
+                    .applied_aura_misc_values
+                    .get(aura)
+                    .copied()
+                    .unwrap_or(0) as u32;
                 misc == 0 || (misc & school_mask) != 0
             })
             .collect();
@@ -595,12 +601,10 @@ impl AuraSubsystem {
         const SPELL_AURA_REFLECT_SPELLS: i32 = 28;
         const SPELL_AURA_REFLECT_SPELLS_SCHOOL: i32 = 74;
         self.total_aura_modifier_like_cpp(SPELL_AURA_REFLECT_SPELLS)
-            .saturating_add(
-                self.total_aura_modifier_by_misc_mask_like_cpp(
-                    SPELL_AURA_REFLECT_SPELLS_SCHOOL,
-                    school_mask,
-                ),
-            )
+            .saturating_add(self.total_aura_modifier_by_misc_mask_like_cpp(
+                SPELL_AURA_REFLECT_SPELLS_SCHOOL,
+                school_mask,
+            ))
     }
 
     /// C++ `Unit::HasBreakableByDamageAuraType` requires the requested aura

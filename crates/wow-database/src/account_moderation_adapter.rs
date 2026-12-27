@@ -266,7 +266,9 @@ impl AccountModerationPersistencePortLikeCpp for MariaDbAccountModerationPersist
         username: String,
     ) -> PersistenceFutureLikeCpp<'a, Option<u32>> {
         Box::pin(async move {
-            let mut stmt = self.login_db.prepare(LoginStatements::SEL_ACCOUNT_ID_BY_NAME);
+            let mut stmt = self
+                .login_db
+                .prepare(LoginStatements::SEL_ACCOUNT_ID_BY_NAME);
             stmt.set_string(0, &username);
             let res = self.login_db.query(&stmt).await.ok()?;
             if res.is_empty() {
@@ -393,13 +395,8 @@ mod tests {
 
     #[test]
     fn mute_and_unmute_plans_keep_exact_statement_and_bind_order() {
-        let [upd, ins] = plan_apply_account_mute_like_cpp(
-            9,
-            1_750_000_600,
-            10,
-            "Admin".into(),
-            "spam".into(),
-        );
+        let [upd, ins] =
+            plan_apply_account_mute_like_cpp(9, 1_750_000_600, 10, "Admin".into(), "spam".into());
         assert_eq!(upd.statement, LoginStatements::UPD_MUTE_TIME);
         assert_eq!(ins.statement, LoginStatements::INS_ACCOUNT_MUTE);
         assert_eq!(upd.binds.len(), 4);

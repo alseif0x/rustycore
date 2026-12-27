@@ -55,8 +55,8 @@ pub fn set_holiday_event_time_like_cpp(
         return false;
     }
 
-    event.length = u32::from(holiday.duration[stage_index])
-        .saturating_mul(GAME_EVENT_HOUR_MINUTES_LIKE_CPP);
+    event.length =
+        u32::from(holiday.duration[stage_index]).saturating_mul(GAME_EVENT_HOUR_MINUTES_LIKE_CPP);
 
     let mut stage_offset_secs = 0_u64;
     for &dur in &holiday.duration[..stage_index] {
@@ -195,7 +195,13 @@ pub fn global_game_event_active_npc_flags_like_cpp(spawn_id: u64) -> u64 {
 mod tests {
     use super::*;
 
-    fn pack_wow_date(year_offset_or_31: u32, month_1_based: u32, day_1_based: u32, hour: u32, min: u32) -> u32 {
+    fn pack_wow_date(
+        year_offset_or_31: u32,
+        month_1_based: u32,
+        day_1_based: u32,
+        hour: u32,
+        min: u32,
+    ) -> u32 {
         ((year_offset_or_31 & 0x1F) << 24)
             | (((month_1_based - 1) & 0x0F) << 20)
             | (((day_1_based - 1) & 0x3F) << 14)
@@ -238,7 +244,9 @@ mod tests {
 
         // Jan 2, 2026 -> Dec 16, 2025 + 20 days is still active!
         let jan_2_2026 = unix_secs_from_civil(2026, 1, 2, 12, 0).unwrap();
-        assert!(set_holiday_event_time_like_cpp(&mut event, &spec, jan_2_2026));
+        assert!(set_holiday_event_time_like_cpp(
+            &mut event, &spec, jan_2_2026
+        ));
         assert_eq!(event.occurence, GAME_EVENT_YEAR_MINUTES_LIKE_CPP);
         assert_eq!(event.length, 24 * 20 * 60);
         assert_eq!(
@@ -248,7 +256,9 @@ mod tests {
 
         // Feb 1, 2026 -> last year's holiday ended, so schedule for Dec 16, 2026.
         let feb_1_2026 = unix_secs_from_civil(2026, 2, 1, 12, 0).unwrap();
-        assert!(set_holiday_event_time_like_cpp(&mut event, &spec, feb_1_2026));
+        assert!(set_holiday_event_time_like_cpp(
+            &mut event, &spec, feb_1_2026
+        ));
         assert_eq!(
             event.start,
             unix_secs_from_civil(2026, 12, 16, 10, 0).unwrap()
@@ -309,9 +319,6 @@ mod tests {
         assert!(set_holiday_event_time_like_cpp(&mut event, &spec, now));
         assert_eq!(event.occurence, 999);
         assert_eq!(event.length, 168 * 60);
-        assert_eq!(
-            event.start,
-            unix_secs_from_civil(2026, 5, 3, 0, 0).unwrap()
-        );
+        assert_eq!(event.start, unix_secs_from_civil(2026, 5, 3, 0, 0).unwrap());
     }
 }

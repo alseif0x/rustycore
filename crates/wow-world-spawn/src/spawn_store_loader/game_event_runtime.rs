@@ -50,7 +50,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         self.clear_active_game_events_like_cpp();
         let mut outcome =
             self.update_game_events_with_catalog_conditions_like_cpp(current_time_secs, false);
-        if let Some(arena_outcome) = self.start_arena_season_like_cpp(arena_season, current_time_secs)
+        if let Some(arena_outcome) =
+            self.start_arena_season_like_cpp(arena_season, current_time_secs)
         {
             outcome.start_outcomes.push(arena_outcome);
         }
@@ -135,9 +136,9 @@ impl CanonicalSpawnMetadataLikeCpp {
         overwrite: bool,
         current_time_secs: u64,
     ) -> GameEventStopOutcomeLikeCpp {
-        let out = self
-            .game_event_mgr
-            .stop_game_event_like_cpp(event_id, overwrite, current_time_secs);
+        let out =
+            self.game_event_mgr
+                .stop_game_event_like_cpp(event_id, overwrite, current_time_secs);
         self.sync_active_npc_flag_snapshot_like_cpp();
         out
     }
@@ -219,7 +220,10 @@ impl CanonicalSpawnMetadataLikeCpp {
     pub fn active_game_event_descriptions_like_cpp(&self) -> Vec<(u16, String)> {
         self.game_event_active_set_like_cpp()
             .active_event_ids_like_cpp()
-            .filter_map(|id| self.game_event_like_cpp(id).map(|e| (id, e.description.clone())))
+            .filter_map(|id| {
+                self.game_event_like_cpp(id)
+                    .map(|e| (id, e.description.clone()))
+            })
             .collect()
     }
 
@@ -228,10 +232,16 @@ impl CanonicalSpawnMetadataLikeCpp {
         event_id: u16,
         now_unix: u64,
     ) -> Result<(String, GameEventUpdateOutcomeLikeCpp), bool> {
-        let Some(desc) = self.game_event_like_cpp(event_id).map(|e| e.description.clone()) else {
+        let Some(desc) = self
+            .game_event_like_cpp(event_id)
+            .map(|e| e.description.clone())
+        else {
             return Err(false);
         };
-        if self.game_event_active_set_like_cpp().is_active_event_like_cpp(event_id) {
+        if self
+            .game_event_active_set_like_cpp()
+            .is_active_event_like_cpp(event_id)
+        {
             return Err(true);
         }
         let met = self.are_world_event_conditions_met_like_cpp(event_id);
@@ -255,10 +265,16 @@ impl CanonicalSpawnMetadataLikeCpp {
         event_id: u16,
         now_unix: u64,
     ) -> Result<(String, GameEventUpdateOutcomeLikeCpp), bool> {
-        let Some(desc) = self.game_event_like_cpp(event_id).map(|e| e.description.clone()) else {
+        let Some(desc) = self
+            .game_event_like_cpp(event_id)
+            .map(|e| e.description.clone())
+        else {
             return Err(false);
         };
-        if !self.game_event_active_set_like_cpp().is_active_event_like_cpp(event_id) {
+        if !self
+            .game_event_active_set_like_cpp()
+            .is_active_event_like_cpp(event_id)
+        {
             return Err(true);
         }
         let out = self.stop_game_event_like_cpp(event_id, true, now_unix);

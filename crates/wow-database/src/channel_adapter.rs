@@ -10,16 +10,15 @@ use std::sync::Arc;
 
 use sqlx::Row;
 use wow_persistence::{
-    ChannelPersistenceOutcomeLikeCpp, ChannelPersistencePortLikeCpp,
-    ChannelUsagePersistKeyLikeCpp, CustomChannelPersistRowLikeCpp, PersistenceFutureLikeCpp,
+    ChannelPersistenceOutcomeLikeCpp, ChannelPersistencePortLikeCpp, ChannelUsagePersistKeyLikeCpp,
+    CustomChannelPersistRowLikeCpp, PersistenceFutureLikeCpp,
 };
 
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const LOAD_CUSTOM_CHANNELS_SQL: &str =
-    "SELECT name, CAST(team AS UNSIGNED), CAST(announce AS UNSIGNED), \
+const LOAD_CUSTOM_CHANNELS_SQL: &str = "SELECT name, CAST(team AS UNSIGNED), CAST(announce AS UNSIGNED), \
      CAST(ownership AS UNSIGNED), password, bannedList FROM channels";
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
@@ -244,21 +243,36 @@ mod tests {
             team: 67,
         });
         assert!(usage.sql().contains("UPDATE channels SET lastUsed"));
-        assert_eq!(usage.params(), &[SqlParam::String("World".into()), SqlParam::U32(67)]);
+        assert_eq!(
+            usage.params(),
+            &[SqlParam::String("World".into()), SqlParam::U32(67)]
+        );
 
         let own = build_upd_channel_ownership_stmt_like_cpp("World", false);
         assert!(own.sql().contains("UPDATE channels SET ownership"));
-        assert_eq!(own.params(), &[SqlParam::U8(0), SqlParam::String("World".into())]);
+        assert_eq!(
+            own.params(),
+            &[SqlParam::U8(0), SqlParam::String("World".into())]
+        );
 
         let del = build_del_channel_stmt_like_cpp(&ChannelUsagePersistKeyLikeCpp {
             name: "Bad".into(),
             team: 999,
         });
-        assert!(del.sql().contains("DELETE FROM channels WHERE name = ? AND team = ?"));
-        assert_eq!(del.params(), &[SqlParam::String("Bad".into()), SqlParam::U32(999)]);
+        assert!(
+            del.sql()
+                .contains("DELETE FROM channels WHERE name = ? AND team = ?")
+        );
+        assert_eq!(
+            del.params(),
+            &[SqlParam::String("Bad".into()), SqlParam::U32(999)]
+        );
 
         let old = build_del_old_channels_stmt_like_cpp(14 * 86_400);
-        assert!(old.sql().contains("ownership = 1 AND lastUsed + ? < UNIX_TIMESTAMP()"));
+        assert!(
+            old.sql()
+                .contains("ownership = 1 AND lastUsed + ? < UNIX_TIMESTAMP()")
+        );
         assert_eq!(old.params(), &[SqlParam::U32(14 * 86_400)]);
     }
 }

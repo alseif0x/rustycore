@@ -64,6 +64,8 @@ pub use item_modifiers::{
     represented_item_bonus_action_updates_stats_like_cpp,
 };
 mod records;
+pub use crate::player_dk_runes::*;
+pub use crate::player_duel::*;
 pub use items::*;
 pub use progression::PreparedPlayerSpellAcquisitionLikeCpp;
 pub use quest_log::{QuestLogRowUpdateLikeCpp, QuestLogValuesLikeCpp};
@@ -72,8 +74,6 @@ pub use quest_state::{
     QuestBoundItemObjectiveProgressLikeCpp, QuestItemObjectiveProgressLikeCpp,
 };
 pub use records::*;
-pub use crate::player_dk_runes::*;
-pub use crate::player_duel::*;
 pub use reputation::{
     PlayerFactionStateLikeCpp, PlayerReputationStateLikeCpp, ReputationRankCounterLikeCpp,
     ReputationRankCountersLikeCpp,

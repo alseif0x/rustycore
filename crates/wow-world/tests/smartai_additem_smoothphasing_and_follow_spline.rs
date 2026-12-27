@@ -249,8 +249,8 @@ fn smart_action_add_item_grants_merges_partial_stores_and_fails_on_realm_channel
         (item_stack, sparse_entry(10, 0)),
         (item_capped, sparse_entry(10, 3)),
     ]));
-    let catalogs =
-        CreatureTextCatalogsLikeCpp::default().with_item_stores_like_cpp(item_store, item_stats_store);
+    let catalogs = CreatureTextCatalogsLikeCpp::default()
+        .with_item_stores_like_cpp(item_store, item_stats_store);
     let hook = boss_encounter_post_lifecycle_hook_like_cpp(
         BossEncounterPostLifecycleConfigLikeCpp::default(),
     );
@@ -329,7 +329,10 @@ fn smart_action_add_item_grants_merges_partial_stores_and_fails_on_realm_channel
     assert_eq!(pushes[1].slot_in_bag, -1);
 
     assert_eq!(pushes[3].item_id, item_capped as i32);
-    assert_eq!(pushes[3].quantity, 2, "partial store reports actual fitted count");
+    assert_eq!(
+        pushes[3].quantity, 2,
+        "partial store reports actual fitted count"
+    );
     assert_eq!(pushes[3].quantity_in_inventory, 3);
     assert!(pushes[3].pushed && !pushes[3].created);
     assert_eq!(pushes[3].slot_in_bag, -1);
@@ -338,7 +341,9 @@ fn smart_action_add_item_grants_merges_partial_stores_and_fails_on_realm_channel
         .iter()
         .find(|(op, _)| *op == ServerOpcodes::InventoryChangeFailure as u16)
         .expect("cap-reached AddItem emits SMSG_INVENTORY_CHANGE_FAILURE on realm");
-    let bag_result = WorldPacket::from_bytes(&fail_raw[2..]).read_int32().unwrap();
+    let bag_result = WorldPacket::from_bytes(&fail_raw[2..])
+        .read_int32()
+        .unwrap();
     assert_eq!(bag_result, InventoryResult::ItemMaxCount as i32);
 
     let mgr = manager.lock().unwrap();
@@ -478,7 +483,8 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
         d.world_mut().object_mut().create(guid);
         d.world_mut().object_mut().set_entry(entry);
         d.world_mut().set_map(u32::from(map_id), 0).unwrap();
-        d.world_mut().relocate(Position::new(106.0, 100.0, 10.0, 0.0));
+        d.world_mut()
+            .relocate(Position::new(106.0, 100.0, 10.0, 0.0));
         d
     };
     let mut orig_dyn = make_dyn(dyn_orig, 190_003);
@@ -512,10 +518,14 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
             .unwrap();
         m.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_game_object(repl_go).unwrap())
             .unwrap();
-        m.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_dynamic_object(orig_dyn).unwrap())
-            .unwrap();
-        m.add_map_object_record_to_map_like_cpp(MapObjectRecord::new_dynamic_object(repl_dyn).unwrap())
-            .unwrap();
+        m.add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_dynamic_object(orig_dyn).unwrap(),
+        )
+        .unwrap();
+        m.add_map_object_record_to_map_like_cpp(
+            MapObjectRecord::new_dynamic_object(repl_dyn).unwrap(),
+        )
+        .unwrap();
     }
 
     // Viewer A sees repl_go (with SmoothPhasing pointing to go_orig) and NOT go_orig.
@@ -526,9 +536,18 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
         90.0,
     )
     .unwrap();
-    assert!(!gos_a.iter().any(|g| g.guid == go_orig), "replaced GO hidden for seer A");
-    let repl_go_a = gos_a.iter().find(|g| g.guid == go_repl).expect("replacing GO visible for seer A");
-    assert_eq!(repl_go_a.smooth_phasing.and_then(|s| s.replace_object), Some(go_orig));
+    assert!(
+        !gos_a.iter().any(|g| g.guid == go_orig),
+        "replaced GO hidden for seer A"
+    );
+    let repl_go_a = gos_a
+        .iter()
+        .find(|g| g.guid == go_repl)
+        .expect("replacing GO visible for seer A");
+    assert_eq!(
+        repl_go_a.smooth_phasing.and_then(|s| s.replace_object),
+        Some(go_orig)
+    );
 
     // Encoded UpdateObject carries go_orig's packed GUID inside the SmoothPhasing payload.
     let mut expected_guid = WorldPacket::new_empty();
@@ -539,7 +558,9 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
     )
     .to_bytes();
     assert!(
-        wire_a.windows(expected_guid.data().len()).any(|w| w == expected_guid.data()),
+        wire_a
+            .windows(expected_guid.data().len())
+            .any(|w| w == expected_guid.data()),
         "serialized GameObject create block must carry SmoothPhasing ReplaceObject GUID"
     );
 
@@ -551,7 +572,10 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
         90.0,
     )
     .unwrap();
-    let orig_go_b = gos_b.iter().find(|g| g.guid == go_orig).expect("orig GO visible for seer B");
+    let orig_go_b = gos_b
+        .iter()
+        .find(|g| g.guid == go_orig)
+        .expect("orig GO visible for seer B");
     assert!(orig_go_b.smooth_phasing.is_none());
 
     // DynamicObject follows the exact same replacement + SmoothPhasing propagation.
@@ -564,7 +588,10 @@ fn non_creature_smooth_phasing_hides_replaced_object_and_populates_bit13_payload
     .unwrap();
     assert!(!dyns_a.iter().any(|d| d.guid == dyn_orig));
     let repl_dyn_a = dyns_a.iter().find(|d| d.guid == dyn_repl).unwrap();
-    assert_eq!(repl_dyn_a.smooth_phasing.and_then(|s| s.replace_object), Some(dyn_orig));
+    assert_eq!(
+        repl_dyn_a.smooth_phasing.and_then(|s| s.replace_object),
+        Some(dyn_orig)
+    );
 
     // Disabling replacement for seer A unhides go_orig (`Object.cpp:1530-1532`).
     {
@@ -727,8 +754,14 @@ fn smart_action_follow_end_to_end_delivers_monster_move_and_stop_on_instance_cha
         1,
         "follow launch must broadcast one SMSG_ON_MONSTER_MOVE to nearby viewer"
     );
-    assert!(drain_packets(&near_realm_rx).is_empty(), "MonsterMove belongs on instance channel");
-    assert!(drain_packets(&far_inst_rx).is_empty(), "out-of-range bystander must not receive MonsterMove");
+    assert!(
+        drain_packets(&near_realm_rx).is_empty(),
+        "MonsterMove belongs on instance channel"
+    );
+    assert!(
+        drain_packets(&far_inst_rx).is_empty(),
+        "out-of-range bystander must not receive MonsterMove"
+    );
 
     // Tick 2 (500ms): smoothly continues along active follow spline without re-broadcasting.
     let _ = run_admitted_creature_smart_scripts_like_cpp(

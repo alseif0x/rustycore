@@ -428,14 +428,9 @@ pub async fn execute_represented_spell_click_plan_with_generator_like_cpp<
                 original_caster_guid: orig_caster_guid,
                 ..wow_entities::SpellCastMetadata::default()
             };
-            if host
-                .hub_ref()
-                .catalogs
-                .spell_store()
-                .is_some_and(|store| {
-                    store.contains_spell_info_exact_like_cpp(cast.spell_id, map_difficulty_id)
-                })
-            {
+            if host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+                store.contains_spell_info_exact_like_cpp(cast.spell_id, map_difficulty_id)
+            }) {
                 metadata.actual_spell_difficulty_id_like_cpp = Some(map_difficulty_id);
             }
             let result =
@@ -480,14 +475,9 @@ pub async fn execute_represented_spell_click_plan_with_generator_like_cpp<
             original_caster_guid: orig_caster_guid,
             ..wow_entities::SpellCastMetadata::default()
         };
-        if host
-            .hub_ref()
-            .catalogs
-            .spell_store()
-            .is_some_and(|store| {
-                store.contains_spell_info_exact_like_cpp(cast.spell_id, map_difficulty_id)
-            })
-        {
+        if host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+            store.contains_spell_info_exact_like_cpp(cast.spell_id, map_difficulty_id)
+        }) {
             metadata.actual_spell_difficulty_id_like_cpp = Some(map_difficulty_id);
         }
 

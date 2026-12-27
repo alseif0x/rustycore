@@ -10,7 +10,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use wow_ai::{SmartEventConditionEvaluatorLikeCpp, SmartEventConditionFilterLikeCpp, SmartScriptHolder};
+use wow_ai::{
+    SmartEventConditionEvaluatorLikeCpp, SmartEventConditionFilterLikeCpp, SmartScriptHolder,
+};
 use wow_conditions::{
     ConditionAuraEffectSnapshot, ConditionBattlePetCountSnapshot, ConditionItemCountSnapshot,
     ConditionMapStateSnapshot, ConditionMeetResult, ConditionPlayerProgressionSnapshot,
@@ -106,7 +108,12 @@ fn collect_condition_aura_effects(unit: &Unit, out: &mut Vec<ConditionAuraEffect
             mask &= mask - 1;
         }
     };
-    for app in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+    for app in unit
+        .subsystems()
+        .auras
+        .runtime_applications_like_cpp()
+        .values()
+    {
         if let Ok(spell_id) = u32::try_from(app.spell_id) {
             push_mask(spell_id, app.effect_mask);
         }
@@ -149,8 +156,18 @@ pub fn evaluate_condition_list_for_player_like_cpp(
             status: rec.status,
         })
         .collect();
-    let rewarded: Vec<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
-    let daily: Vec<u32> = gs.quests.daily_quest_ids_like_cpp().iter().copied().collect();
+    let rewarded: Vec<u32> = gs
+        .quests
+        .rewarded_quest_ids_like_cpp()
+        .iter()
+        .copied()
+        .collect();
+    let daily: Vec<u32> = gs
+        .quests
+        .daily_quest_ids_like_cpp()
+        .iter()
+        .copied()
+        .collect();
     let objective_progress: Vec<ConditionQuestObjectiveProgressSnapshot> = ctx
         .quest_store
         .map(|qstore| {
@@ -216,25 +233,28 @@ pub fn evaluate_condition_list_for_player_like_cpp(
         .collect();
 
     let mut item_map: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
-    if let Some(bag_counts) = player.item_counts_for_location_like_cpp(ItemSearchLocation::DEFAULT) {
+    if let Some(bag_counts) = player.item_counts_for_location_like_cpp(ItemSearchLocation::DEFAULT)
+    {
         for (item_id, count) in bag_counts {
             item_map.entry(item_id).or_default().0 = count;
         }
     }
-    if let Some(bank_counts) = player
-        .item_counts_for_location_like_cpp(ItemSearchLocation::BANK | ItemSearchLocation::REAGENT_BANK)
-    {
+    if let Some(bank_counts) = player.item_counts_for_location_like_cpp(
+        ItemSearchLocation::BANK | ItemSearchLocation::REAGENT_BANK,
+    ) {
         for (item_id, bank_count) in bank_counts {
             item_map.entry(item_id).or_default().1 = bank_count;
         }
     }
     let items: Vec<ConditionItemCountSnapshot> = item_map
         .into_iter()
-        .map(|(item_id, (count, bank_count))| ConditionItemCountSnapshot {
-            item_id,
-            count,
-            bank_count,
-        })
+        .map(
+            |(item_id, (count, bank_count))| ConditionItemCountSnapshot {
+                item_id,
+                count,
+                bank_count,
+            },
+        )
         .collect();
 
     let rep_state = player.reputation_like_cpp();
@@ -279,7 +299,10 @@ pub fn evaluate_condition_list_for_player_like_cpp(
                     udata.race,
                     udata.class_id,
                 );
-                rep_map.insert(fid, reputation_rank_from_standing_like_cpp(base_standing) as u32);
+                rep_map.insert(
+                    fid,
+                    reputation_rank_from_standing_like_cpp(base_standing) as u32,
+                );
             }
         }
     }
@@ -376,9 +399,7 @@ pub fn evaluate_condition_list_for_player_like_cpp(
             .any(|c| c.condition_type == ConditionType::PlayerCondition);
     let area_table_store = ctx.area_table_store;
 
-    if needs_pc
-        && let Some(pc_store) = ctx.player_condition_store
-    {
+    if needs_pc && let Some(pc_store) = ctx.player_condition_store {
         let pc_skills: Vec<PlayerConditionSkillLikeCpp> = skills
             .iter()
             .filter_map(|s| {
@@ -420,7 +441,12 @@ pub fn evaluate_condition_list_for_player_like_cpp(
             })
             .collect();
         let mut pc_auras = Vec::new();
-        for aura in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+        for aura in unit
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .values()
+        {
             if let Ok(spell_id) = u32::try_from(aura.spell_id) {
                 pc_auras.push(PlayerConditionAuraLikeCpp {
                     spell_id,
@@ -549,7 +575,10 @@ pub fn evaluate_vehicle_spell_conditions_for_player_like_cpp(
     vehicle: &Creature,
     ctx: &FullPlayerConditionContextLikeCpp<'_>,
 ) -> bool {
-    let global = condition_store.is_none().then(condition_mgr_store_like_cpp).flatten();
+    let global = condition_store
+        .is_none()
+        .then(condition_mgr_store_like_cpp)
+        .flatten();
     let Some(store) = condition_store.or(global.as_deref()) else {
         return true;
     };
@@ -580,7 +609,10 @@ pub fn evaluate_creature_template_vehicle_conditions_for_player_like_cpp(
     vehicle: &Creature,
     ctx: &FullPlayerConditionContextLikeCpp<'_>,
 ) -> bool {
-    let global = condition_store.is_none().then(condition_mgr_store_like_cpp).flatten();
+    let global = condition_store
+        .is_none()
+        .then(condition_mgr_store_like_cpp)
+        .flatten();
     let Some(store) = condition_store.or(global.as_deref()) else {
         return true;
     };
@@ -613,7 +645,10 @@ pub fn evaluate_spell_proc_conditions_on_map_like_cpp(
     action_target_guid: ObjectGuid,
     ctx: &FullPlayerConditionContextLikeCpp<'_>,
 ) -> bool {
-    let global = condition_store.is_none().then(condition_mgr_store_like_cpp).flatten();
+    let global = condition_store
+        .is_none()
+        .then(condition_mgr_store_like_cpp)
+        .flatten();
     let Some(store) = condition_store.or(global.as_deref()) else {
         return true;
     };
@@ -745,8 +780,7 @@ fn evaluate_two_unit_conditions_on_map_like_cpp(
             return false;
         }
         match condition_meets_basic_like_cpp(cond, si, |current_area, required_area| {
-            area_table_store
-                .is_some_and(|s| s.is_in_area_like_cpp(current_area, required_area))
+            area_table_store.is_some_and(|s| s.is_in_area_like_cpp(current_area, required_area))
         }) {
             ConditionMeetResult::Evaluated(v) => v,
             ConditionMeetResult::Unsupported => false,
@@ -791,13 +825,20 @@ pub fn build_smart_event_condition_filter_on_map_like_cpp(
     if holders.is_empty() {
         return None;
     }
-    let global = condition_store.is_none().then(condition_mgr_store_like_cpp).flatten();
+    let global = condition_store
+        .is_none()
+        .then(condition_mgr_store_like_cpp)
+        .flatten();
     let store = condition_store.or(global.as_deref())?;
 
     let mut results = HashMap::new();
     for holder in holders {
         let source_type = holder.source_type as u32;
-        let cond_id = ConditionId::new(holder.event_id + 1, holder.entry_or_guid as i32, source_type);
+        let cond_id = ConditionId::new(
+            holder.event_id + 1,
+            holder.entry_or_guid as i32,
+            source_type,
+        );
         let Some(conditions) =
             store.conditions_for_like_cpp(ConditionSourceType::SmartEvent, cond_id)
         else {

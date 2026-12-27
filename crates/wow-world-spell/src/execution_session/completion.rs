@@ -302,12 +302,12 @@ pub async fn execute_quest_reward_spells_like_cpp<H: SpellExecutionHostLikeCpp>(
             effect.implicit_target_1 == TARGET_UNIT_CASTER_LIKE_CPP
                 || effect.implicit_target_2 == TARGET_UNIT_CASTER_LIKE_CPP
         });
-        let caster_guid =
-            if !player_cast_complete && quest_giver_is_unit && !has_target_unit_caster {
-                quest_giver_guid
-            } else {
-                player_guid
-            };
+        let caster_guid = if !player_cast_complete && quest_giver_is_unit && !has_target_unit_caster
+        {
+            quest_giver_guid
+        } else {
+            player_guid
+        };
         let mut metadata = wow_entities::SpellCastMetadata::default();
         metadata.caster_guid_override = Some(caster_guid);
         metadata.trigger_cast_flags_like_cpp = wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP;

@@ -1,4 +1,13 @@
-use super::*;
+//! Visibility, cell-visit, and delayed relocation plan value types.
+
+use std::collections::HashSet;
+
+use wow_core::{ObjectGuid, Position};
+use wow_entities::AccessorObjectKind;
+
+use crate::cell::{GridObjectGuids, WorldObjectGuids};
+use crate::coords::{CellCoord, GridCoord};
+use crate::map::nearby_creature_guids_excluding;
 
 #[derive(Debug, Clone, Default)]
 pub struct NearbyCellGuids {
@@ -51,7 +60,7 @@ impl NearbyCellGuids {
         guids
     }
 
-    pub(super) fn merge_world(&mut self, other: &WorldObjectGuids) {
+    pub(crate) fn merge_world(&mut self, other: &WorldObjectGuids) {
         self.world.players.extend(other.players.iter().copied());
         self.world.creatures.extend(other.creatures.iter().copied());
         self.world.corpses.extend(other.corpses.iter().copied());
@@ -60,7 +69,7 @@ impl NearbyCellGuids {
             .extend(other.dynamic_objects.iter().copied());
     }
 
-    pub(super) fn merge_grid(&mut self, other: &GridObjectGuids) {
+    pub(crate) fn merge_grid(&mut self, other: &GridObjectGuids) {
         self.grid
             .gameobjects
             .extend(other.gameobjects.iter().copied());

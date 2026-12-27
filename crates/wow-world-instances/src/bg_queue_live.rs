@@ -15,8 +15,7 @@ use std::sync::{LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
 use wow_data::{
-    BATTLEGROUND_AA_LIKE_CPP, BATTLEGROUND_RB_LIKE_CPP, BattlemasterListStore,
-    MAP_ARENA_LIKE_CPP,
+    BATTLEGROUND_AA_LIKE_CPP, BATTLEGROUND_RB_LIKE_CPP, BattlemasterListStore, MAP_ARENA_LIKE_CPP,
 };
 use wow_entities::{PlayerBattlegroundQueueSlotLikeCpp, PlayerBattlegroundQueueTypeIdLikeCpp};
 use wow_packet::ServerPacket;
@@ -188,7 +187,11 @@ impl GlobalBgMatchmakerStateLikeCpp {
             {
                 let removed = slots.remove(pos);
                 let pkt = BattlefieldStatusNone {
-                    ticket: make_ticket_like_cpp(expired_guid, removed.slot, removed.join_time_secs),
+                    ticket: make_ticket_like_cpp(
+                        expired_guid,
+                        removed.slot,
+                        removed.join_time_secs,
+                    ),
                 };
                 deliveries.push(BgTickDeliveryLikeCpp {
                     recipient_guid: expired_guid,
@@ -199,9 +202,9 @@ impl GlobalBgMatchmakerStateLikeCpp {
 
         for invite in outcome.invites {
             if let Some(slots) = self.player_slots.get_mut(&invite.player_guid)
-                && let Some(slot) = slots
-                    .iter_mut()
-                    .find(|s| s.packed_queue_id == invite.queue_id && s.active_instance_id.is_none())
+                && let Some(slot) = slots.iter_mut().find(|s| {
+                    s.packed_queue_id == invite.queue_id && s.active_instance_id.is_none()
+                })
             {
                 slot.invited_instance_id = Some(invite.instance_id);
                 slot.invite_expires_ms = Some(now_ms.saturating_add(invite.invite_timeout_ms));
@@ -223,11 +226,8 @@ impl GlobalBgMatchmakerStateLikeCpp {
 
     pub(crate) fn tick_all_queues_like_cpp(&mut self, now_ms: u64) -> Vec<BgTickDeliveryLikeCpp> {
         let mut deliveries = Vec::new();
-        let queue_entries: Vec<((u64, u8), BgQueueBracketConfigLikeCpp)> = self
-            .active_queues
-            .iter()
-            .map(|(&k, &v)| (k, v))
-            .collect();
+        let queue_entries: Vec<((u64, u8), BgQueueBracketConfigLikeCpp)> =
+            self.active_queues.iter().map(|(&k, &v)| (k, v)).collect();
         for ((queue_id, bracket_id), cfg) in queue_entries {
             let outcome = self
                 .matchmaker
@@ -316,7 +316,8 @@ fn build_queue_bracket_cfg_like_cpp(
             map_id,
             queue_id: packed_queue_id,
             min_players_per_team: usize::from(meta.min_players.max(1)),
-            max_players_per_team: (meta.max_players as usize).max(usize::from(meta.min_players.max(1))),
+            max_players_per_team: (meta.max_players as usize)
+                .max(usize::from(meta.min_players.max(1))),
             is_arena: false,
             rated: false,
             max_rating_diff: 0,
@@ -359,8 +360,9 @@ pub fn send_battleground_list_for_npc_like_cpp(
         || player_level > meta.max_level
     {
         // C++ `LANG_YOUR_BG_LEVEL_REQ_ERROR = 715`
-        hub.core
-            .send_notification_like_cpp("You don't meet Battleground level requirements".to_string());
+        hub.core.send_notification_like_cpp(
+            "You don't meet Battleground level requirements".to_string(),
+        );
         return true;
     }
 
@@ -429,9 +431,7 @@ pub(crate) fn handle_live_battlefield_list_like_cpp(
 
 /// Live `CMSG_REQUEST_BATTLEFIELD_STATUS` -> replay `Active`, `NeedConfirmation`, or `Queued`
 /// packets on `CONNECTION_TYPE_REALM` for every occupied queue slot.
-pub(crate) fn handle_live_request_battlefield_status_like_cpp(
-    hub: HubRef<'_>,
-) {
+pub(crate) fn handle_live_request_battlefield_status_like_cpp(hub: HubRef<'_>) {
     let Some(player_guid) = hub.core.player_guid() else {
         return;
     };
@@ -550,9 +550,9 @@ pub(crate) fn handle_live_battlemaster_join_like_cpp(
             .lock()
             .unwrap_or_else(|p| p.into_inner());
         let existing = state.player_slots.get(&player_guid);
-        let fail_reason = if existing.is_some_and(|list| {
-            list.iter().any(|s| s.packed_queue_id == packed_queue_id)
-        }) {
+        let fail_reason = if existing
+            .is_some_and(|list| list.iter().any(|s| s.packed_queue_id == packed_queue_id))
+        {
             Some(bg_join_result::ERR_BATTLEGROUND_DUPE_QUEUE)
         } else if !is_random
             && existing.is_some_and(|list| {

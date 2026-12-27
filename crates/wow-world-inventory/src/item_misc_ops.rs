@@ -179,18 +179,18 @@ pub fn handle_split_item_like_cpp<H: ItemSessionHostLikeCpp>(
         let (state, hub) = host.split_inventory_ref();
         state.resolved_inventory_item_object_like_cpp(hub, src_inv.guid)
     }) else {
-        host.core()
-            .send_equip_error(InventoryResult::ItemNotFound, Some(src_inv.guid), None, 0, 0);
-        return;
-    };
-    if src_obj.loot_generated() || src_obj.count() == count {
         host.core().send_equip_error(
-            InventoryResult::SplitFailed,
+            InventoryResult::ItemNotFound,
             Some(src_inv.guid),
             None,
             0,
             0,
         );
+        return;
+    };
+    if src_obj.loot_generated() || src_obj.count() == count {
+        host.core()
+            .send_equip_error(InventoryResult::SplitFailed, Some(src_inv.guid), None, 0, 0);
         return;
     }
     if src_obj.count() < count {
@@ -213,13 +213,8 @@ pub fn handle_split_item_like_cpp<H: ItemSessionHostLikeCpp>(
                 .and_then(|v| v.into_iter().next())
         };
         let Some(pos) = empty else {
-            host.core().send_equip_error(
-                InventoryResult::InvFull,
-                Some(src_inv.guid),
-                None,
-                0,
-                0,
-            );
+            host.core()
+                .send_equip_error(InventoryResult::InvFull, Some(src_inv.guid), None, 0, 0);
             return;
         };
         pos
@@ -321,8 +316,13 @@ pub fn handle_split_item_like_cpp<H: ItemSessionHostLikeCpp>(
             let (state, hub) = host.split_inventory_ref();
             state.get_inventory_item_by_pos(hub, INVENTORY_SLOT_BAG_0, dst_bag)
         }) else {
-            host.core()
-                .send_equip_error(InventoryResult::WrongSlot, Some(src_inv.guid), None, 0, 0);
+            host.core().send_equip_error(
+                InventoryResult::WrongSlot,
+                Some(src_inv.guid),
+                None,
+                0,
+                0,
+            );
             return;
         };
         bag_inv.guid
@@ -398,7 +398,10 @@ pub fn handle_read_item_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut pk
         let stats = hub.catalogs.items.stats_store.as_deref();
         if let Some(page_id) = stats.and_then(|s| s.page_id(item.entry_id)) {
             page_id != 0
-        } else if stats.and_then(|s| s.sparse_template(item.entry_id)).is_some() {
+        } else if stats
+            .and_then(|s| s.sparse_template(item.entry_id))
+            .is_some()
+        {
             false
         } else {
             // Minimal synthetic fixtures without ItemSparse rows fall back to non-equip items.
@@ -467,7 +470,10 @@ pub fn handle_wrap_item_like_cpp<H: ItemSessionHostLikeCpp>(host: &mut H, mut pk
         }
     };
     if req.inv.items.len() != 2 {
-        warn!(count = req.inv.items.len(), "HandleWrapItem - Invalid itemCount");
+        warn!(
+            count = req.inv.items.len(),
+            "HandleWrapItem - Invalid itemCount"
+        );
         return;
     }
     let Some(player_guid) = host.player_guid() else {

@@ -11,9 +11,9 @@ use std::collections::HashMap;
 #[cfg(test)]
 use wow_constants::PowerType;
 use wow_core::ObjectGuid;
-use wow_data::spell::aura_types;
 #[cfg(test)]
 use wow_data::SpellPowerCostLikeCpp;
+use wow_data::spell::aura_types;
 use wow_data::{DifficultyStore, SpellStore};
 use wow_entities::AuraApplicationLikeCpp;
 use wow_world_core::session::HubRef;
@@ -143,7 +143,9 @@ fn sum_cooldown_aura_effects_like_cpp(
                 continue;
             }
             if let Some(expected_misc) = required_misc_value {
-                let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                let misc = aura
+                    .represented_misc_value
+                    .unwrap_or(eff.effect_misc_value_1) as u32;
                 if misc != expected_misc {
                     continue;
                 }
@@ -320,16 +322,26 @@ fn aura_effect_affects_spell_like_cpp(
 ) -> bool {
     let aura_family = class_options
         .and_then(|co| {
-            wow_data::spell::resolve_spell_family(co, aura_spell_id, aura_difficulty_id, difficulties)
-                .ok()
+            wow_data::spell::resolve_spell_family(
+                co,
+                aura_spell_id,
+                aura_difficulty_id,
+                difficulties,
+            )
+            .ok()
         })
         .map_or(0, |(fam, _)| fam);
     if aura_family == 0 {
         return true;
     }
     let Some((target_family, target_flags)) = class_options.and_then(|co| {
-        wow_data::spell::resolve_spell_family(co, target_spell_id, target_difficulty_id, difficulties)
-            .ok()
+        wow_data::spell::resolve_spell_family(
+            co,
+            target_spell_id,
+            target_difficulty_id,
+            difficulties,
+        )
+        .ok()
     }) else {
         return false;
     };
@@ -570,7 +582,9 @@ pub fn total_aura_modifier_including_runtime_like_cpp(
                 continue;
             }
             if let Some(mask) = required_school_mask {
-                let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                let misc = aura
+                    .represented_misc_value
+                    .unwrap_or(eff.effect_misc_value_1) as u32;
                 if misc & mask == 0 {
                     continue;
                 }
@@ -607,7 +621,13 @@ pub fn collect_ignore_target_resist_amounts_like_cpp(
                 .copied()
                 .unwrap_or(0) as u32;
             if (misc & school_mask) != 0 {
-                out.push(auras.applied_aura_amounts.get(applied).copied().unwrap_or(0));
+                out.push(
+                    auras
+                        .applied_aura_amounts
+                        .get(applied)
+                        .copied()
+                        .unwrap_or(0),
+                );
             }
         }
     }
@@ -640,7 +660,9 @@ pub fn collect_ignore_target_resist_amounts_like_cpp(
             {
                 continue;
             }
-            let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+            let misc = aura
+                .represented_misc_value
+                .unwrap_or(eff.effect_misc_value_1) as u32;
             if (misc & school_mask) == 0 {
                 continue;
             }
@@ -725,7 +747,9 @@ pub fn victim_caster_filtered_spell_damage_taken_multiplier_like_cpp(
             }
             let matches = match eff.effect_aura {
                 aura_types::SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER if !applied_270_here => {
-                    let misc = aura.represented_misc_value.unwrap_or(eff.effect_misc_value_1) as u32;
+                    let misc = aura
+                        .represented_misc_value
+                        .unwrap_or(eff.effect_misc_value_1) as u32;
                     (misc & school_mask) != 0
                 }
                 aura_types::SPELL_AURA_MOD_SPELL_DAMAGE_FROM_CASTER => {

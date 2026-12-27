@@ -368,14 +368,13 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             None
         }
         SmartActionOutput::SetHomePos { target } => {
-            let pos = if target.position.x != 0.0
-                || target.position.y != 0.0
-                || target.position.z != 0.0
-            {
-                target.position
-            } else {
-                creature.position()
-            };
+            let pos =
+                if target.position.x != 0.0 || target.position.y != 0.0 || target.position.z != 0.0
+                {
+                    target.position
+                } else {
+                    creature.position()
+                };
             creature.set_ai_home_position(pos);
             summary.state_mutations += 1;
             None
@@ -421,7 +420,10 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             let combat = &mut creature.unit_mut().subsystems_mut().combat;
             let victims = combat.sorted_threat_guids();
             for victim_guid in victims {
-                if combat.modify_threat_by_percent(victim_guid, delta_pct).is_some() {
+                if combat
+                    .modify_threat_by_percent(victim_guid, delta_pct)
+                    .is_some()
+                {
                     summary.state_mutations += 1;
                 }
             }
@@ -456,7 +458,9 @@ pub(crate) fn apply_extended_creature_smart_action_like_cpp(
             // `SPELL_AURA_PREVENTS_FLEEING (92)` prevents low-health fleeing for assistance.
             let auras = &creature.unit().subsystems().auras;
             if auras.prevents_fleeing_like_cpp()
-                || auras.has_aura_type_like_cpp(wow_data::spell::aura_types::SPELL_AURA_PREVENTS_FLEEING)
+                || auras.has_aura_type_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_PREVENTS_FLEEING,
+                )
             {
                 return None;
             }
@@ -631,55 +635,68 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
                     continue;
                 };
                 let diff_id = map_entry.difficulty() as u32;
-                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    let entry = creature.entry();
-                    let spawn_id = creature.spawn_id();
-                    if let Some((rt, _)) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                    {
-                        let ctx = build_event_context(
-                            creature,
-                            target.invoker,
-                            action_id,
-                            0,
-                            diff_id,
-                        );
-                        let chained =
-                            rt.process_events_for(SmartEventType::ActionDone, &ctx, Some(store));
-                        summary.events_processed += 1;
-                        for next in chained {
-                            apply_smart_action_to_creature(
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        let entry = creature.entry();
+                        let spawn_id = creature.spawn_id();
+                        if let Some((rt, _)) = state.ensure_runtime(
+                            (map_id, instance_id, guid),
+                            entry,
+                            spawn_id,
+                            store,
+                        ) {
+                            let ctx = build_event_context(
                                 creature,
-                                map_id,
-                                instance_id,
-                                guid,
-                                next,
-                                catalogs,
-                                recipients,
-                                creature_names,
-                                deliveries,
-                                summary,
+                                target.invoker,
+                                action_id,
+                                0,
+                                diff_id,
                             );
+                            let chained = rt.process_events_for(
+                                SmartEventType::ActionDone,
+                                &ctx,
+                                Some(store),
+                            );
+                            summary.events_processed += 1;
+                            for next in chained {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    next,
+                                    catalogs,
+                                    recipients,
+                                    creature_names,
+                                    deliveries,
+                                    summary,
+                                );
+                            }
                         }
-                    }
-                });
+                    });
             }
             SmartActionOutput::CallScriptReset => {
                 let Some(map_entry) = map_guard.find_map_mut(u32::from(map_id), instance_id) else {
                     continue;
                 };
                 let diff_id = map_entry.difficulty() as u32;
-                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    let entry = creature.entry();
-                    let spawn_id = creature.spawn_id();
-                    if let Some((rt, _)) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                    {
-                        let ctx = build_event_context(creature, None, 0, 0, diff_id);
-                        let _ = rt.on_reset(Some(store), &ctx);
-                        summary.state_mutations += 1;
-                    }
-                });
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        let entry = creature.entry();
+                        let spawn_id = creature.spawn_id();
+                        if let Some((rt, _)) = state.ensure_runtime(
+                            (map_id, instance_id, guid),
+                            entry,
+                            spawn_id,
+                            store,
+                        ) {
+                            let ctx = build_event_context(creature, None, 0, 0, diff_id);
+                            let _ = rt.on_reset(Some(store), &ctx);
+                            summary.state_mutations += 1;
+                        }
+                    });
             }
             SmartActionOutput::SetData {
                 field,
@@ -690,38 +707,38 @@ pub(crate) fn execute_map_smart_actions_like_cpp(
                     continue;
                 };
                 let diff_id = map_entry.difficulty() as u32;
-                let _ = map_entry.map_mut().with_creature_mut_like_cpp(guid, |creature| {
-                    let entry = creature.entry();
-                    let spawn_id = creature.spawn_id();
-                    if let Some((rt, _)) =
-                        state.ensure_runtime((map_id, instance_id, guid), entry, spawn_id, store)
-                    {
-                        let ctx = build_event_context(
-                            creature,
-                            target.invoker,
-                            field,
-                            data,
-                            diff_id,
-                        );
-                        let chained =
-                            rt.process_events_for(SmartEventType::DataSet, &ctx, Some(store));
-                        summary.events_processed += 1;
-                        for next in chained {
-                            apply_smart_action_to_creature(
-                                creature,
-                                map_id,
-                                instance_id,
-                                guid,
-                                next,
-                                catalogs,
-                                recipients,
-                                creature_names,
-                                deliveries,
-                                summary,
-                            );
+                let _ = map_entry
+                    .map_mut()
+                    .with_creature_mut_like_cpp(guid, |creature| {
+                        let entry = creature.entry();
+                        let spawn_id = creature.spawn_id();
+                        if let Some((rt, _)) = state.ensure_runtime(
+                            (map_id, instance_id, guid),
+                            entry,
+                            spawn_id,
+                            store,
+                        ) {
+                            let ctx =
+                                build_event_context(creature, target.invoker, field, data, diff_id);
+                            let chained =
+                                rt.process_events_for(SmartEventType::DataSet, &ctx, Some(store));
+                            summary.events_processed += 1;
+                            for next in chained {
+                                apply_smart_action_to_creature(
+                                    creature,
+                                    map_id,
+                                    instance_id,
+                                    guid,
+                                    next,
+                                    catalogs,
+                                    recipients,
+                                    creature_names,
+                                    deliveries,
+                                    summary,
+                                );
+                            }
                         }
-                    }
-                });
+                    });
             }
             other => {
                 if let Some(remaining) =
@@ -815,166 +832,427 @@ mod tests {
         };
 
         // Morph & Mount & Sheath & Root & Visibility & SetHomePos
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::Morph { entry: 0, model_id: 999 },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::Morph {
+                    entry: 0,
+                    model_id: 999
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
         assert_eq!(creature.unit().data().display_id, 999);
 
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::Morph { entry: 0, model_id: 0 },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::Morph {
+                    entry: 0,
+                    model_id: 0
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
         assert_eq!(creature.unit().data().display_id, 100);
 
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::Mount { entry: 0, model_id: 555 },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::Mount {
+                    entry: 0,
+                    model_id: 555
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
         assert_eq!(creature.unit().data().mount_display_id, 555);
 
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetSheath { sheath: 1 },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::SetSheath { sheath: 1 },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
         assert_eq!(creature.unit().sheath_like_cpp(), SheathState::Melee);
 
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetRoot { root: true },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
-        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::ROOT));
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::SetRoot { root: true },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
+        assert!(
+            creature
+                .unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::ROOT)
+        );
 
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetVisibility { visible: false },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
-        assert!(creature.unit().unit_flags_like_cpp().contains(UnitFlags::UNINTERACTIBLE));
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::SetVisibility { visible: false },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
+        assert!(
+            creature
+                .unit()
+                .unit_flags_like_cpp()
+                .contains(UnitFlags::UNINTERACTIBLE)
+        );
 
         // RemoveAurasFromSpell
         let aura = AppliedAuraRef::new(4242, player_guid, 0, 1);
-        creature.unit_mut().subsystems_mut().auras.applied_auras.push(aura);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .applied_auras
+            .push(aura);
         assert_eq!(creature.unit().subsystems().auras.applied_auras.len(), 1);
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::RemoveAurasFromSpell {
-                spell_id: 4242,
-                charges: 0,
-                target: self_target.clone(),
-            },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::RemoveAurasFromSpell {
+                    spell_id: 4242,
+                    charges: 0,
+                    target: self_target.clone(),
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
         assert!(creature.unit().subsystems().auras.applied_auras.is_empty());
 
         // AttackStart & AddThreat
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::AttackStart { target: self_target.clone() },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::AddThreat { add: 250, target: self_target.clone() },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
-        assert!(creature.unit().subsystems().combat.threat_value(player_guid).unwrap_or(0.0) >= 251.0);
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::AttackStart {
+                    target: self_target.clone()
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::AddThreat {
+                    add: 250,
+                    target: self_target.clone()
+                },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
+        assert!(
+            creature
+                .unit()
+                .subsystems()
+                .combat
+                .threat_value(player_guid)
+                .unwrap_or(0.0)
+                >= 251.0
+        );
 
         // SetDisableGravity & Set/Add/RemovePower (Wave P2.69)
-        assert!(apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetDisableGravity { disable: true },
-            &catalogs, &[], &mut deliveries, &mut summary,
-        ).is_none());
-        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::DISABLE_GRAVITY));
-        creature.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        assert!(
+            apply_extended_creature_smart_action_like_cpp(
+                &mut creature,
+                0,
+                0,
+                guid,
+                SmartActionOutput::SetDisableGravity { disable: true },
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
+            )
+            .is_none()
+        );
+        assert!(
+            creature
+                .unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::DISABLE_GRAVITY)
+        );
+        creature
+            .unit_mut()
+            .set_power_index(PowerType::Mana, Some(0));
         creature.unit_mut().set_max_power(PowerType::Mana, 500);
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetPower { power_type: 0, amount: 200, target: self_target.clone() },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &mut creature,
+            0,
+            0,
+            guid,
+            SmartActionOutput::SetPower {
+                power_type: 0,
+                amount: 200,
+                target: self_target.clone(),
+            },
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert_eq!(creature.unit().get_power(PowerType::Mana), 200);
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::AddPower { power_type: 0, amount: 150, target: self_target.clone() },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &mut creature,
+            0,
+            0,
+            guid,
+            SmartActionOutput::AddPower {
+                power_type: 0,
+                amount: 150,
+                target: self_target.clone(),
+            },
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert_eq!(creature.unit().get_power(PowerType::Mana), 350);
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::RemovePower { power_type: 0, amount: 999, target: self_target.clone() },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &mut creature,
+            0,
+            0,
+            guid,
+            SmartActionOutput::RemovePower {
+                power_type: 0,
+                amount: 999,
+                target: self_target.clone(),
+            },
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert_eq!(creature.unit().get_power(PowerType::Mana), 0);
 
         // ThreatSinglePct, ThreatAllPct, SetActive, SetOrientation (Wave P2.72)
-        creature.unit_mut().subsystems_mut().combat.set_threat(player_guid, 100.0);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .set_threat(player_guid, 100.0);
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::ThreatSinglePct { delta_pct: 50, target: self_target },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &mut creature,
+            0,
+            0,
+            guid,
+            SmartActionOutput::ThreatSinglePct {
+                delta_pct: 50,
+                target: self_target,
+            },
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
-        assert!((creature.unit().subsystems().combat.threat_value(player_guid).unwrap() - 150.0).abs() < 0.01);
+        assert!(
+            (creature
+                .unit()
+                .subsystems()
+                .combat
+                .threat_value(player_guid)
+                .unwrap()
+                - 150.0)
+                .abs()
+                < 0.01
+        );
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
+            &mut creature,
+            0,
+            0,
+            guid,
             SmartActionOutput::ThreatAllPct { delta_pct: -50 },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
-        assert!((creature.unit().subsystems().combat.threat_value(player_guid).unwrap() - 75.0).abs() < 0.01);
+        assert!(
+            (creature
+                .unit()
+                .subsystems()
+                .combat
+                .threat_value(player_guid)
+                .unwrap()
+                - 75.0)
+                .abs()
+                < 0.01
+        );
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
+            &mut creature,
+            0,
+            0,
+            guid,
             SmartActionOutput::SetActive { active: true },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert!(creature.unit().world().is_active());
         creature.set_ai_home_position(Position::new(0.0, 0.0, 0.0, 1.5));
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
+            &mut creature,
+            0,
+            0,
+            guid,
             SmartActionOutput::SetOrientation { orientation: None },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert!((creature.position().orientation - 1.5).abs() < 0.01);
         let _ = apply_extended_creature_smart_action_like_cpp(
-            &mut creature, 0, 0, guid,
-            SmartActionOutput::SetOrientation { orientation: Some(2.25) },
-            &catalogs, &[], &mut deliveries, &mut summary,
+            &mut creature,
+            0,
+            0,
+            guid,
+            SmartActionOutput::SetOrientation {
+                orientation: Some(2.25),
+            },
+            &catalogs,
+            &[],
+            &mut deliveries,
+            &mut summary,
         );
         assert!((creature.position().orientation - 2.25).abs() < 0.01);
 
         // SetCorpseDelay, SetHover, SetImmunePc, SetImmuneNpc, SetUninteractible (Wave P2.75)
         for action in [
-            SmartActionOutput::SetCorpseDelay { timer: 42, ignore_decay_ratio: true },
+            SmartActionOutput::SetCorpseDelay {
+                timer: 42,
+                ignore_decay_ratio: true,
+            },
             SmartActionOutput::SetHover { enable: true },
             SmartActionOutput::SetImmunePc { immune: true },
             SmartActionOutput::SetImmuneNpc { immune: true },
-            SmartActionOutput::SetUninteractible { uninteractible: true },
+            SmartActionOutput::SetUninteractible {
+                uninteractible: true,
+            },
         ] {
-            assert!(apply_extended_creature_smart_action_like_cpp(
-                &mut creature, 0, 0, guid, action, &catalogs, &[], &mut deliveries, &mut summary,
-            ).is_none());
+            assert!(
+                apply_extended_creature_smart_action_like_cpp(
+                    &mut creature,
+                    0,
+                    0,
+                    guid,
+                    action,
+                    &catalogs,
+                    &[],
+                    &mut deliveries,
+                    &mut summary,
+                )
+                .is_none()
+            );
         }
         assert_eq!(creature.corpse_delay(), 42);
         assert!(creature.ignore_corpse_decay_ratio());
-        assert!(creature.unit().movement_flags_like_cpp().contains(MovementFlag::HOVER));
+        assert!(
+            creature
+                .unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::HOVER)
+        );
         let flags = creature.unit().unit_flags_like_cpp();
-        assert!(flags.contains(UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC | UnitFlags::UNINTERACTIBLE));
+        assert!(flags.contains(
+            UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC | UnitFlags::UNINTERACTIBLE
+        ));
         for action in [
             SmartActionOutput::SetHover { enable: false },
             SmartActionOutput::SetImmunePc { immune: false },
             SmartActionOutput::SetImmuneNpc { immune: false },
-            SmartActionOutput::SetUninteractible { uninteractible: false },
+            SmartActionOutput::SetUninteractible {
+                uninteractible: false,
+            },
         ] {
             let _ = apply_extended_creature_smart_action_like_cpp(
-                &mut creature, 0, 0, guid, action, &catalogs, &[], &mut deliveries, &mut summary,
+                &mut creature,
+                0,
+                0,
+                guid,
+                action,
+                &catalogs,
+                &[],
+                &mut deliveries,
+                &mut summary,
             );
         }
-        assert!(!creature.unit().movement_flags_like_cpp().contains(MovementFlag::HOVER));
+        assert!(
+            !creature
+                .unit()
+                .movement_flags_like_cpp()
+                .contains(MovementFlag::HOVER)
+        );
         assert!(!creature.unit().unit_flags_like_cpp().intersects(
             UnitFlags::IMMUNE_TO_PC | UnitFlags::IMMUNE_TO_NPC | UnitFlags::UNINTERACTIBLE
         ));

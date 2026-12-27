@@ -437,8 +437,12 @@ pub fn tick_live_guardians_on_maps_with_stores_like_cpp(
         });
     }
 
-    let mut delivered =
-        deliver_area_aura_broadcasts_like_cpp(&broadcasts, &recipients, &recipient_phases, registry);
+    let mut delivered = deliver_area_aura_broadcasts_like_cpp(
+        &broadcasts,
+        &recipients,
+        &recipient_phases,
+        registry,
+    );
     for pkt in &control_packets {
         if let Some(reg) = recipients.iter().find(|r| r.guid == pkt.recipient_guid) {
             let res = if pkt.realm_connection {
@@ -491,7 +495,14 @@ pub(crate) fn unlink_dead_guardian_from_owner_like_cpp(
 
     let replacement = {
         let controlled: Vec<ObjectGuid> = unit_ref_on_map(map, owner_guid)
-            .map(|u| u.subsystems().control.controlled_guids.iter().copied().collect())
+            .map(|u| {
+                u.subsystems()
+                    .control
+                    .controlled_guids
+                    .iter()
+                    .copied()
+                    .collect()
+            })
             .unwrap_or_default();
         controlled.into_iter().find(|&g| {
             g != dead_guid
@@ -523,7 +534,8 @@ fn unit_mut_on_map(map: &mut Map, guid: ObjectGuid) -> Option<&mut Unit> {
     if guid.is_player() {
         map.get_typed_player_mut(guid).map(|p| p.unit_mut())
     } else if guid.is_pet() {
-        map.get_typed_pet_mut(guid).map(|p| p.creature_mut().unit_mut())
+        map.get_typed_pet_mut(guid)
+            .map(|p| p.creature_mut().unit_mut())
     } else if guid.is_creature() {
         map.get_typed_creature_mut(guid).map(|c| c.unit_mut())
     } else {
@@ -531,7 +543,10 @@ fn unit_mut_on_map(map: &mut Map, guid: ObjectGuid) -> Option<&mut Unit> {
     }
 }
 
-fn owner_state_on_map(map: &Map, owner_guid: ObjectGuid) -> Option<(Position, bool, Option<ObjectGuid>)> {
+fn owner_state_on_map(
+    map: &Map,
+    owner_guid: ObjectGuid,
+) -> Option<(Position, bool, Option<ObjectGuid>)> {
     unit_ref_on_map(map, owner_guid).map(|u| (u.world().position(), u.is_alive(), u.attacking()))
 }
 
@@ -544,7 +559,9 @@ fn resolve_guardian_spell_range_like_cpp(
 ) -> f32 {
     if let Some(range_store) = spell_range_store
         && let Some(idx) = spell_store
-            .and_then(|s| s.range_index_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store))
+            .and_then(|s| {
+                s.range_index_for_difficulty_like_cpp(spell_id, difficulty_id, diff_store)
+            })
             .filter(|&i| i != 0)
         && let Some(entry) = range_store.get(u32::from(idx))
     {
@@ -581,10 +598,7 @@ fn select_guardian_victim_like_cpp(
         if !unit.world().phase_shift().can_see(phase) {
             return None;
         }
-        if cand.is_player()
-            && owner_group.is_some()
-            && group_for_player(cand) == owner_group
-        {
+        if cand.is_player() && owner_group.is_some() && group_for_player(cand) == owner_group {
             return None;
         }
         if unit.subsystems().control.owner_guid == Some(owner_guid) {
@@ -701,13 +715,18 @@ fn execute_guardian_spell_hit_like_cpp(
                         .add_threat(guardian_guid, res.final_damage as f32);
                 }
             }
-            let upd = unit_values_update_to_update_object(
-                victim_guid,
-                map_id,
-                &c.unit().values_update(),
+            let upd =
+                unit_values_update_to_update_object(victim_guid, map_id, &c.unit().values_update())
+                    .map(|p| p.to_bytes());
+            (
+                vpos,
+                vphase,
+                res.final_damage,
+                ok,
+                res.absorbed,
+                res.resisted,
+                upd,
             )
-            .map(|p| p.to_bytes());
-            (vpos, vphase, res.final_damage, ok, res.absorbed, res.resisted, upd)
         } else if victim_guid.is_player()
             && let Some(p) = map.get_typed_player_mut(victim_guid)
             && p.unit().is_alive()
@@ -814,7 +833,8 @@ fn execute_guardian_melee_hit_like_cpp(
     broadcasts: &mut Vec<AreaAuraBroadcastLikeCpp>,
     control_packets: &mut Vec<PendingControlPacketLikeCpp>,
 ) {
-    let (target_killed, victim_pos, victim_phase, values_update_bytes) = if victim_guid.is_creature()
+    let (target_killed, victim_pos, victim_phase, values_update_bytes) = if victim_guid
+        .is_creature()
         && let Some(c) = map.get_typed_creature_mut(victim_guid)
         && c.is_alive()
     {
@@ -825,7 +845,10 @@ fn execute_guardian_melee_hit_like_cpp(
             c.unit_mut().set_death_state(DeathState::JustDied);
             c.combat_stop();
         } else {
-            c.unit_mut().subsystems_mut().combat.add_threat(guardian_guid, damage as f32);
+            c.unit_mut()
+                .subsystems_mut()
+                .combat
+                .add_threat(guardian_guid, damage as f32);
         }
         let upd =
             unit_values_update_to_update_object(victim_guid, map_id, &c.unit().values_update())

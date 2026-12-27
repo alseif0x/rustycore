@@ -9,7 +9,8 @@ use wow_conditions::{
     ConditionAuraEffectSnapshot, ConditionBattlePetCountSnapshot, ConditionItemCountSnapshot,
     ConditionPlayerProgressionSnapshot, ConditionPlayerQuestSnapshot, ConditionPlayerSnapshot,
     ConditionQuestObjectiveProgressSnapshot, ConditionQuestStatusSnapshot,
-    ConditionReputationSnapshot, ConditionSkillSnapshot, ConditionSourceInfo, ConditionUnitSnapshot,
+    ConditionReputationSnapshot, ConditionSkillSnapshot, ConditionSourceInfo,
+    ConditionUnitSnapshot,
 };
 use wow_constants::conditions::{ConditionSourceType, ConditionType};
 use wow_core::ObjectGuid;
@@ -77,7 +78,12 @@ pub fn is_conversation_line_condition_met_like_cpp(
         return true;
     };
     let mut source_info = ConditionSourceInfo::from_targets(Some(creator), None, None);
-    evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
+    evaluate_conversation_line_conditions_like_cpp(
+        store,
+        area_table_store,
+        line_id,
+        &mut source_info,
+    )
 }
 
 /// Extra non-`Player` authorities supplied to
@@ -170,7 +176,12 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
             mask &= mask - 1;
         }
     };
-    for aura in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+    for aura in unit
+        .subsystems()
+        .auras
+        .runtime_applications_like_cpp()
+        .values()
+    {
         if let Ok(spell_id) = u32::try_from(aura.spell_id) {
             push_aura_mask(spell_id, aura.effect_mask);
         }
@@ -188,8 +199,18 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
             status: rec.status,
         })
         .collect();
-    let rewarded: Vec<u32> = gs.quests.rewarded_quest_ids_like_cpp().iter().copied().collect();
-    let daily: Vec<u32> = gs.quests.daily_quest_ids_like_cpp().iter().copied().collect();
+    let rewarded: Vec<u32> = gs
+        .quests
+        .rewarded_quest_ids_like_cpp()
+        .iter()
+        .copied()
+        .collect();
+    let daily: Vec<u32> = gs
+        .quests
+        .daily_quest_ids_like_cpp()
+        .iter()
+        .copied()
+        .collect();
     let objective_progress: Vec<ConditionQuestObjectiveProgressSnapshot> = quest_store
         .map(|qstore| {
             gs.quests
@@ -270,11 +291,13 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
     }
     let items: Vec<ConditionItemCountSnapshot> = item_map
         .into_iter()
-        .map(|(item_id, (count, bank_count))| ConditionItemCountSnapshot {
-            item_id,
-            count,
-            bank_count,
-        })
+        .map(
+            |(item_id, (count, bank_count))| ConditionItemCountSnapshot {
+                item_id,
+                count,
+                bank_count,
+            },
+        )
         .collect();
     let rep_state = creator.reputation_like_cpp();
     let mut rep_map: BTreeMap<u32, u32> = BTreeMap::new();
@@ -316,8 +339,11 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
                 continue;
             }
             if let Some(entry) = faction_store.get(fid) {
-                let base_standing =
-                    wow_progression::faction_base_reputation_like_cpp(entry, udata.race, udata.class_id);
+                let base_standing = wow_progression::faction_base_reputation_like_cpp(
+                    entry,
+                    udata.race,
+                    udata.class_id,
+                );
                 let base_rank = reputation_rank_from_standing_like_cpp(base_standing);
                 rep_map.insert(fid, base_rank as u32);
             }
@@ -378,9 +404,7 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
         battle_pet_counts: &battle_pet_counts,
         active_scene_ids: &active_scene_ids,
     });
-    if needs_player_condition
-        && let Some(pc_store) = extras.player_condition_store
-    {
+    if needs_player_condition && let Some(pc_store) = extras.player_condition_store {
         let pc_skills: Vec<PlayerConditionSkillLikeCpp> = skills
             .iter()
             .filter_map(|s| {
@@ -422,7 +446,12 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
             })
             .collect();
         let mut pc_auras = Vec::new();
-        for aura in unit.subsystems().auras.runtime_applications_like_cpp().values() {
+        for aura in unit
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .values()
+        {
             if let Ok(spell_id) = u32::try_from(aura.spell_id) {
                 pc_auras.push(PlayerConditionAuraLikeCpp {
                     spell_id,
@@ -450,10 +479,9 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
                 cur = parent;
             }
         }
-        let primary_power = <wow_constants::PowerType as num_traits::FromPrimitive>::from_u8(
-            udata.display_power,
-        )
-        .unwrap_or(wow_constants::PowerType::Mana);
+        let primary_power =
+            <wow_constants::PowerType as num_traits::FromPrimitive>::from_u8(udata.display_power)
+                .unwrap_or(wow_constants::PowerType::Mana);
         let pc_ctx = PlayerConditionContextLikeCpp {
             race: udata.race,
             class_mask: hub_support::player_class_mask(udata.class_id),
@@ -489,7 +517,12 @@ pub fn is_conversation_line_condition_met_for_player_with_extras_like_cpp(
             &mut source_info,
         );
     }
-    evaluate_conversation_line_conditions_like_cpp(store, area_table_store, line_id, &mut source_info)
+    evaluate_conversation_line_conditions_like_cpp(
+        store,
+        area_table_store,
+        line_id,
+        &mut source_info,
+    )
 }
 
 impl crate::session::state::SessionCatalogs {

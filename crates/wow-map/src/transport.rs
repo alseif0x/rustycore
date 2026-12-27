@@ -202,7 +202,12 @@ pub fn global_transport_spawns_for_map_like_cpp(
 pub fn global_transport_spawn_by_guid_low_like_cpp(
     spawn_id: u64,
 ) -> Option<TransportSpawnDefinitionLikeCpp> {
-    catalog_lock().read().ok()?.by_spawn_id.get(&spawn_id).cloned()
+    catalog_lock()
+        .read()
+        .ok()?
+        .by_spawn_id
+        .get(&spawn_id)
+        .cloned()
 }
 
 /// Queue a pending `TELE_TO_NOT_LEAVE_TRANSPORT` passenger teleport for a player.

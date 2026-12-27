@@ -200,14 +200,19 @@ fn spawn_player(
         u.set_health(5_000);
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
-        player.gameplay_state_mut().world_local.set_zone_id_like_cpp(1519);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_zone_id_like_cpp(1519);
     }
     let handle = {
         let mut g = canonical.lock().unwrap();
         if g.find_map(u32::from(map_id), 0).is_none() {
             g.create_world_map(u32::from(map_id), 0);
         }
-        let h = g.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = g
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         g.attach_player_like_cpp(h, MapKey::new(u32::from(map_id), 0), pos)
             .unwrap();
         h
@@ -323,11 +328,18 @@ async fn run_gm_cmd(
     (entry.handler)(session, catalogs, chat_say_packet(cmd_text)).await;
     let mut lines = Vec::new();
     while let Ok(bytes) = rx_inst.try_recv() {
-        if bytes.len() >= 2 && u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::Chat as u16
+        if bytes.len() >= 2
+            && u16::from_le_bytes([bytes[0], bytes[1]]) == ServerOpcodes::Chat as u16
         {
             let s: String = bytes[2..]
                 .iter()
-                .map(|&b| if b.is_ascii_graphic() || b == b' ' { b as char } else { '\n' })
+                .map(|&b| {
+                    if b.is_ascii_graphic() || b == b' ' {
+                        b as char
+                    } else {
+                        '\n'
+                    }
+                })
                 .collect();
             lines.push(s);
         }
@@ -398,9 +410,18 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     assert_eq!(ann.send_attempted, 2);
     assert_eq!(ann.send_queued, 2);
     assert_eq!(ann.send_failed, 0);
-    assert!(admin_inst.try_recv().is_err(), "AnnounceEvent must not use INSTANCE socket");
-    assert!(gm_inst.try_recv().is_err(), "AnnounceEvent must not use INSTANCE socket");
-    assert!(player_realm.try_recv().is_err(), "!is_in_world player must be skipped");
+    assert!(
+        admin_inst.try_recv().is_err(),
+        "AnnounceEvent must not use INSTANCE socket"
+    );
+    assert!(
+        gm_inst.try_recv().is_err(),
+        "AnnounceEvent must not use INSTANCE socket"
+    );
+    assert!(
+        player_realm.try_recv().is_err(),
+        "!is_in_world player must be skipped"
+    );
 
     let expected_en = wow_packet::packets::chat::ChatPkt {
         msg_type: wow_packet::packets::chat::ChatMsg::System,
@@ -428,8 +449,14 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
         virtual_realm: 777,
     }
     .to_bytes();
-    assert_eq!(admin_realm.try_recv().expect("enUS REALM announce"), expected_en);
-    assert_eq!(gm_realm.try_recv().expect("esES REALM announce"), expected_es);
+    assert_eq!(
+        admin_realm.try_recv().expect("enUS REALM announce"),
+        expected_en
+    );
+    assert_eq!(
+        gm_realm.try_recv().expect("esES REALM announce"),
+        expected_es
+    );
 
     // 2. GameEventMgr::SendWorldStateUpdate (`SMSG_UPDATE_WORLD_STATE`, INSTANCE).
     let queued_all =
@@ -438,8 +465,14 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     for rx in [&admin_inst, &gm_inst] {
         let p1 = rx.try_recv().expect("first UpdateWorldState");
         let p2 = rx.try_recv().expect("second UpdateWorldState");
-        assert_eq!(u16::from_le_bytes([p1[0], p1[1]]), ServerOpcodes::UpdateWorldState as u16);
-        assert_eq!(u16::from_le_bytes([p2[0], p2[1]]), ServerOpcodes::UpdateWorldState as u16);
+        assert_eq!(
+            u16::from_le_bytes([p1[0], p1[1]]),
+            ServerOpcodes::UpdateWorldState as u16
+        );
+        assert_eq!(
+            u16::from_le_bytes([p2[0], p2[1]]),
+            ServerOpcodes::UpdateWorldState as u16
+        );
     }
     assert!(player_inst.try_recv().is_err());
 
@@ -548,12 +581,18 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
     let mut mutated = HashSet::new();
     mutated.insert((0u16, 0u32));
     let refreshed = notify_global_mutated_game_event_maps_visibility_like_cpp(&mutated);
-    assert_eq!(refreshed, 1, "only EventAdmin on map 0 is in-world; EventGm is on map 1");
+    assert_eq!(
+        refreshed, 1,
+        "only EventAdmin on map 0 is in-world; EventGm is on map 1"
+    );
     assert!(matches!(
         admin_cmd.try_recv().expect("map 0 player visibility refresh"),
         SessionCommand::RefreshVisibleWorldCreaturesLikeCpp(cmd) if cmd.map_id == 0 && cmd.instance_id == 0
     ));
-    assert!(gm_cmd.try_recv().is_err(), "untouched map 1 player must not be refreshed");
+    assert!(
+        gm_cmd.try_recv().is_err(),
+        "untouched map 1 player must not be refreshed"
+    );
 
     // 5. RBAC .event {activelist,info,start,stop} (367-370) & ForceGameEventUpdate wakeup.
     let _ = take_force_game_event_update_requested_like_cpp();
@@ -568,7 +607,10 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
 
     // sec=2 GM can run activelist (368) and info (367), including hyperlink, but NOT start (369).
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".event activelist").await;
-    assert!(out.contains("No active events found"), "gm activelist: {out}");
+    assert!(
+        out.contains("No active events found"),
+        "gm activelist: {out}"
+    );
     let out = run_gm_cmd(
         &mut gm,
         &catalogs,
@@ -576,14 +618,23 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
         ".event info |Hgameevent:12|h[Darkmoon]|h",
     )
     .await;
-    assert!(out.contains("Darkmoon Faire") && out.contains("Holiday: 374"), "gm info: {out}");
+    assert!(
+        out.contains("Darkmoon Faire") && out.contains("Holiday: 374"),
+        "gm info: {out}"
+    );
     let out = run_gm_cmd(&mut gm, &catalogs, &gm_inst, ".event start 12").await;
-    assert!(!out.contains("started"), "sec=2 GM must be denied .event start: {out}");
+    assert!(
+        !out.contains("started"),
+        "sec=2 GM must be denied .event start: {out}"
+    );
     assert!(!is_force_game_event_update_requested_like_cpp());
 
     // sec=3 Admin starts & stops event 12, flipping active world states and ForceGameEventUpdate.
     let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event start 12").await;
-    assert!(out.contains("Event 12 (Darkmoon Faire) started."), "admin start: {out}");
+    assert!(
+        out.contains("Event 12 (Darkmoon Faire) started."),
+        "admin start: {out}"
+    );
     assert!(take_force_game_event_update_requested_like_cpp());
     assert_eq!(
         global_game_event_control_port_like_cpp()
@@ -592,10 +643,16 @@ async fn localized_realm_announce_world_states_smartai_visibility_and_event_comm
         vec![(2111, 42), (2110, 100)]
     );
     let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event activelist").await;
-    assert!(out.contains("12 - Darkmoon Faire (Active)"), "admin activelist: {out}");
+    assert!(
+        out.contains("12 - Darkmoon Faire (Active)"),
+        "admin activelist: {out}"
+    );
 
     let out = run_gm_cmd(&mut admin, &catalogs, &admin_inst, ".event stop 12").await;
-    assert!(out.contains("Event 12 (Darkmoon Faire) stopped."), "admin stop: {out}");
+    assert!(
+        out.contains("Event 12 (Darkmoon Faire) stopped."),
+        "admin stop: {out}"
+    );
     assert!(take_force_game_event_update_requested_like_cpp());
     assert!(
         global_game_event_control_port_like_cpp()

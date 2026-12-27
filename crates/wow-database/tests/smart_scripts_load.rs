@@ -54,8 +54,7 @@ CREATE TABLE IF NOT EXISTS `smart_scripts` (
 "#;
 
 async fn connect_test_world_db() -> Result<WorldDatabase> {
-    let user = std::env::var("RUSTYCORE_DB_IT_USER")
-        .context("RUSTYCORE_DB_IT_USER is required")?;
+    let user = std::env::var("RUSTYCORE_DB_IT_USER").context("RUSTYCORE_DB_IT_USER is required")?;
     let database = std::env::var("RUSTYCORE_DB_IT_WORLD_DB")
         .context("RUSTYCORE_DB_IT_WORLD_DB is required")?;
     let mut opts = MySqlConnectOptions::new()

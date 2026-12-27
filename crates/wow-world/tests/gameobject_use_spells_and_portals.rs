@@ -15,19 +15,19 @@ use wow_data::spell::implicit_targets::TARGET_DEST_DB;
 use wow_data::spell::spell_effect_types::{SPELL_EFFECT_HEAL, SPELL_EFFECT_TELEPORT_UNITS};
 use wow_data::spell::{SpellEffectInfo, SpellInfo};
 use wow_data::spell_db2::{
-    SpellCastTimesStore, SpellCategoriesEntry, SpellCategoriesStore,
-    SpellCastingRequirementsStore, SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry,
-    SpellEffectDb2Store, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
-    SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
+    SpellCastTimesStore, SpellCastingRequirementsStore, SpellCategoriesEntry, SpellCategoriesStore,
+    SpellCooldownsEntry, SpellCooldownsStore, SpellEffectDb2Entry, SpellEffectDb2Store,
+    SpellInterruptsStore, SpellMiscEntry, SpellMiscStore, SpellPowerDifficultyStore,
+    SpellPowerStore, SpellShapeshiftStore,
 };
 use wow_data::{
     CreatureQueryCatalogLikeCpp, CurrencyTypesStore, DifficultyStore,
     EffectiveCoreSpellDb2StoresLikeCpp, GameObjectQueryCatalogLikeCpp,
     GameObjectQueryTemplateLikeCpp, GameObjectQuestItemStoreLikeCpp, MapEntry, MapStore,
-    PageTextCatalogLikeCpp, SpellCastCostStoreLikeCpp, SpellCategoryStore,
-    SpellChainStoreLikeCpp, SpellClassOptionsStore, SpellGroupStackRuleStoreLikeCpp,
-    SpellGroupStoreLikeCpp, SpellTargetPositionRowLikeCpp, SpellTargetPositionStoreLikeCpp,
-    SpellXSpellVisualStore, WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP,
+    PageTextCatalogLikeCpp, SpellCastCostStoreLikeCpp, SpellCategoryStore, SpellChainStoreLikeCpp,
+    SpellClassOptionsStore, SpellGroupStackRuleStoreLikeCpp, SpellGroupStoreLikeCpp,
+    SpellTargetPositionRowLikeCpp, SpellTargetPositionStoreLikeCpp, SpellXSpellVisualStore,
+    WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP,
 };
 use wow_entities::{
     GAMEOBJECT_TYPE_GOOBER, GAMEOBJECT_TYPE_SPELLCASTER, GAMEOBJECT_TYPE_TRAP, GameObject,
@@ -115,7 +115,11 @@ fn build_fixture(
         let _ = mgr.create_world_map(1, 0);
         let map = mgr.create_world_map(571, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(571, 0).unwrap();
         player.unit_mut().world_mut().relocate(start_pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -130,8 +134,18 @@ fn build_fixture(
             .inventory_runtime_mut_like_cpp()
             .set_equipment_inventory_authority_complete_like_cpp(true);
         player.set_currencies_loaded_like_cpp(true);
-        player.unit_mut().subsystems_mut().spells.history.cooldowns_loaded = true;
-        player.unit_mut().subsystems_mut().spells.history.charges_loaded = true;
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .cooldowns_loaded = true;
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .charges_loaded = true;
         player.unit_mut().subsystems_mut().control.unit_moved_by_me = Some(player_guid);
         map.map_mut()
             .insert_map_object_record(MapObjectRecord::new_player(player).unwrap())
@@ -351,10 +365,7 @@ fn build_fixture(
     session.set_spell_group_store(Arc::new(SpellGroupStoreLikeCpp::default()));
     session.set_spell_group_stack_rule_store(Arc::new(SpellGroupStackRuleStoreLikeCpp::default()));
     session.set_spell_target_position_store(Arc::new(target_positions));
-    assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(
-        &mut session,
-        true
-    ));
+    assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
 
     let mut catalogs = SessionHandlerCatalogsLikeCpp::default();
     catalogs.object_mgr = Arc::new(ObjectMgrCatalogsLikeCpp {
@@ -652,15 +663,8 @@ async fn goober_gameobject_caster_and_dalaran_crystal_script_gate_work_like_cpp(
 
 #[tokio::test]
 async fn trap_gameobject_use_executes_spell_with_gameobject_caster_like_cpp() {
-    let trap_guid = ObjectGuid::create_world_object(
-        HighGuid::GameObject,
-        0,
-        1,
-        571,
-        0,
-        TRAP_HEAL_ENTRY,
-        5,
-    );
+    let trap_guid =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, TRAP_HEAL_ENTRY, 5);
     let mut data = [0_i32; WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP];
     data[2] = 5; // trap.radius
     data[3] = TRAP_HEAL_SPELL_ID; // trap.spell

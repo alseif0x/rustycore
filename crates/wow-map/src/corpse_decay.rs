@@ -116,7 +116,9 @@ impl<Terrain: TerrainGridLoader, Lifecycle: GridLifecycle> Map<Terrain, Lifecycl
         expired_corpse_owners.dedup();
 
         for owner_guid in expired_corpse_owners {
-            if let Some(conv) = self.convert_corpse_to_bones_like_cpp(owner_guid, bones_enabled, now_unix) {
+            if let Some(conv) =
+                self.convert_corpse_to_bones_like_cpp(owner_guid, bones_enabled, now_unix)
+            {
                 outcome.converted_owner_guids.push(owner_guid);
                 if let Some(bones_guid) = conv.bones_guid {
                     outcome.converted_bones_guids.push(bones_guid);

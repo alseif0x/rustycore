@@ -179,10 +179,10 @@ pub struct ChatHandlerCxLikeCpp<'a> {
     module_hooks: &'a dyn crate::ChatModuleHookPortLikeCpp,
 }
 
-/// `chat.message`, the linked-module pre-decision (#1444 H4).
-mod module_hook;
 /// Pre-validation GM `.command` / `!command` chat hook (Wave P2.212 / `#48`).
 mod gm_dispatch;
+/// `chat.message`, the linked-module pre-decision (#1444 H4).
+mod module_hook;
 pub use gm_dispatch::{ChatHandlerGmHostProofLikeCpp, GmCommandDispatchCatalogLikeCpp};
 /// Chat handler packet bodies.
 mod ops;

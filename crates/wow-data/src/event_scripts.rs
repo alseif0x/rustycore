@@ -147,7 +147,9 @@ impl EventScriptStoreLikeCpp {
 
     #[must_use]
     pub fn script_name(&self, event_id: u32) -> Option<&str> {
-        self.script_names_by_event_id.get(&event_id).map(String::as_str)
+        self.script_names_by_event_id
+            .get(&event_id)
+            .map(String::as_str)
     }
 
     #[must_use]
@@ -279,7 +281,10 @@ mod tests {
                 },
             ),
         ]);
-        assert_eq!(pack_spell_script_key_like_cpp(50_123, 1), 50_123 | (1 << 24));
+        assert_eq!(
+            pack_spell_script_key_like_cpp(50_123, 1),
+            50_123 | (1 << 24)
+        );
         assert_eq!(spell_store.steps(50_123, 0).len(), 0);
         let eff1 = spell_store.steps(50_123, 1);
         assert_eq!(eff1.len(), 2);

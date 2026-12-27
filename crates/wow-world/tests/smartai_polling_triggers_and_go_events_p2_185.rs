@@ -130,7 +130,8 @@ fn spawn_go(mgr: &mut MapManager, entry: u32, spawn_id: u64, pos: Position) -> O
     if mgr.find_map(0, 0).is_none() {
         let _ = mgr.create_world_map(0, 0);
     }
-    let guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 0, 0, 0, entry, spawn_id as i64);
+    let guid =
+        ObjectGuid::create_world_object(HighGuid::GameObject, 0, 0, 0, 0, entry, spawn_id as i64);
     let mut go = GameObject::new();
     go.world_mut().object_mut().create(guid);
     go.world_mut().object_mut().set_entry(entry);
@@ -199,10 +200,42 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
     let go_entry = 95_004;
 
     let mut mgr = MapManager::new(300_000, 10);
-    let boss = spawn_creature(&mut mgr, boss_entry, 1001, 14, Position::new(0.0, 0.0, 0.0, 0.0), 1000, 1000);
-    let ally_low = spawn_creature(&mut mgr, ally_entry, 1002, 14, Position::new(5.0, 0.0, 0.0, 0.0), 200, 1000);
-    let ally_cc = spawn_creature(&mut mgr, ally_entry, 1003, 14, Position::new(6.0, 0.0, 0.0, 0.0), 900, 1000);
-    let landmark = spawn_creature(&mut mgr, landmark_entry, 1004, 35, Position::new(8.0, 0.0, 0.0, 0.0), 1000, 1000);
+    let boss = spawn_creature(
+        &mut mgr,
+        boss_entry,
+        1001,
+        14,
+        Position::new(0.0, 0.0, 0.0, 0.0),
+        1000,
+        1000,
+    );
+    let ally_low = spawn_creature(
+        &mut mgr,
+        ally_entry,
+        1002,
+        14,
+        Position::new(5.0, 0.0, 0.0, 0.0),
+        200,
+        1000,
+    );
+    let ally_cc = spawn_creature(
+        &mut mgr,
+        ally_entry,
+        1003,
+        14,
+        Position::new(6.0, 0.0, 0.0, 0.0),
+        900,
+        1000,
+    );
+    let landmark = spawn_creature(
+        &mut mgr,
+        landmark_entry,
+        1004,
+        35,
+        Position::new(8.0, 0.0, 0.0, 0.0),
+        1000,
+        1000,
+    );
     let _go_landmark = spawn_go(&mut mgr, go_entry, 2001, Position::new(4.0, 0.0, 0.0, 0.0));
 
     // Spawn player victim at distance 15 yards casting spell 600 with 2 stacks of aura 700.
@@ -212,7 +245,9 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
         let mut p = Player::new(Some(95_010), false);
         p.unit_mut().world_mut().object_mut().create(player_guid);
         p.unit_mut().world_mut().set_map(0, 0).unwrap();
-        p.unit_mut().world_mut().relocate(Position::new(15.0, 0.0, 0.0, 0.0));
+        p.unit_mut()
+            .world_mut()
+            .relocate(Position::new(15.0, 0.0, 0.0, 0.0));
         p.unit_mut().world_mut().object_mut().add_to_world();
         p.unit_mut().set_death_state(DeathState::Alive);
         p.unit_mut().set_max_health(1000);
@@ -234,7 +269,8 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
             .subsystems_mut()
             .auras
             .insert_runtime_application_like_cpp(aura_app(0, 700, 2, player_guid));
-        map.insert_map_object_record(MapObjectRecord::new_player(p).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_player(p).unwrap())
+            .unwrap();
 
         // Boss has 2 stacks of aura 500, is in combat with player_guid.
         map.with_creature_mut_like_cpp(boss, |c| {
@@ -242,15 +278,27 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
                 .subsystems_mut()
                 .auras
                 .insert_runtime_application_like_cpp(aura_app(0, 500, 2, boss));
-            let _ = c.unit_mut().subsystems_mut().combat.set_in_combat_with(player_guid, false, false);
+            let _ =
+                c.unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .set_in_combat_with(player_guid, false, false);
             c.unit_mut().set_attacking(Some(player_guid));
         });
         // ally_low is in combat (20% HP, missing buff 800); ally_cc is in combat + STUNNED (has buff 800).
         map.with_creature_mut_like_cpp(ally_low, |c| {
-            let _ = c.unit_mut().subsystems_mut().combat.set_in_combat_with(player_guid, false, false);
+            let _ =
+                c.unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .set_in_combat_with(player_guid, false, false);
         });
         map.with_creature_mut_like_cpp(ally_cc, |c| {
-            let _ = c.unit_mut().subsystems_mut().combat.set_in_combat_with(player_guid, false, false);
+            let _ =
+                c.unit_mut()
+                    .subsystems_mut()
+                    .combat
+                    .set_in_combat_with(player_guid, false, false);
             c.unit_mut().add_unit_state(UnitState::STUNNED.bits());
             c.unit_mut()
                 .subsystems_mut()
@@ -263,15 +311,105 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
     let fired = Arc::new(Mutex::new(Vec::<u16>::new()));
     let fired_ref = Arc::clone(&fired);
     let scripts = Arc::new(SmartScriptStore::from_rows(vec![
-        smart_row(boss_entry, SmartScriptType::Creature, 0, SmartEventType::Range, [10, 20, 5_000, 5_000, 0], SmartActionType::GameEventStart, [1, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 1, SmartEventType::HasAura, [500, 2, 5_000, 5_000, 0], SmartActionType::GameEventStart, [2, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 2, SmartEventType::VictimCasting, [5_000, 5_000, 600, 0, 0], SmartActionType::GameEventStart, [3, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 3, SmartEventType::TargetBuffed, [700, 2, 5_000, 5_000, 0], SmartActionType::GameEventStart, [4, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 4, SmartEventType::FriendlyHealthPct, [1, 30, 5_000, 5_000, 20], SmartActionType::GameEventStart, [5, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 5, SmartEventType::FriendlyIsCc, [20, 5_000, 5_000, 0, 0], SmartActionType::GameEventStart, [6, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 6, SmartEventType::FriendlyMissingBuff, [800, 20, 5_000, 5_000, 0], SmartActionType::GameEventStart, [7, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 7, SmartEventType::DistanceCreature, [0, landmark_entry, 10, 500, 0], SmartActionType::GameEventStart, [8, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
-        smart_row(boss_entry, SmartScriptType::Creature, 8, SmartEventType::DistanceGameObject, [2001, 0, 10, 500, 0], SmartActionType::GameEventStart, [9, 0, 0, 0, 0, 0, 0], SmartTargetType::Self_, [0; 4]),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            0,
+            SmartEventType::Range,
+            [10, 20, 5_000, 5_000, 0],
+            SmartActionType::GameEventStart,
+            [1, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            1,
+            SmartEventType::HasAura,
+            [500, 2, 5_000, 5_000, 0],
+            SmartActionType::GameEventStart,
+            [2, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            2,
+            SmartEventType::VictimCasting,
+            [5_000, 5_000, 600, 0, 0],
+            SmartActionType::GameEventStart,
+            [3, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            3,
+            SmartEventType::TargetBuffed,
+            [700, 2, 5_000, 5_000, 0],
+            SmartActionType::GameEventStart,
+            [4, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            4,
+            SmartEventType::FriendlyHealthPct,
+            [1, 30, 5_000, 5_000, 20],
+            SmartActionType::GameEventStart,
+            [5, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            5,
+            SmartEventType::FriendlyIsCc,
+            [20, 5_000, 5_000, 0, 0],
+            SmartActionType::GameEventStart,
+            [6, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            6,
+            SmartEventType::FriendlyMissingBuff,
+            [800, 20, 5_000, 5_000, 0],
+            SmartActionType::GameEventStart,
+            [7, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            7,
+            SmartEventType::DistanceCreature,
+            [0, landmark_entry, 10, 500, 0],
+            SmartActionType::GameEventStart,
+            [8, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
+        smart_row(
+            boss_entry,
+            SmartScriptType::Creature,
+            8,
+            SmartEventType::DistanceGameObject,
+            [2001, 0, 10, 500, 0],
+            SmartActionType::GameEventStart,
+            [9, 0, 0, 0, 0, 0, 0],
+            SmartTargetType::Self_,
+            [0; 4],
+        ),
     ]));
     let catalogs = CreatureTextCatalogsLikeCpp::default()
         .with_smart_scripts_like_cpp(scripts)
@@ -286,17 +424,36 @@ fn p2_185_live_polling_events_range_aura_casting_friendly_and_distance() {
 
     // Tick 1 (100ms): fires events 1..=7; DistanceCreature/DistanceGameObject wait on InitTimer(500ms).
     let _ = run_admitted_creature_smart_scripts_like_cpp(
-        &admitted_outcome(100, vec![(0, 0, boss), (0, 0, ally_low), (0, 0, ally_cc), (0, 0, landmark)]),
-        &catalogs, &manager, &registry, |_| None, None,
+        &admitted_outcome(
+            100,
+            vec![
+                (0, 0, boss),
+                (0, 0, ally_low),
+                (0, 0, ally_cc),
+                (0, 0, landmark),
+            ],
+        ),
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
     assert_eq!(fired.lock().unwrap().clone(), vec![1, 2, 3, 4, 5, 6, 7]);
 
     // Tick 2 (450ms): DistanceCreature (8) & DistanceGameObject (9) now expire and fire!
     let _ = run_admitted_creature_smart_scripts_like_cpp(
         &admitted_outcome(450, vec![(0, 0, boss)]),
-        &catalogs, &manager, &registry, |_| None, None,
+        &catalogs,
+        &manager,
+        &registry,
+        |_| None,
+        None,
     );
-    assert_eq!(fired.lock().unwrap().clone(), vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(
+        fired.lock().unwrap().clone(),
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9]
+    );
 }
 
 fn ensure_p2_185_global_smart_catalogs() {
@@ -372,7 +529,11 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
     let player_guid = ObjectGuid::create_player(0, 95_110);
     let handle = {
         let mut player = Player::new(Some(95_110), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -395,14 +556,28 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
     let (cmd_tx, _cmd_rx) = flume::unbounded();
     let (phase_tx, _phase_rx) = flume::unbounded();
     let identity = PlayerDirectoryIdentityLikeCpp::new_with_bnet(
-        "TriggerHero", 95_110, 0, 0, 1, 1, 0, 2, "enUS", Some(handle),
+        "TriggerHero",
+        95_110,
+        0,
+        0,
+        1,
+        1,
+        0,
+        2,
+        "enUS",
+        Some(handle),
     );
     let _ = registry.register_or_replace(
         player_guid,
         PlayerSessionRegistrationLikeCpp {
             identity,
             placement: PlayerDirectoryPlacementLikeCpp {
-                position: pos, map_id: 0, instance_id: 0, is_in_world: true, level: 80, is_alive: true,
+                position: pos,
+                map_id: 0,
+                instance_id: 0,
+                is_in_world: true,
+                level: 80,
+                is_alive: true,
             },
             active_loot_rolls: Vec::new(),
             send_tx: send_tx.clone(),
@@ -448,7 +623,11 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
     let at_db2 = AreaTriggerDb2Store::from_entries([AreaTriggerDb2Entry {
         id: AT_SMART_TRIGGER_ID,
         message: String::new(),
-        pos: Db2Position3 { x: pos.x, y: pos.y, z: pos.z },
+        pos: Db2Position3 {
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+        },
         continent_id: 0,
         phase_use_flags: 0,
         phase_id: 0,
@@ -491,7 +670,16 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
     pkt.reset_read();
     handle_area_trigger_with_catalogs_like_cpp(&mut session, &at_catalogs, &item_gen, pkt).await;
     assert_eq!(
-        manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_game_object(go_at).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_at)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8,
         "SmartTrigger must activate nearby GO via SMART_EVENT_AREATRIGGER_ONTRIGGER"
     );
@@ -517,12 +705,30 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
     );
     assert_eq!(fired, 2);
     assert_eq!(
-        manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_game_object(go_event_door).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_event_door)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8,
         "SmartEventTrigger must activate GO_CONTROLLED_DOOR_ENTRY via SMART_EVENT_SEND_EVENT_TRIGGER"
     );
     assert_eq!(
-        manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_game_object(go_event_inform).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_event_inform)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8,
         "SmartGameObjectAI::EventInform must activate GO_EVENT_INFORM_ENTRY via SMART_EVENT_GO_EVENT_INFORM"
     );
@@ -540,7 +746,16 @@ async fn p2_185_live_smart_trigger_event_trigger_go_event_inform_and_loot_state(
         .unwrap();
     assert_eq!(outcome.new_loot_state, Some(LootState::Activated));
     assert_eq!(
-        manager.lock().unwrap().find_map(0, 0).unwrap().map().get_typed_game_object(go_loot_state).unwrap().data().state,
+        manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_loot_state)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8,
         "SmartGameObjectAI::OnLootStateChanged must activate GO_LOOT_STATE_ENTRY when LootState becomes Activated"
     );

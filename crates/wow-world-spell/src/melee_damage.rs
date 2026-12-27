@@ -106,10 +106,7 @@ pub fn melee_damage_bonus_done_with_context_like_cpp(
 
     let mut done_total_mod = 1.0_f32;
     // C++ `Unit.cpp:7603-7621`: non-physical melee/ranged spells apply caster ModDamageDonePercent.
-    if ctx.school_mask != 0
-        && (ctx.school_mask & 1) == 0
-        && !ctx.ignore_caster_damage_modifiers
-    {
+    if ctx.school_mask != 0 && (ctx.school_mask & 1) == 0 && !ctx.ignore_caster_damage_modifiers {
         done_total_mod *= ctx.non_physical_school_mod_pct;
     }
     // C++ `Unit.cpp:7623-7628`: `SPELL_AURA_MOD_AUTOATTACK_DAMAGE` applies only when `!spellProto`.

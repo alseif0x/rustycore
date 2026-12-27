@@ -79,15 +79,8 @@ fn spawn_turret_and_player(
 ) -> (MapManager, ObjectGuid, ObjectGuid) {
     let mut manager = MapManager::new(300_000, 10);
     let _ = manager.create_world_map(0, 0);
-    let creature_guid = ObjectGuid::create_world_object(
-        HighGuid::Creature,
-        0,
-        1,
-        0,
-        0,
-        92_400,
-        creature_counter,
-    );
+    let creature_guid =
+        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 92_400, creature_counter);
     let player_guid = ObjectGuid::create_player(1, player_counter);
 
     let mut p = Player::new(Some(1), false);
@@ -109,7 +102,11 @@ fn spawn_turret_and_player(
         .install_detached_player_like_cpp(Box::new(p))
         .unwrap();
     manager
-        .attach_player_like_cpp(handle, MapKey::new(0, 0), Position::new(12.0, 10.0, 0.0, 0.0))
+        .attach_player_like_cpp(
+            handle,
+            MapKey::new(0, 0),
+            Position::new(12.0, 10.0, 0.0, 0.0),
+        )
         .unwrap();
 
     let mut c = Creature::new(false);
@@ -217,24 +214,31 @@ fn p2_183_creature_spell_focus_nearby_go_phase_radius_and_despawn_like_cpp() {
         }],
     };
     let mut config = creature_ai_spell_test_config_like_cpp(focus_spell_info, false, 30.0);
-    config.spell_casting_requirements_store = Some(Arc::new(
-        SpellCastingRequirementsStore::from_entries([SpellCastingRequirementsEntry {
-            id: 1,
-            spell_id: SPELL_FOCUS_CAST as i32,
-            facing_caster_flags: 0,
-            min_faction_id: 0,
-            min_reputation: 0,
-            required_areas_id: 0,
-            required_aura_vision: 0,
-            requires_spell_focus: FOCUS_TYPE,
-        }]),
-    ));
+    config.spell_casting_requirements_store =
+        Some(Arc::new(SpellCastingRequirementsStore::from_entries([
+            SpellCastingRequirementsEntry {
+                id: 1,
+                spell_id: SPELL_FOCUS_CAST as i32,
+                facing_caster_flags: 0,
+                min_faction_id: 0,
+                min_reputation: 0,
+                required_areas_id: 0,
+                required_aura_vision: 0,
+                requires_spell_focus: FOCUS_TYPE,
+            },
+        ])));
     config.area_table_store = Some(Arc::new(AreaTableStore::from_entries([])));
 
     let run_once = |manager: &mut MapManager| {
         let (maps, objects) = all_canonical_creatures_selection_like_cpp(manager);
         let mut outcome = CreatureSpellTickOutcomeLikeCpp::default();
-        run_creature_spell_phase_on_manager_like_cpp(manager, &maps, &objects, &config, &mut outcome);
+        run_creature_spell_phase_on_manager_like_cpp(
+            manager,
+            &maps,
+            &objects,
+            &config,
+            &mut outcome,
+        );
         outcome
     };
 
@@ -387,7 +391,10 @@ fn p2_183_forced_reputation_beats_contested_guard_and_ignore_reputation_like_cpp
     let (maps1, objs1) = all_canonical_creatures_selection_like_cpp(&mgr1);
     let mut store1 = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr1, &maps1, &objs1);
     let out1 = run_creature_aggro_phase_on_store_like_cpp(&mut store1, None, &[cand1], &config);
-    assert_eq!(out1.aggro_starts, 1, "CONTESTED_GUARD must aggro contested PvP player");
+    assert_eq!(
+        out1.aggro_starts, 1,
+        "CONTESTED_GUARD must aggro contested PvP player"
+    );
 
     // 2. Forced Friendly rank MUST beat CONTESTED_GUARD + PLAYER_FLAGS_CONTESTED_PVP (`Object.cpp:2748`).
     let mut mgr2 = spawn_guard(2);
@@ -573,7 +580,11 @@ fn p2_183_event_start_cooldown_aura_apply_on_hold_and_remove_sends_cooldown_even
         let mut mgr = manager.lock().unwrap();
         mgr.create_world_map(0, 0);
         let mut player = Box::new(Player::new(Some(1), false));
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         let h = mgr.install_detached_player_like_cpp(player).unwrap();
         mgr.attach_player_like_cpp(h, MapKey::new(0, 0), Position::new(1.0, 2.0, 3.0, 0.0))
             .unwrap();
@@ -613,15 +624,17 @@ fn p2_183_event_start_cooldown_aura_apply_on_hold_and_remove_sends_cooldown_even
     let mut catalogs = SessionCatalogs::default();
     catalogs.spell_catalogs.spell_store = Some(spell_store);
     catalogs.spell_catalogs.spell_category_store =
-        Some(Arc::new(SpellCategoryStore::from_entries([SpellCategoryEntry {
-            id: EVENT_CAT_ID,
-            name: String::new(),
-            flags: SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT,
-            uses_per_week: 0,
-            max_charges: 0,
-            charge_recovery_time: 0,
-            type_mask: 0,
-        }])));
+        Some(Arc::new(SpellCategoryStore::from_entries([
+            SpellCategoryEntry {
+                id: EVENT_CAT_ID,
+                name: String::new(),
+                flags: SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT,
+                uses_per_week: 0,
+                max_charges: 0,
+                charge_recovery_time: 0,
+                type_mask: 0,
+            },
+        ])));
     catalogs.difficulty_store = Some(Arc::new(DifficultyStore::from_entries([])));
     let config = SessionWorldConfig::default();
     let mut fixtures = SessionFixtures::default();
@@ -654,17 +667,22 @@ fn p2_183_event_start_cooldown_aura_apply_on_hold_and_remove_sends_cooldown_even
         manager
             .lock()
             .unwrap()
-            .with_player_like_cpp(handle, |p| p.unit().subsystems().spells.history.cooldown(spell_id))
+            .with_player_like_cpp(handle, |p| {
+                p.unit().subsystems().spells.history.cooldown(spell_id)
+            })
             .flatten()
     };
 
     // 1. Apply SPELL_ATTR0_COOLDOWN_ON_EVENT aura -> on_hold = true, NO CooldownEvent packet.
     with_cx!(cx => cx.apply_aura_with_effect_mask_like_cpp(SPELL_EVENT_ATTR, player_guid, 15_000, 1, 1).unwrap());
-    let cd_held = read_player_cd(SPELL_EVENT_ATTR as u32).expect("on_hold cooldown placed on apply");
+    let cd_held =
+        read_player_cd(SPELL_EVENT_ATTR as u32).expect("on_hold cooldown placed on apply");
     assert!(cd_held.on_hold);
     let pkts = drain_packets(&send_rx);
     assert!(
-        !pkts.iter().any(|(op, _)| *op == ServerOpcodes::CooldownEvent as u16),
+        !pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::CooldownEvent as u16),
         "apply must not emit SMSG_COOLDOWN_EVENT"
     );
 
@@ -748,29 +766,33 @@ fn p2_183_vehicle_passenger_threat_and_aggro_exclusion_like_cpp() {
     let rider_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 92_430, 1);
     let base_veh_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 92_431, 2);
 
-    let spawn_mob = |mgr: &mut MapManager, guid: ObjectGuid, entry: u32, veh: Option<ObjectGuid>| {
-        let mut c = Creature::new(false);
-        c.unit_mut().world_mut().object_mut().create(guid);
-        c.unit_mut().world_mut().set_map(0, 0).unwrap();
-        c.unit_mut()
-            .world_mut()
-            .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
-        c.unit_mut().set_death_state(DeathState::Alive);
-        c.unit_mut().set_level(80);
-        c.unit_mut().set_max_health(5_000);
-        c.unit_mut().set_health(5_000);
-        c.set_faction(14);
-        c.set_ai_identity_runtime(entry, 14, 0, 0);
-        if let Some(v) = veh {
-            c.unit_mut().subsystems_mut().vehicle.enter_vehicle(v, Some(0));
-        }
-        c.unit_mut().world_mut().object_mut().add_to_world();
-        mgr.find_map_mut(0, 0)
-            .unwrap()
-            .map_mut()
-            .insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
-            .unwrap();
-    };
+    let spawn_mob =
+        |mgr: &mut MapManager, guid: ObjectGuid, entry: u32, veh: Option<ObjectGuid>| {
+            let mut c = Creature::new(false);
+            c.unit_mut().world_mut().object_mut().create(guid);
+            c.unit_mut().world_mut().set_map(0, 0).unwrap();
+            c.unit_mut()
+                .world_mut()
+                .relocate(Position::new(10.0, 10.0, 0.0, 0.0));
+            c.unit_mut().set_death_state(DeathState::Alive);
+            c.unit_mut().set_level(80);
+            c.unit_mut().set_max_health(5_000);
+            c.unit_mut().set_health(5_000);
+            c.set_faction(14);
+            c.set_ai_identity_runtime(entry, 14, 0, 0);
+            if let Some(v) = veh {
+                c.unit_mut()
+                    .subsystems_mut()
+                    .vehicle
+                    .enter_vehicle(v, Some(0));
+            }
+            c.unit_mut().world_mut().object_mut().add_to_world();
+            mgr.find_map_mut(0, 0)
+                .unwrap()
+                .map_mut()
+                .insert_map_object_record(MapObjectRecord::new_creature(c).unwrap())
+                .unwrap();
+        };
 
     let cand = aggro_candidate_like_cpp(player_guid, Position::new(12.0, 10.0, 0.0, 0.0));
 
@@ -780,8 +802,12 @@ fn p2_183_vehicle_passenger_threat_and_aggro_exclusion_like_cpp() {
     spawn_mob(&mut mgr1, rider_guid, 92_430, Some(player_guid));
     let (maps1, objs1) = all_canonical_creatures_selection_like_cpp(&mgr1);
     let mut store1 = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr1, &maps1, &objs1);
-    let out1 = run_creature_aggro_phase_on_store_like_cpp(&mut store1, None, &[cand.clone()], &config);
-    assert_eq!(out1.aggro_starts, 0, "creature riding player must not aggro player");
+    let out1 =
+        run_creature_aggro_phase_on_store_like_cpp(&mut store1, None, &[cand.clone()], &config);
+    assert_eq!(
+        out1.aggro_starts, 0,
+        "creature riding player must not aggro player"
+    );
     assert_eq!(out1.targetability_rejections, 1);
 
     // Put player into rider's threat list -> must transition offline and evade!
@@ -790,12 +816,20 @@ fn p2_183_vehicle_passenger_threat_and_aggro_exclusion_like_cpp() {
         .map_mut()
         .with_creature_mut_like_cpp(rider_guid, |c| {
             c.enter_combat(player_guid);
-            c.unit_mut().subsystems_mut().combat.add_threat(player_guid, 50.0);
+            c.unit_mut()
+                .subsystems_mut()
+                .combat
+                .add_threat(player_guid, 50.0);
         });
     let (maps1b, objs1b) = all_canonical_creatures_selection_like_cpp(&mgr1);
-    let mut store1b = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr1, &maps1b, &objs1b);
-    let out1b = run_creature_aggro_phase_on_store_like_cpp(&mut store1b, None, &[cand.clone()], &config);
-    assert_eq!(out1b.evades_started, 1, "direct vehicle base threat must go offline and evade");
+    let mut store1b =
+        AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr1, &maps1b, &objs1b);
+    let out1b =
+        run_creature_aggro_phase_on_store_like_cpp(&mut store1b, None, &[cand.clone()], &config);
+    assert_eq!(
+        out1b.evades_started, 1,
+        "direct vehicle base threat must go offline and evade"
+    );
 
     // 2. Nested ride (`m_vehicle->GetBase()->IsOnVehicle(target)`):
     //    rider rides base_veh_guid, which rides player_guid -> rider rejects player_guid!
@@ -805,8 +839,12 @@ fn p2_183_vehicle_passenger_threat_and_aggro_exclusion_like_cpp() {
     spawn_mob(&mut mgr2, rider_guid, 92_430, Some(base_veh_guid));
     let (maps2, objs2) = all_canonical_creatures_selection_like_cpp(&mgr2);
     let mut store2 = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr2, &maps2, &objs2);
-    let out2 = run_creature_aggro_phase_on_store_like_cpp(&mut store2, None, &[cand.clone()], &config);
-    assert_eq!(out2.aggro_starts, 0, "nested vehicle passenger must not aggro root vehicle player");
+    let out2 =
+        run_creature_aggro_phase_on_store_like_cpp(&mut store2, None, &[cand.clone()], &config);
+    assert_eq!(
+        out2.aggro_starts, 0,
+        "nested vehicle passenger must not aggro root vehicle player"
+    );
     assert_eq!(out2.targetability_rejections, 2);
 
     // 3. After exiting vehicle, rider immediately aggros player_guid.
@@ -819,5 +857,8 @@ fn p2_183_vehicle_passenger_threat_and_aggro_exclusion_like_cpp() {
     let (maps3, objs3) = all_canonical_creatures_selection_like_cpp(&mgr2);
     let mut store3 = AdmittedCanonicalCreatureStoreLikeCpp::new_like_cpp(&mut mgr2, &maps3, &objs3);
     let out3 = run_creature_aggro_phase_on_store_like_cpp(&mut store3, None, &[cand], &config);
-    assert_eq!(out3.aggro_starts, 1, "exiting vehicle restores normal aggro");
+    assert_eq!(
+        out3.aggro_starts, 1,
+        "exiting vehicle restores normal aggro"
+    );
 }

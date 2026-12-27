@@ -441,19 +441,14 @@ fn execute_creature_dispel_backlash_on_map_like_cpp(
                 );
             }
             if victim_guid.is_any_type_creature() && hp_after.is_some() {
-                values_update = unit_values_update_to_update_object(
-                    victim_guid,
-                    map_id,
-                    &unit.values_update(),
-                )
-                .map(|p| p.to_bytes());
+                values_update =
+                    unit_values_update_to_update_object(victim_guid, map_id, &unit.values_update())
+                        .map(|p| p.to_bytes());
             }
         }
     }
 
-    if lethal_player
-        && let Some(deaths) = pending_deaths.as_deref_mut()
-    {
+    if lethal_player && let Some(deaths) = pending_deaths.as_deref_mut() {
         deaths.push(admit_map_player_death(
             manager,
             MapKey::new(u32::from(map_id), instance_id),

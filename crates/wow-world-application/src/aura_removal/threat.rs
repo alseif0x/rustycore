@@ -69,12 +69,13 @@ impl AuraRemovalCxLikeCpp<'_> {
             }
         }
         if (real_handle && has_fixate) || has_total_threat {
-            self.player.sync_player_fixate_and_total_threat_on_map_like_cpp(
-                caster_guid,
-                real_handle && has_fixate,
-                apply,
-                has_total_threat,
-            );
+            self.player
+                .sync_player_fixate_and_total_threat_on_map_like_cpp(
+                    caster_guid,
+                    real_handle && has_fixate,
+                    apply,
+                    has_total_threat,
+                );
         }
         if real_handle && has_spirit_of_redemption {
             self.player.handle_spirit_of_redemption_aura_like_cpp(apply);

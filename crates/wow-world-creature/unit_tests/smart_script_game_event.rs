@@ -13,16 +13,18 @@
 
 use std::sync::{Arc, Mutex};
 
-use wow_ai::{SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType};
-use wow_core::{ObjectGuid, Position};
-use wow_entities::{Creature, GameObject, GoState, LootState, MapObjectRecord};
-use wow_map::MapManager;
-use wow_world_core::session::directory::PlayerRegistry;
 use crate::{
     AdmittedCreatureCombatPhasesOutcomeLikeCpp, CreatureExecutionAdmissionLikeCpp,
     CreatureExecutionOwnerLikeCpp, CreatureTextCatalogsLikeCpp,
     dispatch_game_event_smart_ai_scripts_like_cpp, run_admitted_creature_smart_scripts_like_cpp,
 };
+use wow_ai::{
+    SmartActionType, SmartEventType, SmartScriptHolder, SmartScriptStore, SmartScriptType,
+};
+use wow_core::{ObjectGuid, Position};
+use wow_entities::{Creature, GameObject, GoState, LootState, MapObjectRecord};
+use wow_map::MapManager;
+use wow_world_core::session::directory::PlayerRegistry;
 
 fn smart_row(
     entry: i64,
@@ -64,10 +66,21 @@ fn run_smart_ai_scripts_dispatches_creature_and_gameobject_game_events_like_cpp(
     let go_guid = ObjectGuid::create_gameobject_like_cpp(1, 0, 51001, 801);
 
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(41001);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(41001);
     creature.unit_mut().world_mut().set_map(0, 0).expect("map");
-    creature.unit_mut().world_mut().relocate(Position::new(10.0, 20.0, 5.0, 0.0));
+    creature
+        .unit_mut()
+        .world_mut()
+        .relocate(Position::new(10.0, 20.0, 5.0, 0.0));
     creature.set_faction(7);
     creature.unit_mut().set_max_health(1000);
     creature.unit_mut().set_health(1000);
@@ -131,17 +144,31 @@ fn run_smart_ai_scripts_dispatches_creature_and_gameobject_game_events_like_cpp(
     let catalogs = CreatureTextCatalogsLikeCpp::default().with_smart_scripts_like_cpp(store);
 
     // Non-matching event id visits both objects but mutates nothing.
-    let miss = dispatch_game_event_smart_ai_scripts_like_cpp(&mut manager, 99, true, &catalogs, None);
+    let miss =
+        dispatch_game_event_smart_ai_scripts_like_cpp(&mut manager, 99, true, &catalogs, None);
     assert_eq!(miss.maps_visited, 1);
     assert_eq!(miss.creature_candidates, 1);
     assert_eq!(miss.gameobject_candidates, 1);
     assert_eq!(miss.actions_executed, 0);
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().faction(),
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .faction(),
         7
     );
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().data().state,
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap()
+            .data()
+            .state,
         GoState::Ready as i8
     );
 
@@ -152,11 +179,24 @@ fn run_smart_ai_scripts_dispatches_creature_and_gameobject_game_events_like_cpp(
     assert_eq!(started.gameobjects_dispatched, 1);
     assert_eq!(started.actions_executed, 2);
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().faction(),
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .faction(),
         35
     );
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().data().state,
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap()
+            .data()
+            .state,
         GoState::Active as i8
     );
 
@@ -165,11 +205,24 @@ fn run_smart_ai_scripts_dispatches_creature_and_gameobject_game_events_like_cpp(
         dispatch_game_event_smart_ai_scripts_like_cpp(&mut manager, 42, false, &catalogs, None);
     assert_eq!(stopped.actions_executed, 2);
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_creature(creature_guid).unwrap().faction(),
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_creature(creature_guid)
+            .unwrap()
+            .faction(),
         14
     );
     assert_eq!(
-        manager.find_map(0, 0).unwrap().map().get_typed_game_object(go_guid).unwrap().data().state,
+        manager
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_game_object(go_guid)
+            .unwrap()
+            .data()
+            .state,
         GoState::Ready as i8
     );
 }
@@ -180,10 +233,21 @@ fn smart_action_game_event_start_and_stop_drain_through_hook_outside_locks() {
     let creature_guid = ObjectGuid::create_creature_like_cpp(1, 0, 41002, 702);
 
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(41002);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(41002);
     creature.unit_mut().world_mut().set_map(0, 0).expect("map");
-    creature.unit_mut().world_mut().relocate(Position::new(10.0, 20.0, 5.0, 0.0));
+    creature
+        .unit_mut()
+        .world_mut()
+        .relocate(Position::new(10.0, 20.0, 5.0, 0.0));
     creature.unit_mut().set_max_health(1000);
     creature.unit_mut().set_health(1000);
 
@@ -222,7 +286,9 @@ fn smart_action_game_event_start_and_stop_drain_through_hook_outside_locks() {
         .with_smart_scripts_like_cpp(store)
         .with_game_event_control_hook_like_cpp(Arc::new(move |start, event_id| {
             // Proves MapManager lock is NOT held when the hook runs.
-            let _guard = hook_mgr.try_lock().expect("MapManager lock must be released before hook");
+            let _guard = hook_mgr
+                .try_lock()
+                .expect("MapManager lock must be released before hook");
             hook_rec.lock().unwrap().push((start, event_id));
             true
         }));
@@ -244,6 +310,9 @@ fn smart_action_game_event_start_and_stop_drain_through_hook_outside_locks() {
         None,
     );
 
-    assert_eq!(summary.pending_game_event_controls, vec![(true, 77), (false, 78)]);
+    assert_eq!(
+        summary.pending_game_event_controls,
+        vec![(true, 77), (false, 78)]
+    );
     assert_eq!(*recorded.lock().unwrap(), vec![(true, 77), (false, 78)]);
 }

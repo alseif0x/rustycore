@@ -38,9 +38,7 @@ use wow_data::{
     SpellEffectInfo, SpellInfo, SpellInterruptsStore, SpellMiscEntry, SpellMiscStore,
     SpellPowerDifficultyStore, SpellPowerStore, SpellShapeshiftStore,
 };
-use wow_entities::{
-    AppliedAuraRef, AuraApplicationLikeCpp, Creature, MapObjectRecord, Player,
-};
+use wow_entities::{AppliedAuraRef, AuraApplicationLikeCpp, Creature, MapObjectRecord, Player};
 use wow_map::MapManager;
 use wow_packet::WorldPacket;
 use wow_packet::packets::movement::MovementInfo;
@@ -288,7 +286,11 @@ async fn live_handle_fall_applies_db2_modify_fall_damage_pct_374_and_environment
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player
             .unit_mut()
@@ -347,12 +349,12 @@ async fn live_handle_fall_applies_db2_modify_fall_damage_pct_374_and_environment
             player.set_fall_information_like_cpp(1_000, 150.0);
             let auras = &mut player.unit_mut().subsystems_mut().auras;
             let mut aura_436 = runtime_aura(1, AURA_436 as i32, player_guid);
-            aura_436
-                .represented_effect_amounts
-                .push(wow_entities::RepresentedAuraEffectAmountLikeCpp {
+            aura_436.represented_effect_amounts.push(
+                wow_entities::RepresentedAuraEffectAmountLikeCpp {
                     effect_index: 0,
                     amount: -50,
-                });
+                },
+            );
             auras.insert_runtime_application_like_cpp(aura_436);
             let aura_ref = AppliedAuraRef::new(AURA_436, player_guid, 1, 0b01);
             auras.register_applied_aura_effect_like_cpp(
@@ -443,7 +445,23 @@ async fn live_creature_damage_magic_spell_hit_result_miss_55_186_and_deflect_287
                 difficulty_id: 0,
                 range_index: 1,
                 school_mask: 0x04,
-                attributes: [0, 0, 0, SPELL_ATTR3_ALWAYS_HIT as i32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                attributes: [
+                    0,
+                    0,
+                    0,
+                    SPELL_ATTR3_ALWAYS_HIT as i32,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
                 ..Default::default()
             },
         ],
@@ -456,24 +474,40 @@ async fn live_creature_damage_magic_spell_hit_result_miss_55_186_and_deflect_287
                 [0x04, 0],
                 [0; 4],
             ),
-            db2_effect(2, AURA_55_HIT, SPELL_AURA_MOD_SPELL_HIT_CHANCE, 120, [0, 0], [0; 4]),
-            db2_effect(3, AURA_287_DEFLECT, SPELL_AURA_DEFLECT_SPELLS, 100, [0, 0], [0; 4]),
+            db2_effect(
+                2,
+                AURA_55_HIT,
+                SPELL_AURA_MOD_SPELL_HIT_CHANCE,
+                120,
+                [0, 0],
+                [0; 4],
+            ),
+            db2_effect(
+                3,
+                AURA_287_DEFLECT,
+                SPELL_AURA_DEFLECT_SPELLS,
+                100,
+                [0, 0],
+                [0; 4],
+            ),
         ],
     );
 
     let (mut session, send_rx) = make_test_session("SpellHitTester");
     let player_guid = ObjectGuid::create_player(1, 130_201);
-    let target_186 =
-        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 2001, 130_202);
-    let target_287 =
-        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 2001, 130_203);
+    let target_186 = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 2001, 130_202);
+    let target_287 = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 2001, 130_203);
 
     let manager = Arc::new(Mutex::new(MapManager::new(300_000, 10)));
     let handle = {
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player
             .unit_mut()
@@ -824,7 +858,11 @@ async fn live_creature_damage_bonus_taken_270_271_ignore_attr4_and_sanctified_wr
         let mut mgr = manager.lock().unwrap();
         let map = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(1), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player
             .unit_mut()

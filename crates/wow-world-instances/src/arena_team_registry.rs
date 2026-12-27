@@ -12,13 +12,12 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use wow_core::ObjectGuid;
 use wow_persistence::{
-    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp, ArenaTeamPersistRowLikeCpp,
-    ArenaTeamPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp,
+    ArenaPetPersistenceOutcomeLikeCpp, ArenaTeamMemberPersistRowLikeCpp,
+    ArenaTeamPersistRowLikeCpp, ArenaTeamPersistencePortLikeCpp, LoadedArenaSnapshotLikeCpp,
 };
 
 use crate::arena_rating::{
-    ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp, ArenaTeamMemberLikeCpp,
-    ArenaTeamRecordLikeCpp,
+    ArenaMatchDeltaLikeCpp, ArenaTeamBracketLikeCpp, ArenaTeamMemberLikeCpp, ArenaTeamRecordLikeCpp,
 };
 
 /// Default WotLK 3.4.3 bracket multipliers for weekly Arena Points (`ArenaTeam.cpp:682-685`).
@@ -70,7 +69,10 @@ impl ArenaTeamEntryLikeCpp {
     #[must_use]
     pub fn to_persist_rows_like_cpp(
         &self,
-    ) -> (ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>) {
+    ) -> (
+        ArenaTeamPersistRowLikeCpp,
+        Vec<ArenaTeamMemberPersistRowLikeCpp>,
+    ) {
         let team_row = ArenaTeamPersistRowLikeCpp {
             arena_team_id: self.record.team_id,
             name: self.name.clone(),
@@ -144,7 +146,10 @@ pub struct ArenaResolvedTeamStatsLikeCpp {
     pub rank: u32,
     pub all_member_guids: Vec<ObjectGuid>,
     pub member_deltas: HashMap<ObjectGuid, ArenaMemberMatchDeltaLikeCpp>,
-    pub persist_rows: (ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>),
+    pub persist_rows: (
+        ArenaTeamPersistRowLikeCpp,
+        Vec<ArenaTeamMemberPersistRowLikeCpp>,
+    ),
 }
 
 /// Rated Arena match resolution for both teams (`[0] = Horde/Green`, `[1] = Alliance/Gold`).
@@ -311,7 +316,9 @@ impl ArenaTeamRegistryLikeCpp {
     /// Compute highest weekly Arena Points per player across all active teams (`>= 10` team
     /// games and `>= 30%` member participation, matching C++ `ArenaTeamMgr::DistributeArenaPoints`)
     /// and reset weekly game counters.
-    pub fn distribute_weekly_arena_points_and_reset_like_cpp(&mut self) -> HashMap<ObjectGuid, u32> {
+    pub fn distribute_weekly_arena_points_and_reset_like_cpp(
+        &mut self,
+    ) -> HashMap<ObjectGuid, u32> {
         let mut awarded: HashMap<ObjectGuid, u32> = HashMap::new();
         for entry in self.teams.values_mut() {
             let team_games = entry.record.week_games;
@@ -357,7 +364,10 @@ impl ArenaTeamRegistryLikeCpp {
         opponent_team_id: u32,
         leaver_guid: ObjectGuid,
         opponent_participants: &[ObjectGuid],
-    ) -> Option<(ArenaTeamPersistRowLikeCpp, Vec<ArenaTeamMemberPersistRowLikeCpp>)> {
+    ) -> Option<(
+        ArenaTeamPersistRowLikeCpp,
+        Vec<ArenaTeamMemberPersistRowLikeCpp>,
+    )> {
         let opp_mmr = self
             .teams
             .get(&opponent_team_id)
@@ -397,8 +407,14 @@ impl ArenaTeamRegistryLikeCpp {
             u32::from(self.teams.get(&team_ids[1])?.record.rating),
         ];
         let pre_mmrs = [
-            self.teams.get(&team_ids[0])?.record.average_mmr_like_cpp(participants[0]),
-            self.teams.get(&team_ids[1])?.record.average_mmr_like_cpp(participants[1]),
+            self.teams
+                .get(&team_ids[0])?
+                .record
+                .average_mmr_like_cpp(participants[0]),
+            self.teams
+                .get(&team_ids[1])?
+                .record
+                .average_mmr_like_cpp(participants[1]),
         ];
 
         let mut deltas = [None, None];
@@ -522,11 +538,7 @@ pub fn inspect_pvp_brackets_for_player_like_cpp(
         let Some(entry) = guard.find_player_team_like_cpp(player_guid, arena_bracket) else {
             continue;
         };
-        let member = entry
-            .record
-            .members
-            .iter()
-            .find(|m| m.guid == player_guid);
+        let member = entry.record.members.iter().find(|m| m.guid == player_guid);
         let b = &mut brackets[idx];
         b.rating = i32::from(entry.record.rating);
         b.rank = entry.record.rank as i32;
@@ -695,9 +707,17 @@ mod tests {
     #[tokio::test]
     async fn hydrates_arena_teams_resolves_match_persists_and_distributes_weekly_points() {
         // 1. Verify WotLK Arena Points formula (`ArenaTeam::GetPoints`).
-        assert_eq!(arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::FiveVsFive, 1500, 1500), 344);
-        assert_eq!(arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::TwoVsTwo, 1500, 1500), 261);
-        assert!(arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::ThreeVsThree, 2200, 2200) > 900);
+        assert_eq!(
+            arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::FiveVsFive, 1500, 1500),
+            344
+        );
+        assert_eq!(
+            arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::TwoVsTwo, 1500, 1500),
+            261
+        );
+        assert!(
+            arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::ThreeVsThree, 2200, 2200) > 900
+        );
         // Member rating >150 below team rating uses member rating instead of team rating.
         assert_eq!(
             arena_weekly_points_like_cpp(ArenaTeamBracketLikeCpp::FiveVsFive, 2200, 1500),
@@ -794,8 +814,14 @@ mod tests {
             .unwrap();
         assert!(summary.winner_delta.rating_change > 0);
         assert!(summary.loser_delta.rating_change < 0);
-        assert_eq!(summary.winner_db_outcome, ArenaPetPersistenceOutcomeLikeCpp::Committed);
-        assert_eq!(summary.loser_db_outcome, ArenaPetPersistenceOutcomeLikeCpp::Committed);
+        assert_eq!(
+            summary.winner_db_outcome,
+            ArenaPetPersistenceOutcomeLikeCpp::Committed
+        );
+        assert_eq!(
+            summary.loser_db_outcome,
+            ArenaPetPersistenceOutcomeLikeCpp::Committed
+        );
         assert_eq!(*port.saved_team_ids.lock().unwrap(), vec![1, 2]);
 
         // 3. Weekly distribution: p1 now has 10/10 week games -> awarded; p2 has 3/11 (<30%) -> skipped.

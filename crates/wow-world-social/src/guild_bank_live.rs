@@ -327,7 +327,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                 let has_item = is_item_bank_event_like_cpp(e.event_type);
                 let item_moved = matches!(
                     e.event_type,
-                    GuildBankEventLogTypeLikeCpp::MoveItem | GuildBankEventLogTypeLikeCpp::MoveItem2
+                    GuildBankEventLogTypeLikeCpp::MoveItem
+                        | GuildBankEventLogTypeLikeCpp::MoveItem2
                 );
                 let has_stack = (has_item && e.item_stack_count > 1) || item_moved;
                 let is_money = is_money_bank_event_like_cpp(e.event_type);
@@ -413,7 +414,9 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Some(player_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(player_money) = self.inventory.resolved_player_money_like_cpp(self.hub.shared())
+        let Some(player_money) = self
+            .inventory
+            .resolved_player_money_like_cpp(self.hub.shared())
         else {
             return;
         };
@@ -452,7 +455,8 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                             banker: (!banker.is_empty()).then_some(banker),
                             guild_id,
                             tab: i32::from(tab_id),
-                            action: wow_world_inventory::RepresentedGuildBankTabActionKindLikeCpp::Buy,
+                            action:
+                                wow_world_inventory::RepresentedGuildBankTabActionKindLikeCpp::Buy,
                         },
                     );
             }
@@ -510,20 +514,20 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         }
 
-        let member_guids = if let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
-        {
-            if reg
-                .update_bank_tab_info_like_cpp(actor_guid, tab_id, name.clone(), icon.clone())
-                .is_err()
-            {
+        let member_guids =
+            if let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() {
+                if reg
+                    .update_bank_tab_info_like_cpp(actor_guid, tab_id, name.clone(), icon.clone())
+                    .is_err()
+                {
+                    return;
+                }
+                reg.get_by_id(guild_id)
+                    .map(|g| g.members.keys().copied().collect::<Vec<_>>())
+                    .unwrap_or_default()
+            } else {
                 return;
-            }
-            reg.get_by_id(guild_id)
-                .map(|g| g.members.keys().copied().collect::<Vec<_>>())
-                .unwrap_or_default()
-        } else {
-            return;
-        };
+            };
 
         self.broadcast_guild_realm_packet_like_cpp(
             &member_guids,
@@ -608,20 +612,20 @@ impl GuildBankHandlerCxLikeCpp<'_> {
             return;
         }
 
-        let member_guids = if let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref()
-        {
-            if reg
-                .set_bank_tab_text_like_cpp(actor_guid, tab_u8, text.clone())
-                .is_err()
-            {
+        let member_guids =
+            if let Some(reg) = self.hub.shared().core.directory.guild_registry.as_ref() {
+                if reg
+                    .set_bank_tab_text_like_cpp(actor_guid, tab_u8, text.clone())
+                    .is_err()
+                {
+                    return;
+                }
+                reg.get_by_id(guild_id)
+                    .map(|g| g.members.keys().copied().collect::<Vec<_>>())
+                    .unwrap_or_default()
+            } else {
                 return;
-            }
-            reg.get_by_id(guild_id)
-                .map(|g| g.members.keys().copied().collect::<Vec<_>>())
-                .unwrap_or_default()
-        } else {
-            return;
-        };
+            };
 
         self.broadcast_guild_realm_packet_like_cpp(
             &member_guids,
@@ -680,7 +684,9 @@ impl GuildBankHandlerCxLikeCpp<'_> {
         let Some(actor_guid) = self.hub.shared().core.player_guid() else {
             return;
         };
-        let Some(player_money) = self.inventory.resolved_player_money_like_cpp(self.hub.shared())
+        let Some(player_money) = self
+            .inventory
+            .resolved_player_money_like_cpp(self.hub.shared())
         else {
             return;
         };
@@ -705,11 +711,14 @@ impl GuildBankHandlerCxLikeCpp<'_> {
                     return;
                 };
                 if next_bank > GUILD_BANK_MONEY_LIMIT_LIKE_CPP {
-                    self.hub.shared().core.send_packet_realm(&GuildCommandResult {
-                        command: 0,
-                        name: String::new(),
-                        result: wow_social::guild::GuildCommandError::TooMuchMoney as i32,
-                    });
+                    self.hub
+                        .shared()
+                        .core
+                        .send_packet_realm(&GuildCommandResult {
+                            command: 0,
+                            name: String::new(),
+                            result: wow_social::guild::GuildCommandError::TooMuchMoney as i32,
+                        });
                     return;
                 }
                 (

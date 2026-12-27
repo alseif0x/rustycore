@@ -96,8 +96,7 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     let mut cached_recipients: Option<&'a [PlayerCreatureTextRecipientLikeCpp]> = None;
     let mut get_recipients = Some(get_recipients);
     let mut resolve_recipients = || -> &'a [PlayerCreatureTextRecipientLikeCpp] {
-        *cached_recipients
-            .get_or_insert_with(|| get_recipients.take().map(|f| f()).unwrap_or(&[]))
+        *cached_recipients.get_or_insert_with(|| get_recipients.take().map(|f| f()).unwrap_or(&[]))
     };
     let mut aux_deliveries = Vec::new();
     let _ = tick_area_spirit_healers_on_manager_lazy_like_cpp(
@@ -160,9 +159,12 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     if !prep_events.start_timers.is_empty() {
         let recipients = resolve_recipients();
         for st in &prep_events.start_timers {
-            let bytes =
-                StartTimer::new(st.total_time_secs, st.time_left_secs, TIMER_TYPE_PVP_LIKE_CPP)
-                    .to_bytes();
+            let bytes = StartTimer::new(
+                st.total_time_secs,
+                st.time_left_secs,
+                TIMER_TYPE_PVP_LIKE_CPP,
+            )
+            .to_bytes();
             for r in recipients {
                 if r.is_in_world && r.map_id == st.map_id && r.instance_id == st.instance_id {
                     deliveries.push(CreatureTextDeliveryLikeCpp {
@@ -176,19 +178,35 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
         }
     }
     if !prep_events.started_matches.is_empty() {
-        let (spells, diffs) = (catalogs.spell_store.as_deref(), catalogs.difficulty_store.as_deref());
+        let (spells, diffs) = (
+            catalogs.spell_store.as_deref(),
+            catalogs.difficulty_store.as_deref(),
+        );
         let mut buf: Vec<(ObjectGuid, Vec<u8>)> = Vec::new();
         if let Ok(mut mg) = manager.lock() {
             for s in &prep_events.started_matches {
-                let Some(e) = mg.find_map_mut(u32::from(s.map_id), s.instance_id) else { continue };
+                let Some(e) = mg.find_map_mut(u32::from(s.map_id), s.instance_id) else {
+                    continue;
+                };
                 let diff = e.difficulty();
-                let prep_id = if s.is_arena { SPELL_ARENA_PREPARATION_LIKE_CPP } else { SPELL_BG_PREPARATION_LIKE_CPP };
+                let prep_id = if s.is_arena {
+                    SPELL_ARENA_PREPARATION_LIKE_CPP
+                } else {
+                    SPELL_BG_PREPARATION_LIKE_CPP
+                };
                 for pg in e.map().map_reference_order_like_cpp().to_vec() {
-                    let Some(p) = e.map_mut().get_typed_player_mut(pg) else { continue };
-                    let enc = apply_at_start_of_encounter_to_player_like_cpp(p, false, diff, spells, diffs);
+                    let Some(p) = e.map_mut().get_typed_player_mut(pg) else {
+                        continue;
+                    };
+                    let enc = apply_at_start_of_encounter_to_player_like_cpp(
+                        p, false, diff, spells, diffs,
+                    );
                     buf.extend(enc.packets.into_iter().map(|b| (pg, b)));
-                    if let Some(b) = remove_simple_player_aura_like_cpp(p, prep_id) { buf.push((pg, b)); }
-                    if s.is_arena && !p.is_game_master_like_cpp()
+                    if let Some(b) = remove_simple_player_aura_like_cpp(p, prep_id) {
+                        buf.push((pg, b));
+                    }
+                    if s.is_arena
+                        && !p.is_game_master_like_cpp()
                         && let Some(b) = strip_arena_start_buffs_like_cpp(p, spells, diffs)
                     {
                         buf.push((pg, b));
@@ -200,7 +218,12 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
             let recipients = resolve_recipients();
             for (pg, packet_bytes) in buf {
                 if let Some(r) = recipients.iter().find(|r| r.guid == pg && r.is_in_world) {
-                    deliveries.push(CreatureTextDeliveryLikeCpp { recipient_guid: pg, registration: r.registration, packet_bytes, realm: false });
+                    deliveries.push(CreatureTextDeliveryLikeCpp {
+                        recipient_guid: pg,
+                        registration: r.registration,
+                        packet_bytes,
+                        realm: false,
+                    });
                 }
             }
         }
@@ -214,13 +237,7 @@ pub(super) fn process_bg_match_and_outdoor_pvp_ticks_like_cpp<'a>(
     let now_secs = unix_now().max(0) as u64;
     for ended in ended_matches {
         dispatch_bg_match_end_like_cpp(
-            &ended,
-            catalogs,
-            config,
-            manager,
-            recipients,
-            now_secs,
-            deliveries,
+            &ended, catalogs, config, manager, recipients, now_secs, deliveries,
         );
     }
 }
@@ -236,7 +253,9 @@ fn strip_arena_start_buffs_like_cpp(
         .runtime_applications_like_cpp()
         .values()
         .filter(|a| {
-            a.duration_total > 0 && a.duration_remaining <= 30_000 && (a.aura_flags & 0x0100) != 0
+            a.duration_total > 0
+                && a.duration_remaining <= 30_000
+                && (a.aura_flags & 0x0100) != 0
                 && a.represented_effect != Some(RepresentedAuraEffectLikeCpp::Invisibility)
                 && !spells.is_some_and(|st| {
                     st.has_attribute0_like_cpp(a.spell_id, 0x0000_0080)
@@ -244,19 +263,44 @@ fn strip_arena_start_buffs_like_cpp(
                             .effects_for_difficulty_like_cpp(a.spell_id, a.difficulty_id, diffs)
                             .filter(|es| !es.is_empty())
                             .or_else(|| st.get(a.spell_id).map(|i| i.effects.as_slice()))
-                            .is_some_and(|es| es.iter().any(|ef| ef.effect_aura == SPELL_AURA_MOD_INVISIBILITY))
+                            .is_some_and(|es| {
+                                es.iter()
+                                    .any(|ef| ef.effect_aura == SPELL_AURA_MOD_INVISIBILITY)
+                            })
                 })
         })
         .map(|a| a.slot)
         .collect();
-    if slots.is_empty() { return None; }
+    if slots.is_empty() {
+        return None;
+    }
     slots.sort_unstable();
-    let rm = slots.into_iter().map(|slot| {
-        for r in auras.applied_auras.clone() { if r.slot == slot { let _ = auras.unapply_aura(r, 0); } }
-        let _ = (auras.clear_visible(slot), auras.remove_runtime_application_like_cpp(slot));
-        AuraInfoLikeCpp { slot, aura_data: None }
-    }).collect();
-    Some(AuraUpdate { unit_guid: pg, update_all: false, auras: rm }.to_bytes())
+    let rm = slots
+        .into_iter()
+        .map(|slot| {
+            for r in auras.applied_auras.clone() {
+                if r.slot == slot {
+                    let _ = auras.unapply_aura(r, 0);
+                }
+            }
+            let _ = (
+                auras.clear_visible(slot),
+                auras.remove_runtime_application_like_cpp(slot),
+            );
+            AuraInfoLikeCpp {
+                slot,
+                aura_data: None,
+            }
+        })
+        .collect();
+    Some(
+        AuraUpdate {
+            unit_guid: pg,
+            update_all: false,
+            auras: rm,
+        }
+        .to_bytes(),
+    )
 }
 
 fn dispatch_bg_match_end_like_cpp(
@@ -335,7 +379,8 @@ fn dispatch_bg_match_end_like_cpp(
             };
             active_participants.push(pg);
             let score = ended.players.get(&pg);
-            let is_alliance_race = matches!(player.unit().data().race, 1 | 3 | 4 | 7 | 11 | 22 | 25);
+            let is_alliance_race =
+                matches!(player.unit().data().race, 1 | 3 | 4 | 7 | 11 | 22 | 25);
             let player_team = score.and_then(|s| s.team).unwrap_or(if is_alliance_race {
                 BgTeamLikeCpp::Alliance
             } else {
@@ -351,7 +396,9 @@ fn dispatch_bg_match_end_like_cpp(
                 player.unit_mut().set_death_state(DeathState::Alive);
                 player.unit_mut().set_health(max_hp);
             } else {
-                player.unit_mut().remove_unit_flags_like_cpp(UnitFlags::IN_COMBAT);
+                player
+                    .unit_mut()
+                    .remove_unit_flags_like_cpp(UnitFlags::IN_COMBAT);
             }
 
             let level = player.unit().data().level.clamp(1, u8::MAX as i32) as u8;
@@ -389,8 +436,12 @@ fn dispatch_bg_match_end_like_cpp(
                                 is_alliance_race,
                                 now_secs,
                             );
-                            combined.criteria_updated.extend(ranked_out.criteria_updated);
-                            combined.achievements_earned.extend(ranked_out.achievements_earned);
+                            combined
+                                .criteria_updated
+                                .extend(ranked_out.criteria_updated);
+                            combined
+                                .achievements_earned
+                                .extend(ranked_out.achievements_earned);
                         }
                         let win_arena_out = cat.evaluate_event_on_player_like_cpp(
                             player,
@@ -401,8 +452,12 @@ fn dispatch_bg_match_end_like_cpp(
                             is_alliance_race,
                             now_secs,
                         );
-                        combined.criteria_updated.extend(win_arena_out.criteria_updated);
-                        combined.achievements_earned.extend(win_arena_out.achievements_earned);
+                        combined
+                            .criteria_updated
+                            .extend(win_arena_out.criteria_updated);
+                        combined
+                            .achievements_earned
+                            .extend(win_arena_out.achievements_earned);
                     }
                     // `ArenaTeam::FinishGame` (`ArenaTeam.cpp:608`): `EarnTeamArenaRating (38)`,
                     // and `ArenaTeam::MemberWon/Lost` (`ArenaTeam.cpp:448`): `EarnPersonalArenaRating (39)`.
@@ -419,12 +474,16 @@ fn dispatch_bg_match_end_like_cpp(
                             is_alliance_race,
                             now_secs,
                         );
-                        combined.criteria_updated.extend(rating_out.criteria_updated);
-                        combined.achievements_earned.extend(rating_out.achievements_earned);
+                        combined
+                            .criteria_updated
+                            .extend(rating_out.criteria_updated);
+                        combined
+                            .achievements_earned
+                            .extend(rating_out.achievements_earned);
                         if let Some(delta) = team_stats.member_deltas.get(&pg) {
-                            let post_personal =
-                                (i32::from(delta.pre_match_rating) + delta.rating_change).max(0)
-                                    as u64;
+                            let post_personal = (i32::from(delta.pre_match_rating)
+                                + delta.rating_change)
+                                .max(0) as u64;
                             let personal_out = cat.evaluate_event_on_player_like_cpp(
                                 player,
                                 CriteriaTypeLikeCpp::EarnPersonalArenaRating,
@@ -453,7 +512,9 @@ fn dispatch_bg_match_end_like_cpp(
                         now_secs,
                     );
                     combined.criteria_updated.extend(win_out.criteria_updated);
-                    combined.achievements_earned.extend(win_out.achievements_earned);
+                    combined
+                        .achievements_earned
+                        .extend(win_out.achievements_earned);
                 }
 
                 // `Battleground::EndBattleground` (`Battleground.cpp:803`): all BG & Arena participants.
@@ -470,8 +531,7 @@ fn dispatch_bg_match_end_like_cpp(
                 combined
                     .achievements_earned
                     .extend(part_out.achievements_earned);
-                if !combined.criteria_updated.is_empty()
-                    || !combined.achievements_earned.is_empty()
+                if !combined.criteria_updated.is_empty() || !combined.achievements_earned.is_empty()
                 {
                     awarded.push((pg, combined));
                 }

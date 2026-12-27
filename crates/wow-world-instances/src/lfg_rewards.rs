@@ -11,10 +11,10 @@
 use std::collections::{BTreeSet, HashMap};
 
 use wow_core::ObjectGuid;
-use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
 use wow_data::progression_rewards::QuestMoneyRewardStore;
 use wow_data::quest::{QuestStore, QuestTemplate};
 use wow_data::quest_xp::QuestXpStore;
+use wow_data::{LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonStoreLikeCpp};
 use wow_entities::Player;
 use wow_map::Map;
 use wow_packet::packets::lfg::{DailyQuestsReset, LfgPlayerReward, LfgPlayerRewardEntry};
@@ -92,8 +92,16 @@ fn compute_lfg_quest_money_like_cpp(
     };
     let base_money = money_store
         .and_then(|s| s.get(effective_level))
-        .and_then(|row| row.difficulty.get(quest.reward_money_difficulty as usize).copied())
-        .map(|base| ((base as f32) * quest.reward_money_multiplier).round().max(0.0) as u32)
+        .and_then(|row| {
+            row.difficulty
+                .get(quest.reward_money_difficulty as usize)
+                .copied()
+        })
+        .map(|base| {
+            ((base as f32) * quest.reward_money_multiplier)
+                .round()
+                .max(0.0) as u32
+        })
         .unwrap_or(0);
 
     let raw_xp = xp_store
@@ -140,8 +148,17 @@ pub fn reward_lfg_dungeon_done_on_map_like_cpp(
     now_unix_secs: i64,
 ) -> LfgRewardCompletionSummaryLikeCpp {
     reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
-        map, lfg_store, quest_store, money_store, xp_store,
-        random_dungeon_id, actual_dungeon_id, participants, None, max_player_level, now_unix_secs,
+        map,
+        lfg_store,
+        quest_store,
+        money_store,
+        xp_store,
+        random_dungeon_id,
+        actual_dungeon_id,
+        participants,
+        None,
+        max_player_level,
+        now_unix_secs,
     )
 }
 
@@ -168,21 +185,33 @@ pub fn reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
         heroic_stranger_credits: Vec::new(),
         cleared_cooldown_aura_slots: Vec::new(),
     };
-    let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else { return summary; };
-    if actual_dungeon.map != map.map_id() { return summary; }
+    let Some(actual_dungeon) = lfg_store.get(actual_dungeon_id) else {
+        return summary;
+    };
+    if actual_dungeon.map != map.map_id() {
+        return summary;
+    }
     let actual_slot = actual_dungeon.entry_like_cpp();
 
     for &(player_guid, party_size_at_join) in participants {
-        let Some(player) = map.get_typed_player_mut(player_guid) else { continue; };
+        let Some(player) = map.get_typed_player_mut(player_guid) else {
+            continue;
+        };
 
         let auras = &mut player.unit_mut().subsystems_mut().auras;
         let removed_applied = !auras
-            .remove_auras_due_to_spell_like_cpp(LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP, ObjectGuid::EMPTY, 0)
+            .remove_auras_due_to_spell_like_cpp(
+                LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP,
+                ObjectGuid::EMPTY,
+                0,
+            )
             .is_empty();
         let mut cleared_slots: Vec<u8> = auras
             .runtime_applications_like_cpp()
             .iter()
-            .filter_map(|(&slot, app)| (app.spell_id == LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP as i32).then_some(slot))
+            .filter_map(|(&slot, app)| {
+                (app.spell_id == LFG_SPELL_DUNGEON_COOLDOWN_LIKE_CPP as i32).then_some(slot)
+            })
             .collect();
         cleared_slots.sort_unstable();
         for &slot in &cleared_slots {
@@ -190,11 +219,19 @@ pub fn reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
         }
         let cooldown_aura_removed = removed_applied || !cleared_slots.is_empty();
         if !cleared_slots.is_empty() {
-            summary.cleared_cooldown_aura_slots.push((player_guid, cleared_slots));
+            summary
+                .cleared_cooldown_aura_slots
+                .push((player_guid, cleared_slots));
         }
-        let sel_id = participant_selected.and_then(|m| m.get(&player_guid).copied()).unwrap_or(random_dungeon_id);
-        let Some(random_dungeon) = lfg_store.get(sel_id) else { continue; };
-        if random_dungeon.type_id != LFG_TYPE_RANDOM_LIKE_CPP && !random_dungeon.seasonal { continue; }
+        let sel_id = participant_selected
+            .and_then(|m| m.get(&player_guid).copied())
+            .unwrap_or(random_dungeon_id);
+        let Some(random_dungeon) = lfg_store.get(sel_id) else {
+            continue;
+        };
+        if random_dungeon.type_id != LFG_TYPE_RANDOM_LIKE_CPP && !random_dungeon.seasonal {
+            continue;
+        }
         let queued_slot = random_dungeon.entry_like_cpp();
         let is_heroic = random_dungeon.difficulty == DIFFICULTY_HEROIC_DUNGEON_LIKE_CPP;
         let strangers_count = if is_heroic {
@@ -207,7 +244,9 @@ pub fn reward_lfg_dungeon_done_with_selected_on_map_like_cpp(
             0
         };
         if strangers_count > 0 {
-            summary.heroic_stranger_credits.push((player_guid, strangers_count));
+            summary
+                .heroic_stranger_credits
+                .push((player_guid, strangers_count));
         }
 
         let player_level = u8::try_from(player.unit().data().level.max(1)).unwrap_or(1);
@@ -422,10 +461,7 @@ pub const fn next_weekly_reset_timestamp_like_cpp(
 /// strictly greater than `now_unix_secs`, matching C++ `GetNextMonthlyResetTime`
 /// (`World.cpp:3585-3595`), with exact leap-year and Dec->Jan rollover handling.
 #[must_use]
-pub const fn next_monthly_reset_timestamp_like_cpp(
-    now_unix_secs: i64,
-    reset_hour_utc: u8,
-) -> i64 {
+pub const fn next_monthly_reset_timestamp_like_cpp(now_unix_secs: i64, reset_hour_utc: u8) -> i64 {
     let next_daily = next_daily_reset_timestamp_like_cpp(now_unix_secs, reset_hour_utc);
     let days = next_daily.div_euclid(SECONDS_PER_DAY_LIKE_CPP);
     let sec_of_day = next_daily.rem_euclid(SECONDS_PER_DAY_LIKE_CPP);
@@ -575,12 +611,12 @@ pub async fn persist_due_periodic_quest_resets_like_cpp(
 
 #[cfg(test)]
 mod tests {
+    use wow_data::progression_rewards::QuestMoneyRewardEntry;
     use wow_data::quest::{
         QUEST_ITEM_DROP_COUNT, QUEST_REWARD_CHOICES_COUNT, QUEST_REWARD_CURRENCY_COUNT,
         QUEST_REWARD_DISPLAY_SPELL_COUNT, QUEST_REWARD_ITEM_COUNT, QUEST_REWARD_REPUTATIONS_COUNT,
         QUEST_SPECIAL_FLAGS_DF_QUEST_LIKE_CPP,
     };
-    use wow_data::progression_rewards::QuestMoneyRewardEntry;
     use wow_data::{
         LFG_TYPE_HEROIC_LIKE_CPP, LFG_TYPE_RANDOM_LIKE_CPP, LfgDungeonRewardLikeCpp,
         LfgDungeonRewardRowLikeCpp, LfgDungeonsEntry, LfgDungeonsStore, MapDifficultyEntry,
@@ -789,7 +825,10 @@ mod tests {
         assert_eq!(p1.reward_currencies, vec![(341, 2)]);
         assert_eq!(p1.strangers_count, 4);
         assert!(!p1.packet.to_bytes().is_empty());
-        assert_eq!(map.get_typed_player(guid).unwrap().money(), 10_000 + 264_600);
+        assert_eq!(
+            map.get_typed_player(guid).unwrap().money(),
+            10_000 + 264_600
+        );
 
         // Run #2 same day: falls back to other_quest_id (Emblem of Triumph, no bonus gold).
         let run2 = reward_lfg_dungeon_done_on_map_like_cpp(
@@ -859,24 +898,37 @@ mod tests {
     fn weekly_and_monthly_reset_calendar_rollovers_and_map_scheduler_match_cpp() {
         // 2024-02-28 02:30:00 UTC (Wednesday, leap year):
         // Next daily at 03:00 is 2024-02-28 03:00 (Wed -> same day for wday=3).
-        let feb28_0230 = days_from_civil_utc(2024, 2, 28) * SECONDS_PER_DAY_LIKE_CPP + 2 * 3600 + 1800;
+        let feb28_0230 =
+            days_from_civil_utc(2024, 2, 28) * SECONDS_PER_DAY_LIKE_CPP + 2 * 3600 + 1800;
         let feb28_0300 = days_from_civil_utc(2024, 2, 28) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
         let mar01_0300 = days_from_civil_utc(2024, 3, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
-        assert_eq!(next_weekly_reset_timestamp_like_cpp(feb28_0230, 3, 3), feb28_0300);
+        assert_eq!(
+            next_weekly_reset_timestamp_like_cpp(feb28_0230, 3, 3),
+            feb28_0300
+        );
         // Once past 03:00 on Wednesday, next weekly reset is exactly +7 days (2024-03-06 03:00).
         assert_eq!(
             next_weekly_reset_timestamp_like_cpp(feb28_0300, 3, 3),
             feb28_0300 + SECONDS_PER_WEEK_LIKE_CPP
         );
         // Leap-year February rolls over cleanly to 2024-03-01 03:00 (29-day Feb).
-        assert_eq!(next_monthly_reset_timestamp_like_cpp(feb28_0300, 3), mar01_0300);
+        assert_eq!(
+            next_monthly_reset_timestamp_like_cpp(feb28_0300, 3),
+            mar01_0300
+        );
 
         // Dec->Jan year rollover: 2023-12-31 04:00 UTC -> next daily IS 2024-01-01 03:00 (mday == 1).
         let dec31_0400 = days_from_civil_utc(2023, 12, 31) * SECONDS_PER_DAY_LIKE_CPP + 4 * 3600;
         let jan01_0300 = days_from_civil_utc(2024, 1, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
         let feb01_0300 = days_from_civil_utc(2024, 2, 1) * SECONDS_PER_DAY_LIKE_CPP + 3 * 3600;
-        assert_eq!(next_monthly_reset_timestamp_like_cpp(dec31_0400, 3), jan01_0300);
-        assert_eq!(next_monthly_reset_timestamp_like_cpp(jan01_0300, 3), feb01_0300);
+        assert_eq!(
+            next_monthly_reset_timestamp_like_cpp(dec31_0400, 3),
+            jan01_0300
+        );
+        assert_eq!(
+            next_monthly_reset_timestamp_like_cpp(jan01_0300, 3),
+            feb01_0300
+        );
 
         // Map scheduler clears daily + weekly + monthly sets simultaneously when clock crosses all three.
         let mut map = Map::new(571, 1, Default::default(), 300_000);
@@ -895,11 +947,21 @@ mod tests {
 
         let mut sched = PeriodicQuestResetScheduleLikeCpp::init_for_now_like_cpp(feb28_0230, 3, 3);
         // Before any reset is due: no-op.
-        let none_due = apply_periodic_resets_on_map_if_due_like_cpp(&mut map, &[guid], &mut sched, feb28_0230 + 60);
-        assert!(!none_due.daily_reset_triggered && !none_due.weekly_reset_triggered && !none_due.monthly_reset_triggered);
+        let none_due = apply_periodic_resets_on_map_if_due_like_cpp(
+            &mut map,
+            &[guid],
+            &mut sched,
+            feb28_0230 + 60,
+        );
+        assert!(
+            !none_due.daily_reset_triggered
+                && !none_due.weekly_reset_triggered
+                && !none_due.monthly_reset_triggered
+        );
 
         // Advance past March 1 03:00 -> daily, weekly, and monthly all trigger and reschedule strictly forward.
-        let all_due = apply_periodic_resets_on_map_if_due_like_cpp(&mut map, &[guid], &mut sched, mar01_0300);
+        let all_due =
+            apply_periodic_resets_on_map_if_due_like_cpp(&mut map, &[guid], &mut sched, mar01_0300);
         assert!(all_due.daily_reset_triggered);
         assert!(all_due.weekly_reset_triggered);
         assert!(all_due.monthly_reset_triggered);
@@ -924,7 +986,8 @@ mod tests {
         impl PeriodicQuestResetPersistencePortLikeCpp for MockPort {
             fn reset_daily_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("daily");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -932,7 +995,8 @@ mod tests {
             }
             fn reset_weekly_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("weekly");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -940,7 +1004,8 @@ mod tests {
             }
             fn reset_monthly_quests_db_like_cpp(
                 &self,
-            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp> {
+            ) -> PersistenceFutureLikeCpp<'_, PeriodicQuestResetPersistenceOutcomeLikeCpp>
+            {
                 Box::pin(async {
                     self.0.lock().unwrap().push("monthly");
                     PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
@@ -955,7 +1020,13 @@ mod tests {
         };
         let res = persist_due_periodic_quest_resets_like_cpp(&port, &only_daily).await;
         assert_eq!(res.len(), 1);
-        assert_eq!(res[0], ("daily", PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed));
+        assert_eq!(
+            res[0],
+            (
+                "daily",
+                PeriodicQuestResetPersistenceOutcomeLikeCpp::Committed
+            )
+        );
         assert_eq!(*port.0.lock().unwrap(), vec!["daily"]);
 
         let all_three = PeriodicQuestResetTickOutcomeLikeCpp {
@@ -966,6 +1037,9 @@ mod tests {
         };
         let res_all = persist_due_periodic_quest_resets_like_cpp(&port, &all_three).await;
         assert_eq!(res_all.len(), 3);
-        assert_eq!(*port.0.lock().unwrap(), vec!["daily", "daily", "weekly", "monthly"]);
+        assert_eq!(
+            *port.0.lock().unwrap(),
+            vec!["daily", "daily", "weekly", "monthly"]
+        );
     }
 }

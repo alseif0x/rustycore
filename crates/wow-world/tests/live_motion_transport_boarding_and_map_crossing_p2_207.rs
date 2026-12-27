@@ -33,12 +33,12 @@ use wow_world::session::{
     boss_encounter_post_lifecycle_hook_like_cpp,
 };
 use wow_world_core::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
-use wow_world_core::session::{MovementTransportMembershipLikeCpp, SessionHubHostLikeCpp};
 use wow_world_core::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
     PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
 };
 use wow_world_core::session::mailbox::DurableCreatureRuntimeCommandsLikeCpp;
+use wow_world_core::session::{MovementTransportMembershipLikeCpp, SessionHubHostLikeCpp};
 use wow_world_creature::{CreatureTextCatalogsLikeCpp, tick_live_transports_on_maps_like_cpp};
 use wow_world_entities::{
     CreatureSpawnCatalogsLikeCpp, ResurrectionOperationCatalogs,
@@ -442,8 +442,9 @@ async fn p2_207_live_motion_transport_boarding_events_and_continent_crossing() {
                 1
             },
         ));
-    let post_hook =
-        boss_encounter_post_lifecycle_hook_like_cpp(BossEncounterPostLifecycleConfigLikeCpp::default());
+    let post_hook = boss_encounter_post_lifecycle_hook_like_cpp(
+        BossEncounterPostLifecycleConfigLikeCpp::default(),
+    );
 
     let mut elapsed_ms = 500u32;
     while elapsed_ms <= leg0_duration + 600 {
@@ -504,7 +505,9 @@ async fn p2_207_live_motion_transport_boarding_events_and_continent_crossing() {
     // NR dock observer received CreateObject & tracked visible transport.
     let ek_pkts = drain_opcodes(&dock_ek_rx);
     assert!(
-        ek_pkts.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject),
+        ek_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject),
         "EK dock observer must receive OutOfRange UpdateObject when ship leaves Map 0"
     );
     assert!(
@@ -517,7 +520,9 @@ async fn p2_207_live_motion_transport_boarding_events_and_continent_crossing() {
 
     let nr_pkts = drain_opcodes(&dock_nr_rx);
     assert!(
-        nr_pkts.iter().any(|(op, _)| *op == ServerOpcodes::UpdateObject),
+        nr_pkts
+            .iter()
+            .any(|(op, _)| *op == ServerOpcodes::UpdateObject),
         "NR dock observer must receive CreateObject UpdateObject when ship enters Map 571"
     );
     assert!(

@@ -58,7 +58,8 @@ mod registry;
 
 pub use fanout::durable_loot_item_fanout_viewers_like_cpp;
 pub use gameobject::{
-    GameObjectLootAutostoreInputsLikeCpp, queue_chest_gameobject_state_refresh_for_same_map_like_cpp,
+    GameObjectLootAutostoreInputsLikeCpp,
+    queue_chest_gameobject_state_refresh_for_same_map_like_cpp,
     represented_gameobject_can_autostore_loot_item_like_cpp,
     represented_gameobject_can_autostore_loot_item_with_access_like_cpp,
 };

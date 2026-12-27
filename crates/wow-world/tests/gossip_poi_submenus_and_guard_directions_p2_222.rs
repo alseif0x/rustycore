@@ -183,13 +183,12 @@ fn install_test_poi_catalog() {
             wmo_group_id: 12,
         },
     ]);
-    let locales = PointOfInterestLocaleStoreLikeCpp::from_rows_like_cpp([
-        PointOfInterestLocaleRowLikeCpp {
+    let locales =
+        PointOfInterestLocaleStoreLikeCpp::from_rows_like_cpp([PointOfInterestLocaleRowLikeCpp {
             id: POI_WARRIOR_TRAINER,
             locale: "esES".to_owned(),
             name: "Centro de Mando".to_owned(),
-        },
-    ]);
+        }]);
     install_global_poi_catalog_like_cpp(Arc::new(PointOfInterestCatalogLikeCpp {
         points: outcome.store,
         locales,
@@ -234,7 +233,11 @@ fn setup_session(
         let mut mgr = manager.lock().unwrap();
         let entry = mgr.create_world_map(0, 0);
         let mut player = Player::new(Some(u64::from(account_id)), false);
-        player.unit_mut().world_mut().object_mut().create(player_guid);
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .create(player_guid);
         player.unit_mut().world_mut().set_map(0, 0).unwrap();
         player.unit_mut().world_mut().relocate(pos);
         player.unit_mut().world_mut().object_mut().add_to_world();
@@ -344,7 +347,11 @@ fn spawn_guard(manager: &Arc<Mutex<MapManager>>, guid: ObjectGuid, entry: u32) {
     let map = mgr.find_map_mut(0, 0).unwrap();
     let mut creature = Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
-    creature.unit_mut().world_mut().object_mut().set_entry(entry);
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_entry(entry);
     creature.unit_mut().world_mut().set_map(0, 0).unwrap();
     creature
         .unit_mut()
@@ -520,17 +527,18 @@ async fn guard_multi_level_submenus_emit_localized_gossip_poi_and_leaf_menu_like
     let mut leaf_pkt = WorldPacket::from_bytes(leaf_bytes);
     leaf_pkt.skip_opcode();
     assert_eq!(leaf_pkt.read_packed_guid().unwrap(), guard_guid);
-    assert_eq!(leaf_pkt.read_int32().unwrap(), MENU_GUARD_WARRIOR_LEAF as i32);
+    assert_eq!(
+        leaf_pkt.read_int32().unwrap(),
+        MENU_GUARD_WARRIOR_LEAF as i32
+    );
 }
 
 #[tokio::test]
 async fn box_money_affordability_gate_and_extended_gossip_option_npcs_match_cpp() {
     install_test_poi_catalog();
 
-    let npc_guid =
-        ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, GUARD_ENTRY, 2);
-    let (mut session, inst_rx, realm_rx, manager) =
-        setup_session(92_223, "enUS", 500, &[npc_guid]);
+    let npc_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, GUARD_ENTRY, 2);
+    let (mut session, inst_rx, realm_rx, manager) = setup_session(92_223, "enUS", 500, &[npc_guid]);
     spawn_guard(&manager, npc_guid, GUARD_ENTRY);
 
     let mut creature_menus = HashMap::new();

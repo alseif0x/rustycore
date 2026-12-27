@@ -112,7 +112,10 @@ impl WsgObjectivesStateLikeCpp {
     }
 
     /// Carrier drops held enemy flag (death, stealth, immunity, or manual drop).
-    pub fn drop_flag_carried_by_like_cpp(&mut self, carrier_guid: ObjectGuid) -> Option<BgTeamLikeCpp> {
+    pub fn drop_flag_carried_by_like_cpp(
+        &mut self,
+        carrier_guid: ObjectGuid,
+    ) -> Option<BgTeamLikeCpp> {
         for team in [BgTeamLikeCpp::Horde, BgTeamLikeCpp::Alliance] {
             if self.flags[team.index()] == WsgFlagStateLikeCpp::OnPlayer(carrier_guid) {
                 self.flags[team.index()] = WsgFlagStateLikeCpp::OnGround {
@@ -480,17 +483,30 @@ mod tests {
 
         // Alliance picks up Horde flag -> Warsong Flag spell 23333.
         let spell = wsg
-            .interact_flag_like_cpp(&mut bg, alliance, BgTeamLikeCpp::Alliance, BgTeamLikeCpp::Horde)
+            .interact_flag_like_cpp(
+                &mut bg,
+                alliance,
+                BgTeamLikeCpp::Alliance,
+                BgTeamLikeCpp::Horde,
+            )
             .unwrap();
         assert_eq!(spell, Some(BG_WS_SPELL_WARSONG_FLAG_LIKE_CPP));
 
         // Horde picks up Alliance flag -> Alliance cannot capture while own flag is away!
-        wsg.interact_flag_like_cpp(&mut bg, horde, BgTeamLikeCpp::Horde, BgTeamLikeCpp::Alliance)
-            .unwrap();
+        wsg.interact_flag_like_cpp(
+            &mut bg,
+            horde,
+            BgTeamLikeCpp::Horde,
+            BgTeamLikeCpp::Alliance,
+        )
+        .unwrap();
         assert!(!wsg.try_capture_flag_like_cpp(&mut bg, alliance, BgTeamLikeCpp::Alliance));
 
         // Horde drops Alliance flag, Alliance returns it -> FLAG_RETURNS = 1, flag back AtBase.
-        assert_eq!(wsg.drop_flag_carried_by_like_cpp(horde), Some(BgTeamLikeCpp::Alliance));
+        assert_eq!(
+            wsg.drop_flag_carried_by_like_cpp(horde),
+            Some(BgTeamLikeCpp::Alliance)
+        );
         wsg.interact_flag_like_cpp(
             &mut bg,
             alliance,
@@ -498,7 +514,10 @@ mod tests {
             BgTeamLikeCpp::Alliance,
         )
         .unwrap();
-        assert_eq!(wsg.flags[BgTeamLikeCpp::Alliance.index()], WsgFlagStateLikeCpp::AtBase);
+        assert_eq!(
+            wsg.flags[BgTeamLikeCpp::Alliance.index()],
+            WsgFlagStateLikeCpp::AtBase
+        );
 
         // Now Alliance captures Horde flag -> score 1, FLAG_CAPTURES = 1, 23s respawn.
         assert!(wsg.try_capture_flag_like_cpp(&mut bg, alliance, BgTeamLikeCpp::Alliance));
@@ -512,7 +531,10 @@ mod tests {
             1
         );
         wsg.tick_like_cpp(BG_WS_FLAG_RESPAWN_TIME_MS_LIKE_CPP);
-        assert_eq!(wsg.flags[BgTeamLikeCpp::Horde.index()], WsgFlagStateLikeCpp::AtBase);
+        assert_eq!(
+            wsg.flags[BgTeamLikeCpp::Horde.index()],
+            WsgFlagStateLikeCpp::AtBase
+        );
     }
 
     #[test]
@@ -526,12 +548,18 @@ mod tests {
         // Horde assaults node 0 (Stables), waits 60s -> Occupied(Horde).
         assert!(ab.interact_node_like_cpp(&mut bg, 0, horde, BgTeamLikeCpp::Horde));
         ab.tick_like_cpp(&mut bg, BG_AB_CAPTURE_TIME_MS_LIKE_CPP);
-        assert_eq!(ab.nodes[0], AbNodeStateLikeCpp::Occupied(BgTeamLikeCpp::Horde));
+        assert_eq!(
+            ab.nodes[0],
+            AbNodeStateLikeCpp::Occupied(BgTeamLikeCpp::Horde)
+        );
 
         // Alliance assaults node 0, then Horde defends -> immediately back to Occupied(Horde) + DEFENDED stat.
         assert!(ab.interact_node_like_cpp(&mut bg, 0, ally, BgTeamLikeCpp::Alliance));
         assert!(ab.interact_node_like_cpp(&mut bg, 0, horde, BgTeamLikeCpp::Horde));
-        assert_eq!(ab.nodes[0], AbNodeStateLikeCpp::Occupied(BgTeamLikeCpp::Horde));
+        assert_eq!(
+            ab.nodes[0],
+            AbNodeStateLikeCpp::Occupied(BgTeamLikeCpp::Horde)
+        );
         assert_eq!(
             bg.players[&horde].bg_specific_stats[&PVP_STAT_AB_BASES_DEFENDED_LIKE_CPP],
             1
@@ -559,7 +587,10 @@ mod tests {
         assert_eq!(bg.team_scores[BgTeamLikeCpp::Alliance.index()], 5);
 
         assert!(ey.pickup_flag_like_cpp(ally, BgTeamLikeCpp::Alliance));
-        assert_eq!(ey.try_capture_flag_at_tower_like_cpp(&mut bg, 0, ally), Some(100));
+        assert_eq!(
+            ey.try_capture_flag_at_tower_like_cpp(&mut bg, 0, ally),
+            Some(100)
+        );
         assert_eq!(bg.team_scores[BgTeamLikeCpp::Alliance.index()], 105);
         assert_eq!(
             bg.players[&ally].bg_specific_stats[&PVP_STAT_EY_FLAG_CAPTURES_LIKE_CPP],

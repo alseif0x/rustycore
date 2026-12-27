@@ -172,8 +172,16 @@ fn spawn_front_facing_pair(
 
     // Player at (12, 10) facing -X (PI) directly AT creature at (10, 10).
     let mut player = Player::new(Some(1), false);
-    player.unit_mut().world_mut().object_mut().create(victim_guid);
-    player.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+    player
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(victim_guid);
+    player
+        .unit_mut()
+        .world_mut()
+        .set_map(map_id, instance_id)
+        .unwrap();
     player
         .unit_mut()
         .world_mut()
@@ -203,8 +211,16 @@ fn spawn_front_facing_pair(
         .unwrap();
 
     let mut creature = Creature::new(false);
-    creature.unit_mut().world_mut().object_mut().create(creature_guid);
-    creature.unit_mut().world_mut().set_map(map_id, instance_id).unwrap();
+    creature
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .create(creature_guid);
+    creature
+        .unit_mut()
+        .world_mut()
+        .set_map(map_id, instance_id)
+        .unwrap();
     creature
         .unit_mut()
         .world_mut()
@@ -274,7 +290,12 @@ fn build_single_spell_config(
     );
     config.spell_store = Some(Arc::new(store));
     config.spell_misc_store = Some(Arc::new(SpellMiscStore::from_entries([spell_misc_row(
-        95_001, sid_u32, 0, 1, school_mask, attrs,
+        95_001,
+        sid_u32,
+        0,
+        1,
+        school_mask,
+        attrs,
     )])));
     config.spell_x_spell_visual_store = Some(Arc::new(SpellXSpellVisualStore::from_entries([
         SpellXSpellVisualEntry {
@@ -329,7 +350,11 @@ fn run_spell_tick(
 fn decode_go_header(
     outcome: &CreatureSpellTickOutcomeLikeCpp,
 ) -> wow_world_test_support::creature_ai::CreatureSpellWireHeaderLikeCpp {
-    let ev = outcome.plan.events.first().expect("expected spell cast event");
+    let ev = outcome
+        .plan
+        .events
+        .first()
+        .expect("expected spell cast event");
     let go_bytes = match &ev.recipients {
         RecipientRule::NearbyVisibleDurableSpellCast {
             basic_go_packet_bytes,
@@ -352,7 +377,10 @@ fn p2_186_creature_magic_spell_hit_school_immunity_and_spell_reflect_like_cpp() 
         let (mut manager, _, victim_guid) =
             spawn_front_facing_pair(0, 0, 0, 1, 101, spell_id as u32, 1_000);
         let hit = run_spell_tick(&mut manager, &config);
-        assert_eq!(hit.casts_ready, 1, "magic spell must not fail closed: {hit:?}");
+        assert_eq!(
+            hit.casts_ready, 1,
+            "magic spell must not fail closed: {hit:?}"
+        );
         assert_eq!(hit.spell_hits, 1);
         let go = decode_go_header(&hit);
         assert_eq!(go.hit_targets, vec![victim_guid]);
@@ -706,15 +734,21 @@ fn register_player_on_map_and_registry(
         u.set_health(5_000);
         u.set_death_state(DeathState::Alive);
         if let Some(pid) = phase_id {
-            u.world_mut().phase_shift_mut().add_phase_like_cpp(pid, PhaseFlags::NONE, 1);
+            u.world_mut()
+                .phase_shift_mut()
+                .add_phase_like_cpp(pid, PhaseFlags::NONE, 1);
         }
         u.world_mut().object_mut().add_to_world();
     }
     if let Some(opp) = duel_opponent {
         player.set_duel_opponent_in_progress_like_cpp(opp);
     }
-    let handle = manager.install_detached_player_like_cpp(Box::new(player)).unwrap();
-    manager.attach_player_like_cpp(handle, MapKey::new(0, 0), pos).unwrap();
+    let handle = manager
+        .install_detached_player_like_cpp(Box::new(player))
+        .unwrap();
+    manager
+        .attach_player_like_cpp(handle, MapKey::new(0, 0), pos)
+        .unwrap();
 
     let (send_tx, send_rx) = flume::bounded(32);
     let (cmd_tx, _cmd_rx) = flume::bounded(8);
@@ -728,10 +762,24 @@ fn register_player_on_map_and_registry(
         guid,
         PlayerSessionRegistrationLikeCpp {
             identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
-                &name, guid.counter() as u32, 0, 0, 1, 4, 0, 2, "enUS", Some(handle),
+                &name,
+                guid.counter() as u32,
+                0,
+                0,
+                1,
+                4,
+                0,
+                2,
+                "enUS",
+                Some(handle),
             ),
             placement: PlayerDirectoryPlacementLikeCpp {
-                map_id: 0, instance_id: 0, position: pos, is_in_world: true, level: 80, is_alive: true,
+                map_id: 0,
+                instance_id: 0,
+                position: pos,
+                is_in_world: true,
+                level: 80,
+                is_alive: true,
             },
             active_loot_rolls: Vec::new(),
             send_tx: send_tx.clone(),
@@ -784,25 +832,74 @@ async fn p2_186_force_deselect_fanout_and_pet_attack_stop_on_canonical_map_like_
     let (caster_handle, hv_rx, fv_rx, hh_rx, hp_rx, hf_rx, df_rx) = {
         let mut mg = manager.lock().unwrap();
         let (caster_handle, _) = register_player_on_map_and_registry(
-            &mut mg, &registry, caster_guid, origin, 1, None, &[], Some(duel_friend_guid),
+            &mut mg,
+            &registry,
+            caster_guid,
+            origin,
+            1,
+            None,
+            &[],
+            Some(duel_friend_guid),
         );
         let (_, hv_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, hostile_vis_guid, near, 2, None, &[caster_guid], None,
+            &mut mg,
+            &registry,
+            hostile_vis_guid,
+            near,
+            2,
+            None,
+            &[caster_guid],
+            None,
         );
         let (_, fv_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, friendly_vis_guid, near, 1, None, &[caster_guid], None,
+            &mut mg,
+            &registry,
+            friendly_vis_guid,
+            near,
+            1,
+            None,
+            &[caster_guid],
+            None,
         );
         let (_, hh_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, hostile_hidden_guid, near, 2, None, &[], None,
+            &mut mg,
+            &registry,
+            hostile_hidden_guid,
+            near,
+            2,
+            None,
+            &[],
+            None,
         );
         let (_, hp_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, hostile_phased_guid, near, 2, Some(200), &[caster_guid], None,
+            &mut mg,
+            &registry,
+            hostile_phased_guid,
+            near,
+            2,
+            Some(200),
+            &[caster_guid],
+            None,
         );
         let (_, hf_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, hostile_far_guid, far, 2, None, &[caster_guid], None,
+            &mut mg,
+            &registry,
+            hostile_far_guid,
+            far,
+            2,
+            None,
+            &[caster_guid],
+            None,
         );
         let (_, df_rx) = register_player_on_map_and_registry(
-            &mut mg, &registry, duel_friend_guid, near, 1, None, &[caster_guid], Some(caster_guid),
+            &mut mg,
+            &registry,
+            duel_friend_guid,
+            near,
+            1,
+            None,
+            &[caster_guid],
+            Some(caster_guid),
         );
 
         let pet_guid = ObjectGuid::create_world_object(HighGuid::Pet, 0, 1, 0, 0, 416, 601);
@@ -817,7 +914,8 @@ async fn p2_186_force_deselect_fanout_and_pet_attack_stop_on_canonical_map_like_
             c.enter_combat(caster_guid);
             c.unit_mut().world_mut().object_mut().add_to_world();
         }
-        let wild_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 92_199, 602);
+        let wild_guid =
+            ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 92_199, 602);
         let mut wild = Creature::new(false);
         wild.unit_mut().world_mut().object_mut().create(wild_guid);
         wild.unit_mut().world_mut().set_map(0, 0).unwrap();
@@ -828,8 +926,10 @@ async fn p2_186_force_deselect_fanout_and_pet_attack_stop_on_canonical_map_like_
         wild.unit_mut().world_mut().object_mut().add_to_world();
 
         let map = mg.find_map_mut(0, 0).unwrap().map_mut();
-        map.insert_map_object_record(MapObjectRecord::new_pet(pet).unwrap()).unwrap();
-        map.insert_map_object_record(MapObjectRecord::new_creature(wild).unwrap()).unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_pet(pet).unwrap())
+            .unwrap();
+        map.insert_map_object_record(MapObjectRecord::new_creature(wild).unwrap())
+            .unwrap();
 
         (caster_handle, hv_rx, fv_rx, hh_rx, hp_rx, hf_rx, df_rx)
     };
@@ -961,7 +1061,10 @@ async fn p2_186_force_deselect_fanout_and_pet_attack_stop_on_canonical_map_like_
         "attacking player pet must stop attacking on ForceDeselect"
     );
     assert_eq!(
-        map.get_typed_creature(wild_guid).unwrap().unit().attacking(),
+        map.get_typed_creature(wild_guid)
+            .unwrap()
+            .unit()
+            .attacking(),
         Some(caster_guid),
         "wild threat-list creature must not be stopped by the non-threat-list pet branch"
     );

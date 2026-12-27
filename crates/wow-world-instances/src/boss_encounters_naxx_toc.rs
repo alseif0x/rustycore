@@ -120,16 +120,34 @@ pub struct NaxxTocTimer {
     phase_mask: u8,
 }
 
-const fn tm(event_id: u16, remaining_ms: u32, repeat_ms: Option<u32>, phase_mask: u8) -> NaxxTocTimer {
-    NaxxTocTimer { event_id, remaining_ms, repeat_ms, phase_mask }
+const fn tm(
+    event_id: u16,
+    remaining_ms: u32,
+    repeat_ms: Option<u32>,
+    phase_mask: u8,
+) -> NaxxTocTimer {
+    NaxxTocTimer {
+        event_id,
+        remaining_ms,
+        repeat_ms,
+        phase_mask,
+    }
 }
 
 const fn cast(spell_id: u32, target: BossSpellTargetLikeCpp) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered: false }
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered: false,
+    }
 }
 
 const fn cast_trig(spell_id: u32, target: BossSpellTargetLikeCpp) -> BossEncounterActionLikeCpp {
-    BossEncounterActionLikeCpp::CastSpell { spell_id, target, triggered: true }
+    BossEncounterActionLikeCpp::CastSpell {
+        spell_id,
+        target,
+        triggered: true,
+    }
 }
 
 const fn summon(entry: u32) -> BossEncounterActionLikeCpp {
@@ -343,7 +361,11 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                 *in_combat = true;
                 *elapsed_ms = 0;
                 *doom_accelerated = false;
-                let spore_cd = if difficulty.is_25_man() { 18_000 } else { 36_000 };
+                let spore_cd = if difficulty.is_25_man() {
+                    18_000
+                } else {
+                    36_000
+                };
                 *timers = vec![
                     tm(1, 17_000, Some(20_000), 0xFF),
                     tm(2, 5_000, Some(30_000), 0xFF),
@@ -452,7 +474,11 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                 *in_combat = true;
                 *next_special_is_dark = false;
                 *next_special_is_pact = false;
-                let berserk_ms = if difficulty.is_heroic() { 360_000 } else { 480_000 };
+                let berserk_ms = if difficulty.is_heroic() {
+                    360_000
+                } else {
+                    480_000
+                };
                 *timers = vec![
                     tm(1, 20_000, Some(20_000), 0xFF),
                     tm(2, 45_000, Some(45_000), 0xFF),
@@ -543,7 +569,8 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                 }
                 (
                     2,
-                    NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP | NPC_NORTHREND_BEASTS_DREADSCALE_LIKE_CPP,
+                    NPC_NORTHREND_BEASTS_ACIDMAW_LIKE_CPP
+                    | NPC_NORTHREND_BEASTS_DREADSCALE_LIKE_CPP,
                 ) => {
                     *jormungars_killed = jormungars_killed.saturating_add(1);
                     if *jormungars_killed == 1 {
@@ -589,7 +616,13 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
     /// Notify Faction Champions of crowd control to trigger `SPELL_CHAMPS_PVP_TRINKET` (`65547`).
     #[must_use]
     pub fn on_faction_champion_cc_like_cpp(&self) -> Vec<BossEncounterActionLikeCpp> {
-        if matches!(self, Self::FactionChampions { in_combat: true, .. }) {
+        if matches!(
+            self,
+            Self::FactionChampions {
+                in_combat: true,
+                ..
+            }
+        ) {
             return vec![cast(
                 SPELL_CHAMPS_PVP_TRINKET_LIKE_CPP,
                 BossSpellTargetLikeCpp::SelfUnit,
@@ -645,10 +678,8 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                             *phase = 2;
                             out.push(cast_trig(SPELL_HEIGAN_TELEPORT_SELF_LIKE_CPP, SelfUnit));
                             out.push(cast(SPELL_HEIGAN_PLAGUE_CLOUD_LIKE_CPP, SelfUnit));
-                            *timers = vec![
-                                tm(3, 3_000, Some(3_000), 0x02),
-                                tm(5, 45_000, None, 0x02),
-                            ];
+                            *timers =
+                                vec![tm(3, 3_000, Some(3_000), 0x02), tm(5, 45_000, None, 0x02)];
                         }
                         5 => {
                             *phase = 1;
@@ -866,9 +897,15 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                         2 => {
                             if *next_special_is_pact {
                                 let (shield, pact) = if *next_special_is_dark {
-                                    (SPELL_VALKYR_DARK_SHIELD_LIKE_CPP, SPELL_VALKYR_DARK_PACT_LIKE_CPP)
+                                    (
+                                        SPELL_VALKYR_DARK_SHIELD_LIKE_CPP,
+                                        SPELL_VALKYR_DARK_PACT_LIKE_CPP,
+                                    )
                                 } else {
-                                    (SPELL_VALKYR_LIGHT_SHIELD_LIKE_CPP, SPELL_VALKYR_LIGHT_PACT_LIKE_CPP)
+                                    (
+                                        SPELL_VALKYR_LIGHT_SHIELD_LIKE_CPP,
+                                        SPELL_VALKYR_LIGHT_PACT_LIKE_CPP,
+                                    )
                                 };
                                 out.push(cast(shield, SelfUnit));
                                 out.push(cast(pact, SelfUnit));
@@ -897,14 +934,30 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
     /// Complete the encounter (`JustDied`) and emit `EncounterStateLikeCpp::Done`.
     pub fn on_death_like_cpp(&mut self) -> Vec<BossEncounterActionLikeCpp> {
         match self {
-            Self::Heigan { in_combat, timers, .. }
-            | Self::Loatheb { in_combat, timers, .. }
-            | Self::Thaddius { in_combat, timers, .. }
-            | Self::FourHorsemen { in_combat, timers, .. }
-            | Self::Sapphiron { in_combat, timers, .. }
-            | Self::NorthrendBeasts { in_combat, timers, .. }
-            | Self::FactionChampions { in_combat, timers, .. }
-            | Self::TwinValkyr { in_combat, timers, .. } => {
+            Self::Heigan {
+                in_combat, timers, ..
+            }
+            | Self::Loatheb {
+                in_combat, timers, ..
+            }
+            | Self::Thaddius {
+                in_combat, timers, ..
+            }
+            | Self::FourHorsemen {
+                in_combat, timers, ..
+            }
+            | Self::Sapphiron {
+                in_combat, timers, ..
+            }
+            | Self::NorthrendBeasts {
+                in_combat, timers, ..
+            }
+            | Self::FactionChampions {
+                in_combat, timers, ..
+            }
+            | Self::TwinValkyr {
+                in_combat, timers, ..
+            } => {
                 *in_combat = false;
                 timers.clear();
             }
@@ -919,19 +972,43 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
     /// Reset on wipe/evade (`EnterEvadeMode`) and emit `EncounterStateLikeCpp::Fail`.
     pub fn on_evade_like_cpp(&mut self) -> Vec<BossEncounterActionLikeCpp> {
         match self {
-            Self::Heigan { in_combat, phase, timers, .. }
-            | Self::Sapphiron { in_combat, phase, timers, .. } => {
+            Self::Heigan {
+                in_combat,
+                phase,
+                timers,
+                ..
+            }
+            | Self::Sapphiron {
+                in_combat,
+                phase,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *phase = 1;
                 timers.clear();
             }
-            Self::Loatheb { in_combat, elapsed_ms, doom_accelerated, timers, .. } => {
+            Self::Loatheb {
+                in_combat,
+                elapsed_ms,
+                doom_accelerated,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *elapsed_ms = 0;
                 *doom_accelerated = false;
                 timers.clear();
             }
-            Self::Thaddius { in_combat, phase, feugen_dead, stalagg_dead, revive_window_ms, timers, .. } => {
+            Self::Thaddius {
+                in_combat,
+                phase,
+                feugen_dead,
+                stalagg_dead,
+                revive_window_ms,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *phase = 1;
                 *feugen_dead = false;
@@ -939,27 +1016,53 @@ impl WotlkNaxxTocBossEncounterLikeCpp {
                 *revive_window_ms = 0;
                 timers.clear();
             }
-            Self::FourHorsemen { in_combat, horsemen_defeated, total_marks, berserked, timers, .. } => {
+            Self::FourHorsemen {
+                in_combat,
+                horsemen_defeated,
+                total_marks,
+                berserked,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *horsemen_defeated = 0;
                 *total_marks = 0;
                 *berserked = false;
                 timers.clear();
             }
-            Self::NorthrendBeasts { in_combat, stage, jormungars_killed, jormungar_enraged, timers, .. } => {
+            Self::NorthrendBeasts {
+                in_combat,
+                stage,
+                jormungars_killed,
+                jormungar_enraged,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *stage = 1;
                 *jormungars_killed = 0;
                 *jormungar_enraged = false;
                 timers.clear();
             }
-            Self::FactionChampions { in_combat, champions_defeated, heroism_used, timers, .. } => {
+            Self::FactionChampions {
+                in_combat,
+                champions_defeated,
+                heroism_used,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *champions_defeated = 0;
                 *heroism_used = false;
                 timers.clear();
             }
-            Self::TwinValkyr { in_combat, next_special_is_dark, next_special_is_pact, timers, .. } => {
+            Self::TwinValkyr {
+                in_combat,
+                next_special_is_dark,
+                next_special_is_pact,
+                timers,
+                ..
+            } => {
                 *in_combat = false;
                 *next_special_is_dark = false;
                 *next_special_is_pact = false;

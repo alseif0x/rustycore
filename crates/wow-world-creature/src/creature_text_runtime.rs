@@ -253,12 +253,11 @@ pub fn send_creature_chat_like_cpp(
         .runtime_like_cpp()
         .text_repeat_group_like_cpp(text_group)
         .to_vec();
-    let Some((entry, reset_repeats)) = catalogs.texts.select_entry_like_cpp(
-        speaker.entry,
-        text_group,
-        &already_said,
-        roll,
-    ) else {
+    let Some((entry, reset_repeats)) =
+        catalogs
+            .texts
+            .select_entry_like_cpp(speaker.entry, text_group, &already_said, roll)
+    else {
         return CreatureTextSendOutcomeLikeCpp::default();
     };
     let entry = entry.clone();

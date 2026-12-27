@@ -44,7 +44,9 @@ impl AuraRemovalCxLikeCpp<'_> {
         }
         self.spell_category_store
             .and_then(|store| store.get(category_id))
-            .is_some_and(|cat| cat.flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT_LIKE_CPP != 0)
+            .is_some_and(|cat| {
+                cat.flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT_LIKE_CPP != 0
+            })
     }
 
     fn resolve_event_cooldown_tuple_like_cpp(
@@ -65,9 +67,9 @@ impl AuraRemovalCxLikeCpp<'_> {
                 self.difficulty_store,
             )
             .unwrap_or_else(|_| {
-                spell_store
-                    .get(signed_id)
-                    .map_or((0, 0, 0), |info| (info.cooldown_ms, info.recovery_time_ms, 0))
+                spell_store.get(signed_id).map_or((0, 0, 0), |info| {
+                    (info.cooldown_ms, info.recovery_time_ms, 0)
+                })
             });
         let category_id = spell_store
             .category_id_at_difficulty(spell_id, difficulty_id, self.difficulty_store)
@@ -146,7 +148,9 @@ impl AuraRemovalCxLikeCpp<'_> {
                         category_recovery_ms,
                         true,
                         true,
-                        |other_id| self.resolve_event_cooldown_tuple_like_cpp(other_id, difficulty_id),
+                        |other_id| {
+                            self.resolve_event_cooldown_tuple_like_cpp(other_id, difficulty_id)
+                        },
                     )
                 })
                 .unwrap_or_default();
@@ -174,7 +178,9 @@ impl AuraRemovalCxLikeCpp<'_> {
                         category_recovery_ms,
                         true,
                         false,
-                        |other_id| self.resolve_event_cooldown_tuple_like_cpp(other_id, difficulty_id),
+                        |other_id| {
+                            self.resolve_event_cooldown_tuple_like_cpp(other_id, difficulty_id)
+                        },
                     )
                 });
         }

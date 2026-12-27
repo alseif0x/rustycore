@@ -93,7 +93,9 @@ fn spawn_test_player(
         let u = player.unit_mut();
         u.world_mut().object_mut().create(guid);
         u.world_mut().set_name(format!("Tester{low}"));
-        u.world_mut().set_map(u32::from(MAP_ID), INSTANCE_ID).unwrap();
+        u.world_mut()
+            .set_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap();
         u.world_mut().relocate(pos);
         u.set_race(1);
         u.set_class(1);
@@ -104,14 +106,18 @@ fn spawn_test_player(
         u.set_death_state(DeathState::Alive);
         u.world_mut().object_mut().add_to_world();
         if let Some(phase_id) = phase {
-            u.world_mut()
-                .phase_shift_mut()
-                .add_phase_like_cpp(phase_id, wow_constants::phasing::PhaseFlags::empty(), 1);
+            u.world_mut().phase_shift_mut().add_phase_like_cpp(
+                phase_id,
+                wow_constants::phasing::PhaseFlags::empty(),
+                1,
+            );
         }
     }
     let handle = {
         let mut guard = manager.lock().unwrap();
-        let h = guard.install_detached_player_like_cpp(Box::new(player)).unwrap();
+        let h = guard
+            .install_detached_player_like_cpp(Box::new(player))
+            .unwrap();
         guard
             .attach_player_like_cpp(h, MapKey::new(u32::from(MAP_ID), INSTANCE_ID), pos)
             .unwrap();
@@ -228,10 +234,8 @@ fn add_go_to_map(manager: &wow_world_core::session::SharedCanonicalMapManager, g
 }
 
 fn build_catalogs_with_goober_spell() -> CreatureTextCatalogsLikeCpp {
-    let mut base = wow_world_test_support::spell_catalog::canonical_spell_store([(
-        GOOBER_BUFF_SPELL_ID,
-        0u8,
-    )]);
+    let mut base =
+        wow_world_test_support::spell_catalog::canonical_spell_store([(GOOBER_BUFF_SPELL_ID, 0u8)]);
     base.insert(
         GOOBER_BUFF_SPELL_ID as i32,
         SpellInfo {
@@ -270,9 +274,12 @@ fn build_catalogs_with_goober_spell() -> CreatureTextCatalogsLikeCpp {
 
 #[test]
 fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishing_hole_charges_and_despawn_delay()
-{
+ {
     let manager = shared_map_manager();
-    manager.lock().unwrap().create_world_map(u32::from(MAP_ID), INSTANCE_ID);
+    manager
+        .lock()
+        .unwrap()
+        .create_world_map(u32::from(MAP_ID), INSTANCE_ID);
     let registry = PlayerRegistry::new();
     let origin = Position::new(100.0, 100.0, 10.0, 0.0);
     let mut viewer = spawn_test_player(&manager, &registry, 101, origin, None);
@@ -319,7 +326,11 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(door_guid)
             .unwrap();
-        assert_eq!(go.data().state, GoState::Active as i8, "door must stay open before auto-close");
+        assert_eq!(
+            go.data().state,
+            GoState::Active as i8,
+            "door must stay open before auto-close"
+        );
         assert_eq!(go.loot_state(), LootState::Activated);
     }
 
@@ -341,7 +352,11 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(door_guid)
             .unwrap();
-        assert_eq!(go.data().state, GoState::Ready as i8, "door must auto-close back to Ready");
+        assert_eq!(
+            go.data().state,
+            GoState::Ready as i8,
+            "door must auto-close back to Ready"
+        );
         assert_eq!(go.data().flags & GO_FLAG_IN_USE, 0);
         assert_eq!(go.loot_state(), LootState::JustDeactivated);
     }
@@ -421,7 +436,11 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(nc_chest_guid)
             .unwrap();
-        assert_eq!(go.loot_state(), LootState::NotReady, "chest must stay NotReady before restock");
+        assert_eq!(
+            go.loot_state(),
+            LootState::NotReady,
+            "chest must stay NotReady before restock"
+        );
     }
     let _ = tick_live_gameobjects_on_maps_at_clock_like_cpp(
         &catalogs,
@@ -441,7 +460,11 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map_mut()
             .get_typed_game_object_mut(nc_chest_guid)
             .unwrap();
-        assert_eq!(go.loot_state(), LootState::Ready, "chest must restock to Ready at deadline");
+        assert_eq!(
+            go.loot_state(),
+            LootState::Ready,
+            "chest must restock to Ready at deadline"
+        );
         assert_eq!(go.restock_time(), 0);
         // Simulate partial loot (`GO_ACTIVATED` + `m_restockTime` armed).
         go.set_loot_state(LootState::Activated, Some(viewer.guid));
@@ -465,7 +488,11 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(nc_chest_guid)
             .unwrap();
-        assert_eq!(go.loot_state(), LootState::Ready, "partially looted non-consumable chest must restock");
+        assert_eq!(
+            go.loot_state(),
+            LootState::Ready,
+            "partially looted non-consumable chest must restock"
+        );
         assert_eq!(go.restock_time(), 0);
     }
 
@@ -519,7 +546,10 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(c_chest_guid)
             .unwrap();
-        assert!(!go.world().object().is_in_world(), "despawned compat GO must be hidden");
+        assert!(
+            !go.world().object().is_in_world(),
+            "despawned compat GO must be hidden"
+        );
         assert_eq!(go.respawn_time(), BASE_UNIX + 160);
     }
     // Tick at respawn deadline: compat GO transitions NotReady->Ready and respawns back in-world!
@@ -541,7 +571,10 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
             .map()
             .get_typed_game_object(c_chest_guid)
             .unwrap();
-        assert!(go.world().object().is_in_world(), "compat GO must respawn at respawn_time");
+        assert!(
+            go.world().object().is_in_world(),
+            "compat GO must respawn at respawn_time"
+        );
         assert_eq!(go.respawn_time(), 0);
         assert_eq!(go.loot_state(), LootState::Ready);
     }
@@ -601,7 +634,10 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
     );
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(MAP_ID), INSTANCE_ID).unwrap().map();
+        let map = guard
+            .find_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map();
         let g = map.get_typed_game_object(goober_guid).unwrap();
         assert_eq!(g.data().flags & GO_FLAG_IN_USE, 0);
         assert_eq!(g.loot_state(), LootState::JustDeactivated);
@@ -621,7 +657,10 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
     );
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(MAP_ID), INSTANCE_ID).unwrap().map();
+        let map = guard
+            .find_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map();
         let g = map.get_typed_game_object(goober_guid).unwrap();
         assert_eq!(g.data().state, GoState::Ready as i8);
         assert_eq!(g.loot_state(), LootState::Ready);
@@ -709,9 +748,15 @@ fn canonical_non_trap_gameobject_world_lifecycle_covers_door_chest_goober_fishin
     );
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(MAP_ID), INSTANCE_ID).unwrap().map();
+        let map = guard
+            .find_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map();
         let h = map.get_typed_game_object(hole_guid).unwrap();
-        assert!(h.world().object().is_in_world(), "fishing hole must respawn");
+        assert!(
+            h.world().object().is_in_world(),
+            "fishing hole must respawn"
+        );
         assert!(
             (2..=5).contains(&h.fishing_hole_max_opens_like_cpp()),
             "fishing hole respawn must re-roll MaxOpens in [minRestock, maxRestock]"
@@ -792,15 +837,8 @@ fn spawn_corpse_on_map(
     pos: Position,
 ) -> (ObjectGuid, ObjectGuid) {
     let owner_guid = ObjectGuid::create_player(1, owner_low as i64);
-    let corpse_guid = ObjectGuid::create_world_object(
-        HighGuid::Corpse,
-        0,
-        1,
-        MAP_ID,
-        0,
-        0,
-        corpse_low as i64,
-    );
+    let corpse_guid =
+        ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, MAP_ID, 0, 0, corpse_low as i64);
     let mut corpse = Corpse::new_at(corpse_type, ghost_time);
     corpse.world_mut().object_mut().create(corpse_guid);
     corpse
@@ -823,17 +861,23 @@ fn spawn_corpse_on_map(
 
 #[tokio::test]
 async fn periodic_remove_old_corpses_converts_expired_corpses_to_bones_deletes_db_and_removes_old_bones()
-{
+ {
     // 1. Verify 20-minute WUPDATE_CORPSES cadence helper.
     let mut sched = CorpseDecayScheduleLikeCpp::init_for_now_like_cpp(BASE_UNIX);
-    assert!(!sched.is_due_and_advance_like_cpp(BASE_UNIX + CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP - 1));
+    assert!(
+        !sched.is_due_and_advance_like_cpp(BASE_UNIX + CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP - 1)
+    );
     assert!(sched.is_due_and_advance_like_cpp(BASE_UNIX + CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP));
-    assert!(!sched.is_due_and_advance_like_cpp(
-        BASE_UNIX + 2 * CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP - 1
-    ));
+    assert!(
+        !sched
+            .is_due_and_advance_like_cpp(BASE_UNIX + 2 * CORPSE_UPDATE_INTERVAL_SECS_LIKE_CPP - 1)
+    );
 
     let manager = shared_map_manager();
-    manager.lock().unwrap().create_world_map(u32::from(MAP_ID), INSTANCE_ID);
+    manager
+        .lock()
+        .unwrap()
+        .create_world_map(u32::from(MAP_ID), INSTANCE_ID);
     let registry = PlayerRegistry::new();
     let pos = Position::new(200.0, 200.0, 10.0, 0.0);
     let _viewer = spawn_test_player(&manager, &registry, 201, pos, None);
@@ -899,7 +943,10 @@ async fn periodic_remove_old_corpses_converts_expired_corpses_to_bones_deletes_d
 
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(MAP_ID), INSTANCE_ID).unwrap().map();
+        let map = guard
+            .find_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map();
         // Old corpse replaced with CorpseType::Bones carrying CORPSE_FLAG_BONES_LIKE_CPP.
         assert_eq!(map.corpse_guid_by_player_like_cpp(old_owner), None);
         let converted = map
@@ -955,7 +1002,10 @@ async fn periodic_remove_old_corpses_converts_expired_corpses_to_bones_deletes_d
     assert_eq!(summary_no_bones.db_deletes_committed, 1);
     {
         let guard = manager.lock().unwrap();
-        let map = guard.find_map(u32::from(MAP_ID), INSTANCE_ID).unwrap().map();
+        let map = guard
+            .find_map(u32::from(MAP_ID), INSTANCE_ID)
+            .unwrap()
+            .map();
         assert!(map.get_typed_corpse(no_bones_corpse_guid).is_none());
         assert_eq!(map.corpse_guid_by_player_like_cpp(no_bones_owner), None);
     }

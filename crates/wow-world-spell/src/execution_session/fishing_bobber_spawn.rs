@@ -33,7 +33,8 @@ pub fn compute_fishing_bobber_duration_ms_like_cpp(spell_duration_ms: i32, roll_
         _ => 13,
     };
     let adjusted = base.saturating_sub(last_sec * 1_000) + FISHING_BOBBER_READY_TIME_MS_LIKE_CPP;
-    base.min(adjusted).max(FISHING_BOBBER_READY_TIME_MS_LIKE_CPP)
+    base.min(adjusted)
+        .max(FISHING_BOBBER_READY_TIME_MS_LIKE_CPP)
 }
 
 /// Configure a freshly spawned canonical `GAMEOBJECT_TYPE_FISHING_NODE` on `map`
@@ -75,11 +76,7 @@ fn send_channel_objects_values_update_like_cpp<H: SpellExecutionHostLikeCpp>(
     data.unit_data_mask[0] |= (1 << 0) | (1 << 4);
     data.channel_objects = channel_objects;
     let map_id = host.core().player_map_id_like_cpp();
-    host.send_packet(&UpdateObject::unit_values_update(
-        caster_guid,
-        map_id,
-        data,
-    ));
+    host.send_packet(&UpdateObject::unit_values_update(caster_guid, map_id, data));
 }
 
 /// Bind `bobber_guid` into `ChannelObjects[0]` on the active channel state and
