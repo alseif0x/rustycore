@@ -766,13 +766,14 @@ async fn p2_145_handle_player_choice_response_grants_all_rewards_and_enforces_an
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::LogXpGain as u16)
     );
-
-    let inst_pkts = drain_opcodes(&inst_rx);
+    // C++ `Opcodes.cpp:2161`: `SMSG_TITLE_EARNED` is `CONNECTION_TYPE_REALM`.
     assert!(
-        inst_pkts
+        realm_pkts
             .iter()
             .any(|(op, _)| *op == ServerOpcodes::TitleEarned as u16)
     );
+
+    let inst_pkts = drain_opcodes(&inst_rx);
     assert!(
         inst_pkts
             .iter()
