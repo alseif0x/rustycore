@@ -175,7 +175,8 @@ pub fn represented_gameobject_dynamic_flags_for_player_like_cpp(
     fixture_fallback: bool,
 ) -> u32 {
     let mut dyn_flags = 0_u32;
-    let path_progress = (state.dynamic_flags >> 16) & 0xFFFF;
+    let path_progress =
+        viewer_gameobject_path_progress_like_cpp(state.go_type, state.dynamic_flags);
     let activate_to_quest = represented_gameobject_activate_to_quest_like_cpp(
         owner,
         catalogs,
@@ -224,6 +225,12 @@ pub fn represented_gameobject_dynamic_flags_for_player_like_cpp(
                     wow_entities::GO_DYNFLAG_LO_SPARKLE | wow_entities::GO_DYNFLAG_LO_HIGHLIGHT;
             }
         }
+        Some(v)
+            if v == wow_entities::GAMEOBJECT_TYPE_TRANSPORT
+                || v == u32::from(wow_entities::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT) =>
+        {
+            dyn_flags = state.dynamic_flags & 0xFFFF;
+        }
         Some(wow_entities::GAMEOBJECT_TYPE_GATHERING_NODE) => {
             if activate_to_quest {
                 dyn_flags |= wow_entities::GO_DYNFLAG_LO_ACTIVATE
@@ -255,6 +262,62 @@ pub fn represented_gameobject_dynamic_flags_for_player_like_cpp(
     }
 
     (path_progress << 16) | dyn_flags
+}
+
+/// C++ `ViewerDependentValue<UF::ObjectData::DynamicFlagsTag>::GetValue`
+/// (`ViewerDependentValues.h:90,117-123`): `pathProgress` defaults to `0xFFFF`
+/// for all non-transport GameObjects; only `TRANSPORT` and `MAP_OBJ_TRANSPORT`
+/// preserve the upper 16 bits from `objectData->DynamicFlags`.
+fn viewer_gameobject_path_progress_like_cpp(
+    go_type: Option<u8>,
+    canonical_dynamic_flags: u32,
+) -> u32 {
+    match go_type.map(u32::from) {
+        Some(v)
+            if v == wow_entities::GAMEOBJECT_TYPE_TRANSPORT
+                || v == u32::from(wow_entities::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT) =>
+        {
+            (canonical_dynamic_flags >> 16) & 0xFFFF
+        }
+        _ => 0xFFFF,
+    }
+}
+
+#[cfg(test)]
+mod path_progress_tests {
+    use super::viewer_gameobject_path_progress_like_cpp;
+
+    #[test]
+    fn viewer_path_progress_defaults_to_ffff_except_transports_like_cpp() {
+        assert_eq!(
+            viewer_gameobject_path_progress_like_cpp(
+                Some(wow_entities::GAMEOBJECT_TYPE_CHEST as u8),
+                0
+            ),
+            0xFFFF
+        );
+        assert_eq!(
+            viewer_gameobject_path_progress_like_cpp(
+                Some(wow_entities::GAMEOBJECT_TYPE_GOOBER as u8),
+                0x1234_0004
+            ),
+            0xFFFF
+        );
+        assert_eq!(
+            viewer_gameobject_path_progress_like_cpp(
+                Some(wow_entities::GAMEOBJECT_TYPE_TRANSPORT as u8),
+                0x1234_0040
+            ),
+            0x1234
+        );
+        assert_eq!(
+            viewer_gameobject_path_progress_like_cpp(
+                Some(wow_entities::GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT),
+                0x5678_0040
+            ),
+            0x5678
+        );
+    }
 }
 
 impl QuestObjectiveProgressCx<'_, '_> {
