@@ -662,7 +662,7 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
         else {
             return false;
         };
-        let Some((aura_state, unit_flags2)) =
+        let Some((aura_state, unit_flags2, guild_guid)) =
             host.core().canonical_player_snapshot_like_cpp(|player| {
                 (
                     player
@@ -671,6 +671,7 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
                         .auras
                         .build_aura_state_update_for_target(guid),
                     player.unit().data().flags2,
+                    player.unit().guild_guid_like_cpp(),
                 )
             })
         else {
@@ -678,6 +679,7 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
         };
         player_pkt.set_player_aura_state_like_cpp(aura_state);
         player_pkt.set_player_unit_flags2_like_cpp(unit_flags2);
+        player_pkt.set_player_guild_guid_like_cpp(guild_guid);
         player_pkt.set_player_flags_like_cpp(player_flags, player_flags_ex);
         player_pkt.set_player_current_power0_like_cpp(current_power0);
         player_pkt.set_player_xp_like_cpp(player_xp.min(i32::MAX as u32) as i32);
@@ -900,11 +902,90 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
     //     zero and corrupt unrelated client-visible stats.
     host.send_login_stat_update_with_represented_item_bonuses_like_cpp();
 
+    // 33. C++ `CharacterHandler.cpp:1188-1198` -> `Guild::SendLoginInfo` (`Guild.cpp:2268-2308`):
+    //     mark guild presence online and deliver MOTD, ranks, presence, and daily reset on REALM.
+    send_guild_login_info_like_cpp(host, guid, level, zone_id as u32);
+
     info!(
         "Login sequence complete for {:?} (38 packets including broadcasts)",
         guid
     );
     true
+}
+
+fn send_guild_login_info_like_cpp<H: CharacterLoginHostLikeCpp>(
+    host: &H,
+    guid: ObjectGuid,
+    level: u8,
+    area_id: u32,
+) {
+    use wow_packet::ServerPacket;
+    use wow_packet::packets::guild::{
+        GuildEventMotd, GuildEventPresenceChange, GuildMemberDailyReset, GuildRankData, GuildRanks,
+    };
+    use wow_social::guild::GUILD_BANK_MAX_TABS;
+    use wow_world_core::session::directory::send_realm_packet_to_guids_from_core_like_cpp;
+
+    let core = host.core();
+    let Some(reg) = core.directory.guild_registry.as_ref() else {
+        return;
+    };
+    let now_unix = wow_core::GameTime::now().as_secs();
+    let Some((guild_id, member_name, online_recipients)) =
+        reg.update_member_presence(guid, true, level, area_id, now_unix)
+    else {
+        return;
+    };
+    let Some(guild) = reg.get_by_id(guild_id) else {
+        return;
+    };
+    let motd_text = guild.motd.clone();
+    let ranks: Vec<GuildRankData> = guild
+        .ranks
+        .iter()
+        .map(|r| {
+            let mut tab_flags = [0u32; GUILD_BANK_MAX_TABS];
+            let mut tab_withdraw_item_limit = [0u32; GUILD_BANK_MAX_TABS];
+            for i in 0..GUILD_BANK_MAX_TABS {
+                tab_flags[i] = i32::from(r.tab_rights[i].flags) as u32;
+                tab_withdraw_item_limit[i] = r.tab_rights[i].withdraw_item_limit;
+            }
+            GuildRankData {
+                rank_id: r.rank_id,
+                rank_order: i32::from(r.rank_order),
+                flags: r.rights,
+                withdraw_gold_limit: r.bank_money_per_day,
+                tab_flags,
+                tab_withdraw_item_limit,
+                rank_name: r.name.clone(),
+            }
+        })
+        .collect();
+    drop(guild);
+
+    core.send_packet_realm(&GuildEventMotd { motd_text });
+    core.send_packet_realm(&GuildRanks { ranks });
+
+    let presence = GuildEventPresenceChange {
+        guid,
+        virtual_realm_address: core.virtual_realm_address(),
+        name: member_name,
+        logged_on: true,
+        mobile: false,
+    };
+    let other_recipients: Vec<ObjectGuid> = online_recipients
+        .into_iter()
+        .filter(|g| *g != guid)
+        .collect();
+    if !other_recipients.is_empty() {
+        let _ = send_realm_packet_to_guids_from_core_like_cpp(
+            core,
+            &other_recipients,
+            &presence.to_bytes(),
+        );
+    }
+    core.send_packet_realm(&presence);
+    core.send_packet_realm(&GuildMemberDailyReset);
 }
 
 async fn load_corpse_location_for_login<H: CharacterLoginHostLikeCpp>(

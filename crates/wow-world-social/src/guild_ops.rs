@@ -10,7 +10,7 @@
 //! response/broadcast on `CONNECTION_TYPE_REALM` (`Opcodes.cpp`).
 
 use tracing::warn;
-use wow_core::{GameTime, ObjectGuid};
+use wow_core::{GameTime, ObjectGuid, pack_local_wow_time_from_unix_seconds_like_cpp};
 use wow_packet::packets::guild::{
     GuildAssignMemberRank, GuildDemoteMember, GuildEventDisbanded, GuildEventLogEntryWire,
     GuildEventLogQueryResults, GuildEventMotd, GuildEventNewLeader, GuildEventPlayerJoined,
@@ -87,10 +87,17 @@ impl GuildHandlerCxLikeCpp<'_> {
     }
 
     pub(crate) fn set_canonical_player_guild_id(&mut self, guild_id: u64) {
-        let _ = self
-            .hub
-            .core
-            .with_owned_player_mut_like_cpp(|player| player.set_guild_id_like_cpp(guild_id));
+        let realm_id = self.hub.shared().core.realm_id();
+        let update = self.hub.core.with_owned_player_mut_like_cpp(|player| {
+            crate::guild::apply_player_in_guild_with_realm_like_cpp(player, realm_id, guild_id);
+            player.values_update(false)
+        });
+        if let Some(update) = update {
+            self.hub
+                .shared()
+                .core
+                .send_player_values_update_like_cpp(&update);
+        }
     }
 
     /// `CMSG_QUERY_GUILD_INFO` (`GuildHandler.cpp:HandleGuildQueryOpcode`, `STATUS_AUTHED`).
@@ -192,7 +199,10 @@ impl GuildHandlerCxLikeCpp<'_> {
             .collect();
         core.send_packet_realm(&GuildRoster {
             num_accounts: guild.unique_account_count() as i32,
-            create_date: guild.created_date as u32,
+            create_date: pack_local_wow_time_from_unix_seconds_like_cpp(
+                guild.created_date as i64,
+                0,
+            ),
             guild_flags: 0,
             welcome_text: guild.motd.clone(),
             info_text: guild.info_text.clone(),

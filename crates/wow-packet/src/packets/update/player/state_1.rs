@@ -791,6 +791,8 @@ pub struct PlayerCreateData {
     pub guid: ObjectGuid,
     /// UnitData::Summon, C++ `Unit::GetMinionGUID`.
     pub summon: ObjectGuid,
+    /// UnitData::GuildGUID, C++ `Player::SetInGuild` (`Player.cpp:7220`).
+    pub guild_guid: ObjectGuid,
     /// PlayerData::WowAccount.
     pub wow_account: ObjectGuid,
     /// PlayerData::BnetAccount.

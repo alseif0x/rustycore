@@ -108,6 +108,45 @@ pub struct BroadcastTextEntry {
     pub emote_delay: [u16; MAX_BROADCAST_TEXT_EMOTES],
 }
 
+impl BroadcastTextEntry {
+    /// C++ `DB2Storage<BroadcastTextEntry>::WriteRecord` (`DB2Store.cpp:41-86`,
+    /// `BroadcastTextMeta`, `DB2Metadata.h:1355-1374`): `IndexField = 2`
+    /// (`HasIndexFieldInData() == true`), 12 wire fields in exact C++ order.
+    #[must_use]
+    pub fn write_db2_record_like_cpp(&self, localized: Option<(&str, &str)>) -> Vec<u8> {
+        let text = localized
+            .map(|(t, _)| t)
+            .filter(|t| !t.is_empty())
+            .unwrap_or(&self.text);
+        let text1 = localized
+            .map(|(_, t1)| t1)
+            .filter(|t| !t.is_empty())
+            .unwrap_or(&self.text1);
+        let mut out = Vec::with_capacity(text.len() + text1.len() + 2 + 43);
+        out.extend_from_slice(text.as_bytes());
+        out.push(0);
+        out.extend_from_slice(text1.as_bytes());
+        out.push(0);
+        out.extend_from_slice(&self.id.to_le_bytes());
+        out.extend_from_slice(&self.language_id.to_le_bytes());
+        out.extend_from_slice(&self.condition_id.to_le_bytes());
+        out.extend_from_slice(&self.emotes_id.to_le_bytes());
+        out.push(self.flags);
+        out.extend_from_slice(&self.chat_bubble_duration_ms.to_le_bytes());
+        out.extend_from_slice(&self.voice_over_priority_id.to_le_bytes());
+        for sound in self.sound_kit_id {
+            out.extend_from_slice(&sound.to_le_bytes());
+        }
+        for emote in self.emote_id {
+            out.extend_from_slice(&emote.to_le_bytes());
+        }
+        for delay in self.emote_delay {
+            out.extend_from_slice(&delay.to_le_bytes());
+        }
+        out
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CfgCategoriesEntry {
     pub id: u32,

@@ -15,6 +15,7 @@ use wow_packet::packets::misc::{DbQueryBulk, HotfixRequest};
 use crate::test_host_support::LifecycleTestHost;
 
 const TACT_KEY_TABLE_HASH_LIKE_CPP: u32 = 0xDF2F_53CF;
+const BROADCAST_TEXT_TABLE_HASH_LIKE_CPP: u32 = 0x0218_26BB;
 
 #[tokio::test]
 async fn hotfix_request_local_db2_blob_is_not_sent_as_typed_cpp_storage() {
@@ -159,4 +160,71 @@ async fn tact_key_db_query_bulk_hit_returns_typed_valid_write_record_like_cpp() 
     assert_eq!(pkt.read_uint32().unwrap(), wow_data::TACTKEY_SIZE as u32);
     let data = pkt.read_bytes(wow_data::TACTKEY_SIZE).unwrap();
     assert_eq!(data, key);
+}
+
+#[tokio::test]
+async fn broadcast_text_db_query_bulk_hit_and_miss_match_cpp_write_record() {
+    use std::sync::Arc;
+    use wow_data::{BroadcastTextEntry, BroadcastTextLocaleStoreLikeCpp, BroadcastTextStore};
+
+    let (mut host, instance_rx, realm_rx) = LifecycleTestHost::new_with_realm_send();
+    let entry = BroadcastTextEntry {
+        id: 30361,
+        text: "Greetings, $c.".into(),
+        text1: "Greetings, female $c.".into(),
+        language_id: 7,
+        condition_id: 0,
+        emotes_id: 1,
+        flags: 2,
+        chat_bubble_duration_ms: 4500,
+        voice_over_priority_id: -1,
+        sound_kit_id: [11, 22],
+        emote_id: [1, 2, 3],
+        emote_delay: [100, 200, 300],
+    };
+    host.catalogs.broadcast_text_store =
+        Some(Arc::new(BroadcastTextStore::from_entries([entry.clone()])));
+    let mut locales = BroadcastTextLocaleStoreLikeCpp::new();
+    locales.insert_entry_like_cpp(30361, "esES", "Saludos, $c.".into(), String::new());
+    host.catalogs.broadcast_text_locale_store = Some(Arc::new(locales));
+    host.core.locale = "esES".into();
+
+    let hotfixes = HotfixBlobCache::new();
+    let tact_keys = TactKeyStore::from_entries([]);
+    host.data_service_cx(&hotfixes, &tact_keys)
+        .handle_db_query_bulk(DbQueryBulk {
+            table_hash: BROADCAST_TEXT_TABLE_HASH_LIKE_CPP,
+            queries: vec![30361, 999_999],
+        })
+        .await;
+
+    let hit_bytes = realm_rx.try_recv().expect("broadcast text hit reply");
+    assert!(instance_rx.try_recv().is_err());
+    assert_eq!(
+        u16::from_le_bytes([hit_bytes[0], hit_bytes[1]]),
+        ServerOpcodes::DbReply as u16
+    );
+    let mut pkt = WorldPacket::from_bytes(&hit_bytes[2..]);
+    assert_eq!(
+        pkt.read_uint32().unwrap(),
+        BROADCAST_TEXT_TABLE_HASH_LIKE_CPP
+    );
+    assert_eq!(pkt.read_int32().unwrap(), 30361);
+    let _timestamp = pkt.read_int32().unwrap();
+    assert_eq!(pkt.read_bits(3).unwrap(), 1);
+    let expected = entry.write_db2_record_like_cpp(Some(("Saludos, $c.", "")));
+    let payload_len = pkt.read_uint32().unwrap() as usize;
+    assert_eq!(payload_len, expected.len());
+    assert_eq!(pkt.read_bytes(payload_len).unwrap(), expected);
+
+    let miss_bytes = realm_rx.try_recv().expect("broadcast text miss reply");
+    let mut miss_pkt = WorldPacket::from_bytes(&miss_bytes[2..]);
+    assert_eq!(
+        miss_pkt.read_uint32().unwrap(),
+        BROADCAST_TEXT_TABLE_HASH_LIKE_CPP
+    );
+    assert_eq!(miss_pkt.read_int32().unwrap(), 999_999);
+    let _timestamp = miss_pkt.read_int32().unwrap();
+    assert_eq!(miss_pkt.read_bits(3).unwrap(), 3);
+    assert_eq!(miss_pkt.read_uint32().unwrap(), 0);
 }

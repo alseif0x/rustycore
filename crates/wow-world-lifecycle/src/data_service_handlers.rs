@@ -26,6 +26,9 @@ use wow_packet::packets::misc::{
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
 const TACT_KEY_TABLE_HASH_LIKE_CPP: u32 = 0xDF2F_53CF;
+/// C++ `BroadcastText.db2` table hash (`DB2Stores.cpp`, `CMSG_DB_QUERY_BULK`
+/// for `BroadcastText` gossip/dialogue lookup, e.g. Stable Master `Erma` `30361`).
+const BROADCAST_TEXT_TABLE_HASH_LIKE_CPP: u32 = 0x0218_26BB;
 
 /// Borrowed inputs of one hotfix/DB2 handler invocation.
 pub struct DataServiceHandlerCxLikeCpp<'a> {
@@ -152,6 +155,31 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
                 }
                 debug!(
                     "DbQueryBulk: NOT_FOUND TactKey.db2 record={} -> Invalid(3), client may use local DB2 cache",
+                    record_id
+                );
+            } else if query.table_hash == BROADCAST_TEXT_TABLE_HASH_LIKE_CPP {
+                let broadcast_payload = (*record_id).try_into().ok().and_then(|id| {
+                    let shared = self.hub.shared();
+                    let entry = shared.catalogs.broadcast_text_store.as_ref()?.get(id)?;
+                    let localized = shared
+                        .catalogs
+                        .broadcast_text_locale_store
+                        .as_ref()
+                        .and_then(|locales| locales.get_like_cpp(id, &shared.core.locale));
+                    Some(entry.write_db2_record_like_cpp(localized))
+                });
+                if let Some(payload) = broadcast_payload {
+                    debug!(
+                        "DbQueryBulk: BroadcastText.db2 record={} -> Valid(1), {}-byte typed WriteRecord payload",
+                        record_id,
+                        payload.len()
+                    );
+                    self.publication_like_cpp()
+                        .send_packet_realm(&DBReply::found(query.table_hash, *record_id, payload));
+                    continue;
+                }
+                debug!(
+                    "DbQueryBulk: NOT_FOUND BroadcastText.db2 record={} -> Invalid(3), client may use local DB2 cache",
                     record_id
                 );
             } else {

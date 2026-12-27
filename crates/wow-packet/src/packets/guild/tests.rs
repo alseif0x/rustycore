@@ -203,5 +203,45 @@ fn guild_server_packets_encode_exact_cpp_wire_layouts() {
         reader.read_uint16().unwrap(),
         ServerOpcodes::GuildRoster as u16
     );
-    assert!(bytes.len() > 60);
+    assert_eq!(reader.read_int32().unwrap(), 1);
+    assert_eq!(reader.read_uint32().unwrap(), 0x0102_0304);
+    assert_eq!(reader.read_int32().unwrap(), 0);
+    assert_eq!(reader.read_uint32().unwrap(), 1);
+    let welcome_len = reader.read_bits(11).unwrap() as usize;
+    let info_len = reader.read_bits(11).unwrap() as usize;
+
+    assert_eq!(reader.read_packed_guid().unwrap(), player_guid);
+    assert_eq!(reader.read_int32().unwrap(), 0);
+    assert_eq!(reader.read_int32().unwrap(), 12);
+    assert_eq!(reader.read_int32().unwrap(), 0);
+    assert_eq!(reader.read_int32().unwrap(), 0);
+    let _last_save = reader.read_float().unwrap();
+    for _ in 0..2 {
+        let _ = (
+            reader.read_int32().unwrap(),
+            reader.read_int32().unwrap(),
+            reader.read_int32().unwrap(),
+        );
+    }
+    assert_eq!(reader.read_uint32().unwrap(), 0);
+    assert_eq!(reader.read_uint8().unwrap(), 0);
+    assert_eq!(reader.read_uint8().unwrap(), 80);
+    assert_eq!(reader.read_uint8().unwrap(), 2);
+    assert_eq!(reader.read_uint8().unwrap(), 0);
+    assert_eq!(reader.read_uint64().unwrap(), 0);
+    assert_eq!(reader.read_uint8().unwrap(), 1);
+    let name_len = reader.read_bits(6).unwrap() as usize;
+    let note_len = reader.read_bits(8).unwrap() as usize;
+    let officer_note_len = reader.read_bits(8).unwrap() as usize;
+    assert!(!reader.read_bit().unwrap());
+    assert!(!reader.read_bit().unwrap());
+
+    // WotLK Classic 3.4.3.54261 reads member strings directly after the bit block
+    // without a retail 12-byte DungeonScoreSummary.
+    assert_eq!(reader.read_string(name_len).unwrap(), "Arthas");
+    assert_eq!(reader.read_string(note_len).unwrap(), "GM");
+    assert_eq!(reader.read_string(officer_note_len).unwrap(), "Lead");
+    assert_eq!(reader.read_string(welcome_len).unwrap(), "Hello!");
+    assert_eq!(reader.read_string(info_len).unwrap(), "Info");
+    assert_eq!(reader.remaining(), 0);
 }

@@ -525,6 +525,17 @@ impl Unit {
             |data| &mut data.battle_pet_companion_name_timestamp,
         );
     }
+    /// C++ `UF::UnitData::GuildGUID` (`UpdateFields.h:307`, block 96, bit 107).
+    pub const fn guild_guid_like_cpp(&self) -> ObjectGuid {
+        self.data.guild_guid
+    }
+    /// Set `UF::UnitData::GuildGUID` (`Player::SetInGuild`, `Player.cpp:7216-7228`).
+    pub fn set_guild_guid_like_cpp(&mut self, guild_guid: ObjectGuid) {
+        if self.data.guild_guid != guild_guid {
+            self.data.guild_guid = guild_guid;
+            self.mark_unit_data_nested(UNIT_DATA_GUILD_GUID_PARENT_BIT, UNIT_DATA_GUILD_GUID_BIT);
+        }
+    }
     pub fn set_summoned_by_like_cpp(&mut self, guid: ObjectGuid) {
         self.data.summoned_by = guid;
     }

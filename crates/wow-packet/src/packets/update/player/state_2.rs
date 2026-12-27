@@ -364,7 +364,7 @@ impl PlayerCreateData {
         buf.write_int32(0); // LooksLikeCreatureID
         buf.write_int32(0); // LookAtControllerID
         buf.write_int32(0); // PerksVendorItemID
-        write_empty_guid(buf); // GuildGUID
+        buf.write_packed_guid(&self.guild_guid); // GuildGUID
 
         // Dynamic array sizes: PassiveSpells, WorldEffects, ChannelObjects
         buf.write_int32(0);

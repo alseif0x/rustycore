@@ -55,6 +55,20 @@ db2_store!(AdventureJournalStore, AdventureJournalEntry);
 db2_store!(AdventureMapPoiStore, AdventureMapPoiEntry);
 db2_store!(BannedAddonsStore, BannedAddonsEntry);
 db2_store!(BroadcastTextStore, BroadcastTextEntry);
+
+impl BroadcastTextStore {
+    pub fn apply_hotfix_entries_like_cpp(
+        &mut self,
+        entries: impl IntoIterator<Item = BroadcastTextEntry>,
+    ) -> usize {
+        let mut count = 0;
+        for entry in entries {
+            self.entries.insert(entry.id, entry);
+            count += 1;
+        }
+        count
+    }
+}
 db2_store!(CfgCategoriesStore, CfgCategoriesEntry);
 db2_store!(CfgRegionsStore, CfgRegionsEntry);
 db2_store!(ChatChannelsStore, ChatChannelsEntry);

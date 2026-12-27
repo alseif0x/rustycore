@@ -211,6 +211,8 @@ impl CanonicalCreatureRuntimeLikeCpp {
         world_db: &wow_database::WorldDatabase,
         data_dir: &str,
         locale: &str,
+        broadcast_text_store: Arc<wow_data::BroadcastTextStore>,
+        broadcast_text_locale_store: Arc<wow_data::BroadcastTextLocaleStoreLikeCpp>,
         emotes: &wow_data::EmotesStore,
         say: f32,
         yell: f32,
@@ -245,14 +247,8 @@ impl CanonicalCreatureRuntimeLikeCpp {
         server_expansion: u8,
         boss_hook_config: wow_world::session::BossEncounterPostLifecycleConfigLikeCpp,
     ) -> Arc<wow_world::session::CreatureTextCatalogsLikeCpp> {
-        let bct = wow_data::BroadcastTextStore::load(data_dir, locale)
-            .ok()
-            .map(Arc::new);
-        let bct_locales = Arc::new(
-            wow_data::BroadcastTextLocaleStoreLikeCpp::load_from_data_dir_like_cpp(
-                data_dir, locale,
-            ),
-        );
+        let bct = Some(broadcast_text_store);
+        let bct_locales = broadcast_text_locale_store;
         let (rows, locs) = wow_database::world::load_creature_text_rows_like_cpp(world_db)
             .await
             .unwrap_or_default();

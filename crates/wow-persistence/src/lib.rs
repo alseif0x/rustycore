@@ -227,6 +227,12 @@ pub use character_administration::{
     CharacterRenameCandidateLikeCpp, CharacterStartingItemPersistenceLikeCpp,
 };
 pub use hotfix::{
+    BroadcastTextHotfixLoadOutcomeLikeCpp, BroadcastTextHotfixPersistencePortLikeCpp,
+    BroadcastTextHotfixRowLikeCpp, BroadcastTextLocaleHotfixLoadOutcomeLikeCpp,
+    BroadcastTextLocaleHotfixRowLikeCpp, LfgDungeonsHotfixLoadOutcomeLikeCpp,
+    LfgDungeonsHotfixPersistencePortLikeCpp, LfgDungeonsHotfixRowLikeCpp,
+};
+pub use hotfix::{
     ChrSpecializationHotfixLoadOutcomeLikeCpp, ChrSpecializationHotfixPersistencePortLikeCpp,
     ChrSpecializationHotfixRowLikeCpp, ChrSpecializationHotfixRowsLikeCpp,
 };
@@ -243,10 +249,6 @@ pub use hotfix::{
     DifficultyHotfixRowLikeCpp, DifficultyHotfixRowsLikeCpp,
     ItemSparseSellPriceHotfixLoadOutcomeLikeCpp, ItemSparseSellPriceHotfixPersistencePortLikeCpp,
     ItemSparseSellPriceHotfixRowLikeCpp, ItemSparseSellPriceHotfixRowsLikeCpp,
-};
-pub use hotfix::{
-    LfgDungeonsHotfixLoadOutcomeLikeCpp, LfgDungeonsHotfixPersistencePortLikeCpp,
-    LfgDungeonsHotfixRowLikeCpp,
 };
 pub use hotfix::{
     SkillCatalogHotfixLoadOutcomeLikeCpp, SkillCatalogHotfixPersistencePortLikeCpp,
