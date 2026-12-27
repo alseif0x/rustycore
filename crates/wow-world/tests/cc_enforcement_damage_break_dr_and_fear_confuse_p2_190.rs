@@ -729,6 +729,10 @@ async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_
             .map_mut()
             .get_typed_creature_mut(mob_guid)
             .unwrap();
+        // Seed RNG deterministically so ConfusedMovementGenerator picks a non-trivial
+        // wander distance rather than occasionally rolling near 0 yards (whose ~1 ms
+        // spline can finish before step 4 asserts NOT_MOVE halts the active spline).
+        mob.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(1);
         let mut view = CreatureMovementLikeCpp::canonical_like_cpp(mob);
         let pkt = step_creature_movement_on_view_like_cpp(
             &mut view,
@@ -741,6 +745,11 @@ async fn creature_cc_unit_states_block_melee_cancel_cast_and_drive_fear_confuse_
             100,
         );
         assert!(pkt.is_some(), "Confused creature must emit MonsterMove");
+        assert!(
+            view.creature.ai_ownership().move_duration_ms >= 500,
+            "seeded Confused wander spline should have a non-trivial duration (got {} ms)",
+            view.creature.ai_ownership().move_duration_ms
+        );
         assert!(
             view.creature
                 .unit()
