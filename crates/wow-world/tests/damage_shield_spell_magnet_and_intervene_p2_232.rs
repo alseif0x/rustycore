@@ -28,8 +28,8 @@ use wow_constants::{ServerOpcodes, WeaponAttackType};
 use wow_core::{ObjectGuid, Position};
 use wow_data::spell::{attributes as spell_attrs, aura_types};
 use wow_data::{
-    SpellDurationEntry, SpellDurationStore, SpellHitMetadataLikeCpp, SpellInfo, SpellMiscStore,
-    SpellStore,
+    SpellDurationEntry, SpellDurationStore, SpellEffectInfo, SpellHitMetadataLikeCpp, SpellInfo,
+    SpellMiscStore, SpellStore,
 };
 use wow_entities::{AppliedAuraRef, OwnedUnitAreaAuraLikeCpp};
 use wow_packet::packets::combat::SpellDamageShield;
@@ -240,6 +240,27 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
     let mut thorns_attrs = [0u32; 15];
     thorns_attrs[3] |= spell_attrs::SPELL_ATTR3_ALWAYS_HIT;
     store.insert_spell_misc_attributes_like_cpp(467, thorns_attrs);
+    // Guarantee 100% melee hit/expertise on the test mob so the base 5% miss band
+    // never flakes the Intervene + Thorns redirection assertions.
+    const TEST_HIT_CAP_SPELL: i32 = 999_232;
+    let mut hit_cap = creature_ai_test_spell_info_like_cpp(TEST_HIT_CAP_SPELL, 6, 0);
+    hit_cap.effects = vec![
+        SpellEffectInfo {
+            effect_index: 0,
+            effect: 6, // SPELL_EFFECT_APPLY_AURA
+            effect_aura: aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+            effect_base_points: 100,
+            ..Default::default()
+        },
+        SpellEffectInfo {
+            effect_index: 1,
+            effect: 6, // SPELL_EFFECT_APPLY_AURA
+            effect_aura: aura_types::SPELL_AURA_MOD_EXPERTISE,
+            effect_base_points: 400,
+            ..Default::default()
+        },
+    ];
+    store.insert(TEST_HIT_CAP_SPELL, hit_cap);
     let config = CreatureAggroConfigLikeCpp {
         spell_store: Some(Arc::new(store)),
         ..Default::default()
@@ -283,6 +304,15 @@ fn creature_melee_intervene_redirects_and_thorns_kills_attacker_with_damage_shie
             .set_weapon_damage(WeaponAttackType::BaseAttack, 40.0, 40.0);
         cr.unit_mut()
             .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        cr.unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                AppliedAuraRef::new(TEST_HIT_CAP_SPELL as u32, mob, 9, 0b11),
+                aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+                100,
+                0,
+            );
         cr.enter_combat(mage);
     }
 
@@ -443,6 +473,10 @@ fn player_melee_reflects_creature_damage_shield_respects_immunity_and_redirects_
             .set_faction(2);
         {
             let r = map.get_typed_player_mut(rogue).unwrap();
+            let mut stats = *r.effective_combat_stats_like_cpp();
+            stats.melee_hit_chance_pct = 100.0;
+            stats.mainhand_expertise = 400.0;
+            r.replace_effective_combat_stats_like_cpp(stats);
             let _ = r.unit_mut().attack_like_cpp(flame_mob, true, true, true);
             r.unit_mut()
                 .set_attack_timer(WeaponAttackType::BaseAttack, 0);
